@@ -176,10 +176,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::StartCopyChat
         | Act::AcceptOffer { .. }
         | Act::Attend { .. }
-        | Act::WayTab { .. }
         | Act::WayStop { .. }
-        | Act::UseWay { .. }
-        | Act::KeepWay { .. }
         | Act::Home(_)
         | Act::SkipToBegin
         | Act::RetryPlayground

@@ -84,6 +84,10 @@ fn an_answer_descends_two_owners_before_the_investigation_starts() {
     let up = b::message(&mut driver, &a, director.task, 104, engine::MessageForm::Question, b::UP);
     driver.send(protocol::turn(b::CHANNEL, director.task, director.attempt, 1, 0, Some(up), b"read owner's question"));
     driver.settle();
+    // The work's top question reaches the person at its task-holder bound.
+    let at = driver.env.now.as_nanos() + driver.env.limits.waits.question.as_nanos();
+    driver.fire_at(Duration::from_nanos(at));
+    driver.settle();
     let before = inbox(&mut driver);
     assert_eq!(before.len(), 1);
     assert_eq!(before[0].object, documents::InboxObject::Question { message: up });
@@ -101,7 +105,7 @@ fn an_answer_descends_two_owners_before_the_investigation_starts() {
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(1),
             jig_domain_contract::ops::Op::Message {
-                task: director.task,
+                task: a.task,
                 words: b::ANSWER.into(),
                 kind: jig_domain_contract::ops::MessageKind::Answer { question: up },
             },
@@ -154,7 +158,33 @@ fn an_answer_descends_two_owners_before_the_investigation_starts() {
     b::report(&mut driver, &a1, b"Investigation done.");
     b::report(&mut driver, &a, b"Work done.");
     let director = b::latest(&driver, director.task);
-    finish_chat_reply(&mut driver, &director, 1, 0, 33, b"Done.");
+    let read = messages_to(&driver, &director).last().expect("report delivered").0;
+    driver.send(protocol::turn(b::CHANNEL, director.task, director.attempt, 1, 0, Some(read), b"Done."));
+    driver.settle();
+    // A work task parks only while something can wake it. Keep a check-in
+    // armed until the requester closes the director.
+    let at = Wall::from_nanos(driver.env.wall.as_nanos() + Duration::from_secs(30).as_nanos());
+    tool_call(
+        &mut driver,
+        &director,
+        107,
+        engine::Tool::Subscribe { kind: tasks::SubscriptionKind::Timer { at, period: None } },
+    );
+    assert!(matches!(driver.answered(107), Some(engine::CallAnswer::Subscribed { .. })));
+    b::end(&mut driver, &director, tasks::End::Parked);
+    assert_eq!(live(&driver, director.task).phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert!(driver.store.rows.values().any(|row| matches!(row,
+        Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(row)))
+            if (row.task, row.attempt, row.turn) == (director.task, director.attempt, 1) && row.transcript.as_ref() == b"Done."
+    )));
+    b::ask_person(
+        &mut driver,
+        33,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task: director.task, reason: Box::new([]), grace: None },
+        ),
+    );
     for (run, requester) in [
         (&director, tasks::Party::Person(1)),
         (&a, tasks::Party::Task(director.task)),

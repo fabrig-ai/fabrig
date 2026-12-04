@@ -159,6 +159,24 @@ fn build(
     limits.journal.writes = if compact { STORY_WRITES } else { SCENARIO_WRITES };
 
     let mut config = walking::config(seed);
+    config.core.defaults.charters[0].name = Some(b"story-agent".as_slice().into());
+    if super::work_caller(scenario, story) {
+        if story == Some(super::stories::Story::GoalIssue) {
+            limits.tasks.charters = 2;
+            let agent = config.core.defaults.charters[0].clone();
+            let mut reviewer = agent.clone();
+            reviewer.number = 4;
+            reviewer.name = Some(b"reviewer".as_slice().into());
+            config.core.defaults.charters = Box::new([agent, reviewer]);
+        }
+        let mut templates = config.core.defaults.templates.into_vec();
+        let mut milestone = templates[1].clone();
+        milestone.number = 8;
+        milestone.shown = b"milestone".as_slice().into();
+        milestone.label = 4;
+        templates.push(milestone);
+        config.core.defaults.templates = templates.into_boxed_slice();
+    }
     let pattern = authority::Pattern {
         segments: Box::new([b"forge".as_slice().into(), b"forge.example".as_slice().into(), b"org".as_slice().into()]),
         last: authority::Last::Open(b"repo".as_slice().into()),
@@ -171,7 +189,7 @@ fn build(
             | super::stories::Story::RepairCi
             | super::stories::Story::OtherHand
             | super::stories::Story::LostMerge => &[1, 2, 3, 4, 15],
-            super::stories::Story::GoalIssue => &[1, 2, 7, 8, 13, 15],
+            super::stories::Story::GoalIssue => &[1, 2, 7, 8, 9, 13, 15],
             super::stories::Story::PersonWords => &[1, 2, 15],
             super::stories::Story::IssueCreation => &[1, 2, 8, 15],
         }
@@ -206,6 +224,16 @@ fn build(
     rules.ceiling.delegation.kinds = Box::new([authority::Executor::Charter(1), authority::Executor::Procedure(2)]);
     rules.ceiling.delegation.tasks = 12;
     rules.ceiling.delegation.depth = 3;
+    if story == Some(super::stories::Story::GoalIssue) {
+        limits.authority.executors = 3;
+        limits.tasks.executor_kinds = 3;
+        limits.documents.executors = 3;
+        rules.ceiling.delegation.kinds = Box::new([
+            authority::Executor::Charter(1),
+            authority::Executor::Procedure(2),
+            authority::Executor::Procedure(6),
+        ]);
+    }
     let mut policy = config.core.seed_projects[0].policy.policy.clone();
     policy.ceiling.tools = rules.ceiling.tools;
     policy.ceiling.grants.clone_from(&rules.ceiling.grants);

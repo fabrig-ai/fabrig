@@ -14,7 +14,7 @@ use skein_lib::{List, Queue, Time, Token, Wall};
 
 use skein_ui::{Builder, Role, Tree};
 
-use temper_client_domain::{Address, Domain, Event, Place, Request, WorkFilter, forge::ways::Ways};
+use temper_client_domain::{Address, Domain, Event, Place, Request, WorkFilter};
 
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
@@ -73,7 +73,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new(ways: Option<Ways>, refused: bool) -> Self {
+    fn new() -> Self {
         let (mut root, me, _, _, _, _, _, inbox, _) = f::root_at_with_values(
             Address::Models { project: f::PROJECT },
             &limits(),
@@ -82,8 +82,6 @@ impl Fixture {
             None,
             None,
             Some(&[]),
-            ways,
-            refused,
             true,
         );
         let mut frame = root.pages().me(root.client()).unwrap().clone();
@@ -321,7 +319,7 @@ fn question_need(task: u64) -> c::InboxEntry {
 /// The same Work cards on Home: the milestone, goal waiting on you, lone held change and chat.
 pub(super) fn home_progress_with_milestone() -> Domain {
     use temper_client_domain::pages::Act;
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(true);
     let mut panel = work_changes(true);
     // The third change was independent. Move it out of the queue, not out of Work.
@@ -422,7 +420,7 @@ fn assert_lone_work_card(page: &Fixture, reason: Option<&str>) {
 
 #[test]
 fn work_marks_a_lone_held_change_then_clears_it() {
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(false);
     let panel = lone_attending(w::Attention::ForgeHeld(w::AttentionForgeHeld {
         since: FORTY_MINUTES_AGO,
@@ -463,7 +461,7 @@ fn work_marks_a_lone_held_change_then_clears_it() {
 
 #[test]
 fn work_shows_why_a_lone_change_is_repairing() {
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(false);
     let panel = lone_attending(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }));
     page.family(page.changes, wire::changes_panel(&panel));
@@ -473,7 +471,7 @@ fn work_shows_why_a_lone_change_is_repairing() {
 #[test]
 fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
     for words in [f::browser_words(), f::words()] {
-        let mut page = Fixture::new(None, false);
+        let mut page = Fixture::new();
         let (unread, _) = page.tree(&words);
         assert_eq!(
             styled(&unread, look::WORK_HEADLINE).len(),
@@ -486,7 +484,7 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
         let (empty, _) = page.tree(&words);
         assert!(has(&empty, "Nothing in flight yet."));
         assert!(styled(&empty, look::WORK_SECTION).is_empty());
-        let mut page = Fixture::new(None, false);
+        let mut page = Fixture::new();
         page.populate(true);
         let (tree, bindings) = page.tree(&words);
         assert_eq!(skein_ui::outline::check(&tree), None);
@@ -563,7 +561,7 @@ struct TurningWork {
 
 impl TurningWork {
     fn new() -> Self {
-        let mut page = Fixture::new(None, false);
+        let mut page = Fixture::new();
         page.populate(false);
         let watch = page.offer_milestone();
         let mut goals = List::uncapped();

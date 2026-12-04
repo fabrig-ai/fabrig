@@ -2,7 +2,6 @@
 use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Part, Script};
-use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
 use temper_engine_domain_world::{direct::Driver, fixtures, store::Store};
 use temper_system_world::{composed::call, world};
@@ -111,6 +110,8 @@ fn each_requester_hears_each_delegates_ending_once() {
     bounds.tasks.project_tasks = TASKS;
     bounds.tasks.tree_tasks = TASKS;
     bounds.tasks.depth = 3;
+    bounds.tasks.spec_bytes = 512;
+    bounds.tasks.parameters = 2;
     bounds.tasks.delegates = 3;
     bounds.tasks.batch = 2;
     bounds.tasks.inbox_messages = INBOX_MESSAGES;
@@ -130,6 +131,7 @@ fn each_requester_hears_each_delegates_ending_once() {
     bounds.journal.result_bytes = WORD_BYTES;
     let configs = std::array::from_fn(|_| {
         let mut config = world::config(966);
+        world::reporting_config(&mut config);
         config.core.defaults.rules.maximum_run_spend = 10;
         config.core.defaults.rules.ceiling.delegation.tasks = 5;
         config.core.defaults.rules.ceiling.delegation.depth = 3;
@@ -144,46 +146,20 @@ fn each_requester_hears_each_delegates_ending_once() {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    let mut request = driver.chat_ask(1, b"Report both endings");
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-        request.ops.get_mut(0)
-    else {
-        panic!("chat batch")
-    };
-    batch[0].budget = jig_domain_people::Budget::AsAllowed { cap: Some(50) };
-    batch[0].contract = jig_domain_people::Contract::Report { words: 128 };
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = request;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(91)),
-                    sign_in: driver.session(),
-                    key: [91; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    let director = driver.last_assignment();
+    let director = world::start_reporting(&mut driver, 90, b"Report both endings", false);
     let mut owner = fixtures::report_delegate(b"Own both reports", Box::new([]));
     owner.authority.tools = tasks::Tools(1);
     owner.authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 2, depth: 1 };
     owner.authority.budget.spend = 30;
     owner.budget = jig_domain_people::Budget::AsAllowed { cap: Some(30) };
+    let owner = driver.recipe_member(director.task, b"owner", owner);
     let owner = delegate(&mut driver, &director, Box::new([owner]), 92).remove(0);
     park(&mut driver, &director);
     let children = [b"Kit result".as_slice(), b"App result"].map(|words| {
         let mut child = fixtures::report_delegate(words, Box::new([]));
         child.authority.tools = tasks::Tools(0);
-        child
+        driver.recipe_member(owner.task, b"report", child)
     });
     let children = delegate(&mut driver, &owner, Box::new(children), 93);
     park(&mut driver, &owner);

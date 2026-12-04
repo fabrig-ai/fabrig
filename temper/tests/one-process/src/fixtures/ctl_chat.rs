@@ -31,6 +31,8 @@ use temper_playground::{
 const WORDS: &[u8] = b"Hello";
 const REPLY: &[u8] = fixtures::ANSWER;
 const WAITING: u64 = 2_000_000;
+const ASK_CHARTER: u32 = 11;
+const BEFORE_CHARTER: usize = 5;
 const FIRST: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 7101);
 const SECOND: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 7103);
 // Synthetic fixture material; the caller only sees the path.
@@ -50,8 +52,9 @@ impl Harness for Chat {
     fn given(document: &Configuration) -> temper_service::stock::Given {
         let mut given = documents::given(document);
         let temper_service::stock::Given::Own { jig, .. } = &mut given else { panic!("fixture defaults") };
-        jig.charters[0].policy.waiting = skein_lib::Duration::from_millis(1);
-        jig.templates[0].flags.ended_by = jig_domain_tasks::EndedBy::Requester;
+        let charter =
+            jig.charters.iter_mut().find(|charter| charter.number == ASK_CHARTER).expect("Ask temper's charter");
+        charter.policy.waiting = skein_lib::Duration::from_millis(1);
         given
     }
 
@@ -77,25 +80,36 @@ impl Start {
         if matches!(self, Self::After(_)) { SECOND } else { FIRST }
     }
     fn commands(self, caller: &mut Caller) {
+        let charter = ASK_CHARTER.to_string();
         if let Self::After(chat) = self {
             command(caller, &[b"chat", b"show", chat.to_string().as_bytes()]);
             command(caller, &[b"settings", b"show", b"--json"]);
-            command(caller, &[b"settings", b"show", b"charter", b"1", b"--json"]);
+            command(caller, &[b"settings", b"show", b"charter", charter.as_bytes(), b"--json"]);
             return;
         }
         let file = if matches!(self, Self::FileKey) { FILE } else { b"/setup/llm.key" };
         add_account(caller, file);
         if matches!(self, Self::Before) {
-            command(caller, &[b"settings", b"show", b"charter", b"1", b"--json"]);
-            command(
-                caller,
-                &[b"settings", b"apply", b"/setup/waiting.json", b"--against", b"1", b"--key", b"restart-settings"],
-            );
-            command(caller, &[b"settings", b"show", b"--json"]);
+            command(caller, &[b"settings", b"show", b"charter", charter.as_bytes(), b"--json"]);
+        } else {
+            start_chat(caller, b"key-chat");
         }
-        let name = if matches!(self, Self::FileKey) { b"key-chat".as_slice() } else { b"kept" };
-        command(caller, &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", WORDS, b"--key", name]);
     }
+}
+
+fn start_chat(caller: &mut Caller, key: &[u8]) {
+    command(caller, &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", WORDS, b"--key", key]);
+}
+
+fn apply_waiting(caller: &mut Caller) {
+    let mut charter = json_answer(&caller.answers[BEFORE_CHARTER - 1])["value"].clone();
+    charter["waiting"] = WAITING.into();
+    let settings = json!({"items": [documents::settings::item("charter", ASK_CHARTER, charter)]});
+    let mut apply = Command::new(&[b"settings", b"apply", b"-", b"--against", b"1", b"--key", b"restart-settings"]);
+    apply.input = serde_json::to_vec(&settings).expect("settings JSON").into();
+    caller.commands.push_back(apply);
+    command(caller, &[b"settings", b"show", b"--json"]);
+    start_chat(caller, b"kept");
 }
 
 fn add_account(caller: &mut Caller, file: &[u8]) {
@@ -165,6 +179,11 @@ impl skein_world::Referee<Proc> for Judge {
             );
         }
         if self.answered != self.target {
+            return;
+        }
+        if matches!(self.start, Start::Before) && self.answered == BEFORE_CHARTER {
+            apply_waiting(caller);
+            self.target += caller.commands.len();
             return;
         }
         if self.chat.is_none() && !matches!(self.start, Start::After(_)) {
@@ -357,10 +376,7 @@ pub fn cold_read() {
     stories::set(Story::Chat { words: WORDS });
     let mut disk = machine::fresh();
     machine::setup(&mut disk);
-    let mut charter = documents::settings::stock(&fixtures::world_document())["charter"].clone();
-    charter["waiting"] = WAITING.into();
-    let settings = json!({"items": [documents::settings::item("charter", 1, charter)]});
-    machine::lay_handover(&mut disk, b"/setup/waiting.json", &serde_json::to_vec(&settings).expect("settings file"));
+
     let store = Rc::new(RefCell::new(Store::new()));
     let (disk, first) = phase(disk, &store, Start::Before);
     let [_, _, _, _, original, _, changed, opened, _, replied] = first.answers.as_slice() else {

@@ -7,10 +7,6 @@ use temper_engine_domain_forge_change::Way;
 use temper_engine_domain_forge_vocabulary::Follows;
 
 pub(crate) fn inputs(way: usize, ci: bool, tiers: bool, by: Way, prove: bool) -> Inputs {
-    // Configuration 13.10's stock table, laid through the surface a read uses.
-    let ways = stock_ways();
-    let items = items(ways.get(way).expect("stock way"), PROJECT, None);
-    let ways = laid_ways(None, PROJECT, &items);
     Inputs {
         sets: Box::default(),
         branch: b"main".as_slice().into(),
@@ -32,12 +28,20 @@ pub(crate) fn inputs(way: usize, ci: bool, tiers: bool, by: Way, prove: bool) ->
                 Box::default()
             },
         }),
-        rules: laid(&[], &[], PROJECT, &items),
-        start: if ways.goals && ways.way == 4 {
-            Start::Goal { charter: 5, design: false, close_out: false }
-        } else {
-            Start::Chat
+        rules: match way {
+            0 => Box::new([Held { scope: PROJECT, number: 1, rule: approval_rule() }]),
+            1 => Box::new([Held { scope: PROJECT, number: 1, rule: review_rule() }]),
+            2 => Box::new([
+                Held { scope: PROJECT, number: 1, rule: rule(GateLast::Exact(b"main".as_slice().into()), true, true) },
+                Held {
+                    scope: PROJECT,
+                    number: 2,
+                    rule: rule(GateLast::Open(b"temper".as_slice().into()), false, false),
+                },
+            ]),
+            _ => panic!("unknown fixture {way}"),
         },
+        start: if way == 2 { Start::Goal { charter: 5, design: false, close_out: false } } else { Start::Chat },
         producer: 1,
         reviewer: 2,
         by,
@@ -89,7 +93,7 @@ fn a_floor_producer_line_is_asked_to_without_quotes() {
 #[test]
 fn fixed_lines_are_shared_by_the_same_actor_words() {
     let mut lines = skein_lib::Map::uncapped();
-    for way in 0..stock_ways().len() {
+    for way in 0..3 {
         let path = derive(&inputs(way, true, true, Way::Queue, false));
         for stop in &path.stops {
             if stop.actor == Actor::Agent {
@@ -114,7 +118,7 @@ fn fixed_lines_are_shared_by_the_same_actor_words() {
 #[test]
 #[expect(clippy::too_many_lines, reason = "each path is a row in the derivation table")]
 #[expect(clippy::type_complexity, reason = "rows pair inputs with ordered actor and word pairs")]
-fn paths_follow_the_stock_and_branch_rules_in_order() {
+fn paths_follow_the_selected_branch_rules_in_order() {
     // The look request's three pages, with "verify" added to its first two
     // paths, since main's tier follows main whatever the way
     // (temper/docs/design/domain/forge/change/branch-path.md).
@@ -1166,21 +1170,9 @@ fn path_rows_combine_every_change_rules_and_explain_freshness() {
 }
 
 #[test]
-fn shared_owners_keep_the_current_stock_way() {
+fn shared_owners_are_one_of_you_in_the_projects_path() {
     let mut own = inputs(0, false, false, Way::Queue, false);
     own.roles.first_mut().unwrap().holders = 3;
     let own = derive(&own);
-    let paths: Box<[_]> = (0..3)
-        .map(|way| {
-            let mut input = inputs(way, false, false, Way::Queue, false);
-            input.roles.first_mut().unwrap().holders = 3;
-            derive(&input)
-        })
-        .collect();
-    assert_eq!(current(&paths, &own), Some(0));
     assert_eq!(own.stops.iter().find(|stop| stop.step == Step::Approve).unwrap().words.as_ref(), b"one of you");
-    assert_eq!(
-        paths.first().unwrap().stops.iter().find(|stop| stop.step == Step::Approve).unwrap().words.as_ref(),
-        b"one of you"
-    );
 }

@@ -197,7 +197,7 @@ impl Harness for OneProcess {
     type Service = ServiceObserver;
     type Process = HarnessProcess;
     fn agent_workspace_roots() -> u32 {
-        if stories::playground() || stories::copy_chat() || stories::repository_walk() { 2 } else { 1 } // the copy and its documents
+        2 // a copy or work checkout and its sibling documents directory
     }
     fn owner_sets() -> Option<jig_protocol_store::OwnerSets> {
         OWNER_SETS.with(std::cell::Cell::get)
@@ -209,7 +209,7 @@ impl Harness for OneProcess {
         crate::store_check::opening_limits(limits);
     }
     fn github() -> bool {
-        crate::lower::github::active()
+        crate::lower::github::active() && !crate::lower::github::waiting()
     }
     fn configure(document: &mut temper_playground::documents::Configuration) {
         if REFUSE_START.with(std::cell::Cell::get) {
@@ -591,11 +591,19 @@ impl Person {
         crate::m15::observer::root(crate::m15::observer::Role::Client, root, b"client");
         person
     }
+    /// The floor maker uses the same browser offer controls as Story A.
+    pub(crate) fn playground_welcome(root: Fd, steps: Box<[Step<temper_client_domain::Address>]>) -> Self {
+        let mut person = Self::welcome(root, steps);
+        person.story = Story::PlaygroundA;
+        person.with_browser()
+    }
+
     /// Press the web chat page's Accept on the native transport.
     pub(crate) fn with_browser(mut self) -> Self {
         self.surface = temper_client_view::words::Shell::Browser;
         self
     }
+
     /// Add an account through the ordinary form, waiting for opening reads first.
     pub(crate) fn with_account_after(mut self, after: u32) -> Self {
         self.provision_after = after;
@@ -638,6 +646,7 @@ impl Person {
     fn new(root: Fd, scenario: Story) -> Self {
         Self::scripted(root, scenario, None)
     }
+    #[expect(clippy::too_many_lines, reason = "keep the story's client steps and first sign-in together")]
     fn scripted(root: Fd, scenario: Story, landing_read: Option<bool>) -> Self {
         let after_crash = landing_read == Some(true);
         let (playground_steps, playground_replies) = match scenario {
@@ -648,7 +657,21 @@ impl Person {
         let mut steps = if scenario.is_copy_chat() { stories::adopt_home() } else { Vec::new() };
         let mut open_chat_step = None;
         steps.extend(match scenario {
-            Story::Chat { words } | Story::ChatReadThenWait { words } | Story::CopyChat { words, .. } => vec![
+            Story::Chat { words } | Story::ChatReadThenWait { words } => vec![
+                Step::Go { address: temper_client_domain::Address::Ask { project: fixtures::PROJECT } },
+                Step::See {
+                    find: Find::named(skein_ui::Role::TextArea, b"Ask temper, or tell it how you work"),
+                    within: CHAT_WITHIN,
+                },
+                Step::Type {
+                    find: Find::named(skein_ui::Role::TextArea, b"Ask temper, or tell it how you work"),
+                    words: words.into(),
+                },
+                Step::Press { find: Find::named(skein_ui::Role::Button, b"Send") },
+                Step::See { find: Find::text(fixtures::ANSWER), within: CHAT_WITHIN },
+                Step::See { find: Find::text(b"waiting on your words"), within: CHAT_WITHIN },
+            ],
+            Story::CopyChat { words, .. } => vec![
                 Step::Go { address: temper_client_domain::Address::NewChat },
                 Step::See {
                     find: Find::named(skein_ui::Role::TextArea, b"What do you want done?"),
@@ -732,7 +755,9 @@ impl Person {
             cutting: matches!(scenario, Story::Adoption),
             playground_replies,
             story: scenario,
-            surface: if scenario.is_playground() {
+            surface: if scenario.is_playground()
+                || matches!(scenario, Story::Adopt | Story::Merge | Story::HeldChange | Story::CodingAtStop)
+            {
                 temper_client_view::words::Shell::Browser
             } else {
                 temper_client_view::words::Shell::Terminal
@@ -869,11 +894,7 @@ impl Person {
                 self.signed_in = 1;
                 PROGRESS.with(|progress| progress.borrow_mut().signed = true);
                 // The walk presses the browser view's Accept on the native transport.
-                let surface = if stories::repository_walk() {
-                    temper_client_view::words::Shell::Browser
-                } else {
-                    temper_client_view::words::Shell::Terminal
-                };
+                let surface = self.surface;
                 self.client = Some(
                     NativeClient::new_for_view(
                         ClientSettings {
@@ -992,6 +1013,38 @@ impl Host for Person {
                     client.close();
                 }
                 Next::Failed { step, why } => {
+                    for node in client.tree().nodes().iter().filter(|node| {
+                        matches!(
+                            node.role,
+                            skein_ui::Role::Alert | skein_ui::Role::Status | skein_ui::Role::Heading { .. }
+                        )
+                    }) {
+                        if let Some(name) = &node.name {
+                            eprintln!("person {:?}: {}", node.role, String::from_utf8_lossy(name));
+                        }
+                    }
+                    if matches!(self.story, Story::Adopt) {
+                        STORE.with(|store| {
+                            for row in store.borrow().as_ref().expect("world store").borrow().rows.values() {
+                                match row {
+                                    temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(
+                                        jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
+                                    )) => eprintln!("recovery task {} {:?}", task.number, task.phase),
+                                    temper_engine_domain::Record::Forge { row }
+                                        if matches!(
+                                            row.as_ref(),
+                                            temper_engine_domain_forge::Stored::ChangeHot(_)
+                                                | temper_engine_domain_forge::Stored::Landing(_)
+                                                | temper_engine_domain_forge::Stored::ProposedEffect(_)
+                                        ) =>
+                                    {
+                                        eprintln!("recovery forge: {row:?}");
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        });
+                    }
                     stories::playground::failed(now, step, &why, client.tree());
                     person_failed(step, &why, &self.wire, self.life)
                 }
@@ -1370,7 +1423,9 @@ fn settings_revision(records: &Store) -> u32 {
 
 fn forge_for_run(run: &Rc<RefCell<referee::Run>>, scenario: Story, phase: Phase) -> temper_fake_git_hosted::Typed {
     let transport = run.borrow().forge.clone().unwrap_or_else(|| {
-        if stories::repository_walk() {
+        if matches!(phase, Phase::LandedRestart) {
+            stories::forge_with_readme(scenario, Some((stories::recovery::README, stories::recovery::README)))
+        } else if stories::repository_walk() {
             let files = stories::walk_files(scenario);
             let files = files.each_ref().map(|(path, bytes)| (path.as_slice(), bytes.as_slice()));
             stories::forge_with_files(scenario, None, &files)

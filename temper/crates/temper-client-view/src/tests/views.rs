@@ -19,12 +19,12 @@ use temper_client_domain::{
 };
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
-const ADDRESS: &[u8] = b"way Free";
-const BLOCK: &[u8] = b"```view\nway Free\n```";
-const MIXED: &[u8] = b"Before the picture.\n\n```view\nway Free\n```\n\nAfter the picture.";
-const INDENTED: &[u8] = b"# Heading\n\n ```view\nway Free\n```";
-const HEADED: &[u8] = b"# Heading\n\nBefore the picture.\n\n```view\nway Free\n```\n\nAfter the picture.";
-const FENCED: &[u8] = b"````text\n```view\nway Free\n```\n````";
+const ADDRESS: &[u8] = b"path acme/shop";
+const BLOCK: &[u8] = b"```view\npath acme/shop\n```";
+const MIXED: &[u8] = b"Before the picture.\n\n```view\npath acme/shop\n```\n\nAfter the picture.";
+const INDENTED: &[u8] = b"# Heading\n\n ```view\npath acme/shop\n```";
+const HEADED: &[u8] = b"# Heading\n\nBefore the picture.\n\n```view\npath acme/shop\n```\n\nAfter the picture.";
+const FENCED: &[u8] = b"````text\n```view\npath acme/shop\n```\n````";
 
 fn card() -> w::Card {
     w::Card {
@@ -69,14 +69,6 @@ fn path(repository: bool) -> w::BranchPath {
                 .collect(),
         ),
     }
-}
-fn way(current: bool) -> Shown {
-    Shown::Drawn(Box::new(w::View::Way(w::WayView {
-        name: b"Free".as_slice().into(),
-        line: b"Agents make the change.".as_slice().into(),
-        path: path(true),
-        current,
-    })))
 }
 fn activity(text: &[u8]) -> c::ActivityPage {
     let turn = c::Turn {
@@ -238,22 +230,8 @@ struct Row {
 )]
 fn view_states_draw_in_both_shells_and_committed_text_keeps_its_order() {
     let rows = [
-        Row { name: "asking", shown: Shown::Asking, groups: &[], labels: &[], print: "Drawing way Free…" },
-        Row { name: "failed", shown: Shown::Failed, groups: &[], labels: &[], print: "Couldn't draw way Free." },
-        Row {
-            name: "way",
-            shown: way(true),
-            groups: &[b"Free"],
-            labels: &[b"The way a change goes"],
-            print: "Free · now",
-        },
-        Row {
-            name: "way not current",
-            shown: way(false),
-            groups: &[b"Free"],
-            labels: &[b"The way a change goes"],
-            print: "Agents make the change.",
-        },
+        Row { name: "asking", shown: Shown::Asking, groups: &[], labels: &[], print: "Drawing path acme/shop…" },
+        Row { name: "failed", shown: Shown::Failed, groups: &[], labels: &[], print: "Couldn't draw path acme/shop." },
         Row {
             name: "path",
             shown: Shown::Drawn(Box::new(w::View::Path(path(true)))),
@@ -348,16 +326,6 @@ fn view_states_draw_in_both_shells_and_committed_text_keeps_its_order() {
             if row.name == "asking" {
                 assert_eq!(tree.nodes()[0].styles.as_slice(), &[look::VIEW_MUTED]);
             }
-            if row.name.starts_with("way") {
-                assert!(
-                    tree.nodes()
-                        .iter()
-                        .any(|n| n.text.iter().any(|t| t.run == Run::Strong && t.text.as_ref() == b"Free"))
-                );
-                assert!(tree.nodes().iter().enumerate().any(|(i, n)| n.styles.as_slice() == [look::VIEW_MUTED]
-                    && f::node_text(&tree, i).as_ref() == b"Agents make the change."));
-                assert_eq!(f::text(&tree).windows(b"now".len()).any(|s| s == b"now"), row.name == "way");
-            }
             if row.name == "roles" {
                 let text = f::text(&tree);
                 let first = skein_lib::bytes::find(&text, b"The coding agent").unwrap();
@@ -378,9 +346,9 @@ fn view_states_draw_in_both_shells_and_committed_text_keeps_its_order() {
     }
     let row = Row {
         name: "mixed text",
-        shown: way(true),
-        groups: &[b"Free"],
-        labels: &[b"The way a change goes"],
+        shown: Shown::Drawn(Box::new(w::View::Path(path(true)))),
+        groups: &[b"The way a change lands on main in acme/shop"],
+        labels: &[b"The way a change lands on main in acme/shop"],
         print: "produce, an agent",
     };
     for document in [false, true] {
@@ -397,14 +365,17 @@ fn view_states_draw_in_both_shells_and_committed_text_keeps_its_order() {
                     if text == FENCED || document {
                         assert!(tree.nodes().iter().any(|n| n.text.iter().any(|t| t.run == Run::Code)));
                     }
-                    assert!(String::from_utf8_lossy(&f::text(tree)).contains("way Free"));
+                    assert!(String::from_utf8_lossy(&f::text(tree)).contains("path acme/shop"));
                 } else {
                     assert_view(tree, &row, &limits.tree);
                     assert!(!tree.nodes().iter().any(|n| n.text.iter().any(|t| t.run == Run::Code)));
                     if text == MIXED || text == HEADED {
-                        let text = String::from_utf8(f::text(tree).into_vec()).unwrap();
-                        assert!(text.find("Before the picture.").unwrap() < text.find("Free · now").unwrap());
-                        assert!(text.find("Free · now").unwrap() < text.find("After the picture.").unwrap());
+                        let mut print = skein_ui_text::Print::new(&limits.tree).unwrap();
+                        skein_ui_text::render(tree, b"", None, &mut print);
+                        let text = core::str::from_utf8(print.text.as_slice()).unwrap();
+                        let drawing = text.find(row.print).expect("the path prints");
+                        assert!(text.find("Before the picture.").unwrap() < drawing);
+                        assert!(drawing < text.find("After the picture.").unwrap());
                     }
                 }
             }

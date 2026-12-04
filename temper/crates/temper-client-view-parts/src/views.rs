@@ -52,23 +52,7 @@ fn failed(b: &mut Builder, address: &[u8], words: &Words) {
 
 fn drawn(b: &mut Builder, address: &[u8], view: &w::View, words: &Words) {
     match view {
-        w::View::Way(way) => {
-            b.open(Role::Group);
-            b.name(&way.name);
-            b.style(look::VIEW);
-            b.open(Role::Paragraph);
-            b.text(Run::Strong, &way.name);
-            if way.current {
-                b.text(Run::Plain, &words.say(Word::ViewNow, &[]));
-            }
-            b.close();
-            b.open(Role::Paragraph);
-            b.style(look::VIEW_MUTED);
-            b.text(Run::Plain, &way.line);
-            b.close();
-            path(b, &way.path, &words.say(Word::ViewWay, &[]), address, words);
-            b.close();
-        }
+        w::View::Way(_) => {}
         w::View::Path(value) => {
             let label = match &value.repository {
                 Some(repository) => words.say(

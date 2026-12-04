@@ -33,28 +33,70 @@ pub(super) fn hold(name: &[u8]) -> Line {
     Line::Pieces { pieces: Box::new([Piece { text: b"Waiting.".as_slice().into(), hold: Some(name.into()) }]) }
 }
 
-fn scripts(root: &Path, forge: &Throwaway) -> Box<[Script]> {
+pub const DIRECTOR: &str = "@batch-director Start the three changes together";
+
+fn run_spend(root: &Path) -> u64 {
     let value = super::limit_settings::configuration(root);
     let engine = temper_real_loop_world::settings::configuration(&value);
-    let stock = temper_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
-    scripted_batch(landing_scripts(super::ANSWER, forge).into_vec(), stock.rules.maximum_run_spend)
+    temper_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes).rules.maximum_run_spend
+}
+
+/// The batch's coordinator, three independently gated changes, and their latch.
+#[must_use]
+pub fn method(run: u64) -> String {
+    let change = run.checked_mul(4).expect("four model runs per change");
+    format!(
+        r"headline = 'Land a batch'
+start = 'director'
+
+[tasks.director]
+executor = {{ agent = 'director' }}
+delegates = {{ change = {{ at_most = 3 }}, latch = {{ at_most = 1 }} }}
+
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = ['review']
+budget = {change}
+share = {{ with = ['batch'], at_most = 3 }}
+
+[tasks.build]
+executor = {{ agent = 'implementer' }}
+contract = 'change'
+
+[tasks.review]
+executor = {{ agent = 'reviewer' }}
+contract = 'verdict'
+
+[tasks.latch]
+executor = {{ agent = 'director' }}
+contract = 'report'
+budget = {run}
+"
+    )
+}
+
+fn install_method(root: &Path, forge: &Throwaway) {
+    forge.add_file(".temper/ways.toml", b"offer = ['batch']\ndefault = 'batch'\n");
+    forge.add_file(".temper/ways/batch.toml", method(run_spend(root)).as_bytes());
+    for (name, settings) in [("director", "goal"), ("implementer", "implementer"), ("reviewer", "reviewer")] {
+        forge.add_file(
+            &format!(".temper/charters/{name}.md"),
+            format!("+++\nsettings = '{settings}'\n+++\n").as_bytes(),
+        );
+    }
 }
 
 #[must_use]
-pub fn scripted_batch(mut shared: Vec<Script>, run: u64) -> Box<[Script]> {
-    // Three changes and their latch fit the chat's stock 24-run budget.
-    let mut owner = shared.remove(0);
-    let Line::Call { arguments, .. } = &owner.turns[0].lines[0] else { panic!("delegate") };
-    let delegate: Value = serde_json::from_slice(arguments).expect("delegate JSON");
+pub fn scripted_batch(mut shared: Vec<Script>) -> Box<[Script]> {
+    // Replace the single change's copy chat with the batch way's coordinator.
+    let _chat = shared.remove(0);
     let mut batch = Vec::new();
     let mut scripts = Vec::new();
     for number in 1..=3 {
         let words = format!("@batch-code-{number} Add batch-{number}.txt");
-        let mut change = delegate["batch"][0].clone();
-        change["spec"]["words"] = words.clone().into();
-        change["tracked"] = json!({"priority":number});
-        change["authority"]["budget"]["spend"] = (4 * run).into();
-        batch.push(change);
+        batch.push(json!({"recipe":"change","words":words}));
         let path = format!("batch-{number}.txt");
         let turns = vec![
             call(b"read", &json!({"path":path})),
@@ -73,27 +115,17 @@ pub fn scripted_batch(mut shared: Vec<Script>, run: u64) -> Box<[Script]> {
             turns: turns.into_boxed_slice(),
         });
     }
-    batch.push(json!({
-        "executor":{"kind":"agent","charter":1},
-        "spec":{"words":"@batch-latch Release the three ready changes","parameters":[]},
-        "contract":{"kind":"report","words":32},
-        "authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},
-            "budget":{"spend":run},"notes":0}
-    }));
-    owner.turns[0] = call(b"delegate", &json!({"batch":batch}));
-    owner.turns = [
-        owner.turns.as_ref(),
-        &[Turn {
-            lines: Box::new([Line::Text { text: b"Read the arrived results before waiting again.".as_slice().into() }]),
-            finish: Finish::Stop,
-            tokens: 20,
-        }],
-    ]
-    .concat()
-    .into_boxed_slice();
-    // The latch and partial change results wake the owner before the batch ends.
-    // Its fresh-input rules wait again until the task has no delegates left.
-    scripts.push(owner);
+    batch.push(json!({"recipe":"latch","words":"@batch-latch Release the three ready changes"}));
+    // The latch and partial change results wake the coordinator before the batch ends.
+    scripts.push(Script {
+        cue: DIRECTOR.as_bytes().into(),
+        turns: Box::new([
+            call(b"start", &json!({"batch":batch})),
+            call(b"wait", &json!({})),
+            call(b"finish", &json!({"form":"report","text":"The batch ended.","fields":{}})),
+            call(b"wait", &json!({})),
+        ]),
+    });
     scripts.push(Script {
         cue: b"## Task\n\n@batch-latch".as_slice().into(),
         turns: Box::new([Turn {
@@ -322,6 +354,7 @@ struct Judge<'a> {
     forge: &'a Throwaway,
     barrier: &'a JobBarrier,
     phase: Phase,
+    started: bool,
     poll: Time,
     first: Option<Proof>,
     second: Option<Proof>,
@@ -654,6 +687,22 @@ impl Referee<Process> for Judge<'_> {
                 self.poll = now.saturating_add(Duration::from_secs(1));
                 let Some(Process::Person(person)) = procs.get(1) else { return Err(String::from("person")) };
                 if person.finished {
+                    if !self.started {
+                        self.started = true;
+                        calls(procs)?.push(ctl::Step::Run(
+                            ctl::Call::new(&[
+                                "work",
+                                "start",
+                                "--project",
+                                "1",
+                                "--as-allowed",
+                                DIRECTOR,
+                                "--key",
+                                "batch-start",
+                            ])
+                            .in_directory("private"),
+                        ));
+                    }
                     if !self.drive_reads(procs)? {
                         self.poll = now.saturating_add(Duration::from_millis(10));
                         return Ok(());
@@ -717,7 +766,7 @@ impl Referee<Process> for Judge<'_> {
     }
 }
 
-fn peer(root: &Path, forge: &Throwaway) -> super::llm::Listening {
+fn peer(forge: &Throwaway) -> super::llm::Listening {
     let mut recipe = temper_real_loop_world::llm::scripted(Box::new([]));
     // Three reviews, the latch and the owner may be held
     // together. The transport and script domain admit the same concurrent calls.
@@ -729,13 +778,13 @@ fn peer(root: &Path, forge: &Throwaway) -> super::llm::Listening {
     recipe.limits.observations = recipe.limits.observations.checked_mul(producers).expect("batch observations");
     recipe.limits.observation_bytes =
         recipe.limits.observation_bytes.checked_mul(producers).expect("batch observation bytes");
-    let scripts = temper_real_loop_world::llm::cued(scripts(root, forge));
+    let scripts = temper_real_loop_world::llm::cued(scripted_batch(landing_scripts(super::ANSWER, forge).into_vec()));
     let rules = Rules {
         cued: scripts
             .cued
             .iter()
             .map(|script| -> Box<[Rule]> {
-                if script.cue.as_ref() == b"@forge_chat" && script.turns.len() > 3 {
+                if script.cue.as_ref() == DIRECTOR.as_bytes() && script.turns.len() > 3 {
                     Box::new([
                         Rule { cue: b"Messages arrived. Read them before continuing.".as_slice().into(), turn: 3 },
                         Rule { cue: b"Nothing more will come:".as_slice().into(), turn: 2 },
@@ -762,8 +811,9 @@ fn peer(root: &Path, forge: &Throwaway) -> super::llm::Listening {
 
 /// Three changes on the owned runner, with a red second member and held repair.
 pub fn run_narrowed(root: &Path, forge: &Throwaway, barrier: &JobBarrier) {
+    install_method(root, forge);
     forge.detect_manual_merges();
-    let peer = peer(root, forge);
+    let peer = peer(forge);
     peer.configure(root);
     let clock = Clock::new();
     let mut binary = super::serve(root);
@@ -784,6 +834,7 @@ pub fn run_narrowed(root: &Path, forge: &Throwaway, barrier: &JobBarrier) {
         forge,
         barrier,
         phase: Phase::Reviews,
+        started: false,
         poll: clock.now().now,
         first: None,
         second: None,
@@ -795,10 +846,7 @@ pub fn run_narrowed(root: &Path, forge: &Throwaway, barrier: &JobBarrier) {
     });
     world.spawn_with_fds(binary.descriptors(), || Process::Binary(Box::new(binary)));
     world.spawn_with_fds(vec![person_root], || {
-        Process::Person(Box::new(person::Person::waiting_for_ctl_with_key(
-            person_root,
-            person::adopt_and_start_change(forge),
-        )))
+        Process::Person(Box::new(person::Person::waiting_for_ctl_with_key(person_root, person::greet_and_adopt())))
     });
     let ctl_root = skein_shell::open_root(root).expect("ctl root");
     fds.push(ctl_root);

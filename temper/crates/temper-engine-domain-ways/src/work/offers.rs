@@ -106,6 +106,16 @@ pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> R
     }
 }
 
+/// Name the offered ways when a party names an exit that cannot start directly.
+pub fn check_party_start(project: &[u8], catalog: &Catalog<'_>, way: &Way) -> Result<(), Refusal> {
+    if is_landing(way)
+        && let Err(Refusal::Words(why)) = check_start(way)
+    {
+        return Err(Refusal::Words(bytes::concat(&[&why, b"; ", project, b" offers ", &list_names(&names(catalog))])));
+    }
+    Ok(())
+}
+
 /// Select the offered start of a follow, excluding landing exits from the alternatives.
 /// # Errors
 /// The way is not offered or it does not start with a change.
@@ -131,27 +141,35 @@ fn select_follow(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>) -> 
     if let Some(name) = name
         && let Err(Refusal::Words(_)) = &result
     {
-        let offered = read_offered(catalog)?;
-        let mut names: List<&[u8]> = List::uncapped();
-        for way in &offered {
-            if method::exit_kind(way) != Some(method::ExitKind::Landing) {
-                if !names.is_empty() {
-                    names.push(b", ").expect("separator per offered way");
-                }
-                names.push(&way.name).expect("one name per offered way");
-            }
-        }
-        let listed = bytes::concat(names.as_slice());
+        let listed = follow_start_names(catalog)?;
         return Err(Refusal::Words(bytes::concat(&[
             b"way `",
             name,
             b"` isn't offered in ",
             project,
             b"; it offers ",
-            if listed.is_empty() { b"none".as_slice() } else { &listed },
+            &listed,
         ])));
     }
     result
+}
+
+/// Read the alternatives a follow can select; a fault in an offered way is a refusal.
+fn follow_start_names(catalog: &Catalog<'_>) -> Result<Box<[u8]>, Refusal> {
+    let offered = read_offered(catalog)?;
+    let mut names: List<&[u8]> = List::uncapped();
+    for way in &offered {
+        if !is_landing(way) {
+            if !names.is_empty() {
+                names.push(b", ").expect("separator per offered way");
+            }
+            names.push(&way.name).expect("one name per offered way");
+        }
+    }
+    if names.is_empty() {
+        return Ok(b"none".as_slice().into());
+    }
+    Ok(bytes::concat(names.as_slice()))
 }
 
 /// The named way at this revision, also used to move an already running work.
@@ -240,6 +258,15 @@ pub fn select_exit(catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> Result<Way, 
 }
 
 fn offer_refusal(what: &[u8], project: &[u8], names: &[method::Name]) -> Refusal {
+    Refusal::Words(bytes::concat(&[what, b" in ", project, b"; it offers ", &list_names(names)]))
+}
+
+/// List ways in catalogue or grant order.
+#[must_use]
+pub fn list_names(names: &[method::Name]) -> Box<[u8]> {
+    if names.is_empty() {
+        return b"none".as_slice().into();
+    }
     let mut pieces: List<&[u8]> = List::uncapped();
     for name in names {
         if !pieces.is_empty() {
@@ -247,7 +274,21 @@ fn offer_refusal(what: &[u8], project: &[u8], names: &[method::Name]) -> Refusal
         }
         pieces.push(name).expect("offered names");
     }
-    Refusal::Words(bytes::concat(&[what, b" in ", project, b"; it offers ", &bytes::concat(pieces.as_slice())]))
+    bytes::concat(pieces.as_slice())
+}
+
+/// List ways for a direct start, or the whole offer if it only has exits.
+#[must_use]
+pub fn start_names(catalog: &Catalog<'_>) -> Box<[u8]> {
+    let offered = names(catalog);
+    let mut starts = List::with_capacity(u32::try_from(offered.len()).expect("bounded catalogue"));
+    for name in &offered {
+        match read_way(catalog, name) {
+            Ok(way) if is_landing(&way) => {}
+            Ok(_) | Err(_) => starts.push(name.clone()).expect("at most one start per offered name"),
+        }
+    }
+    if starts.is_empty() { list_names(&offered) } else { list_names(starts.as_slice()) }
 }
 
 #[must_use]

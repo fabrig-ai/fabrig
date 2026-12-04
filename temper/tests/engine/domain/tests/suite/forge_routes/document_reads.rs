@@ -22,18 +22,17 @@ fn goal_with_room() -> (World, u64) {
 }
 
 fn world_with_room() -> World {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         true,
         STEPS,
         Gate::default(),
         None,
-        StoryLimits { forge_commits: Some(64), ..StoryLimits::default() },
+        goal_branch::with_goals(StoryLimits { forge_commits: Some(64), ..StoryLimits::default() }),
     )
     .with_forge_pages(b"https://docs.example/forge/");
-    world.adopt();
-    world
+    goal_branch::method(world)
 }
 
 fn file(path: &[u8], content: &[u8]) -> raw::File {
@@ -129,7 +128,7 @@ fn versions(world: &mut World, task: u64, page: u32) -> engine::DocumentsVersion
 #[test]
 fn documents_read_pins_the_files_and_pages_the_head_history() {
     let (mut world, task) = goal_with_room();
-    let base = world.fake.branch(b"org/repo", b"main").expect("home exists");
+    let base = fake::root_commit(&mut world.fake, &world.fake_env.limits, Box::new([])).expect("the documents root");
     let mut ids = Vec::new();
     let mut parent = base;
     for i in 0..SAVES {
@@ -279,11 +278,8 @@ fn offered_documents_keep_the_pinned_history_before_and_after_the_first_save() {
     use super::work_documents::{edit, invite_next, park_with_documents, record, save};
     const CHAT: u64 = 10;
     let mut world = world_with_room();
-    let request = super::goal_branch::goal_request(&world, true);
-    let people::Outcome::Created { first: work, last, .. } = milestones::ask(&mut world, 90, request) else {
-        panic!("the work starts while its worker is absent")
-    };
-    assert_eq!(work, last);
+    let request = goal_branch::goal_request(goal_branch::DEFAULT_WORDS);
+    let work = goal_branch::start_goal(&mut world, 90, request);
     assert_eq!(world.assigned, []);
     let read_ref = format!("refs/temper/temper/{work}/d{CHAT}").into_bytes().into_boxed_slice();
     let write_ref = format!("refs/temper/temper/{work}/d{work}").into_bytes().into_boxed_slice();

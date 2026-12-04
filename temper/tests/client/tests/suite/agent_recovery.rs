@@ -2,8 +2,10 @@ use jig_client_kit::harness::FrontFault;
 use skein_lib::Duration;
 use temper_client_world::{app::Temper, fixtures, front::Joint};
 
-const CHAT: &[&[u8]] = &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"hello", b"Hello"];
-const AGAIN: &[&[u8]] = &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"second", b"Again"];
+const CHAT: &[&[u8]] =
+    &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"hello", b"Hello"];
+const AGAIN: &[&[u8]] =
+    &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"second", b"Again"];
 const ADOPT: &[&[u8]] = &[
     b"repository",
     b"adopt",
@@ -26,8 +28,8 @@ type World = jig_client_kit::harness::World<Temper, Joint>;
 type Client = jig_client_kit::harness::ClientId;
 fn world() -> World {
     let mut world = fixtures::world(fixtures::SEED);
-    // The proposal fixture leaves authority for a second chat in the same period.
-    *world.front() = Joint::with_goal_proposals(fixtures::SEED, fixtures::domain_limits());
+    // The recovery fixture leaves authority for a second chat in the same period.
+    *world.front() = Joint::with_agent_recovery(fixtures::SEED, fixtures::domain_limits());
     world
 }
 fn cut_chat() -> (World, Client, u64) {

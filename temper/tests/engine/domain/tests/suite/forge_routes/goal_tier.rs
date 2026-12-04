@@ -34,25 +34,11 @@ fn world() -> (World, engine::Assignment, Box<[u8]>) {
     else {
         panic!("worker hello")
     };
+    worker.jobs = Box::new([temper_engine_service_vocabulary::limits::close_bound()]);
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     worker.bounds.inbox = world.env.limits.tasks.inbox_messages;
     world.send(hello);
-    let intent = tier_runs::goal(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].symbols = Box::new([people::Symbol { connector: 0, symbol: 1 }]);
-    let goal = assigned_chat(
-        &mut world,
-        GOAL_REQUEST,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = tier_runs::goal(&mut world, GOAL_REQUEST);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     until(&mut world, RUN_TICKS, "main baseline finished", |world| {
         tier_runs::tier(world).record.sequence == BASELINE_SEQUENCE
@@ -75,10 +61,9 @@ fn baseline(world: &mut World, goal: &engine::Assignment, branch: &[u8]) {
 
 fn change(world: &mut World, goal: &engine::Assignment, branch: &[u8], call: u64, path: &[u8], content: &[u8]) -> u64 {
     read_messages(world, goal);
-    let input = smith_domain_run::HostInput::attested(
-        br#"{"words":"Repair or extend the goal branch","landing":"goal"}"#.as_slice().into(),
-    )
-    .expect("change input");
+    let input =
+        smith_domain_run::HostInput::attested(br#"{"words":"Repair or extend the goal branch"}"#.as_slice().into())
+            .expect("change input");
     let temper_engine_smith::Decoded::Call(decoded) = temper_engine_smith::call(
         smith_domain_run::CallName {
             activation: goal.attempt,
@@ -379,6 +364,18 @@ fn a_goals_close_ends_its_branchs_following() {
     answer.read = taken.map(Token::new);
     answer.turns = turns;
     world.send(event);
+    let job = goal_closer::close_job(&mut world);
+    let tasks::Party::Task(close) = task(&world, job.run.raw()).requester else {
+        panic!("close job belongs to a change")
+    };
+    goal_closer::finish_close(&mut world, close, &branch, &job);
+    let closer = task(&world, goal.task).closer.expect("goal's closer");
+    let landing = goal_closer::wait_landing(&mut world, closer);
+    let head = goal_branch::branch_tip(&mut world, &branch);
+    goal_landing::status(&mut world, head, raw::Check::Passed);
+    until(&mut world, LANDING_TICKS, "whole goal landed", |world| {
+        matches!(tier_runs::change(world, landing).change.state, State::Landed { .. } | State::Cleared { .. })
+    });
     until(&mut world, LANDING_TICKS, "goal ended and branch released", |world| {
         matches!(task(world, goal.task).phase, tasks::Phase::Ended(tasks::Ending::Done(_)))
             && goal_branch::forge_hold(world, &branch).is_none()
@@ -397,6 +394,13 @@ fn a_goals_close_ends_its_branchs_following() {
         assert_eq!(run.conclusion, Some(raw::Conclusion::Failure));
         assert_eq!(translate::commit(run.commit), merge(&world, failing));
     }
+    // A close also deletes its branch. Re-create the name as an unrelated branch
+    // before moving it; a name alone must not make it a followed goal again.
+    assert!(world.fake.branch(b"org/repo", &branch).is_none());
+    assert_eq!(
+        world.external(1, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: head })),
+        raw::Answer::Branch(raw::Created::Created)
+    );
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"after", b"after goal close", 1)
         .expect("released branch moved");
     world.advance_to(world.env.now.saturating_add(GOAL_SPAN));
@@ -405,7 +409,9 @@ fn a_goals_close_ends_its_branchs_following() {
     }
     assert_eq!(goal_runs(&world).len(), runs.len(), "a released branch starts no more runs");
     assert!(named_tier(&world, b"goal").goals.is_empty());
-    assert_eq!(tier_runs::tier(&world).record.sequence, BASELINE_SEQUENCE);
+    let main = &tier_runs::tier(&world).record;
+    assert_eq!(main.sequence, BASELINE_SEQUENCE + 1, "only the whole goal landed into main");
+    assert_eq!(main.judged.as_ref().expect("main verdict").tip, merge(&world, landing));
     eprintln!("seed={}, simulated={:?}", tier_runs::SEED, world.env.now);
     world.close();
 }

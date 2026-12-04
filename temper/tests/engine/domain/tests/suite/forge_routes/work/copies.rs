@@ -16,6 +16,7 @@ mod branches;
 mod chats;
 #[path = "copies/delegate.rs"]
 mod delegate;
+pub(crate) use delegate::hearing::accepted_goal;
 #[path = "copies/exits.rs"]
 mod exits;
 #[path = "copies/holdings.rs"]
@@ -57,6 +58,17 @@ fn copy(world: &World, task: u64) -> &forge_top::CopyRecord {
     };
     let forge_top::Stored::Copy(copy) = row.as_ref() else { panic!("copy row") };
     copy
+}
+
+pub(in crate::forge_routes) fn offer_for_test(
+    world: &mut World,
+    run: &engine::Assignment,
+    way: &[u8],
+    words: &[u8],
+) -> u32 {
+    let number = copy(world, run.task).next_offer;
+    multiple::deliver_exit_with_body(world, run, way, b"The requested work", words);
+    number
 }
 
 fn first_turn(world: &mut World, task: u64) -> engine::Assignment {
@@ -1582,18 +1594,31 @@ pub(super) fn chat_request() -> StartChat {
     }
 }
 
+fn ask_temper(world: &World, words: &[u8]) -> people::PartyIntent {
+    let mut ask = world.chat(PROJECT, words);
+    let Some(Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) = ask.ops.get_mut(0) else {
+        unreachable!("chat creation")
+    };
+    // Ask temper still has a non-copy chat, on stock charter 11.
+    batch[0].executor = people::TaskExecutor::Agent { charter: 11 };
+    batch[0].flags.ended_by = people::EndedBy::Requester;
+    batch[0].wake = None;
+    ask
+}
+
 fn ordinary_start(world: &mut World, key: u8) -> u64 {
     let before = test_access::core(world.root.test_engine()).tasks.view_tasks().len();
-    let ask = adoption_chat(world);
-    review_person(world, key, ask);
-    world.until(Until::Ready);
+    let ask = ask_temper(world, b"Explain how our work runs");
+    let outcome = milestones::ask(world, key, ask);
+    let people::Outcome::Created { first, .. } = outcome else { panic!("Ask temper did not start: {outcome:?}") };
     let live = test_access::core(world.root.test_engine()).tasks.view_tasks();
-    assert_eq!(live.len(), before + 1, "ordinary chat starts");
-    live.last().expect("new ordinary chat").number
+    assert_eq!(live.len(), before + 1, "non-copy chat starts");
+    assert!(world.root.forge().copy(first).is_none());
+    first
 }
 
 #[test]
-fn copy_start_uses_the_live_per_person_cap_and_ignores_ordinary_chat() {
+fn copy_start_uses_the_live_per_person_cap_and_ignores_ask_temper() {
     let mut world = bounded_copies(2);
     host_stock(&mut world);
     let ordinary = ordinary_start(&mut world, 193);

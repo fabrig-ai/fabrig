@@ -1,5 +1,9 @@
 # The whole story's mockups: the web and the phone
 
+These mockups predate the retirement of the workflow presets and old
+start doors (`../../../draft/ways-only.md`, 7). Their drawings of those
+features are not current contracts.
+
 Drawn 2026-11-08 with the user, for `../../../draft/whole-story.md`,
 section 9, and `../../../draft/surfaces.md`, whose pages they draw. Plain
 pages with one stylesheet, `whole-story.css`: open one from a checkout,
@@ -21,11 +25,9 @@ star, code a grey square, on the chips as on the path.
   `work.html`, `team.html` and `how.html`; on a phone, `phone-home.html`,
   `phone-need.html` and `phone-tell.html`. A Sunday morning on one
   deployment with four projects: vsr, vsr-rs, cowsql and fabrig.
-- **`pair/`:** one person, one project, You approve, as the stock has it:
-  no agent's review. `pair/first-run.html` is its Home while To begin
+- **`pair/`:** one person, one project, with the owner approving and no agent review. `pair/first-run.html` is its Home while To begin
   shows.
-- **`team/`:** three people, one project, Agents review with sign-offs by
-  path.
+- **`team/`:** three people, one project, with agent review and sign-offs by path.
 - **The terminal's frames** are `../../tui/whole-story/`.
 
 Names, numbers and questions in them are made up. Their words, parts,

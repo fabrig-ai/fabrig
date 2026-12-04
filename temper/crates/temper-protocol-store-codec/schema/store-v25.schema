@@ -505,7 +505,7 @@ record SettingsTier { name: bytes 32 workflow: bytes 255 ignored: list 1114240 b
 record RepositoryGates { forge: u16 repository: u32 gates: bytes 1114240 pieces SettingsGate tiers: bytes 1114240 pieces SettingsTier }
 record ProjectGates { repositories: bytes 1114240 pieces RepositoryGates }
 
-record ProjectWays { drafts: bool goals: bool changes: bool way: u32 }
+record ProjectWays { dropped drafts: bool = false dropped goals: bool = false dropped changes: bool = false dropped way: u32 = 0 }
 # What reaches a person (temper/docs/design/domain/forge/attention.md, 6).
 record ReachKindOf { kind: ReachKind }
 enum ClassSubject { kind: ReachKindOf, set: ReachSet }
@@ -514,7 +514,7 @@ record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass act:
 record PathSet { number: u8 name: bytes 40 patterns: list 6 bytes 80 }
 record ProjectClasses { items: list 20 ClassItem sets: list 6 PathSet }
 record CharterWords { line: text 120 }
-record ProjectWords { headline: text 120 lede: text 480 }
+record ProjectWords { dropped headline: text 120 = "" dropped lede: text 480 = "" }
 
 # A project's follows (temper/docs/design/domain/forge/follows.md, 2).
 record Dependency { project: u32 }

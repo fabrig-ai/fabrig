@@ -4,24 +4,6 @@
 use alloc::boxed::Box;
 
 #[must_use]
-pub fn project_words_to_record(value: &temper_engine_domain_forge::settings::ProjectWords) -> temper_client_protocol_wire::v1::ProjectWords {
-    let temper_engine_domain_forge::settings::ProjectWords { headline: field_000000, lede: field_000001 } = value;
-    temper_client_protocol_wire::v1::ProjectWords {
-        headline: field_000000.clone(),
-        lede: field_000001.clone()
-    }
-}
-
-#[must_use]
-pub fn project_words_to_domain(record: temper_client_protocol_wire::v1::ProjectWords) -> temper_engine_domain_forge::settings::ProjectWords {
-    let temper_client_protocol_wire::v1::ProjectWords { headline: field_000000, lede: field_000001 } = record;
-    temper_engine_domain_forge::settings::ProjectWords {
-        headline: field_000000,
-        lede: field_000001
-    }
-}
-
-#[must_use]
 pub fn rule_freshness_to_record(value: &temper_engine_domain_forge::JudgeFreshness) -> temper_client_protocol_wire::v1::RuleFreshness {
     match value {
         temper_engine_domain_forge::JudgeFreshness::Exact => temper_client_protocol_wire::v1::RuleFreshness::Exact,
@@ -246,28 +228,6 @@ pub fn questions_route_to_domain(record: temper_client_protocol_wire::v1::Questi
     match record {
         temper_client_protocol_wire::v1::QuestionsRoute::None => temper_engine_domain_forge_change::Route::None,
         temper_client_protocol_wire::v1::QuestionsRoute::Up => temper_engine_domain_forge_change::Route::Up,
-    }
-}
-
-#[must_use]
-pub fn project_ways_to_record(value: &temper_engine_domain_forge::settings::ProjectWays) -> temper_client_protocol_wire::v1::ProjectWays {
-    let temper_engine_domain_forge::settings::ProjectWays { drafts: field_000000, goals: field_000001, changes: field_000002, way: field_000003 } = value;
-    temper_client_protocol_wire::v1::ProjectWays {
-        drafts: *field_000000,
-        goals: *field_000001,
-        changes: *field_000002,
-        way: *field_000003
-    }
-}
-
-#[must_use]
-pub fn project_ways_to_domain(record: temper_client_protocol_wire::v1::ProjectWays) -> temper_engine_domain_forge::settings::ProjectWays {
-    let temper_client_protocol_wire::v1::ProjectWays { drafts: field_000000, goals: field_000001, changes: field_000002, way: field_000003 } = record;
-    temper_engine_domain_forge::settings::ProjectWays {
-        drafts: field_000000,
-        goals: field_000001,
-        changes: field_000002,
-        way: field_000003
     }
 }
 

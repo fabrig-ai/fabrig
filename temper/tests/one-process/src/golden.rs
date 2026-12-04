@@ -8,7 +8,7 @@ use crate::{
     world::{self, HarnessProcess, Person, ServiceObserver, Story},
 };
 pub use dev::read_dev;
-use jig_domain_core::{CoreRecord, Record};
+use jig_domain_core::{CoreRecord, Record, settings as s};
 use jig_domain_tasks::{self as tasks, TaskRecord};
 use skein_fake_person::{Find, Step};
 use skein_io::kernel::{Fd, ServiceSignal};
@@ -27,8 +27,6 @@ use temper_playground::{
 thread_local! { static UPGRADED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) }; }
 
 // The floor reader checks the image's pinned landing, not today's maker.
-const RETAINED_CSV_COMMIT: [u8; 32] =
-    [29, 11, 20, 228, 219, 1, 143, 237, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const REPLY_WITHIN: Duration = Duration::from_secs(60);
 const CHAT_REPLY: &str =
     "CSV export is available from widget’s table. The change landed on Playground forge. This was a scripted change.";
@@ -119,50 +117,51 @@ fn new_chat(words: &[u8]) -> Vec<Step<Address>> {
         see(words),
     ]
 }
-#[derive(Clone, Copy)]
-pub(crate) enum CodingWay {
-    Change,
-    Recovery,
-}
-
-impl CodingWay {
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Change => "change",
-            Self::Recovery => "recover",
-        }
-    }
-
-    const fn offer(self) -> &'static str {
-        match self {
-            Self::Change => "Change · Golden coding in flight",
-            Self::Recovery => "Recover a write · Golden coding in flight",
-        }
-    }
-}
-
-pub(crate) fn person(root: Fd, way: CodingWay) -> Person {
+pub(crate) fn person_steps() -> Box<[Step<Address>]> {
     let mut steps = stories::playground::enter();
-    let account_after = u32::try_from(steps.len()).expect("playground entry steps");
-    // Account setup leaves NewChat. Return after adding the deployment account.
     steps.push(Step::Go { address: Address::NewChat });
     stories::playground::csv(&mut steps);
     steps.extend(new_chat(b"Golden coding"));
-    stories::playground::accept(&mut steps, way.offer().as_bytes(), REPLY_WITHIN);
-    steps.push(see(b"You accepted "));
-    Person::welcome(root, steps.into_boxed_slice()).with_browser().with_account_after(account_after)
+    let accept =
+        Find::exactly_named(skein_ui::Role::Button, b"Accept").within(Box::new([skein_fake_person::Target::Role {
+            role: skein_ui::Role::Region,
+            name: b"Offers".as_slice().into(),
+        }]));
+    steps.push(Step::See { find: accept.clone(), within: Duration::from_secs(60) });
+    steps.push(Step::Press { find: accept });
+    steps.push(Step::See {
+        find: Find::named(skein_ui::Role::Status, b"You accepted Change"),
+        within: Duration::from_secs(60),
+    });
+    steps.into_boxed_slice()
 }
-pub(crate) fn llm_scripts(way: CodingWay) -> serde_json::Value {
+
+pub(crate) fn llm_scripts() -> serde_json::Value {
     let mut scripts: serde_json::Value =
         serde_json::from_slice(temper_playground::stories::A.llm).expect("story A scripts");
     scripts["pace"]["reply_ms"] = 0.into();
+    // Pin a changed copy before offering the CSV work, not the untouched base.
+    let csv = scripts["cued"]
+        .as_array_mut()
+        .expect("cued")
+        .iter_mut()
+        .find(|script| script["cue"].as_str().is_some_and(|cue| cue.starts_with("## Task\n\nAdd CSV export to widget")))
+        .expect("CSV chat");
+    csv["turns"].as_array_mut().expect("CSV turns").insert(
+        1,
+        serde_json::json!({
+            "lines":[{"call":"write","arguments":{"path":"csv-plan.txt","content":"CSV plan"}}],
+            "finish":"tool_calls","tokens":1
+        }),
+    );
     let mut model = scripts["models"][0].clone();
     model["name"] = "fake-key".into();
     scripts["models"].as_array_mut().expect("models").push(model);
     scripts["cued"].as_array_mut().expect("cued").push(serde_json::json!({
-        "cue":"## Task\n\nGolden coding\n[Report: at most ",
+        "cue":"## Task\n\nGolden coding\n[Report:",
         "turns":[
-            {"lines":[{"call":"deliver","arguments":{"fields":{"way":way.name(),"title":"Golden coding in flight","body":"Hold work after its first read."}}}],"finish":"tool_calls","tokens":16},
+            {"lines":[{"call":"write","arguments":{"path":"coding-plan.txt","content":"Coding plan"}}],"finish":"tool_calls","tokens":1},
+            {"lines":[{"call":"deliver","arguments":{"fields":{"way":"change","title":"Golden coding in flight","body":"Update the widget."}}}],"finish":"tool_calls","tokens":16},
             {"lines":[{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":2}
         ]
     }));
@@ -178,7 +177,7 @@ pub(crate) fn llm_scripts(way: CodingWay) -> serde_json::Value {
 }
 
 pub(crate) fn llm_peer() -> skein_fake_peers::llm::Peer {
-    let bytes = serde_json::to_vec(&llm_scripts(CodingWay::Change)).expect("golden scripts");
+    let bytes = serde_json::to_vec(&llm_scripts()).expect("golden scripts");
     let document = temper_fake::llm::Document::decode(&bytes).expect("golden LLM document");
     temper_fake::llm::peer(temper_fake::llm::configuration(
         &document,
@@ -271,7 +270,7 @@ impl Judge {
             && !self.checked
             && service.service.wait_state().engine.is_some_and(|state| state.mark_durable)
         {
-            assert_history(&self.store.borrow(), RETAINED_CSV_COMMIT)?;
+            assert_history(&self.store.borrow())?;
             restart_history(&self.store.borrow())?;
             for proc in others.iter_mut() {
                 if let Proc::Other(HarnessProcess::Calls(caller)) = proc {
@@ -349,8 +348,17 @@ impl skein_world::Referee<Proc> for Judge {
     fn overdue(&self, now: Time) -> Option<String> {
         (!self.stopped && now >= Time::from_nanos(60_000_000_000)).then(|| {
             format!(
-                "golden did not settle; tasks {:?}",
-                live(&self.store.borrow()).map(|t| (t.number, t.attempt, &t.phase)).collect::<Vec<_>>()
+                "golden did not settle; tasks {:?}; agents {:?}",
+                live(&self.store.borrow()).map(|t| (t.number, t.attempt, &t.phase)).collect::<Vec<_>>(),
+                self.store
+                    .borrow()
+                    .agent_records
+                    .iter()
+                    .filter_map(|row| match row {
+                        referee::AgentRecord::Start { task, attempt, .. } => Some((*task, *attempt)),
+                        referee::AgentRecord::Answer { .. } => None,
+                    })
+                    .collect::<Vec<_>>()
             )
         })
     }
@@ -359,7 +367,13 @@ impl skein_world::Referee<Proc> for Judge {
     }
 }
 
-fn assert_history(store: &Store, commit: [u8; 32]) -> Result<(), String> {
+fn assert_history(store: &Store) -> Result<(), String> {
+    const FLOOR_COMMIT: [u8; 32] =
+        [29, 11, 20, 228, 219, 1, 143, 237, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    assert_history_for(store, 1, FLOOR_COMMIT)
+}
+
+fn assert_history_for(store: &Store, chat_charter: u32, commit: [u8; 32]) -> Result<(), String> {
     match (&(store.installation), &(Some([9; 16]))) {
         (left, right) if left != right => {
             let finding = String::from("floor installation id");
@@ -415,23 +429,28 @@ fn assert_history(store: &Store, commit: [u8; 32]) -> Result<(), String> {
     if task.session().is_some() {
         return Err(String::from("kept task has no session"));
     }
+    // The opening build retires the default. Live chat 1 holds the old charter by revision.
     let charter = rows
         .values()
-        .find_map(|row| {
-            let Row::Core(Record::Core(CoreRecord::Settings(jig_domain_core::settings::Record::Default {
-                setting: jig_domain_core::settings::Setting::Charter(1),
+        .find_map(|row| match row {
+            Row::Core(Record::Core(CoreRecord::Settings(s::Record::Charter { charter, revision: 1, value })))
+                if *charter == chat_charter =>
+            {
+                value.charter.as_ref()
+            }
+            Row::Core(Record::Core(CoreRecord::Settings(s::Record::Default {
+                setting: s::Setting::Charter(number),
                 default,
-            }))) = row
-            else {
-                return None;
-            };
-            let jig_domain_core::settings::Value::Charter(charter) = &default.value else { return None };
-            Some(charter)
+            }))) if *number == chat_charter => match &default.value {
+                s::Value::Charter(charter) => Some(charter),
+                _ => None,
+            },
+            _ => None,
         })
         .ok_or_else(|| String::from("charter model"))?;
     match (&(charter.policy.model.cache_life_ms), &(0)) {
         (left, right) if left != right => {
-            let finding = String::from("model declares no cache life");
+            let finding = String::from("model cache life");
             return Err(format!("{finding}\n left: {left:?}\nright: {right:?}"));
         }
         _ => {}
@@ -538,7 +557,10 @@ pub fn make(directory: &Path) {
         }
         world.spawn_restartable(programs::service_roots(), programs::service::<Golden>);
         world.spawn_root(skein_sim::Handle::new(client.raw()), |root| {
-            Proc::Other(HarnessProcess::Client(Box::new(SignalHost::new(person(root, CodingWay::Change), None))))
+            Proc::Other(HarnessProcess::Client(Box::new(SignalHost::new(
+                Person::playground_welcome(root, person_steps()).with_account_after(6),
+                None,
+            ))))
         });
         world.spawn(|| Proc::Peer(Box::new(SignalHost::new(llm_peer(), None))));
         world.spawn(|| Proc::Forge(Box::new(SignalHost::new(start.fakes.peer, None))));
@@ -547,8 +569,9 @@ pub fn make(directory: &Path) {
     let Proc::Service(service) = &outcome.procs[0] else { panic!("service first") };
     assert!(service.service.is_empty(), "settled service stop");
     assert!(store.borrow().pending.is_empty(), "no pending commits at stop");
-    let main = stories::playground::outcome(&start.fakes.forge).main;
-    assert_history(&store.borrow(), skein_fake_forge_domain::commit_bytes(main)).expect("golden history");
+    let main = start.fakes.forge.forge.borrow().domain.branch(b"playground/widget", b"main").expect("landed CSV");
+    let commit = skein_fake_forge_domain::commit_bytes(main);
+    assert_history_for(&store.borrow(), 17, commit).expect("golden history");
     files::export(&mut outcome.machine.0.borrow_mut(), directory, &start.deployment);
     world::lower_store(None);
 }
@@ -675,7 +698,10 @@ pub fn read(directory: &Path) {
     );
     let upgraded = std::fs::read_to_string(directory.join("upgraded.txt")).expect("kept upgrade events");
     let jobs = "jig escalation-deciders 4 2 tasks=0\ntemper test-ids-landing 0 1\ntemper test-ids-receipt 0 1 many=0\ntemper test-ids-tier 0 1 many=0 flakes=0 posted=0\ntemper test-ids-verification 0 1 many=0\n";
-    assert_eq!(UPGRADED.with(|lines| lines.borrow().concat()), format!("{jobs}{upgraded}"));
+    assert_eq!(
+        UPGRADED.with(|lines| lines.borrow().concat()),
+        format!("{jobs}{upgraded}temper landed-drafts 0 1 dropped=0\n")
+    );
     world::lower_store(None);
 }
 
@@ -840,11 +866,14 @@ fn startup_configuration(
     document.jig.core.brief.sections = document.jig.core.brief.sections.max(jig_domain_core::CORE_SECTIONS);
     let given = temper_playground::documents::given(&document);
     let temper_service::stock::Given::Own { jig, .. } = &given else { panic!("golden world defaults") };
+    // The kept images' policy, rule and authority rows still name the two retired charters.
+    let kept_charters = jig.charters.len() + 2;
+    let kept_executors = jig.rules.ceiling.delegation.kinds.len() + 2;
     for (name, count) in [
-        ("tasks.charters", jig.charters.len()),
+        ("tasks.charters", kept_charters),
         ("core.templates", jig.templates.len()),
-        ("authority.executors", jig.rules.ceiling.delegation.kinds.len()),
-        ("tasks.executor_kinds", jig.rules.ceiling.delegation.kinds.len()),
+        ("authority.executors", kept_executors),
+        ("tasks.executor_kinds", kept_executors),
     ] {
         let count = u64::try_from(count).expect("configured default count");
         let row = jig_protocol_config::names::NAMES.iter().find(|row| row.name == name).expect("kept count limit");

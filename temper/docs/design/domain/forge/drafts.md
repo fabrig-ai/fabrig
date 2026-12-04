@@ -13,9 +13,11 @@ drops it (`../../draft/ways-only.md`, 9).
   `LandedDraft` (`../../protocol/store.md`, 2), as they were written: a
   draft's repository and path, its project, branch, commit, title,
   writer, time, chat, goal and whether it was ready. No request writes
-  them any more, and the engine keeps no view of them;
-  a store job drops them and the family with them, the user removing
-  the drafts on dev.fabrig.ai first (`../../draft/ways-only.md`, 9).
+  them any more, and the engine keeps no view of them.
+- **Dropped at open:** the store job `landed-drafts` erases every row
+  at the first open of the build that declares it, and a later build
+  drops the family once dev.fabrig.ai has run it
+  (`../../protocol/store-versions.md`, 1).
 
 ## 2. Saying so: `SetDraft`
 

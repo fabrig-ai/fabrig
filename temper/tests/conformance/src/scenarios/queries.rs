@@ -1,9 +1,8 @@
 //! Query deliveries and ended pages checked against the durable index.
-use super::{World, ask, check};
+use super::{World, check};
 use crate::{neighbours::StoryState, observations::Store};
 use jig_conformance::{referee::Violation, scenarios::Action};
 use jig_domain_core::{self as core, documents, reads};
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as root;
@@ -47,15 +46,16 @@ fn read(world: &mut World, from: Option<reads::Cursor>) {
         }),
     );
 }
-fn query_task(world: &World) -> people::PartyIntent {
-    temper_engine_domain_world::walking::as_report(crate::chat(&world.systems.state, &world.store, 1, b"query task"))
+fn start_query_task(world: &mut World, key: u8) {
+    let sign_in = world.systems.state.sign_in.expect("signed in");
+    crate::send(world, crate::start_work(sign_in, key, b"caller", b"query task"));
 }
 
 pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Result<bool, Violation> {
     match action {
         Action::WatchQuery => {
             if *phase < READY && world.systems.state.children.is_empty() {
-                ask(world, if *phase == INITIAL { FIRST_QUERY_CHAT } else { SECOND_QUERY_CHAT }, query_task(world));
+                start_query_task(world, if *phase == INITIAL { FIRST_QUERY_CHAT } else { SECOND_QUERY_CHAT });
                 *phase += 1;
                 return Ok(true);
             }

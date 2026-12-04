@@ -9,11 +9,12 @@ How a new task of one shape is filled: who runs it, the result it gives, what it
 A template is a setting, `template N`, numbered from 1. It is a recipe,
 never an executor: a client fills it, with what its creator gives, into
 a request for a new task, which temper checks as it checks any request.
-A page's ordinary chat uses template 1. A goal defaults to template 2.
-Template 5 is Ask temper, run by charter 11; `chat start --template 5` starts it.
-Template 6 is a design session, run by charter 12, the drafter;
-`chat start --template 6` starts it.
-`--template` selects another offered template.
+The project's chat recipe resolves to template 1, run by charter 17.
+Stock agent work resolves to template 2 unless its recipe names another shape.
+Template 5 is Ask temper, run by charter 11; `chat start --template
+ask-temper` (or `--template 5`) starts it without a copy.
+Templates 4 (`draft-goal`) and 6 (`design-session`) are retired. The
+stock also offers template 7 for a standing role and 8 for a milestone.
 Numbered: the stock's templates take 1 to 32, and your own 33 to 64; a
 template below 33 that the stock doesn't have is refused.
 
@@ -72,10 +73,9 @@ policy's override naming it is refused.
 ## Acting on it
 
 - `temper ctl`: `settings show template` reads one; `settings apply`
-  and `settings propose` change it. `chat start --template chat` starts
-  a chat from the project's chat template; name a different template to
-  use it instead. Without `--template`, `chat start` starts a chat with
-  its own copy rather than starting from a template. `work start` takes
+  and `settings propose` change it. Without `--template`, `chat start`
+  starts a chat with its own copy. Only Ask temper starts from a template
+  here. `work start` takes
   a project's way, not a template; see `temper help ctl-work`.
 - `me` gives each project's templates, with its policy's overrides
   applied.
@@ -86,8 +86,8 @@ policy's override naming it is refused.
 
 For the configuration members that need a restart, read `temper help configuration`.
 
-- ctl starts a chat from a chat's template alone: `chat start
-  --template` refuses one that is no chat's.
+- `chat start --template` refuses any template other than Ask temper
+  before sending a start (exit 1), naming the project's ways.
 - A template whose result is an approval is accepted, but an agent given
   one can only fail.
 - A template with `shallower` 0 is accepted, but no task can be made

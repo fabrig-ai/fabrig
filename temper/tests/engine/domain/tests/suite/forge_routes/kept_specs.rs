@@ -129,6 +129,7 @@ fn before_world(text: &'static str, malformed_close: bool) -> (World, u64) {
         turn: true,
         close_kind: Some(true),
         goal_closer: true,
+        scripted_ways: true,
         slots: Some(SLOTS),
         tasks: Some(32),
         tree_tasks: Some(64),
@@ -152,7 +153,17 @@ fn before_world(text: &'static str, malformed_close: bool) -> (World, u64) {
         out.as_slice().into()
     });
     // The setup worker can run people and their delegates, but no jobs.
-    landing::produced_with_worker(world, hello(Box::new([])))
+    landing::produced_with_worker_and_files(
+        world,
+        hello(Box::new([])),
+        &[
+            (b".temper/ways.toml", b"offer = ['coordinate', 'goal']\n[defaults]\nquestions = 'up'\n"),
+            (b".temper/ways/goal.toml", super::goal_branch::SCRIPTED_GOAL),
+            super::goal_branch::COORDINATOR,
+            super::goal_branch::BUILDER,
+        ],
+        Some(100),
+    )
 }
 
 fn run_kept_jobs(before: Before, malformed_close: bool) {

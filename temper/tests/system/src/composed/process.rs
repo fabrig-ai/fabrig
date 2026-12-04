@@ -364,7 +364,12 @@ impl Process {
     pub(crate) fn request(&mut self, request: agent::process::Request, around: &mut Around<'_>) {
         let event = match request {
             agent::process::Request::Spawn { owner, workspace, .. } => {
-                assert!(self.owner.replace(owner).is_none(), "one spawned agent");
+                assert!(
+                    self.owner.replace(owner).is_none(),
+                    "one spawned agent: task {:?}, old process {:?}",
+                    around.assignment.map(|a| (a.task, a.charter)),
+                    self.agent.as_ref().map(Agent::answer)
+                );
                 assert_eq!(workspace.is_some(), around.repository);
                 around.observed.spawns += 1;
                 agent::process::Event::Spawned { owner, process: PROCESS }
@@ -520,8 +525,7 @@ impl Process {
             configure(&mut settings);
         }
         if self.wire {
-            let client =
-                around.playback.map_or_else(smith_protocol_llm_world::fixture::limits, |deck| deck.limits).client;
+            let client = around.playback.map_or_else(super::provider::wire_limits, |deck| deck.limits).client;
             settings.limits.session.completion_blocks = client.output_items;
             settings.limits.session.failure_bytes = client.detail_bytes;
             settings.limits.session.completion_bytes =

@@ -297,6 +297,8 @@ fn agent_for_with_options(
     settings.limits.run.host_tools = host_tool_count();
     settings.limits.run.brief_sections = 16;
     settings.limits.session.spend = settings.budget.spend;
+    settings.limits.session.budget.turns = settings.budget.turns;
+    settings.limits.session.budget.time = settings.budget.time;
     let largest = smith::max_turn_bytes(&settings.limits).expect("bounded Smith turn");
     // This composed story commits the run's turns after its answer, so its
     // window covers the charter's entire bounded activation.
@@ -476,4 +478,52 @@ pub fn assignments(root: &Driver) -> Vec<engine::Assignment> {
         }
     }
     assignments
+}
+
+/// Start the reporting fixture in its own way, with edges for the owner and leaves.
+pub fn start_reporting(driver: &mut Driver, key: u8, words: &[u8], tracked: bool) -> engine::Assignment {
+    const REPORTING: &[u8] = br"
+headline = 'Report'
+start = 'director'
+takes = ['words']
+[tasks.director]
+executor = { agent = 'fixture' }
+delegates = { owner = {}, report = {} }
+[tasks.owner]
+executor = { agent = 'fixture' }
+delegates = { report = {} }
+[tasks.report]
+executor = { agent = 'fixture' }
+[reaches]
+wording = 'decide'
+";
+    let tracked_recipe = std::str::from_utf8(REPORTING)
+        .expect("reporting fixture")
+        .replace("[tasks.director]", "[tasks.director]\ntracked = true");
+    let recipe = if tracked { tracked_recipe.as_bytes() } else { REPORTING };
+    driver.adopt_way_home(
+        key,
+        &[
+            (b".temper/ways.toml", b"offer = ['reporting']\n"),
+            (b".temper/ways/reporting.toml", recipe),
+            (b".temper/charters/fixture.md", b"+++\nsettings = 'fixture'\n+++\nReport within your authority.\n"),
+        ],
+        &[],
+    );
+    let mut work = temper_engine_domain_world::starting::call(Some(b"reporting"));
+    work.words = words.into();
+    work.values.budget = Some(jig_domain_tasks::TemplateBudget::AsAllowed { cap: None });
+    let task = driver.start_work(key.checked_add(1).expect("fixture request key"), work);
+    let assignment = driver.last_assignment();
+    assert_eq!(assignment.task, task);
+    assignment
+}
+
+/// Register the fixture's named charter and the host's starting shapes.
+pub fn reporting_config(config: &mut engine::Config) {
+    temper_engine_domain_world::fixtures::way_shapes(config);
+    let goal = config.core.defaults.templates.iter_mut().find(|row| row.number == 2).expect("goal shape");
+    goal.contract = jig_domain_tasks::Contract::Report { words: 128 };
+    let index = config.core.defaults.charters.iter().position(|row| row.number == 5).unwrap_or(0);
+    config.core.defaults.charters[index].name = Some(b"fixture".as_slice().into());
 }

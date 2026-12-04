@@ -37,24 +37,21 @@ A charter holds:
   families and authority permit;
 - its tools in the workspace: to inspect, to modify (write, edit and remove
   files), to run a shell, to open sub-agents; a run modifies files only
-  where it can deliver them, a change's run: a chat's, a goal's or an
-  advisor's run reads alone, whatever its charter says;
+  in a copy it can deliver from, such as a change's or a chat's. A goal
+  or advisor without a writable copy reads alone;
 - the hosts that may run it: the deployment's workers, the engine, or
   both;
 - a run's limits: its turns and time, a reserve of each for finishing,
   how long it waits idle, and the timeout of its calls to temper's
   tools.
 
-The stock holds eight charters: 1 for chats, 2 for coding, 4 for reviews,
-5 for the goal's agent, 9 for the status agent, 10 for a model's trial,
-11 for Ask temper and 12 for design sessions. Ask temper explains temper and turns how a person describes
-their work into a proposal of settings (`temper help chat`).
-The status agent writes the few lines at the top
-of a project's Home from the facts in its task, with no tools.
-Charter 10 runs one short turn,
-with no tools, paid by the person. It is never offered as an executor;
-the stock's rules offer seven charter executors, procedures 2, 3 and 4,
-merge job 3 and roles 0, 1 and 2.
+The stock holds eleven charters: 2 for coding, 4 for reviews, 5 for the
+goal's agent, 9 for the status agent, 10 for a model trial, 11 for Ask
+temper, 13 for standing roles, 14 for the triager, 15 for the prover,
+16 for the porter and 17 for chats with a copy. Ask temper explains
+temper and proposes settings (`temper help chat`). The status agent
+writes the brief at the top of a project's Home. Charter 10 runs one
+short turn with no tools. The stock does not delegate to it.
 
 Charters 5 and 2 are built from the stock's set of charter files in
 `temper/crates/temper-engine-service-stock/charters/`: `common`, `goal`, `design`, `designer`,
@@ -194,7 +191,7 @@ Tasks made before keep it, on their revision.
 
 - `temper ctl`: `settings show` reads one, as the newest revision or a
   held one has it; `settings apply` and `settings propose` change it.
-- Ask temper reads charters with `see settings charter 1`, using the
+- Ask temper reads charters with `see settings charter 17`, using the
   charter number it needs, and proposes with `propose_settings`.
   A charter of a deployment's own that names the settings family and
   not asking reads with `settings` when its task's authority holds that

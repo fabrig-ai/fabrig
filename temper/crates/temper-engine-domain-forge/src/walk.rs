@@ -69,6 +69,17 @@ impl Walk {
         Some(read)
     }
 
+    /// Admission was refused before the forge saw the page. Retry the
+    /// offered read without spending another page of the walk's budget.
+    pub(crate) fn refused_read(&self) -> Option<Read> {
+        let State::Walking(work) = &self.state else { return None };
+        let page = match work.folder.in_flight? {
+            Side::Left => work.folder.left?,
+            Side::Right => work.folder.right?,
+        };
+        Some(page.read())
+    }
+
     /// The caller routes the answer to this walk's in-flight call: a tree
     /// answer does not carry its object or page back.
     pub(crate) fn answered(&mut self, result: Result<Answer, Error>) {
@@ -245,6 +256,12 @@ struct Page {
     number: u32,
 }
 
+impl Page {
+    fn read(self) -> Read {
+        Read::Tree { object: self.object, page: self.number }
+    }
+}
+
 #[derive(Hash, Debug)]
 struct Folder {
     left: Option<Page>,
@@ -268,7 +285,7 @@ impl Folder {
         }
         let (side, page) = if let Some(page) = self.left { (Side::Left, page) } else { (Side::Right, self.right?) };
         self.in_flight = Some(side);
-        Some(Read::Tree { object: page.object, page: page.number })
+        Some(page.read())
     }
 
     fn record(&mut self, side: Side, entries: Box<[TreeEntry]>, more: bool) -> bool {

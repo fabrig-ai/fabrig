@@ -109,6 +109,9 @@ impl ForgeStand {
                 config.limits.name_bytes.max(u32::try_from(setup.name.len()).expect("fixture name"));
         }
         for setup in &setups {
+            // A story can seed a method and still push one additional file.
+            let files = u32::try_from(setup.tree.len()).expect("bounded fixture tree");
+            config.limits.files = config.limits.files.max(files.saturating_add(1));
             for file in &setup.tree {
                 config.limits.content_bytes =
                     config.limits.content_bytes.max(u32::try_from(file.content.len()).expect("fixture file"));
@@ -239,9 +242,19 @@ impl ForgeStand {
         let name = self.repositories.get(&repository).expect("worker repository");
         let expected = self.domain.branch(name, branch);
         let parent = expected.unwrap_or_else(|| self.domain.branch(name, b"main").expect("repository's main head"));
-        let files = Box::new([raw::File { path: b"file".as_slice().into(), content: checked_content(passing).into() }]);
-        let commit = fake::commit_tree(&mut self.domain, &self.env.limits, Some(parent), None, files, b"")
-            .expect("scripted worker commit fits");
+        // A worker changes one file; the rest of the checkout, including the
+        // project's way and charter files, stays in the commit.
+        let source = self.domain.object(parent).expect("worker's parent commit");
+        let mut files: Vec<_> = source
+            .tree
+            .iter()
+            .filter(|(path, _)| path.as_ref() != b"file")
+            .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
+            .collect();
+        files.push(raw::File { path: b"file".as_slice().into(), content: checked_content(passing).into() });
+        let commit =
+            fake::commit_tree(&mut self.domain, &self.env.limits, Some(parent), None, files.into_boxed_slice(), b"")
+                .expect("scripted worker commit fits");
         (expected, commit)
     }
 

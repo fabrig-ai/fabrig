@@ -16,9 +16,7 @@ fn change_world() -> (ClientWorld, u64) {
     let mut limits = fixtures::domain_limits();
     limits.client.domain.text = REVIEW_TEXT_BYTES;
     let mut front = Joint::with_change_landing(fixtures::SEED, &limits);
-    front.engine.forge =
-        Some(temper_engine_domain_world::forge_stand::ForgeStand::with_checks(fixtures::REPOSITORIES, &[b"build"]));
-    fixtures::adopt_change_repository(&mut front);
+    fixtures::adopt_copy_ways(&mut front, &[b"build"]);
     front.engine.forge.as_mut().expect("fake forge").push_branch(7, b"temper/qa");
     let task = fixtures::goal_with_pushed_change(&mut front, b"temper/qa");
     let world =
@@ -224,7 +222,13 @@ fn a_page_first_opened_after_landing_reads_its_ended_review() {
         driver.settle();
         if let Some(assignment) = driver.delivered.iter().find_map(|delivery| {
             if let engine::Delivery::Assigned { assignment, .. } = delivery {
-                (assignment.task != task).then_some(assignment.clone())
+                driver
+                    .task(assignment.task)
+                    .filter(|row| {
+                        row.requester == jig_domain_tasks::Party::Task(task)
+                            && matches!(row.contract, jig_domain_tasks::Contract::Verdict { .. })
+                    })
+                    .map(|_| assignment.clone())
             } else {
                 None
             }

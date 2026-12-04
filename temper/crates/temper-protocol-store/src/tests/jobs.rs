@@ -18,11 +18,27 @@ use skein_lib::Wall;
 use temper_engine_domain_forge_vocabulary as d;
 
 pub(super) const JOB: &str = "deleted-repository-forge-rows";
+pub(super) const LANDED_DRAFTS: &str = "landed-drafts";
 pub(super) const A: Repository = Repository { forge: 1, repository: 7 };
 pub(super) const B: Repository = Repository { forge: 1, repository: 20 };
 
 pub(super) fn encoded(stored: &Stored) -> JobRow {
     JobRow { key: keys::encode(&d::stored_key(stored), u32::MAX).unwrap(), value: records::encode(stored) }
+}
+pub(super) fn landed_draft(repository: Repository, path: &[u8]) -> Stored {
+    Stored::LandedDraft(d::LandedDraft {
+        repository,
+        path: Box::from(path),
+        project: 1,
+        branch: Box::from(b"main".as_slice()),
+        commit: [1; 32],
+        title: Box::from(b"A landed draft".as_slice()),
+        writer: 1,
+        at: Wall::EPOCH,
+        chat: None,
+        goal: None,
+        ready: true,
+    })
 }
 fn present() -> jobs::Present {
     jobs::Present { repositories: Box::new([A]), forges: Box::new([(1, false)]), last: 1 }
@@ -372,6 +388,52 @@ fn deleted_repository_job_refuses_unreadable_rows_and_keys() {
     }
 }
 
+fn landed_draft_page() -> JobPage {
+    let rows = [b"a.md", b"b.md", b"c.md"].map(|path| JobRow {
+        key: keys::encode(&d::Key::LandedDraft { repository: B, path: Box::from(path.as_slice()) }, u32::MAX).unwrap(),
+        value: Box::new([0]), // The job does not decode values.
+    });
+    page(Box::new(rows), 3, u32::MAX)
+}
+
+fn assert_erases(answer: &jig_protocol_store::JobAnswer, rows: &[JobRow]) {
+    assert_eq!(answer.writes.len(), rows.len());
+    for (write, row) in answer.writes.iter().zip(rows) {
+        let JobWrite::Erase { key } = write else { panic!("expected erase, got {write:?}") };
+        assert_eq!(key, &row.key);
+    }
+    assert_eq!(answer.counts.as_ref(), [u64::try_from(rows.len()).unwrap()]);
+}
+
+#[test]
+fn landed_drafts_erases_each_row_by_key_in_page_order() {
+    let input = landed_draft_page();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let answer = jobs::page(LANDED_DRAFTS, &input, &jobs::Present::default(), &bounds).unwrap();
+    assert_eq!(answer.through, None);
+    assert_erases(&answer, &input.rows);
+}
+
+#[test]
+fn landed_drafts_stops_at_write_and_byte_room_and_names_the_last_erased_key() {
+    let mut input = landed_draft_page();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let present = jobs::Present::default();
+    let first = JobWrite::Erase { key: input.rows[0].key.clone() }.bytes();
+    let two = first + JobWrite::Erase { key: input.rows[1].key.clone() }.bytes();
+    for room in [JobRoom { writes: 2, bytes: u64::MAX }, JobRoom { writes: 3, bytes: two }] {
+        input.room = room;
+        let answer = jobs::page(LANDED_DRAFTS, &input, &present, &bounds).unwrap();
+        assert_eq!(answer.through, Some(input.rows[1].key.clone()));
+        assert_erases(&answer, &input.rows[..2]);
+    }
+    for room in [JobRoom { writes: 0, bytes: u64::MAX }, JobRoom { writes: 1, bytes: first - 1 }] {
+        input.room = room;
+        let refusal = jobs::page(LANDED_DRAFTS, &input, &present, &bounds).unwrap_err();
+        assert_eq!(refusal.key, Some(input.rows[0].key.clone()));
+    }
+}
+
 #[test]
 fn declared_job_names_are_pinned() {
     let names: Vec<_> = crate::OWNER_SET.jobs.iter().map(|job| job.name).collect();
@@ -382,7 +444,8 @@ fn declared_job_names_are_pinned() {
             "test-ids-receipt",
             "test-ids-tier",
             "test-ids-verification",
-            "deleted-repository-forge-rows"
+            "deleted-repository-forge-rows",
+            LANDED_DRAFTS,
         ]
     );
 }

@@ -1,15 +1,14 @@
 //! Close a goal leaving its own plan (temper/docs/design/domain/forge/goal-plan.md, 6).
-use super::goal_branch::{branch_tip, forge_hold, goal_request};
+use super::goal_branch::{self, branch_tip, forge_hold};
 use super::goal_closer::{
     add_change, closer_row, finish_close, make_closer, result_words, wait_ended, wait_held, wait_landing,
 };
 use super::goal_closes::{
     acknowledge_goal_close, awakened, finish_outdated, next_catch_up, park_escalation_reminder, park_goal,
 };
-use super::goal_landing::{ended, mine, row};
+use super::goal_landing::{ended, row};
 use super::prepared_landing::{self as prepared, next_job};
 use super::*;
-use jig_domain_contract::ops::{Batch, Op};
 use skein_forge::api::Read;
 
 const STEPS: u32 = 1000;
@@ -42,7 +41,7 @@ fn fixture(jobs: Box<[jig_domain_link::JobBound]>, project_plan: bool) -> (World
         gates: Box::new([]),
         approvals: Box::new([]),
     }]);
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         true,
@@ -50,6 +49,7 @@ fn fixture(jobs: Box<[jig_domain_link::JobBound]>, project_plan: bool) -> (World
         Gate::default(),
         None,
         StoryLimits {
+            scripted_ways: true,
             slots: Some(4),
             tasks: Some(32),
             tree_tasks: Some(64),
@@ -67,7 +67,7 @@ fn fixture(jobs: Box<[jig_domain_link::JobBound]>, project_plan: bool) -> (World
             ..StoryLimits::default()
         },
     );
-    world.adopt();
+    let mut world = goal_branch::method(world);
     if project_plan {
         super::goal_landing::project_plan(&mut world);
     }
@@ -79,13 +79,9 @@ fn fixture(jobs: Box<[jig_domain_link::JobBound]>, project_plan: bool) -> (World
     };
     worker.jobs = jobs;
     world.send(hello);
-    let mut intent = goal_request(&world, true);
-    let Some(Op::Create { batch: Batch::People(batch) }) = intent.ops.get_mut(0) else { panic!("goal request") };
-    batch[0].words = GOAL_WORDS.into();
-    batch[0].contract = people::Contract::Report { words: 4096 };
-    batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 0, code: 6 });
+    let intent = goal_branch::goal_request(GOAL_WORDS);
     let goal = if project_plan {
-        assigned_chat(&mut world, GOAL_REQUEST, intent)
+        goal_branch::assign_goal(&mut world, GOAL_REQUEST, intent)
     } else {
         super::goal_branch::assigned_goal_with_ownership(&mut world, intent, forge_top::DotGoal::Goal)
     };
@@ -293,12 +289,13 @@ fn a_goal_without_a_plan_lands_its_held_branch() {
 }
 
 #[test]
-fn branch_mine_prepares_a_goal_owned_source_with_goal_words() {
+fn the_closer_prepares_a_goal_owned_source_with_goal_words() {
     let (mut world, goal, branch) = fixture(Box::new([head()]), false);
-    let answer = mine(&mut world, &goal, CHANGE_CALL, br#"{"words":"Call words","branch":"mine"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("mine: {answer:?}") };
-    let change = live_task(&world, made[0].task);
-    assert_eq!(change.spec.words.as_ref(), GOAL_WORDS);
+    deliver_plan(&mut world, &goal, &branch);
+    add_change(&mut world, &goal, &branch, CHANGE_CALL, CODE, b"Done");
+    let landing = super::goal_closer::start_landing(&mut world, &goal);
+    let change = live_task(&world, landing);
+    assert!(change.spec.words.starts_with(b"Build the feature\n\nDraft: doc/feature.md"));
     assert_eq!(row(&world, change.number).source.as_deref(), Some(branch.as_ref()));
     assert_eq!(forge_hold(&world, &branch).expect("held g").task, goal.task);
     world.close();
@@ -371,7 +368,20 @@ fn a_repair_reopens_a_refused_close_without_removing_the_plan() {
 #[test]
 fn a_whole_landing_is_remade_when_its_source_gains_a_plan() {
     let (mut world, goal, branch) = fixture(Box::new([head()]), false);
-    world.run_push_edit(&goal, &branch, CODE, b"implementation", 1);
+    let parent = world.run_push_edit(&goal, &branch, CODE, b"implementation", 1);
+    let tip = world.worker_commit(parent, PLAN, PLAN_CONTENT);
+    // Admit the lease while the designer is running; the forge can apply it
+    // after the closer has pinned its comparison.
+    assert_eq!(
+        world.ask_push(
+            (CHANNEL, goal.task, goal.attempt),
+            goal.workspace.repositories[0].tag,
+            &branch,
+            Some(parent),
+            tip
+        ),
+        Some(temper_protocol_worker_wire::v1::Answer::Admitted),
+    );
     world.held_comparisons = Some(Vec::new());
     let closer = make_closer(&mut world, &goal, CLOSER_CALL);
     for _ in 0..STEPS {
@@ -382,12 +392,17 @@ fn a_whole_landing_is_remade_when_its_source_gains_a_plan() {
     }
     let held = world.held_comparisons.take().expect("held comparison");
     assert_eq!(held.len(), 1, "the closer has pinned both tips");
-    let tip = deliver_plan(&mut world, &goal, &branch);
+    assert_eq!(
+        world.external(2, raw::Op::Git(raw::Git::Push { branch: branch.clone(), commit: tip, expected: Some(parent) })),
+        raw::Answer::Pushed(raw::Pushed::Pushed)
+    );
+    super::goal_landing::status(&mut world, tip, raw::Check::Pending);
     for request in held {
         world.out.push(request);
     }
     world.collect();
     let first = wait_landing(&mut world, closer);
+    goal_branch::hint_goal_branch(&mut world, &branch);
     wait_ended(&mut world, first);
     assert!(matches!(
         ended(&world, first).expect("held-branch ending").phase,
@@ -408,10 +423,18 @@ fn a_landed_prepared_source_needs_no_second_plan_only_landing() {
     let tip = deliver_plan(&mut world, &goal, &branch);
     let closer = make_closer(&mut world, &goal, CLOSER_CALL);
     let landing = wait_landing(&mut world, closer);
+    let goal = super::goal_closer::wake_goal(&mut world, goal.task, 104);
+    // The coordinator cannot push to g. Start the plan edit while the first
+    // landing is live, and deliver it after that landing confirms.
+    let (change, producer) = super::goal_closer::new_work(&mut world, &goal, REPAIR_CALL);
     prepare_and_land(&mut world, landing, &branch, tip);
     let updated = b"updated private plan";
-    let moved = world.run_push_edit(&goal, &branch, PLAN, updated, 2);
-    super::early_start::observe_push(&mut world, &goal);
+    let own = row(&world, change).branch;
+    let commit = world.worker_commit(tip, PLAN, updated);
+    world.run_push(&producer, &own, commit, 2);
+    super::goal_landing::finish_goal_change(&mut world, change, &producer);
+    let moved = branch_tip(&mut world, &branch);
+    park_goal(&mut world, &goal);
     wait_ended(&mut world, closer);
     assert_eq!(closer_row(&world, closer).expect("closer report row").landing_changes.as_ref(), &[landing]);
     assert_eq!(landing_line(&world, closer), ONLY_PLAN);
@@ -424,13 +447,10 @@ fn a_squashs_merge_proves_coverage_of_its_prepared_source() {
     let (mut world, goal, branch) = fixture(Box::new([head()]), false);
     world.run_push_edit(&goal, &branch, CODE, b"implementation", 1);
     let tip = deliver_plan(&mut world, &goal, &branch);
-    let Some(engine::CallAnswer::Delegated(made)) =
-        mine(&mut world, &goal, CHANGE_CALL, br#"{"words":"Land","branch":"mine"}"#)
-    else {
-        panic!("the goal's own landing")
-    };
-    prepare_and_land(&mut world, made[0].task, &branch, tip);
-    wait_ended(&mut world, made[0].task);
+    // Put the admitted prepared change on record before the goal asks to close.
+    let landing = prepared::made(&mut world, &goal, &branch, None);
+    prepare_and_land(&mut world, landing, &branch, tip);
+    wait_ended(&mut world, landing);
     let merge = branch_tip(&mut world, b"main");
     assert!(!world.fake.is_ancestor(tip, merge), "the fake's style is squash");
     let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"main.rs", b"new main", 1)

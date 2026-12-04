@@ -101,6 +101,8 @@ struct Resolution {
 
 fn config(seed: u64) -> engine::Config {
     let mut config = super::agreement::config(seed);
+    let goal = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 5).expect("goal charter");
+    goal.policy.resume = true;
     let mut jig = jig_protocol_config_fixtures::small();
     jig.core.tasks = temper_engine_domain_world::forge_routes::box_limits().tasks;
     config.core.jobs = temper_service_core::limits::merge_jobs(&jig);
@@ -141,17 +143,24 @@ impl World {
     #[must_use]
     pub fn merge_job(seed: u64, row: Row) -> Self {
         let changes = if row == Row::MovedBase {
-            br#"{"words":"Write the first FILE","landing":"goal"}"#.as_slice()
+            br#"{"words":"Write the first FILE"}"#.as_slice()
         } else {
-            br#"{"changes":[{"words":"Write the first FILE","landing":"goal"},{"words":"Advance the goal FILE","landing":"goal"}]}"#.as_slice()
+            br#"{"batch":[{"words":"Write the first FILE"},{"words":"Advance the goal FILE"}]}"#.as_slice()
         };
         let goal = Script {
-            cue: b"Help the person with their work.".as_slice().into(),
-            turns: Box::new([call(b"change", changes), call(b"wait", b"{}")]),
+            cue: b"You run one goal.".as_slice().into(),
+            turns: Box::new([call(b"start", changes), call(b"wait", b"{}")]),
         };
         let declared = config(seed).core.jobs.to_vec();
         let mut world = Self::configured_with(seed, goal.clone(), true, config);
-        world.goal_branch = true;
+        world.work_start.entry = Some(super::work_start::work(b"goal", b"Run the goal and its changes.", 600));
+        if row == Row::Clean {
+            use super::work_start as ways;
+            ways::goal_recipe(
+                &mut world,
+                &ways::stock_way_text(b"goal").replace("delegates =", "wakes = ['results']\ndelegates ="),
+            );
+        }
         world.forge.advance(REMOTE, b"main", b".temper/hooks/merge", COMMAND);
         let bound = world.lanes[0].worker_env.limits.checkout.conflicts;
         let count = match row {
@@ -347,14 +356,14 @@ impl World {
         let text =
             temper_engine_domain_forge::commit_text(&temper_worker_checkout_world::translate::commit(base).raw());
         let text = core::str::from_utf8(&text).expect("commit text");
-        let input = format!(r#"{{"words":"Take main's changes","landing":"goal","merge":"{text}"}}"#);
+        let input = format!(r#"{{"words":"Take main's changes","merge":"{text}"}}"#);
         self.scripts = VecDeque::from([
             Script {
-                cue: b"Help the person with their work.".as_slice().into(),
+                cue: b"You run one goal.".as_slice().into(),
                 turns: Box::new([
-                    call(b"change", br#"{"words":"Write the goal's FILE","landing":"goal"}"#),
+                    call(b"start", br#"{"words":"Write the goal's FILE"}"#),
                     call(b"wait", b"{}"),
-                    call(b"change", input.as_bytes()),
+                    call(b"start", input.as_bytes()),
                     call(b"wait", b"{}"),
                 ]),
             },
@@ -381,7 +390,12 @@ impl World {
                 },
                 engine::Record::Core(_) => None,
             })
-            .expect("merge change")
+            .unwrap_or_else(|| {
+                let tasks: Vec<_> =
+                    super::task_rows(&self.store).map(|task| (task.number, &task.phase, &task.spec.words)).collect();
+                let revision = self.root.project_temper_revision(1).map(|row| row.refused.as_ref());
+                panic!("merge change for {:?}: {tasks:?}; {revision:?}", self.merge_story().row);
+            })
     }
 
     fn job_outcome(&self, task: u64) -> Option<(tasks::End, u32)> {

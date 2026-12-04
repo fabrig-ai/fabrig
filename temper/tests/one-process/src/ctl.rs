@@ -447,7 +447,7 @@ impl Host for Caller {
     }
 }
 
-/// Observe actual sign-in bytes before starting the native person on its saved token.
+/// Observe the sign-in bytes on the wire before starting the native person on its saved token.
 pub(crate) struct Recorded {
     host: OneShot,
     wire: crate::referee::client::Wire,

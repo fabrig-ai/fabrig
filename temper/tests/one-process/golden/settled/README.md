@@ -1,17 +1,19 @@
 # Settled upgrade image
 
 Made by `upgrade::the_settled_image_matches_the_story` in the one-process
-world's focused suite: story A, its uncertain forge write, then a drained stop.
-This is the current build's fixture, not the once-kept baseline.
+world's suite: story A, its uncertain forge write, then a drained stop.
+This is the current build's fixture. Upgrade replay reads the kept image
+in `../settled/` without rewriting it.
 
-Rewrite with `TEMPER_TEST_UPGRADE_IMAGE=1 cargo nextest run -p
-temper-one-process-world --test suite -E
+Rewrite with `TEMPER_TEST_UPGRADE_IMAGE=1 cargo nextest run --profile worlds-temper
+-p temper-one-process-world --test suite -E
 'test(=upgrade::the_settled_image_matches_the_story)'` (one shell line).
 Run the same test without the variable to check deterministic bytes.
 Never edit the image by hand. Rewriting replaces the whole directory.
 
 - `state/`, `worker/`, `client/`, `setup/`: the four machine roots.
-- `worker/kept/` holds the held mark of the one-process stop, which cancels without a drain and so leaves it as a crash does.
+- `worker/kept/` holds any marks left by the worker. The one-process stop
+  cancels the worker without a drain, so any mark it leaves is as in a crash.
 - `modes.txt`: every node's kind, mode, owner and machine path, including
   empty directories. Host `dot-git` components stand for machine `.git`.
 - `configuration.json`: the story's startup configuration.

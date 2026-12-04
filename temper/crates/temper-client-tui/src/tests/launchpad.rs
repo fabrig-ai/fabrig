@@ -266,7 +266,7 @@ fn load_read(down: &Down) -> LoadRead {
         Down::Read { what: Readable::Jig(c::Read::Project { .. }), .. } => LoadRead::Project,
         Down::Read { what: Readable::Jig(c::Read::Notes { .. }), .. } => LoadRead::Now,
         Down::Read { what: Readable::Jig(c::Read::Task { .. }), .. } => LoadRead::Asking,
-        Down::Read { what: Readable::Family { record, .. }, .. } if f::ways_read(&record.bytes) => LoadRead::Ways,
+        Down::Read { what: Readable::Family { record, .. }, .. } if f::classes_read(&record.bytes) => LoadRead::Ways,
         Down::Save { .. }
         | Down::Erase { .. }
         | Down::Send { .. }
@@ -482,10 +482,12 @@ fn read_home(
                     },
                 }
             }
-            Down::Read { read, what: Readable::Family { record, .. } } if f::ways_read(&record.bytes) => Up::ReadDone {
-                read,
-                result: jig_client::Readout::Family { family: wire::FORGE, record: Some(f::draft_setting(true)) },
-            },
+            Down::Read { read, what: Readable::Family { record, .. } } if f::classes_read(&record.bytes) => {
+                Up::ReadDone {
+                    read,
+                    result: jig_client::Readout::Family { family: wire::FORGE, record: Some(f::classes_setting()) },
+                }
+            }
             Down::Read { read, what: Readable::Jig(c::Read::Task { task }) } if loading.is_some() => {
                 let mut document = task_document();
                 document.chip.task = task;

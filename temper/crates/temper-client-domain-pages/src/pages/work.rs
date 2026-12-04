@@ -504,19 +504,7 @@ fn has_queued(changes: &List<Change>, owner: Belongs) -> bool {
 }
 
 /// Kind 7's read Hidden switches override Work's filters (client/pages/README.md).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Overrides {
-    pub goals: bool,
-    pub changes: bool,
-}
-#[expect(clippy::derivable_impls, reason = "the strict subset forbids deriving Default")]
-impl Default for Overrides {
-    fn default() -> Self {
-        Self { goals: false, changes: false }
-    }
-}
-
-/// The nonempty filters that no override hides; the view also keeps the current one.
+/// The nonempty filters; the view also keeps the current one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shown {
     pub goals: bool,
@@ -524,23 +512,10 @@ pub struct Shown {
     pub chats: bool,
 }
 
-/// A filter is drawn while it holds something and no override hides it.
+/// A filter is drawn while it holds something.
 #[must_use]
-pub fn shown(filters: &Filters, overrides: Overrides) -> Shown {
-    Shown {
-        goals: filters.goals > 0 && !overrides.goals,
-        changes: filters.changes > 0 && !overrides.changes,
-        chats: filters.chats > 0,
-    }
-}
-
-/// Neither switch hides a filter until Kind 7 is read.
-#[must_use]
-pub fn overrides(root: &dyn Root, project: u32) -> Overrides {
-    match root.forge().ways(project) {
-        Some(ways) => Overrides { goals: !ways.goals, changes: !ways.changes },
-        None => Overrides::default(),
-    }
+pub fn shown(filters: &Filters) -> Shown {
+    Shown { goals: filters.goals > 0, changes: filters.changes > 0, chats: filters.chats > 0 }
 }
 
 /// Name a landing's signers, reader first, from the names on its row.

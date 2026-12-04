@@ -64,6 +64,7 @@ fn start_uses_the_grant_default_and_checks_role_values() {
     let ask = RoleWork { priority: Some(priority), deadline: Some(deadline), ..named_way(b"goal") };
     let at = jig_domain_core::authority::deadline_after(world.env.wall, deadline);
     let task = delegated(&mut world, &value_role, 99, start_one(start_way(ask)));
+    assert_role_work(&world, value_role.task, task, b"goal");
     let row = live_task(&world, task);
     assert_eq!(row.tracked, Some(priority));
     assert_eq!(row.authority.budget.deadline, Some(at));
@@ -71,6 +72,7 @@ fn start_uses_the_grant_default_and_checks_role_values() {
     let values =
         RoleWork { ci: Some(false), priority: Some(priority), deadline: Some(deadline), ..named_way(b"change") };
     let task = delegated(&mut world, &value_role, 101, start_one(start_way(values)));
+    assert_role_work(&world, value_role.task, task, b"change");
     let change = live_task(&world, task);
     assert_eq!(change.authority.budget.deadline, Some(at));
     let parameters = &change.spec.parameters;
@@ -202,12 +204,14 @@ fn start_makes_a_person_recipe_and_refuses_a_run_without_a_way() {
     let role = role(&mut plain);
     let change = delegated(&mut plain, &role, 91, start_one(start_way(RoleWork::default())));
     assert_role_work(&plain, role.task, change, b"change");
-    let legacy = delegated(&mut plain, &role, 92, goal_tool(None, false));
-    let legacy = assigned(&mut plain, legacy);
-    assert!(!legacy.in_work);
+    let default = delegated(&mut plain, &role, 92, goal_tool(None, false));
+    assert_role_work(&plain, role.task, default, b"change");
+    let (chat, _, _) = started(begin_chat(&mut plain, 152, copies::chat_request()), b"chat");
+    let chat = assigned(&mut plain, chat);
+    assert!(!chat.in_work);
     refused_tool(
         &mut plain,
-        &legacy,
+        &chat,
         93,
         start_one(start_recipe(None)),
         b"start: this task is no standing role and has no work with a way",

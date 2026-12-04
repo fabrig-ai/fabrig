@@ -15,7 +15,7 @@ pub use resources::*;
 mod holdings;
 pub use holdings::{CHANGE_CODE, COPY_SYMBOL, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE, Holdings, copy_home};
 mod goals;
-pub use goals::{goal_authority, stamp_repair};
+pub use goals::{advisor_authority, stamp_repair};
 mod parameters;
 pub use parameters::*;
 pub mod calls;

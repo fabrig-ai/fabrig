@@ -1,5 +1,9 @@
 //! The standing triager takes the landed home's words without changing roles.
 use super::*;
+use crate::forge_routes::{
+    park_after_turn,
+    work::use_tools::{assert_role_work, delegated},
+};
 use jig_domain_contract::{
     ops::{MessageKind, Op},
     requests::ApplicationScope,
@@ -20,7 +24,6 @@ const REVIEWER_FILE: &[u8] = b".temper/charters/reviewer.md";
 fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_removed() {
     let mut world = world();
     let before_ways = goal_branch::branch_tip(&mut world, MAIN);
-    let legacy = legacy_goal(&mut world);
     let ask = world.standing(PROJECT, TRIAGER, BUDGET, b"Triage the repository's work");
     let first = assigned_chat(&mut world, 101, ask);
     let stock = jig_domain_core::test_access::core(world.root.test_engine())
@@ -39,9 +42,9 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
     let build = charter(b"implementer", BUILD_WORDS);
     let review = charter(b"reviewer", REVIEW_WORDS);
     let triager = charter(b"triager", FIRST);
-    let installed = land_method(
+    let installed = land_triager_method(
         &mut world,
-        &legacy,
+        &first,
         102,
         HAND_PATH,
         &[
@@ -51,9 +54,10 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
             (REVIEWER_FILE, &review),
             (TRIAGER_FILE, &triager),
         ],
+        None,
     );
     rules(&world, &first, installed.number);
-    park_chat(&mut world, &first);
+    park(&mut world, &first);
     let second = wake(&mut world, first.task, 103);
     assert_eq!(second.run.policy.instructions.as_ref(), FIRST);
     assert_fresh(&second);
@@ -63,14 +67,21 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
     park_chat(&mut world, &other);
     assert_eq!(live_task(&world, other.task).charters, installed.number);
 
-    let changed = land_method(&mut world, &legacy, 105, TRIAGER_FILE, &[(TRIAGER_FILE, &charter(b"triager", SECOND))]);
+    let changed = land_triager_method(
+        &mut world,
+        &second,
+        105,
+        TRIAGER_FILE,
+        &[(TRIAGER_FILE, &charter(b"triager", SECOND))],
+        Some(REVIEW_WORDS),
+    );
     rules(&world, &second, changed.number);
-    park_chat(&mut world, &second);
+    park(&mut world, &second);
     let third = wake(&mut world, first.task, 106);
     assert_eq!(third.run.policy.instructions.as_ref(), SECOND);
     assert_fresh(&third);
 
-    // Read a revision that no longer has ways.toml, hence offers an empty set.
+    // Read a revision that no longer has ways.toml, so stock ways return.
     fake::reset_branch(&mut world.fake, &world.fake_env, REPO, MAIN, before_ways, OWNER).unwrap();
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
         hint: skein_forge::api::Hint {
@@ -97,8 +108,28 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
     );
     assert_eq!(live_task(&world, other.task).charters, installed.number);
     park_chat(&mut world, &fourth);
-    goal_landing::finish_goal(&mut world, &legacy);
     world.close();
+}
+
+fn land_triager_method(
+    world: &mut World,
+    run: &engine::Assignment,
+    number: u64,
+    path: &[u8],
+    files: &[(&[u8], &[u8])],
+    project_review: Option<&[u8]>,
+) -> forge_top::DotTemperRevision {
+    let call = engine::ChangeCall::words(b"Update the repository's ways".as_slice().into(), Some(REPO.into()));
+    let tool = Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    let change = delegated(world, run, number, tool);
+    assert_role_work(world, run.task, change, HAND);
+    land_method_change(world, change, path, files, project_review)
+}
+
+fn park(world: &mut World, run: &engine::Assignment) {
+    world.scripted_read_inbox(run);
+    park_after_turn(world, run, None, live_task(world, run.task).turn());
+    world.until(Until::Ready);
 }
 
 #[test]

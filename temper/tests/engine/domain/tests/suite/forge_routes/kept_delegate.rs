@@ -1,7 +1,7 @@
 //! A settled landing meets an added dependency before its kept delegate runs
 //! (temper/docs/design/testing/checks.md, 1).
 use super::*;
-use temper_engine_domain_world::fixtures::{report_delegate, task_amendment};
+use temper_engine_domain_world::fixtures::task_amendment;
 
 // One landing, its cleanup and the dependent's first assignment.
 const STEPS: u32 = 1000;
@@ -34,12 +34,10 @@ fn a_landing_meets_the_kept_delegates_added_dependency_before_its_only_run() {
         panic!("producer belongs to its change")
     };
     world.until(Until::Ready);
-    let engine::CallAnswer::Delegated(made) = call(
-        &mut world,
-        &chat,
-        2,
-        engine::Tool::Delegate { batch: Box::new([report_delegate(b"Continue after landing", Box::new([]))]) },
-    ) else {
+    let report = held_report(&world, chat.task, b"Continue after landing");
+    let engine::CallAnswer::Delegated(made) =
+        call(&mut world, &chat, 2, engine::Tool::Delegate { batch: Box::new([report]) })
+    else {
         panic!("report delegate created")
     };
     let kept = made[0].task;
@@ -47,7 +45,7 @@ fn a_landing_meets_the_kept_delegates_added_dependency_before_its_only_run() {
     amendment.dependencies = Some(Box::new([change]));
     let revision = live_task(&world, kept).revisions.spec;
     call(&mut world, &chat, 3, engine::Tool::Amend { keep_parameters: false, target: kept, revision, amendment });
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
         .expect("producer pushed");
     world.held_merge_calls = Some(Vec::new());

@@ -44,6 +44,11 @@ pub(crate) fn pushed_change_in(world: World, conflict: bool, landing: &[u8]) -> 
     pushed_path_change_in(world, conflict, landing, &[(b"file", b"producer")])
 }
 
+/// A conflict on the branch that the coordinator's way holds.
+pub(crate) fn pushed_change_into_owner(world: World) -> (World, u64, u64, u64) {
+    pushed_path_change_in_way(world, None, &[(b"file", b"producer")], Some(b"file"), None)
+}
+
 pub(super) fn pushed_path_change_in(
     world: World,
     conflict: bool,
@@ -64,14 +69,42 @@ pub(super) fn pushed_path_change_with_base_edit(
 }
 
 pub(super) fn pushed_path_change_as(
-    mut world: World,
+    world: World,
     landing: &[u8],
     edits: &[(&[u8], &[u8])],
     base_edit: Option<&[u8]>,
     pull_author: Option<u64>,
 ) -> (World, u64, u64, u64) {
-    world.adopt();
-    pushed_path_change_as_after_adoption(world, landing, edits, base_edit, pull_author)
+    pushed_path_change_in_way(world, Some(landing), edits, base_edit, pull_author)
+}
+
+fn pushed_path_change_in_way(
+    world: World,
+    landing: Option<&[u8]>,
+    edits: &[(&[u8], &[u8])],
+    base_edit: Option<&[u8]>,
+    pull_author: Option<u64>,
+) -> (World, u64, u64, u64) {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+    let kind = if landing == Some(b"main") { ChangeOwner::Untracked } else { ChangeOwner::BranchChanges };
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, kind, false, bound);
+    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    let owner = start_change_owner(&mut world, 92, &[b'x'; 128], tasks::TemplateBudget::AsAllowed { cap: Some(100) });
+    let engine::CallAnswer::Delegated(made) = change_tool::change(&mut world, &owner, 93, None, b"Small fix") else {
+        panic!("change delegated")
+    };
+    let task = made[0].task;
+    let producer = super::reviews::next_assignment(&mut world, 1);
+    let landing = match landing {
+        Some(branch) => branch,
+        None => owner.workspace.repositories[0].push.as_deref().expect("coordinator's branch"),
+    };
+    let start = goal_branch::branch_tip(&mut world, landing);
+    let (mut world, task, head, base, result) =
+        pushed_path_result(world, task, &producer, Some(&owner), start, landing, edits, base_edit, pull_author);
+    world.send(result);
+    (world, task, head, base)
 }
 
 pub(super) fn pushed_path_change_after_adoption(
@@ -93,6 +126,7 @@ fn pushed_path_change_as_after_adoption(
     let (mut world, task, head, base, result) =
         pushed_path_change_before_result(world, landing, edits, base_edit, pull_author);
     world.send(result);
+    approve_way_review(&mut world, task);
     (world, task, head, base)
 }
 
@@ -104,53 +138,75 @@ pub(super) fn pushed_path_change_before_result(
     base_edit: Option<&[u8]>,
     pull_author: Option<u64>,
 ) -> (World, u64, u64, u64, engine::Event) {
-    let start = world.fake.branch(b"org/repo", b"main").expect("initial main");
-    if landing != b"main" {
-        assert_eq!(
-            world.external(2, raw::Op::Git(raw::Git::Create { branch: landing.into(), commit: start })),
-            raw::Answer::Branch(raw::Created::Created)
-        );
-    }
-    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
+    use temper_engine_domain_world::starting;
+    assert_eq!(landing, b"main", "the way lands into the adopted base");
+    let start = world.main_tip();
+    let mut hello = super::landing::hello_prepare(2);
+    let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
+        &mut hello
     else {
-        panic!("create")
+        panic!("scripted worker hello")
     };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let ask = jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(project),
-        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-    );
-    let chat = assigned_chat(&mut world, 92, ask);
-    let engine::CallAnswer::Delegated(made) = change_tool::change_landing(
-        &mut world,
-        &chat,
-        93,
-        None,
-        b"Small fix",
-        Some(engine::ChangeLanding::Branch(landing.into())),
-    ) else {
-        panic!("change delegated")
-    };
-    let task = made[0].task;
-    let producer = super::reviews::next_assignment(&mut world, 1);
+    worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
+    world.send(hello);
+    // A methodless home uses stock; installing a fixture method in it would
+    // mask the methodless and first-method cases these stories exercise.
+    let mut call = starting::call(Some(b"change"));
+    call.words = b"Small fix".as_slice().into();
+    call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    call.values.ci = Some(false);
+    call.values.up_to_date = Some(false);
+    let task = starting::task(&mut world, 92, call, b"change");
+    let producer = super::questions::next_producer(&mut world, task);
+    pushed_path_result(world, task, &producer, None, start, landing, edits, base_edit, pull_author)
+}
+
+/// The stock way adds an agent review to the story's otherwise light floor.
+pub(super) fn approve_way_review(world: &mut World, task: u64) {
+    for _ in 0..STEPS {
+        if let Some((reviewer, change_step::Delegate::Gate { .. })) = change_row(world, task).delegate {
+            let run = temper_engine_domain_world::starting::assigned(world, reviewer);
+            reviews::finish_review(
+                world,
+                &run,
+                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
+            );
+            return;
+        }
+        world.tick();
+    }
+    panic!("stock review for {task} not reached: {:?}", change_row(world, task).change);
+}
+
+#[expect(clippy::too_many_arguments, reason = "the fixture separates the two tips, edits and optional competing pull")]
+fn pushed_path_result(
+    mut world: World,
+    task: u64,
+    producer: &engine::Assignment,
+    owner: Option<&engine::Assignment>,
+    start: u64,
+    landing: &[u8],
+    edits: &[(&[u8], &[u8])],
+    base_edit: Option<&[u8]>,
+    pull_author: Option<u64>,
+) -> (World, u64, u64, u64, engine::Event) {
     assert_eq!(live_task(&world, producer.task).requester, tasks::Party::Task(task));
     let branch = change_row(&world, task).branch.clone();
-    assert_eq!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: start })),
-        raw::Answer::Branch(raw::Created::Created)
-    );
+    assert_eq!(change_row(&world, task).base.as_ref(), landing, "change follows its landing recipe");
     let mut head = start;
     for (path, content) in edits {
-        head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, path, content, 2)
-            .expect("producer pushed");
+        head = world.worker_commit(head, path, content);
     }
+    world.run_push(producer, &branch, head, 2);
     let base = if let Some(path) = base_edit {
-        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", landing, path, b"base moved", 1)
-            .expect("main advanced after the producer pushed")
+        if let Some(owner) = owner.filter(|_| landing != b"main") {
+            let base = world.worker_commit(start, path, b"base moved");
+            world.run_push(owner, landing, base, 2);
+            base
+        } else {
+            fake::advance(&mut world.fake, &world.fake_env, b"org/repo", landing, path, b"base moved", 1)
+                .expect("main advanced after the producer pushed")
+        }
     } else {
         start
     };

@@ -1,6 +1,8 @@
 //! Named story values and one client profile, shared by every story.
 pub mod b2;
 pub mod terminal;
+pub(crate) mod work_ways;
+pub use work_ways::{configure_copy_work, configure_work_ways, start_report_work};
 #[cfg(test)]
 mod tests;
 use crate::{app::Temper, front::Joint};
@@ -88,7 +90,22 @@ pub fn across_configuration() -> (engine::Config, engine::Limits) {
 /// Real roots with room for work and questions on both owned projects.
 #[must_use]
 pub fn across_people(limits: Limits) -> Joint {
-    let (config, bounds) = across_configuration();
+    across_world(limits, false)
+}
+
+/// The two projects' decision stories each start a goal in their own way.
+#[must_use]
+pub fn across_work_people(limits: Limits) -> Joint {
+    let mut front = across_world(limits, true);
+    adopt_two_work_ways(&mut front, false);
+    front
+}
+
+fn across_world(limits: Limits, work: bool) -> Joint {
+    let (mut config, mut bounds) = across_configuration();
+    if work {
+        configure_work_ways(&mut config, &mut bounds);
+    }
     let bootstrap = temper_engine_domain_world::oracle::config::copy(&config);
     let budget = config.core.seed_projects[1].policy.policy.period_spend;
     let mut front = Joint::with_engine(
@@ -787,63 +804,67 @@ pub fn project_question(front: &mut Joint, project: u32, words: &[u8]) -> u64 {
     commit_project_question(front, project, words, false)
 }
 fn commit_project_question(front: &mut Joint, project: u32, words: &[u8], agree: bool) -> u64 {
+    if agree {
+        adopt_goal_exit(front);
+    }
     let driver = &mut front.engine;
     let offset = u64::from(project - QUESTION_PROJECT);
     let delegate_call = QUESTION_DELEGATE + offset * QUESTION_CALLS_PER_PROJECT;
     let question_call = QUESTION_CALL + offset * QUESTION_CALLS_PER_PROJECT;
-    let mut key = QUESTION_CHAT_KEY;
-    key[0] += u8::try_from(offset).expect("fixture project key");
-    driver.sign_in();
-    driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = driver.chat_ask(project, b"Question chat");
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: skein_lib::ReplyTo::new(Token::new(QUESTION_CHAT_REPLY.raw() + offset)),
-                    sign_in: driver.session(),
-                    key,
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    let parent = driver.last_assignment();
-    driver.call(
-        QUESTION_WORKER,
-        parent.task,
-        parent.attempt,
-        delegate_call,
-        engine::Call {
-            completion: QUESTION_COMPLETION,
-            position: QUESTION_POSITION,
-            tool: if agree {
-                engine::Tool::Goal {
-                    work: engine::RoleWork::default(),
-                    recipe: None,
-                    words: b"Ask the person".as_slice().into(),
-                    advisor: false,
-                    agree: true,
+    let parent = if agree {
+        let chat = work_ways::start_copy(driver, project, 32, b"Question chat", 20);
+        let run = driver.last_assignment();
+        assert_eq!(run.task, chat);
+        let offer = work_ways::publish_offer(driver, &run, b"goal", b"Ask the person", None);
+        work_ways::accept_offer(driver, project, 33, chat, offer, 30);
+        driver.settle();
+        run
+    } else {
+        let mut key = QUESTION_CHAT_KEY;
+        key[0] += u8::try_from(offset).expect("fixture project key");
+        driver.sign_in();
+        driver.settle();
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = driver.chat_ask(project, b"Question chat");
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: skein_lib::ReplyTo::new(Token::new(QUESTION_CHAT_REPLY.raw() + offset)),
+                        sign_in: driver.session(),
+                        key,
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
                 }
-            } else {
-                engine::Tool::Delegate {
+            }),
+            carrying: None,
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }));
+        driver.settle();
+        let run = driver.last_assignment();
+        driver.call(
+            QUESTION_WORKER,
+            run.task,
+            run.attempt,
+            delegate_call,
+            engine::Call {
+                completion: QUESTION_COMPLETION,
+                position: QUESTION_POSITION,
+                tool: engine::Tool::Delegate {
                     batch: Box::new([temper_engine_domain_world::fixtures::report_delegate(
                         b"Ask the person",
                         Box::new([]),
                     )]),
-                }
+                },
             },
-        },
-    );
-    driver.settle();
-    driver.answer(QUESTION_WORKER, parent.task, parent.attempt, 0, tasks::End::Parked, engine::Parts::none());
-    driver.settle();
+        );
+        driver.settle();
+        driver.answer(QUESTION_WORKER, run.task, run.attempt, 0, tasks::End::Parked, engine::Parts::none());
+        driver.settle();
+        run
+    };
     driver.env.now = driver.env.now.saturating_add(Duration::from_nanos(QUESTION_ASSIGN_AT.as_nanos()));
     engine::fire(&mut driver.root, &driver.env);
     engine::release(&mut driver.root, &driver.env, &mut driver.out);
@@ -986,7 +1007,6 @@ const GOAL_KEY: [u8; 16] = [41; 16];
 pub const GOAL_BRIEF: &[u8] = b"Fix the adopted repository";
 const GOAL_PROJECT: u32 = 1;
 const GOAL_PRIORITY: u32 = 1;
-const GOAL_LABEL: u32 = 2;
 const DELEGATE_CALL: u64 = 1202;
 const DELEGATE_COMPLETION: u32 = 1;
 const DELEGATE_POSITION: u32 = 1;
@@ -1004,10 +1024,9 @@ pub struct Dependents {
 }
 /// A tracked goal with two report delegates; the first has spent, the second waits for it.
 pub fn goal_with_dependent_delegates(front: &mut Joint) -> Dependents {
-    use temper_engine_domain_world::fixtures::report_delegate;
     let limits = domain_limits();
     *front = Joint::with_delegates(SEED, &limits, DEPENDENT_DELEGATES, limits.client.domain.rows);
-    let goal = make_goal_with_delegation(front, false, Some(DEPENDENT_DELEGATES));
+    let goal = make_goal(front);
     let driver = &mut front.engine;
     let parent = driver.last_assignment();
     assert_eq!(parent.task, goal);
@@ -1021,8 +1040,13 @@ pub fn goal_with_dependent_delegates(front: &mut Joint) -> Dependents {
             position: DELEGATE_POSITION,
             tool: engine::Tool::Delegate {
                 batch: Box::new([
-                    report_delegate(b"Investigate the change", Box::new([])),
-                    report_delegate(b"Use the findings", Box::new([engine::Dependency::Batch(0)])),
+                    work_ways::work_report_delegate(driver, goal, b"Investigate the change", Box::new([])),
+                    work_ways::work_report_delegate(
+                        driver,
+                        goal,
+                        b"Use the findings",
+                        Box::new([engine::Dependency::Batch(0)]),
+                    ),
                 ]),
             },
         },
@@ -1118,7 +1142,7 @@ const BUDGET_READ: Token = Token::new(1204);
 /// A tracked goal whose worker finished with a report retained by the engine.
 pub fn finished_goal(front: &mut Joint) -> u64 {
     *front = Joint::with_questions(SEED, &domain_limits());
-    let goal = make_goal(front, false);
+    let goal = make_goal(front);
     let driver = &mut front.engine;
     let run = driver.last_assignment();
     assert_eq!(run.task, goal);
@@ -1209,7 +1233,7 @@ pub fn task_budget(front: &mut Joint, task: u64) -> jig_domain_core::documents::
 /// A tracked goal with a failed delegate, held by the real engine.
 pub fn goal_with_held_delegate(front: &mut Joint) -> (u64, u64) {
     *front = Joint::with_questions(SEED, &domain_limits());
-    let goal = make_goal(front, false);
+    let goal = make_goal(front);
     let driver = &mut front.engine;
     let parent = driver.last_assignment();
     assert_eq!(parent.task, goal);
@@ -1222,10 +1246,7 @@ pub fn goal_with_held_delegate(front: &mut Joint) -> (u64, u64) {
             completion: DELEGATE_COMPLETION,
             position: DELEGATE_POSITION,
             tool: engine::Tool::Delegate {
-                batch: Box::new([temper_engine_domain_world::fixtures::report_delegate(
-                    b"Review the change",
-                    Box::new([]),
-                )]),
+                batch: Box::new([work_ways::work_report_delegate(driver, goal, b"Review the change", Box::new([]))]),
             },
         },
     );
@@ -1263,120 +1284,35 @@ fn fail_delegate(driver: &mut Driver, held: u64) {
 pub fn amend_tasks(front: &mut Joint) -> (u64, u64) {
     const DEPENDENCY_KEY: [u8; 16] = [42; 16];
     const ROOT_BUDGET: u64 = 1; // walking's minimum run spend, leaving funding for both roots.
-    let goal = make_goal_named(front, GOAL_BRIEF, false, Some(0), GOAL_KEY, Some(ROOT_BUDGET), true);
-    let dependency = make_goal_named(front, GOAL_BRIEF, false, Some(0), DEPENDENCY_KEY, Some(ROOT_BUDGET), true);
+    adopt_work_ways(front, false);
+    let goal = make_goal_named(front, GOAL_KEY, Some(ROOT_BUDGET));
+    let dependency = make_goal_named(front, DEPENDENCY_KEY, Some(ROOT_BUDGET));
     (goal, dependency)
 }
 /// A listed goal for settings' Work filter, with no spend reserved.
 pub fn settings_goal(front: &mut Joint) -> u64 {
-    make_goal_named(front, GOAL_BRIEF, false, None, GOAL_KEY, Some(0), false)
+    adopt_work_ways(front, false);
+    make_goal_named(front, GOAL_KEY, Some(0))
 }
-fn make_goal(front: &mut Joint, procedure: bool) -> u64 {
-    make_goal_with_delegation(front, procedure, None)
+fn make_goal(front: &mut Joint) -> u64 {
+    adopt_work_ways(front, false);
+    make_goal_named(front, GOAL_KEY, None)
 }
-fn make_goal_with_delegation(front: &mut Joint, procedure: bool, delegates: Option<u32>) -> u64 {
-    make_goal_named(front, GOAL_BRIEF, procedure, delegates, GOAL_KEY, None, true)
+fn make_goal_named(front: &mut Joint, key: [u8; 16], budget: Option<u64>) -> u64 {
+    start_goal_with_words(front, key, budget, GOAL_BRIEF)
 }
-/// Populate the engine with a pre-existing tracked goal, keeping its historical words verbatim.
+/// Keep the words of a goal from the retired start sheet verbatim.
 pub fn historical_goal(front: &mut Joint, words: &[u8]) -> u64 {
-    make_goal_named(front, words, false, None, GOAL_KEY, None, true)
+    adopt_work_ways(front, false);
+    start_goal_with_words(front, GOAL_KEY, None, words)
 }
-fn make_goal_named(
-    front: &mut Joint,
-    words: &[u8],
-    procedure: bool,
-    delegates: Option<u32>,
-    key: [u8; 16],
-    budget: Option<u64>,
-    sign_in: bool,
-) -> u64 {
-    let driver = &mut front.engine;
-    if sign_in {
-        driver.sign_in();
-        driver.settle();
-    }
-    if procedure {
-        adopt_goal_repository(driver);
-    }
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        driver.chat_ask(GOAL_PROJECT, words).ops.into_boxed().into_iter().next()
-    else {
-        panic!("create fixture");
-    };
-    if let Some(budget) = budget {
-        batch[0].budget = jig_domain_people::Budget::Named;
-        batch[0].authority.spend = budget;
-    }
-    batch[0].tracked = Some(GOAL_PRIORITY);
-    batch[0].label = GOAL_LABEL;
-    batch[0].flags.conversation = false;
-    batch[0].flags.listed = true;
-    if let Some(delegates) = delegates {
-        batch[0].authority.delegation.tasks = delegates;
-    }
-    if procedure {
-        batch[0].authority.tools = NO_TOOLS;
-        // A malformed role choice keeps this panel fixture without a connector change.
-        batch[0].parameters = Box::new([
-            jig_domain_people::Parameter::Resource {
-                name: REPOSITORY_PARAMETER,
-                connector: FORGE_CONNECTOR,
-                resource: GOAL_REPOSITORY,
-            },
-            jig_domain_people::Parameter::Bytes { name: 11, value: b"invalid".as_slice().into() },
-        ]);
-        batch[0].executor =
-            jig_domain_people::TaskExecutor::Procedure { connector: FORGE_CONNECTOR, code: FORGE_PROCEDURE };
-        batch[0].contract =
-            jig_domain_people::Contract::Change { connector: FORGE_CONNECTOR, kind: FORGE_CHANGE, words: REPORT_BYTES };
-    }
-    let session = if sign_in {
-        driver.session()
-    } else {
-        driver
-            .store
-            .rows
-            .values()
-            .find_map(|record| {
-                if let engine::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::SignIn {
-                    number,
-                    person,
-                    ..
-                })) = record
-                {
-                    (*person == PARTY).then_some(*number)
-                } else {
-                    None
-                }
-            })
-            .expect("goal owner's sign-in")
-    };
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: skein_lib::ReplyTo::new(GOAL_REPLY),
-                sign_in: session,
-                key,
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(GOAL_PROJECT),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    let mut reply = None;
-    for delivery in driver.delivered.iter().rev() {
-        if let engine::Delivery::WebReply { reply: value, .. } = delivery {
-            reply = Some(value);
-            break;
-        }
-    }
-    let Some(jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Created { first, .. })) = reply else {
-        panic!("goal creation expected: {reply:?}");
-    };
-    *first
+fn start_goal_with_words(front: &mut Joint, key: [u8; 16], budget: Option<u64>, words: &[u8]) -> u64 {
+    let mut start = work_ways::start_request(GOAL_PROJECT, b"goal", words);
+    start.values.budget = budget.map(jig_domain_people::TemplateBudget::Amount);
+    start.values.priority = Some(GOAL_PRIORITY);
+    work_ways::send_start(&mut front.engine, GOAL_REPLY, key, start);
+    front.engine.settle();
+    work_ways::started(&front.engine, GOAL_REPLY, b"goal")
 }
 #[must_use]
 pub fn task_page(task: u64) -> temper_client_domain::Address {
@@ -1401,22 +1337,62 @@ pub fn dependency_item(task: u64, find: skein_fake_person::Find) -> skein_fake_p
         },
     ]))
 }
-const FORGE_CONNECTOR: u16 = 1;
-const NO_TOOLS: u64 = 0;
-const FORGE_PROCEDURE: u32 = 2;
-const FORGE_CHANGE: u16 = 1;
-const REPORT_BYTES: u32 = 32;
 /// A tracked procedure root whose chip names its forge-owned panel.
 pub fn goal_with_forge_panel(front: &mut Joint) -> u64 {
     *front = Joint::with_procedures(SEED, &domain_limits());
-    make_goal(front, true)
+    adopt_client_ways(
+        front,
+        &[],
+        &[
+            (GOAL_REPOSITORY_ID, b".temper/ways.toml", b"offer = ['change']\n"),
+            (GOAL_REPOSITORY_ID, b".temper/ways/change.toml", work_ways::PANEL_WAY),
+        ],
+    );
+    // A first change occupies the connector room without producing.
+    let mut before = work_ways::start_request(GOAL_PROJECT, b"change", b"Finish the prerequisite first");
+    before.values.budget = Some(jig_domain_people::TemplateBudget::Amount(0));
+    let reply = Token::new(1200);
+    work_ways::send_start(&mut front.engine, reply, [40; 16], before);
+    front.engine.settle();
+    work_ways::started(&front.engine, reply, b"change");
+    let start = work_ways::start_request(GOAL_PROJECT, b"change", GOAL_BRIEF);
+    work_ways::send_start(&mut front.engine, GOAL_REPLY, GOAL_KEY, start);
+    front.engine.settle();
+    work_ways::started(&front.engine, GOAL_REPLY, b"change")
+}
+
+/// Close the panel story's refused change after its live unknown panel was observed.
+pub fn close_unknown_change(front: &mut Joint, task: u64) {
+    use jig_domain_contract::ops::{Act, Actor, Op};
+    use jig_domain_people as people;
+    use skein_lib::ReplyTo;
+    let driver = &mut front.engine;
+    let sign_in = work_ways::work_session(driver);
+    let reply = Token::new(1205);
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(Act::one(
+            Actor::Party { reply: ReplyTo::new(reply), sign_in, key: [45; 16] },
+            people::ApplicationScope::Project(GOAL_PROJECT),
+            Op::Cancel { task, reason: b"Close this unregistered change".as_slice().into(), grace: None },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    driver.settle();
+    assert!(driver.task(task).is_none(), "the refused change is closed: {:?}", driver.task(task).map(|row| &row.phase));
 }
 
 /// Adopt before pushing under temper's prefix: adoption refuses an unowned branch there.
 pub fn adopt_change_repository(front: &mut Joint) {
     front.engine.sign_in();
     front.engine.settle();
-    adopt_goal_repository(&mut front.engine);
+    adopt_current_home(front);
+}
+
+fn adopt_current_home(front: &mut Joint) {
+    let session = work_ways::work_session(&mut front.engine);
+    adopt_goal_repository(&mut front.engine, session, GOAL_PROJECT, b"shop");
     // forge_routes.rs's worker also receives the repository's application credential.
     front.engine.send(engine::Event::Credential { number: 1, generation: 1, valid: Duration::from_secs(3600) });
     front.engine.settle();
@@ -1451,95 +1427,150 @@ fn constrained_change(
     omit_kind: Option<u16>,
     review: bool,
 ) -> u64 {
+    let (change, _) = handed_change(front, branch, b"Update repository");
+    if tasks.is_some() || omit_kind.is_some() || !review {
+        constrain_change(&mut front.engine, change, tasks, omit_kind, review);
+    }
+    change
+}
+
+/// The person accepts the chat's Change exit at the checked commit of `branch`.
+pub fn handed_change(front: &mut Joint, branch: &[u8], title: &[u8]) -> (u64, u64) {
+    let chat = open_copy_chat(front, GOAL_PROJECT, 97, b"Hand over the checked change", 20);
+    let change = accept_change_exit(front, chat, Some(branch), title, 98, 200);
+    (change, chat)
+}
+
+/// Prepare the chat's own copy, leaving its initial run to the story.
+pub fn open_copy_chat(front: &mut Joint, project: u32, key: u8, words: &[u8], budget: u64) -> u64 {
+    work_ways::start_copy(&mut front.engine, project, key, words, budget)
+}
+
+/// The person accepts a goal offered by the chat, keeping the chat as its requester.
+pub fn accept_goal_exit(front: &mut Joint, chat: u64, words: &[u8], key: u8, budget: u64) -> u64 {
     let driver = &mut front.engine;
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        driver.chat_ask(GOAL_PROJECT, GOAL_BRIEF).ops.into_boxed().into_iter().next()
-    else {
-        panic!("create fixture");
-    };
+    let assignment = driver.last_assignment();
+    assert_eq!(assignment.task, chat, "the scripted chat publishes its own offer");
+    let offer = work_ways::publish_offer(driver, &assignment, b"goal", words, None);
+    work_ways::accept_offer(driver, GOAL_PROJECT, key, chat, offer, budget)
+}
+
+/// Publish a branch's checked head from a copy, then accept the Change exit.
+pub fn accept_change_exit(
+    front: &mut Joint,
+    chat: u64,
+    branch: Option<&[u8]>,
+    title: &[u8],
+    key: u8,
+    budget: u64,
+) -> u64 {
+    let driver = &mut front.engine;
+    let assignment = driver.last_assignment();
+    assert_eq!(assignment.task, chat, "the scripted chat publishes its own offer");
+    let offer = work_ways::publish_offer(driver, &assignment, b"change", title, branch);
+    if let Some(branch) = branch {
+        // The staging ref no longer holds the only copy of the commit.
+        let stand = driver.forge.as_mut().expect("copy's forge");
+        let repository = assignment.workspace.repositories[0].provider;
+        stand.call(
+            Token::new(8701),
+            repository,
+            skein_forge::api::Op::Write(skein_forge::api::Write::DeleteBranch { branch: branch.into() }),
+            &driver.env.limits.forge.client,
+        );
+        assert_eq!(stand.replies().len(), 1, "stand removed the staging ref");
+    }
+    work_ways::accept_offer(driver, GOAL_PROJECT, key, chat, offer, budget)
+}
+
+fn constrain_change(driver: &mut Driver, change: u64, tasks: Option<u32>, omit_kind: Option<u16>, review: bool) {
+    use jig_domain_contract::ops::{Act, Actor, Amending, Op};
+    use jig_domain_core_vocabulary::translate::{authority_to_people, tasks_authority};
+    use jig_domain_people as people;
+    use skein_lib::ReplyTo;
+    let task = driver.task(change).expect("accepted change");
+    let mut authority =
+        authority_to_people(&tasks_authority(&task.authority)).expect("task authority fits a party act");
+    authority.models = None;
     if let Some(tasks) = tasks {
-        batch[0].authority.delegation.tasks = tasks;
+        authority.delegation.tasks = tasks;
     }
     if let Some(kind) = omit_kind {
-        batch[0].authority.grants =
-            batch[0].authority.grants.iter().filter(|grant| grant.kind != kind).cloned().collect();
+        authority.grants = authority.grants.into_vec().into_iter().filter(|grant| grant.kind != kind).collect();
     }
-    // These grants come from this joint's configured forge connector.
-    let connector = batch[0].authority.grants[0].connector;
-    batch[0].tracked = Some(GOAL_PRIORITY);
-    batch[0].label = GOAL_LABEL;
-    batch[0].flags.conversation = false;
-    batch[0].flags.listed = true;
-    batch[0].authority.tools = NO_TOOLS;
-    // A normal pushed change can review and then repair under this joint's coding charter.
-    batch[0].authority.delegation.kinds = if review {
-        Box::new([jig_domain_people::Executor::Charter(1), jig_domain_people::Executor::Charter(4)])
-    } else {
-        Box::new([])
-    };
-    batch[0].parameters = Box::new([
-        jig_domain_people::Parameter::Resource { name: REPOSITORY_PARAMETER, connector, resource: GOAL_REPOSITORY },
-        jig_domain_people::Parameter::Bytes { name: 3, value: branch.into() },
-    ]);
-    batch[0].executor = jig_domain_people::TaskExecutor::Procedure { connector, code: FORGE_PROCEDURE };
-    batch[0].contract = jig_domain_people::Contract::Change { connector, kind: FORGE_CHANGE, words: REPORT_BYTES };
+    if !review {
+        authority.delegation.kinds = Box::new([]);
+    }
+    let revision = task.revisions.spec;
+    let sign_in = work_ways::work_session(driver);
+    let reply = Token::new(99);
     driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: skein_lib::ReplyTo::new(GOAL_REPLY),
-                sign_in: driver.session(),
-                key: GOAL_KEY,
+        act: Box::new(Act::one(
+            Actor::Party { reply: ReplyTo::new(reply), sign_in, key: [99; 16] },
+            people::ApplicationScope::Project(GOAL_PROJECT),
+            Op::Amend {
+                task: change,
+                revision,
+                change: Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        name: None,
+                        tracked: None,
+                        addressed: None,
+                        instructions: None,
+                        spec: None,
+                        wake: None,
+                        dependencies: None,
+                        authority: Some(authority),
+                        llm: None,
+                        reason: b"Set the change's delegation and forge authority".as_slice().into(),
+                    }),
+                    release: None,
+                },
             },
-            jig_domain_contract::requests::ApplicationScope::Project(GOAL_PROJECT),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
         )),
         carrying: None,
         models: Box::new([]),
         kinds: Box::new([]),
     }));
-    // Commit creation, leaving subsequent procedure work visible to the caller.
     for _ in 0..200 {
         driver.advance(true);
-        if let Some(task) = driver.delivered.iter().find_map(|delivery| {
-            if let engine::Delivery::WebReply {
-                to,
-                reply: jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Created { first, .. }),
-            } = delivery
-                && *to == skein_lib::ReplyTo::new(GOAL_REPLY)
-            {
-                Some(*first)
-            } else {
-                None
-            }
+        if let Some(answer) = driver.delivered.iter().rev().find_map(|delivery| match delivery {
+            engine::Delivery::WebReply { to, reply: answer } if *to == ReplyTo::new(reply) => Some(answer),
+            _ => None,
         }) {
-            return task;
+            assert!(
+                matches!(answer, people::Reply::Outcome(people::Outcome::Amended { .. })),
+                "change controls: {answer:?}"
+            );
+            return;
         }
     }
-    panic!("pushed change creation: {:?}", driver.delivered);
+    panic!("change controls did not answer");
 }
 
 const ADOPT_FORGE: u16 = 1;
 const ADOPT_REPLY: Token = Token::new(1203);
 const ADOPT_KEY: [u8; 16] = [43; 16];
 const ADOPT_DIGEST: [u8; 32] = [43; 32];
-const REPOSITORY_PARAMETER: u32 = 1;
 const GOAL_REPOSITORY_ID: u32 = 7;
-// A task names its repository by the forge and id, packed (domain/forge/adoption.md).
-const GOAL_REPOSITORY: u64 = temper_engine_domain_forge::tag(ADOPT_FORGE, GOAL_REPOSITORY_ID);
-fn adopt_goal_repository(driver: &mut Driver) {
+fn adopt_goal_repository(driver: &mut Driver, session: u64, project: u32, name: &[u8]) {
     driver.connect_forges();
     let mut request = temper_engine_domain_world::fixtures::adoption(ADOPT_FORGE);
     request.owner = b"acme".as_slice().into();
-    request.name = b"shop".as_slice().into();
-    driver.send(engine::Event::Party(engine::PartyInput::Application {
-        scope: jig_domain_people::ApplicationScope::Project(GOAL_PROJECT),
-        reply_to: skein_lib::ReplyTo::new(ADOPT_REPLY),
-        sign_in: driver.session(),
-        key: ADOPT_KEY,
-        digest: ADOPT_DIGEST,
-        carried: None,
-        request: temper_engine_domain::Application::Forge(temper_engine_domain_forge::Ask::Adopt(request)),
-    }));
+    request.name = name.into();
+    request.project = project;
+    let mut key = ADOPT_KEY;
+    key[0] += u8::try_from(project - GOAL_PROJECT).expect("fixture project offset");
+    work_ways::send_application(
+        driver,
+        project,
+        session,
+        ADOPT_REPLY,
+        key,
+        ADOPT_DIGEST,
+        engine::Application::Forge(temper_engine_domain_forge::Ask::Adopt(request)),
+    );
+
     driver.settle();
 }
 
@@ -2189,7 +2220,7 @@ pub(crate) fn add_gathering_shape(config: &mut engine::Config) {
 
 /// A way start keeps the work's classes and landing values together on its root.
 pub(crate) fn work_recipe_limits(limits: &mut engine::Limits) {
-    limits.tasks.parameters = 2;
+    limits.tasks.parameters = limits.tasks.parameters.max(2);
 }
 
 /// A short fixture's charter also answers to the stock copy recipe's name.
@@ -2227,8 +2258,7 @@ pub fn configure_copy_chat_run(config: &mut engine::Config, limits: &mut engine:
 
 /// The joined work-start stories hold neither an agent branch nor a review.
 /// Their two ways use the fixture's scripted charter settings.
-pub(crate) fn adopt_work_ways(front: &mut Joint, milestone: bool) {
-    use temper_engine_domain_world::forge_stand::ForgeStand;
+pub fn adopt_work_ways(front: &mut Joint, milestone: bool) {
     const GOAL: &[u8] = br#"headline = "Goal"
 start = "goal"
 [tasks.goal]
@@ -2249,23 +2279,183 @@ tracked = true
     let (catalog, goal) = if milestone {
         (b"offer = ['goal', 'milestone']\n".as_slice(), GOAL)
     } else {
-        (b"offer = ['goal']\n".as_slice(), b"headline = 'Goal'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'scripted' }\ncontract = 'report'\ntracked = true\n".as_slice())
+        (b"offer = ['goal']\n".as_slice(), work_ways::REPORT_WAY)
     };
-    front.engine.forge = Some(ForgeStand::with_checks_and_files(
-        REPOSITORIES,
+    adopt_client_ways(
+        front,
         &[],
         &[
             (GOAL_REPOSITORY_ID, b".temper/ways.toml", catalog),
             (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", goal),
             (GOAL_REPOSITORY_ID, b".temper/ways/milestone.toml", MILESTONE),
-            (
-                GOAL_REPOSITORY_ID,
-                b".temper/charters/scripted.md",
-                b"+++\nsettings = 'scripted'\n+++\nComplete the task within its authority.\n",
-            ),
         ],
-    ));
-    adopt_change_repository(front);
+    );
+}
+
+/// Files of the copy's accepted exits, also read by the silent-CI forge stand.
+#[must_use]
+pub fn copy_way_files() -> [(u32, &'static [u8], &'static [u8]); 4] {
+    [
+        (GOAL_REPOSITORY_ID, b".temper/ways.toml", work_ways::COPY_CATALOG),
+        (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", work_ways::REPORT_WAY),
+        (GOAL_REPOSITORY_ID, b".temper/ways/change.toml", work_ways::LANDING_WAY),
+        (GOAL_REPOSITORY_ID, b".temper/charters/scripted.md", work_ways::SCRIPTED),
+    ]
+}
+
+pub(crate) fn adopt_away_goal_way(front: &mut Joint) {
+    let mut stand = work_ways::work_forge(
+        &[],
+        &[
+            (GOAL_REPOSITORY_ID, b".temper/ways.toml", b"offer = ['goal']\n"),
+            (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", work_ways::REPORT_WAY),
+        ],
+    );
+    // Away's second person is added by its own role act, not by adoption.
+    stand.grant(b"acme/shop", 2, skein_fake_forge_domain::api::Permission::None);
+    front.engine.forge = Some(stand);
+    adopt_current_home(front);
+}
+
+/// A chat and its goal exit, with no change recipe needed.
+pub fn adopt_goal_exit(front: &mut Joint) {
+    adopt_client_ways(
+        front,
+        &[],
+        &[
+            (GOAL_REPOSITORY_ID, b".temper/ways.toml", work_ways::GOAL_EXIT_CATALOG),
+            (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", work_ways::REPORT_WAY),
+        ],
+    );
+}
+
+pub(crate) fn adopt_away_goal_exit(front: &mut Joint) {
+    // The dependency question uses this work's Ask-away class, not the legacy project's kinds.
+    const REACHES: &[u8] = br"
+[reaches]
+wording = 'decide'
+retry = 'decide'
+implementation = 'ask'
+tests = 'decide'
+dependency = 'ask-away'
+";
+    let goal = [work_ways::REPORT_WAY, REACHES].concat();
+    adopt_client_ways(
+        front,
+        &[],
+        &[
+            (GOAL_REPOSITORY_ID, b".temper/ways.toml", work_ways::GOAL_EXIT_CATALOG),
+            (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", &goal),
+        ],
+    );
+}
+
+/// A chat's accepted Change exit, keeping room for its edit in the stand's file bound.
+pub fn adopt_copy_ways(front: &mut Joint, checks: &[&[u8]]) {
+    adopt_client_ways(front, checks, &landing_way_files()[..2]);
+}
+
+/// Files for the landing exit, also used by the silent-CI stand.
+#[must_use]
+pub fn landing_way_files() -> [(u32, &'static [u8], &'static [u8]); 3] {
+    [
+        (GOAL_REPOSITORY_ID, b".temper/ways.toml", work_ways::LANDING_CATALOG),
+        (GOAL_REPOSITORY_ID, b".temper/ways/change.toml", work_ways::LANDING_WAY),
+        (GOAL_REPOSITORY_ID, b".temper/charters/scripted.md", work_ways::SCRIPTED),
+    ]
+}
+
+/// A change with its own producer can delegate repairs rather than asking a chat to repair an offer.
+pub fn produced_change(front: &mut Joint, pending_ci: bool) -> (u64, Option<u64>) {
+    adopt_client_ways(
+        front,
+        &[b"build"],
+        &[
+            (GOAL_REPOSITORY_ID, b".temper/ways.toml", work_ways::LANDING_CATALOG),
+            (GOAL_REPOSITORY_ID, b".temper/ways/change.toml", work_ways::PRODUCED_WAY),
+        ],
+    );
+    let (task, chat) = if pending_ci {
+        let chat = open_copy_chat(front, GOAL_PROJECT, 97, b"Follow the silent check", 20);
+        let run = front.engine.last_assignment();
+        let offer =
+            work_ways::publish_offer(&mut front.engine, &run, b"change", b"Wait for CI on the pushed change", None);
+        (work_ways::accept_offer(&mut front.engine, GOAL_PROJECT, 98, chat, offer, 200), Some(chat))
+    } else {
+        let mut start = work_ways::start_request(GOAL_PROJECT, b"change", b"Update repository");
+        start.values.budget = Some(jig_domain_people::TemplateBudget::Amount(200));
+        work_ways::send_start(&mut front.engine, GOAL_REPLY, GOAL_KEY, start);
+        front.engine.settle();
+        (work_ways::started(&front.engine, GOAL_REPLY, b"change"), None)
+    };
+    work_ways::finish_producer(&mut front.engine, task, pending_ci);
+    (task, chat)
+}
+
+/// Prepare both projects' homes with a report way. The first can also have the copy exits.
+pub fn adopt_two_work_ways(front: &mut Joint, copy: bool) {
+    let mut files = vec![
+        (8, b".temper/ways.toml".as_slice(), b"offer = ['goal']\n".as_slice()),
+        (8, b".temper/ways/goal.toml".as_slice(), work_ways::REPORT_WAY),
+    ];
+    if copy {
+        files.extend_from_slice(&copy_way_files()[..3]);
+    } else {
+        files.extend_from_slice(&[
+            (GOAL_REPOSITORY_ID, b".temper/ways.toml", b"offer = ['goal']\n"),
+            (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", work_ways::REPORT_WAY),
+        ]);
+    }
+    adopt_client_ways(front, &[], &files);
+    let session = work_ways::work_session(&mut front.engine);
+    adopt_goal_repository(&mut front.engine, session, 2, b"second");
+    assert!(
+        front.engine_adopted(ADOPT_FORGE, 8),
+        "second home: {:?}",
+        work_ways::application_answer(&front.engine, ADOPT_REPLY)
+    );
+}
+
+pub(crate) fn adopt_status_goal_way(front: &mut Joint) {
+    const GOAL: &[u8] = br"headline = 'Goal'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'scripted' }
+contract = 'report'
+holds = ['branch']
+delegates = { update = {} }
+[tasks.update]
+executor = 'change'
+producer = 'build'
+into = 'parent'
+[tasks.build]
+executor = { agent = 'scripted' }
+contract = 'change'
+";
+    adopt_client_ways(
+        front,
+        &[b"build"],
+        &[
+            (GOAL_REPOSITORY_ID, b".temper/ways.toml", b"offer = ['goal']\n"),
+            (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", GOAL),
+            (GOAL_REPOSITORY_ID, b".goal/project.md", b"shared plan"),
+        ],
+    );
+}
+
+fn adopt_client_ways(front: &mut Joint, checks: &[&[u8]], files: &[(u32, &[u8], &[u8])]) {
+    front.engine.forge = Some(work_ways::work_forge(checks, files));
+    adopt_current_home(front);
+    let key = engine::Key::Forge(temper_engine_domain_forge::Key::DotTemperRevision { project: GOAL_PROJECT });
+    let Some(engine::Record::Forge { row }) = front.engine.store.rows.get(&key) else {
+        panic!("the adopted home has no ways revision");
+    };
+    let temper_engine_domain_forge::Stored::DotTemperRevision(revision) = row.as_ref() else { unreachable!() };
+    assert!(
+        revision.method,
+        "adopted ways: {:?}",
+        revision.refused.as_ref().map(|why| String::from_utf8_lossy(&why.words))
+    );
 }
 
 /// A ctl root and real engine reproduce report work and role 0 delegation.

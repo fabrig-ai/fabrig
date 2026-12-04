@@ -103,6 +103,7 @@ fn resumed(world: &mut World, agent: &engine::Assignment, number: u64) -> engine
 fn repair_asks(restart: bool) {
     let (mut world, goal, branch, closer, landing, repair) = repairing_landing();
     let (number, up) = ask(&mut world, goal.task, closer, landing, &repair);
+    let goal = controlling_goal(&mut world, &goal);
     if restart {
         world.drain_cut();
         let kept = closer_row(&world, closer).expect("closer record").relay.clone();
@@ -239,6 +240,7 @@ fn a_closers_landing_amends_its_live_ci_repair_without_a_producer() {
     );
     let original = live_task(&world, repair.task).spec.clone();
     let revision = live_task(&world, repair.task).revisions.spec;
+    let goal = controlling_goal(&mut world, &goal);
     delegate_amendment::amend(&mut world, &goal, landing);
     let message = delegate_amendment::assert_amended(&world, landing, repair.task, &original, revision);
     let turns = live_task(&world, repair.task).turn();
@@ -275,6 +277,8 @@ fn a_landing_repair_asks_while_the_closer_settles_status() {
     finish_repair(&mut world, &branch, &first_repair, raw::Check::Pending);
     wait_ended(&mut world, first_repair.task);
     produce(&mut world, work, &branch, &producer, b"New work", b"done");
+    let goal = controlling_goal(&mut world, &goal);
+    super::super::goal_closes::park_goal(&mut world, &goal);
     stall_hold::jump(&mut world, window);
     let job = close_job(&mut world);
     let tasks::Party::Task(settlement) = live_task(&world, job.run.raw()).requester else { panic!("close change") };
@@ -283,6 +287,7 @@ fn a_landing_repair_asks_while_the_closer_settles_status() {
     // CI read. Let that observation settle before the restart oracle's cut.
     stall_hold::jump(&mut world, window);
     let (number, up) = ask(&mut world, goal.task, closer, landing, &repair);
+    let goal = controlling_goal(&mut world, &goal);
     world.goal_answer(&goal, ANSWER_CALL, closer, up, ANSWER);
     let repair = resumed(&mut world, &repair, number);
     assert!(matches!(row(&world, work).change.state, change::State::Landed { .. }));
@@ -323,6 +328,7 @@ fn finish_repair(world: &mut World, branch: &[u8], repair: &engine::Assignment, 
 fn the_closer_refuses_answers_that_do_not_name_its_question() {
     use super::super::questions::call;
     let (mut world, goal, _, closer, landing, repair) = repairing_landing();
+    let goal = controlling_goal(&mut world, &goal);
     call(
         &mut world,
         &goal,
@@ -362,6 +368,7 @@ fn the_closer_refuses_answers_that_do_not_name_its_question() {
         closer_row(&world, closer).unwrap().relay.open.as_ref().unwrap().stands,
         Stands::Asked { question: up, answer: None, held: None }
     );
+    let goal = controlling_goal(&mut world, &goal);
     world.goal_answer(&goal, 112, closer, up, ANSWER);
     resumed(&mut world, &repair, number);
     world.close();
@@ -398,19 +405,16 @@ fn a_landings_resolution_asks_the_goal_through_its_closer_and_goes_on() {
         Some((resolution.task, change::Delegate::Resolve { base: translate::commit(base) }))
     );
     let (number, up) = ask(&mut world, goal.task, closer, landing, &resolution);
+    let goal = controlling_goal(&mut world, &goal);
     world.goal_answer(&goal, 111, closer, up, ANSWER);
     let resolution = resumed(&mut world, &resolution, number);
     let previous = world.fake.branch(b"org/repo", &branch).expect("g head");
-    let resolved = fake::merge_commit(
-        &mut world.fake,
-        &world.fake_env.limits,
-        previous,
-        base,
-        Box::new([raw::File { path: b"file".as_slice().into(), content: b"resolved".as_slice().into() }]),
-        b"Resolve conflict",
-    )
-    .expect("worker resolves");
+    let tree = world.files_with(base, &[(b"file", b"resolved")]);
+    let resolved =
+        fake::merge_commit(&mut world.fake, &world.fake_env.limits, previous, base, tree, b"Resolve conflict")
+            .expect("worker resolves");
     world.run_push(&resolution, &branch, resolved, 2);
+    goal_branch::hint_goal_branch(&mut world, &branch);
     status(&mut world, resolved, raw::Check::Passed);
     finish_run(
         &mut world,
@@ -443,6 +447,7 @@ fn an_ended_landing_drops_the_late_answer_with_one_notice() {
     let (mut world, goal, _, closer, landing, repair) = repairing_landing();
     let (_, up) = ask(&mut world, goal.task, closer, landing, &repair);
     cancel_landing(&mut world, &goal, landing);
+    let goal = controlling_goal(&mut world, &goal);
     world.goal_answer(&goal, 111, closer, up, ANSWER);
     let expected = format!(
         "Change {landing} ended; your answer to question {up} goes no further: {}",
@@ -470,6 +475,7 @@ fn an_ended_landing_drops_the_late_answer_with_one_notice() {
 #[test]
 fn the_closer_answers_other_questions_and_passes_its_changes_notices() {
     let (mut world, goal, _, closer, landing, repair) = repairing_landing();
+    let goal = controlling_goal(&mut world, &goal);
     let engine::CallAnswer::Sent { message: fallback, deferred: false, .. } = world.scripted_call(
         &goal,
         109,
@@ -503,6 +509,7 @@ fn the_closer_answers_other_questions_and_passes_its_changes_notices() {
     assert!(matches!(answer, engine::CallAnswer::Controlled));
     wait_ended(&mut world, repair.task);
     wait_held(&mut world, landing, goal.task);
+    let goal = controlling_goal(&mut world, &goal);
     world.goal_answer(&goal, 113, closer, up, ANSWER);
     let revision = live_task(&world, landing).revisions.hold;
     let answer = world.scripted_call(&goal, 114, engine::Tool::Release { target: landing, revision, again: None });

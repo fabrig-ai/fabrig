@@ -6,14 +6,29 @@ use jig_domain_link::{Form, Scheme};
 use temper_engine_domain_world::tier_runs::{LANDING_TICKS, restart_cut, task, until};
 
 const CHANNEL: Token = Token::new(7);
+const OFFERED: &[u8] = b"Here is the work";
 const LANDED: &[u8] = b"The change landed.";
 const REOPENED: &[u8] = b"The change is still on main.";
 const CLOSED: &[u8] = b"The chat is now closed.";
 
 #[test]
 fn a_landed_chats_reply_is_committed_once_and_nothing_reruns_after_a_restart() {
-    let mut world = World::configured(true, true).with_personal_plan(plan_provider());
-    world.adopt();
+    let world = World::configured_limits(
+        true,
+        true,
+        false,
+        1000,
+        Gate::default(),
+        None,
+        StoryLimits {
+            scripted_ways: true,
+            goal_files: change_tool::CHANGE_FILES,
+            task_holdings: Some(3),
+            ..StoryLimits::default()
+        },
+    )
+    .with_personal_plan(plan_provider());
+    let mut world = temper_engine_domain_world::starting::adopted(world);
     let source = connect(&mut world);
     let (chat, change, producer) = land(&mut world, source);
     let reply = reviews::next_assignment(&mut world, 2);
@@ -26,7 +41,7 @@ fn a_landed_chats_reply_is_committed_once_and_nothing_reruns_after_a_restart() {
     park_after_turn(&mut world, &reply, read, 1);
     world.oracle_settle();
     assert_eq!(task(&world, chat).phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_replies(&mut world, chat, &[LANDED]);
+    assert_replies(&mut world, chat, &[OFFERED, LANDED]);
     assert_delegates(&mut world, chat, change, producer);
     let before = world.assigned.len();
     let writes = world.writes.len();
@@ -36,17 +51,34 @@ fn a_landed_chats_reply_is_committed_once_and_nothing_reruns_after_a_restart() {
     world.signed_in = None;
     world.sign_in();
     assert_delegates(&mut world, chat, change, producer);
-    assert_replies(&mut world, chat, &[LANDED]);
+    assert_replies(&mut world, chat, &[OFFERED, LANDED]);
     assert_eq!(world.assigned.len(), before, "idle chat and ended delegates do not rerun");
 
     let continued = continue_chat(&mut world, chat, before, source);
+    assert_eq!(world.writes.len(), writes, "restart did not repeat the landing");
     close_chat(&mut world, &continued);
-    assert_replies(&mut world, chat, &[LANDED, REOPENED, CLOSED]);
+    assert_copy_cleanup(&world, &continued, writes);
+    assert_replies(&mut world, chat, &[OFFERED, LANDED, REOPENED, CLOSED]);
     assert_delegates(&mut world, chat, change, producer);
     assert_eq!(world.assigned.len(), before + 1, "no producer or reviewer assigned after restart");
-    assert_eq!(world.writes.len(), writes, "restart did not repeat the landing");
+    assert_eq!(world.merges, 1, "closing the copy did not repeat the landing");
     assert_closed(&mut world, chat, change, producer);
     world.close();
+}
+
+fn assert_copy_cleanup(world: &World, run: &engine::Assignment, writes: usize) {
+    let item = &run.workspace.repositories[0];
+    let copy = item.push.as_deref().expect("copy branch");
+    let offer = &item.copy.as_ref().expect("copy checkout").offer;
+    let deleted = world.writes[writes..].iter().map(|write| match write {
+        skein_forge::api::Write::DeleteBranch { branch } => branch.as_ref(),
+        other => panic!("closing the chat only drops its refs: {other:?}"),
+    });
+    let mut deleted: Vec<_> = deleted.collect();
+    deleted.sort_unstable();
+    let mut expected = [copy, offer.as_ref()];
+    expected.sort_unstable();
+    assert_eq!(deleted, expected);
 }
 
 fn connect(world: &mut World) -> u32 {
@@ -63,35 +95,14 @@ fn connect(world: &mut World) -> u32 {
 
 fn land(world: &mut World, source: u32) -> (u64, u64, u64) {
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let intent = world.chat(1, b"Update the file");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat ask")
-    };
-    batch[0].flags.ended_by = people::EndedBy::Requester;
-    let chat = assigned_chat(
-        world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let (chat, change) = change_tool::accept_change_offer(world, b"Update the file");
     assert_plan_grant(&chat, source);
-    let engine::CallAnswer::Delegated(delegates) = change_tool::change(world, &chat, 93, None, b"Update the file")
-    else {
-        panic!("change delegated")
-    };
-    assert_eq!(delegates.len(), 1);
-    let change = delegates[0].task;
     let producer = reviews::next_assignment(world, 1);
     assert_eq!(task(world, producer.task).requester, tasks::Party::Task(change));
     assert_plan_grant(&producer, source);
-    park_after_turn(world, &chat, None, 0);
     let branch = producer.workspace.repositories[0].push.as_deref().expect("producer's branch");
-    change_tool::deliver_change(world, &producer, branch, b"Small fix");
+    let base = world.main_tip();
+    change_tool::deliver_change_from(world, &producer, branch, b"Small fix", base);
     until(world, LANDING_TICKS, "change ended with a landing", |world| {
         matches!(task(world, change).phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Change { .. })))
     });
@@ -127,7 +138,7 @@ fn continue_chat(world: &mut World, task: u64, index: usize, source: u32) -> eng
     let read = run.messages.last().map(|word| word.number);
     world.send(protocol::turn(CHANNEL, task, run.attempt, 1, 0, read, REOPENED));
     world.oracle_settle();
-    assert_replies(world, task, &[LANDED, REOPENED]);
+    assert_replies(world, task, &[OFFERED, LANDED, REOPENED]);
     run
 }
 

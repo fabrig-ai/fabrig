@@ -5,7 +5,7 @@
     reason = "ordinary step tests generate documents and compare embedded instruction bytes"
 )]
 use super::fixtures;
-use crate::stock::{ASK_INSTRUCTIONS, CHAT_INSTRUCTIONS};
+use crate::stock::ASK_INSTRUCTIONS;
 use jig_domain_core::test_access;
 use jig_protocol_config as config;
 
@@ -120,37 +120,49 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
 }
 
 #[test]
-fn a_stored_charter_one_edit_keeps_its_settings_when_chat_is_renamed() {
-    use jig_domain_core::settings::{Changed, Current, Setting, Value, names};
-    let engine = single_engine();
-    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    let mut current = Current::new(defaults, &engine.limits.core, &[]);
-    let mut edit = current.made_charter(1, false, &[]).unwrap();
-    edit.name = Some(b"chat".as_slice().into());
-    edit.policy.instructions = b"The deployment's edited conversation instructions.".as_slice().into();
-    current
-        .changes
-        .insert(Setting::Charter(1), Changed { value: Some(Value::Charter(Box::new(edit.clone()))), revision: 2 })
-        .unwrap();
-
-    assert!(names::restore(&mut current).is_empty(), "a default's edit keeps its setting number");
-    edit.name = Some(b"delegating-chat".as_slice().into());
-    assert_eq!(current.made_charter(1, false, &[]), Some(edit));
-    assert_eq!(current.made_charter(17, false, &[]).unwrap().name.as_deref(), Some(b"chat".as_slice()));
-}
-
-#[test]
-fn stock_chats_can_delegate_message_and_read_the_forge() {
+fn stock_project_authority_keeps_its_tools_and_delegation() {
+    use jig_domain_authority::Executor;
+    use temper_engine_domain_forge::{FINISH_KIND, HEAD_KIND, PREPARE_KIND, WRITE_KIND};
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let template = defaults.templates.iter().find(|template| template.number == 1).expect("stock chat template");
-    assert_eq!(template.executor, jig_domain_people::TemplateExecutor::Charter(1));
+    assert_eq!(template.executor, jig_domain_people::TemplateExecutor::Charter(17));
     assert!(template.resources.is_empty());
-    let charter = defaults.charters.iter().find(|charter| charter.number == 1).expect("stock delegating chat");
-    assert_eq!(charter.policy.tools, jig_domain_tasks::Tools(1023));
+    let charter = defaults.charters.iter().find(|charter| charter.number == 17).expect("stock chat");
+    assert_eq!(charter.policy.tools, jig_domain_tasks::Tools(514));
+    let executors = [
+        Executor::Charter(2),
+        Executor::Charter(4),
+        Executor::Charter(5),
+        Executor::Charter(9),
+        Executor::Charter(11),
+        Executor::Charter(13),
+        Executor::Charter(14),
+        Executor::Charter(15),
+        Executor::Charter(16),
+        Executor::Charter(17),
+        Executor::Procedure(2),
+        Executor::Procedure(3),
+        Executor::Procedure(4),
+        Executor::Procedure(6),
+        Executor::Job(PREPARE_KIND),
+        Executor::Job(3),
+        Executor::Job(4),
+        Executor::Job(FINISH_KIND),
+        Executor::Job(HEAD_KIND),
+        Executor::Job(WRITE_KIND),
+        Executor::Role(0),
+        Executor::Role(1),
+        Executor::Role(2),
+    ];
+    assert_eq!(crate::stock::DELEGATED_EXECUTORS, executors);
     let policy = &defaults.policies.get(&1).expect("stock policy 1").policy;
     let families = jig_domain_core::ToolFamilies::JIG;
-    for authority in [&defaults.rules.ceiling, &policy.ceiling, &policy.roles[0].authority] {
+    for (authority, kinds) in [
+        (&defaults.rules.ceiling, executors.as_slice()),
+        (&policy.ceiling, executors.as_slice()),
+        (&policy.roles[0].authority, &executors[..21]), // Only role 0 within the owner role.
+    ] {
         assert_eq!(
             authority.tools,
             jig_domain_authority::Tools(
@@ -166,6 +178,7 @@ fn stock_chats_can_delegate_message_and_read_the_forge() {
             ),
             "a stock chat's authority holds notes and recall"
         );
+        assert_eq!(authority.delegation.kinds.as_ref(), kinds);
         assert_eq!(authority.delegation.tasks, 384);
         assert_eq!(authority.delegation.depth, 32);
     }
@@ -194,9 +207,9 @@ fn the_stock_holds_a_goals_note_scope_and_an_observer_none() {
 #[test]
 fn configure_reference_authority_allows_coordinator_tools() {
     use jig_domain_authority::{Answer, Call, NoteScope, Scopes};
-    // The reference removes two charters from stock; the role also omits the other two roles.
-    const REFERENCE_CEILING_EXECUTORS: usize = 23;
-    const REFERENCE_ROLE_EXECUTORS: usize = 21;
+    // The reference removes charter 13; the role also omits the other two roles.
+    const REFERENCE_CEILING_EXECUTORS: usize = 22;
+    const REFERENCE_ROLE_EXECUTORS: usize = 20;
     let engine = engine(&generated());
     let stock = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let policy = stock.policies.get(&1).unwrap().policy.clone();
@@ -219,10 +232,7 @@ fn configure_reference_authority_allows_coordinator_tools() {
             .kinds
             .iter()
             .copied()
-            .filter(|kind| {
-                *kind != jig_domain_authority::Executor::Charter(12)
-                    && *kind != jig_domain_authority::Executor::Charter(13)
-            })
+            .filter(|kind| *kind != jig_domain_authority::Executor::Charter(13))
             .collect();
     }
     widen_reference(&mut configured.roles[0].authority, &required);
@@ -316,7 +326,7 @@ fn widen_reference(authority: &mut jig_domain_authority::Authority, required: &s
     authority.tools.0 |= required.tools;
     authority.notes.0 |= required.notes;
     let mut kinds = authority.delegation.kinds.to_vec();
-    kinds.retain(|kind| *kind != Executor::Charter(12) && *kind != Executor::Charter(13));
+    kinds.retain(|kind| *kind != Executor::Charter(13));
     for executor in &required.delegation.kinds {
         let executor = match executor {
             settings_form::view::AuthorityExecutor::Charter(n) => Executor::Charter(*n),
@@ -455,7 +465,7 @@ fn the_coordinators_wake_policy_wakes_on_a_failure_or_the_last_result() {
 }
 
 #[test]
-fn stock_chats_inspect_and_delegate_while_coders_modify() {
+fn stock_charters_keep_their_workspace_families() {
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     for charter in &defaults.charters {
@@ -463,7 +473,40 @@ fn stock_chats_inspect_and_delegate_while_coders_modify() {
         assert_eq!(charter.policy.inspect, number < 9 || number == 17);
         assert!(!charter.policy.shell);
         assert_eq!(charter.policy.modify, number == 2 || number == 5 || number == 17);
-        assert_eq!(charter.policy.agents, number == 1 || number == 2 || number == 5 || number == 12 || number == 17);
+        assert_eq!(charter.policy.agents, number == 2 || number == 5 || number == 17);
+    }
+}
+
+#[test]
+fn stock_agent_values_are_preserved_for_each_charter() {
+    use skein_lib::Duration;
+    let engine = engine(&generated());
+    let stock = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
+    // The full model order for these same charters is pinned in
+    // every_stock_charter_names_its_first_choices_and_the_rest.
+    for (number, waiting, resume, turns, time, reserve, tools) in [
+        (2, 10, true, 800, 28_800, 300, 514),
+        (5, 0, false, 800, 28_800, 300, 1023),
+        (9, 10, true, 4, 300, 60, 2048),
+        (10, 10, false, 2, 120, 60, 0),
+        (11, 10, true, 64, 3600, 300, 3072),
+        (13, 0, true, 800, 28_800, 300, 2047),
+        (14, 0, true, 800, 28_800, 300, 2047),
+        (15, 0, true, 800, 28_800, 300, 2047),
+        (16, 0, true, 800, 28_800, 300, 2047),
+    ] {
+        let charter = stock.charters.iter().find(|charter| charter.number == number).expect("stock agent");
+        assert_eq!(charter.hosts, jig_domain_core::fleet::Kinds::Workers, "charter {number}: hosts");
+        assert_eq!(charter.spend, 78_032, "charter {number}: spend");
+        let policy = &charter.policy;
+        assert_eq!(policy.waiting, Duration::from_secs(waiting), "charter {number}: waiting");
+        assert_eq!(policy.resume, resume, "charter {number}: resume");
+        assert_eq!(policy.turns, turns, "charter {number}: turns");
+        assert_eq!(policy.time, Duration::from_secs(time), "charter {number}: time");
+        assert_eq!(policy.reserve_turns, 1, "charter {number}: reserve turns");
+        assert_eq!(policy.reserve_time, Duration::from_secs(reserve), "charter {number}: reserve time");
+        assert_eq!(policy.tools.0, tools, "charter {number}: host tools");
+        assert_eq!(policy.call_timeout, Duration::from_secs(10), "charter {number}: call timeout");
     }
 }
 
@@ -472,15 +515,7 @@ fn ask_temper_is_charter_11_and_template_5() {
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let charter = defaults.charters.iter().find(|charter| charter.number == 11).expect("Ask temper charter");
-    let mut expected = defaults.charters.iter().find(|charter| charter.number == 1).unwrap().clone();
-    expected.number = 11;
-    expected.name = Some(b"ask-temper".as_slice().into());
-    expected.policy.instructions = ASK_INSTRUCTIONS.as_bytes().into();
-    expected.policy.inspect = false;
-    expected.policy.modify = false;
-    expected.policy.agents = false;
-    expected.policy.tools = jig_domain_tasks::Tools(3072);
-    assert_eq!(*charter, expected);
+    assert_eq!(charter.policy.instructions.as_ref(), ASK_INSTRUCTIONS.as_bytes());
     let words = core::str::from_utf8(&charter.policy.instructions).unwrap();
     assert!(words.contains(temper_engine_smith::ADDRESSES));
     assert!(
@@ -503,7 +538,7 @@ fn ask_temper_is_charter_11_and_template_5() {
     let (configuring, _) = configuring.split_once("## Showing").expect("Showing follows Configuring");
     assert!(configuring.lines().any(|line| line == "A project's own ways are files in its repository's .temper/, landed by a change: help way-file has every part of one, help way-gallery the ways temper ships. Propose a way as its files whole, in the document; nothing you do writes them."));
     assert!(configuring.contains("A new template, charter or policy takes the lowest number from 33 that the settings don't hold and a name of its own that no item of its kind has, never a stock item's; a stock item keeps its name. A model you add takes the highest free number."));
-    assert!(configuring.contains("With it, write in their terms what the pages show: charter-words for each charter, what it does; project-words for the project's own way, a headline and a short lede."));
+    assert!(configuring.contains("With it, write charter-words for each charter, saying in their terms what it does. A way's headline and line belong in its file."));
     assert!(configuring.contains("Draw in it what it describes, as Showing says: the project's path from its view, never as a list of steps, and a proposal that waits from its own view until it is decided."));
     let (_, remembering) = words.split_once("## Remembering\n\n").expect("Remembering part");
     let (remembering, _) = remembering.split_once("## Your voice").expect("Your voice follows Remembering");
@@ -521,8 +556,8 @@ fn ask_temper_is_charter_11_and_template_5() {
 ```view
 path OWNER/NAME main @revision N
 ```
-Views: path OWNER/NAME [BRANCH] · way NAME · charter N · proposal tN/K; a path or a charter takes @revision N, the newest when left out. Never draw by hand what a view shows.
-A way is drawn, never described: way NAME draws one of temper's stock ways over this project, as see ways lists them. A person who wants a way of their own gets a proposal, which draws its path before and after.
+Views: path OWNER/NAME [BRANCH] · charter N · proposal tN/K; a path or a charter takes @revision N, the newest when left out. Never draw by hand what a view shows.
+Read see ways for the project's path. A proposal draws the path before and after.
 Sketch only what does not exist yet, an idea or a what-if, as a flow: a fenced block, info string mermaid, first line flowchart LR or flowchart TD, then accTitle: its name, then one path joined by -->, each node id[Name<br>caption], who acts in its caption, :::strong after the one that matters:
 ```mermaid
 flowchart LR
@@ -542,46 +577,6 @@ A flow is one path: draw each path as a flow of its own, and set options side by
     expected.shown = b"ask".as_slice().into();
     expected.executor = jig_domain_people::TemplateExecutor::Charter(11);
     assert_eq!(*defaults.templates.iter().find(|template| template.number == 5).unwrap(), expected);
-}
-
-#[test]
-fn the_drafter_is_charter_12_and_template_6() {
-    use jig_domain_authority::Executor;
-    use jig_domain_core::ToolFamilies;
-    let engine = single_engine();
-    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    let charter = defaults.charters.iter().find(|charter| charter.number == 12).expect("drafter charter");
-    assert_document_rule(core::str::from_utf8(&charter.policy.instructions).unwrap());
-    assert_eq!(charter.policy.tools.0 & ToolFamilies::JIG.delegate.0, 0);
-    assert_eq!(charter.policy.tools.0 & ToolFamilies::JIG.settings, 0);
-    assert_eq!(charter.policy.tools.0 & ToolFamilies::JIG.ask.0, 0);
-    let mut expected = defaults.charters.iter().find(|charter| charter.number == 1).unwrap().clone();
-    expected.number = 12;
-    expected.name = Some(b"drafter".as_slice().into());
-    expected.policy.instructions = include_bytes!("../stock/drafter.txt").as_slice().into();
-    expected.policy.inspect = false;
-    expected.policy.modify = false;
-    expected.policy.shell = false;
-    expected.policy.agents = true;
-    expected.policy.tools = jig_domain_tasks::Tools(1022);
-    assert_eq!(*charter, expected);
-    let mut expected = defaults.templates.iter().find(|template| template.number == 1).unwrap().clone();
-    expected.number = 6;
-    expected.name = Some(b"design-session".as_slice().into());
-    expected.shown = b"design session".as_slice().into();
-    expected.executor = jig_domain_people::TemplateExecutor::Charter(12);
-    assert_eq!(*defaults.templates.iter().find(|template| template.number == 6).unwrap(), expected);
-    let policy = &defaults.policies.get(&1).unwrap().policy;
-    for authority in [&defaults.rules.ceiling, &policy.ceiling] {
-        assert!(authority.delegation.kinds.contains(&Executor::Charter(12)));
-    }
-    for role in &policy.roles {
-        if role.number == 3 {
-            assert!(role.authority.delegation.kinds.is_empty());
-        } else {
-            assert!(role.authority.delegation.kinds.contains(&Executor::Charter(12)));
-        }
-    }
 }
 
 #[test]
@@ -677,7 +672,7 @@ fn the_milestone_is_a_tracked_requester_ended_gathering_template() {
 }
 
 #[test]
-fn the_stocks_ways_are_two_and_four_never_eight() {
+fn only_template_two_is_a_stock_goal_choice() {
     use jig_client::contract as c;
     use jig_domain_tasks::EndedBy;
     use temper_client_view_kit as view;
@@ -701,7 +696,7 @@ fn the_stocks_ways_are_two_and_four_never_eight() {
     for words in [view::words(), view::browser_words()] {
         let ways = temper_client_view_parts::common::goals::ways(&me, view::PROJECT, &words);
         let numbers: Box<[_]> = ways.iter().map(|way| way.number).collect();
-        assert_eq!(numbers.as_ref(), [2, 4]);
+        assert_eq!(numbers.as_ref(), [2]);
     }
 }
 
@@ -894,43 +889,12 @@ fn each_charters_run_bytes_floor_names_that_charter() {
         );
     }
 }
-#[test]
-fn the_chats_opening_sends_plain_edits_directly_to_change() {
-    let words = CHAT_INSTRUCTIONS;
-    let opening = words.split("If your brief says you are an advisor").next().expect("opening");
-    assert!(
-        opening.contains(
-            "Repository changes must go through change; never implement them by writing your chat workspace."
-        )
-    );
-    assert!(opening.contains("then call change with their request and only what you read"));
-    assert!(opening.contains("call read_forge what=branch with its repository before you say it isn't there"));
-}
-
-#[test]
-fn the_chats_words_send_plain_changes_to_change() {
-    let words = CHAT_INSTRUCTIONS;
-    assert!(words.starts_with("Help the person with their work.\n"));
-    assert!(words.contains("then call change with their request and only what you read"));
-    assert!(words.contains("Call goal only when they want to hear a plan or give a go-ahead before anything changes"));
-    assert!(words.contains("never call change for work they want agreed first"));
-    assert!(!words.contains("never call change yourself"));
-    assert!(words.contains("Only if your brief says the work is to be agreed"));
-    assert!(words.contains("Otherwise do the work without asking."));
-    assert!(words.contains(
-        "If your brief says you are a goal, use this goal paragraph; the chat and document paragraphs are for chats alone."
-    ));
-    assert!(words.contains(
-        "If neither line is in your brief, you are the person's chat, and the following document rule is also yours."
-    ));
-}
-
 // temper/docs/design/domain/agent/agents.md, 2, Its person by name.
 #[test]
 fn person_requested_charters_name_their_person_when_speaking_of_them() {
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    for number in [1, 5, 13, 14, 15, 16] {
+    for number in [5, 13, 14, 15, 16] {
         let charter = defaults.charters.iter().find(|charter| charter.number == number).expect("person's charter");
         let words = core::str::from_utf8(&charter.policy.instructions).unwrap();
         let paragraph = words
@@ -960,48 +924,8 @@ fn person_requested_charters_name_their_person_when_speaking_of_them() {
 }
 
 #[test]
-fn the_goals_charter_asks_for_one_report_revised_in_place() {
-    let words = CHAT_INSTRUCTIONS;
-    let goal = words
-        .split("\n\n")
-        .find(|paragraph| paragraph.starts_with("If your brief says you are a goal"))
-        .expect("goal paragraph");
-    for phrase in [
-        "If your brief says [Requested by person N], your requester is that person, who has no task to message: wherever you would ask them with message, call delegate instead with one task: executor {kind: person, person: N}, N from that line and no one else; spec words your question; contract {kind: report, words: 4096}; authority {tools: 0, grants: [], delegation: {kinds: [], tasks: 0, depth: 0}, budget: {spend: 0}, notes: 0}. Then call wait: its result is their answer.",
-        "After planning",
-        "report: ` then a one-line headline for the person saying what the work does for the project, what the goal has done and what's left, not which suite or tier failed, naming no task, change or pull request by number, no draft code or branch, and none of the words of how goals run, as \"Most of it is in; the last two parts are being built.\"",
-        "Left: ",
-        "Risk: ",
-        "Decided: ",
-        "naming the task and project your brief's task section names",
-        "in the first person",
-        "Revise it in place, naming the note and its revision from your brief's index",
-        "A message that changes the plan becomes an amendment you show your person first.",
-    ] {
-        assert!(goal.contains(phrase), "{phrase}");
-    }
-    assert!(!goal.contains("5 of its 7 changes"));
-}
-
-fn chat_and_goal_use_asking() {
-    let words = CHAT_INSTRUCTIONS;
-    for prefix in ["If your brief says you are a goal", "If neither line"] {
-        let paragraph = words.split("\n\n").find(|paragraph| paragraph.starts_with(prefix)).expect("role paragraph");
-        assert!(paragraph.contains("Use Reports, Asking and Titles."));
-    }
-}
-
-#[test]
 fn goals_changes_and_roles_open_with_titles_for_a_person() {
-    chat_and_goal_use_asking();
-    let words = CHAT_INSTRUCTIONS;
-    let titles = words
-        .split("\n\n")
-        .find(|paragraph| paragraph.starts_with("Titles, for a goal and the person's chat:"))
-        .expect("titles paragraph");
     let rule = "with a title line: at most 60 characters naming the work in plain words, with no draft codes or internal names, as Store shape · history in task logs; the rest follows on the lines below.";
-    assert!(titles.contains(&format!("Open the words of each goal and change you start {rule}")));
-    assert!(!words.contains("Store shape S7"));
     for words in [
         include_str!("../stock/role.md"),
         include_str!("../stock/triager.md"),
@@ -1017,7 +941,6 @@ fn goals_changes_and_roles_open_with_titles_for_a_person() {
 // temper/docs/design/protocol/configuration/stock.md; domain/agent/tools.md.
 #[test]
 fn a_goal_is_told_to_call_decided_before_it_asks() {
-    chat_and_goal_use_asking();
     let decision =
         "Write the question in one sentence, the situation as a person reads it, and each option in one line.";
     for (words, prefix) in [
@@ -1029,15 +952,6 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
         let shared = words.strip_prefix("## shared\n").unwrap().split_once("## part, on:").unwrap().0;
         let asking = shared.split("\n\n").find(|paragraph| paragraph.starts_with(prefix)).expect(prefix);
         assert!(asking.contains(decision));
-    }
-    for (words, prefixes) in [(CHAT_INSTRUCTIONS, &["Asking, for a goal and the person's chat:"][..])] {
-        for prefix in prefixes {
-            let paragraph =
-                words.split("\n\n").find(|paragraph| paragraph.starts_with(prefix)).expect("asking paragraph");
-            assert!(paragraph.contains("Before asking the person anything, call decided with the question, its options, the one you'd take, why, its kind, the paths the choice would change, and under where an item of the project's classes with words covers it (see settings project-classes); on Decided carry on and ask no one; on Ask, ask as the answer says."));
-            assert!(paragraph.contains(decision));
-            assert!(paragraph.contains("Use money for funds and budgets, irreversible for rewriting history, deleting work that hasn't landed or a store's data, rules for a change to the project's classes, a landing rule or a standing role's rules, and other for what fits none of the eleven; these always wait too. Sign-ins, machines and a plan's go-ahead always wait."));
-        }
     }
     let goal = crate::stock::charter_set().goal.unwrap();
     let asking = goal
@@ -1056,11 +970,6 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
     ] {
         assert!(goal.contains(words), "{words}");
     }
-
-    assert!(
-        CHAT_INSTRUCTIONS
-            .contains("If they tell you a decision was overturned, ask it with message, as a question, and wait.")
-    );
 }
 
 // temper/docs/design/domain/finding-holdings.md, 6 and 7.
@@ -1185,134 +1094,12 @@ fn the_triager_writes_what_its_person_reads_in_plain_words() {
 
 #[test]
 fn asks_always_is_told_every_answer_is_ask() {
-    chat_and_goal_use_asking();
-    for (words, prefixes) in [(CHAT_INSTRUCTIONS, &["Asking, for a goal and the person's chat:"][..])] {
-        for prefix in prefixes {
-            let paragraph =
-                words.split("\n\n").find(|paragraph| paragraph.starts_with(prefix)).expect("asking paragraph");
-            assert!(
-                paragraph.contains("If your words hold the line Asks: always, every answer is Ask."),
-                "Asks: always calls decided and records why it asks"
-            );
-        }
-    }
     assert!(
         crate::stock::charter_set()
             .goal
             .unwrap()
             .contains("If your words hold the line `Asks: always`, every answer is Ask.")
     );
-}
-
-#[test]
-fn the_chats_words_tell_the_person_when_its_change_or_goal_holds() {
-    let words = CHAT_INSTRUCTIONS;
-    let chat = words.split("\n\n").find(|paragraph| paragraph.starts_with("If neither line")).expect("chat paragraph");
-    assert!(chat.contains("When a change or goal you started holds, tell the person at once in words what it waits on and that it waits in their inbox for them to decide: release it to go on, or cancel it; then wait."));
-}
-
-#[test]
-fn the_chats_words_send_work_agreed_first_to_a_goal() {
-    let words = CHAT_INSTRUCTIONS;
-    assert!(words.contains("If your brief says you are a goal"), "a goal is told apart by its root brief");
-    assert!(
-        words.contains("Only if your brief says the work is to be agreed: before anything is changed, send your requester your plan with message, as a question asking whether to go ahead, and call wait until it is answered: never call finish before that answer, nor before every agreed change has landed; if the answer declines, report that and change nothing."),
-        "the goal calls wait after asking and finishes only after the answer and all landings"
-    );
-    assert!(
-        words.contains("Call goal only when they want to hear a plan or give a go-ahead before anything changes, with their words whole at once and agree set, even where they ask for an advisor first, since the goal asks one itself: the goal tells its plan and asks them; or when they want a survey that changes nothing. Never write a plan yourself, never ask for their go-ahead in your own reply, never set advisor, and never call change for work they want agreed first. Tell them a question will wait in their inbox."),
-        "the chat sends work agreed first to goal with the person's words"
-    );
-    assert!(
-        words.contains("Tell them a question will wait in their inbox"),
-        "the chat names the waiting inbox question"
-    );
-    assert!(
-        words.contains("Never answer the work's question yourself: your person answers it in their inbox, and the goal hears it there."),
-        "the person answers the question in their inbox and the goal hears it there"
-    );
-    assert!(words.contains("When the person answers your goal's question, the goal has the answer and does the work: never call change or goal for it yourself; tell the person the work goes ahead."));
-}
-
-#[test]
-fn the_chats_words_mark_an_advisors_read_only_report() {
-    let words = CHAT_INSTRUCTIONS;
-    assert!(words.split("\n\n").any(|paragraph| paragraph == "If your brief says you are an advisor, do only that: read what it asks with the forge's reads, change nothing, ask no one, and report what you found."), "the advisor has its own paragraph");
-}
-
-#[test]
-fn only_the_goals_paragraph_ends_with_the_questions_line_form() {
-    // domain/agent/agents.md, 2: a goal writes its question in the client's line form.
-    const SENTENCE: &str = " Write a question to your requester as one line asking it, a blank line, what they need to know, then a line starting Saw: with what you saw, and a line starting Choice: for each option, the one you recommend ending (recommended).";
-    let words = CHAT_INSTRUCTIONS;
-    for (role, expected) in [
-        ("If your brief says you are a goal", true),
-        ("If neither line is in your brief", false),
-        ("If your brief says you are an advisor", false),
-    ] {
-        let paragraph = words.split("\n\n").find(|paragraph| paragraph.starts_with(role)).expect("role instructions");
-        assert_eq!(paragraph.contains(SENTENCE.trim_start()), expected, "{role}: question line form");
-        assert_eq!(paragraph.ends_with(SENTENCE), expected, "{role}: question line form ends the paragraph");
-    }
-}
-
-#[test]
-fn the_goals_words_survey_before_planning_and_sequence_changes() {
-    let words = CHAT_INSTRUCTIONS;
-    assert!(
-        words.contains("The work and its changes are yours, so call goal only with advisor set"),
-        "the goal owns its work and changes and delegates only advisors with goal"
-    );
-    assert!(words.contains("if your words ask for an advisor, or you need the code read before you can plan, call goal with advisor set and words saying what to read and report; wait for its report, and name what it found in your plan."), "the goal surveys before planning");
-    assert!(words.contains("Make each change with change, one at a time, waiting for its result: when one builds on another, call change for it only after the first's result says it landed, and say in its words what to reuse."), "the goal waits for landing before dependent changes");
-    assert!(
-        words.contains(
-            "Report once every change has landed, each as its result's Landed line says it: that it landed, its pull request and its merge commit; name no check or test it doesn't."
-        ),
-        "the goal reports after every change lands"
-    );
-}
-
-#[test]
-fn the_chats_words_say_a_delegate_is_started_until_it_reports() {
-    let words = CHAT_INSTRUCTIONS;
-    assert!(words.contains("After calling change, say only that work started until the delegate reports."));
-    assert!(words.contains("For successful NoChange, tell the person nothing changed and why from the delegate's conclusion; claim no landing, implementation or tests."));
-}
-
-#[test]
-fn the_goal_and_chat_report_only_the_checks_named_in_the_result() {
-    let words = CHAT_INSTRUCTIONS;
-    assert!(words.contains("Report the goal's landed pull requests and merge commits."));
-    assert!(!words.contains("When the goal reports, tell them what landed."));
-    assert!(!words.contains(
-        "Report once every change has landed, each as its result says it, naming no check or test it doesn't."
-    ));
-    assert!(
-        words.contains(
-            "Report once every change has landed, each as its result's Landed line says it: that it landed, its pull request and its merge commit; name no check or test it doesn't."
-        ),
-        "the goal names only the checks in the change's result"
-    );
-    assert!(
-        words.contains("Name only checks or tests the result names."),
-        "the chat names only the checks in the result it hears"
-    );
-    let reporting =
-        words.split("\n\n").find(|paragraph| paragraph.starts_with("Reports:")).expect("shared reporting rules");
-    for rule in [
-        "CI status cannot prove compilation, tests or execution",
-        "even if a producer could not compile or run",
-        "Starter echo checks run no code",
-        "Use result or forge evidence",
-        "else say unknown",
-    ] {
-        assert!(reporting.contains(rule), "missing reporting instruction: {rule}");
-    }
-    for role in ["If your brief says you are a goal", "If neither line is in your brief"] {
-        let paragraph = words.split("\n\n").find(|paragraph| paragraph.starts_with(role)).expect("role instructions");
-        assert!(paragraph.contains("Use Reports, Asking and Titles."), "{role} must retain reporting rules");
-    }
 }
 
 #[test]
@@ -1499,7 +1286,7 @@ fn stock_budgets_follow_the_costliest_completion_and_run_turn_floor() {
         let stock = crate::stock::checked_with(models, engine.limits.core.tasks.result_bytes).expect("world stock");
         assert_eq!(stock.rules.minimum_run_spend, 2 * c, "{row}");
         assert_eq!(stock.rules.maximum_run_spend, k, "{row}");
-        for (number, turns, seconds) in [(1, 64, 3600), (2, 800, 28_800), (5, 800, 28_800), (9, 4, 300)] {
+        for (number, turns, seconds) in [(11, 64, 3600), (2, 800, 28_800), (5, 800, 28_800), (9, 4, 300)] {
             let charter = stock.charters.iter().find(|charter| charter.number == number).unwrap();
             assert_eq!(charter.policy.turns, turns, "{row}: charter {}", charter.number);
             assert_eq!(charter.policy.time, skein_lib::Duration::from_secs(seconds), "{row}");
@@ -1823,31 +1610,6 @@ fn a_stock_landing_can_start_its_prepare_job() {
 }
 
 #[test]
-fn the_chats_words_read_a_changes_code_before_briefing_it() {
-    let words = CHAT_INSTRUCTIONS;
-    assert!(words.contains("For a repository change, first read touched code through forge reads (read_forge what=branch for its head, then read_forge what=file), then call change with their request and only what you read: never describe unread code."));
-    assert!(words.contains("If a requested fix's fault is absent, change nothing: tell the person what the code has."));
-}
-
-#[test]
-fn the_chats_words_report_only_the_landed_results_or_pull_requests_change() {
-    let words = CHAT_INSTRUCTIONS;
-    assert!(words.contains("When a change lands, tell them so with the pull request and merge commit its Landed line names, and what it changed only as its result or its pull request says, never by restating their request as done."));
-}
-
-#[test]
-fn the_chats_words_route_repository_edits_through_change_and_wait_for_landing() {
-    let words = CHAT_INSTRUCTIONS;
-    assert!(
-        words.contains(
-            "Repository changes must go through change; never implement them by writing your chat workspace."
-        )
-    );
-    assert!(words.contains("After calling change, say only that work started until the delegate reports."));
-    assert!(words.contains("Name only checks or tests the result names."));
-}
-
-#[test]
 fn the_coders_words_name_which_task_is_its_change() {
     let words = crate::stock::charter_set().implementer.unwrap();
     assert!(words.contains("then call `message` to your requester"));
@@ -2143,8 +1905,8 @@ fn kinds_are_declared_with_their_bounds() {
 
 #[test]
 fn the_binary_gives_the_forges_stock_at_every_start() {
-    // protocol/configuration/stock.md: every project's rule 1, both forge charters and each charter's words and template 4's work.
-    const ITEMS: usize = 19;
+    // protocol/configuration/stock.md: every project's rule 1, both forge charters and each charter's words.
+    const ITEMS: usize = 16;
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();
     let limits = crate::limits::engine(&engine.jig.limits, &engine.limits).unwrap();
@@ -2171,27 +1933,25 @@ fn the_binary_gives_the_forges_stock_at_every_start() {
             approvals: Box::default(),
         })
     );
-    for (item, kind, number, value) in [
-        (&stock[1], 3, 1, settings::Value::Charter(2)),
-        (&stock[2], 3, 2, settings::Value::Charter(4)),
-        (&stock[3], 11, 4, settings::Value::Goal(settings::TemplateGoal { design: false, close_out: false })),
-    ] {
+    for (item, kind, number, value) in
+        [(&stock[1], 3, 1, settings::Value::Charter(2)), (&stock[2], 3, 2, settings::Value::Charter(4))]
+    {
         assert_eq!((item.kind, item.scope, item.number), (kind, 0, number));
         assert_eq!(item.value.value, value);
     }
-    for (item, (number, line)) in stock[4..].iter().zip([
-        (1, b"talks with you and asks for the changes".as_slice()),
+    for (item, (number, line)) in stock[3..].iter().zip([
         (2, b"makes each change, repairs it and resolves its conflicts".as_slice()),
         (4, b"reviews each change at its head, and holds it until it approves".as_slice()),
         (5, b"designs a goal's draft, cuts it into changes, and answers what they ask".as_slice()),
         (9, b"writes the few lines at the top of Home, from what landed and what waits".as_slice()),
         (10, b"answers one word, so that a new model is known to run".as_slice()),
         (11, b"explains how work runs here, and proposes changes to it".as_slice()),
-        (12, b"writes a draft with you, one question at a time, and starts nothing".as_slice()),
     ]) {
         assert_eq!((item.kind, item.scope, item.number), (9, 0, number));
         assert_eq!(item.value.value, settings::Value::CharterWords(line.into()), "charter {number}");
     }
+    assert!(!stock.iter().any(|item| item.kind == 9 && [1, 12].contains(&item.number)));
+    assert!(!stock.iter().any(|item| item.kind == 11));
     for item in &stock {
         assert_eq!(item.value.size, temper_engine_smith::kinds::size(&item.value.value));
         assert_eq!(
@@ -2231,9 +1991,8 @@ fn every_stock_role_keeps_its_whole_line_in_who() {
     let limits = crate::limits::engine(&engine.jig.limits, &engine.limits).unwrap();
     let stock = crate::stock::forge(&limits);
     for (number, when) in [
-        (1, b"For each chat".as_slice()),
+        (17, b"For each chat".as_slice()),
         (11, b"When you ask"),
-        (12, b"When you start a draft"),
         (5, b"For each goal"),
         (2, b"For each change"),
         (4, b"For each change"),
@@ -2245,141 +2004,6 @@ fn every_stock_role_keeps_its_whole_line_in_who() {
         assert_eq!(who.as_ref(), [when, b": ", line].concat(), "charter {number}");
         assert!(who.len() <= WHO, "charter {number}");
     }
-}
-
-#[test]
-#[expect(clippy::too_many_lines, reason = "stock way rows keep their words and settings together")]
-fn the_stock_ways_hold_their_words_and_settings() {
-    use temper_engine_domain_forge::{
-        self as forge,
-        settings::{LandingRule, RuleApproval, RuleGate, Value},
-    };
-    use temper_engine_domain_ways::Laid;
-    use temper_protocol_reaches::{Classes, Way};
-    let all = forge::GatePattern {
-        segments: Box::new([b"branch".as_slice().into()]),
-        last: forge::GateLast::Open(Box::default()),
-    };
-    let review = LandingRule {
-        sets: Box::new([]),
-        pattern: all.clone(),
-        enforce: true,
-        ci: true,
-        up_to_date: true,
-        gates: Box::new([RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Clean }]),
-        approvals: Box::default(),
-    };
-    let rows = [
-        (
-            b"You approve".as_slice(),
-            b"You approve every change".as_slice(),
-            b"An agent makes each change; nothing reaches main until you approve it.".as_slice(),
-            vec![(
-                1,
-                LandingRule {
-                    sets: Box::new([]),
-                    pattern: all,
-                    enforce: true,
-                    ci: true,
-                    up_to_date: true,
-                    gates: Box::default(),
-                    approvals: Box::new([RuleApproval { role: 0, people: 1, freshness: forge::JudgeFreshness::Clean }]),
-                },
-            )],
-            None,
-            Some(Classes::stock(Way::YouApprove)),
-            false,
-        ),
-        (
-            b"Agents review".as_slice(),
-            b"Agents review every change, and code lands it".as_slice(),
-            b"An agent makes each change, another reviews it, and code lands it.".as_slice(),
-            vec![(1, review)],
-            None,
-            Some(Classes::stock(Way::AgentsReview)),
-            false,
-        ),
-        (
-            b"Draft first".as_slice(),
-            b"Draft first, then agents build it on its own branch".as_slice(),
-            b"You and an agent write a design draft; agents build it on its own branch, and it lands whole.".as_slice(),
-            vec![
-                (
-                    1,
-                    LandingRule {
-                        sets: Box::new([]),
-                        pattern: forge::GatePattern {
-                            segments: Box::new([b"branch".as_slice().into()]),
-                            last: forge::GateLast::Exact(b"main".as_slice().into()),
-                        },
-                        enforce: true,
-                        ci: true,
-                        up_to_date: true,
-                        gates: Box::default(),
-                        approvals: Box::default(),
-                    },
-                ),
-                (
-                    2,
-                    LandingRule {
-                        sets: Box::new([]),
-                        pattern: forge::GatePattern {
-                            segments: Box::new([b"branch".as_slice().into()]),
-                            last: forge::GateLast::Open(b"temper".as_slice().into()),
-                        },
-                        enforce: true,
-                        ci: false,
-                        up_to_date: false,
-                        gates: Box::default(),
-                        approvals: Box::default(),
-                    },
-                ),
-            ],
-            Some(Laid { drafts: true, goals: true, way: 4 }),
-            Some(Classes::stock(Way::DraftFirst)),
-            true,
-        ),
-    ];
-    let stock = crate::stock::ways();
-    assert_eq!(stock.len(), rows.len());
-    for (way, (name, headline, line, rules, ways, classes, delegation)) in stock.iter().zip(rows) {
-        assert_eq!(way.name.as_ref(), name);
-        assert_eq!(way.headline.as_ref(), headline, "{name:?}");
-        assert_eq!(way.line.as_ref(), line, "{name:?}");
-        assert_eq!(way.rules.as_ref(), rules.as_slice(), "{name:?}");
-        assert_eq!(way.ways, ways, "{name:?}");
-        assert_eq!(way.classes, classes, "{name:?}");
-        assert_eq!(way.delegation, delegation, "{name:?}");
-        if name == b"Draft first" {
-            assert_eq!(way.triager, Some(forge::settings::AreaOwner::Charter(14)));
-            assert_eq!(
-                way.roles.as_ref(),
-                &[temper_engine_domain_ways::WayRole {
-                    charter: 14,
-                    words: b"Routes what comes in to its area's owner, and triages what fits no area."
-                        .as_slice()
-                        .into(),
-                    budget: 25_000,
-                }]
-            );
-            let items = temper_engine_domain_ways::items(way, 7, None);
-            let item = items.iter().find(|item| item.kind == 15).unwrap();
-            assert_eq!(
-                item.edit,
-                temper_engine_domain_ways::Edit::Set(Value::ProjectTriager(forge::settings::ProjectTriager {
-                    owner: forge::settings::AreaOwner::Charter(14),
-                }))
-            );
-        } else {
-            assert_eq!(way.triager, None);
-            assert!(way.roles.is_empty());
-        }
-    }
-    let engine = fixtures::engine();
-    let limits = crate::limits::engine(&engine.jig.limits, &engine.limits).unwrap();
-    let forge_stock = crate::stock::forge(&limits);
-    let rule = forge_stock.iter().find(|item| (item.kind, item.number) == (2, 1)).unwrap();
-    assert_eq!(Value::Rule(stock[1].rules[0].1.clone()), rule.value.value);
 }
 
 #[test]
@@ -2422,14 +2046,6 @@ fn the_stock_reports_follow_the_deployment_result_bound_and_keep_its_floor() {
         timers: true,
     };
     assert_eq!(coordinator, &expected);
-    let mut expected = stock.templates.iter().find(|template| template.number == 2).unwrap().clone();
-    expected.number = 4;
-    expected.name = Some(b"draft-goal".as_slice().into());
-    expected.shown = b"goal landed whole".as_slice().into();
-    expected.executor = jig_domain_people::TemplateExecutor::Charter(5);
-    expected.resources = Box::new([jig_domain_people::Symbol { connector: 1, symbol: 1 }]);
-    expected.flags.ended_by = jig_domain_tasks::EndedBy::Closer(jig_domain_tasks::Closer { connector: 1, code: 6 });
-    assert_eq!(stock.templates.iter().find(|template| template.number == 4).unwrap(), &expected);
     for result_bytes in [32, 10_660, 262_144] {
         engine.limits.core.tasks.result_bytes = result_bytes;
         let stock = crate::stock::with_models(engine.llm.models.clone(), result_bytes);
@@ -2451,25 +2067,10 @@ fn the_stock_reports_follow_the_deployment_result_bound_and_keep_its_floor() {
 }
 
 #[test]
-fn chat_txt_tells_a_chat_to_keep_one_document() {
-    let words = CHAT_INSTRUCTIONS;
-    assert!(words.contains("the chat and document paragraphs are for chats alone"));
-    assert!(words.contains("the following document rule is also yours"));
-    let (chat, document) = words.split_once("\n\nWhen the person asks for a draft").expect("document follows chat");
-    assert!(chat.contains("If neither line is in your brief"));
-    assert!(document.starts_with(" or says \"write this up\", keep one document with note:"));
-    assert!(
-        document
-            .contains("Use join true to continue the line before first without a newline when a line exceeds one call")
-    );
-    assert_document_rule(document);
-}
-
-#[test]
 fn stock_words_hold_no_placeholder_a_run_cannot_fill() {
     for words in [
         ASK_INSTRUCTIONS,
-        CHAT_INSTRUCTIONS,
+        include_str!("../../charters/chat.md"),
         include_str!("../../charters/common.md"),
         include_str!("../../charters/goal.md"),
         include_str!("../../charters/design.md"),
@@ -2483,60 +2084,6 @@ fn stock_words_hold_no_placeholder_a_run_cannot_fill() {
         assert!(!words.contains("PROJECT"));
         assert!(!words.contains("DATE"));
     }
-}
-
-fn assert_document_rule(words: &str) {
-    for phrase in [
-        "scope goal, project P and goal T from your brief's [This task: T, in project P]",
-        "description its title",
-        "Write its first version whole, in Markdown: # TITLE",
-        "muted line _Draft, with the user._",
-        "one ## section per topic",
-        "open questions under ## Open questions",
-        "Then change it by lines",
-        "revision you read from your brief, recall or your last write's answer",
-        "To append, remove is 0 and first the note's lines + 1, or any line past it",
-        "Never rewrite it whole past a few KB",
-        "build a long document in parts",
-        "A refused note says the revision or the line count to use",
-        "Say in one sentence what changed",
-        "do not repeat the document in your reply",
-        "Draw whatever a picture says faster than words, in the document as in a reply",
-        "accTitle: A read, end to end",
-        "A flow is one path.",
-        "set options side by side in a table",
-        "so write none",
-        "one path joined by -->",
-    ] {
-        assert!(words.contains(phrase), "missing document instruction: {phrase}");
-    }
-    assert!(!words.contains("Where a sequence says more drawn"), "obsolete sequence-only drawing rule");
-    assert!(!words.contains("Mermaid is not drawn"), "obsolete document instruction: Mermaid is not drawn");
-}
-
-#[test]
-fn the_status_charter_is_small_and_can_read() {
-    let engine = engine(&generated());
-    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    let status = defaults.charters.iter().find(|charter| charter.number == 9).expect("status charter");
-    let mut expected = defaults.charters[0].clone();
-    expected.number = 9;
-    expected.name = Some(b"status".as_slice().into());
-    expected.policy.instructions = include_bytes!("../stock/status.txt").as_slice().into();
-    expected.policy.turns = 4;
-    expected.policy.time = skein_lib::Duration::from_secs(300);
-    expected.policy.reserve_time = skein_lib::Duration::from_secs(60);
-    expected.policy.inspect = false;
-    expected.policy.agents = false;
-    expected.policy.tools = jig_domain_tasks::Tools(jig_domain_core::ToolFamilies::JIG.ask.0);
-    assert_eq!(*status, expected);
-    assert_eq!(status.policy.reserve_turns, 1);
-    assert_eq!(status.policy.reserve_time, skein_lib::Duration::from_secs(60));
-    assert!(!status.policy.inspect);
-    assert!(!status.policy.modify);
-    assert!(!status.policy.shell);
-    assert!(!status.policy.agents);
-    assert_eq!(status.policy.tools, jig_domain_tasks::Tools(jig_domain_core::ToolFamilies::JIG.ask.0));
 }
 
 #[test]
@@ -2567,29 +2114,6 @@ fn the_rules_delegate_to_the_status_charter() {
 }
 
 // temper/docs/design/protocol/configuration/stock.md; temper/docs/design/domain/trial.md, 2.
-#[test]
-fn the_trial_charter_is_one_working_turn_and_reaches_nothing() {
-    let engine = engine(&generated());
-    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    let trial = defaults.charters.iter().find(|charter| charter.number == 10).expect("trial charter");
-    let mut expected = defaults.charters[0].clone();
-    expected.number = 10;
-    expected.name = Some(b"trial".as_slice().into());
-    expected.policy.instructions = include_bytes!("../stock/trial.txt").as_slice().into();
-    expected.policy.turns = 2;
-    expected.policy.time = skein_lib::Duration::from_secs(120);
-    expected.policy.reserve_time = skein_lib::Duration::from_secs(60);
-    expected.policy.resume = false;
-    expected.policy.inspect = false;
-    expected.policy.agents = false;
-    expected.policy.tools = jig_domain_tasks::Tools(0);
-    assert_eq!(*trial, expected);
-    assert_eq!(trial.policy.reserve_turns, 1);
-    assert_eq!(trial.policy.reserve_time, skein_lib::Duration::from_secs(60));
-    assert!(!trial.policy.modify);
-    assert!(!trial.policy.shell);
-}
-
 #[test]
 fn the_trial_charters_words_ask_for_one_word() {
     let words = include_str!("../stock/trial.txt");
@@ -2766,8 +2290,8 @@ fn the_shipped_client_and_settings_forms_hold_stock_plus_one_charter() {
 #[test]
 fn the_stock_ceiling_needs_both_executor_limits() {
     use jig_domain_core::settings::Setting;
-    // The stock ceiling includes twelve charters, four procedures, six jobs and three roles.
-    const STOCK_EXECUTORS: u64 = 25;
+    // Ten charters, four procedures, six jobs and three roles.
+    const STOCK_EXECUTORS: u64 = 23;
     const TOO_FEW_EXECUTORS: u64 = STOCK_EXECUTORS - 1;
     let engine = engine(&generated());
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
@@ -2827,14 +2351,12 @@ fn with_scripted(mut llm: config::Llm) -> config::Llm {
 fn stock_setting_names_and_template_display_words_are_distinct() {
     let defaults = crate::stock::checked_with(Box::new([fixtures::small_model()]), 10_660).unwrap();
     let charters = [
-        (1, b"delegating-chat".as_slice()),
-        (2, b"implementer"),
+        (2, b"implementer".as_slice()),
         (4, b"reviewer"),
         (5, b"goal"),
         (9, b"status"),
         (10, b"trial"),
         (11, b"ask-temper"),
-        (12, b"drafter"),
         (13, b"standing-role"),
         (14, b"triager"),
         (15, b"prover"),
@@ -2849,9 +2371,7 @@ fn stock_setting_names_and_template_display_words_are_distinct() {
     let templates = [
         (1, b"chat".as_slice(), b"chat".as_slice()),
         (2, b"goal", b"goal"),
-        (4, b"draft-goal", b"goal landed whole"),
         (5, b"ask-temper", b"ask"),
-        (6, b"design-session", b"design session"),
         (7, b"standing-role", b"standing role"),
         (8, b"milestone", b"milestone"),
     ];

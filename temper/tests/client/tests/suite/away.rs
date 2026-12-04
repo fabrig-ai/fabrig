@@ -272,46 +272,11 @@ impl Story {
         Self::with_front(Joint::with_away_push_sequence(fixtures::SEED, limits, on, devices), limits)
     }
     fn begin_goal(&mut self) -> temper_engine_domain::Assignment {
-        use temper_engine_domain as engine;
-        self.front.engine.sign_in();
-        self.front.engine.settle();
-        let intent = self.front.engine.chat_ask(PROJECT, b"Start a local away goal.");
-        let project = intent.project();
-        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-            intent.ops.into_boxed().into_iter().next()
-        else {
-            panic!("goal template")
-        };
-        batch[0].authority.tools = 1023;
-        batch[0].authority.notes = jig_domain_authority::Scopes::GOAL.0;
-        self.front.engine.send(engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new(jig_domain_contract::ops::Act::one(
-                jig_domain_contract::ops::Actor::Party {
-                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(2301)),
-                    sign_in: self.front.engine.session(),
-                    key: [83; 16],
-                },
-                jig_domain_contract::requests::ApplicationScope::Project(project),
-                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-            )),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }));
+        let chat = fixtures::open_copy_chat(&mut self.front, PROJECT, 83, b"Start a local away goal.", 20);
+        let task = fixtures::accept_goal_exit(&mut self.front, chat, b"Walk the local away decision.", 84, 100);
         self.pump();
-        let chat = self.front.assignments.last().expect("chat assigned").clone();
-        self.call(&chat, 1, b"goal", br#"{"words":"Walk the local away decision."}"#);
         let goal = self.front.assignments.last().expect("goal assigned").clone();
-        assert_ne!(goal.task, chat.task);
-        self.front.engine.answer(
-            WORKER,
-            chat.task,
-            chat.attempt,
-            1,
-            jig_domain_tasks::End::Parked,
-            engine::Parts::none(),
-        );
-        self.pump();
+        assert_eq!(goal.task, task);
         assert!(self.front.engine.task(goal.task).expect("live goal").tracked.is_some());
         goal
     }
@@ -606,37 +571,15 @@ fn decisions_across_projects_overturn_only_the_named_projects_goal() {
     let mut limits = fixtures::domain_limits();
     limits.client.domain.handles = 18;
     limits.client.domain.watches = 18;
-    let mut story = Story::with_front(fixtures::across_people(limits), limits);
+    let mut story = Story::with_front(fixtures::across_work_people(limits), limits);
     story.front.answer_runs = false;
     let mut goals = Vec::new();
     for project in [PROJECT, OTHER_PROJECT] {
         story.act(away::Act::Toggle { project });
-        story.front.engine.sign_in();
-        story.front.engine.settle();
-        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-            story.front.engine.chat_ask(project, b"Make a small fix").ops.into_boxed().into_iter().next()
-        else {
-            panic!("goal template")
-        };
-        batch[0].tracked = Some(0);
-        batch[0].flags.conversation = false;
-        batch[0].authority.tools = 1 | 2 | 4 | 512;
-        story.front.engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Act {
-            act: Box::new(jig_domain_contract::ops::Act::one(
-                jig_domain_contract::ops::Actor::Party {
-                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(2400 + u64::from(project))),
-                    sign_in: story.front.engine.session(),
-                    key: [u8::try_from(project).expect("project key"); 16],
-                },
-                jig_domain_contract::requests::ApplicationScope::Project(project),
-                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-            )),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }));
+        let key = 90 + u8::try_from(project).expect("fixture project number");
+        let goal = fixtures::start_report_work(&mut story.front, project, key, b"Make a small fix", None);
         story.pump();
-        let goal = story.front.assignments.last().expect("project's goal assigned").task;
+        assert_eq!(story.front.assignments.last().expect("project's goal assigned").task, goal);
         assert_eq!(story.front.engine.task(goal).expect("goal").project, project);
         goals.push(goal);
         assert_eq!(story.decide(goal, 1), "Decided: carry on with Small.");
@@ -694,8 +637,7 @@ fn push_device(number: u32) -> forge::Device {
 
 #[test]
 fn a_goals_questions_push_counts_to_each_device_but_away_decisions_push_nothing() {
-    use temper_engine_domain_world::kinds;
-    use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
+    use temper_protocol_reaches::Class;
     let devices = Box::new([push_device(1), push_device(2)]);
     let mut story = Story::pushing(true, devices.clone());
     story.visit_home();
@@ -719,23 +661,6 @@ fn a_goals_questions_push_counts_to_each_device_but_away_decisions_push_nothing(
         assert_eq!(push.topic.as_ref(), b"p1");
         assert_eq!(push.payload.as_ref(), br#"{"title":"temper","body":"1 thing needs you in Project 1","project":1}"#);
     }
-    let value = forge::settings::Value::Classes(Classes {
-        items: Box::new([Item {
-            subject: Subject::Kind(Kind::Dependency),
-            words: Box::new([]),
-            class: Class::AskAway,
-            act: None,
-        }]),
-        sets: Box::new([]),
-    });
-    story.front.engine.send(kinds::change(
-        story.front.engine.store.header().sign_ins,
-        kinds::revision(&story.front.engine.store.rows),
-        84,
-        Box::new([kinds::item(8, PROJECT, 1, &value)]),
-    ));
-    story.front.engine.settle();
-    story.pump();
     assert!(story.call(&run, 4, b"decided", br#"{"question":"Use a new library?","options":["Use it","Wait"],"took":0,"why":"Fits","kind":"dependency"}"#).starts_with("Ask:"));
     assert_eq!(story.front.engine.pushes.len(), 2);
     assert!(
@@ -1021,17 +946,11 @@ fn what_reaches_a_person_follows_the_classes_away_and_stop_asking() {
     assert_eq!(story.decisions(), rows, "Apply leaves the asked rows waiting");
 
     story.after(Duration::from_nanos(1));
-    assert_eq!(story.call(&run, 6, b"decided", LOCAL_DECISION).split_whitespace().next(), Some("Decided:"));
-    let final_rows = story.decisions();
-    let [first, second, third, decided] = final_rows.as_slice() else { panic!("four judged rows: {final_rows:?}") };
-    assert_eq!((first, second, third), (asked, away_decided, money));
-    assert_eq!(decided.took, Some(0));
-    assert_eq!(
-        (decided.reach.kind, decided.reach.class, decided.reach.away),
-        (Kind::Implementation, Class::Decide, false)
-    );
+    // Stop asking changed the project's kinds. This running goal still keeps its way's Ask class.
+    assert_eq!(story.call(&run, 6, b"decided", LOCAL_DECISION).split_whitespace().next(), Some("Ask:"));
+    asked_after(&rows, &story.decisions());
     story.needs();
-    story.sees("Decided for you · 2".as_bytes());
+    story.sees("Decided for you · 1".as_bytes());
     story.sees(b"Allowed: implementation choices.");
     story.sees(b"Which local implementation?");
     story.sees(b"Use Small");
@@ -1176,7 +1095,6 @@ fn past_until_the_client_draws_off_and_the_root_says_ask() {
 
 #[test]
 fn another_partys_home_shows_nothing() {
-    const OTHER_PARTY: u64 = 4;
     const OTHER_SUBJECT: u64 = 8;
     let mut story = Story::new();
     let goal = story.front.begin_away_goal();
@@ -1189,8 +1107,10 @@ fn another_partys_home_shows_nothing() {
     let other = SECOND_DEVICE;
     // The people take turns on Home, leaving the fixed watch table room for the restart oracle.
     story.event(CLIENT, Temper::went(Address::Forges));
-    story.front.bind_dismissal_person(other, OTHER_PARTY, OTHER_SUBJECT);
-    story.front.add_dismissal_member(CLIENT, OTHER_PARTY, PROJECT);
+    let member = story.front.engine.store.header().people + 1;
+    story.front.bind_dismissal_person(other, member, OTHER_SUBJECT);
+    assert_eq!(story.front.engine.store.header().people, member, "the new person signed in");
+    story.front.add_dismissal_member(CLIENT, member, PROJECT);
     story.start_client(other);
     story.home(other);
     assert!(story.probes[other.0].decisions.as_ref().expect("the member's Home watch delivered").rows.is_empty());

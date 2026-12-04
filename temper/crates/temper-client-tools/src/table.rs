@@ -319,7 +319,7 @@ fn unknown_flag(words: &[&[u8]], at: u16, out: &mut skein_lib::Writer) -> Result
                 return out.put(b"chat start takes no --way: a chat's exits are the project's ways");
             }
             (b"chat", b"start", b"--charter") => {
-                return out.put(b"chat start takes no --charter; --template chooses the template");
+                return out.put(b"chat start takes no --charter; --template starts Ask temper alone");
             }
             (b"work", b"start", flag) if flag.len() <= 64 && flag_name(flag) => {
                 out.put(b"work start: unknown flag ")?;

@@ -1,14 +1,16 @@
 //! The binary's Sol model, used only by scripted workers.
+#[must_use]
 pub fn box_model() -> temper_engine_domain::Model {
     let engine = engine();
     engine.llm.models.iter().find(|entry| entry.model.name.as_ref() == b"gpt-6.1-sol").expect("stock Sol").model.clone()
 }
 
+#[must_use]
 pub fn defaults(words: u32) -> jig_domain_core::settings::Defaults {
     temper_engine_service_stock::stock::with_models(engine().llm.models.clone(), words)
 }
 
-pub(crate) fn engine() -> &'static jig_protocol_config::Engine {
+pub fn engine() -> &'static jig_protocol_config::Engine {
     static ENGINE: std::sync::OnceLock<jig_protocol_config::Engine> = std::sync::OnceLock::new();
     ENGINE.get_or_init(parse_engine)
 }

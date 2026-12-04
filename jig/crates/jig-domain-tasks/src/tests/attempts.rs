@@ -165,15 +165,20 @@ fn only_an_unreadable_result_keeps_its_reason_on_the_attempt_end() {
     }
 }
 
+fn running_result_conversation() -> Harness {
+    let mut h = Harness::new();
+    h.make([super::recipes::result_conversation()].into());
+    claim(&mut h, 1, 10);
+    start(&mut h, 1, 11);
+    h
+}
+
 #[test]
 fn a_result_ended_conversation_parks_until_its_requester_speaks() {
     const TASK: u64 = 1;
     const REQUESTER: u64 = 9;
     const MESSAGE: u64 = 1;
-    let mut h = Harness::new();
-    h.make([super::recipes::result_conversation()].into());
-    claim(&mut h, 1, 10);
-    start(&mut h, 1, 11);
+    let mut h = running_result_conversation();
     let tries = h.domain.task(TASK).unwrap().tries();
     let out = end(&mut h, 1, 12, End::Parked);
     for request in out {
@@ -219,10 +224,7 @@ fn a_result_ended_conversations_finish_parks_the_attempt() {
         crate::TaskResult::Report { words: b"One more thing".as_slice().into() },
         crate::TaskResult::Failure { reason: b"Could not make the edit".as_slice().into() },
     ] {
-        let mut h = Harness::new();
-        h.make([super::recipes::result_conversation()].into());
-        claim(&mut h, 1, 10);
-        start(&mut h, 1, 11);
+        let mut h = running_result_conversation();
         let out = end(&mut h, 1, 12, End::Finished { result, cancel_delegates: false });
         let task = h.domain.task(1).unwrap();
         assert_eq!(task.phase, Phase::Active(Active::Idle));
@@ -238,12 +240,41 @@ fn a_result_ended_conversations_finish_parks_the_attempt() {
 }
 
 #[test]
+fn cancelling_a_parked_result_ended_conversation_does_not_activate_it() {
+    const CHAT: u64 = 1;
+    const ATTEMPT: u64 = 1;
+    const REQUESTER: crate::Party = crate::Party::Person(9);
+    const FINISH_MESSAGE: u64 = 1;
+    const GRACE: skein_lib::Duration = skein_lib::Duration::from_secs(5);
+    let mut h = running_result_conversation();
+    end(&mut h, ATTEMPT, 12, End::Parked);
+    let out = h.send(Event::Cancel {
+        reply_to: to(),
+        by: REQUESTER,
+        operation: crate::Cancel {
+            task: CHAT,
+            reason: b"Close this chat".as_slice().into(),
+            grace: Some(GRACE),
+            message: Some(FINISH_MESSAGE),
+        },
+    });
+    for request in out {
+        if let Request::Activate { context } = request {
+            assert_ne!(context.task, CHAT, "cancelling an idle chat must not wake it for a finish turn");
+        }
+    }
+    let task = h.domain.task(CHAT).expect("chat still settling its close");
+    let Phase::Closing(closing) = &task.phase else { panic!("expected closing, got {:?}", task.phase) };
+    let crate::Ending::Cancelled { by: REQUESTER, at, .. } = closing.ending else {
+        panic!("expected the requester's cancellation, got {:?}", closing.ending);
+    };
+    assert_eq!(at, h.env.wall);
+}
+
+#[test]
 fn a_result_ended_conversations_run_fault_and_recheck_keep_their_policies() {
     for failed in [true, false] {
-        let mut h = Harness::new();
-        h.make([super::recipes::result_conversation()].into());
-        claim(&mut h, 1, 10);
-        start(&mut h, 1, 11);
+        let mut h = running_result_conversation();
         let ending = if failed { End::Failed(crate::Class::Run) } else { End::Recheck };
         end(&mut h, 1, 12, ending);
         let task = h.domain.task(1).unwrap();

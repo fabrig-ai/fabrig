@@ -521,7 +521,6 @@ pub fn root(
     let config = domain::Config {
         host_part: engine.host_part,
         kinds_stock: engine.kinds_stock.clone(),
-        ways_stock: engine.ways_stock.clone(),
         period_span: engine.period_span,
         playground: crate::system::playground_config(engine.demo.as_ref(), engine.limits.setup.deadline),
         core,

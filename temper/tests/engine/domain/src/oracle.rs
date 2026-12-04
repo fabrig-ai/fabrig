@@ -105,6 +105,33 @@ impl Snapshot {
         self.compare_inventory(rows, Some(delegation))
     }
 
+    pub(crate) fn compare_reobserved_method(
+        &self,
+        rows: &BTreeMap<Key, Record>,
+        delegation: RestartDelegation<'_>,
+        project: u32,
+    ) -> Result<(), String> {
+        let key = Key::Forge(temper_engine_domain_forge::Key::DotTemperRevision { project });
+        let (Some(Record::Forge { row: before }), Some(Record::Forge { row: after })) =
+            (self.rows.get(&key), rows.get(&key))
+        else {
+            return Err("re-observed method row is missing".into());
+        };
+        let (
+            temper_engine_domain_forge::Stored::DotTemperRevision(before),
+            temper_engine_domain_forge::Stored::DotTemperRevision(after),
+        ) = (before.as_ref(), after.as_ref())
+        else {
+            return Err("re-observed method row has the wrong type".into());
+        };
+        assert!(after.observed > before.observed, "restart stamps the new observation");
+        let mut rows = rows.clone();
+        let mut after = after.clone();
+        after.observed = before.observed;
+        rows.insert(key, Record::Forge { row: Box::new(temper_engine_domain_forge::Stored::DotTemperRevision(after)) });
+        self.compare_rows_after_restart(&rows, delegation)
+    }
+
     fn compare_inventory(
         &self,
         rows: &BTreeMap<Key, Record>,
@@ -433,6 +460,23 @@ impl Driver {
         self.events.push_back(engine::Event::Restart { pending: self.store.pending_generation });
         self.period_sent = true;
         self.ends.restarted(self.env.now);
+        if self.work_home.is_some() && self.forge.is_some() {
+            // Reconnect after loading, so restored repository rows see the peer.
+            for _ in 0..200 {
+                if self.root.ready() {
+                    break;
+                }
+                self.advance(true);
+            }
+            assert!(self.root.ready(), "the work's cold root opened");
+            self.connect_forges();
+            // Home reads and the work's retained workspace use the fake writer.
+            self.events.extend(self.restart_config.identities.iter().map(|identity| engine::Event::Credential {
+                number: identity.credential,
+                generation: 1,
+                valid: skein_lib::Duration::from_secs(3600),
+            }));
+        }
         self.oracle_settle();
         let delegation = RestartDelegation::from_config(&self.restart_config, &self.env.limits);
         snapshot.compare_rows_after_restart(&self.store.rows, delegation)?;
@@ -503,7 +547,16 @@ impl Driver {
                 quiet = 0;
             }
         }
-        panic!("restart oracle direct world did not settle: {:?}", self.root);
+        panic!(
+            "restart oracle direct world did not settle: phase {:?}, stop {:?}, forge work {}, held {}, pending inputs {}, pending writes {}; {:?}",
+            self.root.start_phase(),
+            self.root.start_stop(),
+            self.root.forge_work_ready(),
+            self.root.held_bytes(),
+            self.events.len(),
+            self.store.pending.len(),
+            self.root,
+        );
     }
 
     fn oracle_document(

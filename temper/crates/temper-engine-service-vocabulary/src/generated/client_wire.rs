@@ -1801,46 +1801,6 @@ pub fn branch_path_to_record(value: &temper_engine_domain::ways::Path) -> Result
 }
 
 #[must_use]
-pub fn project_words_to_record(value: &temper_engine_domain_forge::settings::ProjectWords) -> temper_client_protocol_wire::v1::ProjectWords {
-    let temper_engine_domain_forge::settings::ProjectWords { headline: field_000000, lede: field_000001 } = value;
-    temper_client_protocol_wire::v1::ProjectWords {
-        headline: field_000000.clone(),
-        lede: field_000001.clone()
-    }
-}
-
-pub fn stock_way_to_record(value: &temper_engine_domain::ways::WayEntry) -> Result<temper_client_protocol_wire::v1::StockWay, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WayEntry { name: field_000000, headline: field_000001, line: field_000002, path: field_000003, items: field_000004, delegation: field_000005, roles: field_000006 } = value;
-    Ok(temper_client_protocol_wire::v1::StockWay {
-        name: field_000000.clone(),
-        headline: field_000001.clone(),
-        line: field_000002.clone(),
-        path: branch_path_to_record(field_000003)?,
-        items: {
-            let source = field_000004;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::STOCK_WAY_ITEMS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = crate::family::proposal_item_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        },
-        delegation: *field_000005,
-        roles: {
-            let source = field_000006;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::STOCK_WAY_ROLES.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = crate::family::way_role_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        }
-    })
-}
-
-#[must_use]
 pub fn path_rule_to_record(value: &temper_engine_domain::ways::PathRule) -> temper_client_protocol_wire::v1::PathRule {
     let temper_engine_domain::ways::PathRule { paths: field_000000, review: field_000001, sign_off: field_000002, lands: field_000003 } = value;
     temper_client_protocol_wire::v1::PathRule {
@@ -1988,38 +1948,14 @@ pub fn ways_writing_to_record(value: &temper_engine_domain::ways::WaysWriting) -
 }
 
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, ways: field_000001, current: field_000002, own: field_000003, words: field_000004, rules: field_000005, may_change: field_000006, files: field_000007, offered: field_000008, gallery: field_000009, writing: field_000010, own_ways: field_000011 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
-        ways: {
-            let source = field_000001;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_PANEL_WAYS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = stock_way_to_record(item)?;
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        },
-        current: match field_000002 {
-            Some(item) => {
-                let converted = *item;
-                Some(converted)
-            }
-            None => None,
-        },
-        own: branch_path_to_record(field_000003)?,
-        words: match field_000004 {
-            Some(item) => {
-                let converted = project_words_to_record(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        rules: path_rules_to_record(field_000005)?,
-        may_change: *field_000006,
+        own: branch_path_to_record(field_000001)?,
+        rules: path_rules_to_record(field_000002)?,
+        may_change: *field_000003,
         files: {
-            let source = field_000007;
+            let source = field_000004;
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_PANEL_FILES.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
@@ -2029,7 +1965,7 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             translated
         },
         offered: {
-            let source = field_000008;
+            let source = field_000005;
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_PANEL_OFFERED.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
@@ -2039,7 +1975,7 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             translated
         },
         gallery: {
-            let source = field_000009;
+            let source = field_000006;
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_PANEL_GALLERY.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
@@ -2048,41 +1984,14 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             }
             translated
         },
-        writing: match field_000010 {
+        writing: match field_000007 {
             Some(item) => {
                 let converted = ways_writing_to_record(item);
                 Some(converted)
             }
             None => None,
         },
-        own_ways: *field_000011
-    })
-}
-
-pub fn view_to_record(value: &temper_engine_domain::ways::View, context: &crate::family::Context<'_>) -> Result<temper_client_protocol_wire::v1::View, temper_client_protocol_wire::v1::Problem> {
-    Ok(match value {
-        temper_engine_domain::ways::View::Way { name: field_000000, line: field_000001, path: field_000002, current: field_000003 } => temper_client_protocol_wire::v1::View::Way(temper_client_protocol_wire::v1::WayView {
-            name: field_000000.clone(),
-            line: field_000001.clone(),
-            path: branch_path_to_record(field_000002)?,
-            current: *field_000003
-        }),
-        temper_engine_domain::ways::View::Path(held) => temper_client_protocol_wire::v1::View::Path(branch_path_to_record(held)?),
-        temper_engine_domain::ways::View::Proposal { before: field_000000, after: field_000001 } => temper_client_protocol_wire::v1::View::Proposal(temper_client_protocol_wire::v1::ProposalView {
-            before: branch_path_to_record(field_000000)?,
-            after: branch_path_to_record(field_000001)?
-        }),
-        temper_engine_domain::ways::View::Charter { charter: field_000000, card: field_000001 } => temper_client_protocol_wire::v1::View::Charter(temper_client_protocol_wire::v1::CharterView {
-            charter: *field_000000,
-            card: card_to_record(field_000001)?
-        }),
-        temper_engine_domain::ways::View::Rule { kind: field_000000, number: field_000001, card: field_000002 } => temper_client_protocol_wire::v1::View::Rule(temper_client_protocol_wire::v1::RuleView {
-            kind: *field_000000,
-            number: *field_000001,
-            card: card_to_record(field_000002)?
-        }),
-        temper_engine_domain::ways::View::Roles(held) => temper_client_protocol_wire::v1::View::Roles(crate::family::roles_view_to_record(held, context)?),
-        temper_engine_domain::ways::View::NotDrawn(held) => temper_client_protocol_wire::v1::View::NotDrawn(temper_client_protocol_wire::v1::NotDrawn { words: held.clone() }),
+        own_ways: *field_000008
     })
 }
 

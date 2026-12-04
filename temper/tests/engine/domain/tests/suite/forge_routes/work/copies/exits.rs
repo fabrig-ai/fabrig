@@ -32,9 +32,9 @@ fn only_copy_chat_briefs_list_the_stock_exits() {
     assert_eq!(section(&chat).as_deref(), Some(STOCK));
     reply(&mut world, &chat, engine::Parts::none());
 
-    let ask = world.chat(PROJECT, b"Read the code without opening a copy");
+    let ask = ask_temper(&world, b"Explain how our work runs");
     let other = assigned_chat(&mut world, 182, ask);
-    assert!(other.workspace.repositories.iter().all(|item| item.copy.is_none()));
+    assert!(other.workspace.repositories.is_empty());
     assert_eq!(section(&other), None);
     park_chat(&mut world, &other);
     world.close();

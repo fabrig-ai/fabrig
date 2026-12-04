@@ -15,7 +15,7 @@ The playground is temper's demo: a repository on a fake forge and a scripted mod
 - **What is real:** the engine, the worker and the agents' processes;
   the forge, its git and the model are fakes.
 - **The scripted model** answers three requests, as typed: `Add CSV
-  export to widget` delegates a change to the repository;
+  export to widget` offers a change to the repository;
   `Add a dark theme to widget` and `Fix widget's empty search state`
   each explain that nothing changes. Any other request is answered that
   it is not one of these, and that other work needs a connected model.
@@ -53,8 +53,10 @@ The playground is temper's demo: a repository on a fake forge and a scripted mod
 ## Acting on it
 
 - **ctl:** `playground start` starts it, as a party with a role in the
-  deployment; `chat start --template chat` in `Demo` asks it for a change; `task
-  show` and `change show` follow the work; `playground end` resets it.
+  deployment. `chat start --project Demo --as-allowed` starts a chat in
+  its own copy. Read its offer with `offer list --project Demo`, then accept
+  it with `task accept TASK OFFER --as-allowed --key KEY`. `task show`
+  and `change show` follow the work; `playground end` resets it.
 - `forge setup` can make the same repository, `playground/widget`, on
   the owned Forgejo of a box (temper help forge).
 

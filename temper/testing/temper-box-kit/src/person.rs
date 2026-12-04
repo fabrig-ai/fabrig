@@ -70,7 +70,9 @@ pub fn answered_chat(words: &[u8], answer: &[u8]) -> Script {
     read_answer(Address::NewChat, b"What do you want done?", words, answer)
 }
 
-pub(crate) fn answered_ask(words: &[u8], answer: &[u8]) -> Script {
+/// A reply through the copyless conversation, for a box with no home repository.
+#[must_use]
+pub fn answered_ask(words: &[u8], answer: &[u8]) -> Script {
     read_answer(Address::Ask { project: 1 }, b"Ask temper, or tell it how you work", words, answer)
 }
 
@@ -949,11 +951,22 @@ fn adopt() -> Vec<Step<Address>> {
     ]
 }
 
+/// Reply before a home is available, then adopt the repository for the work.
 #[must_use]
-pub fn adopt_and_change(_forgejo: &super::forgejo::Throwaway) -> Script {
-    use skein_ui::Role;
-    let mut steps = answered_chat(b"Hello", super::ANSWER).steps.into_vec();
+pub(crate) fn greet_and_adopt() -> Script {
+    let mut script = answered_ask(b"Hello", super::ANSWER);
+    let mut steps = script.steps.into_vec();
     steps.extend(adopt());
+    script.steps = steps.into_boxed_slice();
+    script
+}
+
+/// Start a copy chat after adoption and accept its change offer.
+#[must_use]
+pub fn adopt_and_start_change() -> Script {
+    use skein_ui::Role;
+    let mut script = greet_and_adopt();
+    let mut steps = script.steps.into_vec();
     steps.extend([
         Step::Go { address: Address::NewChat },
         Step::See { find: Find::named(Role::TextArea, b"What do you want done?"), within: super::WITHIN },
@@ -962,22 +975,9 @@ pub fn adopt_and_change(_forgejo: &super::forgejo::Throwaway) -> Script {
             words: b"@forge_chat Land a small change".as_slice().into(),
         },
         Step::Press { find: Find::named(Role::Button, b"Send") },
-        Step::Go { address: Address::Inbox { filter: temper_client_domain::address::Filter::ALL } },
-        inbox_reply(FORGE_CHAT_REPLY),
+        Step::See { find: Find::text(temper_fixtures::landing_story::REQUESTED.as_bytes()), within: super::WITHIN },
+        Step::Press { find: Find::named(Role::Button, b"Accept") },
     ]);
-    Script { steps: steps.into_boxed_slice(), begin: Begin::LinkWithKey }
-}
-/// Adopt and start the landing chat, ending the sitting before its reply.
-#[must_use]
-pub fn adopt_and_start_change(forge: &super::forgejo::Throwaway) -> Script {
-    let mut script = adopt_and_change(forge);
-    // The last two steps visit the inbox and await the landing's reply.
-    let mut steps = script.steps.into_vec();
-    steps.truncate(steps.len() - 2);
-    steps.push(Step::See {
-        find: Find::text(temper_real_loop_world::landing::REQUESTED.as_bytes()),
-        within: super::WITHIN,
-    });
     script.steps = steps.into_boxed_slice();
     script
 }

@@ -216,8 +216,6 @@ fn paged() -> d::Domain {
         None,
         None,
         Some(&[]),
-        Some(d::forge::ways::Ways::STOCK),
-        true,
         true,
         None,
     );

@@ -92,7 +92,7 @@ pub fn compose_engine(mut engine: temper_playground::documents::Configuration, a
     let configured = temper_real_loop_world::settings::configuration(&engine);
     let stock = temper_service::stock::defaults(&configured.llm, configured.limits.core.tasks.result_bytes);
     // The unit-stop referee reads the parent chat with its whole instructions.
-    let chat = stock.charters.iter().find(|charter| charter.number == 1).expect("stock chat charter");
+    let chat = stock.charters.iter().find(|charter| charter.number == 17).expect("stock chat charter");
     engine.jig_over("documents.text_bytes", chat.policy.instructions.len());
     Engine { configuration: engine, agents }
 }

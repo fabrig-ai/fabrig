@@ -350,8 +350,9 @@ terminal draw the same path.
   rest as Markdown (skein's `ui/markdown.md`), so that a `view` block
   is never shown as code; one indented, inside another block or with more
   than one line stays code.
-- **The addresses** of this milestone: `way NAME`, a stock way by its name
-  as `ways` gives it, any case, over the chat's project; `path OWNER/NAME
+- **The addresses** of this milestone: `way NAME`, retired with the
+  stock ways it drew (`../../../protocol/configuration/settings.md`, 8);
+  `path OWNER/NAME
   [BRANCH]`, a repository of the chat's project, its landing branch when
   left out; `proposal tN/K`, a waiting proposal's path before and after
   over the project's home repository's landing branch; `charter N`, a

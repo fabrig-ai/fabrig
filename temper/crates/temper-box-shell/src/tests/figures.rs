@@ -65,7 +65,6 @@ fn stock_defaults(bytes: &[u8], dirs: &crate::Directories) -> temper_service::st
     stock::Given::Own {
         jig: stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes),
         forge: stock::forge(&root),
-        ways: stock::ways(),
     }
 }
 #[test]

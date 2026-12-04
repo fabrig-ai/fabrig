@@ -161,7 +161,7 @@ fn home_documents(
     empty_changes_delivery: EmptyChanges,
 ) -> (d::Domain, Token, StatusTraffic) {
     let (mut root, me_watch, accounts, settings, needs_watch, away_watch) =
-        f::home_root(&home_limits(), rows, dismissed, status.is_some_and(|fixture| fixture.shown));
+        f::home_root(&home_limits(), rows, dismissed);
     if let Some(spell) = status.and_then(|s| s.away.as_ref()).and_then(|a| a.spell.clone()) {
         drive(
             &mut root,

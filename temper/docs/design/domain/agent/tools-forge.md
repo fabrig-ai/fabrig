@@ -212,7 +212,7 @@ This document holds the agent's forge reads, split from [`tools.md`](tools.md).
   ending as `Error::Empty` before any request (skein's `forge/forgejo.md`,
   section 2), and `branch` of a name the forge lacks is
   `Error::Missing`. That is so for a goal's own branch where its goal
-  holds none (a chat's `goal` names none, 2), and for a run branch
+  holds none, and for a run branch
   before its first push (`../forge/branches.md`). `branches`'s
   `prefix` is declared "A nonempty prefix of the names, as temper/."
   Each refusal keeps its first line, `Forge read failed: empty` or

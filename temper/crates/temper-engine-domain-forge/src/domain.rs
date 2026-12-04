@@ -1506,6 +1506,7 @@ impl Domain {
                 outage::deadline(self),
                 crate::unmade::deadline(self),
                 crate::landing::read_deadline(self),
+                self.tree_walks.deadline(),
                 retry_deadline(self),
             ] {
                 next = earlier_time(next, *at);
@@ -3211,6 +3212,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         emit(out, Request::WakeProcedure { task: *task });
     }
     read_session::fire(d, env, out);
+    tree_reads::fire(d, env, out);
     retry_gathers(d, env, out);
     let mut landings = List::with_capacity(env.limits.landings);
     for (task, when) in &d.landing.due {

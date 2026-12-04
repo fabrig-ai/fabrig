@@ -1,10 +1,11 @@
 //! A stalled row holds its task and reaches its deciding holder
 //! (temper/docs/design/domain/forge/change/repairs.md; jig/docs/design/domain/tasks/proposals.md).
-use super::early_start::{active_without_producer, goal_world, make, observe_push, stop};
+use super::early_start::{active_without_producer, goal_world_with_report, make, observe_push, stop, stop_task};
 use super::questions::{next_producer, row};
 use super::*;
 use jig_domain_core::{documents, reads};
 use temper_engine_domain_forge_change::{Cause, State};
+use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner};
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000; // A stall's read, durable hold, escalation and worker delivery.
@@ -24,48 +25,27 @@ fn ci_world(rows: Option<u32>) -> World {
 }
 fn preparing_rows(goal: bool, rows: Option<u32>) -> (World, engine::Assignment, u64, engine::Assignment) {
     let (mut world, owner) = if goal {
-        let mut world = ci_world(rows);
-        world.adopt();
-        world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-        let intent = goal_branch::goal_request(&world, true);
-        let project = intent.project();
-        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-            intent.ops.into_boxed().into_iter().next()
-        else {
-            panic!("goal template")
-        };
-        // This stall waits for main's CI rule on a task-by-task goal.
-        batch[0].symbols = Box::new([]);
-        let goal = assigned_chat(
-            &mut world,
-            92,
-            jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(project),
-                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-            ),
+        let world = World::configured_limits(
+            true,
+            true,
+            true,
+            STEPS,
+            Gate::default(),
+            None,
+            goal_branch::with_goals(StoryLimits { forge_rows: rows, ..StoryLimits::default() }),
         );
+        // This stall waits for main's CI rule on a task-by-task goal.
+        let mut world = goal_branch::direct_method(world, b"goal");
+        world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+        let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
         (world, goal)
     } else {
-        let mut world = ci_world(rows);
-        world.adopt();
-        world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-        let intent = world.chat(1, b"Make the fix");
-        let project = intent.project();
-        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-            intent.ops.into_boxed().into_iter().next()
-        else {
-            panic!("chat template")
-        };
-        batch[0].flags.ended_by = people::EndedBy::Requester;
-        let chat = assigned_chat(
-            &mut world,
-            92,
-            jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(project),
-                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-            ),
-        );
-        (world, chat)
+        let world = ci_world(rows);
+        let words = world.env.limits.tasks.result_bytes;
+        let mut world = change_method(world, ChangeOwner::Untracked, false, words);
+        host_change_owner(&mut world);
+        let owner = start_change_owner(&mut world, 92, b"Make the fix", tasks::TemplateBudget::AsAllowed { cap: None });
+        (world, owner)
     };
     let engine::CallAnswer::Delegated(made) = super::change_tool::change(&mut world, &owner, 93, None, b"Small fix")
     else {
@@ -202,6 +182,16 @@ fn close(mut world: World, owner: &engine::Assignment) {
 
 fn ordinary_task(world: &mut World, goal: &engine::Assignment) -> engine::Assignment {
     let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Prerequisite report", Box::new([]));
+    let core = jig_domain_core::test_access::core(world.root.test_engine());
+    let work = core.work(goal.task).expect("goal recipes");
+    let recipe = work.named(b"report").expect("prerequisite report recipe");
+    delegate.recipe = Some(recipe.name.clone());
+    delegate.charter = recipe.charter_ref(&work.name);
+    delegate.contract = recipe.template.contract.clone();
+    delegate.flags = recipe.template.flags;
+    delegate.label = recipe.template.label;
+    delegate.tracked = recipe.template.tracked;
+    delegate.wake = recipe.template.wake;
     delegate.authority = live_task(world, goal.task).authority.clone();
     delegate.authority.delegation = tasks::Delegation { tasks: 0, depth: 0, kinds: Box::new([]) };
     delegate.authority.budget.spend = 10;
@@ -255,7 +245,7 @@ pub(super) fn jump(world: &mut World, duration: Duration) {
 
 #[test]
 fn a_change_after_a_live_agent_waits_without_a_stall_then_stalls_after_its_producer_ends() {
-    let (mut world, goal, _, _) = goal_world();
+    let (mut world, goal, _, _) = goal_world_with_report();
     let dependency = ordinary_task(&mut world, &goal);
     let task = make(&mut world, &goal, b"Wait for the report", &[dependency.task]);
     let bound = world.env.limits.forge.change_policy.stall;
@@ -274,7 +264,7 @@ fn a_change_after_a_live_agent_waits_without_a_stall_then_stalls_after_its_produ
 
 #[test]
 fn a_producer_with_no_head_counts_its_stall_from_its_last_dependencys_end() {
-    let (mut world, goal, _, _) = goal_world();
+    let (mut world, goal, _, _) = goal_world_with_report();
     let task = make(&mut world, &goal, b"Wait for the report", &[]);
     let producer = next_producer(&mut world, task);
     waiting(&mut world, task, &producer, false);
@@ -316,7 +306,7 @@ fn a_producer_with_no_head_counts_its_stall_from_its_last_dependencys_end() {
 }
 
 fn held_after_live_task() -> (World, engine::Assignment, u64, engine::Assignment) {
-    let (mut world, goal, _, _) = goal_world();
+    let (mut world, goal, _, _) = goal_world_with_report();
     let dependency = ordinary_task(&mut world, &goal);
     let task = make(&mut world, &goal, b"Wait for the report", &[dependency.task]);
     for _ in 0..STEPS {
@@ -396,11 +386,64 @@ fn a_live_producer_is_not_held_past_the_stall() {
     close(world, &goal);
 }
 
+fn updating_goal_landing() -> (World, engine::Assignment, u64) {
+    let mut world = World::configured_limits(
+        true,
+        true,
+        true,
+        STEPS,
+        Gate::default(),
+        None,
+        goal_branch::with_goals(StoryLimits {
+            primary_pull_news: true,
+            // Allow the open and its readback to settle, but reach the update's wait before its write expires.
+            stall: Some(Duration::from_secs(8)),
+            landing_attempts: Some(1),
+            ..StoryLimits::default()
+        }),
+    )
+    .with_landing_deployment(Box::new([engine::LandingRule {
+        sets: Box::new([]),
+        connector: 0,
+        kind: 4,
+        enforce: true,
+        pattern: authority::Pattern {
+            segments: Box::new([b"forge".as_slice().into()]),
+            last: authority::Last::Open(Box::new([])),
+        },
+        ci: true,
+        up_to_date: true,
+        gates: Box::new([]),
+        approvals: Box::new([]),
+    }]));
+    world.tick_interval = Duration::from_millis(10);
+    // Deliver the open webhook after the change records the pull's identity.
+    world.fake_env.limits.hook_min = Duration::from_secs(1);
+    world.fake_env.limits.hook_max = Duration::from_secs(1);
+    let mut world = goal_branch::method(world);
+    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    let (mut world, goal, branch) = goal_branch::running_goal_in(world);
+    super::goal_closer::add_change(&mut world, &goal, &branch, 93, b"First", b"done");
+    let head = goal_branch::branch_tip(&mut world, &branch);
+    super::goal_landing::status(&mut world, head, raw::Check::Passed);
+    let main = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"base", b"new main", 1)
+        .expect("main advances");
+    super::goal_landing::status(&mut world, main, raw::Check::Passed);
+    let task = super::goal_closer::start_landing(&mut world, &goal);
+    for _ in 0..STEPS {
+        world.tick();
+        if matches!(row(&world, task).change.state, State::Updating { .. }) {
+            break;
+        }
+    }
+    assert!(matches!(row(&world, task).change.state, State::Updating { .. }), "{:?}", row(&world, task).change.state);
+    assert_eq!(world.writes.iter().filter(|write| matches!(write, skein_forge::api::Write::Update { .. })).count(), 0);
+    (world, goal, task)
+}
+
 #[test]
 fn a_stalled_update_names_its_wait_and_reaches_its_goal() {
-    // A tiny stall reaches the wait before the pending write's ten-second lifetime.
-    let (mut world, goal, _, _, task) =
-        super::goal_closer::updating_landing_with_stall(false, Some(Duration::from_secs(5)));
+    let (mut world, goal, task) = updating_goal_landing();
     let State::Updating { from, base, .. } = row(&world, task).change.state else { panic!("updating") };
     world.hold_write_answers = Some(HoldWrite::Update);
     for _ in 0..STEPS {
@@ -470,11 +513,31 @@ fn a_stalled_change_reaches_its_goals_live_run() {
 
 #[test]
 fn a_stalled_change_with_no_goal_reaches_its_persons_inbox() {
-    let (mut world, chat, task, producer) = preparing(false);
+    use temper_engine_domain_world::starting;
+    const WAY: &[u8] = b"headline = 'Change'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'builder' }\ncontract = 'change'\n";
+    let mut world = World::configured_limits(
+        true,
+        true,
+        true,
+        STEPS,
+        Gate::default(),
+        None,
+        goal_branch::with_goals(StoryLimits::default()),
+    );
+    goal_branch::method_room(&mut world);
+    let mut world = starting::method_world(
+        world,
+        &[(b".temper/ways.toml", b"offer = ['change']\n"), (b".temper/ways/change.toml", WAY), goal_branch::BUILDER],
+    );
+    host_change_owner(&mut world);
+    let mut call = starting::call(Some(b"change"));
+    call.words = b"Small fix".as_slice().into();
+    let task = starting::task(&mut world, 92, call, b"change");
+    let producer = next_producer(&mut world, task);
     waiting(&mut world, task, &producer, true);
     stall(&mut world, task);
     person_inbox(&mut world, task);
-    close(world, &chat);
+    stop_task(&mut world, task);
 }
 
 #[test]

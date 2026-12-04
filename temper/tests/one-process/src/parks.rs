@@ -11,7 +11,7 @@ use jig_core_kit::{
     parks,
 };
 use jig_domain_core as core;
-use jig_domain_tasks::{Active, EndKind, Ending, MessageKind, Party, Phase, Stored, TaskRecord, TaskResult, Why};
+use jig_domain_tasks::{Active, EndKind, Ending, MessageKind, Phase, Stored, TaskRecord, TaskResult, Why};
 use skein_fake_llm_domain::api::{Finish, Line, Part, Script, Turn};
 use skein_fake_peers::llm::{Observation, Peer};
 use skein_io::kernel::{Exit, ServiceSignal};
@@ -28,7 +28,6 @@ use temper_playground::{
     programs::{self, Harness},
 };
 
-const CHAT: &[u8] = b"@park-chat";
 const CHILD: &[u8] = b"@park-delegate";
 const NOTICE: &[u8] =
     b"Nothing more will come: your delegates have ended and no question waits. Finish with your result.";
@@ -52,13 +51,21 @@ impl Harness for ParkStory {
     fn given(document: &Configuration) -> temper_service::stock::Given {
         let mut given = documents::given(document);
         let temper_service::stock::Given::Own { jig, .. } = &mut given else { panic!("fixture defaults") };
-        jig.charters[0].policy.waiting = skein_lib::Duration::from_millis(1);
-        // Leave part of the chat's allotment available for its delegate while the run is live.
-        jig.charters[0].spend = 8;
+        let charter = jig.charters.iter_mut().find(|c| c.number == 11).expect("asking charter");
+        charter.policy.waiting = skein_lib::Duration::from_millis(1);
         given
     }
 }
 
+fn service(inherited: &skein_world::Inherited) -> Proc {
+    let Proc::Service(mut host) = programs::service::<ParkStory>(inherited) else { unreachable!("park service") };
+    let document = &programs::parameters().deployment;
+    let limits = temper_service::limits::engine(&document.jig, &document.limits).expect("park limits");
+    let codec = jig_protocol_store::codec::limits(&document.jig.core).expect("park store codec");
+    let families = temper_protocol_store::bounds(&limits.forge, limits.tasks.spec_bytes).expect("park families");
+    host.observer.set_codec(&codec, &families);
+    Proc::Service(host)
+}
 fn provider() -> Peer {
     fn call(name: &[u8], arguments: &[u8]) -> Turn {
         Turn {
@@ -67,17 +74,13 @@ fn provider() -> Peer {
             tokens: 1,
         }
     }
-    fixtures::scripted_provider(Box::new([
-        Script { cue: CHAT.into(), turns: Box::new([
-            call(b"delegate", br#"{"batch":[{"executor":{"kind":"agent","charter":1},"spec":{"words":"@park-delegate"},"contract":{"kind":"report","words":40},"authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":12},"notes":0}}]}"#),
-            call(b"wait", b"{}"),
-            call(b"finish", br#"{"form":"report","text":"Delegate done","fields":{}}"#),
-        ]) },
-        Script { cue: CHILD.into(), turns: Box::new([
+    fixtures::scripted_provider(Box::new([Script {
+        cue: CHILD.into(),
+        turns: Box::new([
             call(b"wait", b"{}"),
             call(b"finish", br#"{"form":"report","text":"Nothing left to do","fields":{}}"#),
-        ]) },
-    ]))
+        ]),
+    }]))
 }
 
 #[derive(Default)]
@@ -217,11 +220,19 @@ struct Judge {
     store: Rc<RefCell<Store>>,
     driver: Driver,
     submitted: bool,
+    started: bool,
     stopping: bool,
 }
 impl skein_world::Referee<Proc> for Judge {
     fn act(&mut self, now: Time, procs: &mut [Proc]) {
-        let [Proc::Service(service), Proc::Other(HarnessProcess::Calls(caller)), Proc::Peer(peer), ..] = procs else {
+        let [
+            Proc::Service(service),
+            Proc::Other(HarnessProcess::Calls(caller)),
+            Proc::Peer(peer),
+            Proc::Forge(forge),
+            ..,
+        ] = procs
+        else {
             panic!("service, ctl caller, then provider");
         };
         if !self.submitted
@@ -242,31 +253,36 @@ impl skein_world::Referee<Proc> for Judge {
                     b"park-account",
                 ]),
                 Command::new(&[b"account", b"rank", b"1", b"1"]),
-                Command::new(&[
-                    b"chat",
-                    b"start",
-                    b"--template",
-                    b"chat",
-                    b"--project",
-                    b"1",
-                    CHAT,
-                    b"--key",
-                    b"park-chat",
-                ]),
+                Command::new(&[b"project", b"make", b"Parks", b"--key", b"park-project"]),
             ]);
+            caller.commands.extend(fixtures::adopt_home());
             self.submitted = true;
         }
         if self.stopping {
             return;
         }
+        if self.submitted
+            && !self.started
+            && caller.answers.len() == 7
+            && let Some(revision) = service.service.engine_domain().and_then(|root| root.forge().temper_revision(1))
+        {
+            assert!(revision.refused.is_none(), "park way reads");
+            caller.commands.push_back(Command::new(&[
+                b"work",
+                b"start",
+                b"--project",
+                b"1",
+                b"--way",
+                b"park-report",
+                b"--as-allowed",
+                b"--key",
+                b"park-work",
+                CHILD,
+            ]));
+            self.started = true;
+        }
         let store = self.store.borrow();
-        let Some(chat) =
-            tasks(&store).find(|task| task.flags.conversation && matches!(task.requester, Party::Person(_)))
-        else {
-            return;
-        };
-        let Some(delegate) = tasks(&store).find(|task| task.requester == Party::Task(chat.number)) else {
-            assert!(!matches!(chat.phase, Phase::Ended(_)), "chat ended without making its delegate");
+        let Some(delegate) = tasks(&store).find(|task| task.spec.words.as_ref() == CHILD) else {
             return;
         };
         let task = delegate.number;
@@ -291,26 +307,17 @@ impl skein_world::Referee<Proc> for Judge {
         for commit in observer.commits.drain(..) {
             self.driver.jig(&commit, now);
         }
-        // The chat's wait can park too; stop only after its finish leaves it idle.
-        if chat.phase == Phase::Active(Active::Idle)
-            && matches!(
-                observer.wire.run_frames(chat.number, chat.attempt).and_then(<[_]>::last),
-                Some(RunFrame::Answer(RunResult::Accepted(_)))
-            )
-            && caller.answers.len() == 4
+        if matches!(&delegate.phase, Phase::Ended(Ending::Done(TaskResult::Report { words }))
+            if words.as_ref() == b"Nothing left to do")
+            && caller.answers.len() == 8
         {
-            assert!(
-                matches!(&delegate.phase, Phase::Ended(Ending::Done(TaskResult::Report { words }))
-                if words.as_ref() == b"Nothing left to do"),
-                "delegate finished with its report: {:?}",
-                delegate.phase
-            );
             let [_, (attempt, start)] = starts.as_slice() else { panic!("two proof-correlated delegate starts") };
             let run = observer.wire.run_frames(task, *attempt).expect("resumed agent frames");
             self.driver.finished(&store, *attempt, start, run, peer);
             caller.closed = true;
             self.controls.signal(0, ServiceSignal::Terminate);
             peer.shutdown();
+            forge.shutdown();
             self.stopping = true;
         }
     }
@@ -360,7 +367,7 @@ fn tasks(store: &Store) -> impl Iterator<Item = &TaskRecord> {
 
 /// A person's chat delegates an agent whose next attempt answers its withheld wait.
 pub fn withheld_wait() {
-    let scenario = Story::Chat { words: CHAT };
+    let scenario = Story::Chat { words: CHILD };
     stories::set(scenario);
     stories::setup_settings(world::Phase::Story);
     let store = Rc::new(RefCell::new(Store::new()));
@@ -369,23 +376,35 @@ pub fn withheld_wait() {
     machine::setup(&mut disk);
     let client = disk.reopen_root(2);
     let machine = Machine::new(disk);
-    let mut parameters = world::parameters(&machine, stories::forge(scenario));
+    let transport = stories::forge_with_files(scenario, None, &[
+        (b".temper/ways.toml", b"offer = ['park-report']\n"),
+        (b".temper/ways/park-report.toml", b"headline = 'Park report'\nstart = 'report'\n[tasks.report]\nexecutor = { agent = 'park' }\ncontract = 'report'\n"),
+        (b".temper/charters/park.md", b"+++\nsettings = 'ask-temper'\n+++\nWait, then report.\n"),
+        (b".temper/charters/chat.md", b"+++\nsettings = 'chat'\n+++\nReply.\n"),
+    ]);
+    let mut parameters = world::parameters(&machine, transport.clone());
     let mut document = fixtures::world_document();
-    document.jig_over_all([("tasks.project_tasks", 2), ("tasks.tree_tasks", 2)]);
-    for project in document["world_settings"]["policies"].as_array_mut().expect("world policies") {
-        for pointer in ["/policy/ceiling", "/policy/roles/0/authority"] {
-            let authority = project.pointer_mut(pointer).expect("project authority");
-            authority["tools"] = 1.into(); // Delegate; the existing policy names charter 1.
-            authority["delegation"]["tasks"] = 2.into(); // The chat itself takes one place.
-        }
-    }
+    document["world_settings"]["empty_projects"] = true.into();
+    document.jig_over_all([
+        ("tasks.project_tasks", 2),
+        ("tasks.tree_tasks", 2),
+        ("tasks.spec_bytes", 2048),
+        ("tasks.parameters", 10),
+    ]);
     parameters.deployment = document.into();
     let outcome = programs::with(parameters, || {
         let mut simulation = skein_world::World::new_controlled(
             fixtures::SEED,
             skein_sim::Config::calm(),
             skein_world::Memory::Unchecked,
-            |controls| Judge { controls, store, driver: Driver::default(), submitted: false, stopping: false },
+            |controls| Judge {
+                controls,
+                store,
+                driver: Driver::default(),
+                submitted: false,
+                started: false,
+                stopping: false,
+            },
         )
         .with_machine(machine);
         for (program, roots) in programs::programs::<ParkStory>() {
@@ -395,11 +414,17 @@ pub fn withheld_wait() {
             ctl::program(|spawn, inherited| Proc::Other(HarnessProcess::Ctl(Box::new(ctl::host(spawn, inherited))))),
             ctl::roots,
         );
-        simulation.spawn_restartable(programs::service_roots(), programs::service::<ParkStory>);
+        simulation.spawn_restartable(programs::service_roots(), service);
         simulation.spawn_root(skein_sim::Handle::new(client.raw()), |root| {
             Proc::Other(HarnessProcess::Calls(Box::new(Caller::scripted(root))))
         });
         simulation.spawn(|| Proc::Peer(Box::new(SignalHost::new(provider(), None))));
+        simulation.spawn(|| {
+            Proc::Forge(Box::new(SignalHost::new(
+                temper_playground::fakes::forge_peer(&transport, fixtures::SEED),
+                None,
+            )))
+        });
         simulation.run()
     });
     world::lower_store(None);

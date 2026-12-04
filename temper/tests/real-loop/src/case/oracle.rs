@@ -2233,23 +2233,12 @@ fn waiting_tools(observed: &Observed, read: Read) -> Vec<(u64, Value, String, St
     }
     tools
 }
-fn waiting_parameters(doc: &Value, repository: u32, path: &str, parameter: u64) -> bool {
-    let expected = serde_json::json!([
-        {"resource":{"connector":1,"name":1,"resource":temper_engine_domain_forge::tag(1, repository)}},
-        {"bytes":{"name":2,"value":{"bytes":"main","cut":false}}},
-        {"bytes":{"name":parameter,"value":{"bytes":path,"cut":false}}}
-    ]);
-    doc.pointer("/spec/specification/parameters") == Some(&expected)
-}
-fn waiting_batch_member(member: &Value, repository: u32, spec: &str, path: &str) -> bool {
-    member["executor"] == serde_json::json!({"kind":"procedure","connector":1,"code":2})
-        && member.pointer("/spec/words") == Some(&Value::String(spec.into()))
-        && member.pointer("/spec/parameters")
-            == Some(&serde_json::json!([
-                {"name":1,"kind":"resource","connector":1,"resource":temper_engine_domain_forge::tag(1,repository)},
-                {"name":2,"kind":"bytes","value":"main"},{"name":6,"kind":"bytes","value":path}
-            ]))
-        && member["contract"] == serde_json::json!({"kind":"change","connector":1,"change_kind":1,"words":128})
+fn waiting_repository(doc: &Value, repository: u32) -> bool {
+    let repo = serde_json::json!({"resource":{"connector":1,"name":1,"resource":temper_engine_domain_forge::tag(1, repository)}});
+    let base = serde_json::json!({"bytes":{"name":2,"value":{"bytes":"main","cut":false}}});
+    doc.pointer("/spec/specification/parameters")
+        .and_then(Value::as_array)
+        .is_some_and(|values| values.contains(&repo) && values.contains(&base))
 }
 fn waiting_delivery(observed: &Observed, read: Read, from: u64, words: &str, agent: Agent) -> bool {
     let rows = check_activity(observed, read);
@@ -2579,7 +2568,7 @@ fn qa_landing(observed: &Observed) -> bool {
     use super::qa::{A1, C, CHANGE_SPEC, DIRECTOR, QA_TEST, QA_TEST_PATH, T, TEST_REPORT};
     use skein_fake_forge_domain::{Observation, api};
     let change = task_document(observed, Read::QaChangeEnded);
-    let delegates = qa_named_tools(observed, Read::QaSubownerEnded, "delegate");
+    let delegates = qa_named_tools(observed, Read::QaSubownerEnded, "start");
     let changes: Vec<_> = delegates.iter().filter(|(_, _, _, out)| out == &format!("Delegated tasks: {C}")).collect();
     let merges: Vec<_> = observed
         .kit
@@ -2597,17 +2586,14 @@ fn qa_landing(observed: &Observed) -> bool {
         && waiting_delivery(observed, Read::QaSubownerEnded, T, TEST_REPORT, Agent::QaSubowner)
         && changes.len() == 1
         && changes.iter().all(|(at, args, _, _)| {
-            args["batch"].as_array().is_some_and(|b| {
-                b.len() == 1
-                    && waiting_batch_member(&b[0], crate::forge::ID, CHANGE_SPEC, QA_TEST_PATH)
-                    && b[0]["spec"]["inputs"] == serde_json::json!([T])
-            }) && qa_heard(observed, Read::QaSubownerEnded, T, TEST_REPORT)
-                .iter()
-                .any(|r| number(r, "/position").is_some_and(|p| p < *at))
+            args == &serde_json::json!({"recipe":"change", "words":format!("{CHANGE_SPEC}\n\n{TEST_REPORT}")})
+                && qa_heard(observed, Read::QaSubownerEnded, T, TEST_REPORT)
+                    .iter()
+                    .any(|r| number(r, "/position").is_some_and(|p| p < *at))
         })
-        && change.pointer("/spec/specification/inputs") == Some(&serde_json::json!([T]))
+        && text(change, "/spec/specification/words/bytes") == format!("{CHANGE_SPEC}\n\n{TEST_REPORT}")
         && number(change, "/requester/task") == Some(A1)
-        && waiting_parameters(change, crate::forge::ID, QA_TEST_PATH, 6)
+        && waiting_repository(change, crate::forge::ID)
         && waiting_delivery(
             observed,
             Read::QaSubownerEnded,
@@ -2660,7 +2646,7 @@ pub fn step_6_8(observed: &Observed) -> Vec<Miss> {
         "6.8",
         qa_landing(observed),
         QA_ADD,
-        "T's actual result is c's spec input and c's sole green, reviewed landing adds the exact test",
+        "c starts after T using its reported test and its sole green, reviewed landing adds that test",
     );
     misses
 }

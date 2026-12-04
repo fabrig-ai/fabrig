@@ -7,7 +7,7 @@ own tests:
 ## 1. Settings, credentials and step tests
 
 - **How work runs and a proposal of settings** (`pages/settings.md`, 2): step tests of each control's request, refusal and stale; the rail and tab bar under each value;
-  the card from jig's documents; a world test that accepts a proposal of kind 7 and sees `me`'s project show it; and the gallery's and goldens' pages
+  the card from jig's documents; and the gallery's and goldens' pages
   (`../testing/checks.md`, 4).
 - **Credential-boundary consumption** is checked in the existing
   domain and composed-client fixtures, including the terminal shell's
@@ -236,7 +236,7 @@ own tests:
   `client/domain/testing.md`, sections 5, 6 and 7). The forge's request
   and outcome are decoded and encoded by the engine's routing (`engine.md`
   ), exhaustive both ways. Stories: signing in and seeing the inbox; what
-  reaches a person on Agents review's table (`../draft/what-reaches-you.md`,
+  reaches a person on the stock classes (`../draft/what-reaches-you.md`,
   section 10's second and third steps): with Away off an implementation
   question asking, its card saying why; with Away on the next decided and
   listed under *Decided for you* on *Needs you*; a `money` question waiting,

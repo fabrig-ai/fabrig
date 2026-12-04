@@ -326,7 +326,7 @@ fn chats_watch_drops_an_answered_question_and_reports_answers_from_the_chat() {
 }
 
 #[test]
-fn chats_exclude_unowned_template_and_closing_chats() {
+fn chats_exclude_unowned_ask_temper_and_closing_chats() {
     let (mut world, chat) = start_watched_chat();
     first_turn(&mut world, chat);
     ordinary_start(&mut world, 182);

@@ -6,7 +6,6 @@ use jig_conformance::{
     scenarios::{Action, ScenarioApplication},
 };
 use jig_domain_core as core;
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::Observation;
 use skein_fake_forge_domain::api as raw;
@@ -180,21 +179,21 @@ fn positive_change(world: &mut World, repair: bool) -> Result<(), Violation> {
         && matches!(row.phase,tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Change {..}))))
         })
     })?;
-    let chat = world.systems.state.assignments[0].task;
-    if world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(chat)))) {
-        scenarios::wake(world, chat)?;
-        wait(world, |world| scenarios::chat_parked(world, chat))?;
-        scenarios::ask(
-            world,
-            81,
-            jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(1),
-                jig_domain_contract::ops::Op::Cancel { task: chat, reason: Box::new([]), grace: None },
-            ),
-        );
-        wait(world, |world| {
-            world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(chat))))
-        })?;
+    let caller = world.systems.state.assignments[0].task;
+    if !scenarios::ended(world, caller) {
+        scenarios::wake(world, caller)?;
+        wait(world, |world| scenarios::chat_parked(world, caller) || scenarios::ended(world, caller))?;
+        if !scenarios::ended(world, caller) {
+            scenarios::ask(
+                world,
+                81,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Cancel { task: caller, reason: Box::new([]), grace: None },
+                ),
+            );
+            wait(world, |world| scenarios::ended(world, caller))?;
+        }
     }
     Ok(())
 }
@@ -348,15 +347,8 @@ fn goal_issue(world: &mut World) -> Result<(), Violation> {
         ),
     );
     world.drain()?;
-    scenarios::ask(
-        world,
-        82,
-        temper_engine_domain_world::walking::goal_from(
-            crate::chat(&world.systems.state, &world.store, 1, b"Fix the small bug through a milestone"),
-            people::TaskExecutor::Agent { charter: 1 },
-            jig_test_profile::fixtures::Goal { budget: 100, priority: 3, deadline: None },
-        ),
-    );
+    let sign_in = world.systems.state.sign_in.expect("signed-in requester");
+    send(world, crate::start_work(sign_in, 82, b"tracked", b"Fix the small bug through a milestone"));
     wait(world, |world| {
         issue_row(world).is_some_and(|issue| issue.pending.is_none() && (issue.number.is_some() || issue.failed))
     })?;
@@ -365,9 +357,6 @@ fn goal_issue(world: &mut World) -> Result<(), Violation> {
     let number = issue.number;
     let run = goal_run(world, goal)?;
     let Some(number) = number else { return lost_open_settles(world, goal) };
-    let mut authority = run.run.authority.clone();
-    authority.budget.spend = 10;
-    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     world.systems.forge.external_as(
         world.clock(),
         2,
@@ -401,27 +390,7 @@ fn goal_issue(world: &mut World) -> Result<(), Violation> {
         root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task))) if task.number == goal
         && task.inbox.iter().any(|word| matches!(word.kind,tasks::MessageKind::News {class: tasks::NewsClass::Wakes,..})))),
         "human issue comments woke the projected goal")?;
-    let milestone = engine::Delegate {
-        recipe: None,
-        recipes: None,
-        charter: None,
-        charter_scope: tasks::CharterScope::Project,
-        executor: tasks::Executor::Agent { charter: 1 },
-        spec: tasks::Spec {
-            job: None,
-            asks: false,
-            words: b"First milestone".as_slice().into(),
-            parameters: Box::new([]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Report { words: 32 },
-        authority,
-        symbolic_grants: Box::new([]),
-        dependencies: Box::new([]),
-        wake: Some(tasks::WakePolicy::DEFAULT),
-        ..temper_engine_domain_world::fixtures::report_delegate(b"fixture", Box::new([]))
-    };
-    let tool = engine::Tool::Delegate { batch: Box::new([milestone]) };
+    let tool = engine::Tool::Start { batch: Box::new([scenarios::recipe(b"milestone", b"First milestone")]) };
     crate::link::call(world, goal, run.attempt, 8301, engine::Call { completion: 301, position: 0, tool });
     wait(world, |world| world.systems.state.assignments.iter().any(|run| run.task != chat.task && run.task != goal))?;
     let child = world

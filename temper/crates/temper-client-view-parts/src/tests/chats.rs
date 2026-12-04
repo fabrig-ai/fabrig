@@ -1,5 +1,4 @@
 use super::fixtures;
-use temper_client_protocol_wire::v1::Record;
 
 use jig_client::contract::*;
 
@@ -31,7 +30,7 @@ struct DraftsPage {
 
 impl DraftsPage {
     #[expect(clippy::too_many_lines, reason = "the fixture answers Chats through the public client events")]
-    fn new(offered: bool, asking: bool, linked: bool) -> Self {
+    fn new(_offered: bool, asking: bool, linked: bool) -> Self {
         use jig_client::{Down, Readable, Up, Watchable};
         use temper_client_domain::{Address, Event};
         use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -140,20 +139,7 @@ impl DraftsPage {
                 }
                 Down::Read { read, what: Readable::Family { record, .. } } => {
                     let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();
-                    let w::Read::Setting(setting) = &reading.read else { continue };
-                    let value = if setting.kind == 7 {
-                        let value = w::ProjectWays { drafts: offered, goals: false, changes: false, way: 0 };
-                        let mut writer = skein_lib::Writer::new(
-                            usize::try_from(
-                                value.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"),
-                            )
-                            .unwrap(),
-                        );
-                        value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-                        Some(writer.finish())
-                    } else {
-                        None
-                    };
+                    let w::Read::Setting(_) = &reading.read else { continue };
                     Up::ReadDone {
                         read,
                         result: jig_client::Readout::Family {
@@ -163,7 +149,7 @@ impl DraftsPage {
                                 combine_from: None,
                                 files: List::with_capacity(0),
                                 revision: None,
-                                value,
+                                value: None,
                             })),
                         },
                     }

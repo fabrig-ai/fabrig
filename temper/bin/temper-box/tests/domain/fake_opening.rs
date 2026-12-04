@@ -21,19 +21,25 @@ fn llm_fixture(directory: &Path) -> Value {
 
 #[test]
 fn github_coder_fixture_keeps_its_finite_system_cue() {
-    calls(&answer(&llm_fixture(&github::fixture()), "@coding Fix", run::Mode::Finite), "read");
+    let value = llm_fixture(&github::fixture());
+    calls(&answer(&value, github::WORK_WORDS, run::Mode::Finite), "read");
+    let accepted = format!("{}\n\nUpdate the README.", github::WORK_WORDS);
+    calls(&answer(&value, &accepted, run::Mode::Finite), "read");
 }
 
 #[test]
-fn github_chat_fixture_selects_its_delegate_from_the_opening_user_message() {
-    calls(&answer(&llm_fixture(&github::fixture()), "@forge_chat Update README", run::Mode::Open), "delegate");
+fn github_review_fixture_selects_its_finite_review_cue() {
+    calls(
+        &answer(&llm_fixture(&github::fixture()), "Review this change at the named head", run::Mode::Finite),
+        "finish",
+    );
 }
 
 #[test]
-fn github_landing_fixture_selects_its_change_from_the_opening_user_message() {
+fn github_landing_fixture_offers_a_change_from_the_copy_brief() {
     let mut value = llm_fixture(&github::fixture());
     overlay_llm(&mut value);
-    calls(&answer(&value, "@forge_chat Update README", run::Mode::Open), "change");
+    calls(&answer(&value, "@forge_chat Update README", run::Mode::Finite), "deliver");
 }
 
 #[test]

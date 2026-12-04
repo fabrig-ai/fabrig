@@ -2,6 +2,7 @@
 use crate as temper_engine_domain_world;
 use crate::forge_routes as paths;
 use crate::journal_limits as journal;
+use crate::starting;
 use jig_domain_authority as authority;
 use jig_domain_core::documents;
 use jig_domain_core::engine::store as engine_store;
@@ -198,6 +199,8 @@ pub struct World {
     pub fake: fake::Domain,
     pub fake_env: Env<fake::Config>,
     fake_out: Queue<fake::Request>,
+    branch_hooks: bool,
+    primary_pull_news: bool,
     pub pending: BTreeMap<Token, skein_forge::api::Op>,
     pending_repositories: BTreeMap<Token, Box<[u8]>>,
     /// Physical reply rights are never reused, even when a process restarts.
@@ -284,6 +287,9 @@ pub struct World {
     pub repository_writes: Vec<(skein_forge::api::Repository, skein_forge::api::Write)>,
     /// Hold decoded write answers after the independent forge has made the effect.
     pub hold_write_answers: Option<HoldWrite>,
+    /// Lose the indicated issue closure before it reaches the fake forge.
+    pub lose_issue_close: Option<u64>,
+    pub lost_issue_close: Option<skein_forge::api::Write>,
     pub held_write_answers: Vec<engine::Event>,
     /// Serve a lagging pull head while the branch reads remain current.
     pub lagging_pull_head: Option<skein_forge::api::Commit>,
@@ -332,10 +338,13 @@ pub struct GoalQuestionRoom {
 pub struct StoryLimits {
     /// The workload's independent scheduling stream, before the fake forge is seeded.
     pub scheduling_seed: Option<u64>,
+    /// Deliver the home forge's branch webhooks instead of leaving news to the script.
+    pub branch_hooks: bool,
     /// Gather startup edits before constructing either the store or the root.
     pub second_project: bool,
     pub forge_entries: Option<u32>,
     pub forge_holds: Option<u32>,
+    pub task_holdings: Option<u32>,
     pub forge_pending: Option<u32>,
     pub sign_ins: Option<u32>,
     pub forge_calls: Option<u32>,
@@ -353,6 +362,9 @@ pub struct StoryLimits {
     pub write_job: bool,
     /// Expose the stock ways through the world's small scripted charters and templates.
     pub scripted_ways: bool,
+    /// A scripted goal's method is present at the fake home's first revision.
+    pub goal_files: &'static [(&'static [u8], &'static [u8])],
+    pub goal_report_words: Option<u32>,
     pub goal_closer: bool,
     pub goal_question_room: Option<GoalQuestionRoom>,
     /// Ceiling for a scripted change tree deeper than the default four levels.
@@ -397,9 +409,12 @@ pub struct StoryLimits {
     pub tasks: Option<u32>,
     /// Cached party requests retained while a full live-task room is exercised.
     pub party_requests: Option<u32>,
+    /// Keep a story's party receipts across its cold reads.
+    pub request_retention: Option<Duration>,
     pub authority_batch: Option<u32>,
     pub authority_segments: Option<u32>,
     pub tasks_batch: Option<u32>,
+    pub tasks_dependencies: Option<u32>,
     pub task_delegates: Option<u32>,
     pub tree_tasks: Option<u32>,
     pub inbox_messages: Option<u32>,
@@ -435,6 +450,8 @@ pub struct StoryLimits {
     pub forge_peer_calls: Option<u32>,
     /// CI contexts whose real fake-forge jobs run at every pushed head.
     pub ci_contexts: Option<&'static [&'static [u8]]>,
+    /// The primary repository sends its pull news rather than waiting on the poll.
+    pub primary_pull_news: bool,
     pub kinds: bool,
     pub follow_ways: bool,
     /// Two stock standing roles with the world's scripted model, beside a tier.
@@ -569,8 +586,9 @@ fn configure_question_room(config: &mut engine::Config, limits: &mut engine::Lim
     limits.forge.tasks = tasks;
     limits.forge.client.resources = tasks * limits.forge.resources_per_task;
     limits.brief.budgets.task = 2048;
-    // Task, Waiting, transcript tail and Home fit beside one another.
-    limits.brief.sections = 4;
+    // Task, Waiting, transcript tail, Recipes and Home fit beside one another.
+    limits.brief.sections = 5;
+    limits.forge.brief_sections = limits.forge.brief_sections.max(limits.brief.briefs * limits.brief.sections * 2);
     limits.brief.brief_bytes = 4096;
     config.core.defaults.rules.ceiling.delegation.tasks = tasks;
     let policy = &mut config.core.seed_projects[0].policy.policy;
@@ -930,6 +948,9 @@ impl World {
             if with_change {
                 // One adoption, three chat creations and two Says survive the restart cut.
                 limits.people.requests = timing.party_requests.unwrap_or(6);
+                if let Some(retention) = timing.request_retention {
+                    limits.people.request_retention = retention;
+                }
                 // Adoption stories ask in 128 bytes of words.
                 limits.people.words = 128;
                 limits.tasks.message_bytes = if batch.unwrap_or(1) > 1 { 256 } else { 128 };
@@ -1171,17 +1192,17 @@ impl World {
                         }
                     }
                     rules.ceiling.grants = grants.into_boxed();
-                    // Keep stock's job and procedure ceiling; this world offers three charters and one role.
-                    rules.ceiling.delegation.kinds = temper_engine_service_stock::stock::DELEGATED_EXECUTORS
-                        .iter()
-                        .copied()
-                        .filter(|kind| match kind {
-                            authority::Executor::Charter(number) => [1, 2, 4].contains(number),
+                    // The world's charters are independent of stock's job, procedure and role entries.
+                    let stock_kinds = temper_engine_service_stock::stock::DELEGATED_EXECUTORS.iter().copied().filter(
+                        |kind| match kind {
+                            authority::Executor::Charter(_) => false,
                             authority::Executor::Role(number) => *number == 0,
                             authority::Executor::Job(number) if *number == 1 => !refuse_prepare,
                             authority::Executor::Procedure(_) | authority::Executor::Job(_) => true,
-                        })
-                        .collect();
+                        },
+                    );
+                    rules.ceiling.delegation.kinds =
+                        [1, 2, 4].into_iter().map(authority::Executor::Charter).chain(stock_kinds).collect();
                     limits.authority.executors = crate::kinds::STOCK_EXECUTORS;
                     limits.tasks.executor_kinds = crate::kinds::STOCK_EXECUTORS;
                     policy.ceiling = rules.ceiling.clone();
@@ -1283,8 +1304,10 @@ impl World {
                 }
                 if person_executor {
                     for authority in [&mut rules.ceiling, &mut policy.ceiling, &mut policy.roles[0].authority] {
-                        authority.delegation.kinds =
-                            [authority.delegation.kinds.as_ref(), &[authority::Executor::Role(0)]].concat().into();
+                        if !authority.delegation.kinds.contains(&authority::Executor::Role(0)) {
+                            authority.delegation.kinds =
+                                [authority.delegation.kinds.as_ref(), &[authority::Executor::Role(0)]].concat().into();
+                        }
                     }
                     let executors = u32::try_from(rules.ceiling.delegation.kinds.len()).expect("fixture kinds fit");
                     limits.authority.executors = limits.authority.executors.max(executors);
@@ -1403,6 +1426,9 @@ impl World {
             if let Some(batch) = tasks_batch {
                 limits.tasks.batch = batch;
             }
+            if let Some(dependencies) = timing.tasks_dependencies {
+                limits.tasks.dependencies = dependencies;
+            }
             if let Some(bytes) = result_bytes {
                 // A task row owns three result texts and its inbox beside the fixture's carrier.
                 let growth = bytes.saturating_sub(limits.tasks.result_bytes).saturating_mul(4);
@@ -1476,7 +1502,8 @@ impl World {
                 let mut shapes = config.core.defaults.templates.into_vec();
                 let goal = shapes.iter_mut().find(|row| row.number == 2).expect("goal shape");
                 // The repair closer must be able to keep its report with the goal's finish.
-                let words = timing.message_result_bytes.unwrap_or(limits.tasks.result_bytes);
+                let words =
+                    timing.goal_report_words.or(timing.message_result_bytes).unwrap_or(limits.tasks.result_bytes);
                 goal.contract = tasks::Contract::Report { words };
                 let mut gathering = goal.clone();
                 gathering.number = 8;
@@ -1588,9 +1615,8 @@ impl World {
                     }
                 }
                 let mut templates = config.core.defaults.templates.into_vec();
-                templates.retain(|row| ![1, 2, 8].contains(&row.number));
-                templates
-                    .extend(defaults.templates.into_vec().into_iter().filter(|row| [1, 2, 8].contains(&row.number)));
+                templates.retain(|row| ![2, 8].contains(&row.number));
+                templates.extend(defaults.templates.into_vec().into_iter().filter(|row| [2, 8].contains(&row.number)));
                 templates.sort_by_key(|row| row.number);
                 config.core.defaults.templates = templates.into_boxed_slice();
             }
@@ -1665,6 +1691,9 @@ impl World {
             if let Some(repositories) = timing.forge_repositories {
                 limits.forge.client.repositories = repositories;
             }
+            if let Some(holdings) = timing.task_holdings {
+                limits.tasks.holdings = holdings;
+            }
             if let Some(resources) = timing.forge_resources_per_task {
                 limits.forge.resources_per_task = resources;
             }
@@ -1704,7 +1733,7 @@ impl World {
             (config, limits)
         };
         let mut runtime = crate::oracle::config::copy(&bootstrap);
-        if kinds || timing.settings_owner.is_some() {
+        if kinds || timing.settings_owner.is_some() || timing.scripted_ways {
             declare_forge_settings(&mut runtime, &limits);
         }
         if let Some(room) = timing.goal_question_room {
@@ -1740,6 +1769,7 @@ impl World {
             store_limits.forge.landing_members = store_limits.forge.landing_members.max(u32::from(batch));
             store_limits.tasks.holdings = store_limits.tasks.holdings.max(u32::from(batch));
         }
+        store_limits.tasks.holdings = store_limits.tasks.holdings.max(limits.tasks.holdings);
         store_limits.tasks.authority_grants = store_limits.tasks.authority_grants.max(limits.tasks.authority_grants);
         store_limits.authority.grants = store_limits.authority.grants.max(limits.authority.grants);
         store_limits.people.words = limits.people.words;
@@ -1883,6 +1913,15 @@ impl World {
             // The two failed test cases and JUnit wrapper exceed a source file's 128 bytes.
             fake_config.limits.content_bytes = 512;
         }
+        if !timing.goal_files.is_empty() {
+            let files = u32::try_from(timing.goal_files.len()).expect("goal fixture's method file count");
+            // Its method files coexist with the story's ordinary edits.
+            fake_config.limits.files += files;
+            for (_, bytes) in timing.goal_files {
+                fake_config.limits.content_bytes =
+                    fake_config.limits.content_bytes.max(u32::try_from(bytes.len()).expect("goal method file"));
+            }
+        }
         let mut fake = fake::Domain::new(&fake_config, timing.scheduling_seed.unwrap_or(71));
         let setup = raw::Setup {
             workflows: crate::tier_runs::workflows(
@@ -1913,7 +1952,11 @@ impl World {
             id: 2,
             name: Box::from(&b"org/repo"[..]),
             default: Box::from(&b"main"[..]),
-            tree: Box::new([]),
+            tree: timing
+                .goal_files
+                .iter()
+                .map(|(path, content)| raw::File { path: (*path).into(), content: (*content).into() })
+                .collect(),
             labels: Box::new([]),
             checks: raw::Checks {
                 cues: Box::new([]),
@@ -1932,11 +1975,12 @@ impl World {
                 cue: None,
             },
             protection: None,
-            hooked: false,
+            hooked: timing.primary_pull_news || timing.branch_hooks,
         };
         fake::repository(&mut fake, &fake_config, setup.clone());
         if across {
             let mut setup = setup;
+            setup.hooked = false;
             if let Some(latency) = library_gate_latency {
                 for workflow in &mut setup.workflows {
                     workflow.latency_min = latency;
@@ -2055,6 +2099,8 @@ impl World {
             fake,
             fake_env,
             fake_out: Queue::uncapped(),
+            branch_hooks: timing.branch_hooks,
+            primary_pull_news: timing.primary_pull_news,
             pending: BTreeMap::new(),
             pending_repositories: BTreeMap::new(),
             wire_calls: BTreeMap::new(),
@@ -2119,6 +2165,8 @@ impl World {
             held_comparisons: None,
             fail_comparisons: false,
             hold_write_answers: None,
+            lose_issue_close: None,
+            lost_issue_close: None,
             held_write_answers: Vec::new(),
             lagging_pull_head: None,
             hold_ancestry_answers: false,
@@ -2608,16 +2656,24 @@ impl World {
         self.worker_push((channel, job.run.raw(), job.attempt.raw()), &item, branch, commit, user);
     }
 
-    /// Store a commit as checkout does before asking to move its destination.
-    pub fn worker_commit(&mut self, parent: u64, path: &[u8], content: &[u8]) -> u64 {
+    /// Keep unrelated files when the story scripts a worker's tree.
+    #[must_use]
+    pub fn files_with(&self, parent: u64, edits: &[(&[u8], &[u8])]) -> Box<[raw::File]> {
         let tree = &self.fake.object(parent).expect("parent of the delivery").tree;
-        let mut files: Vec<raw::File> = tree
+        let mut files: Vec<_> = tree
             .iter()
-            .filter(|(name, _)| name.as_ref() != path)
+            .filter(|(path, _)| !edits.iter().any(|(edit, _)| *edit == path.as_ref()))
             .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
             .collect();
-        files.push(raw::File { path: path.into(), content: content.into() });
-        fake::commit_tree(&mut self.fake, &self.fake_env.limits, Some(parent), None, files.into_boxed_slice(), b"added")
+        files
+            .extend(edits.iter().map(|(path, content)| raw::File { path: (*path).into(), content: (*content).into() }));
+        files.into_boxed_slice()
+    }
+
+    /// Store a commit as checkout does before asking to move its destination.
+    pub fn worker_commit(&mut self, parent: u64, path: &[u8], content: &[u8]) -> u64 {
+        let files = self.files_with(parent, &[(path, content)]);
+        fake::commit_tree(&mut self.fake, &self.fake_env.limits, Some(parent), None, files, b"added")
             .expect("worker commit fits")
     }
 
@@ -3120,6 +3176,13 @@ impl World {
                     }
                 }
                 engine::Request::Forge { call, repository, op } => {
+                    if let skein_forge::api::Op::Write(write @ skein_forge::api::Write::Close { number }) = &op
+                        && self.lose_issue_close == Some(*number)
+                    {
+                        self.lose_issue_close = None;
+                        self.lost_issue_close = Some(write.clone());
+                        continue;
+                    }
                     if self.unavailable {
                         self.unavailable_calls.push(op);
                         self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Client(
@@ -4356,6 +4419,25 @@ impl World {
                         self.events.push_back(event);
                     }
                 }
+                ref hook @ fake::Request::Hook { change: raw::Change::Pull, ref repository, .. }
+                    if self.primary_pull_news && repository.as_ref() == b"org/repo" =>
+                {
+                    if let Some(hint) = translate::hint(forge_world::REPO, hook) {
+                        self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Hint { hint })));
+                    }
+                }
+                fake::Request::Hook {
+                    repository, change: raw::Change::Push, branch: Some(branch), commit, by, ..
+                } if self.branch_hooks && repository.as_ref() == b"org/repo" => {
+                    let change = match (commit, by) {
+                        (Some(commit), Some(actor)) => {
+                            skein_forge::api::Change::BranchMoved { branch, head: translate::commit(commit), actor }
+                        }
+                        _ => skein_forge::api::Change::Branch(branch),
+                    };
+                    let hint = skein_forge::api::Hint { repository: forge_world::REPO, change, key: None };
+                    self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Hint { hint })));
+                }
                 fake::Request::Hook { .. } => {}
             }
         }
@@ -4445,6 +4527,11 @@ impl World {
         );
     }
 
+    #[must_use]
+    pub fn main_tip(&self) -> u64 {
+        self.fake.branch(b"org/repo", b"main").expect("main tip")
+    }
+
     pub fn adopt(&mut self) {
         self.adopt_in(1);
     }
@@ -4457,6 +4544,12 @@ impl World {
         self.until(Until::Ready);
         self.request_sign_in();
         self.until(Until::SignedIn);
+    }
+
+    /// Wait for a new session when the cached session may have expired.
+    pub fn renew_sign_in(&mut self) {
+        self.signed_in = None;
+        self.sign_in();
     }
 
     /// Ask without draining unrelated forge retries before the local request.
@@ -4614,7 +4707,6 @@ pub fn change_world_funded(
 }
 
 /// Prepare the same producer with room for a story's landing result words.
-#[expect(clippy::too_many_lines, reason = "the root change fixture builds both producer and review routes")]
 #[must_use]
 pub fn change_world_with_result_words(
     mut world: World,
@@ -4623,149 +4715,42 @@ pub fn change_world_with_result_words(
     words: u32,
 ) -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) {
     let paths::Change { no_ci, owner_gate: _, tracked } = policy;
-    if no_ci {
-        world.adopt_with_checks(false, Box::new([1]));
-    } else {
-        world.adopt();
-    }
-    let mut bounds = protocol::bounds();
-    bounds.message_bytes = bounds.message_bytes.max(world.env.limits.tasks.message_bytes);
-    world.send(protocol::hello_with(Token::new(7), 0, world.env.limits.fleet.slots, bounds, Box::new([])));
-    let ask = if tracked {
-        walking::goal_from(
-            world.chat(1, b"make the fix"),
-            people::TaskExecutor::Agent { charter: 1 },
-            jig_test_profile::fixtures::Goal { budget: 200, priority: 3, deadline: None },
-        )
-    } else {
-        world.chat(1, &b"make the fix"[..])
-    };
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = ask;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(92)),
-                    sign_in: world.signed_in.expect("owner session"),
-                    key: [92; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    world.until(Until::Assigned);
-    let chat = world.assigned[0].clone();
-    // Tracked stories put the owner below another tracked task, as in the
-    // director's chat. Both goals must gather the change in their subtree.
-    let chat = if tracked { delegated_goal(&mut world, &chat) } else { chat };
+    let shape = if tracked { ChangeOwner::NestedGoals } else { ChangeOwner::Untracked };
+    world = change_method(world, shape, no_ci, words + RESULT_MESSAGE_BYTES);
+    host_change_owner(&mut world);
+    let coordinator = start_change_owner(
+        &mut world,
+        92,
+        b"make the fix",
+        if tracked { tasks::TemplateBudget::Amount(200) } else { tasks::TemplateBudget::AsAllowed { cap: None } },
+    );
+    // Both tracked goals must gather the change in their subtree.
+    let owner = if tracked { delegated_goal(&mut world, &coordinator) } else { coordinator };
     let producer_index = world.assigned.len();
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(owner)))) =
-        world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(chat.task))))
-    else {
-        panic!("change owner remains live")
-    };
-    let root = owner.root;
-    let grant = tasks::Grant {
-        connector: 0,
-        kind: 2,
-        pattern: tasks::Pattern {
-            segments: Box::new([Box::from(&b"forge"[..]), Box::from(&b"forge.example"[..]), Box::from(&b"org"[..])]),
-            last: tasks::Last::Open(Box::from(&b"repo"[..])),
-        },
-    };
-    let child_authority = tasks::Authority {
-        tools: tasks::Tools(1023),
-        grants: [1, 3, 4, 10, 11, 12].map(|kind| tasks::Grant { kind, ..grant.clone() }).into(),
-        // The change's six tasks: a producer and five review attempts.
-        delegation: tasks::Delegation {
-            kinds: Box::new([
-                tasks::AuthorityExecutor::Charter(1),
-                tasks::AuthorityExecutor::Charter(2),
-                tasks::AuthorityExecutor::Charter(4),
-            ]),
-            tasks: 6,
-            depth: 1,
-        },
-        // Each run's spend must fund its finishing reserve, six with the
-        // world's charter: room for six attempts of five.
-        budget: tasks::Budget { spend, deadline: None },
-        notes: tasks::Scopes(0),
-        note_resources: Box::new([]),
-        models: tasks::Models::NONE,
-    };
+    let root = owner_root(&world, &owner);
+    let member = scripted_change(&world, &owner, b"Small fix", spend, words + RESULT_MESSAGE_BYTES);
     let event = world.protocol.call(
         Token::new(7),
-        chat.task,
-        chat.attempt,
+        owner.task,
+        owner.attempt,
         93,
-        engine::Call {
-            completion: 1,
-            position: 1,
-            tool: engine::Tool::Delegate {
-                batch: Box::new([engine::Delegate {
-                    recipe: None,
-                    recipes: None,
-                    charter: None,
-                    charter_scope: tasks::CharterScope::Project,
-                    executor: tasks::Executor::Procedure { connector: 0, code: 2 },
-                    spec: tasks::Spec {
-                        job: None,
-                        asks: false,
-                        words: Box::from(&b"Small fix"[..]),
-                        parameters: Box::new([
-                            tasks::Parameter::Resource {
-                                name: 1,
-                                connector: 0,
-                                resource: temper_engine_domain_forge::tag(
-                                    forge_world::REPO.forge,
-                                    forge_world::REPO.repository,
-                                ),
-                            },
-                            tasks::Parameter::Bytes { name: 2, value: Box::from(&b"main"[..]) },
-                            tasks::Parameter::Bytes { name: 6, value: Box::from(&b"file"[..]) },
-                        ]),
-                        inputs: Box::new([]),
-                    },
-                    // Keep landing identity beside its live result label.
-                    contract: tasks::Contract::Change {
-                        connector: 0,
-                        kind: 1,
-                        words: words + RESULT_MESSAGE_BYTES,
-                        choices: Box::new([]),
-                    },
-                    authority: child_authority,
-                    symbolic_grants: [2, 17]
-                        .map(|kind| tasks::Grant {
-                            connector: 0,
-                            kind,
-                            pattern: tasks::Pattern {
-                                segments: Box::new([
-                                    Box::from(&b"forge"[..]),
-                                    Box::from(&b"forge.example"[..]),
-                                    Box::from(&b"org"[..]),
-                                    Box::from(&b"repo"[..]),
-                                    Box::from(&b"branch"[..]),
-                                    Box::from(&b"temper"[..]),
-                                    root.to_string().into_bytes().into_boxed_slice(),
-                                ]),
-                                last: tasks::Last::Open(Box::from(&b"c"[..])),
-                            },
-                        })
-                        .into(),
-                    dependencies: Box::new([]),
-                    wake: Some(tasks::WakePolicy::DEFAULT),
-                    ..temper_engine_domain_world::fixtures::report_delegate(b"fixture", Box::new([]))
-                }]),
-            },
-        },
+        engine::Call { completion: 1, position: 1, tool: engine::Tool::Delegate { batch: Box::new([member]) } },
     );
+    let answer_index = world.answers.len();
     world.send(event);
-    world.until(Until::Delegated);
+    for _ in 0..200 {
+        if world.answers.len() > answer_index || !world.call_errors.is_empty() {
+            break;
+        }
+        world.tick();
+    }
+    assert!(
+        matches!(world.answers.get(answer_index), Some(engine::CallAnswer::Delegated(_))),
+        "change delegate: {:?} {:?}",
+        world.answers.get(answer_index),
+        world.call_errors
+    );
+
     for _ in 0..200 {
         if world.assigned.len() > producer_index {
             break;
@@ -4800,35 +4785,278 @@ pub fn change_world_with_result_words(
         "producer inherits the change task's numbered branch grant"
     );
     let branch = producer.workspace.repositories[0].push.clone().expect("writable change branch");
-    (world, chat, producer, branch)
+    (world, owner, producer, branch)
 }
 
-fn delegated_goal(world: &mut World, parent: &engine::Assignment) -> engine::Assignment {
+fn owner_root(world: &World, owner: &engine::Assignment) -> u64 {
+    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
+        world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(owner.task))))
+    else {
+        panic!("change owner remains live")
+    };
+    row.root
+}
+
+/// The exact raw change shape used by the forge stories, admitted on the held change edge.
+#[must_use]
+pub fn scripted_change(
+    world: &World,
+    owner: &engine::Assignment,
+    words: &[u8],
+    spend: u64,
+    result_words: u32,
+) -> engine::Delegate {
+    let root = owner_root(world, owner);
+    let grant = tasks::Grant {
+        connector: 0,
+        kind: 2,
+        pattern: tasks::Pattern {
+            segments: Box::new([Box::from(&b"forge"[..]), Box::from(&b"forge.example"[..]), Box::from(&b"org"[..])]),
+            last: tasks::Last::Open(Box::from(&b"repo"[..])),
+        },
+    };
+    let child_authority = tasks::Authority {
+        tools: tasks::Tools(1023),
+        grants: [1, 3, 4, 10, 11, 12].map(|kind| tasks::Grant { kind, ..grant.clone() }).into(),
+        // The change's six tasks: a producer and five review attempts.
+        delegation: tasks::Delegation {
+            kinds: Box::new([
+                tasks::AuthorityExecutor::Charter(1),
+                tasks::AuthorityExecutor::Charter(2),
+                tasks::AuthorityExecutor::Charter(4),
+            ]),
+            tasks: 6,
+            depth: 1,
+        },
+        // Each run's spend must fund its finishing reserve, six with the
+        // world's charter: room for six attempts of five.
+        budget: tasks::Budget { spend, deadline: None },
+        notes: tasks::Scopes(0),
+        note_resources: Box::new([]),
+        models: tasks::Models::NONE,
+    };
+    engine::Delegate {
+        recipe: Some(b"change".as_slice().into()),
+        recipes: None,
+        charter: None,
+        charter_scope: tasks::CharterScope::Project,
+        executor: tasks::Executor::Procedure { connector: 0, code: 2 },
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: words.into(),
+            parameters: Box::new([
+                tasks::Parameter::Resource {
+                    name: 1,
+                    connector: 0,
+                    resource: temper_engine_domain_forge::tag(forge_world::REPO.forge, forge_world::REPO.repository),
+                },
+                tasks::Parameter::Bytes { name: 2, value: Box::from(&b"main"[..]) },
+                tasks::Parameter::Bytes { name: 6, value: Box::from(&b"file"[..]) },
+            ]),
+            inputs: Box::new([]),
+        },
+        // Keep landing identity beside its live result label.
+        contract: tasks::Contract::Change { connector: 0, kind: 1, words: result_words, choices: Box::new([]) },
+        authority: child_authority,
+        symbolic_grants: [2, 17]
+            .map(|kind| tasks::Grant {
+                connector: 0,
+                kind,
+                pattern: tasks::Pattern {
+                    segments: Box::new([
+                        Box::from(&b"forge"[..]),
+                        Box::from(&b"forge.example"[..]),
+                        Box::from(&b"org"[..]),
+                        Box::from(&b"repo"[..]),
+                        Box::from(&b"branch"[..]),
+                        Box::from(&b"temper"[..]),
+                        root.to_string().into_bytes().into_boxed_slice(),
+                    ]),
+                    last: tasks::Last::Open(Box::from(&b"c"[..])),
+                },
+            })
+            .into(),
+        dependencies: Box::new([]),
+        wake: Some(tasks::WakePolicy::DEFAULT),
+        ..crate::fixtures::report_delegate(words, Box::new([]))
+    }
+}
+
+const CHANGE_WAY: &[u8] = b"coordinate";
+const CHANGE_RECIPE: &str = "[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = []
+landing = { ci = false, up_to_date = false }
+[tasks.build]
+executor = { agent = 'fixture-build' }
+contract = 'change'
+";
+
+#[derive(Clone, Copy)]
+pub enum ChangeOwner {
+    Untracked,
+    Branch,
+    BranchChanges,
+    Goal,
+    GoalWithReport,
+    NestedGoals,
+    NestedCoordinators,
+}
+
+/// The scripted coordinator and its change edge, on the world's own forge and policy.
+#[must_use]
+pub fn change_method(world: World, owner: ChangeOwner, no_ci: bool, result_words: u32) -> World {
+    change_method_with(world, owner, no_ci, result_words, &[])
+}
+
+/// Install extra project charters alongside the fixture's coordinator and change edge.
+#[must_use]
+pub fn change_method_with(
+    mut world: World,
+    owner: ChangeOwner,
+    no_ci: bool,
+    result_words: u32,
+    extra_files: &[(&[u8], &[u8])],
+) -> World {
+    assert_eq!(world.env.now, Time::ZERO, "install a fixture way before startup");
+    if matches!(owner, ChangeOwner::BranchChanges) {
+        world = world.with_goal_closer();
+    }
+    let defaults = &mut world.restart_config.core.defaults;
+    // Scripted worlds have a dedicated coordinator; a stock-policy world
+    // uses its chat charter's settings for the coordinator's project charter.
+    let coordinator =
+        defaults.charters.iter_mut().find(|row| matches!(row.number, 1 | 17)).expect("coordinator settings");
+    let settings = coordinator.name.get_or_insert_with(|| b"fixture-owner".as_slice().into()).clone();
+    let producer = defaults.charters.iter_mut().find(|row| row.number == 2).expect("scripted producer");
+    let producer = producer.name.get_or_insert_with(|| b"fixture-producer".as_slice().into());
+    let builder = format!(
+        "+++\nsettings = '{}'\n+++\nComplete the task within its authority.\n",
+        std::str::from_utf8(producer).expect("settings name")
+    );
+    let charter = format!(
+        "+++\nsettings = '{}'\n+++\nComplete the task within its authority.\n",
+        std::str::from_utf8(&settings).expect("settings name")
+    );
+    if let Some(reviewer) = defaults.charters.iter_mut().find(|row| row.number == 4) {
+        reviewer.name.get_or_insert_with(|| b"reviewer".as_slice().into());
+    }
+    let shape = defaults.templates.iter_mut().find(|row| row.number == 2).expect("work shape");
+    shape.contract = tasks::Contract::Report { words: result_words };
+    if !defaults.templates.iter().any(|row| row.number == 8) {
+        let mut templates = std::mem::take(&mut defaults.templates).into_vec();
+        let mut gathering = templates.iter().find(|row| row.number == 2).expect("goal shape").clone();
+        gathering.number = 8;
+        gathering.shown = b"milestone".as_slice().into();
+        templates.push(gathering);
+        defaults.templates = templates.into_boxed_slice();
+    }
+    world.root = engine::Domain::new(crate::oracle::config::copy(&world.restart_config), &world.env.limits)
+        .expect("change method configuration");
+    let change = if matches!(owner, ChangeOwner::BranchChanges) {
+        std::borrow::Cow::Owned(CHANGE_RECIPE.replace("into = 'base'", "into = 'parent'"))
+    } else {
+        std::borrow::Cow::Borrowed(CHANGE_RECIPE)
+    };
+    let owner = match owner {
+        ChangeOwner::Untracked => {
+            "delegates = { change = {}, report = {} }\n[tasks.report]\nexecutor = { agent = 'fixture-owner' }\n"
+        }
+        ChangeOwner::Branch | ChangeOwner::BranchChanges => {
+            "holds = ['branch']\nlands = 'whole'\ninto = 'base'\ntracked = true\ndelegates = { change = {} }\n"
+        }
+        ChangeOwner::Goal => "tracked = true\npriority = 3\ndelegates = { change = {} }\n",
+        ChangeOwner::GoalWithReport => {
+            "tracked = true\npriority = 3\ndelegates = { change = {}, report = {} }\n[tasks.report]\nexecutor = { agent = 'fixture-owner' }\n"
+        }
+        ChangeOwner::NestedGoals => {
+            "tracked = true\npriority = 3\ndelegates = { goal = {} }\n[tasks.goal]\nexecutor = { agent = 'fixture-owner' }\ntracked = true\npriority = 3\ndelegates = { change = {} }\n"
+        }
+        ChangeOwner::NestedCoordinators => {
+            "delegates = { goal = {} }\n[tasks.goal]\nexecutor = { agent = 'fixture-owner' }\ndelegates = { change = {} }\n"
+        }
+    };
+    let method = format!(
+        "headline = 'Coordinate a fix'\nstart = 'coordinate'\n[tasks.coordinate]\nexecutor = {{ agent = 'fixture-owner' }}\n{owner}{change}"
+    );
+    let mut files: Vec<(&[u8], &[u8])> = vec![
+        (b".temper/ways.toml", b"offer = ['coordinate']\n"),
+        (b".temper/ways/coordinate.toml", method.as_bytes()),
+        (b".temper/charters/fixture-owner.md", charter.as_bytes()),
+        (b".temper/charters/fixture-build.md", builder.as_bytes()),
+    ];
+    files.extend_from_slice(extra_files);
+    world.fake_env.limits.limits.files = world.fake_env.limits.limits.files.max(16);
+    world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(512);
+    if no_ci { starting::method_world_without_ci(world, &files) } else { starting::method_world(world, &files) }
+}
+
+/// Register the fixture's scripted worker, unless a story supplies its own declaration.
+pub fn host_change_owner(world: &mut World) {
+    let mut bounds = protocol::bounds();
+    bounds.message_bytes = bounds.message_bytes.max(world.env.limits.tasks.message_bytes);
+    world.send(protocol::hello_with(Token::new(7), 0, world.env.limits.fleet.slots, bounds, Box::new([])));
+}
+
+/// Start the coordinator on the already adopted fixture method.
+pub fn start_change_owner(
+    world: &mut World,
+    key: u8,
+    words: &[u8],
+    budget: tasks::TemplateBudget,
+) -> engine::Assignment {
+    let mut call = starting::call(Some(CHANGE_WAY));
+    call.words = words.into();
+    call.values.budget = Some(budget);
+    let (task, _, _) = starting::started(starting::start(world, key, call), CHANGE_WAY);
+    for _ in 0..200 {
+        if let Some(run) = world.assigned.iter().find(|run| run.task == task) {
+            return run.clone();
+        }
+        world.tick();
+    }
+    panic!("change owner {task} not assigned");
+}
+
+/// Make a named child coordinator using its held recipe and the story's spend.
+#[must_use]
+pub fn change_owner_delegate(world: &World, parent: &engine::Assignment, spend: u64, words: &[u8]) -> engine::Tool {
     let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
         world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(parent.task))))
     else {
         panic!("tracked parent remains live")
     };
+    let work = test_access::core(world.root.test_engine()).work(parent.task).expect("coordinator's way");
+    let recipe = work.named(b"goal").expect("goal recipe");
     let mut authority = row.authority.clone();
-    authority.budget.spend = 100;
+    authority.budget.spend = spend;
     authority.delegation.depth = 2;
     authority.delegation.tasks = 8;
+    engine::Tool::Delegate {
+        batch: Box::new([engine::Delegate {
+            recipe: Some(recipe.name.clone()),
+            charter: recipe.charter_ref(&work.name),
+            tracked: recipe.template.tracked,
+            contract: recipe.template.contract.clone(),
+            flags: recipe.template.flags,
+            label: recipe.template.label,
+            authority,
+            ..crate::fixtures::report_delegate(words, Box::new([]))
+        }]),
+    }
+}
+
+fn delegated_goal(world: &mut World, parent: &engine::Assignment) -> engine::Assignment {
+    let tool = change_owner_delegate(world, parent, 100, b"delegated goal");
     let event = world.protocol.call(
         Token::new(7),
         parent.task,
         parent.attempt,
         90,
-        engine::Call {
-            completion: 1,
-            position: 1,
-            tool: engine::Tool::Delegate {
-                batch: Box::new([engine::Delegate {
-                    tracked: Some(3),
-                    authority,
-                    ..temper_engine_domain_world::fixtures::report_delegate(b"delegated goal", Box::new([]))
-                }]),
-            },
-        },
+        engine::Call { completion: 1, position: 1, tool },
     );
     world.send(event);
     world.until(Until::SecondAssignment);
@@ -4952,6 +5180,15 @@ impl World {
 
     /// Settle, read the public documents, crash the same store, and compare.
     pub fn close(&mut self) {
+        self.close_with_method_observation(None);
+    }
+
+    /// Check a method observation this story expects its cold root to repeat.
+    pub fn close_reobserved_method(&mut self, project: u32) {
+        self.close_with_method_observation(Some(project));
+    }
+
+    fn close_with_method_observation(&mut self, project: Option<u32>) {
         if self.broken {
             self.ends.close(self.env.now, &self.store).unwrap_or_else(|finding| panic!("{finding}"));
             return;
@@ -5006,7 +5243,12 @@ impl World {
         assert!(self.root.ready(), "restart oracle opens the cold root");
         self.oracle_settle();
         let delegation = crate::oracle::RestartDelegation::from_config(&self.restart_config, &self.env.limits);
-        snapshot.compare_rows_after_restart(&self.store.rows, delegation).unwrap_or_else(|finding| panic!("{finding}"));
+        let checked = if let Some(project) = project {
+            snapshot.compare_reobserved_method(&self.store.rows, delegation, project)
+        } else {
+            snapshot.compare_rows_after_restart(&self.store.rows, delegation)
+        };
+        checked.unwrap_or_else(|finding| panic!("{finding}"));
         crate::oracle::compare_forges(forges, self.root.forges()).unwrap_or_else(|finding| panic!("{finding}"));
         for (index, (sign_in, read)) in snapshot.queries.iter().enumerate() {
             let wall = self.env.wall;
@@ -5399,7 +5641,7 @@ impl Default for World {
 pub fn failed_ci_with_delayed_brief() -> (World, u64, u64) {
     let (mut world, chat, producer, branch) = change_world(false, 0, None);
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"first", 1)

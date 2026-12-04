@@ -53,7 +53,6 @@ pub enum ViewRead {
 
 /// Draw a self-contained view or tell the root which proposal it needs to read.
 #[must_use]
-#[expect(clippy::too_many_arguments, reason = "the view uses the admitted reader and deployment drawing settings")]
 pub fn draw(
     forge: &forge::Domain,
     connector: u16,
@@ -61,14 +60,12 @@ pub fn draw(
     project: u32,
     facts: &ProjectFacts,
     kind: Kind,
-    stock: &[ways::StockWay],
     line: &[u8],
 ) -> ViewRead {
     let view = match parse(line) {
-        Address::Way(name) => way(&project_ways::document(facts, forge, connector, project, kind, stock), &name),
         Address::Path { repository, branch, revision } => match old_revision(facts.settings.newest, revision) {
             Some(view) => view,
-            None => path(forge, connector, project, facts, kind, &repository, branch.as_deref()),
+            None => path(forge, project, facts, kind, &repository, branch.as_deref()),
         },
         Address::Charter { number, revision } => match old_revision(facts.settings.newest, revision) {
             Some(view) => view,
@@ -76,20 +73,19 @@ pub fn draw(
         },
         Address::Roles => draw_roles(forge, connector, charters, project, facts, kind),
         Address::Rule { kind: rule_kind, number } => {
-            project_ways::rule_card(facts, forge, connector, project, kind, rule_kind, number)
+            project_ways::rule_card(facts, forge, project, kind, rule_kind, number)
         }
         Address::Proposal { proposer, number } => return ViewRead::Proposal { proposer, number },
         Address::Unknown => not_drawn(&[
             b"no view ",
             line,
-            "; views: way NAME · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes(),
+            "; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes(),
         ]),
     };
     ViewRead::Drawn(view)
 }
 
 const ASKING_TEMPLATE: u32 = 5;
-const DRAFTING_TEMPLATE: u32 = 6;
 const STATUS_CHARTER: u32 = 9;
 #[must_use]
 pub fn draw_roles(
@@ -100,12 +96,8 @@ pub fn draw_roles(
     facts: &ProjectFacts,
     kind: Kind,
 ) -> ways::View {
-    let inputs = project_ways::inputs(facts, forge, connector, project, kind, &[], None, None);
+    let inputs = project_ways::inputs(facts, forge, project, kind, &[], None, None);
     let path = ways::derive(&inputs);
-    let coordinator = match inputs.start {
-        ways::Start::Chat | ways::Start::Way(_) => None,
-        ways::Start::Goal { charter, .. } => Some(charter),
-    };
     let mut review = false;
     for stop in &path.stops {
         review |= stop.step == ways::Step::Review;
@@ -115,8 +107,6 @@ pub fn draw_roles(
     for (number, when, name) in [
         (template(facts, 1), b"For each chat".as_slice(), b"Chat".as_slice()),
         (template(facts, ASKING_TEMPLATE), b"When you ask", b"Ask temper"),
-        (template(facts, DRAFTING_TEMPLATE), b"When you start a draft", b"Drafter"),
-        (coordinator, b"For each goal", b"Coordinator"),
         (Some(inputs.producer), b"For each change", b"Coding agent"),
         (if review { Some(inputs.reviewer) } else { None }, b"For each change", b"Reviewer"),
         (Some(STATUS_CHARTER), b"When you look at Home after landings or findings", b"Status agent"),
@@ -182,24 +172,8 @@ pub fn old_revision(newest: u32, revision: Option<u32>) -> Option<ways::View> {
 }
 
 #[must_use]
-pub fn way(document: &ways::WaysDocument, name: &[u8]) -> ways::View {
-    for (at, entry) in document.ways.iter().enumerate() {
-        if entry.name.eq_ignore_ascii_case(name) {
-            return ways::View::Way {
-                name: entry.name.clone(),
-                line: entry.line.clone(),
-                path: entry.path.clone(),
-                current: document.current == u32::try_from(at).ok(),
-            };
-        }
-    }
-    not_drawn(&[b"no way ", name, b"; the ways are You approve, Agents review and Draft first."])
-}
-
-#[must_use]
 pub fn path(
     forge: &forge::Domain,
-    connector: u16,
     project: u32,
     facts: &ProjectFacts,
     kind: Kind,
@@ -211,7 +185,6 @@ pub fn path(
             return ways::View::Path(ways::derive(&project_ways::inputs(
                 facts,
                 forge,
-                connector,
                 project,
                 kind,
                 &[],
@@ -259,17 +232,9 @@ pub fn proposal_items(forge: &forge::Domain, project: u32, proposal: &documents:
 
 /// Draw the path before and after the pending project edits.
 #[must_use]
-pub fn draw_proposal(
-    forge: &forge::Domain,
-    connector: u16,
-    facts: &ProjectFacts,
-    flight: &Flight,
-    items: &[ways::Item],
-) -> ways::View {
-    let before =
-        ways::derive(&project_ways::inputs(facts, forge, connector, flight.project, flight.kind, &[], None, None));
-    let after =
-        ways::derive(&project_ways::inputs(facts, forge, connector, flight.project, flight.kind, items, None, None));
+pub fn draw_proposal(forge: &forge::Domain, facts: &ProjectFacts, flight: &Flight, items: &[ways::Item]) -> ways::View {
+    let before = ways::derive(&project_ways::inputs(facts, forge, flight.project, flight.kind, &[], None, None));
+    let after = ways::derive(&project_ways::inputs(facts, forge, flight.project, flight.kind, items, None, None));
     ways::View::Proposal { before, after }
 }
 

@@ -6,20 +6,6 @@ use smith_agent_world::{Job, World as Agent};
 use smith_domain_run as run;
 use temper_engine_smith::ChangeResource;
 
-const DELEGATE: &[u8] = br#"{"batch":[{"executor":{"kind":"procedure","connector":0,"code":2},"spec":{"words":"@coding Small fix","parameters":[{"name":1,"kind":"resource","connector":0,"resource":4294967298},{"name":2,"kind":"bytes","value":"main"}]},"contract":{"kind":"change","connector":0,"change_kind":1,"words":32},"authority":{"tools":1,"grants":[{"connector":0,"kind":2,"segments":["forge","forge.example","org"],"terminal":"open","last":"repo"},{"connector":0,"kind":3,"segments":["forge","forge.example","org"],"terminal":"open","last":"repo"},{"connector":0,"kind":4,"segments":["forge","forge.example","org"],"terminal":"open","last":"repo"}],"delegation":{"kinds":[{"kind":"agent","number":1}],"tasks":2,"depth":1},"budget":{"spend":20},"notes":0}}]}"#;
-
-fn chat_script() -> Script {
-    Script {
-        cue: b"@forge_chat".as_slice().into(),
-        turns: Box::new([
-            model_call(b"delegate", DELEGATE),
-            model_call(b"wait", b"{}"),
-            model_call(b"wait", b"{}"),
-            model_call(b"wait", b"{}"),
-        ]),
-    }
-}
-
 fn repair_script() -> Script {
     Script {
         cue: b"Repair the failed CI".as_slice().into(),
@@ -55,34 +41,43 @@ fn repair_script() -> Script {
 }
 
 fn start_change_world(passes: u32) -> (World, engine::Assignment) {
-    start_change_world_for(passes, b"@forge_chat")
+    start_change_world_for(passes, b"@coding Small fix")
 }
 
 fn start_change_world_for(passes: u32, words: &[u8]) -> (World, engine::Assignment) {
     let mut world = World::configured_policy(true, true, false, passes, None);
     world.adopt();
+    for _ in 0..200 {
+        if world.root.project_temper_revision(1).is_some() {
+            break;
+        }
+        world.tick();
+    }
     world.send(smith_world::hello(2));
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = world.chat(1, words);
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(92)),
-                    sign_in: world.signed_in.expect("owner session"),
-                    key: [92; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
+    world.send(engine::Event::Party(engine::PartyInput::Application {
+        scope: jig_domain_people::ApplicationScope::Project(1),
+        reply_to: ReplyTo::new(Token::new(92)),
+        sign_in: world.signed_in.expect("owner session"),
+        key: [92; 16],
+        digest: [92; 32],
+        carried: None,
+        request: engine::Application::StartWork(Box::new(engine::StartWork {
+            project: 1,
+            way: Some(b"change".as_slice().into()),
+            words: words.into(),
+            repository: None,
+            into: None,
+            after: Box::default(),
+            llm: None,
+            values: engine::ways::WorkValues {
+                budget: Some(tasks::TemplateBudget::Amount(60)),
+                ..engine::ways::WorkValues::EMPTY
+            },
+        })),
     }));
     world.until(Until::Assigned);
-    let chat = world.assigned[0].clone();
-    (world, chat)
+    let producer = world.assigned[0].clone();
+    (world, producer)
 }
 
 fn run_smith(
@@ -161,23 +156,26 @@ fn run_smith(
     agent
 }
 
+fn finish_review(world: &mut World) {
+    for _ in 0..200 {
+        if let Some(reviewer) = world.assigned.iter().find(|row| row.charter == 4).cloned() {
+            let script = Script {
+                cue: Box::default(),
+                turns: Box::new([model_call(b"finish", br#"{"verdict":"1","body":"The checked head is sound."}"#)]),
+            };
+            let agent = smith_world::scripted_agent_for(&reviewer, script);
+            let agent = run_smith(world, &reviewer, agent, None);
+            assert!(matches!(agent.answer(), run::Answer::Accepted { .. }));
+            return;
+        }
+        world.tick();
+    }
+    panic!("the change way's reviewer was not assigned");
+}
+
 #[test]
-fn the_smith_delegate_input_creates_the_producer() {
-    let (mut world, chat) = start_change_world(1000);
-    let input = run::HostInput::attested(DELEGATE.into()).expect("bounded Smith host input");
-    let temper_engine_smith::Decoded::Call(body) = temper_engine_smith::call(
-        run::CallName { activation: chat.attempt, completion: 1, position: 1 },
-        b"delegate",
-        &input,
-    )
-    .expect("declared delegate shape") else {
-        panic!("delegate answered at decode")
-    };
-    let call = world.protocol.call(smith_world::CHANNEL, chat.task, chat.attempt, 93, body);
-    world.send(call);
-    world.until(Until::Delegated);
-    world.until(Until::SecondAssignment);
-    let producer = world.assigned[1].clone();
+fn a_change_way_creates_the_smith_producer() {
+    let (_, producer) = start_change_world(1000);
     let mut agent = smith_world::agent_for(&producer, None, Job::Coding);
     agent.run(1000);
     assert!(
@@ -188,13 +186,8 @@ fn the_smith_delegate_input_creates_the_producer() {
 }
 
 #[test]
-fn a_small_fix_made_in_a_smith_chat_lands_through_the_fake_forge() {
-    let (mut world, chat) = start_change_world(1000);
-    let agent = smith_world::scripted_agent_for(&chat, chat_script());
-    let parent = run_smith(&mut world, &chat, agent, None);
-    assert!(matches!(parent.answer(), run::Answer::Parked { .. }));
-    world.until(Until::SecondAssignment);
-    let producer = world.assigned[1].clone();
+fn a_small_fix_started_in_a_change_way_lands_through_the_fake_forge() {
+    let (mut world, producer) = start_change_world(1000);
     let branch = producer.workspace.repositories[0].push.clone().expect("writable change branch");
     world.run_create_branch(&producer, &branch, 1);
     let agent = smith_world::agent_for(&producer, None, Job::Coding);
@@ -214,6 +207,7 @@ fn a_small_fix_made_in_a_smith_chat_lands_through_the_fake_forge() {
         producer_agent.answer(),
         run::Answer::Accepted { outcome: run::outcome::Declared::Change(_), .. }
     ));
+    finish_review(&mut world);
     for _ in 0..200 {
         world.tick();
         if world.store.rows.values().any(|stored| {
@@ -234,12 +228,7 @@ fn a_small_fix_made_in_a_smith_chat_lands_through_the_fake_forge() {
 #[test]
 #[expect(clippy::too_many_lines, reason = "the scenario follows the Smith repair and forge landing sequence")]
 fn a_smith_change_with_failed_ci_is_repaired_reviewed_and_landed() {
-    let (mut world, chat) = start_change_world(0);
-    let agent = smith_world::scripted_agent_for(&chat, chat_script());
-    let parent = run_smith(&mut world, &chat, agent, None);
-    assert!(matches!(parent.answer(), run::Answer::Parked { .. }));
-    world.until(Until::SecondAssignment);
-    let producer = world.assigned[1].clone();
+    let (mut world, producer) = start_change_world(0);
     let branch = producer.workspace.repositories[0].push.clone().expect("writable change branch");
     world.external(
         1,
@@ -279,11 +268,11 @@ fn a_smith_change_with_failed_ci_is_repaired_reviewed_and_landed() {
     ));
     for _ in 0..200 {
         world.tick();
-        if world.assigned.len() >= 3 {
+        if world.assigned.len() >= 2 {
             break;
         }
     }
-    let repair = world.assigned.get(2).expect("failed CI assigned a repair").clone();
+    let repair = world.assigned.get(1).expect("failed CI assigned a repair").clone();
     let failed_step = b"Failed step: 1 Run build\nEnd of its log:\n[log bytes cut]\n";
     assert!(
         repair.sections.iter().any(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Ci)
@@ -345,6 +334,7 @@ fn a_smith_change_with_failed_ci_is_repaired_reviewed_and_landed() {
         "{:?}",
         repair_agent.answer()
     );
+    finish_review(&mut world);
     for _ in 0..200 {
         world.tick();
         if world.store.rows.values().any(|stored| {
@@ -371,35 +361,20 @@ fn model_call(name: &[u8], arguments: &[u8]) -> Turn {
     }
 }
 
-fn dark_theme_script(producer: bool) -> Script {
-    if producer {
-        return Script {
-            cue: b"Add a dark theme to widget".as_slice().into(),
-            turns: Box::new([
-                model_call(b"read", br#"{"path":"src/lib.rs"}"#),
-                model_call(b"finish", br#"{"verdict":"no_change","body":"No widget UI exists: this repository has only a library function; no files changed."}"#),
-            ]),
-        };
-    }
+fn dark_theme_script() -> Script {
     Script {
-        cue: b"@forge_chat".as_slice().into(),
+        cue: b"Add a dark theme to widget".as_slice().into(),
         turns: Box::new([
-            model_call(b"change", br#"{"words":"Add a dark theme to widget"}"#),
-            model_call(b"wait", b"{}"),
+            model_call(b"read", br#"{"path":"src/lib.rs"}"#),
+            model_call(b"finish", br#"{"verdict":"no_change","body":"No widget UI exists: this repository has only a library function; no files changed."}"#),
         ]),
     }
 }
 
 #[test]
 fn a_dark_theme_request_without_a_widget_ends_with_no_change() {
-    let (mut world, chat) = start_change_world_for(1000, b"@forge_chat Add a dark theme to widget");
-    let agent = smith_world::scripted_agent_for(&chat, dark_theme_script(false));
-    let parent = run_smith(&mut world, &chat, agent, None);
-    assert!(matches!(parent.answer(), run::Answer::Parked { .. }));
-    world.until(Until::SecondAssignment);
-    let producer = world.assigned[1].clone();
-    assert_ne!(producer.task, chat.task, "{:?}", world.answers);
-    let agent = smith_world::scripted_coding_agent_for(&producer, dark_theme_script(true));
+    let (mut world, producer) = start_change_world_for(1000, b"Add a dark theme to widget");
+    let agent = smith_world::scripted_coding_agent_for(&producer, dark_theme_script());
     let producer_agent = run_smith(&mut world, &producer, agent, None);
     assert!(
         matches!(producer_agent.answer(), run::Answer::Accepted {
@@ -411,14 +386,10 @@ fn a_dark_theme_request_without_a_widget_ends_with_no_change() {
     for _ in 0..200 {
         world.tick();
     }
-    let resumed = world.assigned.get(2).expect("completed change wakes the chat").clone();
-    assert_eq!(resumed.task, chat.task);
-    let notice = resumed
-        .messages
-        .iter()
-        .find(|word| matches!(word.kind, tasks::MessageKind::Result(tasks::ResultKind::NoChange)))
-        .expect("explicit successful no-change result");
-    assert!(notice.words.starts_with(b"No widget UI exists"));
+    assert!(world.store.rows.values().any(|row| matches!(row,
+        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(task)))
+        if matches!(&task.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words }))
+            if words.starts_with(b"No widget UI exists")))));
     assert!(!world.store.rows.values().any(|row| matches!(row,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))
         if matches!(task.escalation, tasks::Escalation::Waiting { .. }))));
@@ -426,19 +397,4 @@ fn a_dark_theme_request_without_a_widget_ends_with_no_change() {
         Record::Forge { row } if matches!(row.as_ref(), forge_top::Stored::ChangeHot(change)
             if change.pull.is_none() && change.change.last_head.is_none()
                 && matches!(change.change.state, temper_engine_domain_forge_change::State::NoChange { .. })))));
-    let reply = Script {
-        cue: b"@forge_chat".as_slice().into(),
-        turns: Box::new([
-            Turn {
-                lines: Box::new([Line::Text { text: b"No changes were made: no widget UI exists.".as_slice().into() }]),
-                finish: Finish::Stop,
-                tokens: 20,
-            },
-            model_call(b"wait", b"{}"),
-        ]),
-    };
-    let agent = smith_world::scripted_agent_for(&resumed, reply);
-    let chat_agent = run_smith(&mut world, &resumed, agent, None);
-    assert!(chat_agent.turns().iter().flat_map(|turn| turn.messages.iter()).flat_map(|message| message.content.iter()).any(|block|
-        matches!(block, smith_domain::session::llm::Block::Text { text, .. } if text.starts_with(b"No changes were made"))));
 }

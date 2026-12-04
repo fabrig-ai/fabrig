@@ -6,7 +6,6 @@
 )]
 use super::fixtures as f;
 use crate::look;
-use jig_client::contract as c;
 use skein_lib::List;
 use skein_ui::{Node, Role, Style, Tree};
 use temper_client_domain as d;
@@ -36,7 +35,7 @@ pub(crate) fn named<'a>(nodes: &'a [Node], role: Role, name: &[u8]) -> &'a Node 
 }
 
 #[test]
-fn budgets_draw_the_period_in_reader_time_and_roles_before_goals() {
+fn budgets_draw_the_period_in_reader_time_and_standing_roles() {
     use d::pages::how::{self, Facts, Period, Read, Standing};
     // Tuesday 1970-01-06 10:00 at UTC+12, still Monday in UTC.
     let next = skein_lib::Wall::from_nanos(424_800_000_000_000);
@@ -46,56 +45,47 @@ fn budgets_draw_the_period_in_reader_time_and_roles_before_goals() {
         (Some(Period { week: false, next: None }), Some("each period")),
         (None, None),
     ] {
-        for goals in [false, true] {
-            let mut words = f::words();
-            words.zone_minutes = 720_i32;
-            let facts = Facts {
-                standing_too_large: None,
-                rules: List::with_capacity(0),
-                period,
-                standing: Box::new([
-                    Standing { number: 2, title: b"Owns tests".as_slice().into(), left: 28, budget: 40 },
-                    Standing { number: 9, title: b"Owns docs".as_slice().into(), left: 5, budget: 12 },
-                ]),
-                asking: false,
-                read: Read::Reading,
-                roles: false,
-                budget: Some(c::TemplateBudget::Amount(80)),
-                goals,
-                classes: false,
-                several: false,
-            };
-            let mut builder = skein_ui::Builder::new(&f::tree_limits());
-            crate::pages::how::draw_budgets(&mut builder, &words, &how::parts(&facts));
-            let tree = builder.finish();
-            let nodes = tree.nodes();
-            named(nodes, Role::Heading { level: 2 }, b"Budgets");
-            if let Some(expected) = expected {
-                named(nodes, Role::Text, expected.as_bytes());
-            } else {
-                assert_eq!(children(styled(&tree, look::SETTINGS_SECTION_HEAD)).len(), 1);
-            }
-            let rows: Vec<_> = nodes.iter().filter(|n| n.styles.as_slice().contains(&look::HOW_ROW)).collect();
-            assert_eq!(rows.len(), if goals { 3 } else { 2 });
-            for (row, title, small, figure) in [
-                (rows[0], b"Owns tests".as_slice(), "a standing role · 28 left", b"40".as_slice()),
-                (rows[1], b"Owns docs".as_slice(), "a standing role · 5 left", b"12".as_slice()),
-            ] {
-                let row = subtree(&tree, row);
-                named(row, Role::Text, title);
-                named(row, Role::Text, small.as_bytes());
-                named(row, Role::Text, figure);
-            }
-            if goals {
-                let row = subtree(&tree, rows[2]);
-                named(row, Role::Text, b"Goals");
-                named(row, Role::Text, b"80");
-            }
-            let empty = Facts { standing: Box::default(), goals: false, ..facts };
-            let mut builder = skein_ui::Builder::new(&f::tree_limits());
-            crate::pages::how::draw_budgets(&mut builder, &words, &how::parts(&empty));
-            assert_eq!((builder.finish().nodes()).len(), 0);
+        let mut words = f::words();
+        words.zone_minutes = 720_i32;
+        let facts = Facts {
+            standing_too_large: None,
+            rules: List::with_capacity(0),
+            period,
+            standing: Box::new([
+                Standing { number: 2, title: b"Owns tests".as_slice().into(), left: 28, budget: 40 },
+                Standing { number: 9, title: b"Owns docs".as_slice().into(), left: 5, budget: 12 },
+            ]),
+            asking: false,
+            read: Read::Reading,
+            roles: false,
+            classes: false,
+            several: false,
+        };
+        let mut builder = skein_ui::Builder::new(&f::tree_limits());
+        crate::pages::how::draw_budgets(&mut builder, &words, &how::parts(&facts));
+        let tree = builder.finish();
+        let nodes = tree.nodes();
+        named(nodes, Role::Heading { level: 2 }, b"Budgets");
+        if let Some(expected) = expected {
+            named(nodes, Role::Text, expected.as_bytes());
+        } else {
+            assert_eq!(children(styled(&tree, look::SETTINGS_SECTION_HEAD)).len(), 1);
         }
+        let rows: Vec<_> = nodes.iter().filter(|n| n.styles.as_slice().contains(&look::HOW_ROW)).collect();
+        assert_eq!(rows.len(), 2);
+        for (row, title, small, figure) in [
+            (rows[0], b"Owns tests".as_slice(), "a standing role · 28 left", b"40".as_slice()),
+            (rows[1], b"Owns docs".as_slice(), "a standing role · 5 left", b"12".as_slice()),
+        ] {
+            let row = subtree(&tree, row);
+            named(row, Role::Text, title);
+            named(row, Role::Text, small.as_bytes());
+            named(row, Role::Text, figure);
+        }
+        let empty = Facts { standing: Box::default(), ..facts };
+        let mut builder = skein_ui::Builder::new(&f::tree_limits());
+        crate::pages::how::draw_budgets(&mut builder, &words, &how::parts(&empty));
+        assert_eq!((builder.finish().nodes()).len(), 0);
     }
 }
 
@@ -111,8 +101,6 @@ fn budget_rows_cut_the_standing_tasks_title_in_both_shells() {
             asking: false,
             read: Read::Reading,
             roles: false,
-            budget: None,
-            goals: false,
             classes: false,
             several: false,
         };
@@ -141,8 +129,6 @@ fn away_refusal_replaces_only_the_settings_control_and_keeps_the_frame_fact() {
         None,
         None,
         Some(&[]),
-        None,
-        false,
         true,
     );
     let watch = watch.unwrap();

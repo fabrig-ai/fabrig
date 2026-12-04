@@ -128,7 +128,7 @@ Offered where the run's charter names the delegate family and its authority hold
 Track one goal from a way, or only for work to agree first (set agree) or a read-only survey. For a repository change, call change.
 
 A write.
-Offered where the run's charter names the delegate family and its authority holds it, to any other run.
+Offered only to runs declared it by a previous build.
 
 - `way`: text. Role: way named in your grant.
 - `ci`: boolean. Role: CI for base landings.
@@ -144,7 +144,7 @@ Offered where the run's charter names the delegate family and its authority hold
 Write a change, open a pull request, check and merge it; hear what happened.
 
 A write.
-Offered where the run's charter names the delegate family and its authority holds it, to any other run.
+Offered only to runs declared it by a previous build.
 
 - `way`: text. Standing role only: start a way named in your grant.
 - `ci`: boolean. Standing role only: require CI for base landings, within your grant.
@@ -182,7 +182,7 @@ Offered where the run's charter names the delegate family and its authority hold
 
 ## delegate
 
-Batch direct delegates within authority. tracked {priority}: goals, lower first. Repository changes: call change.
+Batch direct delegates within authority. tracked {priority}: lower first.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
@@ -653,10 +653,6 @@ Offered to an asking run, where its authority holds the asking family.
   - `resource`: integer >=0.
 - `inputs`: array.
 
-### kind
-
-one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits|landing-rule|forge-charter|template-goal|project-policy|project-ways|project-questions|project-classes|charter-words|project-words|follow|dependency|project-areas|project-triager|welcome|agents`.
-
 ### grants
 
 - `connector`: integer >=0; required.
@@ -664,6 +660,10 @@ one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits
 - `segments`: array; required.
 - `terminal`: text; required. Shared form: `terminal`.
 - `last`: text; required.
+
+### kind
+
+one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits|landing-rule|forge-charter|template-goal|project-policy|project-questions|project-classes|charter-words|follow|dependency|project-areas|project-triager|welcome|agents`.
 
 ### approvals
 

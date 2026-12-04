@@ -641,6 +641,7 @@ fn a_first_goal_over_its_room_is_answered_with_its_fixed_ownership() {
 fn the_roots_facts_are_drained_and_counted_after_each_step() {
     use temper_engine_domain as root;
     let (mut service, run) = fixtures::claimed_chat();
+    let after_report = service.engine.as_ref().expect("engine").facts.checked_add(1).expect("one more fact");
     let preparation = root::Preparation::Missing { tag: 3, missing: root::Missing::Branch };
     let up = host::LinkUp::Answer {
         run: Token::new(run.task),
@@ -666,11 +667,11 @@ fn the_roots_facts_are_drained_and_counted_after_each_step() {
         }),
     );
     fixtures::settle_root(&mut service, &mut skein_lib::Queue::uncapped());
-    assert_eq!(service.engine.as_ref().expect("engine").facts, 1);
+    assert_eq!(service.engine.as_ref().expect("engine").facts, after_report);
     assert_eq!(service.engine.as_mut().expect("engine").domain.pop_fact(), None);
     assert_eq!(service.engine.as_ref().expect("engine").domain.facts_lost(), 0);
     service.engine.as_mut().expect("engine").step(root::Event::Resume);
-    assert_eq!(service.engine.as_ref().expect("engine").facts, 1);
+    assert_eq!(service.engine.as_ref().expect("engine").facts, after_report);
 }
 
 #[test]
@@ -952,17 +953,18 @@ fn call_admission_refusals_reach_operator_notes_through_the_service() {
 #[test]
 fn refusal_notes_resume_after_the_operator_sink_drains() {
     let (mut service, run) = fixtures::claimed_chat();
+    let before = service.engine.as_ref().expect("engine").facts;
     while service.notes().room() > 0 {
         service.notes().push(crate::Note::ForgeLacking { number: 1, names: Box::new([]) });
     }
     refused_read_call(&mut service, &run);
     advance_refusal(&mut service);
-    assert_eq!(service.engine.as_ref().unwrap().facts, 0, "a full note sink leaves the fact queued");
+    assert_eq!(service.engine.as_ref().unwrap().facts, before, "a full note sink leaves the fact queued");
     while service.notes().pop().is_some() {}
     let engine = service.engine.as_mut().unwrap();
     assert!(engine.work_pending(Time::ZERO));
     crate::engine::clock(engine, Time::ZERO, skein_lib::Wall::EPOCH);
-    assert_eq!(engine.facts, 1);
+    assert_eq!(engine.facts.checked_sub(before), Some(1));
     assert_eq!(engine.domain.facts_lost(), 0);
     let Some(crate::Note::CallAdmissionRefused { task, attempt, .. }) = service.notes().pop() else {
         panic!("queued refusal reaches the operator");

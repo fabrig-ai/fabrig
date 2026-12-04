@@ -34,13 +34,6 @@ impl World {
     /// Make a CI-checked change with a required review under the stock charters.
     #[must_use]
     pub fn review_change(seed: u64, first: Script, second: Script) -> Self {
-        let chat = Script {
-            cue: b"Help the person".as_slice().into(),
-            turns: Box::new([
-                call(b"change", br#"{"words":"Add export.csv containing fruit,count and a newline"}"#),
-                call(b"wait", b"{}"),
-            ]),
-        };
         let producer = Script {
             cue: b"Run only what your change needs".as_slice().into(),
             turns: Box::new([
@@ -48,8 +41,10 @@ impl World {
                 call(b"finish", br#"{"title":"Add CSV export","body":"Add the header."}"#),
             ]),
         };
-        let mut world = Self::configured_with(seed, chat.clone(), true, config);
-        world.scripts = VecDeque::from([chat, producer, first, second]);
+        let mut world = Self::configured_with(seed, producer.clone(), true, config);
+        world.work_start.entry =
+            Some(super::work_start::work(b"change", b"Add export.csv containing fruit,count and a newline", 500));
+        world.scripts = VecDeque::from([producer, first, second]);
         world
     }
 
@@ -58,16 +53,17 @@ impl World {
     #[must_use]
     pub fn large_review_change(seed: u64, bytes: usize, review: Script) -> Self {
         let mut small = Self::review_change(seed, review.clone(), review);
-        let chat = small.scripts.front().expect("chat script").clone();
-        let mut world = Self::configured_limits(seed, chat, true, config, |limits| {
+        let producer = small.scripts.front().expect("producer script").clone();
+        let mut world = Self::configured_limits(seed, producer, true, config, |limits| {
             limits.brief.read_bytes = 131_072;
             limits.brief.brief_bytes = 131_072;
             limits.brief.budgets.pull = 131_072;
             limits.forge.brief_bytes = 131_072;
             limits.journal.result_bytes = 131_072;
         });
+        world.work_start.entry = small.work_start.entry.take();
         world.scripts = std::mem::take(&mut small.scripts);
-        let producer = world.scripts.get_mut(1).expect("producer script");
+        let producer = world.scripts.front_mut().expect("producer script");
         let mut turns = vec![call(b"read", br#"{"path":"export.csv","offset":1,"window":128}"#)];
         turns.extend(producer.turns.clone());
         producer.turns = turns.into_boxed_slice();

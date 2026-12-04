@@ -8,7 +8,6 @@ use crate::{
     stories,
     world::{self, HarnessProcess, OneProcess, Person, Proc, Story},
 };
-use serde_json::json;
 use skein_fake_forge_domain as forge;
 use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
 use skein_fake_peers::forge::Forge;
@@ -30,33 +29,30 @@ fn call(name: &[u8], args: &[u8]) -> Turn {
         tokens: fixtures::CALL_TOKENS,
     }
 }
+pub(crate) fn review() -> Script {
+    Script {
+        cue: temper_fixtures::landing_story::REVIEW_WORDS.as_bytes().into(),
+        turns: Box::new([call(
+            b"finish",
+            br#"{"form":"verdict","label":"1","text":"Checked","fields":{},"items":[]}"#,
+        )]),
+    }
+}
 fn provider(renew: bool) -> skein_fake_peers::llm::Peer {
-    let grant = |kind| json!({"connector":fixtures::FORGE_CONNECTOR,"kind":kind,"segments":["forge",fixtures::FORGE.to_string()],"terminal":"open","last":"acme"});
-    let delegate = json!({"batch":[{
-        "executor":{"kind":"procedure","connector":fixtures::FORGE_CONNECTOR,"code":fixtures::PROCEDURE_CODE},
-        "spec":{"words":"@edit Fix","parameters":[{"name":fixtures::PARAMETER_NAMES[0],"kind":"resource","connector":fixtures::FORGE_CONNECTOR,"resource":fixtures::REPOSITORY_TAG},{"name":fixtures::PARAMETER_NAMES[1],"kind":"bytes","value":"main"}]},
-        "contract":{"kind":"change","connector":fixtures::FORGE_CONNECTOR,"change_kind":fixtures::CHANGE_KIND,"words":fixtures::CHANGE_WORDS},
-        "authority":{"tools":fixtures::PRODUCER_TOOLS,"grants":super::DELIVERY_KINDS.map(grant),"delegation":{"kinds":[{"kind":"agent","number":fixtures::AGENT_KIND}],"tasks":fixtures::PRODUCER_TASKS,"depth":fixtures::PRODUCER_DEPTH},"budget":{"spend":fixtures::PRODUCER_SPEND},"notes":fixtures::PRODUCER_NOTES}
-    }]});
     let mut edits =
         vec![call(b"read", br#"{"path":"README.md"}"#), call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#)];
     if renew {
         edits.push(call(b"wait", b"{}"));
     }
+    edits.push(call(b"read", br#"{"path":"conflict.txt"}"#));
+    edits.push(call(b"read", br#"{"path":"README.md"}"#));
     edits.push(call(
         b"finish",
         br#"{"form":"change","text":"","fields":{"title":"Fix the file","body":"The file is fixed."}}"#,
     ));
     fixtures::scripted_provider(Box::new([
-        Script {
-            cue: b"@plan".as_slice().into(),
-            turns: Box::new([
-                call(b"delegate", &serde_json::to_vec(&delegate).expect("delegate fixture")),
-                call(b"wait", b"{}"),
-                call(b"wait", b"{}"),
-            ]),
-        },
         Script { cue: b"@edit".as_slice().into(), turns: edits.into_boxed_slice() },
+        review(),
     ]))
 }
 const INSTALL_CALL: usize = 3;
@@ -96,15 +92,16 @@ fn commands(caller: &mut Caller, link: Box<[u8]>, app: u64) -> usize {
     ]));
     caller.commands.push_back(Command::new(&[b"account", b"list", b"--until", b"usable"]));
     caller.commands.push_back(Command::new(&[
-        b"chat",
+        b"work",
         b"start",
-        b"--template",
-        b"chat",
         b"--project",
         b"1",
+        b"--way",
+        b"change",
+        b"--as-allowed",
         b"--key",
-        b"secrecy-chat",
-        b"@plan Fix the adopted repository",
+        b"secrecy-change",
+        b"@edit Fix the adopted repository",
         b"--json",
     ]));
     10
@@ -204,7 +201,7 @@ impl Judge {
             caller.commands.push_back(Command::new(&[
                 b"task",
                 b"message",
-                b"3",
+                b"2",
                 b"Continue after renewal",
                 b"--key",
                 b"secrecy-continue",
@@ -213,7 +210,7 @@ impl Judge {
             self.refreshed = true;
             return Ok(());
         }
-        if self.initial && self.pushed && self.landed && (!self.renew || self.refreshed) && !self.browsing && self.store.borrow().rows.values().any(|row| matches!(row, temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ended(task))) if task.number == 2)) {
+        if self.initial && self.pushed && self.landed && (!self.renew || self.refreshed) && !self.browsing && self.store.borrow().rows.values().any(|row| matches!(row, temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ended(task))) if task.number == 1)) {
             match (&(observer::tokens() as u64), &(minted)) { (left, right) if left != right => { let finding = String::from("the observer holds every issued token"); return Err(format!("{finding}\n left: {left:?}\nright: {right:?}")); }, _ => {} }
             let Proc::Other(HarnessProcess::Calls(caller)) = &other[0] else { return Err(String::from("native caller")) };
             check_install_and_git(caller, installations, git, self.renew)?;

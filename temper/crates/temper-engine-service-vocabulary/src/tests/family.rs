@@ -3458,51 +3458,10 @@ fn ways_path() -> (ways::Path, w::BranchPath) {
 }
 
 fn ways_document(path: &ways::Path) -> ways::WaysDocument {
-    let mut entries = List::uncapped();
-    for (name, delegation) in
-        [(b"Ask first".as_slice(), false), (b"Review first".as_slice(), true), (b"Draft first".as_slice(), false)]
-    {
-        entries
-            .push(ways::WayEntry {
-                name: name.into(),
-                headline: b"A way to work.".as_slice().into(),
-                line: b"How it lands".as_slice().into(),
-                path: path.clone(),
-                delegation,
-                roles: Box::new([ways::WayRoleEntry {
-                    role: ways::WayRole { charter: 14, words: b"Route findings".as_slice().into(), budget: 25_000 },
-                    running: delegation,
-                }]),
-                items: Box::new([
-                    ways::Item {
-                        kind: 3,
-                        scope: 7,
-                        number: 1,
-                        edit: ways::Edit::Set(forge::settings::Value::Charter(3)),
-                    },
-                    ways::Item { kind: 2, scope: 7, number: 4, edit: ways::Edit::Remove },
-                    ways::Item {
-                        kind: 8,
-                        scope: 7,
-                        number: 1,
-                        edit: ways::Edit::Set(forge::settings::Value::Classes(
-                            temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview),
-                        )),
-                    },
-                ]),
-            })
-            .unwrap();
-    }
     ways::WaysDocument {
         rules: ways::PathRules::empty(),
         project: 7,
-        ways: entries.into_boxed(),
-        current: Some(1),
         own: path.clone(),
-        words: Some(forge::settings::ProjectWords {
-            headline: b"Agents review everything, then one of you signs off".as_slice().into(),
-            lede: b"Agents make and review each change; an owner approves it before it lands.".as_slice().into(),
-        }),
         may_change: true,
         files: Box::default(),
         offered: Box::default(),
@@ -3525,58 +3484,13 @@ fn a_recipe_stop_encodes_without_a_client_capability() {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one mapping table checks the paths, role cards and setting items together")]
-fn ways_and_view_answers_preserve_paths_cards_and_items() {
+fn ways_and_view_answers_preserve_paths_and_cards() {
     let (path, expected) = ways_path();
     let document = ways_document(&path);
     let record = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&record, &w::CEILINGS).unwrap();
-    assert_eq!((panel.project, panel.current, panel.may_change), (7, Some(1), true));
+    assert_eq!((panel.project, panel.may_change), (7, true));
     assert_eq!(&panel.own, &expected);
-    let words = document.words.as_ref().unwrap();
-    let panel_words = panel.words.as_ref().expect("the project's words are sent");
-    assert_eq!(
-        (panel_words.headline.as_ref(), panel_words.lede.as_ref()),
-        (words.headline.as_ref(), words.lede.as_ref())
-    );
-    let mut without_words = document.clone();
-    without_words.words = None;
-    let record = family::ways_panel(without_words, &w::CEILINGS).unwrap();
-    assert!(wire::decode_ways_panel(&record, &w::CEILINGS).unwrap().words.is_none());
-    assert_eq!(panel.ways.len(), 3);
-    for (got, entry) in panel.ways.iter().zip(document.ways.iter()) {
-        assert_eq!(
-            (got.name.as_ref(), got.headline.as_ref(), got.line.as_ref(), got.delegation),
-            (entry.name.as_ref(), entry.headline.as_ref(), entry.line.as_ref(), entry.delegation)
-        );
-        assert_eq!(got.roles.len(), 1);
-        let role = got.roles.get(0).unwrap();
-        assert_eq!(
-            (role.charter, role.words.as_ref(), role.budget, role.running),
-            (14, b"Route findings".as_slice(), 25_000, entry.delegation)
-        );
-        assert_eq!(&got.path, &expected);
-        assert_eq!(got.items.len(), 3);
-        let set = got.items.get(0).unwrap();
-        assert_eq!((set.kind, set.scope, set.number), (3, 7, 1));
-        let w::SettingEdit::Set(value) = &set.edit else { panic!("set item") };
-        assert_eq!(
-            value.value.as_ref(),
-            temper_engine_smith::kinds::encode(&forge::settings::Value::Charter(3)).as_ref()
-        );
-        let removed = got.items.get(1).unwrap();
-        assert_eq!((removed.kind, removed.scope, removed.number, &removed.edit), (2, 7, 4, &w::SettingEdit::Removed));
-        let classes = got.items.get(2).unwrap();
-        assert_eq!((classes.kind, classes.scope, classes.number), (8, 7, 1));
-        let w::SettingEdit::Set(value) = &classes.edit else { panic!("classes item") };
-        assert_eq!(
-            value.value.as_ref(),
-            temper_engine_smith::kinds::encode(&forge::settings::Value::Classes(
-                temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview),
-            ))
-            .as_ref()
-        );
-    }
     let mut after = path.clone();
     after.repository = None;
     after.branch = b"next".as_slice().into();
@@ -3610,20 +3524,6 @@ fn ways_and_view_answers_preserve_paths_cards_and_items() {
             w::View::Proposal(w::ProposalView { before: expected.clone(), after: expected_after }),
         ),
         (ways::View::Path(path.clone()), w::View::Path(expected.clone())),
-        (
-            ways::View::Way {
-                name: b"Ask first".as_slice().into(),
-                line: b"How it lands".as_slice().into(),
-                path: path.clone(),
-                current: true,
-            },
-            w::View::Way(w::WayView {
-                name: b"Ask first".as_slice().into(),
-                line: b"How it lands".as_slice().into(),
-                path: expected.clone(),
-                current: true,
-            }),
-        ),
         (
             ways::View::Charter { charter: 3, card: card.clone() },
             w::View::Charter(w::CharterView { charter: 3, card: expected_card.clone() }),
@@ -3667,17 +3567,6 @@ fn ways_and_views_refuse_over_bound_values_without_cutting_them() {
             .is_none(),
             "view: {limits:?}"
         );
-    }
-    for limits in [
-        &w::Limits { stock_way_name: 8, ..w::CEILINGS },
-        &w::Limits { stock_way_line: 11, ..w::CEILINGS },
-        &w::Limits { stock_way_items: 1, ..w::CEILINGS },
-        &w::Limits { ways_panel_ways: 2, ..w::CEILINGS },
-        &w::Limits { setting_value_value: 3, ..w::CEILINGS },
-        &w::Limits { project_words_headline: 1, ..w::CEILINGS },
-        &w::Limits { project_words_lede: 1, ..w::CEILINGS },
-    ] {
-        assert!(family::ways_panel(ways_document(&path), limits).is_none(), "panel: {limits:?}");
     }
 }
 
@@ -4039,7 +3928,6 @@ fn the_worst_ways_batch_answer_fits_its_decision() {
 #[test]
 fn the_worst_small_ways_document_fits_its_decision() {
     // A stock headline's bound (temper/docs/design/protocol/configuration/settings.md, 8).
-    const HEADLINE_BYTES: u32 = 120;
     let limits = crate::limits::stock();
     let worst_view = w::ViewAnswer::encoded_bound(&w::CEILINGS).unwrap();
     let delivery_bytes = limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes);
@@ -4047,7 +3935,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
         worst_view <= u64::from(delivery_bytes),
         "ViewAnswer: {worst_view} encoded bytes; decision allowance: {delivery_bytes}"
     );
-    // The panel's stock and own paths aren't nested and have no gathering band.
+    // The project's path isn't nested and has no gathering band.
     let card = worst_ways_card();
     let mut stops = List::uncapped();
     for _ in 0..ways::STOPS {
@@ -4072,39 +3960,13 @@ fn the_worst_small_ways_document_fits_its_decision() {
         gathered: None,
     };
     let project = 7;
-    let kind7 = forge::settings::ProjectWays { drafts: true, goals: true, changes: true, way: u32::MAX };
-    let mut entries = List::uncapped();
-    for way in crate::stock::ways() {
-        let items = ways::items(&way, project, Some(&kind7));
-        let mut roles = List::uncapped();
-        for role in way.roles {
-            roles.push(ways::WayRoleEntry { role, running: false }).unwrap();
-        }
-        entries
-            .push(ways::WayEntry {
-                name: way.name,
-                headline: repeated(b'h', HEADLINE_BYTES),
-                line: way.line,
-                path: path.clone(),
-                items,
-                delegation: way.delegation,
-                roles: roles.into_boxed(),
-            })
-            .unwrap();
-    }
     let nested = worst_nested_ways_path(&path);
     let offered = worst_offered_ways(&nested);
     let gallery = worst_gallery_rows(&nested);
     let document = ways::WaysDocument {
         rules: worst_ways_rules(),
         project,
-        ways: entries.into_boxed(),
-        current: None,
         own: path,
-        words: Some(forge::settings::ProjectWords {
-            headline: repeated(b'h', forge::settings::HEADLINE_BYTES),
-            lede: repeated(b'l', forge::settings::LEDE_BYTES),
-        }),
         may_change: true,
         files: worst_ways_files(),
         offered,

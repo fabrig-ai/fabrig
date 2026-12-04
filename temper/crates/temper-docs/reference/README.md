@@ -62,7 +62,7 @@ require the reference agent's output allowance, also the stock's 48,000. No char
 
 Installing charters alone grants no task authority. The reference overlays the
 stock's charters 5 and 2 with its fields and no text; its runs read the stock's words. Widen the rules ceiling,
-policy 1's ceiling and the creator-role authority before starting a reference goal.
+policy 1's ceiling and the creator-role authority before starting a goal in the project's way.
 
 Required: delegate 1, message 2, control 4 (`amend`, `cancel`, `release`, `decided`),
 decide 8 (`decide`, `decide_escalation`), propose 16, subscribe 32
@@ -88,11 +88,11 @@ def grant($bits):
 def widen:
   .tools |= grant($required[0].tools)
   | .notes |= grant($required[0].notes)
-  | .delegation.kinds |= (. + $required[0].kinds | unique | map(select(. != {"charter": 12} and . != {"charter": 13} and . != {"charter": 6})));
+  | .delegation.kinds |= (. + $required[0].kinds | unique | map(select(. != {"charter": 13})));
 .items |= map(
   .set.ceiling |= widen
   | if .setting.kind == "rules" then .
-    else (.set.roles[] | .authority.delegation.kinds) |= map(select(. != {"charter": 12} and . != {"charter": 13} and . != {"charter": 6}))
+    else (.set.roles[] | .authority.delegation.kinds) |= map(select(. != {"charter": 13}))
       | (.set.roles[] | select(.number == $role) | .authority) |= widen
     end)
 JQ
@@ -102,12 +102,10 @@ jq --slurpfile required reference-authority.json --argjson role ROLE -f referenc
 
 Expect: widened rules and policy 1 in `FILE`. The stock's
 delegation already holds coordinator charter 5, change procedure 2,
-goal closer procedure 6, merge job 3, close job 4 and person role 0. The widening takes out
-the drafter's charter 12 and the standing role's charter 13, which the reference's
-work never starts, and retired charter 6, keeping each kind once.
-The reference holds fifteen executor places,
-within jig standard's `authority.executors` and `tasks.executor_kinds` of 18.
-No executor override is needed in the limit settings. Apply the overlays first, offering these families.
+goal closer procedure 6, merge job 3, close job 4 and person role 0.
+The widening takes out the standing role's charter 13, which the
+reference's work never starts, and keeps each kind once. Its ceiling
+keeps twenty-two executor places. Apply the overlays first, offering these families.
 Size tasks, depth and spend (temper help budget).
 
 Policy 1 affects future projects. Existing projects need project-policy.
@@ -127,14 +125,14 @@ jq -s '{items: [.[].items[]]}' FILE reference-project-settings.json > reference-
 mv reference-settings.json FILE
 ```
 
-Once the case's project exists, `project.json` sets its project's ways and its
-rule 1, main's, in place of the stock's rule 1 over every branch, whose CI and
+Once the case's project exists, `project.json` sets its rule 1, main's,
+in place of the stock's rule 1 over every branch, whose CI and
 review would hold merges into its goal branches. Set its project number as for
 the `project-policy` above, then combine it with `FILE`:
 
 ```sh
-jq --argjson project PROJECT '.items[].setting.project = $project' project.json > reference-project-ways.json
-jq -s '{items: [.[].items[]]}' FILE reference-project-ways.json > reference-settings.json
+jq --argjson project PROJECT '.items[].setting.project = $project' project.json > reference-project-rule.json
+jq -s '{items: [.[].items[]]}' FILE reference-project-rule.json > reference-settings.json
 mv reference-settings.json FILE
 ```
 

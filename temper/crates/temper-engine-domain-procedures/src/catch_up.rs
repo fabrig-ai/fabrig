@@ -81,6 +81,7 @@ pub fn destination(
 /// (temper/docs/design/domain/forge/branches-closer.md, 1).
 #[must_use]
 pub fn held_recipe(row: &tasks::RunContext) -> Option<&[u8]> {
+    row.work_root?;
     let work = row.recipes.as_ref()?;
     let recipe = work.named(row.recipe.as_deref()?)?;
     change_text(&recipe.parameters, temper_engine_domain_ways::RECIPE_CHANGE)
@@ -102,6 +103,7 @@ pub fn held_destination(
 }
 
 /// Supply a goal hold's non-default base to the forge, including on restore.
+/// A recipe may select the repository's landing branch (`None`); an unbound hold may not.
 #[must_use]
 pub fn goal_base(
     forge: &forge::Domain,
@@ -109,7 +111,9 @@ pub fn goal_base(
     row: &tasks::RunContext,
     name: &forge::Name,
 ) -> Option<forge::GoalBase> {
-    let text = held_recipe(row)?;
+    let Some(text) = held_recipe(row) else {
+        return Some(forge::GoalBase::Refused(b"its holder has no branch recipe".as_slice().into()));
+    };
     let repository = forge.repository(Repository { forge: name.forge, repository: name.repository })?;
     let base = match held_destination(forge, env, row, repository, text) {
         Ok(base) if base == repository.landing => return None,
@@ -123,7 +127,8 @@ pub fn goal_base(
     Some(forge::GoalBase::Parent(forge::Name { forge: name.forge, repository: name.repository, what }))
 }
 
-fn branch_holder<'a>(
+/// A held goal branch's context comes from the resource notices, including recipe moves.
+pub(crate) fn branch_holder<'a>(
     forge: &'a forge::Domain,
     connector: u16,
     env: &Env<Limits>,
@@ -303,4 +308,33 @@ pub fn draft(
         Err(why) => return Err(crate::landing::refusal_words(Some(why))),
     };
     Ok((event, number, holder.root))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use temper_engine_domain_ways::RECIPE_CHANGE;
+    use temper_engine_step_kit::goal_hold;
+
+    const TEXT: &[u8] = b"held branch change text";
+
+    fn holder() -> tasks::RunContext {
+        goal_hold::holder(Box::new([tasks::Parameter::Bytes { name: RECIPE_CHANGE, value: TEXT.into() }]))
+    }
+
+    #[test]
+    fn catch_up_reads_the_holders_bound_branch_recipe() {
+        assert_eq!(held_recipe(&holder()), Some(TEXT));
+    }
+
+    #[test]
+    fn a_missing_work_binding_supplies_no_catch_up_recipe() {
+        let mut no_work = holder();
+        no_work.work_root = None;
+        let mut no_recipe = holder();
+        no_recipe.recipe = None;
+        for row in [no_work, no_recipe, goal_hold::holder(Box::new([]))] {
+            assert_eq!(held_recipe(&row), None);
+        }
+    }
 }

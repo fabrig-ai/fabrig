@@ -82,8 +82,12 @@ pub(super) fn plan_world_fixture(
     world.with_forge_client(client)
 }
 
-pub(super) fn start_plan_world(mut world: World, turn: bool) -> (World, engine::Assignment) {
-    world.adopt();
+pub(super) fn start_plan_world(world: World, turn: bool) -> (World, engine::Assignment) {
+    use temper_engine_domain_world::forge_routes::{
+        ChangeOwner, change_method, change_owner_delegate, start_change_owner,
+    };
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::NestedCoordinators, false, bound);
     let mut hello =
         if turn { super::landing::hello_prepare(3) } else { protocol::hello_slots(CHANNEL, 3, Box::new([])) };
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
@@ -93,38 +97,20 @@ pub(super) fn start_plan_world(mut world: World, turn: bool) -> (World, engine::
     };
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(hello);
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        unreachable!()
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(BUDGET * 2) };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let parent = assigned_chat(
+    let parent = start_change_owner(
         &mut world,
         92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
+        b"Make the agreed fix",
+        tasks::TemplateBudget::AsAllowed { cap: Some(BUDGET * 2) },
     );
-    let mut authority = live_task(&world, parent.task).authority.clone();
-    authority.budget.spend = BUDGET + 100;
-    authority.delegation.depth = 2;
-    authority.delegation.tasks = 8;
-    call(
-        &mut world,
-        &parent,
-        90,
-        engine::Tool::Delegate {
-            batch: Box::new([engine::Delegate {
-                authority,
-                ..temper_engine_domain_world::fixtures::report_delegate(b"Coordinate the agreed work", Box::new([]))
-            }]),
-        },
-    );
+    let engine::Tool::Delegate { mut batch } =
+        change_owner_delegate(&world, &parent, BUDGET + 100, b"Coordinate the agreed work")
+    else {
+        unreachable!("coordinator delegate")
+    };
+    batch[0].authority.delegation.tasks = 10;
+    let tool = engine::Tool::Delegate { batch };
+    call(&mut world, &parent, 90, tool);
     world.until(Until::SecondAssignment);
     let requester = world.assigned.iter().find(|run| run.task != parent.task).expect("requester assigned").clone();
     let turns = live_task(&world, parent.task).turn();
@@ -186,6 +172,22 @@ pub(super) fn make_change(
     call(world, requester, number, engine::Tool::Change { changes: Box::new([change]) });
     let Some(engine::CallAnswer::Delegated(made)) = world.answers.last() else {
         panic!("change made: {:?} {:?}", world.answers, world.call_errors)
+    };
+    made[0].task
+}
+
+fn make_raw_change(world: &mut World, owner: &engine::Assignment, number: u64, questions: bool) -> u64 {
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut member =
+        temper_engine_domain_world::forge_routes::scripted_change(world, owner, b"Make the agreed fix", 40, bound);
+    let mut parameters = member.spec.parameters.into_vec();
+    if questions {
+        parameters.push(tasks::Parameter::Number { name: 14, value: 2 });
+    }
+    member.spec.parameters = parameters.into_boxed_slice();
+    call(world, owner, number, engine::Tool::Delegate { batch: Box::new([member]) });
+    let Some(engine::CallAnswer::Delegated(made)) = world.answers.last() else {
+        panic!("change made: {:?}", world.answers)
     };
     made[0].task
 }
@@ -484,18 +486,10 @@ fn a_resolution_with_a_non_text_file_encodes_before_and_after_a_question() {
     let landing = row(&world, change).base.clone();
     let previous = world.fake.branch(b"org/repo", &branch).expect("producer head");
     let base = world.fake.branch(b"org/repo", &landing).expect("base head");
-    let head = fake::merge_commit(
-        &mut world.fake,
-        &world.fake_env.limits,
-        previous,
-        base,
-        Box::new([
-            raw::File { path: b"file".as_slice().into(), content: b"small fix".as_slice().into() },
-            raw::File { path: b"store/log-1".as_slice().into(), content: b"\xff\xfe\x00\x01".as_slice().into() },
-        ]),
-        b"Produce a binary store",
-    )
-    .expect("producer commits the binary file");
+    let files = world.files_with(base, &[(b"file", b"small fix"), (b"store/log-1", b"\xff\xfe\x00\x01")]);
+    let head =
+        fake::merge_commit(&mut world.fake, &world.fake_env.limits, previous, base, files, b"Produce a binary store")
+            .expect("producer commits the binary file");
     assert_eq!(
         world.external(2, raw::Op::Git(raw::Git::Push { branch, commit: head, expected: Some(previous) })),
         raw::Answer::Pushed(raw::Pushed::Pushed)
@@ -592,15 +586,13 @@ fn a_resolution_that_saves_and_asks_reads_its_next_pull_brief_at_the_saved_head(
     );
     let previous = world.fake.branch(b"org/repo", &branch).expect("producer head");
     let base = world.fake.branch(b"org/repo", &landing).expect("base head");
+    let files = world.files_with(base, &[(b"file", b"resolved work in progress")]);
     let saved = fake::merge_commit(
         &mut world.fake,
         &world.fake_env.limits,
         previous,
         base,
-        Box::new([raw::File {
-            path: b"file".as_slice().into(),
-            content: b"resolved work in progress".as_slice().into(),
-        }]),
+        files,
         b"Unchecked: work in progress, saved before a question",
     )
     .expect("the worker commits the unchecked resolved tree");
@@ -675,15 +667,13 @@ fn a_resolution_whose_save_is_not_reported_rebriefs_at_the_reread_head() {
     );
     let previous = world.fake.branch(b"org/repo", &branch).expect("producer head");
     let base = world.fake.branch(b"org/repo", &landing).expect("base head");
+    let files = world.files_with(base, &[(b"file", b"resolved work in progress")]);
     let saved = fake::merge_commit(
         &mut world.fake,
         &world.fake_env.limits,
         previous,
         base,
-        Box::new([raw::File {
-            path: b"file".as_slice().into(),
-            content: b"resolved work in progress".as_slice().into(),
-        }]),
+        files,
         b"Unchecked: work in progress, saved before a question",
     )
     .expect("the worker commits the unchecked resolved tree");
@@ -757,7 +747,7 @@ fn the_change_merges_nothing_while_its_question_is_up() {
     let (mut world, _, change, producer) = up_world(None);
     ask(&mut world, &producer, change);
     let branch = row(&world, change).branch.clone();
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"agreed fix", 1)
         .expect("producer pushed");
     super::delegates::fixtures::answer_producer(&mut world, &producer);
@@ -780,20 +770,23 @@ fn a_restart_keeps_an_open_question_where_it_stood() {
     }
     world.until(Until::Ready);
     let questions = row(&world, change).questions.clone();
-    world.restart(true, true);
+    world.restart_same();
     world.until(Until::Ready);
     assert_eq!(row(&world, change).questions, questions);
     assert_eq!(replies(&world, requester.task, change).len(), 1);
 }
 
 #[test]
-fn questions_none_and_up_are_offered_with_control() {
-    let (_, requester) = plan_world(None);
-    let charter = temper_engine_smith::charter(&requester);
-    let tool = charter.grants.host_tools.iter().find(|tool| tool.name.as_ref() == b"change").expect("change offered");
-    let schema: serde_json::Value = serde_json::from_slice(&tool.schema).expect("change schema");
-    for properties in [&schema["properties"], &schema["properties"]["changes"]["items"]["properties"]] {
-        assert_eq!(properties["questions"]["enum"], serde_json::json!(["none", "up"]));
+fn a_coordinators_change_keeps_both_question_routes() {
+    for (number, route, saved) in
+        [(CALL, engine::ChangeQuestions::None, Route::None), (CALL + 1, engine::ChangeQuestions::Up, Route::Up)]
+    {
+        let (mut world, requester) = plan_world(None);
+        let charter = temper_engine_smith::charter(&requester);
+        assert!(!charter.grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"change"));
+        let change = make_change(&mut world, &requester, number, route);
+        next_producer(&mut world, change);
+        assert_eq!(row(&world, change).questions.route, saved);
     }
 }
 
@@ -931,7 +924,9 @@ fn a_question_from_another_task_names_the_enabled_route() {
 
 #[test]
 fn an_asker_that_ends_drops_its_question() {
-    let (mut world, requester, change, producer) = up_world(None);
+    let (mut world, requester) = plan_world(None);
+    let change = make_raw_change(&mut world, &requester, CALL, true);
+    let producer = next_producer(&mut world, change);
     let number = ask(&mut world, &producer, change);
     call(
         &mut world,
@@ -955,13 +950,19 @@ fn an_asker_that_ends_drops_its_question() {
         producer.task
     );
     assert!(!replies(&world, requester.task, change).iter().any(|word| word.words.as_ref() == expected.as_bytes()));
-    world.restart(true, true);
+    world.restart_same();
     world.until(Until::Ready);
     answer(&mut world, &requester, change, CALL + 2);
     let revision = live_task(&world, change).revisions.hold;
     call(&mut world, &requester, CALL + 3, engine::Tool::Release { target: change, revision, again: None });
     world.advance_ticks(TICKS);
-    assert!(row(&world, change).questions.open.is_empty());
+    assert!(
+        row(&world, change).questions.open.is_empty(),
+        "{:?}; {:?}; {:?}",
+        row(&world, change).questions,
+        world.answers,
+        world.call_errors
+    );
     assert!(live_task(&world, change).questions.is_empty());
     let words: Vec<_> = replies(&world, requester.task, change)
         .into_iter()
@@ -969,7 +970,7 @@ fn an_asker_that_ends_drops_its_question() {
         .collect();
     assert_eq!(words.len(), 1);
     assert!(!world.store.rows.values().any(|record| matches!(record, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Activity(line))) if line.task == producer.task && matches!(line.line, tasks::Line::Words { kind: tasks::MessageKind::Answer { .. }, .. }))));
-    world.restart(true, true);
+    world.restart_same();
     world.until(Until::Ready);
     assert_eq!(
         replies(&world, requester.task, change)
@@ -1022,7 +1023,7 @@ fn a_resolution_that_ends_with_a_relayed_question_still_holds_its_change() {
     assert!(matches!(live_task(&world, change).escalation,
         tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(holder), .. } if holder == requester.task));
     world.drain_cut();
-    world.restart(true, true);
+    world.restart_same();
     world.until(Until::Ready);
     answer(&mut world, &requester, change, CALL + 2);
     let revision = live_task(&world, change).revisions.hold;
@@ -1080,12 +1081,12 @@ fn a_producers_finish_waits_for_its_requesters_answer() {
 fn an_answer_with_a_new_dependency_waits_for_it_to_land() {
     let (mut world, requester) =
         plan_world_with_limits(None, &StoryLimits { tasks_batch: Some(2), ..StoryLimits::default() }, false);
-    let change = make_change(&mut world, &requester, CALL, engine::ChangeQuestions::Up);
+    let change = make_raw_change(&mut world, &requester, CALL, true);
     let producer = next_producer(&mut world, change);
     world.until(Until::Ready);
     ask(&mut world, &producer, change);
     park_after_turn(&mut world, &producer, None, 0);
-    let dependency = make_change(&mut world, &requester, CALL + 1, engine::ChangeQuestions::None);
+    let dependency = make_raw_change(&mut world, &requester, CALL + 1, false);
     let upstream = next_producer(&mut world, dependency);
     let mut amendment =
         temper_engine_domain_world::fixtures::task_amendment(None, None, b"Land the prerequisite first");
@@ -1109,7 +1110,7 @@ fn an_answer_with_a_new_dependency_waits_for_it_to_land() {
         if answer.as_ref() == ANSWER && *blocker == dependency));
     assert_eq!(replies(&world, producer.task, change).len(), 0);
     let branch = row(&world, dependency).branch.clone();
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"prerequisite", b"ready", 1)
         .expect("prerequisite pushed");
     super::delegates::fixtures::answer_producer(&mut world, &upstream);
@@ -1204,7 +1205,7 @@ pub(crate) fn resume_after_sibling_lands(story: &mut AddedDependency) -> engine:
     let since = held_since(story);
     let AddedDependency { world, dependency, change, requester, upstream, producer, question, relay_number } = story;
     let branch = row(world, *dependency).branch.clone();
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"prerequisite", b"ready", 1)
         .expect("sibling pushed");
     super::delegates::fixtures::answer_producer(world, upstream);
@@ -1252,7 +1253,7 @@ fn an_answer_waits_for_an_existing_sibling_and_resumes_at_its_landed_tip() {
 fn a_restart_keeps_an_answer_held_until_its_added_dependency_lands() {
     let mut story = existing_sibling_question();
     let since = held_since(&story);
-    story.world.restart(true, true);
+    story.world.restart_same();
     assert_answer_held(&mut story);
     assert_eq!(held_since(&story), since);
     land_sibling_and_resume(&mut story);
@@ -1364,7 +1365,8 @@ fn early_question() -> EarlyQuestion {
     let (mut world, requester) = plan_world(None);
     let dependency = make_change(&mut world, &requester, CALL, engine::ChangeQuestions::None);
     let upstream = next_producer(&mut world, dependency);
-    let (head, upstream) = super::early_start::checked_push(&mut world, &upstream, 1, b"prerequisite");
+    let base = world.main_tip();
+    let (head, upstream) = super::early_start::checked_push(&mut world, &upstream, base, b"prerequisite");
     let mut spec = engine::ChangeCall::words(b"Use the prerequisite".as_slice().into(), None);
     spec.questions = Some(engine::ChangeQuestions::Up);
     spec.after = Box::new([engine::ChangeAfter::Task(dependency)]);
@@ -1461,7 +1463,7 @@ fn a_restart_relays_a_held_answer_while_its_dependency_is_pending() {
         ]),
         Box::new([]),
     );
-    world.restart(true, true);
+    world.restart_same();
     wait_answer(&mut world, producer.task, change);
     let resumed = resumed_producer(&mut world, change, &producer, question);
     assert_pending_dependency(&world, change, dependency);
@@ -1614,7 +1616,7 @@ pub(super) fn fill_requester_inbox(world: &mut World, requester: &engine::Assign
         ]),
     ));
     world.store.apply();
-    world.restart(true, true);
+    world.restart_same();
     ordinary
 }
 
@@ -1709,7 +1711,7 @@ fn a_retried_step_relays_the_question_once() {
         }
     }
     assert!(cut, "lose the acknowledgement of the atomic relay step");
-    world.restart(true, true);
+    world.restart_same();
     world.advance_ticks(TICKS);
     assert_eq!(row(&world, change).questions.open.len(), 1);
     assert_eq!(row(&world, change).questions.open[0].stands, Stands::Asked);

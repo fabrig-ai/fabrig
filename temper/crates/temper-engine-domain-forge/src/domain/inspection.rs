@@ -221,11 +221,11 @@ impl Domain {
     #[must_use]
     pub fn inspection_step_retry(&self, task: u64) -> Option<Time> {
         for (_, step) in &self.steps {
-            if step.task == task {
+            if step.task == task && step.retry_at.is_some() {
                 return step.retry_at;
             }
         }
-        None
+        self.tree_walks.retry_at(self, task)
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).

@@ -440,12 +440,6 @@ fn a_plans_project_has_its_brief_on_a_return_past_the_sitting() {
     // The stock's creation offers use the ordinary client's document envelope.
     story.env.limits.client = temper_client_tools::limits::client().client;
     story.front = Joint::with_plan_status(fixtures::SEED, story.env.limits);
-    story.front.engine.forge.as_mut().expect("fake forge").grant(
-        b"acme/shop",
-        2,
-        skein_fake_forge_domain::api::Permission::None,
-    );
-    fixtures::adopt_change_repository(&mut story.front);
     let source = sign_in_plan(&mut story);
     assert_only_plan(&story);
     let holdings = story
@@ -549,14 +543,15 @@ fn returning_home_counts_a_goal_once_when_its_branch_lands_into_main() {
     story.go(CLIENT, fixtures::inbox());
     let goal = story.front.begin_status_goal();
     story.pump();
-    let child = story.front.status_goal_change(goal, false);
+    let child = story.front.status_goal_change(goal);
     story.pump();
     story.front.push_status_child(child);
     let child_landing = story.front.engine.store.change(child).expect("child change");
     assert_eq!(child_landing.goal, Some(goal));
     assert_ne!(&*child_landing.base, b"main");
     story.finish_landing(goal, child);
-    let landing = story.front.status_goal_change(goal, true);
+    story.front.check_status_branch(&child_landing.base);
+    let landing = story.front.close_status_goal(goal);
     let whole = story.front.engine.store.change(landing).expect("whole goal landing");
     assert_eq!((&*whole.branch, &*whole.base), (&*child_landing.base, b"main".as_slice()));
     story.finish_landing(goal, landing);

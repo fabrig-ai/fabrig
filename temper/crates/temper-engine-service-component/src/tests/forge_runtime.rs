@@ -123,6 +123,7 @@ fn load(service: &mut Service) {
     assert!(service.engine.as_ref().unwrap().domain.ready(), "the root restored within 256 turns");
     assert_eq!(service.end(), None);
     assert!(service.engine.as_ref().unwrap().forge_records.done());
+    fixtures::discard_drafter_notes(service.notes());
 }
 
 #[test]

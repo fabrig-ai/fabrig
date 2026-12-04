@@ -191,8 +191,7 @@ fn chats_advisors_and_change_producers_have_no_start_section() {
     no_start_section(&assigned(&mut world, advisor));
     let change = delegated(&mut world, &goal, 92, one_change(change(Some(b"other"))));
     no_start_section(&next_producer(&mut world, change));
-    let ask = world.chat(PROJECT, b"Read without a copy");
-    let plain = assigned_chat(&mut world, 152, ask);
+    let plain = plain_chat(&mut world, 152, b"Read without a copy");
     no_start_section(&plain);
     assert_eq!(section(&plain, b"Exits"), None);
     copies::observe_revision(&mut world, &[(b".temper/charters/chat.md", CHARTER_WORDS)]);

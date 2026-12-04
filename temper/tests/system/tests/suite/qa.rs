@@ -2,7 +2,6 @@
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Part, Query, Script};
-use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
 use temper_engine_domain_world::{direct::Driver, fixtures, store::Store, walking};
 use temper_system_world::{composed::call, world};
@@ -15,6 +14,8 @@ fn root() -> (Driver, engine::Assignment) {
     bounds.people.inbox_tasks = 8;
     bounds.fleet.attempts = 5;
     bounds.tasks.depth = 2;
+    bounds.tasks.spec_bytes = 512;
+    bounds.tasks.parameters = 2;
     bounds.tasks.delegates = 2;
     bounds.tasks.tasks = 4;
     bounds.tasks.tree_tasks = 4;
@@ -30,6 +31,7 @@ fn root() -> (Driver, engine::Assignment) {
     bounds.brief.sections = 5;
     let configs = std::array::from_fn(|_| {
         let mut config = world::config(9831);
+        world::reporting_config(&mut config);
         config.core.defaults.rules.maximum_run_spend = 10;
         config.core.defaults.rules.ceiling.delegation.depth = 3;
         config.core.defaults.rules.ceiling.delegation.tasks = 4;
@@ -45,26 +47,7 @@ fn root() -> (Driver, engine::Assignment) {
     root.settle();
     root.sign_in();
     root.settle();
-    root.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = root.chat_ask(1, b"@director");
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(401)),
-                    sign_in: root.session(),
-                    key: [41; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    root.settle();
-    let run = root.last_assignment();
+    let run = world::start_reporting(&mut root, 40, b"@director", false);
     (root, run)
 }
 
@@ -110,8 +93,10 @@ fn a_milestone_message_starts_m2_and_reaches_the_director_once() {
     member.authority.budget.spend = 100;
     member.authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 2, depth: 1 };
+    let member = root.recipe_member(director.task, b"owner", member);
     let owner = delegate(&mut root, &director, 70, member);
-    let subowner = delegate(&mut root, &owner, 71, fixtures::report_delegate(b"@subowner", Box::new([])));
+    let member = root.recipe_member(owner.task, b"report", fixtures::report_delegate(b"@subowner", Box::new([])));
+    let subowner = delegate(&mut root, &owner, 71, member);
     park(&mut root, &director);
     park(&mut root, &owner);
     let input =
@@ -127,10 +112,18 @@ fn a_milestone_message_starts_m2_and_reaches_the_director_once() {
     let relay = format!("A1's M1 report:\n{M1}");
     let input = serde_json::to_vec(&serde_json::json!({"target":director.task,"form":"words","words":relay}))
         .expect("relay JSON");
-    let mut owner_agent = world::scripted_waiting_agent_for(&receiving, None,
-        script(b"@owner", vec![
-            call(b"delegate", br#"{"batch":[{"executor":{"kind":"agent","charter":1},"spec":{"words":"M2 sub-owner"},"contract":{"kind":"report","words":128},"authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":10},"notes":0}}]}"#),
-            call(b"message", &input), call(b"wait", b"{}") ]));
+    let mut owner_agent = world::scripted_waiting_agent_for(
+        &receiving,
+        None,
+        script(
+            b"@owner",
+            vec![
+                call(b"start", br#"{"words":"M2 sub-owner","recipe":"report"}"#),
+                call(b"message", &input),
+                call(b"wait", b"{}"),
+            ],
+        ),
+    );
     world::drive_assignment(&mut root, &receiving, &mut owner_agent);
     let receiving = world::assignments(&root)
         .into_iter()
@@ -168,6 +161,7 @@ fn an_undeclared_tester_status_returns_unknown_tool_to_the_model() {
     let (mut root, parent) = root();
     let mut member = fixtures::report_delegate(b"@tester", Box::new([]));
     member.authority.tools = tasks::Tools(0);
+    let member = root.recipe_member(parent.task, b"report", member);
     let tester = delegate(&mut root, &parent, 70, member);
     let mut settings = smith_protocol_llm_world::fixture::settings(9831);
     let bounds = smith_protocol_llm_world::fixture::limits();

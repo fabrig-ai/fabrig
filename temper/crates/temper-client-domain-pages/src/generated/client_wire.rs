@@ -20,15 +20,6 @@ pub fn holder_to_domain(record: temper_client_protocol_wire::v1::Holder) -> crat
 }
 
 #[must_use]
-pub fn setting_edit_to_domain(record: temper_client_protocol_wire::v1::SettingEdit) -> jig_client::contract::SettingEdit {
-    match record {
-        temper_client_protocol_wire::v1::SettingEdit::Set(held) => jig_client::contract::SettingEdit::Set(crate::pages::stock_ways::setting_value_to_domain(held)),
-        temper_client_protocol_wire::v1::SettingEdit::Removed => jig_client::contract::SettingEdit::Removed,
-        temper_client_protocol_wire::v1::SettingEdit::Reset => jig_client::contract::SettingEdit::Reset,
-    }
-}
-
-#[must_use]
 pub fn follow_owner_to_domain(record: temper_client_protocol_wire::v1::FollowOwner) -> crate::pages::team::follows::Owner {
     match record {
         temper_client_protocol_wire::v1::FollowOwner::Person(held) => crate::pages::team::follows::Owner::Person({

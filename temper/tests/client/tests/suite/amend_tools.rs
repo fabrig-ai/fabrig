@@ -12,7 +12,7 @@ fn call(front: &mut Joint, root: &mut Root, number: u32, words: &[&[u8]]) -> Str
 }
 #[test]
 fn a_person_amends_a_tasks_controls_and_reads_them_back() {
-    let (mut front, mut root) = accounts::tools_fixture(fixtures::SEED);
+    let (mut front, mut root) = accounts::amendment_tools_fixture(fixtures::SEED);
     let (goal, dependency) = fixtures::amend_tasks(&mut front);
     let goal = goal.to_string();
     let dependency = dependency.to_string();

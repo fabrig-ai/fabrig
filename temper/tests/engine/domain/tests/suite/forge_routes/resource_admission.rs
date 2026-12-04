@@ -12,6 +12,40 @@ const SLOTS: u32 = 8; // The world prices eight worker slots.
 const TASKS: u32 = 12; // Three chats, changes and producers fit the twelve-task world.
 const RESOURCES: u32 = 10; // Eight current watches, a departing read and replacement headroom.
 
+fn branch_owner_world() -> World {
+    World::configured_limits(
+        true,
+        true,
+        false,
+        1000,
+        Gate::default(),
+        None,
+        StoryLimits { goal_closer: true, ..StoryLimits::default() },
+    )
+}
+
+fn adopted_method(mut world: World) -> World {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method};
+    world.env.limits.tasks.project_goals = 3;
+    let bound = world.env.limits.tasks.result_bytes;
+    change_method(world, ChangeOwner::Branch, false, bound)
+}
+
+fn adopted_watch_method(world: World) -> World {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method};
+    let bound = world.env.limits.tasks.result_bytes;
+    change_method(world, ChangeOwner::Untracked, false, bound)
+}
+
+fn owner(world: &mut World, key: u8) -> engine::Assignment {
+    temper_engine_domain_world::forge_routes::start_change_owner(
+        world,
+        key,
+        b"Make the fix",
+        tasks::TemplateBudget::AsAllowed { cap: Some(100) },
+    )
+}
+
 fn row(world: &World, task: u64) -> forge_top::ChangeRow {
     world.store.change(task).expect("durable change")
 }
@@ -42,7 +76,7 @@ fn watch_count(world: &World) -> u32 {
 
 fn finish(world: &mut World, producer: &engine::Assignment) {
     let branch = producer.workspace.repositories[0].push.clone().expect("producer branch");
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
         .expect("producer pushed");
     world.external(
@@ -90,8 +124,7 @@ fn verifying(world: &mut World, producer: &engine::Assignment) -> u64 {
 }
 
 fn start_change(world: &mut World, key: u8) -> (u64, engine::Assignment) {
-    let ask = adoption_chat(world);
-    let chat = assigned_chat(world, key, ask);
+    let chat = owner(world, key);
     let before = world.assigned.len();
     let engine::CallAnswer::Delegated(made) =
         super::change_tool::change(world, &chat, u64::from(key), None, b"Small fix")
@@ -142,10 +175,15 @@ fn a_producing_change_watches_only_its_base_until_a_head_is_known() {
         STEPS,
         Gate::default(),
         None,
-        StoryLimits { stall: Some(Duration::from_secs(1800)), slots: Some(SLOTS), ..StoryLimits::default() },
+        StoryLimits {
+            goal_closer: true,
+            stall: Some(Duration::from_secs(1800)),
+            slots: Some(SLOTS),
+            ..StoryLimits::default()
+        },
     );
     world.forge_reads = Some(Vec::new());
-    world.adopt();
+    let mut world = adopted_method(world);
     world.send(protocol::hello_slots(CHANNEL, SLOTS, Box::new([])));
     let (task, producer) = start_change(&mut world, 92);
     let branch = row(&world, task).branch.clone();
@@ -183,7 +221,7 @@ fn pressure(world: &mut World, first: u64, second: u64, later: u64) {
         repository: 2,
         what: forge_top::What::Branch(Box::new([b"temper".as_slice().into(), b"departing".as_slice().into()])),
     });
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: DEPARTING.into(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: DEPARTING.into(), commit: world.main_tip() }));
     world.slow_branch = Some(DEPARTING.into());
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Names { task: first, resources: expanded.into() })));
     for _ in 0..STEPS {
@@ -240,6 +278,7 @@ fn overlapping_changes_open_after_pressure_without_manual_release() {
         Gate::default(),
         None,
         StoryLimits {
+            goal_closer: true,
             tasks: Some(TASKS),
             slots: Some(SLOTS),
             stall: Some(Duration::from_secs(1800)),
@@ -247,8 +286,7 @@ fn overlapping_changes_open_after_pressure_without_manual_release() {
         },
     );
     let client = skein_forge_client::Limits { resources: RESOURCES, ..configured.env.limits.forge.client };
-    let mut world = configured.with_forge_client(client);
-    world.adopt();
+    let mut world = adopted_watch_method(configured.with_forge_client(client));
     world.send(protocol::hello_slots(CHANNEL, SLOTS, Box::new([])));
     let (_, first_producer) = start_change(&mut world, 92);
     let first = verifying(&mut world, &first_producer);
@@ -367,6 +405,14 @@ fn backend_read_holds_name_the_permission_failure_and_recover() {
 
 fn fill_chat_watches(world: &mut World, task: u64) {
     let mut resources = names(world, task).to_vec();
+    if resources.is_empty() {
+        // A coordinator without a checkout can still occupy a branch watch.
+        resources.push(forge_top::Name {
+            forge: 1,
+            repository: 2,
+            what: forge_top::What::Branch(Box::new([b"departing".as_slice().into()])),
+        });
+    }
     resources.push(forge_top::Name { forge: 1, repository: 2, what: forge_top::What::Issue(100) });
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Names { task, resources: resources.into() })));
     world.until(Until::Ready);
@@ -433,15 +479,13 @@ mod raises;
 
 #[test]
 fn releasing_an_initial_admission_hold_rechecks_the_same_bound() {
-    let mut configured = World::configured(true, true);
+    let mut configured = branch_owner_world();
     // The chat's branch and issue fill the client; the change still needs its base alone.
     configured.env.limits.forge.holds = 2;
     let client = skein_forge_client::Limits { resources: 2, ..configured.env.limits.forge.client };
-    let mut world = configured.with_forge_client(client);
-    world.adopt();
+    let mut world = adopted_watch_method(configured.with_forge_client(client));
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
+    let chat = owner(&mut world, 92);
     fill_chat_watches(&mut world, chat.task);
     let engine::CallAnswer::Delegated(made) = super::change_tool::change(&mut world, &chat, 93, None, b"Small fix")
     else {
@@ -465,14 +509,12 @@ fn releasing_an_initial_admission_hold_rechecks_the_same_bound() {
 }
 
 pub(crate) fn limit_held_change() -> (World, u64) {
-    let mut configured = World::configured(true, true);
+    let mut configured = branch_owner_world();
     configured.env.limits.forge.holds = 2;
     let client = skein_forge_client::Limits { resources: 2, ..configured.env.limits.forge.client };
-    let mut world = configured.with_forge_client(client);
-    world.adopt();
+    let mut world = adopted_watch_method(configured.with_forge_client(client));
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
+    let chat = owner(&mut world, 92);
     fill_chat_watches(&mut world, chat.task);
     let engine::CallAnswer::Delegated(made) = super::change_tool::change(&mut world, &chat, 93, None, b"Small fix")
     else {
@@ -494,14 +536,12 @@ fn kept_limit(world: &World, task: u64) -> forge_top::LimitHold {
 
 #[test]
 fn restart_retries_a_kept_limit_hold_and_freed_room_resumes_its_work() {
-    let mut configured = World::configured(true, true);
+    let mut configured = branch_owner_world();
     configured.env.limits.forge.holds = 2;
     let client = skein_forge_client::Limits { resources: 2, ..configured.env.limits.forge.client };
-    let mut world = configured.with_forge_client(client);
-    world.adopt();
+    let mut world = adopted_watch_method(configured.with_forge_client(client));
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
+    let chat = owner(&mut world, 92);
     let original = names(&world, chat.task);
     fill_chat_watches(&mut world, chat.task);
     let engine::CallAnswer::Delegated(made) = super::change_tool::change(&mut world, &chat, 93, None, b"Small fix")
@@ -568,6 +608,7 @@ fn stock_overlap_world() -> World {
         Gate::default(),
         None,
         StoryLimits {
+            goal_closer: true,
             forge_resources_per_task: Some(stock.forge.resources_per_task),
             forge_tasks: Some(stock.forge.tasks),
             forge_resources: Some(stock.forge.client.resources),
@@ -585,17 +626,26 @@ fn stock_overlap_world() -> World {
 #[test]
 fn stock_resources_fit_three_chats_changes_and_a_pending_tier() {
     use temper_engine_domain_world::tier_runs::{self, change, task, tier};
-    let mut world = stock_overlap_world();
-    world.adopt();
+    let mut world = adopted_watch_method(stock_overlap_world());
     world.send(protocol::hello_slots(CHANNEL, SLOTS, Box::new([])));
     let mut changes = Vec::new();
     for key in 92..95 {
         world.advance_to(world.env.now.saturating_add(CHAT_GAP));
 
         super::tiers::sign_in(&mut world);
-        let ask = adoption_chat(&world);
-        let chat = assigned_chat(&mut world, key, ask);
-        let answer = super::change_tool::change(&mut world, &chat, u64::from(key), None, b"Small fix");
+        let chat = owner(&mut world, key);
+        // A separate requester watch occupies the same room as its own branch.
+        world.send(engine::Event::Forge(Box::new(forge_top::Event::Names {
+            task: chat.task,
+            resources: Box::new([forge_top::Name {
+                forge: 1,
+                repository: 2,
+                what: forge_top::What::Branch(Box::new([format!("request-{key}").into_bytes().into_boxed_slice()])),
+            }]),
+        })));
+        let bound = world.env.limits.tasks.result_bytes;
+        let member = temper_engine_domain_world::forge_routes::scripted_change(&world, &chat, b"Small fix", 20, bound);
+        let answer = world.scripted_call(&chat, u64::from(key), engine::Tool::Delegate { batch: Box::new([member]) });
         let number = tier_runs::produce_delegated(&mut world, answer, b"main", b"file", &[key]);
         changes.push(number);
         assert!(matches!(change(&world, number).change.state, change_step::State::Landed { .. }));
@@ -620,15 +670,13 @@ fn resource_hold_account_survives_short_documents_and_unchanged_release() {
         STEPS,
         Gate::default(),
         Some(documents),
-        StoryLimits { slots: Some(SLOTS), ..StoryLimits::default() },
+        StoryLimits { goal_closer: true, slots: Some(SLOTS), ..StoryLimits::default() },
     );
     configured.env.limits.forge.holds = 2;
     let client = skein_forge_client::Limits { resources: 2, ..configured.env.limits.forge.client };
-    let mut world = configured.with_forge_client(client);
-    world.adopt();
+    let mut world = adopted_watch_method(configured.with_forge_client(client));
     world.send(protocol::hello_slots(CHANNEL, SLOTS, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
+    let chat = owner(&mut world, 92);
     fill_chat_watches(&mut world, chat.task);
     let engine::CallAnswer::Delegated(made) = super::change_tool::change(&mut world, &chat, 93, None, b"Small fix")
     else {

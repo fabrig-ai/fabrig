@@ -415,6 +415,11 @@ fn read_allowed(
     query: &crate::ForgeRead,
 ) -> bool {
     use jig_domain_core_vocabulary::people::{ApplicationScope, DEPLOYMENT};
+    if let crate::ForgeRead::Setting { kind: 7 | 10, .. } | crate::ForgeRead::RevisionSetting { kind: 7 | 10, .. } =
+        query
+    {
+        return false;
+    }
     match scope {
         ApplicationScope::Deployment => match query {
             crate::ForgeRead::Copy { .. }
@@ -454,7 +459,7 @@ fn read_allowed(
                 | crate::ForgeRead::Milestone { project: requested, .. } => *requested == project,
                 crate::ForgeRead::Setting { kind, scope, .. }
                 | crate::ForgeRead::RevisionSetting { kind, scope, .. } => {
-                    [2, 6, 7, 8, 10, 12, 13, 14, 15].contains(kind) && *scope == project
+                    [2, 6, 8, 12, 13, 14, 15].contains(kind) && *scope == project
                 }
                 crate::ForgeRead::LimitHolds { .. } => true,
                 crate::ForgeRead::Limits { .. }

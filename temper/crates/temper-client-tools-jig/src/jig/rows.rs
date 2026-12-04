@@ -422,7 +422,7 @@ pub const WORK_PRIORITY: super::table::Argument = flag(
 
 pub const CHAT_CREATE: Tool = Tool {
     name: b"chat start",
-    line: b"Start a chat in a project",
+    line: b"Start a chat with a copy, or a template chat without one",
     prints: b"`done: task N, chat`, then the source and save notice for a chat with a copy; with a template, `proposed: PROPOSAL, to RECIPIENT` when another party must agree",
     result: b"chat_create",
     forms: &[&[
@@ -432,7 +432,7 @@ pub const CHAT_CREATE: Tool = Tool {
             b"TEMPLATE",
             Kind::NameOrNumber { min: 0, max: u64::MAX },
             Optional,
-            b"Start without a copy using --template chat, or name another chat template by name or number",
+            b"The offered template for a chat without a copy",
         ),
         positional(b"text", b"TEXT", Kind::Text, Required, b"The opening words"),
         super::table::Argument { line: b"A model the chat may use, as model list shows it", ..MODEL },
@@ -468,10 +468,9 @@ Each model has one child effort; multiple children may use that choice.
 --speed needs --model; --sub-agent-speed needs a model from --sub-agent.
 Choose a speed from model list, or standard. Faster costs more.
 Omitted: the charter's speed or the model's default.
-Flag refusal names flag, value, bound; nothing made.
-Template starts past bounds can be proposed (exit 0). Otherwise:
-`chat not offered` or `chat exceeds offered bounds` (exit 1).
-An unoffered --template fails (exit 1), naming offered chat templates.
+Omit --template for a chat in its own copy. A start from the asking template
+can be proposed. Unknown templates name the chat templates; other refusals
+name the project's ways (exit 1).
 Then task show TASK --until replied.
 ",
 };

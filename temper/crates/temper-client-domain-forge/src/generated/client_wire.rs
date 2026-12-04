@@ -796,25 +796,3 @@ pub fn questions_route_to_domain(record: temper_client_protocol_wire::v1::Questi
     }
 }
 
-#[must_use]
-pub fn project_ways_to_record(value: &crate::forge::ways::Ways) -> temper_client_protocol_wire::v1::ProjectWays {
-    let crate::forge::ways::Ways { drafts: field_000000, goals: field_000001, changes: field_000002, way: field_000003 } = value;
-    temper_client_protocol_wire::v1::ProjectWays {
-        drafts: *field_000000,
-        goals: *field_000001,
-        changes: *field_000002,
-        way: *field_000003
-    }
-}
-
-#[must_use]
-pub fn project_ways_to_domain(record: temper_client_protocol_wire::v1::ProjectWays) -> crate::forge::ways::Ways {
-    let temper_client_protocol_wire::v1::ProjectWays { drafts: field_000000, goals: field_000001, changes: field_000002, way: field_000003 } = record;
-    crate::forge::ways::Ways {
-        drafts: field_000000,
-        goals: field_000001,
-        changes: field_000002,
-        way: field_000003
-    }
-}
-

@@ -7,7 +7,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
-use temper_client_domain::pages::stock_ways::{State as WaysState, StockWays};
+use temper_client_domain::pages::project_ways::{ProjectWays, State as WaysState};
 use temper_client_domain::{Domain, pages::Act};
 
 pub fn main(
@@ -82,7 +82,7 @@ pub fn main(
     b.style(look::STARTER_WAYS);
     b.style(look::WAYS);
     b.style(look::WAY);
-    if let Some(ways) = root.pages().stock_ways() {
+    if let Some(ways) = root.pages().project_ways() {
         opening(b, root, ways, &project_name, w, bindings, project);
     }
     b.close();
@@ -120,7 +120,7 @@ fn paragraph(b: &mut Builder, words: &[u8], style: skein_ui::Style) {
 fn opening(
     b: &mut Builder,
     root: &Domain,
-    ways: &StockWays,
+    ways: &ProjectWays,
     project_name: &[u8],
     w: &Words,
     bindings: &mut Bindings,
@@ -138,27 +138,19 @@ fn opening(
         }
         WaysState::Shown(_) => {}
     }
-    crate::common::ways::head(b, ways, project_name, w, bindings, project);
-    let tabs = ways.tabs();
-    if let Some(index) = ways.shown()
-        && let Some(tab) = tabs.get(index)
+    let path = ways.path().expect("the ways read is shown");
+    crate::common::ways::head(b, project_name, w);
+    b.open(Role::Group);
+    b.name(&w.say(Word::SettingsHowTab, &[]));
+    b.style(look::WAYS_PANEL);
+    crate::common::ways::drawing(b, path, ways.open(), w, bindings, project);
+    if let Some(open) = ways.open()
+        && let Some(stop) = path.stops.get(open)
     {
-        b.open(Role::Group);
-        b.name(&if tab.current { w.say(Word::SettingsHowTab, &[]) } else { tab.name.clone() });
-        b.style(look::WAYS_PANEL);
-        crate::common::ways::drawing(b, &tab.path, ways.open(), w, bindings, project);
-        if let Some(open) = ways.open()
-            && let Some(stop) = tab.path.stops.get(open)
-        {
-            crate::common::ways::card(b, stop, w, bindings, project);
-        }
-        foot(b, root, w, bindings);
-        crate::common::ways::refused(b, ways, w);
-        b.close();
+        crate::common::ways::card(b, stop, w, bindings, project);
     }
-    if w.shell == crate::words::Shell::Terminal {
-        crate::common::ways::head_acts(b, ways, project_name, w, bindings, project);
-    }
+    foot(b, root, w, bindings);
+    b.close();
     b.open(Role::Paragraph);
     b.style(look::WAY_ASK);
     b.open(Role::Text);

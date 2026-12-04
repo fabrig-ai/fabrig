@@ -6,9 +6,9 @@
 | a repair (../forge/change/repairs.md) | as producing | the workspace's, from the change's branch, its brief carrying why; `finish` with a change; `message`, as producing | its new head passes its checks and is pushed |
 | resolving a conflict (../forge/change/repairs.md) | as producing | the workspace's, from a merge in progress; `finish` with a change; `message`, as producing | the merge is resolved, checked and pushed |
 | a review (../forge/change/gates.md, 1), a triage | none | reads; `finish` with a verdict | its verdict meets its contract |
-| a chat | its person's words; its delegates' results and questions, and its person's answers to those questions (2) | most; `deliver` mid-run; `message`; `wait` | its person closes it |
-| a coordinator | questions, results, overlapping landings, the answers to its own questions (2); proposals and escalations to decide; while its run lives, its changes' results its wake policy wakes it for (below) | `delegate`, `change`, `amend`, `cancel`, `release`, `measure`, `decide`, `decide_escalation`, `propose`, `subscribe_forge`, `note`, `message`; `deliver` mid-run, its design straight to its goal branch, where its charter sets `modify` (`tools.md`; ../forge/branches.md, 3); `wait` | its goal's report is written |
-| a standing role (`standing.md`) | its person's words; its own work's questions, results and the answers to its own questions; its timers; news its subscriptions class as waking, at a pace; proposals and escalations to decide | `goal`, `change`, `delegate`, `decided`, `amend`, `cancel`, `release`, `measure`, `decide`, `decide_escalation`, `propose`, `subscribe`, `subscribe_forge`, `note`, its Now among its notes, `recall`, `message`, the forge's reads, `propose_settings` for its own rules; `wait` | only a cancel: a finish parks it (jig's `domain/tasks/standing.md`, section 2) |
+| a chat in its own copy (`../copies/README.md`, 3 and 4) | its person's words, and news of accepted offers and their work (`../copies/offers.md`, 3 and 5) | reads and edits in its copy, `save`, `deliver` to offer a way, `finish` and `wait`; an accepted offer starts work | its person closes it |
+| a coordinator | questions, results, overlapping landings, the answers to its own questions (2); proposals and escalations to decide; while its run lives, its changes' results its wake policy wakes it for (below) | `delegate`, `start` along its recipe’s edges (`tools-start.md`, 4), `amend`, `cancel`, `release`, `measure`, `decide`, `decide_escalation`, `propose`, `subscribe_forge`, `note`, `message`; `deliver` mid-run, its design straight to its goal branch, where its charter sets `modify` (`tools.md`; ../forge/branches.md, 3); `wait` | its goal's report is written |
+| a standing role (`standing.md`) | its person's words; its own work's questions, results and the answers to its own questions; its timers; news its subscriptions class as waking, at a pace; proposals and escalations to decide | `start` in its granted ways (`tools-start.md`, 3), `delegate`, `decided`, `amend`, `cancel`, `release`, `measure`, `decide`, `decide_escalation`, `propose`, `subscribe`, `subscribe_forge`, `note`, its Now among its notes, `recall`, `message`, the forge's reads, `propose_settings` for its own rules; `wait` | only a cancel: a finish parks it (jig's `domain/tasks/standing.md`, section 2) |
 | Ask temper (`ask-temper.md`) | its person's words; its proposals' outcomes: accepted, rejected with a reason, withdrawn as stale (1) | `see`, `document`, `remember`, `propose_settings` in its asking form; `wait` | its person closes it |
 
 **A coordinator hears its changes while it designs.** A coordinator's
@@ -131,18 +131,17 @@ otherwise teach.
   effort, prices and shown name, whether the picker shows it, and, as a
   removal, its withdrawal (`../../protocol/configuration/stock.md`). A
   model's setting names no account.
-  A read of a project's ways or questions with none stored answers the
-  stock (`../../protocol/configuration/stock.md`), never unknown; one of a
-  project's words with none stored answers that the project has none,
-  and its way's words stand. A read that
+  A project with no questions or classes setting takes the stock's. A
+  way is read from the project's files or the stock, not from a settings
+  item (`../ways/README.md`, 2). A read that
   finds nothing is an error whose words say it was not read and that this
   says nothing about the settings.
 - **The kinds it reads and proposes** are a settings file's
   (`../../client/ctl/tools-acts.md`, 1): `charter`, `template`, `policy`, `model`,
   `rules`, `landing-rule` (with its `project`, the deployment's when left
   out), `forge-charter`, `charter-words` (with the charter's number),
-  `project-policy`, `project-ways`, `project-questions`, `project-classes` and
-  `project-words` (each with its `project`), each named and valued as
+  `project-policy`, `project-questions` and `project-classes` (each with
+  its `project`), each named and valued as
   the file names and values it, so that a description's landing rules,
   the forge's charters and a project's own policy are proposed as its
   charters are. `see` reads them at the chat's own project (`ask-temper.md`, 1); a
@@ -230,46 +229,20 @@ of `../../draft/v0.1.0.md`, 2.1.
   questions, answers or words (../forge/change/README.md, 1); its amendments and its
   cancel reach it as ../forge/README.md says. A plan's maker that wants its
   changes' producers to ask makes them with `"up"`, and
-  the change relays their questions (../forge/change/questions.md, 1); what follows is a
-  chat's, whose changes take none.
-- **The chat delegates the work as a goal** when its person asks to
-  agree it first, with `goal` (`tools-goal.md`, 1) and the person's words: a
-  delegate under charter 1 holding the authority to call `change` and
-  to ask; never `change` itself, which would start the work at once. The stock
-  chat's instructions (charter 1, `../../protocol/configuration/stock.md`)
-  carry the rule: work the person wants to agree before anything is
-  changed goes to such a delegate, which tells its plan, asks, and calls
-  `change` only after the answer, which reaches it from the person's
-  inbox, not through the chat. When the person answers the goal's question,
-  the goal has the answer and does the work; the chat never calls `change`
-  or `goal` for that answer and tells the person the work goes ahead. The chat passes the person's words whole, at once, even where they
-  ask for an advisor first, since the goal asks one itself (`tools-goal.md`, 1): it
-  never sets `advisor` for such work, writes the plan or asks the
-  go-ahead in its own reply, nor calls `change`. The goal, once it has
-  asked, waits for the answer: it never finishes before it, nor before
-  every agreed change has landed. The brief opens with the caller's words
-  so that the task's title is the work (`tools-goal.md`, 1); a blank line follows,
-  then the root's goal line and its line that the work is to be agreed,
-  then the person's heading and words.
-- **A held change or goal waits for the person at once.** jig skips
-  conversations when it chooses the escalation's holder (jig's
-  `domain/tasks/proposals.md`). The chat tells the person in words
-  what its delegate waits on and that it waits in their inbox, then
-  waits for their decision.
-- Every Finite charter 1 run keeps `message` in smith's reserve; the owing fact is enforced at the root and is not known when the worker builds the charter.
-- **A goal a chat calls asks its requester,** the chat, with `message`
-  in the question form, before it calls `change`, and waits. jig puts the
-  question in the inbox of the chat's person, since the person requested
-  the chat (jig's `domain/tasks/messages.md`, 1; jig's `domain/people/README.md`,
-  section 5). The chat cannot ask its own person: it says in its reply
-  that a question waits for them.
+  the change relays their questions (`../forge/change/questions.md`, 1).
+- **A chat offers work,** naming a way from its exits. Its person accepts
+  the offer before anything starts (`../copies/offers.md`, 3). The way's
+  recipe says what is made; the chat does not call `goal` or `change`.
+  Work started by an accepted offer names the chat as requester, and
+  the person funds it. A question owed by that work reaches the person's
+  inbox, not the chat's model (jig's `domain/people/README.md`, 5).
 - **A goal in a milestone asks its maker** the same way: its requester
   is the milestone, a task, so it asks it with `message` in the question
   form, and jig puts the question in the inbox of the milestone's
   requester, its maker (jig's `domain/tasks/gatherings.md`, section 4;
   `../milestones.md`, section 5). Its `decided` judges for the maker.
-- **A goal a person started asks that person.** A goal from the sheet or
-  from Goals (`../../client/pages/goal.md`, 3) has a person as its requester.
+- **A goal a person started asks that person.** A goal from a person's `work start` has that person as its requester
+  (`../../client/ctl/ways.md`, 1).
   Its brief says `[Requested by person N, NAME]` (*Its person by name*,
   below), and `message` reaches tasks alone (jig's
   `domain/tasks/messages.md`, 5). So, wherever it would ask, it
@@ -278,10 +251,8 @@ of `../../draft/v0.1.0.md`, 2.1.
   the question in the line form below as its spec's words, a report
   contract and an authority of nothing; then it waits. Its result is the
   person's answer, and it wakes the goal with those words, as any
-  delegate's does (jig's `domain/tasks/lifecycle.md`, 7). The goal's paragraph of
-  charter 1 says so in its one paragraph, `decided`'s Ask and the hint of a
-  `message` refused for its reference say so too, and a goal a chat calls
-  goes on asking its chat. A person's `Create` never sets `asks`, so the
+  delegate's does (jig's `domain/tasks/lifecycle.md`, 7). The goal's charter, `decided`'s Ask and the hint of a refused
+  `message` say so too. A person's `Create` never sets `asks`, so the
   rail below, which a `message` question alone answers, holds no goal a
   person started; one whose brief says the work is to be agreed asks its
   plan the same way.
@@ -292,9 +263,7 @@ of `../../draft/v0.1.0.md`, 2.1.
     role alone. So what a person starts may address only someone holding
     that person's role. Another role is refused with
     `missing executor permission`; a person with no project role is
-    refused with `Refused: executor`. A goal a chat calls loses every role
-    kind as `goal` narrows its authority (`tools-change.md`, 1 names what it keeps), so
-    it may address no one. Among holders of one role, the charter's words
+    refused with `Refused: executor`. Among holders of one role, the charter's words
     alone say "its requester" (`README.md`, section 8).
 - **Its person by name** (`../../draft/home-for-a-person.md`, section 7). A
   brief whose requester is a person names them after their number,
@@ -305,7 +274,7 @@ of `../../draft/v0.1.0.md`, 2.1.
   `domain/people/README.md`, section 4; `../forge/attention.md`, section
   3). A person the project no longer lists keeps `[Requested by person
   N]`. Every stock charter whose task a person may request says so in a
-  paragraph of its own: charter 1 (`chat.txt`), the goal's
+  paragraph of its own: the goal's
   (`../../../../crates/temper-engine-service-stock/charters/goal.md`), and the standing role's, the
   triager's, the prover's and the porter's (`role.md`, `triager.md`,
   `prover.md`, `porter.md`), all but `goal.md` in the stock module
@@ -316,12 +285,10 @@ of `../../draft/v0.1.0.md`, 2.1.
   question to someone else) it names them by that name, "Sam asked to
   reopen pull #1292", never "person N" or "the user"; and that a line
   with no name, or a requester that is a task, leaves "your person". So
-  a decision on Home says who asked. A goal a chat calls is requested by
-  the chat, `[Requested by task N]`, and names no one (section 5).
+  a decision on Home says who asked. Work started from an accepted offer names the chat as requester,
+  `[Requested by task N]`, and names no person (5).
 - **A question's line form.** jig's question carries words alone, so a
-  question's options and its recommendation are in its words; the stock
-  chat's instructions (charter 1, the goal's paragraph) have a goal
-  write them in one form, which temper's client draws as a question,
+  question's options and its recommendation are in its words; the goal's charter has the goal write them in one form, which temper's client draws as a question,
   its context, what the agent saw and its choices (`../../client/pages/README.md`
   , *Needs you*). No protocol, store or tool knows the form:
 
@@ -380,131 +347,30 @@ of `../../draft/v0.1.0.md`, 2.1.
 - **The person answers in the inbox,** `temper ctl task answer TASK
   QUESTION TEXT` (`../../client/ctl/tools-acts.md`, 1), Home's card or the inbox's
   page, and
-  nobody else does: the answer reaches the goal itself, as its
-  requester's, never through the chat's model, which may not answer a
-  question that waits in its person's inbox (jig's `domain/people/README.md`,
-  section 5): its `message` answer is refused, naming that its person
-  answers it there. The chat hears a notice that the question was
-  answered, with the person's answer words cut at 256 bytes on a UTF-8
-  boundary and marked when cut, and says so. The goal is kept while its
-  question waits, including when its ordinary turns expire after asking
-  (jig's `domain/tasks/lifecycle-endings.md`, 1): a run of it that finishes before the
-  answer parks, and the answer wakes it. It then calls `change` with
-  what was agreed, waits for its result and reports; the chat says what
-  landed.
-- **Nothing is changed before the answer:** no change task, branch or
-  pull request exists until the goal calls `change`.
-- **The asking is the root's rail, not the goal's choice.** The chat
-  marks such work once, as it delegates it: `goal` with `agree` set, at
-  the moment its person asks to agree it first, and the root makes the
-  goal's task owing its requester a question (jig's `domain/tasks/lifecycle-endings.md`,
-  1, its spec's `asks`), the typed mark everything below reads, never
-  the brief's text. `finish` is the run's own, so an agreed goal that
-  finishes before it has asked is not refused but parks, kept by what it
-  owes, and wakes at once to the notice "this work is to be agreed: ask
-  your requester your plan with message, as a question, and wait"; its
-  `change`, the root's host call, is refused before that question is
-  answered ("wait for the answer to question N"), the run going on, as
-  any refused host call does. Once answered,
-  it changes and finishes as any goal; a person who declines is
-  answered by a report, changing nothing. So a model that writes its
-  plan as its result, or changes first, is turned back to the inbox.
-- **Its stories:** `suite::fuzzy::green_light` on fakes (../../testing/real-loop.md), and
-  rung B0 walked on real backends (`../../draft/v0.1.0.md`, 2.1).
+  nobody else does: the answer reaches the goal itself, never through
+  the chat's model.
+- **An agent start with `agree`** in running work marks the new task as
+  owing its requester a question (`tools-start.md`, 2 and 4; jig's
+  `domain/tasks/lifecycle-endings.md`, 1). A run that finishes without
+  asking parks and wakes to ask. A start of a change is refused until
+  the answer; a person who declines gets a report, with nothing changed.
 
 ## 3. Documents and reports
 
 ### A chat's document
 
-A chat keeps one Markdown document beside its conversation: its agent writes
-it, the person reads it in Chat, Split or Draft (`../../client/pages/README.md`,
-*A chat's document*), and a goal starts from it. It is the note of jig's in the
-chat's own scope (jig's `domain/engine/briefs.md`, section 2), the lowest numbered
-whose description does not begin `work:`: there is no kind. A `work:` note, such
-as the `work: settings` note a proposal's note source names (`tools.md`), is never drawn, and a chat
-with only working notes has no document. Its description is its title, its body
-Markdown. Ask temper's "How this project works" (`ask-temper.md`, 3) is the same
-mechanism: its title is that literal, since a run knows its project's number
-and not its name.
+A chat in its own copy writes drafts in the project's place for drafts
+or in its own documents (`../copies/README.md`, 4;
+`../documents/README.md`, 3). It offers a way that takes those documents
+where they are the input to work (`../copies/offers.md`, 3).
 
-- **Who may write:** a chat's authority's note scopes hold a goal's, which for
-  a root conversation is its own (`../../protocol/configuration/stock.md`), so a
-  chat writes its own scope and only it. A goal uses its own scope for its
-  report; an advisor keeps no note scopes. A run knows its task number from its brief.
-- **Its instructions** are held in the binary, under the chat's own paragraph
-  of `chat.txt`: when the person asks for a draft, or says "write this up", keep
-  one document, with `note`, scope goal, the project and its own task number,
-  description its title, its body Markdown beginning with `# TITLE` and a muted
-  line "Draft, with the user." (no run is told the date), one `##` section per topic, open questions
-  under "## Open questions". It writes a first version whole, then changes it by
-  lines (jig's `domain/engine/briefs.md`, section 2), naming the note and the revision
-  it read; it never rewrites it whole past a few KB, builds a long document in
-  parts, and continues a line past one call with `join`. It says in a sentence
-  what changed and doesn't repeat it. It draws what a picture says faster, in
-  the document as in a reply (*What a document draws*, below).
-- **Ask temper's,** `ask.txt` (`ask-temper.md`): the same, through `document` (`ask-temper.md`, 3), its
-  title "How this project works", kept once the person's way of working is
-  understood, a section a topic and open questions last (1); its reply says in
-  one sentence what the document now adds, and never repeats its text. It
-  draws in it what it describes, as its *Showing* part says (below).
-- **What a document draws,** the chat's, the drafter's (4) and Ask temper's
-  alike (the user, 2026-11-16): whatever a picture says faster than words,
-  in the document as in a reply: steps, a path through parts, who acts
-  where. Each draws only what the client draws today, in a turn as in a
-  document (`../../client/pages/chat/document.md`, 1, and
-  `../../client/pages/chat/conversation.md`, 3): a view, a flow and a table.
-  - *A flow* is skein's subset (`skein/docs/design/ui/markdown.md`, 1), which
-    the words name: a fenced block, info string `mermaid`, `flowchart LR` or
-    `flowchart TD`, `accTitle:` its name, one path joined by `-->`, each node
-    `id[Name<br>caption]`, `:::strong` after the one that matters. The same
-    block reads in a repository, where a forge renders Mermaid.
-  - *One path a flow:* each path through the parts is a flow of its own, and
-    options stand side by side in a table. A branch, a merge, an edge's label
-    or another shape shows as code, so the words ask for none (5, *Pictures
-    past one path*).
-  - *The chat's and the drafter's words,* in their document paragraph of
-    `chat.txt` and `drafter.txt`, in place of the sentence that drew a flow
-    only "where a sequence says more drawn": the rule, the flow's form as
-    above, one example, a request's way through a system, and the one-path
-    sentences. The example is a system's, not a project's path, so that a
-    design session reads it as meant for what it designs:
-
-    ```mermaid
-    flowchart LR
-    accTitle: A read, end to end
-    c[Client] --> g[Gateway<br>checks the token] --> s[Orders<br>reads its replica]:::strong --> d[Store]
-    ```
-  - *Ask temper's words* (`ask-temper.md`): its *Showing* part opens with the
-    rule, for a reply and the document; what exists is drawn from a view,
-    and only what does not exist yet, an idea or a what-if, is sketched as a
-    flow (`../../draft/ask-temper.md`, 6.1). Its document line asks it to draw
-    in the document what it describes: the project's path from its view,
-    never as a list of steps, and a proposal that waits from its own view
-    until it is decided. A `path` view is read again at each newer revision
-    (`../../client/pages/chat/conversation.md`, 3), so the document's drawing
-    stays current once the proposal is accepted.
-  - *Its stories:* the stock's phrase tests hold each charter's words: the
-    rule, the flow's form, the example and the one-path sentences in
-    `chat.txt` and `drafter.txt`; *Showing*'s opening, its sketch line and the
-    document line in `ask.txt`. Whether a real model draws where it should is
-    the user's judgement, by trying it after landing.
-- **The tool's answer** gives the client what its line says (`../../client/pages/README.md`
-  ): `Note N revision R written · 64 lines` for a first write, `Note N revision
-  R written · +18 −6 · line 31 · 64 lines` for a later one, from jig's `lines`,
-  `added`, `removed` and `first` (jig's `domain/engine/briefs.md`, section 2). The
-  lines close each so that an append's `first` needs no counting. A refused call
-  says what to do next: `Note refused: revision moved, now 7`, `Note refused:
-  range past the end, 64 lines`, `Note refused: body past its bound, 70000 bytes
-  of 65536`.
-- **Its stories:** a scripted turn of the fake model that writes a document
-  (`../../testing/real-loop.md`), proved through ctl and walked in the journey `chat-draft`
-  (`../../client/web/journeys.md`, 9), the real loop's path rewriting it whole once
-  the person's follow-up reaches its run; and the system world's
-  (`../worker/README.md`, 9) `tests/system`
-  `suite::notes::a_long_document_is_built_in_parts_and_revised_by_a_fresh_run`
-  (`../../testing/process-tier.md`), whose script builds a 30 KB note in calls of under 10 KB
-  each, one line longer than a call among it, then has a fresh run find the note
-  in its brief and change it by lines.
+**What a document draws.** Ask temper keeps “How this project works” through `document`
+(`ask-temper.md`, 3), a Markdown note in its own scope. It draws what a
+picture says faster than words, in the document as in a reply. What
+exists comes from a view; what does not exist yet is sketched in skein's
+one-path flow subset (skein's `docs/design/ui/markdown.md`, 1). A `path`
+view is read again at each new revision
+(`../../client/pages/chat/conversation.md`, 3).
 
 ### A goal's report
 
@@ -548,15 +414,10 @@ and the goal's closer reads its `Left:` line.
   which is where its requester reads what it asked for; a body with no
   `Asked: ` line has no block, and its end report has no part for one.
   The client reads the block's lines as a paragraph's.
-- **Who is told:** the goal's part of charter 1's instructions and the
-  reference's charter 5 (`../../protocol/configuration/stock.md` and `../../protocol/configuration/reference.md`). The
-  stock's authority holds the goal's scope (13.4); a charter that does not ask
-  for a report writes none, and no note yet is a normal state, never an error.
-  Charter 5's `goal` file asks for the `Asked:` block in a paragraph of
-  its own, after its report note's (`../../../../crates/temper-engine-service-stock/charters/goal.md`):
-  a coordinator is told to write it whenever its request asks for
-  anything in its result, and to say plainly what couldn't be had.
-  Charter 1's goal part, which has no coordinator, is unchanged.
+- **Who is told:** charter 5 asks for the report and its `Asked:` block
+  (`../../../../crates/temper-engine-service-stock/charters/goal.md`). A
+  charter that asks for no report writes none; no note yet is a normal
+  state. The goal's authority holds its own note scope.
 - **Its stories:** the joint world's
   `suite::task::a_chats_goal_shows_its_report_from_its_goals_row` (`../../testing/process-tier.md`
   ): a chat's goal writes its report, and the person reaches it from Home's
@@ -564,53 +425,31 @@ and the goal's closer reads its `Left:` line.
   its goal script, so that a person or a journey on `temper box --fake-backends`
   meets one (`../../protocol/configuration/directories.md`, 1).
 
-## 4. The drafter
+## 4. The drafter, retired
 
-A design session is a chat with the drafter (`../../draft/surfaces.md`, 11.2):
-its person and it design one piece of work, as a draft the person starts a
-goal from. It is template 6, a chat run by charter 12, the drafter's
-(`../../protocol/configuration/stock.md`), and a chat in every other respect: a
-conversation its person ends, kept, listed among the project's chats. No
-client starts one any more, the web's and the terminal's doors to it gone
-(`../../draft/ways-only.md`, 7): one on the record reads as a chat.
+A design session was a chat with the drafter, template 6 run by charter
+12 (`../../draft/surfaces.md`, 11.2), whose draft was the chat's document
+(3), a `note` in its own task's scope. Both are retired
+(`../../draft/ways-only.md`, 7; `../../protocol/configuration/stock-settings.md`,
+1, *Retired*): a chat in its own copy writes its drafts in its own
+documents and offers the project's ways (`../copies/offers.md`, 3). No
+client starts one, and a session on the record reads as an ended chat.
 
-- **Its instructions** are the `stock` module's `drafter.txt`, held in the
-  binary as every stock charter's, every byte as written: read what the work
-  touches before proposing; ask one question at a time, as numbered choices,
-  the recommendation first with its reason and "Tell me something else" last;
-  take each answer into the draft at once; keep the open points under
-  `## Open questions`; say in one line when none blocks the work; keep
-  the draft as the chat's document (3), a first version whole, then
-  changed by lines; and draw in it what a picture says faster, as a chat's
-  document does (3, *What a document draws*). temper/ui writes them, as a chat's.
-- **It reads and starts nothing.** Its charter names every family a chat's
-  does but delegate, so its runs are declared no `goal`, `change` or
-  `delegate` (`tools.md`), and its task's authority, a chat's, would refuse none of
-  them: the declaration is the rail. Its charter names no inspect, modify or
-  shell, so its runs are given no repository (`charter.md`, 2): it reads the project's
-  code through the forge's reads, `read_forge what=branch` for a repository's head and
-  then `read_forge what=file`, as a chat does (`tools-change.md`, 1), and its model's sub-agents survey
-  where it has them, its charter's `agents` set.
-- **Its draft** is the chat's document (3): a `note` in its own task's
-  scope, which its authority's goal scope admits, as a chat's.
-- **A session is kept:** its task is kept and its charter resumes (`charter.md`, 5), so
-  a session opened again continues its conversation; its instructions read
-  the draft and its open points first and take up the first.
-- **A goal starts from its draft** as from a chat's document, by "Start
-  goal…" (`../../client/pages/README.md`), its ways the project's tracked
-  templates (`../../client/pages/goal.md`, 3); the drafter calls no `goal`.
-- **Where one starts:** on the web, the new chat with a draft where `me`
-  lists template 6 (`../../client/pages/README.md`, *A new chat*); from `temper
-  ctl`, `chat start --template 6` (`../../client/ctl/tools-acts.md`, 1); in the
-  terminal, `/draft` (`../../draft/surfaces.md`, 11.2), which the terminal's
-  design takes up.
+- **Its notes are erased at each start** (the user, 2026-12-03): once its
+  start has ended, beside a trial's restart (`../trial.md`, 5), the root
+  asks jig to erase the own scopes of every task charter 12 ran, live or
+  ended (jig's `domain/engine/briefs.md`, 2.3), and logs one line with
+  the scopes and notes erased, or why it failed; a failure stops nothing,
+  and the next start asks again. Nothing else reads charter 12's number.
+- **Until dev.fabrig.ai has run it:** the request and its line go once
+  dev.fabrig.ai has started on a build that asks it, as a store's job
+  goes once the deployment has passed its layout (`AGENTS.md`, 2).
 
 ## 5. Open questions
 
-- **A goal a chat calls naming its person** (`agents.md`, 2, *Its person by
-  name*): its requester is the chat, so its brief names no one, and its
-  words say "your person". The root's goal line (`tools-goal.md`, 1), a fixed
-  text that fakes cue on, could name the chat's person. Default: no name;
+- **Work from an accepted offer naming its person** (`agents.md`, 2, *Its person by
+  name*): its requester is the chat, so its brief names no person. It could also name the
+  chat's person. Default: no name;
   the chat's own words may carry one.
 
 - **A permission for its own requester alone** (`agents.md`, 2): a goal a person
@@ -669,8 +508,7 @@ client starts one any more, the web's and the terminal's doors to it gone
   route through the person's inbox. Default: `agents.md`, 2's route.
 
 - **Who else writes a question's line form** (`agents.md`, 2): the stock goal alone
-  is taught it, by one sentence of charter 1, as the request of 2026-11-05
-  for *Needs you* asks. A change's producers, its repairs and resolutions, and
+  is taught it by its charter. A change's producers, its repairs and resolutions, and
   the reference's charters are not, so their questions read as words,
   answered by a reply. Default: as it is; a line in each charter that asks.
 
@@ -681,10 +519,9 @@ client starts one any more, the web's and the terminal's doors to it gone
   real-provider observation is the user's, by trying it (`ask-temper.md`).
 
 - **A real model asking its person** (`agents.md`, 2; the request `ui-goal-asks`):
-  the client world's sheet-to-answer story supplies a typed `delegate`
+  the client world's person-task question story supplies a typed `delegate`
   call, and the stock and host-answer tests hold the instructions. They
-  do not establish a real model choosing that call from the sheet or
-  Goals, with Away on or off or with always-ask words. Default: those
+  do not establish a real model choosing that call, with Away on or off or with always-ask words. Default: those
   instructions and focused stories; real-model observation follows landing.
 
 - **A real model revising a proposal** (`agents.md`, 1; the request `ui-proposal-2`

@@ -280,7 +280,7 @@ fn a_repairing_change_outranks_a_red_blame_in_its_piece() {
         cleared: None,
         repair: None,
     };
-    world.until(Until::Ready);
+    world.drain_cut();
     world.store.seed(Box::new([Record::Forge { row: Box::new(Stored::Finding(red)) }]), Box::new([]));
     world.restart_same();
     world.until(Until::Ready);

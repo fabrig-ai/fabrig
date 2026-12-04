@@ -1,7 +1,7 @@
 //! Temper's independent systems: forge, protocol codecs, and story-side clients.
 use crate::{
-    Config, Delivery, Domain, Event, Temper, bootstrap_caller, link, observations, oracle, scenarios, stories,
-    systems::FakeForge,
+    Config, Delivery, Domain, Event, Temper, chat, link, observations, oracle, scenarios, start_work, stories,
+    systems::FakeForge, work_caller,
 };
 use jig_conformance::{Clock, Opaque, Reading, Systems, peers::Peers, referee as r};
 use jig_domain_contract::ops;
@@ -188,8 +188,11 @@ fn adoption(sign_in: u64) -> Input {
 
 impl Systems<Temper> for Neighbours {
     fn new(config: &Config, seed: u64) -> Self {
-        let mut forge =
-            FakeForge::new_with_ci(seed, if config.story == Some(stories::Story::RepairCi) { 0 } else { 1000 });
+        let mut forge = FakeForge::with_method(
+            seed,
+            if config.story == Some(stories::Story::RepairCi) { 0 } else { 1000 },
+            work_caller(config.scenario, config.story),
+        );
         forge.lose_merge_answer = config.story == Some(stories::Story::LostMerge);
         forge.lose_issue_answer = config.story == Some(stories::Story::IssueCreation);
         forge.merge_only = config.story == Some(stories::Story::OtherHand)
@@ -263,6 +266,15 @@ impl Systems<Temper> for Neighbours {
                     self.state.adopted = true;
                     self.state.observed.push(r::Observed::Released { requires: vec![r::Receipt::Party(1, [91; 16])] });
                 }
+                if let root::Delivery::Application { to, outcome } = &delivery
+                    && (*to == address(92)
+                        || (*to == address(82) && self.state.story == Some(stories::Story::GoalIssue)))
+                {
+                    assert!(
+                        matches!(outcome, Some(root::ApplicationAnswer::Work(forge::WorkOutcome::Started { .. }))),
+                        "work caller: {outcome:?}"
+                    );
+                }
                 self.state.oracle.receive(&delivery);
                 Vec::new()
             }
@@ -316,6 +328,7 @@ impl Systems<Temper> for Neighbours {
         let mut events = self.forge.poll(clock);
         if !self.state.connected {
             self.state.connected = true;
+            events.push(Input::Credential { number: 1, generation: 1, valid: Duration::from_secs(3600) });
             events.push(Input::Forge(Box::new(forge::Event::Connection {
                 forge: temper_engine_forge_world::REPO.forge,
                 state: forge::Connection::Connected { id: 1, login: b"bot".as_slice().into() },
@@ -331,8 +344,25 @@ impl Systems<Temper> for Neighbours {
                     events.push(adoption(sign_in));
                 }
                 if self.state.adopted && !self.state.chatted {
-                    self.state.chatted = true;
-                    ports.push(act(92, sign_in, [92; 16], bootstrap_caller(&self.state, store)));
+                    if work_caller(self.state.scenario, self.state.story) {
+                        if let Some(revision) = store.rows.values().find_map(|record| match record {
+                            root::Record::Forge { row } => match row.as_ref() {
+                                forge::Stored::DotTemperRevision(revision) => Some(revision),
+                                _ => None,
+                            },
+                            root::Record::Core(_) => None,
+                        }) {
+                            if let Some(refused) = &revision.refused {
+                                panic!("fixture ways: {}", String::from_utf8_lossy(&refused.words));
+                            }
+                            assert!(revision.number > 0, "fixture ways read");
+                            self.state.chatted = true;
+                            events.push(start_work(sign_in, 92, b"caller", b"work"));
+                        }
+                    } else {
+                        self.state.chatted = true;
+                        ports.push(act(92, sign_in, [92; 16], chat(&self.state, store, 1, b"work")));
+                    }
                 }
             }
         }

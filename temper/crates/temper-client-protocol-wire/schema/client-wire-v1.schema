@@ -304,7 +304,7 @@ record Gathered { first: u32 end: u32 recipe: text 32 }
 record BranchPath { repository: option bytes 2048 branch: bytes 1024 stops: list 32 Stop gathered: option Gathered = none }
 # A project's ways, watched (client/forge/records.md, 13; protocol/configuration/settings.md, 8).
 record CharterWords { line: text 120 }
-record ProjectWords { headline: text 120 lede: text 480 }
+record ProjectWords { dropped headline: text 120 = "" dropped lede: text 480 = "" }
 record WayRole { charter: u32 words: text 480 budget: u64 running: bool }
 record StockWay { name: text 64 headline: text 120 line: text 256 path: BranchPath items: list 10 ProposalItem delegation: bool roles: list 4 WayRole }
 record WaysSubject { project: u32 }
@@ -317,7 +317,7 @@ record WayRow { name: text 32 headline: text 120 line: option text 480 exit: opt
 enum GalleryKind { way, defaults, floor, grant }
 record GalleryRow { name: text 32 kind: GalleryKind line: text 256 needs: option text 256 files: list 8 text 256 path: option BranchPath }
 record WaysWriting { task: u64 title: bytes 256 }
-versioned record WaysPanel { project: u32 ways: list 4 StockWay current: option u32 own: BranchPath words: option ProjectWords rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] writing: option WaysWriting = none own_ways: bool = false }
+versioned record WaysPanel { project: u32 dropped ways: list 4 StockWay = [] dropped current: option u32 = none own: BranchPath dropped words: option ProjectWords = none rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] writing: option WaysWriting = none own_ways: bool = false }
 # A view, read when shown (client/forge/records.md and client/pages/chat/conversation.md, 3).
 record ViewRead { project: u32 address: text 512 }
 record WayView { name: text 64 line: text 256 path: BranchPath current: bool }
@@ -690,7 +690,7 @@ record SettingsTier { name: bytes 32 workflow: bytes 255 ignored: list 1114240 b
 record RepositoryGates { forge: u16 repository: u32 gates: bytes 1114240 pieces SettingsGate tiers: bytes 1114240 pieces SettingsTier }
 record ProjectGates { repositories: bytes 1114240 pieces RepositoryGates }
 
-record ProjectWays { drafts: bool goals: bool changes: bool way: u32 }
+record ProjectWays { dropped drafts: bool = false dropped goals: bool = false dropped changes: bool = false dropped way: u32 = 0 }
 # What reaches a person (temper/docs/design/domain/forge/attention.md, 6).
 enum ClassAct { repair }
 record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass act: option ClassAct = none }

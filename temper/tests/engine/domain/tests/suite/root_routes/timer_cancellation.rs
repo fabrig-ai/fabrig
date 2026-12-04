@@ -3,7 +3,8 @@ use super::*;
 
 #[test]
 fn an_armed_timer_survives_a_fresh_director_run_and_its_helpers_cancellation() {
-    let (mut configuration, bounds) = batch_settings(2, 1, 500, false, false, false);
+    let (mut configuration, mut bounds) = batch_settings(2, 1, 500, false, false, false);
+    owner_way_settings(&mut configuration, &mut bounds);
     for config in &mut configuration {
         config.core.defaults.charters[0].policy.resume = false;
     }
@@ -12,9 +13,8 @@ fn an_armed_timer_survives_a_fresh_director_run_and_its_helpers_cancellation() {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    chat(&mut driver, 12);
-    driver.settle();
-    let director = assigned(&driver);
+    let director = direct_work(&mut driver, 12, b"owners");
+    let director = assigned_task(&driver, director);
     let at = Wall::from_nanos(Duration::from_secs(30).as_nanos());
     let kind = tasks::SubscriptionKind::Timer { at, period: None };
     tool_call(&mut driver, &director, 940, engine::Tool::Subscribe { kind });
@@ -24,6 +24,7 @@ fn an_armed_timer_survives_a_fresh_director_run_and_its_helpers_cancellation() {
     let expected = [tasks::Subscription { number: *subscription, kind }];
     let mut helper = report_delegate(b"helper", Box::new([]));
     helper.tracked = Some(1);
+    let helper = driver.recipe_member(director.task, b"helper", helper);
     let helper = call_batch(&mut driver, &director, 941, Box::new([helper]))[0];
     let helper_run = assigned_task(&driver, helper);
     driver.send(protocol::turn(

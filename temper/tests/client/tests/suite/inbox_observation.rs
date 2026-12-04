@@ -135,11 +135,12 @@ fn amendment_front() -> (temper_client_world::front::Joint, u64) {
     let mut bounds = temper_client_world::front::engine_limits();
     bounds.people.initial_owners = 2;
     // Two creations, the move, the refused amendment, its proposal and withdrawal.
-    bounds.people.requests = 6;
+    bounds.people.requests = 7;
     // Two task-fixture sign-ins, the other owner and the browser.
     bounds.people.sign_ins = 4;
     let configs = std::array::from_fn(|_| {
         let mut config = walking::config(fixtures::SEED);
+        fixtures::configure_work_ways(&mut config, &mut bounds);
         let owner = config.core.owners[0].clone();
         config.core.owners = Box::new([
             owner.clone(),

@@ -727,10 +727,10 @@ fn temper_list(
         | settings::Value::Rule(_)
         | settings::Value::Charter(_)
         | settings::Value::Questions(_)
-        | settings::Value::Ways(_)
+        | settings::Value::Ways
         | settings::Value::Classes(_)
         | settings::Value::CharterWords(_)
-        | settings::Value::ProjectWords(_)
+        | settings::Value::ProjectWords
         | settings::Value::Goal(_)
         | settings::Value::Follow(_)
         | settings::Value::Dependency(_)

@@ -491,9 +491,7 @@ pub fn act_event(view: &mut View, node: NodeId, act: Act) -> Option<temper_clien
         }
         if let Some(binding) = shown.binding
             && binding.owner == temper_client_domain::forge::words::owner(view.forge_words.connector)
-        {
-            view.forge.remember(binding.token);
-        }
+        {}
         break;
     }
     Some(event)

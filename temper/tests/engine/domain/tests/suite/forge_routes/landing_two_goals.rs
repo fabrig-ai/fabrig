@@ -18,6 +18,8 @@ fn world() -> World {
         Gate { agent: true, freshness: Some(engine::Freshness::Clean), ..Gate::default() },
         None,
         StoryLimits {
+            scripted_ways: true,
+            goal_files: temper_engine_domain_world::starting::MAIN_GOAL,
             turn: true,
             batch: Some(2),
             landing_members: Some(2),
@@ -51,21 +53,13 @@ fn hello_prepare_with_bounds(slots: u32, message_bytes: u32) -> engine::Event {
 }
 
 fn goal(world: &mut World, key: u8, words: &[u8]) -> engine::Assignment {
-    let ask = walking::goal_from(
-        world.chat(1, words),
-        people::TaskExecutor::Agent { charter: 1 },
-        jig_test_profile::fixtures::Goal { budget: 200, priority: 3, deadline: None },
+    let run =
+        walking::goal(world, key, words, jig_test_profile::fixtures::Goal { budget: 200, priority: 3, deadline: None });
+    let answer = &world.work_answers.as_ref().expect("goal start receipt").last().expect("started").1;
+    assert!(
+        matches!(answer, engine::ApplicationAnswer::Work(forge_top::WorkOutcome::Started { task, .. }) if *task == run.task),
+        "goal start names the assigned goal"
     );
-    let replies = world.web_replies.len();
-    let run = assigned_chat(world, key, ask);
-    let (first, last) = world.web_replies[replies..]
-        .iter()
-        .find_map(|reply| match reply {
-            people::Reply::Outcome(people::Outcome::Created { first, last, .. }) => Some((*first, *last)),
-            _ => None,
-        })
-        .expect("goal start receipt");
-    assert_eq!((first, last), (run.task, run.task), "goal start names the assigned goal");
     assert_eq!(live_task(world, run.task).root, run.task, "a root goal");
     run
 }

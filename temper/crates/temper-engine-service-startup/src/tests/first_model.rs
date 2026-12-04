@@ -17,7 +17,8 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, List, Reader, ReplyTo, Token, Writer};
 use temper_engine_domain::{self as engine, Delivery, Event, PartyInput};
-use temper_engine_domain_world::{direct::Driver, protocol, store::Store};
+use temper_engine_domain_forge as forge;
+use temper_engine_domain_world::{direct::Driver, forge_stand::ForgeStand, protocol, store::Store};
 
 /// Model 4, an `OpenAI` model a test names on purpose.
 const OPENAI: &[u8] = b"gpt-6.1-sol";
@@ -86,6 +87,10 @@ fn stock_box(account: OneAccount) -> StockBox {
 
 /// A box whose store was written by `written`'s stock; `config` keeps the binary's stock for a restart.
 fn stock_box_written(account: OneAccount, written: WrittenStock) -> StockBox {
+    stock_box_with(account, written, false)
+}
+
+fn stock_box_with(account: OneAccount, written: WrittenStock, with_home: bool) -> StockBox {
     let document = stock::generated();
     let parsed = stock::engine(&document);
     assert_eq!(parsed.llm.models[0].model.name.as_ref(), CLAUDE, "stock must put Claude first");
@@ -119,7 +124,6 @@ fn stock_box_written(account: OneAccount, written: WrittenStock) -> StockBox {
         core,
         landing_held: false,
         kinds_stock: crate::stock::forge(&limits),
-        ways_stock: Box::default(),
         forge: temper_engine_domain_forge::Config { push: None, namespace: Box::new([31; 16]), writers: Box::new([]) },
         identities: Box::new([]),
         machine: None,
@@ -127,6 +131,12 @@ fn stock_box_written(account: OneAccount, written: WrittenStock) -> StockBox {
         under_box: false,
         playground: None,
     };
+    if with_home {
+        let peer = temper_engine_domain_world::walking::config(91);
+        config.forge.writers = peer.forge.writers;
+        config.identities = peer.identities;
+        config.forges = peer.forges;
+    }
     let restart = temper_engine_domain_world::oracle::config::copy(&config);
     written.apply(&mut config);
     let models = config.core.settings.models.clone();
@@ -134,6 +144,10 @@ fn stock_box_written(account: OneAccount, written: WrittenStock) -> StockBox {
     let charters = config.core.defaults.charters.clone();
     let providers = config.core.settings.llm_providers.clone();
     let mut driver = Driver::cold(Store::with_limits(&limits), config, &limits);
+    if with_home {
+        driver.forge = Some(ForgeStand::new());
+        driver.connect_forges();
+    }
     driver.period_sent = true;
     driver.settle();
     assert!(driver.root.ready(), "the first start with the written stock: {:?}", driver.root.start_stop());
@@ -439,8 +453,8 @@ impl StockBox {
         let mut projects = Reader::new(record.projects.as_ref());
         while let Some(bytes) = skein_codec::piece::split(&mut projects).unwrap() {
             let project = wire::MeProject::decode(&self.client_limits.wire, &mut Reader::new(&bytes)).unwrap();
-            assert_eq!(project.defaults.len(), if chat.is_some() { 4 } else { 0 });
-            for (template, expected) in [(1, chat), (4, chat), (5, asking), (6, chat)] {
+            assert_eq!(project.defaults.len(), if chat.is_some() { 2 } else { 0 });
+            for (template, expected) in [(1, chat), (5, asking)] {
                 let preview = (0..project.defaults.len()).find_map(|at| {
                     let preview = project.defaults.get(at).unwrap();
                     (preview.template == template).then_some(preview)
@@ -458,6 +472,53 @@ impl StockBox {
         }
     }
 
+    fn application(&mut self, key: u8, request: engine::Application) -> engine::ApplicationAnswer {
+        let token = Token::new(u64::from(key));
+        self.driver.send(Event::Party(PartyInput::Application {
+            scope: people::ApplicationScope::Project(1),
+            reply_to: ReplyTo::new(token),
+            sign_in: self.driver.session(),
+            key: [key; 16],
+            digest: [key; 32],
+            carried: None,
+            request,
+        }));
+        self.pump();
+        self.driver
+            .delivered
+            .iter()
+            .rev()
+            .find_map(|delivery| {
+                if let Delivery::Application { to: reply_to, outcome } = delivery
+                    && *reply_to == ReplyTo::new(token)
+                {
+                    outcome.clone()
+                } else {
+                    None
+                }
+            })
+            .expect("application answer")
+    }
+
+    fn start_goal(&mut self) -> u64 {
+        let home = temper_engine_domain_world::fixtures::adoption(1);
+        let adoption = self.application(18, engine::Application::Forge(forge::Ask::Adopt(home)));
+        let engine::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Adopted(_)) = adoption else {
+            panic!("adopt the stock goal's home: {adoption:?}");
+        };
+        let mut start = engine::ways::work::creation(1, b"Do the work".as_slice().into());
+        start.way = Some(b"goal".as_slice().into());
+        start.values.budget = Some(people::TemplateBudget::AsAllowed { cap: None });
+        let answer = self.application(20, engine::Application::StartWork(Box::new(start)));
+        let engine::ApplicationAnswer::Work(forge::WorkOutcome::Started { task, way, .. }) = answer else {
+            panic!("start the stock goal: {answer:?}")
+        };
+        assert_eq!(way.as_ref(), b"goal");
+        self.driver.send(Event::Credential { number: 1, generation: 1, valid: Duration::from_secs(3600) });
+        self.pump();
+        task
+    }
+
     fn create(&mut self, template: u32, named: Option<&[u8]>) -> u64 {
         let template = self.templates.iter().find(|value| value.number == template).expect("stock template");
         let mut ask = fixtures::chat(1, b"Do the work");
@@ -470,7 +531,7 @@ impl StockBox {
         member.executor = people::TaskExecutor::Agent {
             charter: match template.executor {
                 people::TemplateExecutor::Charter(charter) => charter,
-                people::TemplateExecutor::Chosen => 2,
+                people::TemplateExecutor::Chosen => panic!("these chats have stock charters"),
             },
         };
         let tasks::Contract::Report { words } = template.contract else { panic!("report template") };
@@ -507,9 +568,7 @@ impl StockBox {
         member.authority.delegation.tasks =
             member.authority.delegation.tasks.min(self.driver.env.limits.tasks.tree_tasks).saturating_sub(1);
         member.authority.delegation.depth = member.authority.delegation.depth.saturating_sub(1);
-        if template.number != 2 {
-            member.authority.spend = 0;
-        }
+        member.authority.spend = 0;
         member.label = template.label;
         member.wake = None;
         member.llm = named.map(|name| people::LlmChoice {
@@ -530,10 +589,6 @@ impl StockBox {
             },
             subagents: Box::new([]),
         });
-        if template.number == 2 {
-            member.budget = people::Budget::Named;
-            member.tracked = Some(1);
-        }
         self.ask(20, ask);
         self.driver
             .store
@@ -671,14 +726,14 @@ fn claude_alone_runs_the_stock_ask_temper_chat() {
 
 #[test]
 fn claude_alone_runs_the_goals_coding_task() {
-    let mut world = stock_box(OneAccount::Claude);
-    let task = world.create(2, None);
+    let mut world = stock_box_with(OneAccount::Claude, WrittenStock::Current, true);
+    let task = world.start_goal();
     let document = world.document(task);
     assert_eq!(world.main(&document), CLAUDE, "goal Task before claim");
     assert_eq!(document.goal, Some(task));
     world.worker();
     let assignment = world.assert_claim(task, CLAUDE);
-    assert_eq!(assignment.charter, 2);
+    assert_eq!(assignment.charter, 5);
 }
 
 #[test]
@@ -701,13 +756,14 @@ fn chatgpt_alone_runs_the_stock_chat() {
 
 #[test]
 fn chatgpt_alone_runs_the_goals_coding_task() {
-    let mut world = stock_box(OneAccount::ChatGpt);
-    let task = world.create(2, None);
+    let mut world = stock_box_with(OneAccount::ChatGpt, WrittenStock::Current, true);
+    let task = world.start_goal();
     let document = world.document(task);
     assert_eq!(world.main(&document), SOL, "goal Task before claim");
     assert_eq!(document.goal, Some(task));
     world.worker();
-    world.assert_claim(task, SOL);
+    let assignment = world.assert_claim(task, SOL);
+    assert_eq!(assignment.charter, 5);
 }
 
 #[test]
@@ -775,7 +831,7 @@ fn no_account_offers_nothing_and_an_unnamed_chat_names_no_model() {
     let row = world.driver.task(task).expect("live chat");
     let fallback = test_access::core(world.driver.root.test_engine())
         .tasks
-        .default_llm_at(1, row.settings.task, row.authority.models)
+        .default_llm_at(17, row.settings.task, row.authority.models)
         .expect("the charter keeps its first model for run policy");
     assert_eq!(world.models.get(usize::from(fallback.main.model)).expect("charter model").name.as_ref(), CLAUDE);
     assert_eq!(
@@ -880,7 +936,7 @@ fn a_lapsed_login_withdraws_its_offer_and_marks_me_but_keeps_the_tasks_model() {
 }
 
 #[test]
-fn init_limits_hold_eight_models_and_five_previews_per_project_on_the_wire() {
+fn init_limits_hold_eight_models_and_three_previews_per_project_on_the_wire() {
     let mut world = stock_box(OneAccount::Claude);
     world.add_openai();
     world.worker();
@@ -888,7 +944,7 @@ fn init_limits_hold_eight_models_and_five_previews_per_project_on_the_wire() {
     let limits = world.driver.env.limits;
     let mut project = frame.projects.as_slice().first().unwrap().clone();
     assert_eq!(project.offer.len(), 8);
-    // Size the fourth preview too: a project's chosen goal executor may be resolved
+    // Size the goal preview too: a project's chosen goal executor may be resolved
     // to the coding charter. The stock leaves that executor for the person to pick.
     let choice = project.defaults.as_slice().first().unwrap().1.clone();
     project.defaults.push((2, choice)).unwrap();
@@ -900,7 +956,7 @@ fn init_limits_hold_eight_models_and_five_previews_per_project_on_the_wire() {
             offered.accounts.push(account).unwrap();
         }
     }
-    assert_eq!(project.defaults.len(), 5);
+    assert_eq!(project.defaults.len(), 3);
     project.name.bytes = skein_lib::bytes::zeroed(usize::try_from(limits.documents.text_bytes).unwrap());
     project.name.bytes.fill(b'p');
     let count = limits.people.projects.min(limits.documents.lines);
@@ -942,7 +998,7 @@ fn init_limits_hold_eight_models_and_five_previews_per_project_on_the_wire() {
     while let Some(bytes) = skein_codec::piece::split(&mut projects).unwrap() {
         let project = wire::MeProject::decode(&world.client_limits.wire, &mut Reader::new(&bytes)).unwrap();
         assert_eq!(project.models.len(), 8);
-        assert_eq!(project.defaults.len(), 5);
+        assert_eq!(project.defaults.len(), 3);
         seen = seen.checked_add(1).unwrap();
     }
     assert_eq!(seen, count);
@@ -977,12 +1033,12 @@ fn the_stock_start_keeps_an_existing_gpt_6_2_sol_at_its_own_number() {
     assert_eq!(current.value(own), Some(&value));
     assert_eq!(current.value(stock), None);
     let domain = test_access::core(world.driver.root.test_engine());
-    let charter = domain.tasks.charter_models(1, domain.tasks.newest()).expect("charter 1's models");
+    let charter = domain.tasks.charter_models(17, domain.tasks.newest()).expect("charter 17's models");
     // A charter's models are positions in the catalogue's rows, model 1 at position 0.
     assert_eq!(
         charter.get(..2),
         Some([0, 63].as_slice()),
-        "charter 1 takes Claude, then gpt-6.2-sol at the deployment's own number 64"
+        "charter 17 takes Claude, then gpt-6.2-sol at the deployment's own number 64"
     );
 }
 
@@ -990,18 +1046,21 @@ fn the_stock_start_keeps_an_existing_gpt_6_2_sol_at_its_own_number() {
 fn a_stored_charter_keeps_its_value_across_stock_changes() {
     use core::settings::{Changed, Record, Setting, Value};
     let mut world = stock_box(OneAccount::Claude);
-    let mut stored = world.config.core.defaults.charters[0].clone();
+    let mut stored = world.config.core.defaults.charters.iter().find(|value| value.number == 17).unwrap().clone();
     stored.policy.instructions = b"The stored charter's instructions.".as_slice().into();
     world.driver.store.seed(
         Box::new([engine::Record::Core(core::Record::Core(core::CoreRecord::Settings(Record::Changed {
-            setting: Setting::Charter(1),
+            setting: Setting::Charter(17),
             changed: Changed { revision: 1, value: Some(Value::Charter(Box::new(stored.clone()))) },
         })))]),
         Box::new([]),
     );
     let mut changed = temper_engine_domain_world::oracle::config::copy(&world.config);
-    changed.core.defaults.charters[0].policy.instructions = b"The new stock's instructions.".as_slice().into();
-    changed.core.defaults.charters[1].policy.instructions = b"The new coding stock's instructions.".as_slice().into();
+    for charter in &mut changed.core.defaults.charters {
+        if [2, 17].contains(&charter.number) {
+            charter.policy.instructions = b"The new stock's instructions.".as_slice().into();
+        }
+    }
     world.driver.reopen(changed);
     world.driver.settle();
     for row in world.driver.store.rows.values() {
@@ -1010,7 +1069,7 @@ fn a_stored_charter_keeps_its_value_across_stock_changes() {
         }))) = row
         {
             assert!(
-                !revision.items.iter().any(|item| item.setting == Setting::Charter(1)),
+                !revision.items.iter().any(|item| item.setting == Setting::Charter(17)),
                 "a stock release skips the stored charter"
             );
         }

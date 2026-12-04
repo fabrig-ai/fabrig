@@ -14,8 +14,8 @@ use temper_engine_domain_world::{
 };
 
 const PROJECT: u32 = 1;
-const CHAT: u32 = 1;
-const GOAL: u32 = 2;
+const CHAT: u32 = 17;
+const CHAT_TEMPLATE: u32 = 1;
 const STEPS: u32 = 200; // The forge world's durable round-trip bound.
 const CHATS: u8 = 80; // protocol/configuration/stock.md: eighty simultaneous 24K allotments.
 const K: u64 = 13_512; // Sol: C = ceil((1,048,576 × 2,000 + 128,000 × 10,000) / 1,000,000), K = 4C.
@@ -166,12 +166,12 @@ fn ended(world: &mut World, task: u64) {
 }
 
 fn close(world: &mut World) {
-    world.until(Until::Ready);
+    world.drain_cut();
     let mut snapshot = oracle::Snapshot::new(&world.store.rows, world.env.wall);
     for (_, read) in &snapshot.queries {
         snapshot.answers.push(world.party_read(read.clone()));
     }
-    world.until(Until::Ready);
+    world.drain_cut();
     let forges = world.root.forges();
     world.store.crash(0);
     snapshot.compare_rows(&world.store.rows).unwrap_or_else(|finding| panic!("{finding}"));
@@ -187,10 +187,15 @@ fn close(world: &mut World) {
         }
     }
     assert!(world.root.quiescent(), "scale restart drains its retained rows");
-    snapshot.compare_rows(&world.store.rows).unwrap_or_else(|finding| panic!("{finding}"));
+    let config = world.restart_configuration();
+    let limits = world.env.limits;
+    let delegation = oracle::RestartDelegation::from_config(&config, &limits);
+    snapshot.compare_rows_after_restart(&world.store.rows, delegation).unwrap_or_else(|finding| panic!("{finding}"));
     oracle::compare_forges(forges, world.root.forges()).unwrap_or_else(|finding| panic!("{finding}"));
     for (index, (_, read)) in snapshot.queries.iter().enumerate() {
-        snapshot.compare_answer(index, world.party_read(read.clone())).unwrap_or_else(|finding| panic!("{finding}"));
+        let answer = world.party_read(read.clone());
+        let delegation = oracle::RestartDelegation::from_config(&config, &limits);
+        snapshot.compare_answer_after_restart(index, answer, delegation).unwrap_or_else(|finding| panic!("{finding}"));
     }
     world.until(Until::Ready);
 }
@@ -265,6 +270,7 @@ fn park(world: &mut World, run: &engine::Assignment) {
 fn delegate(world: &World, goal: u64) -> engine::Delegate {
     let mut member = temper_engine_domain_world::fixtures::report_delegate(b"One tree member", Box::new([]));
     member.authority.tools = tasks::Tools(0);
+    member.executor = tasks::Executor::Agent { charter: CHAT };
     member.authority.models = live(world, goal).authority.models;
     member.authority.budget.spend = K;
     member
@@ -275,7 +281,7 @@ fn eighty_chats_are_funded_at_once() {
     let (mut world, stock) = stock_world();
     let mut chats = Vec::new();
     for key in 1..=CHATS {
-        let request = from_template(&world, &stock, CHAT);
+        let request = from_template(&world, &stock, CHAT_TEMPLATE);
         let outcome = ask(&mut world, key, request);
         let people::Outcome::Created { first, last, given } = outcome else {
             panic!("chat {key} admitted: {outcome:?}")
@@ -296,7 +302,7 @@ fn eighty_chats_are_funded_at_once() {
     }
     assert_eq!(pool(&world, funder).numbers.budget, POOL_SPEND);
     assert_eq!(pool(&world, funder).numbers.reserved, POOL_SPEND);
-    let request = from_template(&world, &stock, CHAT);
+    let request = from_template(&world, &stock, CHAT_TEMPLATE);
     let refused = ask(&mut world, CHATS + 1, request);
     assert!(
         matches!(
@@ -341,16 +347,49 @@ fn eighty_chats_are_funded_at_once() {
     close(&mut world);
 }
 
+const SCALE_WAY: &[u8] = br"
+headline = 'Scale'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'chat' }
+tracked = true
+delegates = { coordinator = {}, report = {} }
+[tasks.coordinator]
+executor = { agent = 'chat' }
+delegates = { report = {} }
+[tasks.report]
+executor = { agent = 'chat' }
+";
+
+fn scale_member(world: &World, parent: u64, name: &[u8], mut member: engine::Delegate) -> engine::Delegate {
+    let recipes = core::test_access::core(world.root.test_engine()).work(parent).expect("scale way");
+    let recipe = recipes.named(name).expect("scale recipe");
+    member.recipe = Some(recipe.name.clone());
+    member.charter = recipe.charter_ref(&recipes.name);
+    member.contract = recipe.template.contract.clone();
+    member.flags = recipe.template.flags;
+    member.label = recipe.template.label;
+    member.wake = recipe.template.wake;
+    member
+}
+
 #[test]
 fn a_goal_tree_takes_384_tasks() {
-    let (mut world, stock) = stock_world();
+    use temper_engine_domain_world::starting;
+    let stock = starting::stock_defaults();
+    let mut world = starting::method_world(
+        starting::unadopted_with(&stock),
+        &[
+            (b".temper/ways.toml", b"offer = ['scale']\n"),
+            (b".temper/ways/scale.toml", SCALE_WAY),
+            (b".temper/charters/chat.md", b"+++\nsettings = 'chat'\n+++\nReport the assigned work.\n"),
+        ],
+    );
     worker(&mut world, &stock);
-    let request = from_template(&world, &stock, GOAL);
-    let outcome = ask(&mut world, 1, request);
-    let people::Outcome::Created { first: goal, last, .. } = outcome else {
-        panic!("stock goal admitted: {outcome:?}")
-    };
-    assert_eq!(goal, last);
+    let mut request = starting::call(Some(b"scale"));
+    request.words = b"Work at fabrig scale".as_slice().into();
+    request.values.budget = Some(tasks::TemplateBudget::Amount(CHAT_SPEND));
+    let (goal, _, _) = starting::started(starting::start(&mut world, 1, request), b"scale");
     let mut run = assignment(&mut world, goal, 0);
     // Each coordinator is funded for batches of four, independent of the profile's batch bound.
     let batch_size =
@@ -363,6 +402,7 @@ fn a_goal_tree_takes_384_tasks() {
             tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(CHAT)]), tasks: leaves, depth: 1 };
         // One K run plus four K reports fund a batch of four.
         member.authority.budget.spend = 5 * K;
+        let member = scale_member(&world, goal, b"coordinator", member);
         let answer = world.scripted_call(&run, call, engine::Tool::Delegate { batch: Box::new([member]) });
         let engine::CallAnswer::Delegated(coordinators) = answer else {
             panic!("goal admits its coordinator: {answer:?}")
@@ -373,7 +413,8 @@ fn a_goal_tree_takes_384_tasks() {
         let mut left = leaves;
         while left != 0 {
             let count = batch_size.min(left);
-            let batch = vec![delegate(&world, coordinator.task); usize::try_from(count).expect("bounded batch")].into();
+            let member = scale_member(&world, coordinator.task, b"report", delegate(&world, coordinator.task));
+            let batch = vec![member; usize::try_from(count).expect("bounded batch")].into();
             let answer = world.scripted_call(&coordinator, call, engine::Tool::Delegate { batch });
             let engine::CallAnswer::Delegated(children) = answer else {
                 panic!("coordinator with {left} reports left admits {count}: {answer:?}")
@@ -406,7 +447,7 @@ fn a_goal_tree_takes_384_tasks() {
         .count();
     assert_eq!(ended_tasks, usize::try_from(TREE_TASKS - 1).expect("tree descendants"));
     assert_eq!(live(&world, goal).made, TREE_TASKS);
-    let batch = Box::new([delegate(&world, goal)]);
+    let batch = Box::new([scale_member(&world, goal, b"report", delegate(&world, goal))]);
     let refused = world.scripted_call(&run, call, engine::Tool::Delegate { batch });
     let engine::CallAnswer::DelegationDenied { answer, findings } = refused else {
         panic!("one past the tree's delegation capacity: {refused:?}")

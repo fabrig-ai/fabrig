@@ -18,6 +18,10 @@ pub(super) fn project_two_triager() -> (World, engine::Assignment) {
     repairs::project_two(b"Triage project two's findings", Vec::new(), None)
 }
 
+pub(super) fn project_two_triager_with_goal() -> (World, engine::Assignment) {
+    repairs::project_two_with_goal(b"Triage project two's findings", Vec::new(), None, true)
+}
+
 pub(super) fn triager_after_finding(number: u32) -> (World, engine::Assignment) {
     let before = forge_top::Finding { state: forge_top::FindingState::Dropped, ..repairs::finding(number) };
     repairs::project_two(b"Triage project two's findings", vec![before], None)
@@ -73,15 +77,17 @@ fn triager_world(
     lifetime: Duration,
     run: TriagerRun,
 ) -> (World, u64) {
-    let mut world = tier_runs::findings_world_with(tier_runs::Tier { wait, ..tier_runs::Tier::default() })
-        .with_sign_in_lifetime(lifetime);
-    if let TriagerRun::Incident { brief } = run {
-        // Task, Holdings, Now and Ways fit beside one another.
-        world.env.limits.brief.sections = 4;
-        if let Some(brief) = brief {
-            world.env.limits.tasks.run_inbox = 1;
-            world.env.limits.brief.budgets.holdings = brief;
-        }
+    let options = tier_runs::Tier { wait, ..tier_runs::Tier::default() };
+    let mut world = match run {
+        TriagerRun::Chat => tier_runs::findings_world_for_milestones(options),
+        TriagerRun::Incident { .. } => tier_runs::findings_world_with(options),
+    }
+    .with_sign_in_lifetime(lifetime);
+    // A routed red adds Holdings to the Task, Now and Ways sections.
+    world.env.limits.brief.sections = 4;
+    if let TriagerRun::Incident { brief: Some(brief) } = run {
+        world.env.limits.tasks.run_inbox = 1;
+        world.env.limits.brief.budgets.holdings = brief;
     }
     world.env.limits.forge.findings_per_project = bound;
     world.env.limits.tasks.project_goals = world.env.limits.tasks.project_goals.max(bound);
@@ -261,6 +267,19 @@ fn the_goal_closers_landing_and_a_late_red_name_the_same_draft() {
     }
 }
 
+fn subscribe_to_main(world: &mut World, goal: &engine::Assignment) {
+    let answer = world.scripted_call(
+        goal,
+        93,
+        engine::Tool::SubscribeForge {
+            topic: forge_top::Topic::Landings { repository: forge_world::REPO, branch: b"main".as_slice().into() },
+            own_change: None,
+            paths: Box::new([]),
+        },
+    );
+    assert!(matches!(answer, engine::CallAnswer::Subscribed { .. }), "{answer:?}");
+}
+
 #[test]
 fn a_landing_ended_before_verification_posts_red_from_the_log_and_files_once_without_goal_news() {
     let (mut world, triager) = world_with_wait(temper_engine_domain_forge_change::Wait::Landed);
@@ -273,6 +292,7 @@ fn a_landing_ended_before_verification_posts_red_from_the_log_and_files_once_wit
         false,
         b"R2 Reds blamed\n\nDraft: temper/docs/design/draft/after-landing-repairs.md",
     );
+    subscribe_to_main(&mut world, &goal);
     let number = tiers::produce(&mut world, &goal, 94, b"failures", b"a::one\na::two\n");
     until(&mut world, LANDING_TICKS, "change ended at landing", |world| {
         matches!(task(world, number).phase, tasks::Phase::Ended(_))

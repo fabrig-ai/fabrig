@@ -1,4 +1,4 @@
-//! Outside conformance over actual bytes and independently decoded durable records.
+//! Outside conformance over transmitted bytes and independently decoded durable records.
 //! The stock chat ceiling includes the delegation brought at start (temper/docs/design/protocol/configuration/stock.md, 2).
 use crate::world::HarnessProcess;
 pub(crate) mod durable;
@@ -79,21 +79,6 @@ pub(crate) struct Referee {
     landing_at_cut: Option<client::Landing>,
     story: crate::world::Story,
 }
-fn chat_scope() -> rules::Scope {
-    let mut scope = rules::Scope {
-        budget: 100,
-        executors: BTreeSet::from([(0, 1)]),
-        descendants: 8,
-        depth: 8,
-        ..rules::Scope::default()
-    };
-    if crate::stories::uses_stock() {
-        // Startup brings the copy-chat and written-change executors to the seed's delegating authorities.
-        scope.executors.extend([(0, 17), (3, 5), (3, 6), (3, 7)]);
-    }
-    scope
-}
-
 impl Referee {
     fn story_deadline(&self) -> Time {
         Time::from_nanos(if self.story.is_playground() {
@@ -112,43 +97,33 @@ impl Referee {
         run: Rc<RefCell<Run>>,
         phase: crate::world::Phase,
     ) -> Self {
-        let mut scope = chat_scope();
-        let mut implications = BTreeSet::new();
-        if matches!(
-            scenario,
-            crate::world::Story::Adoption
-                | crate::world::Story::Adopt
-                | crate::world::Story::Merge
-                | crate::world::Story::HeldChange
-                | crate::world::Story::CodingAtStop
-        ) {
-            scope.tools = 3;
-            scope.depth = 3;
-            if crate::stories::repository_walk() {
-                scope.budget = crate::stories::WORK_ALLOWANCE;
-            }
-            scope.executors.insert((1, 2));
-            for kind in crate::stories::grant_kinds() {
-                scope.grants.push(rules::Grant {
-                    connector: 1,
-                    kind,
-                    pattern: rules::Pattern {
-                        base: vec![b"forge".to_vec(), b"127.0.0.1:3000".to_vec()],
-                        terminal: b"acme".to_vec(),
-                        open: true,
-                    },
-                });
-            }
-            implications.extend([(1, 3, 1), (1, 3, 2)]);
-        }
-        let mut policy = rules::Policy {
-            deployment: scope.clone(),
-            projects: BTreeMap::from([(1, scope.clone())]),
-            people: BTreeMap::from([((1, 1), scope)]),
+        let document = if scenario.is_playground() {
+            temper_playground::stories::A.configuration()
+        } else {
+            crate::fixtures::world_document()
+        };
+        let given = if scenario.is_playground() {
+            temper_playground::documents::given(&document)
+        } else {
+            crate::stories::given(&document)
+        };
+        let temper_service::stock::Given::Own { jig, .. } = given else {
+            panic!("the composition supplies the world's defaults")
+        };
+        let project = &jig.policies.get(&1).expect("world policy").policy;
+        let owner = project.roles.iter().find(|role| role.number == 0).expect("project owner role");
+        let policy = rules::Policy {
+            deployment: jig_conformance::core::scope(&jig.rules.ceiling),
+            projects: BTreeMap::from([(1, jig_conformance::core::scope(&project.ceiling))]),
+            people: BTreeMap::from([((1, 1), jig_conformance::core::scope(&owner.authority))]),
             projections: BTreeMap::new(),
             effect_accepters: BTreeSet::new(),
             requirements: Vec::new(),
-            implications,
+            implications: if crate::stories::uses_stock() || scenario.is_playground() {
+                BTreeSet::new()
+            } else {
+                BTreeSet::from([(1, 3, 1), (1, 3, 2)])
+            },
             kinds: BTreeMap::new(),
             owned: Vec::new(),
             participating: BTreeSet::new(),
@@ -157,21 +132,6 @@ impl Referee {
             uncertainty_bound: 10_000_000_000,
             story_steps: 100_000,
         };
-        if scenario.is_playground() || scenario.is_copy_chat() {
-            let given = if scenario.is_playground() {
-                temper_playground::documents::given(&temper_playground::stories::A.configuration())
-            } else {
-                crate::stories::given(&crate::fixtures::document())
-            };
-            let temper_service::stock::Given::Own { jig, .. } = given else {
-                panic!("the composition supplies stock defaults")
-            };
-            let project = &jig.policies.get(&1).expect("stock project policy").policy;
-            let owner = project.roles.iter().find(|role| role.number == 0).expect("project owner role");
-            policy.deployment = jig_conformance::core::scope(&jig.rules.ceiling);
-            policy.projects = BTreeMap::from([(1, jig_conformance::core::scope(&project.ceiling))]);
-            policy.people = BTreeMap::from([((1, 1), jig_conformance::core::scope(&owner.authority))]);
-        }
         let rules = run.borrow().rules.clone().unwrap_or_else(|| Rc::new(RefCell::new(rules::Referee::new(policy))));
         let applied = run.borrow().applied;
         let adopted = crate::stories::adopted(&store.borrow().rows);

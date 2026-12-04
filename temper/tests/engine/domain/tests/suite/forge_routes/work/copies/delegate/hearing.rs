@@ -210,7 +210,7 @@ fn with_goal_way(world: World, offers: &[u8], extra: &[(&[u8], &[u8])]) -> World
     method_world(world, &files)
 }
 
-pub(in super::super) fn accepted_goal() -> (World, u64, engine::Assignment) {
+pub(crate) fn accepted_goal() -> (World, u64, engine::Assignment) {
     let mut world = copy_goal_world(b"offer = ['deliver']", &[]);
     let (chat, run) = accept_goal(&mut world, 180, 181);
     (world, chat, run)

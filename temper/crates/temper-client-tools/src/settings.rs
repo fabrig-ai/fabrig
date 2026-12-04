@@ -10,7 +10,7 @@ use jig_client::{Family, Readable, Readout, contract as c};
 use skein_lib::{List, Reader};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_protocol_reaches::{Classes, Way, classes_from, classes_record};
+use temper_protocol_reaches::{Classes, classes_from, classes_record};
 pub(crate) fn resolve_project(call: &mut Call, me: Option<&c::Me>) -> bool {
     if call.tool != rows::SETTING_AT || call.form != 2 && call.form != 4 && call.form != 7 {
         return true;
@@ -82,13 +82,11 @@ fn valid(kind: u32, bytes: &[u8]) -> bool {
         12 => w::Follow::decode(&w::CEILINGS, &mut reader).is_ok(),
         11 => w::TemplateGoal::decode(&w::CEILINGS, &mut reader).is_ok(),
         6 => w::ProjectQuestions::decode(&w::CEILINGS, &mut reader).is_ok(),
-        7 => w::ProjectWays::decode(&w::CEILINGS, &mut reader).is_ok(),
         8 => match w::ProjectClasses::decode(&w::CEILINGS, &mut reader) {
             Ok(record) => classes_from(&record).check().is_ok(),
             Err(_) => false,
         },
         9 => w::CharterWords::decode(&w::CEILINGS, &mut reader).is_ok(),
-        10 => w::ProjectWords::decode(&w::CEILINGS, &mut reader).is_ok(),
         14 => w::ProjectAreas::decode(&w::CEILINGS, &mut reader).is_ok(),
         15 => w::ProjectTriager::decode(&w::CEILINGS, &mut reader).is_ok(),
         21 => w::AgentFigures::decode(&w::CEILINGS, &mut reader).is_ok(),
@@ -333,12 +331,8 @@ fn stock(kind: u32) -> Option<c::SettingValue> {
             let value = w::ProjectQuestions { route: w::QuestionsRoute::None };
             value.encode(&w::CEILINGS).expect("stock setting within ceilings")
         }
-        7 => {
-            let value = w::ProjectWays { drafts: true, goals: false, changes: false, way: 0 };
-            value.encode(&w::CEILINGS).expect("stock setting within ceilings")
-        }
         8 => {
-            let value = classes_record(&Classes::stock(Way::AgentsReview)).expect("stock classes fit");
+            let value = classes_record(&Classes::stock()).expect("stock classes fit");
             value.encode(&w::CEILINGS).expect("stock setting within ceilings")
         }
         _ => return None,
@@ -411,14 +405,12 @@ pub(crate) fn selector(call: &Call) -> Option<c::Setting> {
         let Some(Value::Word(kind)) = value(call, 0) else { unreachable!("setting kind") };
         return Some(c::Setting::Application {
             kind: match *kind {
-                0 => 7,
-                1 => 6,
-                2 => 8,
-                3 => 10,
-                4 => 14,
-                5 => 15,
-                6 => 4,
-                7 => 5,
+                0 => 6,
+                1 => 8,
+                2 => 14,
+                3 => 15,
+                4 => 4,
+                5 => 5,
                 _ => unreachable!("project setting kind"),
             },
             scope: *project,
@@ -508,10 +500,10 @@ pub const SETTING: Tool = Tool {
         &[
             positional(
                 b"kind",
-                b"project-ways|project-questions|project-classes|project-words|project-areas|project-triager|project-landing|project-gates",
-                Kind::Word { set: &[b"project-ways", b"project-questions", b"project-classes", b"project-words", b"project-areas", b"project-triager", b"project-landing", b"project-gates"] },
+                b"project-questions|project-classes|project-areas|project-triager|project-landing|project-gates",
+                Kind::Word { set: &[b"project-questions", b"project-classes", b"project-areas", b"project-triager", b"project-landing", b"project-gates"] },
                 Required,
-                b"A project's ways, questions, classes, words, areas, triager, landing or gates",
+                b"A project's questions, classes, areas, triager, landing or gates",
             ),
             positional(
                 b"project",
@@ -638,18 +630,6 @@ pub(crate) fn render(kind: u32, bytes: &[u8], out: &mut skein_json::writer::Enco
                 return false;
             }
             out.string(&value.line);
-        }
-        10 => {
-            let Ok(value) = w::ProjectWords::decode(&w::CEILINGS, &mut reader) else { return false };
-            if !reader.is_empty() {
-                return false;
-            }
-            out.object_start();
-            out.key(b"headline");
-            out.string(&value.headline);
-            out.key(b"lede");
-            out.string(&value.lede);
-            out.object_end();
         }
         _ => return value::render(kind, bytes, out),
     }

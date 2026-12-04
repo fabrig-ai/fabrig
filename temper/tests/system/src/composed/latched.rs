@@ -1,5 +1,5 @@
 //! One person's latch releases a goal's batch (temper/docs/design/testing/tiers.md, 1.1).
-use super::{Key, Script, VecDeque, World, authority, call, engine, goals, parties, people, run, tasks};
+use super::{Key, Script, VecDeque, World, call, engine, goals, people, run, tasks};
 use jig_domain_core::{documents, reads};
 use serde_json::json;
 use skein_lib::Wall;
@@ -11,18 +11,6 @@ const LATCH_WORDS: &str = "Release the turn landing latch";
 const ANSWER: &[u8] = b"Ready together";
 const GOAL_REPORT: &str = "Both reports ended.";
 
-fn config(seed: u64) -> engine::Config {
-    goals::config_with_executors(seed, &[authority::Executor::Charter(1), authority::Executor::Role(0)])
-}
-
-fn limits(limits: &mut engine::Limits) {
-    goals::limits(limits);
-    temper_engine_domain_world::fixtures::admit_person_reports(limits, 3);
-    limits.authority.executors = 2;
-    limits.tasks.executor_kinds = 2;
-    limits.documents.executors = 2;
-}
-
 fn planner() -> Script {
     let authority = |spend| json!({"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":spend},"notes":0});
     let mut batch = vec![json!({
@@ -31,8 +19,8 @@ fn planner() -> Script {
     })];
     for (_, cue, _) in REPORTERS {
         batch.push(json!({
-            "executor":{"kind":"agent","charter":1},"spec":{"words":cue},
-            "contract":{"kind":"report","words":64},"authority":authority(64),
+            "executor":{"kind":"agent","charter":5},"spec":{"words":cue},
+            "contract":{"kind":"report","words":tasks::REPORT_FLOOR},"authority":authority(10),
             "dependencies":[{"kind":"batch","number":0}]
         }));
     }
@@ -54,42 +42,65 @@ fn report(cue: &[u8], text: &str) -> Script {
 
 fn start() -> World {
     let planner = planner();
-    let mut world = World::configured_limits(961, planner.clone(), false, config, limits);
+    let mut world = World::configured_limits(961, planner.clone(), true, goals::config, |limits| {
+        limits.fleet.slots = 1;
+        temper_engine_domain_world::fixtures::admit_person_reports(limits, 3);
+    });
+    let recipe = [
+        goals::REPORT,
+        r#"
+delegates = { latch = {}, reporter = {} }
+[tasks.latch]
+executor = "person"
+contract = "report"
+[tasks.reporter]
+executor = { agent = "goal" }
+contract = "report"
+"#,
+    ]
+    .concat();
+    super::work_start::goal_recipe(&mut world, &recipe);
+    world.work_start.entry = Some(super::work_start::work(b"goal", b"@turn-latch Release two reports", 150));
     world.scripts = VecDeque::from([planner]);
     world.scripts.extend(REPORTERS.map(|(_, cue, text)| report(cue.as_bytes(), text)));
-    let user = temper_engine_domain_forge::user_key(1, 7);
-    world.party = parties::Party::new(
-        1,
-        parties::Role::Owner,
-        2000,
-        Box::new([parties::Act::SignIn { provider: user.provider, subject: user.subject }]),
-    );
-    for _ in 0..super::STEPS {
-        world.tick();
-        if world.party.sign_in.is_some() {
-            assert_eq!(world.party.person, Some(1), "the authenticated owner is the latch's assignee");
-            let started = world.notes_act(
-                goals::finite_goal(
-                    b"@turn-latch Release two reports",
-                    &[people::Executor::Charter(1), people::Executor::Role(0)],
-                ),
-                [41; 16],
-            );
-            assert!(
-                matches!(started, people::Reply::Outcome(people::Outcome::Created { first: GOAL, last: GOAL, .. })),
-                "start receipt: {started:?}"
-            );
-            park_goal(&mut world);
-            return world;
-        }
+    park_goal(&mut world);
+    assert_eq!(world.party.person, Some(1), "the authenticated owner is the latch's assignee");
+    world
+}
+
+// The modeled batch carries dependencies on a person task; bind it to the
+// recorded edges before giving the typed batch to the engine.
+pub(super) fn bind_batch(world: &World, task: u64, mut input: engine::CallInput) -> engine::CallInput {
+    let engine::CallInput::Tool(call) = &mut input else { return input };
+    let engine::Tool::Delegate { batch } = &mut call.tool else { return input };
+    let core = jig_domain_core::test_access::core(world.root.test_engine());
+    if !core.tasks.task(task).is_some_and(|row| row.spec.words.starts_with(b"@turn-latch ")) {
+        return input;
     }
-    panic!("the owner did not sign in");
+    let work = core.work(task).expect("latch work recipes");
+    assert_eq!(batch.len(), 3);
+    for (member, name) in batch.iter_mut().zip([b"latch".as_slice(), b"reporter", b"reporter"]) {
+        let recipe = work.named(name).expect("latch recipe");
+        member.recipe = Some(recipe.name.clone());
+        member.charter = recipe.charter_ref(&work.name);
+        member.contract = recipe.template.contract.clone();
+        member.flags = recipe.template.flags;
+        member.label = recipe.template.label;
+        member.tracked = recipe.template.tracked;
+        member.wake = recipe.template.wake;
+    }
+    input
 }
 
 fn park_goal(world: &mut World) {
     for _ in 0..super::STEPS {
         world.tick();
-        assert!(world.observed.assignments <= 1, "a reporter was assigned before the latch was answered");
+        assert!(
+            world.observed.assignments <= 1,
+            "task {} was assigned before the latch was answered: {:?}",
+            world.assignment().task,
+            super::task_rows(&world.store).map(|row| (row.number, &row.phase)).collect::<Vec<_>>()
+        );
         if world.observed.answers == 1 && world.observed.gone == 1 && world.engine_quiet() {
             assert_eq!(world.assignment().task, GOAL);
             assert!(matches!(world.agent().answer(), run::Answer::Parked { .. }));
@@ -153,7 +164,7 @@ fn one_person_answer_releases_both_latched_reports() {
     assert_eq!(latch.words.bytes.as_ref(), LATCH_WORDS.as_bytes());
     let owner = world.party.person.expect("authenticated owner");
     assert_eq!(latch.executor, tasks::Executor::Person(tasks::PersonAddress::Person(owner)));
-    assert_eq!(latch.contract, documents::ContractLine::Report { words: tasks::REPORT_FLOOR });
+    assert_eq!(latch.contract, documents::ContractLine::Report { words: world.env.limits.tasks.result_bytes });
     assert_eq!(latch.person_revision, Some(0));
     assert_eq!(world.observed.assignments, 1, "only the parked goal was assigned before the answer");
 
@@ -201,11 +212,18 @@ fn one_person_answer_releases_both_latched_reports() {
 }
 
 fn assert_only_creation_and_answer(world: &World) {
-    let mut outcomes = world.store.rows.values().filter_map(|row| match row {
-        engine::Record::Core(jig_domain_core::Record::People(people::Stored::Answer { outcome, .. })) => Some(outcome),
-        _ => None,
-    });
-    assert!(matches!(outcomes.next(), Some(people::Outcome::Created { first: GOAL, last: GOAL, .. })));
-    assert_eq!(outcomes.next(), Some(&people::Outcome::PersonAnswered { task: LATCH }));
-    assert_eq!(outcomes.next(), None, "no other release, amendment or act");
+    let outcomes: Vec<_> = world
+        .store
+        .rows
+        .values()
+        .filter_map(|row| match row {
+            engine::Record::Core(jig_domain_core::Record::People(people::Stored::Answer { outcome, .. })) => {
+                Some(outcome)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(outcomes.len(), 3, "adopt, start, answer; no other release, amendment or act");
+    assert_eq!(outcomes.iter().filter(|outcome| matches!(outcome, people::Outcome::Applied { .. })).count(), 2);
+    assert!(outcomes.contains(&&people::Outcome::PersonAnswered { task: LATCH }));
 }

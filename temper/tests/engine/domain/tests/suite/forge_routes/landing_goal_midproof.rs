@@ -1,7 +1,8 @@
 //! A goal's delivery leaves its proving landing; keys and runs survive the departure
 //! (temper/docs/design/domain/landing.md, 4.3, and temper/docs/design/domain/landing-proof.md, 1 and 2.1, and temper/docs/design/domain/landing.md, 15–16).
 use super::super::goal_branch::{branch_tip, running_goal_in};
-use super::super::goal_landing::{finish_goal, land_into_goal, mine, row};
+use super::super::goal_closer::{start_landing, wake_goal};
+use super::super::goal_landing::{finish_goal, land_into_goal, row};
 use super::*;
 use temper_engine_domain_forge_landing::Proof;
 
@@ -21,6 +22,7 @@ struct ProvingGoal {
 }
 
 fn proving_goal() -> ProvingGoal {
+    use super::super::goal_branch;
     let mut world = World::configured_limits(
         true,
         true,
@@ -28,15 +30,16 @@ fn proving_goal() -> ProvingGoal {
         1000,
         Gate::default(),
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             turn: true,
             slots: Some(3),
             inbox_messages: Some(16),
             inbox_bytes: Some(4096),
             stall: Some(Duration::from_secs(3600)),
             ..StoryLimits::default()
-        },
-    );
+        }),
+    )
+    .with_sign_in_lifetime(Duration::from_secs(3600));
     // Main, the goal, the proving round and a second child's preparation coexist.
     world.fake_env.limits.limits.branches = 6;
     world.fake_env.limits.limits.commits = 32;
@@ -85,7 +88,7 @@ fn proving_goal() -> ProvingGoal {
         b"org/repo",
         raw::ManualMerges { allow_manual_merge: true, autodetect_manual_merge: true },
     );
-    world.adopt();
+    let mut world = goal_branch::method(world);
     super::goal_landing::project_plan(&mut world);
     world.send(hello_prepare(3));
     let (mut world, goal, branch) = running_goal_in(world);
@@ -94,9 +97,7 @@ fn proving_goal() -> ProvingGoal {
     assert_eq!(fast_forwards(&world), 1, "the first change landed only into the goal");
     assert_eq!(branch_tip(&mut world, b"main"), main);
     assert_eq!(dispatches(&world), 0, "a goal train has no test gate");
-    let answer = mine(&mut world, &goal, 96, br#"{"words":"Land the goal","branch":"mine"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal landing admitted: {answer:?}") };
-    let change = made[0].task;
+    let change = start_landing(&mut world, &goal);
     for _ in 0..STEPS {
         world.tick();
         if let Some(landing) = landing_rows(&world).into_iter().find(|landing| {
@@ -111,6 +112,7 @@ fn proving_goal() -> ProvingGoal {
             assert_eq!(landing.landing.phase, forge_top::LandingPhase::Proving);
             assert_eq!(dispatches(&world), 1);
             assert!(receipt(&world, key).is_none(), "run remains in flight");
+            let goal = wake_goal(&mut world, goal.task, 96);
             return ProvingGoal { world, goal, branch, change, departed, candidate, key, run, main };
         }
     }

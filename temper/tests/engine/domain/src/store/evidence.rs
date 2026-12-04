@@ -46,10 +46,13 @@ pub fn parts(write: &skein_forge::api::Write) -> (u16, Vec<r::Name>, Option<u64>
             (4, Some(value(head)), *number, value(head))
         }
         skein_forge::api::Write::OpenPull { title, body, head, base } => {
+            name.path.push(b"branch".to_vec());
+            name.path.extend(head.split(|byte| *byte == b'/').map(<[u8]>::to_vec));
             (3, None, value(format!("{title:?}:{body:?}:{head:?}:{base:?}").as_bytes()), 0)
         }
         skein_forge::api::Write::CreateBranch { branch, commit } => {
-            name.path.extend([b"branch".to_vec(), branch.to_vec()]);
+            name.path.push(b"branch".to_vec());
+            name.path.extend(branch.split(|byte| *byte == b'/').map(<[u8]>::to_vec));
             (9, None, value(commit), 0)
         }
         skein_forge::api::Write::DeleteBranch { branch } => {
@@ -61,6 +64,16 @@ pub fn parts(write: &skein_forge::api::Write) -> (u16, Vec<r::Name>, Option<u64>
     };
     (kind, vec![name], condition, target, state)
 }
+// Tracked work can make branch writes as well as project its issue.
+fn issue_write(write: &skein_forge::api::Write) -> bool {
+    matches!(
+        write,
+        skein_forge::api::Write::CreateIssue { .. }
+            | skein_forge::api::Write::Edit { .. }
+            | skein_forge::api::Write::Close { .. }
+    )
+}
+
 #[must_use]
 pub fn key(store: &Store, entry: &skein_forge_client::Entry) -> EffectKey {
     let first = core::CallKey { task: 0, attempt: 0, completion: 0, position: 0 };
@@ -81,7 +94,7 @@ pub fn key(store: &Store, entry: &skein_forge_client::Entry) -> EffectKey {
                     Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task) | tasks::Stored::Ended(task))))
                         if task.number == entry.task && task.tracked.is_some()
                 ));
-            if tracked { r::EffectOrigin::Projection } else { r::EffectOrigin::Procedure }
+            if tracked && issue_write(&entry.effect.write) { r::EffectOrigin::Projection } else { r::EffectOrigin::Procedure }
         }, |call| r::EffectOrigin::Call {
             attempt: call.attempt, completion: call.completion, position: call.position,
         }),
@@ -103,11 +116,13 @@ fn whole_key(store: &Store, entry: &skein_forge_client::Entry) -> EffectKey {
         purpose: entry.number,
         origin: call.map_or_else(
             || {
-                if store.rows.values().any(|record| {
-                    matches!(record,
+                if issue_write(&entry.effect.write)
+                    && store.rows.values().any(|record| {
+                        matches!(record,
                 root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task) | tasks::Stored::Ended(task)))
                     if task.number == entry.task && task.tracked.is_some())
-                }) {
+                    })
+                {
                     r::EffectOrigin::Projection
                 } else {
                     r::EffectOrigin::Procedure

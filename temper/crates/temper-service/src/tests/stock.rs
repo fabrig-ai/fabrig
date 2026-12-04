@@ -35,9 +35,8 @@ fn the_stock_passes_jigs_one_check() {
         let core = config::core(&engine, [1; 16], 7);
         let mut defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
         defaults.providers = config::llm::provider_values(&engine.llm);
-        assert_eq!(defaults.charters[0].policy.instructions.as_ref(), crate::stock::CHAT_INSTRUCTIONS.as_bytes());
         assert_eq!(
-            defaults.charters[1].policy.instructions.as_ref(),
+            defaults.charters.iter().find(|charter| charter.number == 2).unwrap().policy.instructions.as_ref(),
             temper_charter_set::implementer(&crate::stock::charter_set()).as_ref()
         );
         for charter in &defaults.charters {
@@ -76,7 +75,7 @@ fn each_floor_refuses_one_below_the_stocks_need() {
     let charter_words = format!("the stock offers {charters} charters");
     let rows: &[(&[u8], u64, Setting, &str)] = &[
         // Each policy authority includes the standing roles' charter executors.
-        (b"core.policy_bytes", 6583, Setting::Policy(1), "the stock's policy 1 needs 6583 bytes"),
+        (b"core.policy_bytes", 6519, Setting::Policy(1), "the stock's policy 1 needs 6519 bytes"),
         (b"core.run_bytes", run.0, run.1, ""),
         (b"authority.grants", 15, Setting::Rules, "the stock's rules need 15 grants"),
         // The standing charters, procedures, jobs and roles are delegation targets.
@@ -86,8 +85,8 @@ fn each_floor_refuses_one_below_the_stocks_need() {
         (b"authority.roles", 4, Setting::Policy(1), "the stock's policy 1 needs 4 roles"),
         (b"authority.projects", 1, Setting::Policy(1), "the stock offers 1 policy"),
         (b"tasks.charters", charters, Setting::Charter(1), &charter_words),
-        (b"core.templates", 7, Setting::Template(1), "the stock offers 7 templates"),
-        (b"documents.text_bytes", 17, Setting::Template(4), "the stock's template 4 needs 17 bytes"),
+        (b"core.templates", 5, Setting::Template(1), "the stock offers 5 templates"),
+        (b"documents.text_bytes", 13, Setting::Template(7), "the stock's template 7 needs 13 bytes"),
         (b"tasks.grace_ms", 5000, Setting::Template(1), "the stock's template 1 needs 5000 ms of grace"),
         (b"core.settings.alternatives", 2, Setting::Charter(11), "the stock's charter 11 needs 2 alternatives"),
         (b"core.settings.permissions", 3, Setting::Policy(1), "the stock's policy 1 needs 3 permissions"),
@@ -154,7 +153,7 @@ fn a_worlds_own_short_runs_do_not_need_the_stocks_run_bytes() {
     fixtures::named_with(
         &document,
         &config::Directories::working(),
-        &crate::stock::Given::Own { jig: own, forge: Box::default(), ways: crate::stock::ways() },
+        &crate::stock::Given::Own { jig: own, forge: Box::default() },
     )
     .expect("a world sizes its own runs");
 }
@@ -168,7 +167,7 @@ fn a_stock_policy_past_its_limit_is_refused_while_naming_files() {
     // The ceiling and standing roles include the prepare job.
     assert_eq!(
         crate::startup::lines(&found).as_ref(),
-        b"engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs 6583 bytes; raise it in engine.limits.overrides\n"
+        b"engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs 6519 bytes; raise it in engine.limits.overrides\n"
     );
 }
 
@@ -220,7 +219,7 @@ fn a_worlds_own_defaults_cannot_restore_document_members() {
     let stock = engine(&init);
     let mut own = crate::stock::with_models(stock.llm.models.clone(), stock.limits.core.tasks.result_bytes);
     own.charters[0].policy.turns = 9;
-    let given = crate::stock::Given::Own { jig: own, forge: Box::default(), ways: crate::stock::ways() };
+    let given = crate::stock::Given::Own { jig: own, forge: Box::default() };
     for member in ["charters", "templates", "policies", "rules"] {
         let original = fixtures::value(&init, b"engine");
         let mut engine = format!("{{\"{member}\":null,").into_bytes();
@@ -259,7 +258,7 @@ fn a_worlds_own_defaults_replace_the_stock_without_document_members() {
         role.period_spend = role.period_spend.min(policy.period_spend);
     }
     own.rules.maximum_run_spend = 2;
-    let given = crate::stock::Given::Own { jig: own, forge: Box::default(), ways: crate::stock::ways() };
+    let given = crate::stock::Given::Own { jig: own, forge: Box::default() };
     let engine = crate::startup::engine_with(&document, at, &config::Directories::working(), &given).unwrap();
     assert_eq!(stock.charters[0].policy.waiting, skein_lib::Duration::from_secs(10));
     assert_eq!(engine.charters[0].policy.waiting, skein_lib::Duration::from_millis(1));
@@ -267,41 +266,6 @@ fn a_worlds_own_defaults_replace_the_stock_without_document_members() {
     assert_eq!(engine.policies.iter().find(|policy| policy.number == 1).unwrap().policy.period_spend, 41);
     assert!(engine.projects.is_empty());
     assert_eq!(engine.rules.maximum_run_spend, 2);
-}
-
-#[test]
-fn startup_gives_the_stock_ways_or_the_worlds_own() {
-    let document = fixtures::engine_alone_document();
-    let files = fixtures::files();
-    let directories = config::Directories::working();
-    let engine = engine(&document);
-    let own = crate::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
-    let empty = crate::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
-    let mut custom = crate::stock::ways().into_vec();
-    custom.remove(0);
-    custom[0].line = b"The world's review way.".as_slice().into();
-    for (given, expected) in [
-        (crate::stock::Given::Stock, crate::stock::ways()),
-        (
-            crate::stock::Given::Own { jig: own, forge: Box::default(), ways: custom.clone().into_boxed_slice() },
-            custom.into_boxed_slice(),
-        ),
-        (crate::stock::Given::Own { jig: empty, forge: Box::default(), ways: Box::default() }, Box::default()),
-    ] {
-        let start = crate::startup::checked_start_with(
-            &document,
-            &directories,
-            &files,
-            None,
-            &fixtures::seeds(),
-            fixtures::forge_runtime(),
-            None,
-            &given,
-            None,
-        )
-        .unwrap();
-        assert_eq!(start.engine.ways_stock, expected);
-    }
 }
 
 #[test]
@@ -404,7 +368,7 @@ fn a_standard_document_admits_stock_policy_one_without_seeding_a_project() {
     let policy = defaults.policies.get(&1).unwrap();
     let snapshot = jig_domain_core::policy_snapshot(&policy.policy, &policy.permissions, &policy.templates).unwrap();
     let bytes = jig_domain_people::policy_bytes(&snapshot).unwrap();
-    assert_eq!(bytes, 6583);
+    assert_eq!(bytes, 6519);
     assert_eq!(policy.policy.ceiling.delegation.kinds, defaults.rules.ceiling.delegation.kinds);
     assert!(bytes <= engine.limits.core.policy_bytes, "snapshot {bytes}, limit {}", engine.limits.core.policy_bytes);
     assert_eq!(

@@ -35,7 +35,7 @@ fn the_opener_and_the_two_hour_check_run_on_three_workers() {
         let worker = cluster.worker(name);
         assert_eq!(worker.end(), Some(&End::Worker(temper_service::worker_alone::End::Drained)), "{name} drained");
     }
-    assert_eq!(cluster.worker("ws").ran(), &[case::DIRECTOR, case::CHECK], "ws ran both chats");
+    assert_eq!(cluster.worker("ws").ran(), &[case::DIRECTOR, case::CHECK], "ws ran both directors");
     assert_eq!(cluster.worker("s2").ran(), &[case::BENCHMARK], "s2 ran only the benchmark");
     // A parks between its wakes, so its activations' count is the engine's; the tasks are not.
     let s1 = cluster.worker("s1").ran();

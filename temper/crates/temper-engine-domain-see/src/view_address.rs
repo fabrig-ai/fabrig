@@ -7,7 +7,6 @@ use skein_lib::{List, bytes};
 /// One address from a chat reply's `view` block.
 #[derive(Debug)]
 pub enum ViewAddress {
-    Way(Box<[u8]>),
     Path { repository: Box<[u8]>, branch: Option<Box<[u8]>>, revision: Option<u32> },
     Proposal { proposer: Proposer, number: u64 },
     Charter { number: u32, revision: Option<u32> },
@@ -60,18 +59,6 @@ pub fn view_address(line: &[u8]) -> ViewAddress {
         words.push(line.get(from..).expect("address word")).expect("bounded address");
     }
     let mut words = words.as_slice();
-    if let Some((first, names)) = words.split_first()
-        && *first == b"way"
-    {
-        if names.is_empty() {
-            return ViewAddress::Unknown;
-        }
-        let mut name = Box::from(b"".as_slice());
-        for word in names {
-            name = bytes::concat(&[&name, if name.is_empty() { b"" } else { b" " }, word]);
-        }
-        return ViewAddress::Way(name);
-    }
     let mut revision = None;
     if let [rest @ .., b"@revision", number] = words {
         let Some(number) = natural(number) else { return ViewAddress::Unknown };

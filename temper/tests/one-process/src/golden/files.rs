@@ -132,11 +132,11 @@ pub(crate) fn load(directory: &Path) -> Machine {
     disk
 }
 
-/// Give the kept floor and dev copies the two frame layouts from dev's registry.
+/// Apply the frame registration and the operator's settings change to the loaded copy.
 pub(crate) fn load_kept(directory: &Path) -> Machine {
     let mut disk = load(directory);
     assert_eq!(active(&mut disk), b"1\n", "kept source generation");
-    edit_log(&mut disk, temper_deployment_fixtures::frame_registry_commit);
+    edit_log(&mut disk, temper_deployment_fixtures::prepare_log);
     disk
 }
 
@@ -163,7 +163,7 @@ pub(crate) fn change_record(disk: &mut Machine, key: &[u8], value: Option<&[u8]>
     });
 }
 
-/// Append a map commit only in the loaded copy; the fixture stays byte-for-byte.
+/// Append map commits only in the loaded copy; the fixture stays byte-for-byte.
 fn edit_log(disk: &mut Machine, commit: impl FnOnce(&[u8]) -> Box<[u8]>) {
     let path = log::initial_path(&active(disk));
     let root = disk.reopen_root(0);
@@ -240,7 +240,8 @@ pub(crate) fn unchanged(before: &Image, after: &Image) {
 /// A refusal preserves the copy, apart from recovery's two empty next segments.
 pub(crate) fn refused(before: &Image, disk: &mut Machine) {
     let mut after = image(disk);
-    for path in ["generations/1/store/log-00000000000000000103", "generations/1/secrets/log-00000000000000000014"] {
+    // The floor ends at 100; frame registration, the operator change and the floor erasure follow.
+    for path in ["generations/1/store/log-00000000000000000104", "generations/1/secrets/log-00000000000000000014"] {
         let (facts, bytes) = after.remove(&(0, path.as_bytes().to_vec())).expect("recovery's next empty log");
         assert_eq!(facts.is, Is::File);
         assert_eq!(facts.size, 0, "{path}");

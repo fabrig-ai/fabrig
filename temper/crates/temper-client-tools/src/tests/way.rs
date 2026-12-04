@@ -261,7 +261,7 @@ fn start_refuses_contradictions_and_bad_flags_before_reads() {
         ),
         (START, &["--as-allowed", "--effort", "high"], "work start: --model MODEL is required"),
         (START, &["--as-allowed", "--speed", "fast"], "work start: --model MODEL is required"),
-        (START, &["--as-allowed", "--template", "2"], "work start: unknown flag --template"),
+        (START, &["--as-allowed", "--template", "5"], "work start: unknown flag --template"),
         (START, &["--as-allowed", "--charter", "5"], "work start: unknown flag --charter"),
         (START, &["--as-allowed", "--milestone", "812"], "work start: unknown flag --milestone"),
         (CHAT, &["--way", NAME], "chat start takes no --way: a chat's exits are the project's ways"),

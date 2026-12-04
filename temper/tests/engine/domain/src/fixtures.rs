@@ -158,6 +158,24 @@ pub fn revision_delegate() -> (Driver, engine::Assignment, u64) {
     (driver, parent, child)
 }
 
+/// Give a synthetic deployment the gathering shape used by way resolution.
+/// Its existing chat and goal shapes, and all executor grants, stay as supplied.
+pub fn way_shapes(config: &mut engine::Config) {
+    if config.core.defaults.templates.iter().any(|shape| shape.number == 8) {
+        return;
+    }
+    let mut shapes = std::mem::take(&mut config.core.defaults.templates).into_vec();
+    let mut gathering = shapes.iter().find(|shape| shape.number == 2).expect("goal shape").clone();
+    gathering.number = 8;
+    gathering.name = Some(b"milestone".as_slice().into());
+    gathering.shown = b"milestone".as_slice().into();
+    gathering.flags.ended_by = jig_domain_tasks::EndedBy::Requester;
+    gathering.deadline = jig_domain_people::TemplateDeadline::None;
+    gathering.label = 8;
+    shapes.push(gathering);
+    config.core.defaults.templates = shapes.into_boxed_slice();
+}
+
 /// jig's two default templates, the walking chat ended by its result.
 #[must_use]
 pub fn templates() -> Box<[jig_domain_core::Template]> {
@@ -294,7 +312,7 @@ pub fn add_second_account(store: &mut crate::store::Store) {
     store.seed(rows, Box::new([]));
 }
 
-/// Keep temper's actual first-start transaction and wires mark, then account rows at receipt three.
+/// Keep temper's first-start transactions and wires mark, then seed the account rows.
 /// Callers construct a second identical configuration for their cold root; no domain
 /// configuration is cloned by hand and no account/session request precedes the story.
 #[must_use]
@@ -322,13 +340,14 @@ pub fn first_start_over(
     config: engine::Config,
     limits: &engine::Limits,
 ) -> crate::store::Store {
-    // First-start rows, then the separate header-and-wires mark (domain/root-restart.md, 1.1).
-    const FIRST_START_COMMITS: u64 = 2;
+    // With forge kinds declared, the header is saved before the connector
+    // supplies its defaults at Link. Both forms end in a separate wires mark.
+    let first_start_commits = if config.core.kinds.is_empty() { 2 } else { 3 };
     let mut driver = Driver::bootstrap(store, config, limits);
     driver
         .store_checks(jig_conformance::store_check::StoreChecks::none("bootstrap passes its store to the live world"));
     driver.period_sent = true;
     driver.settle();
-    assert_eq!(driver.store.applied, FIRST_START_COMMITS, "first-start rows and start mark");
+    assert_eq!(driver.store.applied, first_start_commits, "first-start rows and start mark");
     driver.into_store()
 }

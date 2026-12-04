@@ -4,7 +4,7 @@ use jig_domain_link::EndpointBound;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::api as raw;
-use skein_lib::{Duration, ReplyTo, Token};
+use skein_lib::{Duration, Token};
 use temper_engine_domain::{self as engine, Key, Record};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_world::forge_routes::{World, box_limits};
@@ -31,6 +31,20 @@ const MODEL_WINDOW: u32 = 1_048_576; // The init template's scripted stock model
 const MODEL_OUTPUT: u32 = 8192;
 const PRICE_UNIT: u32 = 1_000_000;
 const WORKER_SLOTS: u32 = 2; // The running goal and one report delegate.
+
+const ISSUE_WAY: &[u8] = br"
+headline = 'Project issues'
+start = 'director'
+[tasks.director]
+executor = { agent = 'chat' }
+delegates = { goal = {} }
+[tasks.goal]
+executor = { agent = 'chat' }
+tracked = true
+delegates = { report = {} }
+[tasks.report]
+executor = { agent = 'chat' }
+";
 
 fn model() -> engine::Model {
     engine::Model {
@@ -152,17 +166,19 @@ fn delegate(world: &mut World, run: &engine::Assignment, words: &[u8], tracked: 
     authority.delegation.tasks = if tracked { u32::try_from(CHILDREN).expect("bounded children") } else { 0 };
     authority.delegation.depth = u32::from(tracked);
     authority.budget.spend = if tracked { GOAL_BUDGET } else { CHILD_BUDGET };
+    let recipes = jig_domain_core::test_access::core(world.root.test_engine()).work(run.task).expect("issue way");
+    let recipe = recipes.named(if tracked { b"goal".as_slice() } else { b"report" }).expect("issue edge");
     let member = engine::Delegate {
-        recipe: None,
+        recipe: Some(recipe.name.clone()),
         recipes: None,
-        charter: None,
+        charter: recipe.charter_ref(&recipes.name),
         charter_scope: tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
-        tracked: if tracked { Some(1) } else { None },
-        label: 0,
-        flags: tasks::Flags::PLAIN,
+        tracked: recipe.template.tracked,
+        label: recipe.template.label,
+        flags: recipe.template.flags,
         budget: people::Budget::Named,
-        executor: tasks::Executor::Agent { charter: 1 },
+        executor: tasks::Executor::Agent { charter: 17 },
         spec: tasks::Spec {
             job: None,
             asks: false,
@@ -170,12 +186,12 @@ fn delegate(world: &mut World, run: &engine::Assignment, words: &[u8], tracked: 
             parameters: Box::new([]),
             inputs: Box::new([]),
         },
-        contract: tasks::Contract::Report { words: 32 },
+        contract: recipe.template.contract.clone(),
         authority,
         llm: None,
         symbolic_grants: Box::new([]),
         dependencies: Box::new([]),
-        wake: Some(tasks::WakePolicy::DEFAULT),
+        wake: recipe.template.wake,
     };
     let answer = call(world, run, engine::Tool::Delegate { batch: Box::new([member]) });
     let engine::CallAnswer::Delegated(made) = answer else {
@@ -251,7 +267,16 @@ fn configured_chat(
     limits.tasks.result_bytes = OP_BYTES;
     limits.forge.issue_policy.plan_items = PLAN_ITEMS;
     let mut world = World::configured_stock_limits(defaults, &model(), &limits);
-    world.adopt();
+    world.fake_env.limits.limits.files = world.fake_env.limits.limits.files.max(3);
+    world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(OP_BYTES);
+    let mut world = temper_engine_domain_world::starting::method_world(
+        world,
+        &[
+            (b".temper/ways.toml", b"offer = ['issues']\n"),
+            (b".temper/ways/issues.toml", ISSUE_WAY),
+            (b".temper/charters/chat.md", b"+++\nsettings = 'chat'\n+++\nReport work as requested.\n"),
+        ],
+    );
     world.fail_issue_writes = failing;
     let mut bounds = protocol::bounds();
     bounds.turns = 800;
@@ -278,32 +303,15 @@ fn configured_chat(
             },
         },
     }));
-    let intent = world.chat(PROJECT, words);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat batch");
-    };
-    batch[0].contract = people::Contract::Report { words: 32 };
-    batch[0].budget = people::Budget::AsAllowed { cap: None };
-    batch[0].flags.ended_by = people::EndedBy::Requester;
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: ReplyTo::new(Token::new(u64::from(ASK_KEY))),
-                sign_in: world.signed_in.expect("owner session"),
-                key: [ASK_KEY; 16],
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
+    let mut work = temper_engine_domain_world::starting::call(Some(b"issues"));
+    work.words = words.into();
+    work.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    let (task, _, _) = temper_engine_domain_world::starting::started(
+        temper_engine_domain_world::starting::start(&mut world, ASK_KEY, work),
+        b"issues",
+    );
     advance(&mut world);
-    let chat = world.assigned.first().expect("chat assigned").clone();
+    let chat = assigned(&world, task);
     (world, chat)
 }
 
@@ -337,21 +345,17 @@ const REQUEST: &[u8] =
 fn agreed_goal() -> (World, engine::Assignment) {
     let (mut world, chat) = configured_chat(false, &defaults(), REQUEST);
     assert_eq!(world.env.limits.forge.issue_policy.body_bytes, u32::try_from(BODY_BYTES).expect("stock body"));
-    let engine::CallAnswer::Delegated(made) = call(
+    let mut start = engine::ChangeCall::words(REQUEST.into(), None);
+    start.recipe = Some(b"goal".as_slice().into());
+    let answer_start = call(
         &mut world,
         &chat,
-        engine::Tool::Goal {
-            work: engine::RoleWork::default(),
-            recipe: None,
-            agree: true,
-            words: REQUEST.into(),
-            advisor: false,
-        },
-    ) else {
-        panic!("goal delegated");
-    };
+        engine::Tool::Start { batch: Box::new([engine::StartCall { call: start, advisor: None, agree: Some(true) }]) },
+    );
+    let engine::CallAnswer::Delegated(made) = answer_start else { panic!("start the agreed goal: {answer_start:?}") };
+    let goal_task = made[0].task;
     answer(&mut world, &chat, tasks::End::Parked);
-    let goal = assigned(&world, made[0].task);
+    let goal = assigned(&world, goal_task);
     (world, goal)
 }
 
@@ -380,7 +384,11 @@ fn a_goal_and_its_issue_are_titled_by_the_callers_first_line() {
         panic!("item read");
     };
     assert_eq!(item.title.as_ref(), b"Add CSV export to widget");
-    assert!(item.body.starts_with(REQUEST_TITLE), "issue body opens with the request");
+    let body = item.body.strip_prefix(b"<!-- temper:key ").map_or(item.body.as_ref(), |marked| {
+        let end = marked.iter().position(|byte| *byte == b'\n').expect("key line terminator");
+        &marked[end + 1..]
+    });
+    assert!(body.starts_with(REQUEST_TITLE), "issue body opens with the request");
     assert!(item.title.len() + item.body.len() <= BODY_BYTES, "stock edit bound");
     assert_eq!(chip_title(&mut world, goal.task).as_ref(), REQUEST_TITLE);
 }
@@ -392,12 +400,15 @@ fn an_advisor_is_titled_by_the_callers_first_line() {
     let engine::CallAnswer::Delegated(made) = call(
         &mut world,
         &goal,
-        engine::Tool::Goal {
-            work: engine::RoleWork::default(),
-            recipe: None,
-            agree: false,
-            words: b"Inspect widget CSV export.\nRead the code and report a plan; change nothing.".as_slice().into(),
-            advisor: true,
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall {
+                call: engine::ChangeCall::words(
+                    b"Inspect widget CSV export.\nRead the code and report a plan; change nothing.".as_slice().into(),
+                    None,
+                ),
+                advisor: Some(true),
+                agree: None,
+            }]),
         },
     ) else {
         panic!("advisor delegated");
@@ -491,13 +502,12 @@ fn a_refused_projection_holds_neither_the_goal_nor_its_close() {
 
 #[test]
 fn a_pending_closing_projection_finishes_after_a_cold_restart() {
-    use temper_engine_domain_world::forge_routes::HoldWrite;
     let (mut world, chat, goal) = world(false);
     let number = issue(&world, goal.task).number.expect("issue opened before closing");
     let key = Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Projection(
         jig_domain_core::ProjectionKey::Goal(goal.task),
     )));
-    world.hold_write_answers = Some(HoldWrite::All);
+    world.lose_issue_close = Some(number);
     report(&mut world, &goal, REPORT);
     for _ in 0..STEPS {
         let closing = matches!(world.store.rows.get(&key),
@@ -505,16 +515,14 @@ fn a_pending_closing_projection_finishes_after_a_cold_restart() {
                 jig_domain_core::ProjectionRecord::GoalHot { pending, .. }
             )))) if !pending.is_empty()
         );
-        if closing {
+        if closing && world.lost_issue_close.is_some() {
             break;
         }
-        // Settle earlier live feeds and resource releases, keeping the final
-        // closing feed's write answers with the process that will be lost.
-        world.events.extend(world.held_write_answers.drain(..));
+        // Let resource releases and earlier feeds settle before taking the cut.
         world.tick();
     }
     advance(&mut world);
-    assert!(!world.held_write_answers.is_empty(), "real writer has an unanswered closing effect");
+    assert!(world.lost_issue_close.is_some(), "real writer has an unanswered closing effect");
     assert!(issue(&world, goal.task).pending.is_some(), "closing writer remains pending");
     let Some(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Projection(
         jig_domain_core::ProjectionRecord::GoalHot { goal: retained, pending, .. },
@@ -526,14 +534,18 @@ fn a_pending_closing_projection_finishes_after_a_cold_restart() {
     assert_eq!(pending.len(), 1, "forge closing settlement remains owed");
     let connector = pending[0];
     assert!(world.store.pending.is_empty(), "crash after the closing writes are durable");
-    let entry = issue(&world, goal.task).pending.expect("uncertain closing edit");
+    let entry = issue(&world, goal.task).pending.expect("uncertain closing write");
     let Some(Record::Forge { row }) = world.store.rows.get(&Key::Forge(forge::Key::Entry(entry))) else {
         panic!("durable closing entry")
     };
     let forge::Stored::Entry { entry, .. } = row.as_ref() else { panic!("closing entry row") };
     let write = entry.effect.write.clone();
-    assert!(matches!(write, skein_forge::api::Write::Edit { number: item, .. } if item == number));
-    let expires = entry.attempt.expect("unanswered edit was sent").expires;
+    assert_eq!(world.lost_issue_close.as_ref(), Some(&write));
+    assert!(
+        matches!(write, skein_forge::api::Write::Close { number: item } if item == number),
+        "closing write: {write:?}"
+    );
+    let expires = entry.attempt.expect("unanswered closing write was sent").expires;
     assert!(world.env.wall < expires, "the cut loses the answer before the attempt expires");
     world.store.crash(9762);
     let mut restarted = World::configured_stock_limits(&defaults(), &model(), &world.env.limits);
@@ -558,7 +570,12 @@ fn a_pending_closing_projection_finishes_after_a_cold_restart() {
         }
     }
     assert!(crossed_expiry, "the recovered forge reached its attempt alarm");
-    assert_eq!(restarted.writes.iter().filter(|sent| **sent == write).count(), 1, "one resend after expiry");
+    assert_eq!(
+        restarted.writes.iter().filter(|sent| **sent == write).count(),
+        1,
+        "one resend after expiry: {:?}",
+        restarted.writes
+    );
     assert!(restarted.root.ready());
     assert_reported(&restarted, chat.task, goal.task);
     assert!(!restarted.store.rows.contains_key(&Key::Forge(forge::Key::Issue(goal.task))));

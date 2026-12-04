@@ -510,8 +510,8 @@ ProjectGates: ceilings encoded=1114244 decoded=1114240; at_most(3) encoded=7 dec
 ProjectLanding: ceilings encoded=53 decoded=0; at_most(3) encoded=53 decoded=0
 ProjectQuestions: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ProjectTriager: ceilings encoded=37 decoded=32; at_most(3) encoded=9 decoded=3
-ProjectWays: ceilings encoded=7 decoded=0; at_most(3) encoded=7 decoded=0
-ProjectWords: ceilings encoded=608 decoded=600; at_most(3) encoded=14 decoded=6
+ProjectWays: ceilings encoded=0 decoded=0; at_most(3) encoded=0 decoded=0
+ProjectWords: ceilings encoded=0 decoded=0; at_most(3) encoded=0 decoded=0
 Projected: ceilings encoded=17464 decoded=24576; at_most(3) encoded=107 decoded=72
 ProposedEffect: ceilings encoded=11606973 decoded=11607093; at_most(3) encoded=245 decoded=126
 Protection: ceilings encoded=3145746 decoded=3145728; at_most(3) encoded=24 decoded=6

@@ -15,13 +15,23 @@ const CHAT: u64 = 1;
 impl Story {
     #[must_use]
     pub fn writing_chat(seed: u64) -> Self {
+        Self::writing_chat_then(seed, Script::Park)
+    }
+
+    /// Keep the chat's turn live after it delegates, without sending a parked answer.
+    #[must_use]
+    pub fn writing_chat_without_parking(seed: u64) -> Self {
+        Self::writing_chat_then(seed, Script::Wait)
+    }
+
+    fn writing_chat_then(seed: u64, after_delegate: Script) -> Self {
         let scripts = vec![
             Box::new([
                 Script::Writing,
                 Script::Text { turn: TURN, offset: 0, text: Box::from(b"Writing".as_slice()) },
                 Script::Silence { for_: WRITING },
                 Script::Call(Call::Delegate { words: Box::from(b"ask the requester".as_slice()), budget: 10 }),
-                Script::Park,
+                after_delegate,
             ]) as Box<[Script]>,
             Box::new([
                 Script::Call(Call::Question { target: CHAT, words: Box::from(b"Which next?".as_slice()) }),

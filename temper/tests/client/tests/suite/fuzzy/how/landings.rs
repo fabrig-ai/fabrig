@@ -131,9 +131,6 @@ impl Drawing {
                 route.map(|path| {
                     wire::ways_panel(&w::WaysPanel {
                         project: 1,
-                        words: None,
-                        ways: List::with_capacity(0),
-                        current: None,
                         own: path,
                         rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
                         may_change: false,
@@ -235,7 +232,7 @@ impl Drawing {
             nodes
                 .iter()
                 .any(|node| node.name.as_deref() == Some(b"Budgets") && node.role == Role::Heading { level: 2 }),
-            live > 0 || parts.budget.is_some()
+            live > 0
         );
     }
 }

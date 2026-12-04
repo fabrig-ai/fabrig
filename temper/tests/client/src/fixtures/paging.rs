@@ -1,5 +1,5 @@
 //! The template's small document pages, independent of other client fixtures (client/ctl/testing.md, 2).
-use super::{Joint, Temper, World, domain_limits, make_goal_with_delegation, report_task, world_with};
+use super::{Joint, Temper, World, domain_limits, make_goal, report_task, work_ways::work_report_delegate, world_with};
 use jig_domain_authority::Executor;
 use jig_domain_tasks as tasks;
 use temper_engine_domain as engine;
@@ -14,7 +14,7 @@ pub fn world(seed: u64) -> World<Temper, Joint> {
         Joint::with_delegate_kinds(seed, &domain_limits(), DELEGATES, ROWS, &[Executor::Charter(1), Executor::Role(0)]);
     let mut world = world_with(seed, front);
     let front = world.front();
-    let goal = make_goal_with_delegation(front, false, Some(DELEGATES));
+    let goal = make_goal(front);
     assert_eq!(goal, 1);
     let parent = front.engine.last_assignment();
     let mut person = report_delegate(b"Bounds person", Box::new([]));
@@ -23,11 +23,19 @@ pub fn world(seed: u64) -> World<Temper, Joint> {
     person.authority.tools = tasks::Tools(0);
     let batches = [
         vec![
-            report_delegate(b"Bounds dependency", Box::new([])),
-            report_delegate(b"Bounds ended", Box::new([engine::Dependency::Batch(0)])),
+            work_report_delegate(&front.engine, goal, b"Bounds dependency", Box::new([])),
+            work_report_delegate(&front.engine, goal, b"Bounds ended", Box::new([engine::Dependency::Batch(0)])),
         ],
-        vec![person, report_delegate(b"Bounds waiting one", Box::new([engine::Dependency::Batch(0)]))],
-        vec![report_delegate(b"Bounds waiting last", Box::new([engine::Dependency::Existing(4)]))],
+        vec![
+            person,
+            work_report_delegate(&front.engine, goal, b"Bounds waiting one", Box::new([engine::Dependency::Batch(0)])),
+        ],
+        vec![work_report_delegate(
+            &front.engine,
+            goal,
+            b"Bounds waiting last",
+            Box::new([engine::Dependency::Existing(4)]),
+        )],
     ];
     for (index, batch) in batches.into_iter().enumerate() {
         let sequence = u32::try_from(index + 1).expect("three delegation calls");

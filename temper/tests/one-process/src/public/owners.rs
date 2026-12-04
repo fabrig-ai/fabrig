@@ -20,6 +20,8 @@ const CHAT_REQUEST: &str = "PRIVATE_WORDS";
 const PUBLIC_PROJECT: u32 = 1;
 const PRIVATE_PROJECT: u32 = 2;
 const OTHER_PUBLIC_PROJECT: u32 = 3;
+// Accepted gathering T2 is under chat T1, the root of C3's private branch.
+const CHANGE_BRANCH: &[u8] = b"temper/1/c3";
 const PRIVATE_MARKERS: &[&[u8]] = &[
     CHAT_TITLE.as_bytes(),
     CHAT_REQUEST.as_bytes(),
@@ -39,6 +41,7 @@ const PRIVATE_MARKERS: &[&[u8]] = &[
     b"main",
     b"temper/",
     fixtures::MERGE_BRANCH,
+    CHANGE_BRANCH,
     deployment::REVIEW_TITLE.as_bytes(),
     deployment::REVIEW_REPORT.as_bytes(),
     deployment::FORGE_WEB.as_bytes(),
@@ -52,14 +55,27 @@ pub(super) struct Walk {
     stage: usize,
     calls: Vec<u64>,
     task: Option<u64>,
+    change: Option<u64>,
     wake: Option<Time>,
     landing: Cell<Option<(u64, bool)>>,
 }
 impl Walk {
     pub fn new(store: Rc<RefCell<Store>>, revoke: bool) -> Self {
-        Self { revoke, store, stage: 0, calls: Vec::new(), task: None, wake: None, landing: Cell::new(None) }
+        Self {
+            revoke,
+            store,
+            stage: 0,
+            calls: Vec::new(),
+            task: None,
+            change: None,
+            wake: None,
+            landing: Cell::new(None),
+        }
     }
     pub fn ready(&self, caller: &Caller, visitor: &Visitor) -> bool {
+        if caller.answers.iter().any(|answer| answer.exit != skein_io::kernel::Exit::Code(0)) {
+            return true;
+        }
         match self.stage {
             0 => true,
             1 => caller.answers.len() == 6,
@@ -69,8 +85,8 @@ impl Walk {
         }
     }
     fn setup_answers(&self) -> usize {
-        // Sign-in, publish, account, connect, list, adopt, chat; the sweep adds a private project.
-        if self.revoke { 7 } else { 8 }
+        // Through the accepted goal; the sweep also adds a private project.
+        if self.revoke { 10 } else { 11 }
     }
     fn change_ready(&self) -> bool {
         if self.revoke {
@@ -128,8 +144,7 @@ impl Walk {
                         task.project,
                         task.tracked,
                         task.flags.conversation,
-                        matches!(task.phase, jig_domain_tasks::Phase::Closing(_)),
-                        matches!(task.phase, jig_domain_tasks::Phase::Ended(_)),
+                        format!("{:?}", task.phase),
                     ))
                 } else {
                     None
@@ -161,7 +176,17 @@ impl Walk {
             })
             .map(|row| format!("{row:?}"))
             .collect();
-        format!("merge stage {}, tasks {tasks:?}, landings {landings:?}", self.stage)
+        let revision = self.store.borrow().rows.values().find_map(|row| {
+            let temper_engine_domain::Record::Forge { row } = row else { return None };
+            let temper_engine_domain_forge::Stored::DotTemperRevision(revision) = row.as_ref() else { return None };
+            Some(format!(
+                "revision {} files {} refused {:?}",
+                revision.number,
+                revision.files.len(),
+                revision.refused.as_ref().map(|refusal| String::from_utf8_lossy(&refusal.words))
+            ))
+        });
+        format!("merge stage {}, tasks {tasks:?}, landings {landings:?}, {revision:?}", self.stage)
     }
     pub fn wake(&self) -> Option<Time> {
         self.wake
@@ -242,7 +267,7 @@ impl Walk {
                         _ => {}
                     }
                 }
-                crate::stories::prepare_merge_branch(transport);
+                crate::stories::prepare_merge_branch_named(transport, CHANGE_BRANCH);
                 // A turn's merged members are detected before their changes close.
                 skein_fake_forge_domain::manual_merges(
                     &mut transport.forge.borrow_mut().domain,
@@ -252,19 +277,27 @@ impl Walk {
                         autodetect_manual_merge: true,
                     },
                 );
+
                 service::command(
                     caller,
                     &[
                         "chat",
                         "start",
-                        "--template",
-                        "chat",
                         "--project",
                         "1",
                         "--key",
                         "public-chat",
+                        "--budget",
+                        "0.30",
                         &format!("{CHAT_TITLE}\n{CHAT_REQUEST}"),
                     ],
+                );
+                service::command(caller, &["task", "show", "1", "--until", "offered", "--timeout", "10"]);
+
+                service::command(caller, &["way", "list", "--project", "1"]);
+                service::command(
+                    caller,
+                    &["task", "accept", "1", "1", "--budget", "0.50", "--key", "public-change", "--json"],
                 );
                 if !self.revoke {
                     service::command(
@@ -275,24 +308,42 @@ impl Walk {
                 self.stage = 2;
             }
             2 => {
-                if caller.answers.len() != self.setup_answers() {
-                    return Ok(false);
-                }
                 for answer in &caller.answers {
                     match (&(answer.exit), &(skein_io::kernel::Exit::Code(0))) {
                         (left, right) if left != right => {
                             let finding = format!(
-                                "public merge setup: {} {}",
+                                "public merge setup: {} {} ({})",
                                 String::from_utf8_lossy(&answer.output),
-                                String::from_utf8_lossy(&answer.error)
+                                String::from_utf8_lossy(&answer.error),
+                                self.diagnostic(),
                             );
                             return Err(format!("{finding}\n left: {left:?}\nright: {right:?}"));
                         }
                         _ => {}
                     }
                 }
+                if caller.answers.len() != self.setup_answers() {
+                    return Ok(false);
+                }
                 if !self.change_ready() {
                     return Ok(false);
+                }
+                let accepted: serde_json::Value = serde_json::from_slice(&caller.answers[9].output)
+                    .map_err(|why| format!("accepted change: {why}"))?;
+                let goal = accepted["task"].as_u64().ok_or_else(|| format!("accepted goal: {accepted}"))?;
+                let started_change = self.store.borrow().rows.values().any(|row| {
+                    let temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(
+                        jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
+                    )) = row
+                    else {
+                        return false;
+                    };
+                    task.work == goal
+                        && task.number != goal
+                        && matches!(task.executor(), jig_domain_tasks::Executor::Procedure { connector: 1, code: 2 })
+                });
+                if !started_change {
+                    return Err(String::from("the accepted public goal started its change"));
                 }
                 self.calls.push(visitor.send(
                     fixtures::CLIENTS,
@@ -332,7 +383,7 @@ impl Walk {
                     }
                     _ => {}
                 }
-                match (&(goal.line.title.as_ref()), &(b"@edit Public change title")) {
+                match (&(goal.line.title.as_ref()), &deployment::CARD_TITLE.as_bytes()) {
                     (left, right) if left != right => {
                         let finding = String::from("assertion `left == right` failed");
                         return Err(format!("{finding}\n left: {left:?}\nright: {right:?}"));
@@ -345,7 +396,8 @@ impl Walk {
                         + goal.line.delegates.held
                         + goal.line.delegates.closing
                         + goal.line.delegates.ended),
-                    &(goal.tree.len()),
+                    &u32::try_from(goal.tree.iter().filter(|line| line.parent == Some(goal.line.task)).count())
+                        .expect("public tree bound"),
                 ) {
                     (left, right) if left != right => {
                         let finding = String::from("assertion `left == right` failed");
@@ -354,6 +406,16 @@ impl Walk {
                     _ => {}
                 }
                 self.task = Some(goal.line.task);
+                // The board names the change with its public identifier, not its stored task number.
+                self.change = Some(
+                    goal.tree
+                        .iter()
+                        .find(|line| {
+                            line.parent == Some(goal.line.task) && line.executor == p::PublicExecutor::Procedure
+                        })
+                        .ok_or_else(|| String::from("the accepted change is in the public goal's tree"))?
+                        .task,
+                );
                 if self.revoke {
                     self.stage = 100;
                     // The card and change each draw on the public byte budget.
@@ -396,14 +458,15 @@ impl Walk {
             200..=205 => return self.cross_project(visitor, project),
             _ => {
                 let row = (self.stage - 4) / 2;
-                let task = self.task.ok_or_else(|| String::from("public change"))?;
+                let task = self.task.ok_or_else(|| String::from("public card"))?;
+                let change = self.change.ok_or_else(|| String::from("public change"))?;
                 let paths = [
                     jig_target("1"),
                     jig_target(&format!("2/{project:016x}")),
                     jig_target(&format!("3/{project:016x}/{task:016x}")),
-                    forge_target(&format!("1/{project:016x}/{task:016x}")),
+                    forge_target(&format!("1/{project:016x}/{change:016x}")),
                     forge_target(&format!("2/{project:016x}")),
-                    forge_target(&format!("3/{project:016x}/{task:016x}")),
+                    forge_target(&format!("3/{project:016x}/{change:016x}")),
                     target(0, temper_client_protocol_wire::PUBLIC_LAYOUT, "1"),
                     target(2, jig_client_protocol_wire::PUBLIC_LAYOUT, &format!("2/{project:016x}")),
                     jig_target("65535"),
@@ -430,7 +493,7 @@ impl Walk {
                         _ => {}
                     }
                     service_checks::policy(answer, true)?;
-                    declared(row, answer, project, task)?;
+                    declared(row, answer, project, if matches!(row, 3..=5) { change } else { task })?;
                     if let Some(marker) = PRIVATE_MARKERS.iter().find(|marker| contains(&answer.body, marker)) {
                         return Err(format!("private source in {}: {}", paths[row], String::from_utf8_lossy(marker)));
                     }
@@ -514,10 +577,11 @@ impl Walk {
         use jig_client::contract as c;
         const CARD: usize = 2;
         const CHANGE: usize = 3;
-        let task = self.task.ok_or_else(|| String::from("public task"))?;
+        let task = self.task.ok_or_else(|| String::from("public card"))?;
+        let change = self.change.ok_or_else(|| String::from("public change"))?;
         let paths = [
             jig_target(&format!("3/{project:016x}/{task:016x}")),
-            forge_target(&format!("1/{project:016x}/{task:016x}")),
+            forge_target(&format!("1/{project:016x}/{change:016x}")),
         ];
         match self.stage {
             100 | 103 => {
@@ -558,7 +622,7 @@ impl Walk {
                             return Err(format!("{path}: Unknown has no body"));
                         }
                     } else {
-                        declared(kind, answer, project, task)?;
+                        declared(kind, answer, project, if kind == 2 { task } else { change })?;
                     }
                 }
                 if revoked {
@@ -767,7 +831,7 @@ fn declared(row: usize, answer: &Answer, project: u64, task: u64) -> Result<(), 
                 }
                 _ => {}
             }
-            match (&(card.line.title.as_ref()), &(b"@edit Public change title")) {
+            match (&(card.line.title.as_ref()), &deployment::CARD_TITLE.as_bytes()) {
                 (left, right) if left != right => {
                     let finding = String::from("assertion `left == right` failed");
                     return Err(format!("{finding}\n left: {left:?}\nright: {right:?}"));

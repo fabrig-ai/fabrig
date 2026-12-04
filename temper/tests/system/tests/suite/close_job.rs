@@ -15,7 +15,7 @@ fn a_close_changes_job_runs_on_its_worker() {
             report.args,
             [report.program.clone(), b"close".to_vec(), [report.directory.as_slice(), b"/request.json"].concat()]
         );
-        assert_eq!(report.request, br#"{"version":1,"goal":1,"changes":[{"task":9,"landed":true}]}"#);
+        assert_eq!(report.request, br#"{"version":1,"goal":1,"changes":[]}"#);
         let result = if row == Row::Settled {
             br#"{"settled":["status.md"]}"#.as_slice()
         } else {

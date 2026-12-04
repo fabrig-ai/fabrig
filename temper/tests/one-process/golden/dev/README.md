@@ -20,6 +20,12 @@ loader uses the shared `temper-deployment-fixtures` helper that appends the
 same commit to the shell stories' host copy of the floor. The kept bytes
 predate that open and do not change.
 
+`temper-deployment-fixtures::prepare_log` then appends the operator's settings
+revision, removing charters 1 and 12 from delegation in the rules and policies
+and resetting any overlays of either. It converts the edits back to the stored
+layouts using the registry's schema texts, advances the deployment header, and
+leaves live work on its old revision. Only the loaded copy takes these commits.
+
 `state/`, `worker/`, `client/` and `setup/` are the four machine roots.
 `modes.txt` records private modes and empty directories that git cannot keep;
 the floor's loader recreates them. Host `dot-git` components represent machine

@@ -8,7 +8,7 @@ second milestone, where their work stands and how a piece of it ran
 proposal of settings an owner accepts (`agents.md`, 1).
 
 - **Its charter, 11:** its instructions `ask.txt` in the `stock` module (below);
-  its models in Ask temper's order and charter 1's run
+  its models in Ask temper's order and the stock agent's run limits
   (`../../protocol/configuration/stock.md`);
   its `tools` the asking and settings families,
   3,072; no inspect, modify, shell or agents; so its runs have no workspace
@@ -19,9 +19,9 @@ proposal of settings an owner accepts (`agents.md`, 1).
   `../../draft/ask-temper.md`, section 8, whole, its part *Remembering* among
   them, but of its part *Showing* all but the first
   step: its first paragraph, its `view` example, its Views line naming
-  `path`, `way`, `charter` and `proposal` alone, and its paragraph on ways,
+  `path`, `charter` and `proposal` alone, and its paragraph on ways,
   the views the client draws (`../../client/pages/chat/conversation.md`, 3); and
-  its sketch line in skein's flow subset as `chat.txt` names it, with no
+  its sketch line in skein's one-path flow subset, with no
   actors' marks: who acts at a node is its caption's word, an agent, code
   or a person, and its example is the draft's what-if in that form. Its first paragraph opens with `agents.md`, 3's rule
   (*What a document draws*): "Draw whatever a picture says faster than
@@ -112,17 +112,17 @@ chat's person, of the chat's project alone, through jig's run read as its person
 
 | Address | Answers | Over | `see:` |
 |---|---|---|---|
-| `settings` | the inventory, as the `settings` read gives it (`tools.md`): the newest revision; each setting by kind and number with the revision that last changed it; the revisions held; the proposals of settings waiting; then the project's repositories, its people with their roles and forge identities, the owned forges' accounts and the offer (`agents.md`, 1) | the `settings` family's inventory, with the root's context of `agents.md`, 1 | `settings charter N · settings template N · settings policy N · settings model N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-ways · settings project-questions · settings project-classes · settings project-areas · revisions · help settings` |
+| `settings` | the inventory, as the `settings` read gives it (`tools.md`): the newest revision; each setting by kind and number with the revision that last changed it; the revisions held; the proposals of settings waiting; then the project's repositories, its people with their roles and forge identities, the owned forges' accounts and the offer (`agents.md`, 1) | the `settings` family's inventory, with the root's context of `agents.md`, 1 | `settings charter N · settings template N · settings policy N · settings model N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-questions · settings project-classes · settings project-areas · revisions · help settings` |
 | `settings charter N`, `template N`, `policy N`, `model N`, `forge-charter N`, `settings rules` | that setting whole, at the newest revision, as `settings` gives it | the family's setting read | `settings · revisions · help settings-fields` |
 | `settings template-goal N` | template N's work: whether its coordinator designs first and makes a close-out, or, with none stored, that it plans and makes none, marked so (`agents.md`, 1) | the family's setting read, kind 11 | `settings template N · ways · help settings-fields` |
 | `settings landing-rule N` | the deployment's landing rule N whole, at the newest revision, as `settings` gives it | the family's setting read, kind 1 | `settings landing · settings · help landing-rule` |
 | `settings landing-rule N project` | the chat's project's landing rule N whole, at the newest revision, as `settings` gives it; `project` is that word, never the project's number | the family's setting read, kind 2 | `settings landing · settings · help landing-rule` |
-| `settings project-ways`, `settings project-questions`, `settings project-classes` | the chat's project's ways, questions or classes, at their stock where none is stored, marked so (`agents.md`, 1) | the family's setting read, kinds 7, 6 and 8 | `settings · revisions · help settings-fields` |
-| `settings charter-words N`, `settings project-words` | a charter's words, at the stock's where none is stored, marked so, or that it has none; the chat's project's words, or that it has none (`agents.md`, 1) | the family's setting read, kinds 9 and 10 | `settings · revisions · help settings-fields` |
-| `settings project-areas` | the project's areas (`../areas.md`, 2): from its file, `from .temper/areas.toml at COMMIT12` and kind 14's entries it lacks; else kind 14's written out as a file to propose (`../../protocol/areas-file.md`, 5) | kind 14, the home's revision | `settings` |
+| `settings project-questions`, `settings project-classes` | the chat's project's questions or classes, at their stock where none is stored, marked so | the family's setting read, kinds 6 and 8 | `settings · revisions · help settings-fields` |
+| `settings charter-words N` | a charter's words, at the stock's where none is stored, marked so, or that it has none | the family's setting read, kind 9 | `settings · revisions · help settings-fields` |
+| `settings landing-rule N` | the deployment's landing rule N whole, at the newest revision, as `settings` gives it | the family's setting read, kind 1 | `settings landing · settings · help landing-rule` |
 | `settings landing` | the project's landing: by queue or by turn, its merge job or none, its after-landing retries and a verification's bound, and each of its repositories with how many gates and tiers it has; then that it is no setting yet, set in temper's configuration by whoever runs temper here, so that no proposal changes it | the forge's landing state, from the configuration's `landing` member (`../../protocol/configuration/engine.md`), which kinds 4 and 5 are to hold (13.2) | `settings gates OWNER/NAME · settings landing-rule N · settings landing-rule N project · help landing` |
 | `settings gates OWNER/NAME` | a repository's test gates, each with its workflow, its ignored paths and whether it blocks, and its tiers, each with its workflow, artifact and the branch it follows, and its description where it has one (`../../protocol/configuration/engine.md`); where they come from its file, `from .temper/ci.toml at COMMIT12`, else, from kind 5, the same written out as a `.temper/ci.toml` with kind 4's tries where not the stock's, for a change to propose (`../../protocol/ci-file.md`, 6; `../landing-settings.md`, 1.4); then the same line on its being no setting yet | the same state | `settings landing · file OWNER/NAME PATH` |
-| `ways` | the stock ways over the chat's project, from the forge's `ways` document for the chat's person (`../../protocol/configuration/settings.md`, 8): a block a way, its name, then `now` where the project runs it, its headline, its line, and its path as one line of stops, each its words and, in brackets, its actor, then `, when needed` for a stop made only when needed and `; ` and its small words where it has them (`repair (an agent, when needed; tests, review)`), joined by ` → `; then, where the project runs none, `Yours`, its own path; then, where the project holds a rule by path, `Rules by path` and a line a row, its paths, then `: review `, its review, `; sign-off `, its sign-off, each `none` where empty, and `; lands `, when it lands, then its note on a line (`../forge/change/branch-path.md`, *Rules by path*); then whether the person may change the settings, in a line | the root's `ways` document (`../forge/change/branch-path.md`), made as the client's is | `settings rules · settings landing · settings project-ways · settings project-words · settings charter-words N · help settings` |
+| `ways` | the project's landing path and its offered ways, with their own paths; rules by path and whether the reader may change the settings | the forge's `ways` document (`../forge/change/branch-path.md`, 2.1), as the client reads it | `settings rules · settings landing · settings charter-words N · help settings` |
 | `revisions` | the history's newest page, as `settings`' history read gives it: each revision with who decided it, when, the proposal it came from, and its items without values | the family's history read | `revision N · settings · help revision` |
 | `revision N` | one revision: who decided it, when, from which proposal, whether it moved running work, its items with their values or sizes | the family's revision read | `revisions · proposal tN/K · proposal pN/K · settings` |
 | `proposal tN/K`, `proposal pN/K` | a proposal of settings, a task's in the chat's project or a party's: its reason, its items, its review against the newest settings while waiting, its state and outcome | the family's proposal read (jig's `domain/engine/executors-tools.md`, 1), rendered compactly by `temper-settings-form` beside a revision | `revision N · revisions · help proposal` |
@@ -294,17 +294,10 @@ configuring form's calls (`tools.md`) decode as they do, and one answer serves b
     proposing call refused, once, so that a set half lost is never proposed.
   - **Only an asking charter's run** gives parts, the runs the form is declared
     to; another's `more` is refused.
-- **Words with the settings** (`../../protocol/configuration/settings-kinds.md`, 1, kinds
-  9 and 10): a proposal carries, beside the settings it proposes, the words
-  the pages say them by, as items of their own: for each charter it sets,
-  its `charter-words`, a line of what the charter does; for a change of
-  how the project's work runs that leaves it on no stock way, its
-  `project-words`, a headline naming the way and its chief departure and a
-  lede of a sentence or two. Ask temper's instructions say to write them, in
-  the person's terms (`ask.txt`'s *Configuring*); the tool checks them as it
-  checks any item of temper's kinds, decoded at the call and judged at
-  acceptance, and adds none of its own. temper enforces no pairing: words
-  are text agents write, and a proposal without them leaves the ones kept.
+- **Words with the settings:** Ask temper proposes a `charter-words`
+  line in the person's terms for each charter it sets. The tool treats
+  it as any other kind 9 item (`../../protocol/configuration/settings-kinds.md`,
+  1). A way's headline and line go in the way file, not a settings item.
 - **A new item's number:** a template, charter or policy it proposes at a
   number the settings don't hold takes the lowest number from 33 that the
   inventory shows free, a deployment's own range, and a model it adds the
@@ -476,7 +469,7 @@ entry's description, its body empty.
   fit numbered. jig gives it where the run's charter names the asking family
   and its task's authority holds it, so of the stock's charters charter 11's
   runs alone read it: policy 1's roles hold the family for every task their
-  person starts, but a chat of charter 1, a goal or a design session names
+  person starts, but a chat in its own copy or a goal names
   no asking family in its charter and reads no list. A deployment's own
   charter that names the asking family reads it too, whether or not it is an
   asking one (`tools.md`).
@@ -492,7 +485,7 @@ entry's description, its body empty.
   engine's domain world's note tests, each with the stored entries and the
   answer; its words as one table of `temper-engine-smith`'s; a note
   remembered in one Ask temper chat and read in the brief of the next, and
-  absent from the brief of the same person's chat of charter 1; a
+  absent from the brief of the same person's chat in its own copy; a
   turn read by another role of the project with the list and the calls
   withheld, and whole by its person.
 

@@ -70,6 +70,7 @@ impl Watches {
 
     pub(crate) fn bind_subject(&mut self, subject: Subject) -> Result<Id<WatchedSubject>, Subject> {
         let mut existing = None;
+        // Retired slots still iterate until reclaim; they cannot take another watch.
         for (name, bound) in &self.view_names {
             // Iteration includes slots retired in this pass. A subject with
             // no watchers is already on its way to reclaim.
@@ -99,7 +100,7 @@ impl Watches {
     }
 
     pub(crate) fn release_subject(&mut self, name: Id<WatchedSubject>) {
-        let subject = self.view_names.get_mut(name).expect("bound watched subject");
+        let Some(subject) = self.view_names.get_mut(name) else { return };
         subject.watchers = subject.watchers.checked_sub(1).expect("an ending watch owns its subject");
         if subject.watchers == 0 {
             if let Subject::Summary { project } = subject.subject {

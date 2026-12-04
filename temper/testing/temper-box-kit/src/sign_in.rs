@@ -757,7 +757,7 @@ fn plan_chat(directory: &Path, issuer: oauth::Peer, exceeded: bool) {
                     "chat",
                     "start",
                     "--template",
-                    "chat",
+                    "ask-temper",
                     "--project",
                     "1",
                     "--model",

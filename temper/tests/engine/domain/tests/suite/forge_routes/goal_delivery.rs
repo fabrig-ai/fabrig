@@ -2,7 +2,7 @@
 //! (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/change/drift.md, 1, and temper/docs/design/domain/forge/change/questions.md, 1, and temper/docs/design/domain/forge/branches.md, 1;
 //! temper/docs/design/domain/agent/tools.md;
 //! temper/docs/design/protocol/configuration/reference.md).
-use super::goal_branch::{assert_design_home, branch_tip, forge_hold, goal_request, writer};
+use super::goal_branch::{assert_design_home, branch_tip, forge_hold, writer};
 use super::goal_landing::{assert_goal_holds, ended, finish_run, land_into_goal, row, status};
 use super::*;
 use jig_domain_core::test_access;
@@ -36,7 +36,7 @@ fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assig
         STEPS,
         Gate::default(),
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             turn,
             slots: Some(WORKER_SLOTS),
             result_bytes: Some(RESULT_BYTES),
@@ -44,7 +44,7 @@ fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assig
             // Two goal trains, their producer branches and their round branches can coexist.
             forge_branches: turn.then_some(8),
             ..StoryLimits::default()
-        },
+        }),
     )
     .with_landing_deployment(Box::new([engine::LandingRule {
         sets: Box::new([]),
@@ -68,7 +68,7 @@ fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assig
         client.write_attempts = 2;
         world = world.with_forge_client(client).with_forge_holds(12);
     }
-    world.adopt();
+    let mut world = goal_branch::method(world);
     if project_plan {
         super::goal_landing::project_plan(&mut world);
     }
@@ -77,22 +77,8 @@ fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assig
     } else {
         protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([]))
     });
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(
-        &mut world,
-        GOAL_REQUEST,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal =
+        goal_branch::assign_goal(&mut world, GOAL_REQUEST, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     (world, goal, branch)
@@ -541,22 +527,12 @@ fn a_slot_writers_unmade_push_is_refused_at_its_answer() {
     panic!("the answer's readback refuses and erases the unmade push");
 }
 
-fn push_branch(run: &engine::Assignment) -> Box<[u8]> {
-    run.workspace.repositories[0].push.clone().expect("goal delivery destination")
-}
-
 pub(super) fn deliver(world: &mut World, run: &engine::Assignment, base: u64, file: &[u8]) -> u64 {
     let head = early_start::push(world, run, base, file);
     world.tick();
     status(world, head, raw::Check::Pending);
     early_start::observe_push(world, run);
     head
-}
-
-fn make_delivery(world: &mut World, run: &engine::Assignment, number: u64) -> u64 {
-    let answer = mine(world, run, number, br#"{"words":"Land goal","branch":"mine"}"#);
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("delivery admitted: {answer:?}") };
-    made[0].task
 }
 
 fn land_delivery(world: &mut World, change: u64, head: u64) {
@@ -644,17 +620,15 @@ fn checking(world: &mut World, change: u64, head: u64) {
 }
 
 #[test]
-fn a_delivery_under_its_open_change_is_that_changes_new_head() {
+fn a_child_landing_on_the_delivered_branch_is_the_closers_new_head() {
     let (mut world, goal, branch) = goal_with_plan_owner(false, true);
-    let r = push_branch(&goal);
     let base = branch_tip(&mut world, &branch);
     let h1 = deliver(&mut world, &goal, base, b"first");
-    let c1 = make_delivery(&mut world, &goal, DELIVERY_CALL);
+    let c1 = super::goal_closer::start_landing(&mut world, &goal);
     checking(&mut world, c1, h1);
-    let h2 = world.worker_commit(h1, b"second", b"added");
-    world.worker_push((CHANNEL, goal.task, goal.attempt), &goal.workspace.repositories[0], &r, h2, 1);
+    let goal = super::goal_closer::wake_goal(&mut world, goal.task, GOAL_REQUEST + 1);
+    let h2 = land_into_goal(&mut world, &goal, &branch, SIBLING_CALL, b"second");
     status(&mut world, h2, raw::Check::Pending);
-    early_start::observe_push(&mut world, &goal);
     status(&mut world, h1, raw::Check::Passed);
     let mut read_ci = false;
     for _ in 0..STEPS {
@@ -666,14 +640,16 @@ fn a_delivery_under_its_open_change_is_that_changes_new_head() {
                 || matches!(op, skein_forge::api::Op::Read(skein_forge::api::Read::Pull { number, ci: true })
                     if row(&world, c1).pull == Some(*number))
         });
-        assert_eq!(world.merges, 0, "the superseded head never lands");
-        assert_eq!(writer(&world, &r), None);
+        assert_eq!(world.merges, SIBLING_MERGES, "the superseded head never lands");
+        assert_eq!(writer(&world, &branch), None);
         if read_ci && row(&world, c1).change.state == (State::Checking { head: translate::commit(h2) }) {
             break;
         }
     }
     assert!(read_ci, "CI is read again at the new delivery");
     assert_eq!(row(&world, c1).change.state, State::Checking { head: translate::commit(h2) });
+    let landing = row(&world, c1);
+    goal_landing::pass_landing_ci(&mut world, &landing, translate::commit(h2));
     land_delivery(&mut world, c1, h2);
     let pull = row(&world, c1).pull.expect("delivery pull");
     assert!(!world.writes.iter().any(|write| matches!(write,
@@ -729,10 +705,15 @@ fn a_goals_close_deletes_no_unused_run_branch() {
     let base = branch_tip(&mut world, &branch);
     deliver(&mut world, &goal, base, b"design.md");
     let report = tasks::TaskResult::Report { words: b"Done".as_slice().into() };
-    finish_run(&mut world, &goal, report.clone());
-    await_end(&mut world, goal.task);
+    finish_run(&mut world, &goal, report);
+    goal_landing::wait_finished_goal(&mut world, goal.task);
     world.until(Until::Ready);
-    assert_eq!(ended(&world, goal.task).expect("goal ended").phase, tasks::Phase::Ended(tasks::Ending::Done(report)));
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) =
+        &ended(&world, goal.task).expect("goal ended").phase
+    else {
+        panic!("the goal ended with its report")
+    };
+    assert!(words.ends_with(b"The goal's finish:\n  Done\n"), "the closer preserves the goal's report");
     assert!(!deleted(&world, &r));
     assert!(forge_hold(&world, &r).is_none());
     world.close();
@@ -741,15 +722,14 @@ fn a_goals_close_deletes_no_unused_run_branch() {
 // temper/docs/design/domain/forge/queues.md: a queued change follows its goal's priority-only amendment.
 #[test]
 fn a_goals_priority_amendment_moves_its_queued_change() {
-    let (mut world, goal, branch) = goal_with_plan_owner(false, true);
-    let base = branch_tip(&mut world, &branch);
-    let head = deliver(&mut world, &goal, base, b"priority");
-    let change = make_delivery(&mut world, &goal, DELIVERY_CALL);
+    let (mut world, goal, branch) = running_goal();
+    let (_, head, change) = pending_design_delivery(&mut world, &goal, &branch);
     status(&mut world, head, raw::Check::Passed);
     wait_queued(&mut world, change);
     let old_priority = live_task(&world, goal.task).tracked.expect("tracked goal");
     let before = row(&world, change);
-    assert!(before.way_policy.is_none(), "a plain change records no way");
+    let way = before.way_policy.expect("a child change records its way");
+    assert_eq!(way.priority, None, "the recipe does not give the change its own priority");
     assert_eq!(before.priority, i32::try_from(old_priority).unwrap());
     let priority = old_priority + 1;
     amend_priority(&mut world, goal.task, priority);
@@ -759,9 +739,9 @@ fn a_goals_priority_amendment_moves_its_queued_change() {
         "the goal feed must save its change's new priority"
     );
     land_delivery(&mut world, change, head);
-    finish_run(&mut world, &goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
-    await_end(&mut world, goal.task);
-    world.until(Until::Ready);
+    let current = world.assigned.iter().rev().find(|run| run.task == goal.task).expect("goal after amendment").clone();
+    read_news(&mut world, &current);
+    goal_landing::finish_goal(&mut world, &current);
     world.close();
 }
 

@@ -685,44 +685,9 @@ impl CoreRange {
             }
             CoreRange::ApplicationNotes(range) => {
                 let Core::Notes(child) = key else { return false };
-                notes_contains(range, child)
+                range.contains(child)
             }
         }
-    }
-}
-
-fn notes_contains(range: &notes::Range, child: &notes::Key) -> bool {
-    match range {
-        notes::Range::Project { project, after } => match child {
-            notes::Key::Line { scope, .. } => {
-                let in_project = match scope {
-                    notes::Scope::Deployment | notes::Scope::Party { .. } => false,
-                    notes::Scope::Project { project: found }
-                    | notes::Scope::Goal { project: found, .. }
-                    | notes::Scope::Resources { project: found, .. } => project == found,
-                };
-                let past_cursor = match after {
-                    Some(cursor) => child > cursor,
-                    None => true,
-                };
-                in_project && past_cursor
-            }
-            notes::Key::Entry { .. } => false,
-        },
-        notes::Range::Entry { name } => match child {
-            notes::Key::Entry { name: found } => name == found,
-            notes::Key::Line { .. } => false,
-        },
-        notes::Range::Lines { scope, after } => match child {
-            notes::Key::Line { scope: found, name } => {
-                let past_cursor = match after {
-                    Some(cursor) => name > cursor,
-                    None => true,
-                };
-                scope == found && past_cursor
-            }
-            notes::Key::Entry { .. } => false,
-        },
     }
 }
 

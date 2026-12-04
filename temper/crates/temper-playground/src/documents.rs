@@ -22,7 +22,7 @@ pub const GRANT_KINDS: [u16; 2] = [3, 11];
 /// Procedure code for the composition.
 pub const PROCEDURE_CODE: u16 = 2;
 /// Charter number for the composition.
-pub const CHARTER_NUMBER: u16 = 1;
+pub const CHARTER_NUMBER: u16 = 17;
 /// Repository for the composition.
 pub const REPOSITORY: u32 = 2;
 /// Producer tools for the composition.
@@ -460,8 +460,7 @@ pub fn configure(value: &mut Configuration) {
             })
         })
         .collect();
-    let kinds =
-        serde_json::json!([{"kind":"charter","number":CHARTER_NUMBER},{"kind":"procedure","number":PROCEDURE_CODE}]);
+    let kinds = serde_json::json!([{"kind":"charter","number":CHARTER_NUMBER},{"kind":"charter","number":2},{"kind":"procedure","number":PROCEDURE_CODE}]);
     let mut ceiling = value["world_settings"]["policies"][0]["policy"]["ceiling"].clone();
     ceiling["tools"] = PRODUCER_TOOLS.into();
     ceiling["grants"] = grants.into();
@@ -500,7 +499,8 @@ pub fn settings_file() -> Vec<u8> {
     let stock = settings::stock(&document);
     let mut charter = stock["charter"].clone();
     charter["waiting"] = (u64::from(CHAT_WAIT_MS) * 1_000_000 / 2).into();
-    serde_json::to_vec(&serde_json::json!({"items":[settings::item("charter", 1, charter)]})).expect("settings FILE")
+    serde_json::to_vec(&serde_json::json!({"items":[settings::item("charter", u32::from(CHARTER_NUMBER), charter)]}))
+        .expect("settings FILE")
 }
 /// The story composition's playground is typed configuration, not a document member.
 #[must_use]
@@ -542,7 +542,12 @@ pub fn given_with(document: &Configuration, stock: bool, read_wait: bool) -> tem
         temper_service::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     defaults.providers = jig_protocol_config::llm::provider_values(&engine.llm);
     if read_wait {
-        defaults.charters[0].policy.waiting = skein_lib::Duration::from_millis(u64::from(CHAT_WAIT_MS));
+        let chat = defaults
+            .charters
+            .iter_mut()
+            .find(|charter| charter.number == u32::from(CHARTER_NUMBER))
+            .expect("stock chat");
+        chat.policy.waiting = skein_lib::Duration::from_millis(u64::from(CHAT_WAIT_MS));
     } else if document["world_settings"]["playground"] != true {
         defaults.templates[0].flags.ended_by = jig_domain_core::tasks::EndedBy::Result;
     }
@@ -593,7 +598,7 @@ pub fn given_with(document: &Configuration, stock: bool, read_wait: bool) -> tem
     } else {
         settings::forge(&document)
     };
-    temper_service::stock::Given::Own { jig: defaults, forge, ways: temper_service::stock::ways() }
+    temper_service::stock::Given::Own { jig: defaults, forge }
 }
 /// Independent streams derived from a world's single seed.
 #[derive(Debug, PartialEq, Eq)]

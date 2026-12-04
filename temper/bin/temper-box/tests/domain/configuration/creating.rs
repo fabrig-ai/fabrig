@@ -128,7 +128,7 @@ fn the_cluster_offers_every_stock_charter_but_the_trial() {
     let jig_client::contract::Ask::Create { project, tasks } = ask else { panic!("create chat") };
     assert_eq!(project, 1);
     assert_eq!(tasks.len(), 1);
-    assert_eq!(tasks.get(0).expect("chat task").executor, jig_client::contract::Executor::Agent { charter: 1 });
+    assert_eq!(tasks.get(0).expect("chat task").executor, jig_client::contract::Executor::Agent { charter: 17 });
     engine.limits.core.documents.lines = 5;
     assert!(stock_frame(&engine).projects.get(0).expect("project").creating.is_none(), "overflow refuses whole");
 }

@@ -5,7 +5,6 @@ use s = temper_engine_domain_forge::settings
 direction to record
 
 record CharterWords by hand
-record ProjectWords = s::ProjectWords both ways
 
 enum RuleFreshness = f::JudgeFreshness both ways
 record LandingExact stands for value
@@ -19,7 +18,6 @@ record ForgeCharter by hand
 record TemplateGoal = s::TemplateGoal both ways
 enum QuestionsRoute = temper_engine_domain_forge_change::Route both ways
 record ProjectQuestions by hand
-record ProjectWays = s::ProjectWays both ways
 record Dependency = s::Dependency both ways
 record AreaTask stands for number
 record AreaParty stands for number

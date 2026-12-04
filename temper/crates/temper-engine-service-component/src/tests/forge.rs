@@ -64,6 +64,7 @@ fn a_stopped_forge_is_named_and_only_its_calls_are_not_connected() {
         service.engine.as_ref().expect("engine").drain.is_none(),
         "a stopped forge never starts the engine's drain"
     );
+    fixtures::discard_drafter_notes(service.notes());
     assert_eq!(service.notes().capacity(), service.engine.as_ref().unwrap().env.limits.forge.forges);
     assert_eq!(
         service.notes().pop(),

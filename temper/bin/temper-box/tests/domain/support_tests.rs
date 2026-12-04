@@ -795,35 +795,38 @@ fn the_scripted_batch_fits_its_budget_and_call() {
     let value = fixture.retained_configuration();
     let engine = temper_real_loop_world::settings::configuration(&value);
     let stock = temper_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
-    let scripts = support::batch_landing::scripted_batch(
-        support::forgejo::native_scripts(b"hello", local(3000), 1, b"README").into_vec(),
-        stock.rules.maximum_run_spend,
-    );
-    let owner = scripts.iter().find(|script| script.cue.as_ref() == b"@forge_chat").expect("owner");
-    let Line::Call { arguments, .. } = &owner.turns[0].lines[0] else { panic!("delegate") };
-    let delegate: serde_json::Value = serde_json::from_slice(arguments).expect("delegate JSON");
-    let tracked = delegate["batch"].as_array().expect("batch").iter().filter(|task| !task["tracked"].is_null()).count();
-    assert!(
-        u32::try_from(tracked).expect("tracked changes") <= engine.limits.core.tasks.project_goals,
-        "the independent changes fit the project's goal limit"
-    );
-    let result_credits = u32::try_from(delegate["batch"].as_array().expect("batch").len())
+    let run = stock.rules.maximum_run_spend;
+    let scripts =
+        support::batch_landing::scripted_batch(support::forgejo::native_scripts(b"hello", b"README").into_vec());
+    let owner = scripts
+        .iter()
+        .find(|script| script.cue.as_ref() == support::batch_landing::DIRECTOR.as_bytes())
+        .expect("coordinator");
+    let Line::Call { name, arguments } = &owner.turns[0].lines[0] else { panic!("start") };
+    assert_eq!(name.as_ref(), b"start");
+    let start: serde_json::Value = serde_json::from_slice(arguments).expect("start JSON");
+    let members = start["batch"].as_array().expect("batch");
+    assert_eq!(members.len(), 4);
+    let changes = members.iter().filter(|task| task["recipe"] == "change").count();
+    assert_eq!(changes, 3);
+    assert!(u32::try_from(changes).expect("changes") <= engine.limits.core.tasks.project_goals);
+    assert_eq!(members[3]["recipe"], "latch");
+    let result_credits = u32::try_from(members.len())
         .expect("batch members")
         .checked_mul(engine.limits.core.tasks.result_bytes)
         .expect("batch result credits");
     assert!(result_credits <= engine.limits.core.tasks.inbox_bytes, "the batch's result credits fit its inbox");
-    let spend: u64 = delegate["batch"]
-        .as_array()
-        .expect("batch")
-        .iter()
-        .map(|change| change["authority"]["budget"]["spend"].as_u64().expect("spend"))
-        .sum();
+    let method = support::batch_landing::method(run);
+    let budgets: Vec<u64> = method
+        .lines()
+        .filter_map(|line| line.strip_prefix("budget = "))
+        .map(|word| word.parse().expect("recipe budget"))
+        .collect();
+    assert_eq!(budgets, [4 * run, run]);
+    let spend = budgets[0] * u64::try_from(changes).unwrap() + budgets[1];
     let policy = &stock.policies.get(&1).expect("stock policy").policy;
     let owner = policy.roles.iter().find(|role| role.number == 0).expect("owner role");
-    assert!(
-        spend + stock.rules.maximum_run_spend <= owner.authority.budget.spend,
-        "the chat funds every delegate and retains one run for itself"
-    );
+    assert!(spend + run <= owner.authority.budget.spend, "the coordinator funds its batch and one run for itself");
     let agent = json_bytes(&fixture.configured.agent.bytes);
     assert!(
         u64::try_from(arguments.len()).expect("call length")
@@ -839,27 +842,30 @@ fn native_forgejo_settings_preserve_the_coding_producer() {
     let recipe = support::recipe(root, &forge(api));
     let settings = json_bytes(recipe.landing_settings.as_ref().expect("native landing settings"));
     let producer = &settings["items"][1]["set"];
-    assert_eq!(producer, 2, "native scripts delegate to charter 2");
+    assert_eq!(producer, 2, "the native way uses coding charter 2");
     assert_eq!(settings["items"][0]["set"]["gates"], json!([]));
-    let scripts = support::forgejo::native_scripts(b"hello", api, 1, b"README");
+    let scripts = support::forgejo::native_scripts(b"hello", b"README");
     let skein_fake_llm_domain::api::Line::Call { name, arguments } = &scripts[0].turns[0].lines[0] else {
-        panic!("delegate call")
+        panic!("offer call")
     };
-    assert_eq!(name.as_ref(), b"delegate");
-    let delegate: Value = serde_json::from_slice(arguments).expect("delegate JSON");
+    assert_eq!(name.as_ref(), b"deliver");
+    let offer: Value = serde_json::from_slice(arguments).expect("offer JSON");
+    assert_eq!(offer["way"], "change");
+    assert_eq!(offer["body"], temper_fixtures::landing_story::CODING_WORDS);
+    assert_eq!(scripts[1].cue.as_ref(), temper_fixtures::landing_story::CODING_WORDS.as_bytes());
     let (_, deployment) = support::configuration::documents(root, "/fixture/temper");
     let deployment = temper_playground::documents::Configuration::from_jig(
         serde_json::from_slice(&deployment).expect("deployment JSON"),
     );
     let engine = temper_real_loop_world::settings::configuration(&deployment);
     let stock = temper_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
-    let spend = delegate["batch"][0]["authority"]["budget"]["spend"].as_u64().expect("change spend");
+    let policy = &stock.policies.get(&1).expect("stock policy").policy;
+    let owner = policy.roles.iter().find(|role| role.number == 0).expect("owner role");
     assert!(
-        spend >= stock.rules.maximum_run_spend * 2,
-        "the native change funds stock model reserves and its production and review turns"
+        owner.authority.budget.spend >= stock.rules.maximum_run_spend * 2,
+        "accepting as allowed can fund both production and review"
     );
-    let kinds = delegate["batch"][0]["authority"]["delegation"]["kinds"].as_array().expect("kinds");
-    assert!(kinds.contains(&json!({"kind":"agent", "number":producer})));
+    assert!(owner.authority.delegation.kinds.contains(&jig_domain_core::authority::Executor::Charter(2)));
 }
 
 #[test]

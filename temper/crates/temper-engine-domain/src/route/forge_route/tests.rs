@@ -3443,30 +3443,17 @@ fn release_held_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Lim
     assert!(heard.released);
 }
 
-fn repairs_call(control: bool) -> (super::Domain, skein_lib::Env<super::Limits>, tasks::DelegationContext) {
-    let (mut domain, env) = two_forges();
-    let mut other = adopted(3);
-    other.project = 6;
-    restore_forge_with_engine_waits(&mut domain, &env, super::forge::Stored::Repository(other));
-    let (source, _, task) = crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: 1 });
-    let mut context = test_access::core(&source.engine).tasks.delegation(task).expect("fixture delegation context");
-    context.project = 5;
-    context.numbers.budget = 100;
-    context.tasks_left = 8;
-    let family = jig_domain_core::ToolFamilies::JIG.control.0;
-    if control {
-        context.authority.tools.0 |= family;
-    } else {
-        context.authority.tools.0 &= !family;
-    }
-    (domain, env, context)
-}
-
 #[test]
 fn repairs_without_control_is_refused_as_a_plan_member() {
-    let (domain, env, context) = repairs_call(false);
+    let (domain, _, task) = crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: 1 });
+    let core = test_access::core(&domain.engine);
+    let row = core.tasks.run_context(task).expect("fixture run context");
+    let mut context = core.tasks.delegation(task).expect("fixture delegation context");
+    context.authority.tools.0 &= !jig_domain_core::ToolFamilies::JIG.control.0;
     let change = crate::ChangeCall { repairs: Some(SHA1), ..crate::ChangeCall::words(b"Fix".as_slice().into(), None) };
-    let Err(super::ChangeRefused::Words(words)) = test_change_batch(&domain, &env, 7, &context, &[change]) else {
+    let Err(super::ChangeRefused::Words(words)) =
+        temper_engine_domain_procedures::change::change_plan_authority(&row, &context, &[change])
+    else {
         panic!("repairs refused")
     };
     assert_eq!(words.as_ref(), b"change's landing, branch, name, after, questions, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
@@ -3474,9 +3461,16 @@ fn repairs_without_control_is_refused_as_a_plan_member() {
 
 #[test]
 fn repairs_naming_no_live_landing_is_refused() {
-    let (domain, env, context) = repairs_call(true);
+    let (domain, env) = two_forges();
+    let repository = adopted(1);
     let change = crate::ChangeCall { repairs: Some(SHA1), ..crate::ChangeCall::words(b"Fix".as_slice().into(), None) };
-    let Err(super::ChangeRefused::Words(words)) = test_change_batch(&domain, &env, 7, &context, &[change]) else {
+    let Err(super::ChangeRefused::Words(words)) = temper_engine_domain_procedures::change::change_repairs(
+        &domain.forge,
+        &env,
+        &change,
+        &repository,
+        &repository.landing,
+    ) else {
         panic!("unknown landing refused")
     };
     assert_eq!(
@@ -3665,18 +3659,22 @@ fn live_amendment_step(
     super::append_change_replies(domain, env, task, super::ProcedureStep::new(super::StepEnd::Wait))
 }
 
-#[test]
-fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
+fn change_with_offered_answer() -> (super::Domain, skein_lib::Env<super::Limits>, u64) {
     use super::{forge, forge_change as change};
     const REQUESTER: u64 = 91;
     const QUESTION: u64 = 25;
     let (mut domain, mut env, task) =
         crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE });
-    env.limits.tasks.batch = 1;
     // One retained answer fits beside the delegate's reserved result.
-    env.limits.tasks.inbox_bytes += u32::try_from(b"Use the path.".len()).unwrap();
+    env.limits.tasks.inbox_bytes = env.limits.tasks.inbox_bytes.saturating_add(13);
     env.wall = skein_lib::Wall::from_nanos(2_000_000_000);
-    let mut row = task_change_row(task, Some(7));
+    env.limits.authority.segments = 8;
+    let mut repository = adopted(1);
+    repository.project = test_access::core(&domain.engine).tasks.task(task).unwrap().project;
+    domain.forge.restore_begin(env.wall);
+    restore_forge(&mut domain, &env, forge::Stored::Repository(repository));
+    let mut row = task_change_row(task, None);
+    row.repository = adopted(1).provider;
     row.questions.route = change::Route::Up;
     row.questions.open = Box::new([change::Open {
         asker: LIVE_DELEGATE,
@@ -3686,7 +3684,6 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
         person: None,
         stands: change::Stands::Asked,
     }]);
-    domain.forge.restore_begin(env.wall);
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
     let mut record = test_access::core(&domain.engine).tasks.task(task).unwrap().clone();
     let mut asker = record.clone();
@@ -3714,6 +3711,54 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
     task_event(&mut domain, &env, tasks::Event::WakeProcedure { task });
     offer_fixture_procedure(&mut domain, task);
     assert_eq!(test_access::core(&domain.engine).tasks.restore_failure(), None);
+    (domain, env, task)
+}
+
+#[test]
+fn an_open_effect_does_not_consume_the_changes_answer() {
+    use super::{Work, forge, forge_change};
+    let (mut domain, env, task) = change_with_offered_answer();
+    let prior = domain.forge.change(task).expect("waiting change").change.clone();
+    let evidence = passed_evidence(prior, SHA1, SHA1);
+    assert!(super::describe_change_effect(&domain, &env, task, forge_change::Effect::Open, &evidence).is_some());
+    forge_request(
+        &mut domain,
+        &env,
+        forge::Request::ChangeDecision {
+            task,
+            decision: forge_change::Decision::Effect(forge_change::Effect::Open),
+            entry: Some(11),
+            evidence: Some(evidence),
+            close_at: None,
+            close_refusal: None,
+        },
+    );
+    let mut relayed = false;
+    while let Some(work) = domain.work.pop() {
+        if let Work::Connector(_, Up::Procedures(procedures::Up::Step { decision, .. })) = work {
+            assert_eq!(
+                decision.ops.as_ref(),
+                [Op::Message {
+                    task: LIVE_DELEGATE,
+                    kind: tasks::MessageKind::Answer { question: 17 },
+                    words: b"Use the path.".as_slice().into(),
+                }]
+            );
+            relayed = true;
+        } else if let Work::Connector(_, Up::Effects(effects::Up::Start { .. })) = work {
+            panic!("the effect alone would consume the offered answer");
+        }
+    }
+    assert!(relayed, "the offered step must send the answer to the producer");
+}
+
+#[test]
+fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
+    use super::forge_change as change;
+    const REQUESTER: u64 = 91;
+    const QUESTION: u64 = 25;
+    let (mut domain, mut env, task) = change_with_offered_answer();
+    env.limits.tasks.batch = 1;
     let mut decision = super::ProcedureStep::new(super::StepEnd::Wait);
     decision.ops = Box::new([Op::Message {
         task: LIVE_DELEGATE,
@@ -4110,233 +4155,41 @@ fn change_choice_world_with_producer_speeds(
     (domain, env, context)
 }
 
-fn change_choice_batch(
-    domain: &super::Domain,
-    env: &skein_lib::Env<super::Limits>,
-    context: &tasks::DelegationContext,
-    change: crate::ChangeCall,
-) -> Result<Box<[super::super::Delegate]>, tasks::Refusal> {
-    match test_change_batch(domain, env, 1, context, &[change]) {
-        Ok(plan) => Ok(plan.batch),
-        Err(super::ChangeRefused::Refusal(why)) => Err(why),
-        Err(super::ChangeRefused::Words(words)) => panic!("unexpected refusal {words:?}"),
-    }
-}
-
-#[test]
-fn a_control_changes_procedure_keeps_its_producer_review_and_llm_parameter() {
-    let (domain, env, context) = change_choice_world();
-    let llm = crate::ChangeLlm { producer: Some(choice(1, None)), review: Some(choice(2, None)) };
-    let change = crate::ChangeCall {
-        producer: Some(6),
-        llm: llm.clone(),
-        ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None)
-    };
-    let batch = change_choice_batch(&domain, &env, &context, change).unwrap();
-    assert_eq!(
-        batch[0].authority.delegation.kinds.as_ref(),
-        &[tasks::AuthorityExecutor::Charter(6), tasks::AuthorityExecutor::Charter(4)]
-    );
-    assert_eq!(batch[0].spec.parameters[2], tasks::Parameter::Bytes { name: 11, value: b"6;1;2".as_slice().into() });
-    let plain =
-        change_choice_batch(&domain, &env, &context, crate::ChangeCall::words(b"Make the fix".as_slice().into(), None))
-            .unwrap();
-    assert_eq!(plain[0].spec.parameters.len(), 2);
-    let llm_only = change_choice_batch(
-        &domain,
-        &env,
-        &context,
-        crate::ChangeCall {
-            llm: crate::ChangeLlm { producer: Some(choice(0, None)), review: Some(choice(2, None)) },
-            ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None)
-        },
-    )
-    .unwrap();
-    assert_eq!(llm_only[0].spec.parameters[2], tasks::Parameter::Bytes { name: 11, value: b";0;2".as_slice().into() });
-    assert_eq!(
-        llm_only[0].authority.delegation.kinds.as_ref(),
-        &[tasks::AuthorityExecutor::Charter(1), tasks::AuthorityExecutor::Charter(4)]
-    );
-    let same = change_choice_batch(
-        &domain,
-        &env,
-        &context,
-        crate::ChangeCall { producer: Some(4), ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None) },
-    )
-    .unwrap();
-    assert_eq!(same[0].authority.delegation.kinds.as_ref(), &[tasks::AuthorityExecutor::Charter(4)]);
-}
-
-fn change_family(questions: &[Option<crate::ChangeQuestions>]) -> Box<[crate::ChangeCall]> {
-    let count = u32::try_from(questions.len()).unwrap();
-    let mut changes = skein_lib::List::with_capacity(count);
-    for question in questions {
-        changes
-            .push(crate::ChangeCall {
-                questions: question.clone(),
-                ..crate::ChangeCall::words(b"Family member".as_slice().into(), None)
-            })
-            .unwrap();
-    }
-    changes.into_boxed()
-}
-
-#[test]
-fn mixed_change_routes_share_room_within_each_policy_cap() {
-    use crate::ChangeQuestions::{None as NoQuestions, Up};
-    use temper_engine_domain_forge_change::Route;
-    for (project_route, routes, tasks_left, expected) in
-        [(Route::None, [Some(Up), Some(NoQuestions)], 200, [80, 80]), (Route::Up, [None, Some(Up)], 4, [1, 1])]
-    {
-        let (mut domain, mut env, mut context) = change_choice_world();
-        env.limits.forge.change_policy.tasks = 80;
-        env.limits.forge.change_policy.questions = 80;
-        context.tasks_left = tasks_left;
-        context.authority.delegation.tasks = tasks_left;
-        set_project_questions(&mut domain, &env, project_route);
-        let changes = change_family(&routes);
-        let batch = match test_change_batch(&domain, &env, 1, &context, &changes) {
-            Ok(plan) => plan.batch,
-            Err(super::ChangeRefused::Refusal(why)) => panic!("{tasks_left} tasks left: {why:?}"),
-            Err(super::ChangeRefused::Words(words)) => panic!("{tasks_left} tasks left: {words:?}"),
-        };
-        assert_eq!(batch.len(), expected.len());
-        for (member, allowance) in batch.iter().zip(expected) {
-            assert_eq!(member.authority.delegation.tasks, allowance);
-        }
-    }
-}
-
 #[test]
 fn insufficient_change_room_names_capacity_and_whether_smaller_calls_help() {
-    for (available, figure) in [(0, "available 0 tasks"), (1, "available 1 tasks"), (7, "available 7 tasks")] {
-        let (domain, env, mut context) = change_choice_world();
+    const BATCH: u32 = 4; // Two tasks per member: the change and one descendant.
+    let (_, env, mut context) = change_choice_world();
+    for (available, figure, advice) in [
+        (
+            0,
+            b"available 0 tasks".as_slice(),
+            b"Fewer changes per call cannot help: even one change needs two tasks of lifetime authority.".as_slice(),
+        ),
+        (
+            1,
+            b"available 1 tasks",
+            b"Fewer changes per call cannot help: even one change needs two tasks of lifetime authority.",
+        ),
+        (
+            7,
+            b"available 7 tasks",
+            b"Fewer changes per call can fit; ended tasks still count against lifetime authority.",
+        ),
+    ] {
         context.tasks_left = available;
-        let changes = change_family(&[None, None, None, None]);
-        let Err(super::ChangeRefused::Words(words)) = test_change_batch(&domain, &env, 1, &context, &changes) else {
-            panic!("insufficient batch must be refused before constructing delegates")
-        };
-        let advice = if available >= 2 {
-            "Fewer changes per call can fit; ended tasks still count against lifetime authority."
-        } else {
-            "Fewer changes per call cannot help: even one change needs two tasks of lifetime authority."
+        let Err(super::ChangeRefused::Words(words)) =
+            temper_engine_domain_procedures::change::change_task_rooms(&env, &context, BATCH)
+        else {
+            panic!("insufficient change room must be refused")
         };
         assert!(words.starts_with(b"change batch: task tree limit;"));
-        assert!(skein_lib::bytes::find(&words, figure.as_bytes()).is_some(), "{words:?}");
+        assert!(skein_lib::bytes::find(&words, figure).is_some(), "{words:?}");
         assert!(
             skein_lib::bytes::find(&words, b"required 8 (one change task and at least one descendant per member)")
                 .is_some(),
             "{words:?}"
         );
-        assert!(words.ends_with(advice.as_bytes()), "{words:?}");
-    }
-}
-
-#[test]
-fn a_changes_delegation_uses_its_task_limit_and_leaves_room_for_foremen() {
-    use crate::ChangeQuestions;
-    for (tasks, questions, tasks_left, expected) in [
-        (6, Some(ChangeQuestions::None), 20, 6),
-        (6, None, 20, 6),
-        (8, Some(ChangeQuestions::Up), 20, 8),
-        (u32::MAX, Some(ChangeQuestions::Up), 20, 19),
-    ] {
-        let (domain, mut env, mut context) = change_choice_world();
-        env.limits.forge.change_policy.tasks = tasks;
-        env.limits.forge.change_policy.questions = 4;
-        context.tasks_left = tasks_left;
-        let change = crate::ChangeCall {
-            questions: questions.clone(),
-            ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None)
-        };
-        let batch = change_choice_batch(&domain, &env, &context, change).unwrap();
-        assert_eq!(batch[0].authority.delegation.tasks, expected, "tasks: {tasks}, questions: {questions:?}");
-    }
-}
-
-#[test]
-fn a_changes_unoffered_producer_is_refused_as_an_executor() {
-    let (domain, env, context) = change_choice_world();
-    let change =
-        crate::ChangeCall { producer: Some(5), ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None) };
-    assert_eq!(change_choice_batch(&domain, &env, &context, change).unwrap_err(), tasks::Refusal::Executor);
-}
-
-#[test]
-fn a_changes_unset_or_unoffered_forge_charter_is_refused_as_an_executor() {
-    use super::forge::settings::{SizedValue, Stock, Value};
-    for (change, review) in [(0, 4), (5, 4), (1, 0), (1, 5)] {
-        let (mut domain, env, context) = change_choice_world();
-        domain.forge.give_settings_defaults(Box::new([
-            Stock { kind: 3, scope: 0, number: 1, value: SizedValue { size: 4, value: Value::Charter(change) } },
-            Stock { kind: 3, scope: 0, number: 2, value: SizedValue { size: 4, value: Value::Charter(review) } },
-        ]));
-        let change = crate::ChangeCall::words(b"Make the fix".as_slice().into(), None);
-        assert_eq!(change_choice_batch(&domain, &env, &context, change).unwrap_err(), tasks::Refusal::Executor);
-    }
-}
-
-#[test]
-fn a_changes_llm_choices_are_checked_against_their_own_charters_and_run_models() {
-    let (domain, env, mut context) = change_choice_world();
-    for (llm, model) in [
-        (crate::ChangeLlm { producer: Some(choice(2, None)), review: None }, 2),
-        (crate::ChangeLlm { producer: None, review: Some(choice(1, None)) }, 1),
-    ] {
-        let change = crate::ChangeCall {
-            producer: Some(6),
-            llm,
-            ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None)
-        };
-        let Ok(plan) = test_change_batch(&domain, &env, 1, &context, core::slice::from_ref(&change)) else {
-            panic!("a model hint does not refuse the change");
-        };
-        assert_eq!(plan.ignored.len(), 1);
-        assert!(
-            plan.batch[0]
-                .spec
-                .parameters
-                .contains(&tasks::Parameter::Bytes { name: 11, value: b"6;;".as_slice().into() })
-        );
-        let (charter, choice) = if let Some(choice) = &change.llm.producer {
-            (6, choice)
-        } else {
-            (4, change.llm.review.as_ref().unwrap())
-        };
-        assert_eq!(
-            test_access::core(&domain.engine).tasks.check_llm(charter, context.authority.models, choice),
-            Err(tasks::Refusal::Llm { model, why: tasks::LlmFault::Charter })
-        );
-    }
-    let llm = crate::ChangeLlm { producer: Some(choice(1, None)), review: Some(choice(2, None)) };
-    context.authority.models = tasks::Models::from_parts(1, false);
-    let change = crate::ChangeCall {
-        producer: Some(6),
-        llm,
-        ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None)
-    };
-    let Ok(plan) = test_change_batch(&domain, &env, 1, &context, core::slice::from_ref(&change)) else {
-        panic!("a model hint outside the caller's authority does not refuse the change");
-    };
-    assert_eq!(plan.ignored.len(), 2);
-    assert!(
-        plan.batch[0].spec.parameters.contains(&tasks::Parameter::Bytes { name: 11, value: b"6;;".as_slice().into() })
-    );
-    assert_eq!(
-        test_access::core(&domain.engine).tasks.check_llm(
-            6,
-            context.authority.models,
-            change.llm.producer.as_ref().unwrap()
-        ),
-        Err(tasks::Refusal::Llm { model: 1, why: tasks::LlmFault::Authority })
-    );
-}
-
-fn a_change_with_producer_choice(choice: tasks::LlmChoice) -> crate::ChangeCall {
-    crate::ChangeCall {
-        producer: Some(6),
-        llm: crate::ChangeLlm { producer: Some(choice), review: None },
-        ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None)
+        assert!(words.ends_with(advice), "{words:?}");
     }
 }
 
@@ -4362,66 +4215,6 @@ fn an_undeclared_change_speed_names_the_models_speeds_in_order() {
         let words = producer_refusal(domain, &env, context, picked);
         assert_eq!(words.as_ref(), b"the change's producer choice names model producer at speed ultrafast, which charter 6 no longer allows; cancel the change or make it again");
     }
-}
-
-#[test]
-fn change_speed_choices_accept_declared_standard_and_omitted() {
-    let (domain, env, context) = change_choice_world_with_producer_speeds(&[b"ultrafast"]);
-    for (choice, expected) in [
-        (choice_at_speed(1, None, b"ultrafast"), b"6;1@ultrafast;".as_slice()),
-        (choice_at_speed(1, None, b"standard"), b"6;1@standard;"),
-        (choice(1, None), b"6;1;"),
-    ] {
-        let batch = change_choice_batch(&domain, &env, &context, a_change_with_producer_choice(choice)).unwrap();
-        assert!(batch[0].spec.parameters.contains(&tasks::Parameter::Bytes { name: 11, value: expected.into() }));
-    }
-}
-
-#[test]
-fn jig_admission_refuses_a_procedures_producer_beyond_its_creators_kinds() {
-    use jig_domain_authority as authority;
-    let (domain, env, context) = change_choice_world();
-    let change =
-        crate::ChangeCall { producer: Some(6), ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None) };
-    let batch = change_choice_batch(&domain, &env, &context, change).unwrap();
-    let member = &batch[0];
-    let creator = test_access::core(&domain.engine).authority.rules().ceiling.clone();
-    let mut child = creator.clone();
-    child.delegation.kinds = Box::new([authority::Executor::Charter(6), authority::Executor::Charter(4)]);
-    assert_eq!(jig_domain_core::task_authority(&child).delegation.kinds, member.authority.delegation.kinds);
-    child.delegation.tasks = member.authority.delegation.tasks;
-    child.delegation.depth = member.authority.delegation.depth;
-    child.budget.spend = member.authority.budget.spend;
-    let mut ask = authority::BatchAsk {
-        project: 1,
-        creator,
-        numbers: authority::Numbers { budget: 100, spent: 0, spent_below: 0, reserved: 0 },
-        tasks_left: context.tasks_left,
-        tasks: Box::new([authority::Delegate {
-            executor: authority::Executor::Procedure(super::CHANGE_CODE),
-            authority: child,
-            symbolic: Box::new([]),
-        }]),
-    };
-    let mut why = skein_lib::Queue::uncapped();
-    assert_eq!(
-        authority::check_batch(&test_access::core(&domain.engine).authority, &ask, &mut why).answer,
-        authority::Answer::Allow
-    );
-    assert!(why.is_empty());
-    ask.creator.delegation.kinds = Box::new([
-        authority::Executor::Charter(1),
-        authority::Executor::Charter(4),
-        authority::Executor::Procedure(super::CHANGE_CODE),
-    ]);
-    assert_eq!(
-        authority::check_batch(&test_access::core(&domain.engine).authority, &ask, &mut why).answer,
-        authority::Answer::Propose
-    );
-    let Some(authority::Finding::Authority { source: authority::Source::Task, lacks, .. }) = why.pop() else {
-        panic!("the procedure's producer exceeds its creator's delegation kinds");
-    };
-    assert!(lacks.executors);
 }
 
 pub(super) fn change_start_fixture() -> (super::Domain, skein_lib::Env<super::Limits>, Box<tasks::RunContext>) {
@@ -5302,82 +5095,6 @@ fn a_live_room_refusal_rearms_the_change_delegate() {
     assert_eq!(refused, task);
     assert!(domain.work.is_empty());
     assert!(domain.forge_delegating.is_empty());
-}
-
-fn set_project_questions(
-    domain: &mut super::Domain,
-    env: &skein_lib::Env<super::Limits>,
-    route: temper_engine_domain_forge_change::Route,
-) {
-    use super::forge::settings::{Asked, Edit, SizedValue, Value};
-    domain.forge.keep_settings(
-        &crate::translate::environment_forge(env),
-        2,
-        None,
-        &[Asked {
-            kind: 6,
-            scope: 1,
-            number: 1,
-            edit: Edit::Set(SizedValue { value: Value::Questions(route), size: 1 }),
-        }],
-        &mut skein_lib::Queue::uncapped(),
-    );
-}
-
-fn questions_delegate(
-    domain: &super::Domain,
-    env: &skein_lib::Env<super::Limits>,
-    context: &tasks::DelegationContext,
-    questions: Option<crate::ChangeQuestions>,
-) -> super::super::Delegate {
-    let change = crate::ChangeCall { questions, ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None) };
-    let batch = change_choice_batch(domain, env, context, change).unwrap();
-    batch[0].clone()
-}
-
-fn kept_route(delegate: super::super::Delegate) -> temper_engine_domain_forge_change::Route {
-    let (mut domain, env, mut context) = change_start_fixture();
-    context.requester = tasks::Party::Task(1);
-    context.spec = delegate.spec;
-    assert!(super::start_change(&mut domain, &env, &context));
-    domain.forge.change(context.task).unwrap().questions.route
-}
-
-#[test]
-fn a_change_naming_no_route_takes_its_projects_questions() {
-    use temper_engine_domain_forge_change::Route;
-    for route in [Route::None, Route::Up] {
-        let (mut domain, env, context) = change_choice_world();
-        set_project_questions(&mut domain, &env, route);
-        let delegate = questions_delegate(&domain, &env, &context, None);
-        assert_eq!(kept_route(delegate), route);
-    }
-}
-
-#[test]
-fn a_named_route_wins_over_the_projects() {
-    use temper_engine_domain_forge_change::Route;
-    for (named, expected) in [(crate::ChangeQuestions::None, Route::None), (crate::ChangeQuestions::Up, Route::Up)] {
-        let (mut domain, env, context) = change_choice_world();
-        set_project_questions(&mut domain, &env, Route::Up);
-        let delegate = questions_delegate(&domain, &env, &context, Some(named));
-        assert_eq!(kept_route(delegate), expected);
-    }
-}
-
-#[test]
-fn a_later_change_of_the_questions_reaches_only_later_changes() {
-    use temper_engine_domain_forge_change::Route;
-    let (mut domain, env, mut context) = change_start_fixture();
-    let (mut chooser, chooser_env, delegation) = change_choice_world();
-    set_project_questions(&mut chooser, &chooser_env, Route::Up);
-    context.requester = tasks::Party::Task(1);
-    context.spec = questions_delegate(&chooser, &chooser_env, &delegation, None).spec;
-    assert!(super::start_change(&mut domain, &env, &context));
-    set_project_questions(&mut domain, &env, Route::Up);
-    set_project_questions(&mut chooser, &chooser_env, Route::Up);
-    assert_eq!(domain.forge.change(context.task).unwrap().questions.route, Route::Up);
-    assert_eq!(kept_route(questions_delegate(&chooser, &chooser_env, &delegation, None)), Route::Up);
 }
 
 fn idle_change_procedure() -> (super::Domain, skein_lib::Env<super::Limits>, u64) {
@@ -6780,14 +6497,3 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
 }
 
 mod way_policy;
-
-fn test_change_batch(
-    domain: &super::Domain,
-    env: &skein_lib::Env<super::Limits>,
-    task: u64,
-    delegate: &tasks::DelegationContext,
-    changes: &[crate::ChangeCall],
-) -> Result<super::ChangePlan, super::ChangeRefused> {
-    let context = test_access::core(&domain.engine).tasks.run_context(task);
-    super::change_batch_with(domain, env, task, delegate, context.as_deref(), changes)
-}

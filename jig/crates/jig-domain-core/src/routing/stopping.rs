@@ -67,11 +67,22 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
     core.lifecycle.begin_stopping();
     crate::reads::stop_waiting(core, &mut out);
     crate::start::port::stop(core);
+    super::effect::note::charter::stop_waiting(core, &mut out);
     if let Some(owner) = crate::loads::discard_waiting(core) {
-        let event = jig_domain_notes::Event::LoadFailed { owner };
-        let mut notes = super::effect::note::route_notes(core, env, work, event);
-        for _ in 0..notes.len() {
-            out.push(notes.pop().expect("notes stop outputs"));
+        if core.notes.erasing_charter() {
+            super::effect::note::charter::failed(
+                core,
+                env,
+                &mut out,
+                owner,
+                application::EraseCharterNotesFailure::Stopping,
+            );
+        } else {
+            let event = jig_domain_notes::Event::LoadFailed { owner };
+            let mut notes = super::effect::note::route_notes(core, env, work, event);
+            for _ in 0..notes.len() {
+                out.push(notes.pop().expect("notes stop outputs"));
+            }
         }
     }
     core.lifecycle.begin_draining();
@@ -244,9 +255,12 @@ fn application_gate(input: application::In) -> Result<CoreEvent, Queue<Output>> 
             crate::ProjectChartersFault::Stopping,
         )),
         In::Stopping | In::StartRecurring { .. } | In::Period { .. } => Err(empty()),
-        input @ (In::Settling | In::Act { .. } | In::PersonTask { .. } | In::Index { .. } | In::Recall { .. }) => {
-            Ok(CoreEvent::Application(input))
-        }
+        input @ (In::Settling
+        | In::Act { .. }
+        | In::PersonTask { .. }
+        | In::Index { .. }
+        | In::Recall { .. }
+        | In::EraseCharterNotes { .. }) => Ok(CoreEvent::Application(input)),
     }
 }
 
@@ -272,9 +286,13 @@ fn people_gate(event: people::Event) -> Result<people::Event, Queue<Output>> {
         | people::Event::Restore { .. }) => Ok(event),
     }
 }
+pub(crate) fn drain_ready(core: &Core) -> bool {
+    core.lifecycle.draining() && core.flights.watch_flights() == 0 && !core.notes.erasing_charter()
+}
+
 /// The journal holds this terminal behind every earlier commit.
 pub(crate) fn drained(core: &mut Core, out: &mut Queue<Output>) {
-    if core.lifecycle.draining() && (core.flights.watch_flights() == 0) {
+    if drain_ready(core) {
         core.lifecycle.finish_draining();
         out.push(Output::Port(Request::Held(Peer::Application(application::Out::Drained))));
     }
@@ -317,7 +335,7 @@ impl Core {
     #[must_use]
     pub fn finish_owed(&self) -> bool {
         self.counters.dirty()
-            || (self.lifecycle.draining() && self.flights.watch_flights() == 0)
+            || drain_ready(self)
             || self.watches.marks_owed()
             || self.watches.application().owed(self.stopping())
             || projections::owed(self)

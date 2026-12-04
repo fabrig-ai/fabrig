@@ -1847,9 +1847,9 @@ fn assert_rail(view: &crate::View, project: &[u8]) {
 fn goals_opens_in_its_projects_frame() {
     use temper_client_domain::{Address, Event, GoalsFilter, Place, Request};
     // Work's changes and project needs, the rail's people and standing roles,
-    // and the project's ways and classes open without a goal template.
+    // and the project's classes open without a goal template.
     // temper/docs/design/client/pages/work.md, 1, Its budget; needs-you-state.md, 1, The project's needs.
-    const PROJECT_READS: u32 = 6;
+    const PROJECT_READS: u32 = 5;
     for filter in [GoalsFilter::All, GoalsFilter::Needs, GoalsFilter::Live, GoalsFilter::Ended] {
         for words in [fixtures::words(), fixtures::browser_words()] {
             let address = Address::Goals { project: fixtures::SECOND_PROJECT, filter };
@@ -1913,7 +1913,7 @@ fn goals_opens_in_its_projects_frame() {
             assert_eq!(
                 out.len(),
                 PROJECT_READS,
-                "changes, needs, people, standing roles and the new project's ways and classes: {out:?}"
+                "changes, needs, people, standing roles and the new project's classes: {out:?}"
             );
             let Some(Request::Unlinked {
                 request:
@@ -1997,8 +1997,7 @@ fn goals_opens_in_its_projects_frame() {
                 assert_eq!((setting.scope, setting.number), (fixtures::PROJECT, 1));
                 kinds.push(setting.kind).unwrap();
             }
-            assert!(kinds.as_slice().contains(&7));
-            assert!(kinds.as_slice().contains(&8));
+            assert_eq!(kinds.as_slice(), &[8]);
             assert_eq!(root.pages().address(), &address);
             assert_eq!(root.pages().project(), Some(fixtures::PROJECT));
             fixtures::build(&mut view, &root);

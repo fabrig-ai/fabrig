@@ -26,7 +26,7 @@ fn adopt_pair_configured(
     context: bool,
 ) {
     let workflows: Box<[_]> = if following { Box::new([follow_workflow(cued)]) } else { Box::new([]) };
-    adopt_pair_workflows(world, source, target, passes, &workflows, context, &[]);
+    adopt_pair_workflows(world, source, target, passes, &workflows, context, [&[], &[]]);
 }
 
 fn follow_workflow(cued: bool) -> raw::Workflow {
@@ -56,11 +56,26 @@ pub(super) fn adopt_pair_with_red_tier(world: &mut World) {
     fuzz.file = b"fuzz.yml".as_slice().into();
     fuzz.latency_min = Duration::from_secs(90);
     fuzz.latency_max = fuzz.latency_min;
-    adopt_pair_workflows(world, b"vsr", b"vsr-rs", 1000, &[follow_workflow(false), fuzz], true, &[]);
+    adopt_pair_workflows(world, b"vsr", b"vsr-rs", 1000, &[follow_workflow(false), fuzz], true, [&[], &[]]);
 }
 
 pub(super) fn adopt_follow_with_files(world: &mut World, passes: u32, target_files: &[raw::File]) {
-    adopt_pair_workflows(world, b"vsr", b"vsr-rs", passes, &[follow_workflow(false)], true, target_files);
+    adopt_pair_workflows(world, b"vsr", b"vsr-rs", passes, &[follow_workflow(false)], true, [&[], target_files]);
+}
+
+pub(super) fn adopt_opening_pair(world: &mut World, passes: u32) {
+    let files: Vec<_> = temper_engine_domain_world::starting::REPORT_GOAL
+        .iter()
+        .map(|(path, words)| raw::File {
+            path: (*path).into(),
+            content: if *path == b".temper/charters/goal.md" {
+                b"+++\nsettings = 'implementer'\n+++\nComplete the task within its authority.\n".as_slice().into()
+            } else {
+                (*words).into()
+            },
+        })
+        .collect();
+    adopt_pair_workflows(world, b"vsr", b"vsr-rs", passes, &[follow_workflow(true)], true, [&files, &[]]);
 }
 
 fn adopt_pair_workflows(
@@ -70,10 +85,10 @@ fn adopt_pair_workflows(
     passes: u32,
     workflows: &[raw::Workflow],
     context: bool,
-    target_files: &[raw::File],
+    files: [&[raw::File]; 2],
 ) {
     let following = !workflows.is_empty();
-    for (id, name) in [(3, source), (4, target)] {
+    for ((id, name), tree) in [(3, source), (4, target)].into_iter().zip(files) {
         let full = [b"org/".as_slice(), name].concat();
         let name = full.as_slice();
         fake::repository(
@@ -83,7 +98,7 @@ fn adopt_pair_workflows(
                 id,
                 name: name.into(),
                 default: b"main".as_slice().into(),
-                tree: if id == 4 { target_files.into() } else { Box::new([]) },
+                tree: tree.into(),
                 labels: Box::new([]),
                 workflows: Box::from(workflows),
                 protection: None,
@@ -113,32 +128,58 @@ fn adopt_pair_workflows(
         if role == forge_top::Role::Context && !context {
             continue;
         }
-        let key = u8::try_from(94 + index).expect("three adoption keys fit u8");
-        let mut adoption = temper_engine_domain_world::fixtures::adoption(1);
-        adoption.project = project;
-        adoption.name = name.into();
-        adoption.role = role;
-        adoption.home = role != forge_top::Role::Context;
-        world.send(engine::Event::Party(engine::PartyInput::Application {
-            scope: people::ApplicationScope::Project(project),
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: world.signed_in.expect("owner session"),
-            key: [key; 16],
-            digest: [key; 32],
-            carried: None,
-            request: engine::Application::Forge(forge_top::Ask::Adopt(adoption)),
-        }));
-        for _ in 0..200 {
-            world.tick();
-            if world.adopted.len() > index {
+        let reply = world.adopted.len();
+        for retry in 0..4 {
+            let key = u8::try_from(94 + index + 3 * retry).expect("bounded adoption keys");
+            let mut adoption = temper_engine_domain_world::fixtures::adoption(1);
+            adoption.project = project;
+            adoption.name = name.into();
+            adoption.role = role;
+            adoption.home = role != forge_top::Role::Context;
+            let before = world.adopted.len();
+            world.send(engine::Event::Party(engine::PartyInput::Application {
+                scope: people::ApplicationScope::Project(project),
+                reply_to: ReplyTo::new(Token::new(u64::from(key))),
+                sign_in: world.signed_in.expect("owner session"),
+                key: [key; 16],
+                digest: [key; 32],
+                carried: None,
+                request: engine::Application::Forge(forge_top::Ask::Adopt(adoption)),
+            }));
+            for _ in 0..200 {
+                world.tick();
+                if world.adopted.len() > before {
+                    break;
+                }
+            }
+            if files[0].is_empty()
+                || !matches!(
+                    world.adopted.last(),
+                    Some(forge_top::ApplicationOutcome::ForgeRefused(forge_top::AdoptionRefusal::InFlight))
+                )
+            {
                 break;
             }
+            world.until(Until::ForgeReplies);
         }
         assert!(
-            matches!(world.adopted.get(index), Some(forge_top::ApplicationOutcome::Adopted(_))),
+            matches!(
+                world.adopted.get(reply..).and_then(|replies| replies.last()),
+                Some(forge_top::ApplicationOutcome::Adopted(_))
+            ),
             "{:?}",
             world.adopted
         );
+        if !files[0].is_empty() && role == forge_top::Role::Owned {
+            // The tiny opening world must finish each home read before the next adoption.
+            for _ in 0..200 {
+                if world.root.project_temper_revision(project).is_some_and(|row| row.number > 0) {
+                    break;
+                }
+                world.tick();
+            }
+            assert!(world.root.project_temper_revision(project).is_some_and(|row| row.number > 0));
+        }
         // Each adoption begins with the forge available for the next lookup.
         world.until(Until::ForgeReplies);
     }

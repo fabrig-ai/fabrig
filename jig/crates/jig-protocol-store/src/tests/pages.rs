@@ -99,6 +99,37 @@ fn lines_after_a_name_start_just_past_it() {
     assert_eq!(jig_rows(rows).as_ref(), &[fixtures::notes_line(&scope(), 2), fixtures::notes_line(&scope(), 3)]);
 }
 
+#[test]
+fn goal_lines_page_within_the_byte_bound_and_resume_past_the_full_key() {
+    const LOAD_BYTES: u64 = 60;
+    let mut store = fixtures::opened();
+    let first = fixtures::notes_line(&notes::Scope::Goal { project: 0, goal: 4 }, 19);
+    let second = fixtures::notes_line(&notes::Scope::Goal { project: PROJECT, goal: 4 }, 3);
+    fixtures::committed(
+        &mut store,
+        Box::new([
+            fixtures::header(1),
+            fixtures::save(fixtures::notes_line(&scope(), 7)),
+            fixtures::save(first.clone()),
+            fixtures::save(second.clone()),
+        ]),
+    );
+    fixtures::committed(
+        &mut store,
+        Box::new([fixtures::header(2), fixtures::save(fixtures::notes_line(&notes::Scope::Party { party: 4 }, 21))]),
+    );
+    let range = Load::Notes(notes::Range::Goals { after: None });
+    let (rows, next) = page(load(&mut store, range, None, 2, LOAD_BYTES));
+    let Record::Notes(first_note) = &first else { panic!("a note line") };
+    let after = first_note.key();
+    assert_eq!(jig_rows(rows).as_ref(), &[first]);
+    assert!(next.is_some(), "two lines cannot fit the caller's byte bound");
+    let range = Load::Notes(notes::Range::Goals { after: Some(after) });
+    let (rows, next) = page(load(&mut store, range, None, 2, LOAD_BYTES));
+    assert_eq!(jig_rows(rows).as_ref(), &[second]);
+    assert!(next.is_none(), "the following party scope is outside the goal interval");
+}
+
 fn application_store() -> Store {
     let mut store = fixtures::opened();
     fixtures::committed(

@@ -19,7 +19,6 @@ use temper_protocol_worker_wire::v1::{self as worker_wire, Record as _};
 struct World {
     checks: temper_engine_domain_world::check::Run,
     restart_config: engine::Config,
-    creating: jig_test_profile::fixtures::Creating,
     root: engine::Domain,
     env: Env<engine::Limits>,
     out: Queue<engine::Request>,
@@ -54,8 +53,6 @@ enum Until {
     SignedIn,
     Adopted,
     Assigned,
-    Delegated,
-    SecondAssignment,
 }
 
 // Writes for the system forge world's initial people and fleet limits.
@@ -64,21 +61,28 @@ const BASE_WRITES: u32 = 2_118;
 const CHANGE_WRITES: u32 = 8_696;
 
 fn change_charters(config: &mut engine::Config, limits: &mut engine::Limits) {
-    limits.tasks.executor_kinds = 3;
-    limits.tasks.charters = 2;
+    limits.tasks.executor_kinds = 4;
+    limits.tasks.charters = 3;
     let mut reviewer = config.core.defaults.charters[0].clone();
     reviewer.number = 4;
-    config.core.defaults.charters = Box::new([config.core.defaults.charters[0].clone(), reviewer]);
+    reviewer.name = Some(b"reviewer".as_slice().into());
+    let mut implementer = config.core.defaults.charters[0].clone();
+    implementer.number = 2;
+    implementer.name = Some(b"implementer".as_slice().into());
+    config.core.defaults.charters = Box::new([config.core.defaults.charters[0].clone(), implementer, reviewer]);
+    temper_engine_domain_world::fixtures::way_shapes(config);
 }
 
 fn change_executors() -> Box<[authority::Executor]> {
-    Box::new([authority::Executor::Charter(1), authority::Executor::Charter(4), authority::Executor::Procedure(2)])
+    Box::new([
+        authority::Executor::Charter(1),
+        authority::Executor::Charter(2),
+        authority::Executor::Charter(4),
+        authority::Executor::Procedure(2),
+    ])
 }
 
 impl World {
-    fn chat(&self, project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
-        walking::configured_chat(&self.creating, &self.store.rows, self.env.limits.tasks.tree_tasks, project, words)
-    }
     #[expect(
         clippy::too_many_lines,
         reason = "one fixture configures the policy, fake, and bounds for root forge stories"
@@ -129,7 +133,7 @@ impl World {
                 limits.tasks.contract_choices = 2;
                 limits.tasks.inbox_messages = 8;
                 limits.tasks.inbox_bytes = 1024;
-                limits.authority.executors = 3;
+                limits.authority.executors = 4;
                 limits.authority.batch = 2;
                 limits.authority.grants = 10;
                 limits.authority.segments = 8;
@@ -302,7 +306,6 @@ impl World {
                 config.core.seed,
             )),
             restart_config: temper_engine_domain_world::oracle::config::copy(&config),
-            creating: jig_test_profile::fixtures::Creating::new(&config.core, limits.tasks.tree_tasks),
             root: engine::Domain::new(config, &limits).expect("valid engine configuration"),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             out: Queue::uncapped(),
@@ -532,12 +535,13 @@ impl World {
                             .expect("the world rendered every relayed answer");
                         self.answers.push(answer.clone());
                     }
-                    Delivery::Application { outcome, .. } => {
-                        let Some(engine::ApplicationAnswer::Adopt(outcome)) = outcome else {
-                            panic!("retained adoption")
-                        };
-                        self.adopted.push(outcome);
-                    }
+                    Delivery::Application { outcome, .. } => match outcome {
+                        Some(engine::ApplicationAnswer::Adopt(outcome)) => self.adopted.push(outcome),
+                        Some(engine::ApplicationAnswer::Work(forge_top::WorkOutcome::Started { way, .. })) => {
+                            assert_eq!(way.as_ref(), b"change");
+                        }
+                        other => panic!("adoption or work start: {other:?}"),
+                    },
                     _ => {}
                 },
                 engine::Request::Account(_)
@@ -653,10 +657,6 @@ impl World {
                 Until::SignedIn => self.signed_in.is_some(),
                 Until::Adopted => !self.adopted.is_empty(),
                 Until::Assigned => !self.assigned.is_empty(),
-                Until::Delegated => {
-                    self.answers.iter().any(|answer| matches!(answer, temper_engine_domain::CallAnswer::Delegated(_)))
-                }
-                Until::SecondAssignment => self.assigned.len() >= 2,
             };
             if done {
                 return;

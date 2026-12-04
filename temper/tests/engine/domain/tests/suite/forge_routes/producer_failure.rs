@@ -4,18 +4,21 @@ use super::*;
 use jig_domain_core::reads;
 use jig_domain_link::EndpointBound;
 use temper_engine_domain_forge_change::{Cause, State};
+use temper_engine_domain_world::{
+    forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner},
+    starting,
+};
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 200;
 const REASON: &[u8] = b"the repository has no search UI: it is a table-printing command-line program; no files changed";
 
 pub(super) fn failed_production(reason: &[u8]) -> (World, engine::Assignment, u64) {
-    // The person decides the held change while the chat reports it and waits.
-    production(tasks::TaskResult::Failure { reason: reason.into() }, people::EndedBy::Requester)
+    production(tasks::TaskResult::Failure { reason: reason.into() })
 }
 
-fn production(result: tasks::TaskResult, ended_by: people::EndedBy) -> (World, engine::Assignment, u64) {
-    let mut world = World::configured_limits(
+fn production(result: tasks::TaskResult) -> (World, engine::Assignment, u64) {
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -24,30 +27,18 @@ fn production(result: tasks::TaskResult, ended_by: people::EndedBy) -> (World, e
         None,
         StoryLimits { result_bytes: Some(tasks::HOLD_ACCOUNT_BYTES), ..StoryLimits::default() },
     );
-    world.adopt();
-    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let intent = world.chat(1, b"Fix widget's empty search state");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat creation fixture")
-    };
-    for member in &mut batch {
-        member.flags.ended_by = ended_by;
-    }
-    let ask = jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(project),
-        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    let mut world = change_method(world, ChangeOwner::Untracked, false, tasks::HOLD_ACCOUNT_BYTES);
+    host_change_owner(&mut world);
+    let owner = start_change_owner(
+        &mut world,
+        92,
+        b"Fix widget's empty search state",
+        tasks::TemplateBudget::AsAllowed { cap: Some(200) },
     );
-    let chat = assigned_chat(&mut world, 92, ask);
-    let engine::CallAnswer::Delegated(made) =
-        super::change_tool::change(&mut world, &chat, 93, None, b"Fix widget's empty search state")
-    else {
-        panic!("change delegated")
-    };
+    let answer = super::change_tool::change(&mut world, &owner, 93, None, b"Fix widget's empty search state");
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("change delegated: {answer:?}") };
     let producer = super::reviews::next_assignment(&mut world, 1);
-    let event = world.protocol.answer(CHANNEL, chat.task, chat.attempt, 1, tasks::End::Parked, engine::Parts::none());
+    let event = world.protocol.answer(CHANNEL, owner.task, owner.attempt, 1, tasks::End::Parked, engine::Parts::none());
     world.send(event);
     let event = world.protocol.answer(
         CHANNEL,
@@ -64,7 +55,7 @@ fn production(result: tasks::TaskResult, ended_by: people::EndedBy) -> (World, e
         if world.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(change))))
             || matches!(live_task(&world, change).phase, tasks::Phase::Held { .. })
         {
-            return (world, chat, change);
+            return (world, owner, change);
         }
     }
     panic!("production did not settle its change");
@@ -72,11 +63,10 @@ fn production(result: tasks::TaskResult, ended_by: people::EndedBy) -> (World, e
 
 #[test]
 fn an_inapplicable_change_finishes_without_a_hold() {
-    let (mut world, chat, change) =
-        production(tasks::TaskResult::NoChange { words: REASON.into() }, people::EndedBy::Result);
+    let (mut world, owner, change) = production(tasks::TaskResult::NoChange { words: REASON.into() });
     assert_no_change(&world, change);
     let resumed = super::reviews::next_assignment(&mut world, 2);
-    assert_eq!(resumed.task, chat.task);
+    assert_eq!(resumed.task, owner.task);
     let notice = resumed
         .messages
         .iter()
@@ -91,11 +81,11 @@ fn an_inapplicable_change_finishes_without_a_hold() {
     world.send(protocol::turn(CHANNEL, resumed.task, resumed.attempt, 1, 1, read, reply));
     world.advance_ticks(STEPS);
     let reads::Answer::Ended(past) =
-        world.party_read(reads::Read::Turn { task: chat.task, attempt: resumed.attempt, turn: 1 })
+        world.party_read(reads::Read::Turn { task: owner.task, attempt: resumed.attempt, turn: 1 })
     else {
         panic!("person reads the reply")
     };
-    let reads::EndedValue::Turn(turn) = past.value else { panic!("chat turn") };
+    let reads::EndedValue::Turn(turn) = past.value else { panic!("requester turn") };
     assert_eq!(turn.transcript.as_ref(), reply);
 }
 
@@ -114,9 +104,6 @@ fn assert_no_change(world: &World, change: u64) {
     assert!(row.pull.is_none());
     assert_eq!(world.merges, 0);
 }
-
-// temper/docs/design/domain/agent/tools-change.md, 1: a successful no-change result needs a chat reply.
-const NO_CHANGE_REPORT: &str = "For successful NoChange, tell the person nothing changed and why from the delegate's conclusion; claim no landing, implementation or tests.";
 
 fn stock_search_chat() -> (World, engine::Assignment) {
     let model = stock::box_model();
@@ -142,8 +129,8 @@ fn stock_search_chat() -> (World, engine::Assignment) {
     };
     let limits = temper_engine_domain_world::forge_routes::box_limits();
     let defaults = temper_engine_service_stock::stock::with_models(llm.models.clone(), limits.tasks.result_bytes);
-    let mut world = World::configured_stock_limits(&defaults, &model, &limits);
-    world.adopt();
+    let world = World::configured_stock_limits(&defaults, &model, &limits);
+    let mut world = starting::adopted(world);
     let mut event = protocol::hello_slots(CHANNEL, 2, Box::default());
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
@@ -157,25 +144,17 @@ fn stock_search_chat() -> (World, engine::Assignment) {
     hello.bounds.message_bytes = world.env.limits.tasks.result_bytes.max(world.env.limits.tasks.message_bytes);
     hello.bounds.inbox = world.env.limits.tasks.run_inbox;
     world.send(event);
-    let intent = world.chat(1, b"Fix widget's empty search state");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat request")
+    let request = engine::StartChat {
+        project: 1,
+        words: b"Fix widget's empty search state".as_slice().into(),
+        budget: None,
+        deadline: None,
+        llm: None,
+        after: Box::new([]),
     };
-    batch[0].executor = people::TaskExecutor::Agent { charter: 1 };
-    batch[0].contract = people::Contract::Report { words: limits.tasks.result_bytes };
-    batch[0].flags.ended_by = people::EndedBy::Requester;
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    assert_eq!(chat.charter, 1);
+    let (task, _, _) = starting::started(starting::begin_chat(&mut world, 92, request), b"chat");
+    let chat = starting::assigned(&mut world, task);
+    assert_eq!(chat.charter, 17);
     (world, chat)
 }
 
@@ -213,18 +192,37 @@ fn person_reply(world: &mut World, chat: &engine::Assignment, reply: &[u8]) {
 fn a_stock_chat_reports_its_delegates_no_change_conclusion() {
     let (mut world, chat) = stock_search_chat();
     read_search_code(&mut world, &chat);
-    let engine::CallAnswer::Delegated(made) = super::change_tool::change(
+    let offer = super::work::offer_for_test(
         &mut world,
         &chat,
-        95,
-        None,
+        b"change",
         b"Fix widget's empty search state. The code prints a table; it has no search implementation.",
-    ) else {
-        panic!("change delegated")
+    );
+    let answer = starting::application(
+        &mut world,
+        95,
+        95,
+        engine::Application::AcceptOffer(forge_top::AcceptOffer {
+            project: 1,
+            task: chat.task,
+            offer,
+            budget: forge_top::OpenBudget::AsAllowed,
+        }),
+    );
+    let engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::OfferStarted { task: change, .. }) = answer
+    else {
+        panic!("accepted change: {answer:?}")
     };
-    let change = made[0].task;
-    let producer = super::reviews::next_assignment(&mut world, 1);
-    person_reply(&mut world, &chat, b"Work started.");
+    let producer = super::questions::next_producer(&mut world, change);
+    // Delivery parks the chat with the offer, rather than claiming that a tool started work.
+    let reads::Answer::Ended(past) =
+        world.party_read(reads::Read::Turn { task: chat.task, attempt: chat.attempt, turn: 1 })
+    else {
+        panic!("person reads the offer's reply");
+    };
+    let reads::EndedValue::Turn(turn) = past.value else { panic!("chat turn") };
+    assert_eq!(turn.transcript.as_ref(), b"Here is the work");
+    let assigned = world.assigned.len();
     let event = world.protocol.answer(
         CHANNEL,
         producer.task,
@@ -234,7 +232,7 @@ fn a_stock_chat_reports_its_delegates_no_change_conclusion() {
         engine::Parts::none(),
     );
     world.send(event);
-    let resumed = super::reviews::next_assignment(&mut world, 2);
+    let resumed = super::reviews::next_assignment(&mut world, assigned);
     assert_eq!(resumed.task, chat.task);
     assert!(resumed.attempt > chat.attempt);
     assert_no_change(&world, change);
@@ -248,12 +246,11 @@ fn a_stock_chat_reports_its_delegates_no_change_conclusion() {
         .expect("successful no-change conclusion wakes the chat");
     assert_eq!(notice.words.as_ref(), REASON);
     let instructions = core::str::from_utf8(&resumed.run.policy.instructions).expect("stock instructions");
-    assert!(instructions.contains(NO_CHANGE_REPORT), "stock chat must report successful NoChange to the person");
-    assert!(instructions.contains("After calling change, say only that work started until the delegate reports."));
+    assert!(instructions.contains("You start nothing yourself."));
     // The scripted worker relays the delivered conclusion under the assigned stock instructions.
     let reply = format!("Nothing changed: {}", core::str::from_utf8(&notice.words).expect("conclusion"));
     person_reply(&mut world, &resumed, reply.as_bytes());
-    assert_eq!(world.assigned.len(), 3, "the chat parks after consuming its result");
+    assert_eq!(world.assigned.len(), assigned + 1, "the chat parks after consuming its result");
     assert!(matches!(live_task(&world, chat.task).phase, tasks::Phase::Active(tasks::Active::Idle)));
     world.close();
 }
@@ -269,8 +266,8 @@ fn account(world: &World, change: u64) -> &[u8] {
 }
 
 #[test]
-fn a_failed_producers_words_reach_its_hold_and_its_chats_reply() {
-    let (mut world, chat, change) = failed_production(REASON);
+fn a_failed_producers_words_reach_its_hold_and_its_requesters_reply() {
+    let (mut world, owner, change) = failed_production(REASON);
     assert_eq!(account(&world, change), REASON);
     let Some(row) = world.store.change(change) else { panic!("durable change") };
     assert!(
@@ -280,14 +277,14 @@ fn a_failed_producers_words_reach_its_hold_and_its_chats_reply() {
     assert!(row.pull.is_none());
     assert_eq!(world.merges, 0);
     let resumed = super::reviews::next_assignment(&mut world, 2);
-    assert_eq!(resumed.task, chat.task);
+    assert_eq!(resumed.task, owner.task);
     let notice = resumed
         .messages
         .iter()
         .find(|word| word.from == tasks::Party::Task(change) && word.kind == tasks::MessageKind::Words)
-        .expect("chat hears its change's reason");
+        .expect("requester hears its change's reason");
     assert_eq!(notice.words.as_ref(), REASON);
-    // The scripted worker plays the chat's response to the words it received.
+    // The scripted worker plays the owner's response to the words it received.
     let reply = format!("I could not make the change: {}", core::str::from_utf8(&notice.words).expect("explanation"));
     let read = resumed.messages.iter().map(|word| word.number).max();
     world.send(protocol::turn(CHANNEL, resumed.task, resumed.attempt, 1, 1, read, reply.as_bytes()));
@@ -295,9 +292,9 @@ fn a_failed_producers_words_reach_its_hold_and_its_chats_reply() {
     let reads::Answer::Ended(past) =
         world.party_read(reads::Read::Turn { task: resumed.task, attempt: resumed.attempt, turn: 1 })
     else {
-        panic!("person reads the chat's reply")
+        panic!("person reads the owner's reply")
     };
-    let reads::EndedValue::Turn(turn) = past.value else { panic!("chat turn") };
+    let reads::EndedValue::Turn(turn) = past.value else { panic!("requester turn") };
     assert_eq!(turn.transcript.as_ref(), reply.as_bytes());
     assert!(turn.transcript.windows(REASON.len()).any(|bytes| bytes == REASON));
 }
@@ -451,33 +448,36 @@ fn answer_reads(world: &mut World, reads: Vec<engine::Event>) {
 }
 
 fn producing_goal() -> (World, engine::Assignment, engine::Assignment, u64) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
         1000,
         Gate::default(),
         None,
-        StoryLimits { result_bytes: Some(tasks::HOLD_ACCOUNT_BYTES), ..StoryLimits::default() },
+        goal_branch::with_goals(StoryLimits {
+            result_bytes: Some(tasks::HOLD_ACCOUNT_BYTES),
+            ..StoryLimits::default()
+        }),
     );
-    world.adopt();
+    let mut world = goal_branch::method(world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let ask = super::goal_branch::goal_request(&world, true);
-    let goal = assigned_chat(&mut world, 92, ask);
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     let mut call = engine::ChangeCall::words(b"Small fix".as_slice().into(), None);
     call.producer = Some(2);
-    call.landing = Some(engine::ChangeLanding::Goal);
+    call.recipe = Some(b"change".as_slice().into());
     call.llm.producer = Some(tasks::LlmChoice {
         later: None,
         account: None,
         main: tasks::ModelEffort { model: 0, effort: None, speed: None },
         subagents: Box::new([]),
     });
-    let engine::CallAnswer::Delegated(made) =
-        world.scripted_call(&goal, 93, engine::Tool::Change { changes: Box::new([call]) })
-    else {
-        panic!("goal's change admitted")
-    };
+    let answer = world.scripted_call(
+        &goal,
+        93,
+        engine::Tool::Start { batch: Box::new([engine::StartCall { call, agree: None, advisor: None }]) },
+    );
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("goal's change admitted: {answer:?}") };
     let producer = super::reviews::next_assignment(&mut world, 1);
     let event = world.protocol.answer(CHANNEL, goal.task, goal.attempt, 1, tasks::End::Parked, engine::Parts::none());
     world.send(event);
@@ -630,7 +630,12 @@ fn resume_production(world: &mut World, task: u64, first: u64) {
             break;
         }
     }
-    assert!(change_row(world, task).delegate.is_some(), "release admits a replacement");
+    assert!(
+        change_row(world, task).delegate.is_some(),
+        "release admits a replacement: {:?}; {:?}",
+        change_row(world, task).change,
+        world.web_replies.last()
+    );
     let reads = pending_reads(world, task);
     producer_terminal(world, task, first);
     refresh(world, task);
@@ -666,8 +671,10 @@ fn pushed_failure() -> (World, engine::Assignment, u64, u64) {
 
 fn pushed_failure_with_message(message: &[u8]) -> (World, engine::Assignment, u64, u64) {
     let (mut world, _, first, task) = producing_goal();
-    let branch = change_row(&world, task).branch.clone();
-    let head = world.worker_commit(1, b"partial", message);
+    let row = change_row(&world, task);
+    let branch = row.branch;
+    let base = goal_branch::branch_tip(&mut world, &row.base);
+    let head = world.worker_commit(base, b"partial", message);
     world.run_push(&first, &branch, head, 1);
     // Read the pushed branch before the terminal result reaches the connector.
     refresh(&mut world, task);

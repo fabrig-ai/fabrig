@@ -47,25 +47,30 @@ pub fn make(
     if row.project != values.call.project {
         return Err(Refusal::Core(people::Refusal::Unknown));
     }
-    let (recipes, recipe) = edge(inputs.connector, row, recipe, executor)?;
+    let Some(recipes) = crate::work_tools::work_recipes(row) else {
+        let tool: &[u8] = match executor {
+            Delegates::Any => b"start",
+            Delegates::Agent => b"goal",
+            Delegates::Change => b"change",
+        };
+        return Err(Refusal::Words(crate::work_tools::outside_work(inputs, row.project, tool)));
+    };
+    let recipe = edge(inputs.connector, row, recipes, recipe, executor)?;
     fill(inputs, wall, values, Some(row), recipes, recipe)
 }
 
 pub(crate) fn edge<'a>(
     connector: u16,
-    row: &'a tasks::RunContext,
+    row: &tasks::RunContext,
+    recipes: &'a Recipes,
     recipe: Option<&[u8]>,
     executor: Delegates,
-) -> Result<(&'a Recipes, &'a Recipe), Refusal> {
-    let Some(recipes) = row.recipes.as_deref() else {
-        return Err(words(b"the task has no way; start from a template instead"));
-    };
+) -> Result<&'a Recipe, Refusal> {
     let Some(from) = row.recipe.as_deref() else {
         return Err(recipe_refusal(&recipes.name, &[]));
     };
     let from = recipes.named(from).expect("a live task's recipe is kept");
-    let recipe = delegated(connector, temper_engine_domain_translate::CHANGE_CODE, recipes, from, recipe, executor)?;
-    Ok((recipes, recipe))
+    delegated(connector, temper_engine_domain_translate::CHANGE_CODE, recipes, from, recipe, executor)
 }
 
 pub fn gather(inputs: Inputs<'_>, wall: Wall, row: &tasks::RunContext, values: Making<'_>) -> Result<Member, Refusal> {

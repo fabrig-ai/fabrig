@@ -6,7 +6,7 @@ use alloc::boxed::Box;
 use forge::routing::{
     append, branch_parts, branch_what, change_parameters, decimal, repository_name, resource_name, tree_branch,
 };
-use jig_domain_core::{Core, Delegate, Model};
+use jig_domain_core::{Core, Delegate};
 use jig_domain_core_vocabulary::authority;
 use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
@@ -204,50 +204,6 @@ impl Inputs<'_> {
             Some(ChangeQuestions::None) => forge_change::Route::None,
             Some(ChangeQuestions::Up) => forge_change::Route::Up,
             None => self.forge.project_questions(project),
-        }
-    }
-
-    pub fn change_member(
-        &self,
-        task: u64,
-        context: &tasks::DelegationContext,
-        change: &ChangeCall,
-        earlier: &[Delegate],
-        spend: u64,
-    ) -> Result<Delegate, ChangeRefused> {
-        let repository = match self.change_repository(context.project, change.repository.as_deref()) {
-            Ok(repository) => repository,
-            Err(why) => return Err(ChangeRefused::Refusal(why)),
-        };
-        let head = self.change_branch(task, &repository, change, earlier)?;
-        if change.merge.is_some()
-            && !context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::MERGE_KIND))
-        {
-            return Err(ChangeRefused::Words(Box::from(
-                b"change's merge: its authority does not delegate to the merge job.".as_slice(),
-            )));
-        }
-        let base = self.change_destination(task, &repository, change)?;
-        self.change_repairs(change, &repository, &base)?;
-        let origin = Origin { authority: &context.authority, tasks_left: context.tasks_left, source: None };
-        let draft = match head {
-            ChangeHead::Prepared(source) => {
-                let goal = self.core.tasks.task(task).expect("the calling goal");
-                let mut change = change.clone();
-                change.words.clone_from(&goal.spec.words);
-                self.prepared_change(origin, &change, &repository, base, source, spend)
-            }
-            ChangeHead::Held(branch) => self.chat_change(origin, change, &repository, base, Some(branch), spend),
-            ChangeHead::Own => self.chat_change(origin, change, &repository, base, None, spend),
-        };
-        match draft {
-            Ok(member) => Ok(member),
-            Err(refusal) => match refusal {
-                ChangeBuildRefused::Task(why) => Err(ChangeRefused::Refusal(why)),
-                ChangeBuildRefused::Speed { model, speed } => {
-                    Err(ChangeRefused::Words(self.speed_refusal(model, speed.as_bytes())))
-                }
-            },
         }
     }
 
@@ -531,30 +487,6 @@ impl Inputs<'_> {
             }
         }
         None
-    }
-
-    fn speed_refusal(&self, model: u8, speed: &[u8]) -> Box<[u8]> {
-        let configured = self.core.settings.configured().models.get(usize::from(model));
-        let mut words = List::uncapped();
-        append(&mut words, b"speed ");
-        append(&mut words, speed);
-        append(&mut words, b" is not one ");
-        model_words(&mut words, model, configured);
-        append(&mut words, b" declares; it declares ");
-        let speeds = match configured {
-            Some(configured) => configured.speeds.as_ref(),
-            None => &[],
-        };
-        if speeds.is_empty() {
-            append(&mut words, b"none");
-        }
-        for (index, item) in speeds.iter().enumerate() {
-            if index != 0 {
-                append(&mut words, b", ");
-            }
-            append(&mut words, &item.name);
-        }
-        words.into_boxed()
     }
 
     /// Expand one change with its share of the call's remaining authority.
@@ -976,15 +908,4 @@ pub fn add_change_options(parameters: &mut List<tasks::Parameter>, change: &Chan
         return Err(tasks::Refusal::Spec);
     }
     Ok(())
-}
-
-fn model_words(words: &mut List<u8>, model: u8, configured: Option<&Model>) {
-    if let Some(configured) = configured
-        && !configured.is_hole()
-    {
-        append(words, &configured.name);
-    } else {
-        append(words, b"model ");
-        append(words, &decimal(u64::from(model)));
-    }
 }

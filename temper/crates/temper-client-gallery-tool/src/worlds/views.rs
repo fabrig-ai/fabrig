@@ -17,9 +17,6 @@ pub(super) fn task() -> c::Task {
 }
 pub(super) fn activity(name: &str) -> c::ActivityPage {
     let words = match name {
-        "chat-view-way" => {
-            "Agents can review each change before it lands.\n\n```view\nway Agents review\n```\n\nThis is the way tally uses now."
-        }
         "chat-view-proposal" => {
             "The proposal changes who decides a change may land.\n\n```view\nproposal t10/1\n```\n\nYou can compare the two paths."
         }
@@ -33,12 +30,6 @@ pub(super) fn activity(name: &str) -> c::ActivityPage {
 
 pub(super) fn answer(root: &mut Domain, read: Token, address: &[u8], out: &mut Queue<temper_client_domain::Request>) {
     let view = match address {
-        b"way Agents review" => w::View::Way(w::WayView {
-            name: b"Agents review".as_slice().into(),
-            line: b"Agents make the change and review it; temper lands it.".as_slice().into(),
-            path: path(true),
-            current: true,
-        }),
         b"proposal t10/1" => w::View::Proposal(w::ProposalView { before: path(false), after: path(true) }),
         b"charter 1" => w::View::Charter(w::CharterView { charter: 1, card: card() }),
         _ => panic!("the reply's view address"),

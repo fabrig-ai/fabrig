@@ -2,11 +2,37 @@
 use super::*;
 use serde_json::json;
 use smith_transcript::Record;
-use temper_engine_domain_world::{fixtures::report_delegate, protocol, walking};
+use temper_engine_domain_world::{fixtures::report_delegate, protocol};
 
 const GOAL: &[u8] = b"Add CSV export";
 const QUESTION: &[u8] = b"Should the export include headers?";
 const HEADLINE: &str = "report: The export lands this week.";
+
+const PERSON_WAY: &[u8] = br"
+headline = 'Export work'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'chat' }
+contract = 'report'
+tracked = true
+delegates = { report = {}, change = {} }
+[tasks.report]
+executor = { agent = 'chat' }
+contract = 'report'
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+[tasks.build]
+executor = { agent = 'implementer' }
+contract = 'change'
+";
+const PERSON_FILES: &[(u32, &[u8], &[u8])] = &[
+    (2, b".temper/ways.toml", b"offer = ['export']\n"),
+    (2, b".temper/ways/export.toml", PERSON_WAY),
+    (2, b".temper/charters/chat.md", b"+++\nsettings = 'chat'\n+++\nPlan CSV export.\n"),
+    (2, b".temper/charters/implementer.md", b"+++\nsettings = 'implementer'\n+++\nImplement CSV export.\n"),
+];
 
 pub(crate) struct PersonWorld {
     pub world: World,
@@ -38,10 +64,17 @@ fn call(world: &mut World, run: &engine::Assignment, number: u64, tool: engine::
 }
 
 fn producer(world: &mut World, change: u64) -> engine::Assignment {
+    wait_assignment(world, |_, row| row.requester == tasks::Party::Task(change))
+}
+
+fn wait_assignment(
+    world: &mut World,
+    wanted: impl Fn(&engine::Assignment, &tasks::TaskRecord) -> bool,
+) -> engine::Assignment {
     for _ in 0..20 {
         if let Some(run) = world.driver.delivered.iter().find_map(|delivery| {
             if let Delivery::Assigned { assignment, .. } = delivery
-                && world.driver.task(assignment.task).is_some_and(|row| row.requester == tasks::Party::Task(change))
+                && world.driver.task(assignment.task).is_some_and(|row| wanted(assignment, row))
             {
                 Some(assignment.clone())
             } else {
@@ -54,8 +87,17 @@ fn producer(world: &mut World, change: u64) -> engine::Assignment {
         world.driver.fire_at(skein_lib::Duration::from_nanos(next));
         world.driver.settle();
     }
-    let changes: Vec<_> = world.driver.store.rows.values().filter(|row| matches!(row, engine::Record::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::ChangeHot(_)))).collect();
-    panic!("producer assigned: {changes:?}");
+    let live: Vec<_> = world
+        .driver
+        .store
+        .rows
+        .values()
+        .filter_map(|row| match row {
+            engine::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) => Some((row.number, &row.phase)),
+            _ => None,
+        })
+        .collect();
+    panic!("run not assigned: {live:?}");
 }
 
 #[expect(clippy::too_many_lines, reason = "one joined fixture seeds both projects and their real work")]
@@ -97,6 +139,7 @@ pub(crate) fn world() -> PersonWorld {
     bounds.tasks.inbox_bytes = 8 * bounds.tasks.message_bytes;
     temper_engine_domain_world::fixtures::admit_person_reports(&mut bounds, 4);
     bounds.tasks.run_inbox = 8;
+    bounds.waits.question = skein_lib::Duration::from_secs(1);
     bounds.tasks.depth = 4;
     bounds.documents.rows = 12;
     bounds.documents.chips = 12;
@@ -121,29 +164,19 @@ pub(crate) fn world() -> PersonWorld {
     world.driver.settle();
     world.driver.send(Event::Credential { number: 1, generation: 1, valid: skein_lib::Duration::from_secs(3600) });
     world.driver.settle();
-    world.driver.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::new());
+    world.driver.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with_checks_and_files(
+        &[(b"org", b"repo", 2), (b"org", b"private", 3)],
+        &[],
+        PERSON_FILES,
+    ));
     world.driver.connect_forges();
-    adopt_repository(&mut world, PROJECT, b"repo", 29);
+    adopt_repository_home(&mut world, PROJECT, b"repo", 29, temper_engine_domain_forge::Role::Owned, true);
 
-    let mut ask = walking::goal_from(
-        world.driver.chat_ask(PROJECT, GOAL),
-        people::TaskExecutor::Agent { charter: CHAT },
-        jig_test_profile::fixtures::Goal { budget: 512, priority: 1, deadline: None },
-    );
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-        ask.ops.get_mut(0)
-    else {
-        panic!("goal")
-    };
-    // Its conversation carries the child's question to the goal's person.
-    batch[0].flags.conversation = true;
-    world.ask(world.owner, 30, ask);
-    assert!(
-        matches!(world.reply(30), people::Reply::Outcome(people::Outcome::Created { .. })),
-        "{:?}",
-        world.reply(30)
-    );
-    let goal = world.driver.last_assignment();
+    let mut work = temper_engine_domain_world::starting::call(Some(b"export"));
+    work.words = GOAL.into();
+    work.values.budget = Some(tasks::TemplateBudget::Amount(512));
+    let task = world.driver.start_work(30, work);
+    let goal = wait_assignment(&mut world, |run, _| run.task == task);
     let (note, error) = host_tool(
         &mut world.driver,
         &goal,
@@ -158,11 +191,18 @@ pub(crate) fn world() -> PersonWorld {
     );
     assert!(!error, "{}", String::from_utf8_lossy(&note));
 
+    let recipes = core::test_access::core(world.driver.root.test_engine()).work(goal.task).expect("export way");
+    let recipe = recipes.named(b"report").expect("report recipe");
     let children = [b"Build the export".as_slice(), b"Check the export format".as_slice()].map(|words| {
         let mut child = report_delegate(words, Box::new([]));
+        child.recipe = Some(recipe.name.clone());
+        child.charter = recipe.charter_ref(&recipes.name);
+        child.executor = tasks::Executor::Agent { charter: CHAT };
+        child.contract = recipe.template.contract.clone();
+        child.flags = recipe.template.flags;
+        child.label = recipe.template.label;
         child.authority.tools = world.driver.task(goal.task).expect("goal").authority.tools;
         child.authority.budget.spend = 32;
-        child.flags.retention = tasks::Retention::Kept;
         child
     });
     let answer = call(&mut world, &goal, 40, engine::Tool::Delegate { batch: children.into() });
@@ -224,16 +264,18 @@ pub(crate) fn world() -> PersonWorld {
         &transcript(b"Read the question; wait for the person."),
     ));
     world.driver.settle();
+    // The report's question passes from the goal to its person at its bound.
+    let next = world.driver.env.now.as_nanos() + bounds.waits.question.as_nanos();
+    world.driver.fire_at(skein_lib::Duration::from_nanos(next));
+    world.driver.settle();
+    let mut change =
+        engine::ChangeCall::words(b"Implement CSV export".as_slice().into(), Some(b"org/repo".as_slice().into()));
+    change.recipe = Some(b"change".as_slice().into());
     let answer = call(
         &mut world,
         &goal,
         41,
-        engine::Tool::Change {
-            changes: Box::new([engine::ChangeCall::words(
-                b"Implement CSV export".as_slice().into(),
-                Some(b"org/repo".as_slice().into()),
-            )]),
-        },
+        engine::Tool::Start { batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]) },
     );
     let engine::CallAnswer::Delegated(made) = answer else { panic!("{answer:?}") };
     let change = made[0].task;

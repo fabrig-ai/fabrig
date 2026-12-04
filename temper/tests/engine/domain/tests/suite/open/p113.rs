@@ -1,30 +1,47 @@
 //! P113: wait on another goal without borrowing a question's lifetime.
 //! jig/docs/design/domain/tasks/lifecycle.md, 1, and jig/docs/design/domain/tasks/lifecycle-endings.md, 1.
-use crate::forge_routes::{assigned_chat, live_task, park_after_turn, questions};
-use jig_domain_people as people;
+use crate::forge_routes::{live_task, park_after_turn, questions};
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Token};
 use temper_engine_domain as engine;
 use temper_engine_domain_world::{
     forge_routes::{Gate, StoryLimits, Until, World},
-    protocol, walking,
+    protocol, starting,
 };
 
 const STEPS: u32 = 200; // Settle dependency admission and release within the one-hour forge stall.
 
+const METHOD: &[u8] = br"
+headline = 'Work after another goal'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'goal' }
+holds = ['branch']
+lands = 'whole'
+into = 'base'
+delegates = { change = {} }
+[tasks.change]
+executor = 'change'
+into = 'parent'
+producer = 'build'
+[tasks.build]
+executor = { agent = 'implementer' }
+contract = 'change'
+";
+
 fn goal(world: &mut World, key: u8, words: &[u8]) -> engine::Assignment {
-    let mut ask = walking::goal_from(
-        world.chat(1, words),
-        people::TaskExecutor::Agent { charter: 1 },
-        jig_test_profile::fixtures::Goal { budget: 200, priority: 3, deadline: None },
-    );
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-        ask.ops.get_mut(0)
-    else {
-        panic!("goal creation")
-    };
-    batch[0].symbols = Box::new([people::Symbol { connector: 0, symbol: 1 }]);
-    assigned_chat(world, key, ask)
+    let mut work = starting::call(Some(b"p113"));
+    work.words = words.into();
+    work.values.budget = Some(tasks::TemplateBudget::Amount(200));
+    work.values.priority = Some(3);
+    let (task, _, _) = starting::started(starting::start(world, key, work), b"p113");
+    for _ in 0..STEPS {
+        if let Some(run) = world.assigned.iter().find(|run| run.task == task) {
+            return run.clone();
+        }
+        world.tick();
+    }
+    panic!("goal {task} not assigned");
 }
 
 #[test]
@@ -36,9 +53,25 @@ fn a_change_waits_on_another_goal() {
         1000,
         Gate::default(),
         None,
-        StoryLimits { slots: Some(3), stall: Some(Duration::from_secs(3600)), ..StoryLimits::default() },
+        StoryLimits {
+            scripted_ways: true,
+            goal_closer: true,
+            slots: Some(3),
+            stall: Some(Duration::from_secs(3600)),
+            ..StoryLimits::default()
+        },
     );
-    world.adopt();
+    world.fake_env.limits.limits.files = world.fake_env.limits.limits.files.max(4);
+    world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(512);
+    let mut world = starting::method_world(
+        world,
+        &[
+            (b".temper/ways.toml", b"offer = ['p113']\n"),
+            (b".temper/ways/p113.toml", METHOD),
+            (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nLead the work.\n"),
+            (b".temper/charters/implementer.md", b"+++\nsettings = 'implementer'\n+++\nMake the change.\n"),
+        ],
+    );
     world.send(protocol::hello_slots(Token::new(7), 3, Box::new([])));
     let upstream = goal(&mut world, 92, b"Finish the prerequisite goal");
     let parent = goal(&mut world, 93, b"Make a change after the other goal");
@@ -49,8 +82,14 @@ fn a_change_waits_on_another_goal() {
     let mut change = engine::ChangeCall::words(b"Wait for the prerequisite goal".as_slice().into(), None);
     change.after = Box::new([engine::ChangeAfter::Task(upstream.task)]);
     change.questions = Some(engine::ChangeQuestions::None);
+    change.recipe = Some(b"change".as_slice().into());
     let answers = world.answers.len();
-    questions::call(&mut world, &parent, 94, engine::Tool::Change { changes: Box::new([change]) });
+    questions::call(
+        &mut world,
+        &parent,
+        94,
+        engine::Tool::Start { batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]) },
+    );
     let Some(engine::CallAnswer::Delegated(made)) = world.answers.get(answers) else {
         panic!(
             "a change can depend on another goal without opening a question: answers={:?}; errors={:?}",

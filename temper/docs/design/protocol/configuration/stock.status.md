@@ -1,6 +1,6 @@
 # stock: status
 
-2026-12-02. Where the tree's code lags or departs from [stock.md](stock.md).
+2026-12-03. Where the tree's code lags or departs from [stock.md](stock.md).
 
 
 

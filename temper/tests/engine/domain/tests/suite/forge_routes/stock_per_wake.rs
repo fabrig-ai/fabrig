@@ -19,15 +19,12 @@ fn stock_goal() -> (World, engine::Assignment, jig_domain_core::Charter) {
     let limits = temper_engine_domain_world::forge_routes::box_limits();
     let defaults = defaults(&model, limits.tasks.result_bytes);
     let charter = defaults.charters.iter().find(|charter| charter.number == CHARTER).expect("stock charter 5").clone();
-    let template =
-        defaults.templates.iter().find(|template| template.number == TEMPLATE).expect("stock template 4").clone();
     let mut world = World::configured_stock_limits(&defaults, &model, &limits);
     world.adopt();
     let mut hello = protocol::hello_slots(CHANNEL, 3, Box::new([]));
     worker(&model, &mut hello);
     world.send(hello);
-    let ask = request(&world, &template);
-    let first = assigned_chat(&mut world, GOAL_REQUEST, ask);
+    let first = start_stock_goal(&mut world, None);
     (world, first, charter)
 }
 fn selected(charter: &jig_domain_core::Charter, indices: &[usize]) -> Vec<u8> {
@@ -40,7 +37,10 @@ fn selected(charter: &jig_domain_core::Charter, indices: &[usize]) -> Vec<u8> {
 }
 fn wake(world: &mut World, previous: &engine::Assignment, kinds: &[tasks::MessageKind]) -> engine::Assignment {
     // A live delegate keeps the closer from ending the parked selection fixture.
-    let _delegate = delegate(world, previous);
+    let call = engine::ChangeCall::words(b"Keep a change open".as_slice().into(), None);
+    let tool = engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    let change = work::use_tools::delegated(world, previous, DELEGATE_CALL, tool);
+    let _producer = questions::next_producer(world, change);
     world.scripted_read_inbox(previous);
     let turns = live_task(world, previous.task).turn();
     park_after_turn(world, previous, None, turns);

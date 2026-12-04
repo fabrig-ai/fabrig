@@ -595,7 +595,12 @@ pub(crate) fn drain_siblings(
     for _ in 0..remaining {
         // A resumed preparation may be stale or need no notes operation.
         // Drain its continuations before waking the next waiter while notes is idle.
-        if resume_notes && work.is_empty() && !core.stopping() && !core.settling() {
+        if resume_notes
+            && work.is_empty()
+            && !effect::note::charter::resume(core, work)
+            && !core.stopping()
+            && !core.settling()
+        {
             effect::note::resume_brief(core, work);
         }
         let Some(next) = work.pop() else { break };
@@ -945,6 +950,7 @@ fn route_application(
         In::Period { project, period, budget, next } => route_period(core, work, project, period, budget, next),
         In::Index { owner, scopes, most } => route_notes(core, env, work, notes::Event::Index { owner, scopes, most }),
         In::Recall { owner, by, page } => route_notes(core, env, work, notes::Event::Recall { owner, by, page }),
+        In::EraseCharterNotes { owner, charter } => effect::note::charter::start(core, env, work, owner, charter),
     }
 }
 

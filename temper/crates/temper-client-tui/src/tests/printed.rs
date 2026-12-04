@@ -12,8 +12,8 @@ use skein_ui::{Builder, Role, Style};
 use temper_client_domain::pages::chat::Shown;
 use temper_client_protocol_wire::v1 as w;
 
-pub(super) const ADDRESS: &[u8] = b"way You approve";
-pub(super) const MIXED: &[u8] = b"Under You approve:\n\n```view\nway You approve\n```\n\nNothing lands without you.";
+pub(super) const ADDRESS: &[u8] = b"path acme/shop";
+pub(super) const MIXED: &[u8] = b"On the main branch:\n\n```view\npath acme/shop\n```\n\nThe path ends at main.";
 pub(super) fn card() -> w::Card {
     w::Card {
         line: None,
@@ -46,29 +46,22 @@ pub(super) fn path(stops: &[(w::Actor, w::PathStep, &[u8])]) -> w::BranchPath {
         ),
     }
 }
-pub(super) fn way(current: bool) -> w::View {
-    w::View::Way(w::WayView {
-        name: b"You approve".as_slice().into(),
-        line: b"An agent makes each change; nothing reaches main until you approve it.".as_slice().into(),
-        current,
-        path: path(&[
-            (w::Actor::Person, w::PathStep::Ask, b"you ask"),
-            (w::Actor::Agent, w::PathStep::Produce, b"produce"),
-            (w::Actor::Code, w::PathStep::Check, b"check"),
-            (w::Actor::Agent, w::PathStep::Repair, b"repair"),
-            (w::Actor::Code, w::PathStep::Check, b"check"),
-            (w::Actor::Person, w::PathStep::Approve, b"you approve"),
-            (w::Actor::Agent, w::PathStep::Resolve, b"resolve"),
-            (w::Actor::Code, w::PathStep::Merge, b"merge"),
-            (w::Actor::Bar, w::PathStep::Branch, b"main"),
-        ]),
-    })
+pub(super) fn checked_path() -> w::View {
+    w::View::Path(path(&[
+        (w::Actor::Person, w::PathStep::Ask, b"you ask"),
+        (w::Actor::Agent, w::PathStep::Produce, b"produce"),
+        (w::Actor::Code, w::PathStep::Check, b"check"),
+        (w::Actor::Agent, w::PathStep::Repair, b"repair"),
+        (w::Actor::Code, w::PathStep::Check, b"check"),
+        (w::Actor::Person, w::PathStep::Approve, b"you approve"),
+        (w::Actor::Agent, w::PathStep::Resolve, b"resolve"),
+        (w::Actor::Code, w::PathStep::Merge, b"merge"),
+        (w::Actor::Bar, w::PathStep::Branch, b"main"),
+    ]))
 }
 // A span's own styles, plus Description columns above it; parent paint stays inherited.
 type Span = (&'static str, Option<Style>, u32);
-const WAY: &[Span] = &[
-    ("You approve", Some(look::NAME), 0),
-    ("An agent makes each change; nothing reaches main until you approve it.", Some(look::HINT), 0),
+const CHECKED_PATH: &[Span] = &[
     ("○", Some(look::SIGNAL), 0),
     (" ", None, 0),
     ("you ask", None, 0),
@@ -108,8 +101,6 @@ const CARD: &[Span] = &[
 #[expect(clippy::too_many_lines, reason = "one table checks each printed wire variant and read state")]
 fn each_view_prints_its_lines() {
     let short = || path(&[(w::Actor::Agent, w::PathStep::Produce, b"derive these words")]);
-    let mut current = WAY.to_vec();
-    current.insert(1, (" · now", Some(look::HINT), 0));
     let mut proposal = vec![("Before", Some(look::HEAD), 0)];
     proposal.extend_from_slice(PATH);
     proposal.push(("After", Some(look::HEAD), 0));
@@ -126,8 +117,7 @@ fn each_view_prints_its_lines() {
             Some(Shown::Drawn(Box::new(w::View::Path(conditional)))),
             vec![("○", Some(look::SIGNAL), 0), (" ", None, 0), ("you (if protocol core)", None, 0)],
         ),
-        ("way", Some(Shown::Drawn(Box::new(way(false)))), WAY.to_vec()),
-        ("current way", Some(Shown::Drawn(Box::new(way(true)))), current),
+        ("checked path", Some(Shown::Drawn(Box::new(checked_path()))), CHECKED_PATH.to_vec()),
         (
             "goal bar",
             Some(Shown::Drawn(Box::new(w::View::Path(path(&[
@@ -166,9 +156,9 @@ fn each_view_prints_its_lines() {
             })))),
             vec![("This revision isn't drawn yet.", None, 0)],
         ),
-        ("asking", Some(Shown::Asking), vec![("Drawing way You approve…", Some(look::HINT), 0)]),
-        ("not read", None, vec![("Drawing way You approve…", Some(look::HINT), 0)]),
-        ("failed", Some(Shown::Failed), vec![("Couldn't draw way You approve.", None, 0)]),
+        ("asking", Some(Shown::Asking), vec![("Drawing path acme/shop…", Some(look::HINT), 0)]),
+        ("not read", None, vec![("Drawing path acme/shop…", Some(look::HINT), 0)]),
+        ("failed", Some(Shown::Failed), vec![("Couldn't draw path acme/shop.", None, 0)]),
     ];
     let mut failures = Vec::new();
     let domain = f::limits();

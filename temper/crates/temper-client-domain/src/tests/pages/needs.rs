@@ -1925,7 +1925,7 @@ fn stop_fixture(
     keep: Option<(temper_protocol_reaches::Subject, u64)>,
 ) -> StopFixture {
     use temper_client_protocol_wire::{self as wire, v1 as w};
-    use temper_protocol_reaches::{Classes, Way};
+    use temper_protocol_reaches::Classes;
     let mut root = crate::unlinked(&stop_limits(), fixtures::SEED);
     let me_watch = fixtures::start(&mut root, List::with_capacity(0));
     let mut me = fixtures::chats::me();
@@ -1951,7 +1951,7 @@ fn stop_fixture(
         })),
     );
     if read {
-        let record = temper_protocol_reaches::classes_record(&Classes::stock(Way::YouApprove)).unwrap();
+        let record = temper_protocol_reaches::classes_record(&Classes::default()).unwrap();
         let mut writer = skein_lib::Writer::new(
             usize::try_from(record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
                 .unwrap(),

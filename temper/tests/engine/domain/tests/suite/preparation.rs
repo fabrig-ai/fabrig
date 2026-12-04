@@ -1008,11 +1008,17 @@ fn failed_preparation(run: &engine::Assignment, preparation: engine::Preparation
     protocol::up(Token::new(7), up, parts)
 }
 
+fn chat_after_start_reports() -> (Driver, engine::Assignment) {
+    let (mut driver, run) = Driver::chat();
+    while driver.root.pop_fact().is_some() {}
+    (driver, run)
+}
+
 // A permanent preparation failure names its repository beside the answer;
 // the root reports it as a fact of the attempt (domain/root-translation.md, 2.4).
 #[test]
 fn a_permanent_preparation_failure_is_reported_as_a_fact_of_its_attempt() {
-    let (mut driver, run) = Driver::chat();
+    let (mut driver, run) = chat_after_start_reports();
     let preparation = engine::Preparation::Missing { tag: 3, missing: engine::Missing::Branch };
     driver.send(failed_preparation(&run, preparation));
     driver.settle();
@@ -1023,7 +1029,7 @@ fn a_permanent_preparation_failure_is_reported_as_a_fact_of_its_attempt() {
 
 #[test]
 fn an_answer_without_a_preparation_reports_no_fact() {
-    let (mut driver, run) = Driver::chat();
+    let (mut driver, run) = chat_after_start_reports();
     driver.answer(Token::new(7), run.task, run.attempt, 1, tasks::End::Parked, engine::Parts::none());
     driver.settle();
     assert_eq!(driver.root.pop_fact(), None);

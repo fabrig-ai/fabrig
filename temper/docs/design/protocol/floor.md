@@ -185,6 +185,17 @@ start afresh. Staging is made again at dev's build for each drill
   fingerprinting the schema text already in the store, with the
   deployment header advanced to that commit. One definition serves
   every loader; the kept bytes stay unchanged.
+- **The operator's step before this build:** every copy loaded from
+  the floor or from dev's build's image, by every loader, then appends
+  one map commit with the settings change the user makes on
+  dev.fabrig.ai before deploying the build that retires charters 1 and
+  12 (`configuration/stock-settings.md`, 1, *Retired*, *The upgrade*):
+  neither charter named in the stored rules', policy 1's or a
+  project's policy delegation, and no overlay of either, written as
+  that settings change writes it, at the store's own layouts, with the
+  deployment header advanced. One definition serves every loader; the
+  kept bytes stay unchanged. Without it the start refuses the stored
+  policy (`Fault::Rules`), as dev's would.
 - **Its focused open:** loads a fresh machine, starts with production
   sets, and compares `Event::Ran`'s job counts with `upgraded.txt`,
   empty at the floor. New layouts register in a copied generation;

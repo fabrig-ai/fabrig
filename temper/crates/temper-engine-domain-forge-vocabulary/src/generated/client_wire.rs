@@ -406,17 +406,6 @@ pub fn settings_tier_to_domain(record: temper_client_protocol_wire::v1::Settings
 }
 
 #[must_use]
-pub fn project_ways_to_record(value: &crate::settings::ProjectWays) -> temper_client_protocol_wire::v1::ProjectWays {
-    let crate::settings::ProjectWays { drafts: field_000000, goals: field_000001, changes: field_000002, way: field_000003 } = value;
-    temper_client_protocol_wire::v1::ProjectWays {
-        drafts: *field_000000,
-        goals: *field_000001,
-        changes: *field_000002,
-        way: *field_000003
-    }
-}
-
-#[must_use]
 pub fn follow_repository_to_record(value: &skein_forge::api::Repository) -> temper_client_protocol_wire::v1::FollowRepository {
     let skein_forge::api::Repository { forge: field_000000, repository: field_000001 } = value;
     temper_client_protocol_wire::v1::FollowRepository {

@@ -206,7 +206,10 @@ pub(crate) fn selects_ways(call: &Call) -> bool {
     }
 }
 pub(super) fn template(call: &Call) -> bool {
-    has(call, b"template")
+    template_selector(call).is_some()
+}
+pub(super) fn template_selector(call: &Call) -> Option<&Value> {
+    one(call, b"template")
 }
 
 fn after(call: &Call) -> Result<List<u64>, Usage> {

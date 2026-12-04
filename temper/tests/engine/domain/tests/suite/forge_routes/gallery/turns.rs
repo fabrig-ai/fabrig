@@ -1,13 +1,13 @@
 //! The hotfix and night-batch gallery ways under turn (temper/docs/design/protocol/way-gallery.md, 5).
 use super::{REPO, assert_taken, gallery_world_with};
 use crate::forge_routes::{
-    StoryLimits, Token, World, assigned_chat, decided, engine, fake, forge_top,
+    StoryLimits, Token, World, decided, engine, fake, forge_top,
     goal_branch::stock_defaults,
     goal_closer, goal_closes,
     goal_landing::finish_run,
     landing::{landing_rows, prepare_bound, restarts as landing_restarts},
     light_rules::change_row,
-    live_task, people, reviews, tasks, walking, ways,
+    live_task, reviews, tasks, walking, ways,
 };
 use jig_domain_core::test_access;
 use skein_forge::api;
@@ -32,12 +32,12 @@ fn hotfix_overtakes_older_ready_work_and_decides_implementation() {
     const GOAL_PRIORITY: u32 = 70; // The other work's explicit `goal start --priority`.
     let mut world = turn_world(&[HOTFIX], 1);
     let owner = owner(&world);
-    let ask = walking::goal_from(
-        world.chat(1, b"Improve the older example"),
-        people::TaskExecutor::Agent { charter: 2 },
+    let goal = walking::goal(
+        &mut world,
+        101,
+        b"Improve the older example",
         jig_test_profile::fixtures::Goal { budget: GOAL_BUDGET, priority: GOAL_PRIORITY, deadline: None },
     );
-    let goal = assigned_chat(&mut world, 101, ask);
     assert_eq!(live_task(&world, goal.task).tracked, Some(GOAL_PRIORITY));
 
     world.root.hold_landings(true);
@@ -154,6 +154,7 @@ fn turn_world(names: &[&[u8]], batch: u16) -> World {
         &defaults,
         StoryLimits {
             turn: true,
+            goal_files: if names == [HOTFIX] { temper_engine_domain_world::starting::MAIN_GOAL } else { &[] },
             batch: Some(batch),
             slots: Some(SLOTS),
             forge_commits: Some(40), // Two rounds of goal edits, branch landings and main prefixes.

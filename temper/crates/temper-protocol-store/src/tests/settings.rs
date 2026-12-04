@@ -109,15 +109,9 @@ fn settings_round_trip_every_slot_edit_value_and_pattern_last_and_match_their_ke
         ),
         (6, d::Value::Questions(temper_engine_domain_forge_change::Route::None)),
         (6, d::Value::Questions(temper_engine_domain_forge_change::Route::Up)),
-        (7, d::Value::Ways(d::ProjectWays { drafts: true, goals: false, changes: true, way: u32::MAX })),
+        (7, d::Value::Ways),
         (9, d::Value::CharterWords(Box::from([b'l'; 120].as_slice()))),
-        (
-            10,
-            d::Value::ProjectWords(d::ProjectWords {
-                headline: Box::from([b'h'; 120].as_slice()),
-                lede: Box::from([b'l'; 480].as_slice()),
-            }),
-        ),
+        (10, d::Value::ProjectWords),
         (8, d::Value::Classes(classes.clone())),
         (
             14,
@@ -311,20 +305,6 @@ fn setting_records_refuse_unknown_kinds_and_slot_tags() {
     for (kind, value) in [
         (9, d::Value::CharterWords(Box::from(b"".as_slice()))),
         (9, d::Value::CharterWords(Box::from(b"line\n".as_slice()))),
-        (
-            10,
-            d::Value::ProjectWords(d::ProjectWords {
-                headline: Box::from(b"".as_slice()),
-                lede: Box::from(b"lede".as_slice()),
-            }),
-        ),
-        (
-            10,
-            d::Value::ProjectWords(d::ProjectWords {
-                headline: Box::from(b"headline".as_slice()),
-                lede: Box::from(b"lede\t".as_slice()),
-            }),
-        ),
     ] {
         let row = forge::Stored::Setting(d::SettingRow {
             key: d::SettingKey { kind, scope: 0, number: 1, slot: d::SettingSlot::Default },
@@ -614,9 +594,9 @@ fn stored_classes_round_trip_and_the_earlier_layout_defaults_the_act() {
         layout::{Mode, Plan, Workspace},
         schema::parse,
     };
-    use temper_protocol_reaches::{Classes, Way};
+    use temper_protocol_reaches::Classes;
 
-    let classes = Classes::stock(Way::AgentsReview);
+    let classes = Classes::stock();
     let row = |classes| {
         forge::Stored::Setting(d::SettingRow {
             key: d::SettingKey { kind: 8, scope: 3, number: 1, slot: d::SettingSlot::Change },

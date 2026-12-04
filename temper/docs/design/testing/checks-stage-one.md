@@ -1,5 +1,9 @@
 # What the tiers check: stage 1's golden, its check and its judge
 
+This is the stage-one fixture and its fixed numbering, not the current
+catalogue of starts. Work now starts in a way
+(`../domain/ways/roots.md`, 1).
+
 This holds stage 1's golden, its check and its judge, split from [what the tiers check](checks.md).
 
 ## 1. Stage 1: the golden, its check and its judge

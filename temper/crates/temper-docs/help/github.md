@@ -22,7 +22,7 @@ Connect a box to GitHub through a GitHub App, accept or make its installation, a
 - `OWNER`: the repository's owner, as `forge repositories` prints it.
 - `NAME`: the repository's name, as `forge repositories` prints it.
 - `REQUEST`: a file of the words that ask for a change in it.
-- `CHANGE`: the change task's number, as the chat's tree lists it.
+- `CHANGE`: the change task's number, as `work start` prints it.
 
 ## 1. Start the box and sign in
 
@@ -118,20 +118,18 @@ does not reach it; grant it to the App on GitHub's installation page.
 
 ## 5. Work on the repository
 
-Name `OWNER/NAME` in the request:
+Start work in the project's `change` way:
 
 ```
-temper ctl DIR chat start --project PROJECT --template chat - --key KEY < REQUEST
+temper ctl DIR work start --project PROJECT --way change --repository OWNER/NAME --as-allowed - --key KEY < REQUEST
 temper ctl DIR change show CHANGE --until landed --timeout 3600
 ```
 
-The chat's tree names the change task, as temper help box says in its
-step 6.
-
-Expect: `done: task TASK, chat`; then the change's panel, its pull
+Expect: `done: task CHANGE` and the way; then the change's panel, its pull
 request on GitHub, and `met`.
 
-If not: as temper help box says in its steps 6 and 7.
+If the way isn't offered, read `way list --project PROJECT`. If the
+change doesn't land, see step 7 of temper help box.
 
 ## Clean up
 

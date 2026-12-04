@@ -19,16 +19,7 @@ impl World {
         let core = test_access::core(self.root.test_engine());
         let party = core.people.sign_in_person(sign_in)?;
         let facts = facts(core, project, party)?;
-        Some(project_ways::inputs(
-            &facts,
-            self.root.forge(),
-            *self.restart_config.core.connectors.first()?,
-            project,
-            core.people.kind(party)?,
-            &[],
-            None,
-            None,
-        ))
+        Some(project_ways::inputs(&facts, self.root.forge(), project, core.people.kind(party)?, &[], None, None))
     }
 
     #[must_use]
@@ -55,16 +46,7 @@ impl World {
         }
         let facts = facts(core, work.project, party)?;
         let kind = core.people.kind(party)?;
-        let mut inputs = project_ways::inputs(
-            &facts,
-            forge,
-            *self.restart_config.core.connectors.first()?,
-            work.project,
-            kind,
-            &[],
-            named,
-            None,
-        );
+        let mut inputs = project_ways::inputs(&facts, forge, work.project, kind, &[], named, None);
         inputs.start = ways::Start::Way(Box::new(start));
         Some(ways::derive(&inputs))
     }

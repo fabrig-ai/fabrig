@@ -42,6 +42,7 @@ fn a_held_answer_is_listed_before_the_producers_delegate_wait() {
     things.push(Thing { what: 13, number: story.relay_number, owner: None }).expect("held answer");
     things.push(Thing { what: THING_TASK, number: story.dependency, owner: None }).expect("blocker");
     let object = WaitObject::Procedure { step: CHANGE_PRODUCING, things };
+    super::renew_sign_in(&mut story.world);
     let waits = project_waits(&mut story.world, project);
     let reports: Vec<_> = waits.iter().filter(|wait| wait.task == change && wait.kind == WaitKind::Step).collect();
     let [report] = reports.as_slice() else { panic!("one reported step wait at change {change}: {waits:?}") };
@@ -70,6 +71,7 @@ fn a_held_answer_is_listed_before_the_producers_delegate_wait() {
     assert!(held < delegated, "held answer comes before its producer: {:?}", task.waits);
 
     questions::resume_after_sibling_lands(&mut story);
+    super::renew_sign_in(&mut story.world);
     let after = project_waits(&mut story.world, project);
     assert!(!after.iter().any(|wait| wait.task == change && wait.object == object));
 }

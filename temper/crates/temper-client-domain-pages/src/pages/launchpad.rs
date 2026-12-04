@@ -23,7 +23,6 @@ pub fn answered(root: &dyn Root, project: u32) -> bool {
         && left_off.answered(client)
         && (home.status_answered() || home.status_too_large(client).is_some())
         && team::launchpad_answered(root, project)
-        && root.forge().ways(project).is_some()
         && (inbox.too_large(client).is_some() || pages.needs().launchpad_answered(inbox, approvals))
 }
 

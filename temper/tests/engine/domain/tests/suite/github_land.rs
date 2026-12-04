@@ -43,7 +43,7 @@ fn task(world: &World, number: u64) -> &tasks::TaskRecord {
 
 fn pushed(world: &mut World, producer: &engine::Assignment, branch: &[u8]) {
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.into(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.into(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", branch, b"file", b"first", 1)

@@ -440,39 +440,22 @@ fn a_finished_goals_page_shows_its_report() {
 // temper/docs/design/domain/agent/agents.md, 3).
 #[test]
 fn a_chats_goal_shows_its_report_from_its_goals_row() {
-    use smith_domain_session::llm::{Block, Message, Role as Speaker};
     use temper_client_domain::{Address, GoalsFilter};
 
     let mut world = fixtures::world(fixtures::SEED);
     *world.front() = report_front();
-    fixtures::adopt_change_repository(world.front());
     let chat = report_chat(world.front());
+    fixtures::accept_goal_exit(world.front(), chat.task, b"Write a report for this local demonstration.", 85, 100);
     world.front().next_client_limits(report_limits());
     let person = world.client_with(fixtures::PARTY, fixtures::chat_page(chat.task), report_limits(), report_root);
-    let mut messages = report_host_call(
-        world.front(),
-        &chat,
-        1,
-        b"goal",
-        br#"{"words":"Write a report for this local demonstration."}"#,
-    );
-    messages.push(Message {
-        role: Speaker::Assistant,
-        content: Box::new([Block::Text {
-            text: b"I started a goal to write its report.".as_slice().into(),
-            replay: None,
-        }]),
-    });
-    report_turn(world.front(), &chat, 1, messages);
     goal_route_steps(
         &mut world,
         person,
         vec![Step::See {
-            find: conversation(Find::text(b"I started a goal to write its report.")),
+            find: conversation(Find::text(b"The checked work is ready to accept")),
             within: fixtures::WITHIN,
         }],
     );
-    assert!(world.root(person).person().forge().ways(1).expect("project ways").goals);
 
     let goal = world
         .front()
@@ -550,12 +533,10 @@ fn goals_query_carries_report_headlines_through_the_joined_engine() {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let mut world = fixtures::world(fixtures::SEED);
     *world.front() = report_front();
-    fixtures::adopt_change_repository(world.front());
     let chat = report_chat(world.front());
+    fixtures::accept_goal_exit(world.front(), chat.task, b"A goal with a report.", 85, 100);
     world.front().next_client_limits(report_limits());
     let person = world.client_with(fixtures::PARTY, fixtures::chat_page(chat.task), report_limits(), report_root);
-    let messages = report_host_call(world.front(), &chat, 1, b"goal", br#"{"words":"A goal with a report."}"#);
-    report_turn(world.front(), &chat, 1, messages);
     world.run(Until::Steps(100));
     let goal = world.front().assignments.iter().find(|run| run.task != chat.task).expect("joined goal part").clone();
     let input = format!(
@@ -660,50 +641,18 @@ fn goal_route_steps(
 }
 
 fn report_chat(front: &mut Joint) -> temper_engine_domain::Assignment {
-    let intent = front.engine.chat_ask(1, b"Start a local goal and write its report.");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat creation");
-    };
-    // The chat reserves 100 for its run and can grant 100 to its goal.
-    batch[0].budget = jig_domain_people::Budget::Named;
-    batch[0].authority.spend = 300;
-    front.engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: skein_lib::ReplyTo::new(skein_lib::Token::new(901)),
-                sign_in: front.engine.session(),
-                key: [57; 16],
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    front.engine.settle();
-    assert!(
-        front.engine.delivered.iter().any(|delivery| matches!(
-            delivery,
-            temper_engine_domain::Delivery::WebReply {
-                reply: jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Created { .. }),
-                ..
-            }
-        )),
-        "chat creation: {:?}",
-        front.engine.delivered
-    );
-    front.engine.last_assignment()
+    fixtures::adopt_goal_exit(front);
+    let chat = fixtures::open_copy_chat(front, 1, 84, b"Write a report", 20);
+    let run = front.engine.last_assignment();
+    assert_eq!(run.task, chat);
+    run
 }
 
 fn report_front() -> Joint {
     use jig_domain_authority::{Executor, Scopes};
-    use temper_engine_domain_forge::settings::{ProjectWays, SizedValue, Stock, Value};
     use temper_engine_domain_world::{store::Store, walking};
 
+    const REPORT_STORE_BYTES: u32 = 4096;
     // The chat-draft profile's two slots and report room, with project ways declared.
     let mut limits = temper_client_world::front::engine_limits();
     limits.fleet.slots = 2;
@@ -715,14 +664,17 @@ fn report_front() -> Joint {
     limits.authority.executors = 2;
     limits.tasks.executor_kinds = 2;
     limits.documents.executors = 2;
-    limits.tasks.result_bytes = 4096;
-    limits.forge.client.op_bytes = limits.forge.client.op_bytes.max(limits.tasks.result_bytes);
-    limits.journal.result_bytes = limits.tasks.result_bytes;
+    limits.people.requests = 12; // Adoption, copy, accept and the report story's observed acts.
+    limits.forge.client.op_bytes = limits.forge.client.op_bytes.max(REPORT_STORE_BYTES);
+    limits.journal.result_bytes = REPORT_STORE_BYTES;
     limits.journal.transcript_bytes = 32768;
     limits.tasks.spec_bytes = 1024;
     limits.people.words = 1024;
     limits.tasks.message_bytes = limits.people.words;
-    limits.tasks.inbox_bytes = limits.tasks.result_bytes + limits.tasks.message_bytes;
+    limits.tasks.inbox_bytes = limits.tasks.result_bytes + 2 * limits.tasks.message_bytes;
+    limits.journal.writes = 4096;
+    limits.journal.deliveries = 64;
+    limits.journal.held = 192;
     limits.watermark = temper_engine_domain::default_watermark(&limits.journal);
     let configs = std::array::from_fn(|_| {
         let mut config = walking::config(fixtures::SEED);
@@ -751,15 +703,9 @@ fn report_front() -> Joint {
                 template.deadline = jig_domain_people::TemplateDeadline::None;
             }
         }
-        let value = Value::Ways(ProjectWays { drafts: false, goals: true, changes: false, way: 0 });
-        let mut stock = config.kinds_stock.into_vec();
-        stock.push(Stock {
-            kind: 7,
-            scope: 1,
-            number: 1,
-            value: SizedValue { size: temper_engine_smith::kinds::size(&value), value },
-        });
-        config.kinds_stock = stock.into_boxed_slice();
+        fixtures::configure_copy_work(&mut config, &mut limits);
+        let goal = config.core.defaults.templates.iter_mut().find(|row| row.number == 2).expect("goal shape");
+        goal.contract = jig_domain_tasks::Contract::Report { words: 128 };
         config
     });
     Joint::with_engine(fixtures::SEED, &report_limits(), Store::with_limits(&limits), configs, &limits, 2)
@@ -877,6 +823,7 @@ fn a_changes_page_says_the_forge_knows_no_change() {
     );
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    fixtures::close_unknown_change(world.front(), goal);
 }
 #[test]
 fn a_held_task_released_from_a_goals_plan_runs_again() {

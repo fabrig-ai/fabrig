@@ -49,7 +49,7 @@ fn person_root(seed: u64) -> (Root, View) {
     )
 }
 
-/// The stock's kinds and draft goal, with the world's short agent charters.
+/// The stock's kinds, with the world's short agent charters.
 #[must_use]
 pub fn fixture(seed: u64, limits: &client::Limits, reader: Reader) -> Joint {
     with_repository(seed, limits, reader, None)
@@ -74,7 +74,7 @@ fn configured(
     projects: bool,
 ) -> Joint {
     let mut engine_limits = engine_limits();
-    engine_limits.tasks.charters = 16; // Kind 9's stock lines run up to charter 16.
+    engine_limits.tasks.charters = kinds::STOCK_CHARTER_NUMBER;
     engine_limits.tasks.spec_bytes = engine_limits.tasks.spec_bytes.max(512);
     engine_limits.tasks.parameters = 4;
     engine_limits.people.amendment_bytes = 8192;
@@ -112,9 +112,6 @@ fn configured(
         })
         .collect();
     let stock = temper_engine_service_stock::stock::with_models(models, engine_limits.tasks.result_bytes);
-    let mut templates = config.core.defaults.templates.into_vec();
-    templates.push(stock.templates.iter().find(|template| template.number == 4).expect("stock draft goal").clone());
-    config.core.defaults.templates = templates.into_boxed_slice();
     let mut charters = config.core.defaults.charters.into_vec();
     if projects {
         // Follow changes resolve the stock ways, but use this world's short, scripted agents.

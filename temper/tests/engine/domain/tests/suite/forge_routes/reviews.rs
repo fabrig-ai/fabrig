@@ -50,7 +50,7 @@ pub(crate) fn next_assignment(world: &mut World, index: usize) -> engine::Assign
 }
 
 pub(super) fn produce(world: &mut World, producer: &engine::Assignment, branch: &[u8]) -> [u8; 32] {
-    let parent = world.fake.branch(b"org/repo", branch).unwrap_or(1);
+    let parent = world.fake.branch(b"org/repo", branch).unwrap_or_else(|| world.main_tip());
     let head = world.worker_commit(parent, FILE, CONTENT);
     world.run_push(producer, branch, head, 1);
     let event = world.protocol.answer(
@@ -156,11 +156,12 @@ fn a_change_keeps_its_producing_and_review_charters_after_configuration_changes(
 /// The floor's reviewer is the deployment's, even in a project with its own reviewer.
 #[test]
 fn a_floor_review_uses_deployment_words_while_its_producer_binds() {
-    use jig_domain_core as core;
     const PROJECT: u32 = 1;
-    const REVISION: u64 = 9;
     const PRODUCER: &[u8] = b"Project producer instructions.";
-    let mut world = World::configured_limits(
+    use temper_engine_domain_world::forge_routes::{
+        ChangeOwner, change_method_with, host_change_owner, scripted_change, start_change_owner,
+    };
+    let configured = World::configured_limits(
         true,
         true,
         false,
@@ -170,51 +171,41 @@ fn a_floor_review_uses_deployment_words_while_its_producer_binds() {
         StoryLimits { forge_charter: Some(2), ..StoryLimits::default() },
     )
     .with_settings_owner_configured(&forge_top::user_key(1, 7), |config| {
-        for charter in &mut config.core.defaults.charters {
-            match charter.number {
-                2 => charter.name = Some(b"implementer".as_slice().into()),
-                4 => charter.name = Some(b"reviewer".as_slice().into()),
-                _ => {}
-            }
-        }
+        let producer = config.core.defaults.charters.iter_mut().find(|row| row.number == 2).expect("producer");
+        producer.name = Some(b"implementer".as_slice().into());
     });
-    // Restore the set as the core would on a start after its project received it.
-    // Supplying sets from the connector is a separate change.
-    let set = core::ProjectCharters {
-        composed: Box::new([]),
-        project: PROJECT,
-        revision: REVISION,
-        source: Box::from(b"Project source".as_slice()),
-        charters: Box::new([
-            core::ProjectCharter {
-                name: Box::from(b"implementer".as_slice()),
-                settings: Box::from(b"implementer".as_slice()),
-                instructions: Box::from(PRODUCER),
-                parts: Box::new([]),
-            },
-            core::ProjectCharter {
-                name: Box::from(b"reviewer".as_slice()),
-                settings: Box::from(b"reviewer".as_slice()),
-                instructions: Box::from(b"Project reviewer instructions, not the floor.".as_slice()),
-                parts: Box::new([]),
-            },
-        ]),
-    };
-    world.store.seed(
-        Box::new([Record::Core(core::Record::Core(core::CoreRecord::Settings(
-            core::settings::Record::ProjectCharters(set),
-        )))]),
-        Box::new([]),
+    let words = 32 + 59; // Landing's result label beside the fixture's result words.
+    let mut world = change_method_with(
+        configured,
+        ChangeOwner::Untracked,
+        false,
+        words,
+        &[
+            (
+                b".temper/charters/implementer.md",
+                b"+++\nsettings = 'implementer'\n+++\nProject producer instructions.\n",
+            ),
+            (
+                b".temper/charters/reviewer.md",
+                b"+++\nsettings = 'reviewer'\n+++\nProject reviewer instructions, not the floor.\n",
+            ),
+        ],
     );
-    world.until(Until::Ready);
-    assert_eq!(test_access::core(world.root.test_engine()).project_charters(PROJECT), REVISION);
+    let revision = test_access::core(world.root.test_engine()).project_charters(PROJECT);
+    assert!(revision > 0);
     let deployment =
         test_access::core(world.root.test_engine()).charter(4).expect("offered reviewer").policy.instructions.clone();
-    let (mut world, _, producer, branch) = change_world_in(world, Change::default());
+    host_change_owner(&mut world);
+    let owner = start_change_owner(&mut world, 92, b"Make the fix", tasks::TemplateBudget::AsAllowed { cap: None });
+    let member = scripted_change(&world, &owner, b"Small fix", 40, words);
+    let answer = world.scripted_call(&owner, 93, engine::Tool::Delegate { batch: Box::new([member]) });
+    assert!(matches!(answer, engine::CallAnswer::Delegated(_)), "change admitted: {answer:?}");
+    let producer = next_assignment(&mut world, 1);
+    let branch = producer.workspace.repositories[0].push.clone().expect("change branch");
     assert_eq!(producer.charter, 2);
     let task = live_task(&world, producer.task);
     assert_eq!(task.scope().cloned(), Some(jig_domain_tasks::CharterRef::Project(b"implementer".as_slice().into())));
-    assert_eq!(task.charters, REVISION);
+    assert_eq!(task.charters, revision);
     assert_eq!(producer.run.policy.instructions.as_ref(), PRODUCER);
     let head = produce(&mut world, &producer, &branch);
     let reviewer = next_assignment(&mut world, 2);
@@ -222,7 +213,7 @@ fn a_floor_review_uses_deployment_words_while_its_producer_binds() {
     assert_eq!(reviewer.charter, 4);
     let task = live_task(&world, reviewer.task);
     assert_eq!(task.scope(), None);
-    assert_eq!(task.charters, REVISION);
+    assert_eq!(task.charters, revision);
     assert_eq!(reviewer.run.policy.instructions, deployment);
 }
 
@@ -392,7 +383,7 @@ fn rendered_review_in(
     branch: &[u8],
     content: &[u8],
 ) -> (engine::Assignment, [u8; 32]) {
-    let parent = world.fake.branch(b"org/repo", branch).unwrap_or(1);
+    let parent = world.fake.branch(b"org/repo", branch).unwrap_or_else(|| world.main_tip());
     let generated = world.worker_commit(parent, b"generated", content);
     world.run_push(producer, branch, generated, 1);
     let review_index = world.assigned.len();
@@ -502,7 +493,7 @@ fn oversized_forge_reads_name_the_bound_and_emit_a_refusal() {
     assert_render_refusal(&mut world, &reviewer, b"read_pull_files", "core.call_answer_bytes", measured);
     world.until(Until::Ready);
     let after = String::from_utf8(engine::commit_text(&head).to_vec()).expect("after");
-    let before = String::from_utf8(engine::commit_text(&translate::commit(1)).to_vec()).expect("before");
+    let before = String::from_utf8(engine::commit_text(&translate::commit(world.main_tip())).to_vec()).expect("before");
     let input = format!(r#"{{"before":"{before}","after":"{after}"}}"#);
     let (to, answer) = render_read(&mut world, &goal, 20, b"read_compare", input.as_bytes());
     let jig_domain_core::SettledAnswer::Host { error, body } = &answer else { panic!("compare answer") };
@@ -892,15 +883,17 @@ fn a_changes_producer_reads_the_forge() {
     else {
         panic!("branch")
     };
-    assert_eq!(head, translate::commit(1));
+    assert_eq!(head, translate::commit(world.main_tip()));
 }
 
 fn repository_scoped_reviewer() -> (World, engine::Assignment, skein_forge::api::Commit) {
-    let mut world = World::configured_policy(true, true, false, 1000, Gate { agent: true, ..Gate::default() }, None);
-    world.adopt();
-    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner};
+    let world = review_fixture();
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
+    host_change_owner(&mut world);
     let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
+    let chat = assigned_chat(&mut world, 90, ask);
     let forge = authority::Name {
         segments: [b"forge".as_slice(), b"forge.example", b"another-owner", b"another-repo"].map(Box::from).into(),
     };
@@ -912,11 +905,13 @@ fn repository_scoped_reviewer() -> (World, engine::Assignment, skein_forge::api:
             .all(|grant| authority::pattern_covers(&pattern(&grant.pattern), &forge)),
         "chat grants cover the forge"
     );
-    let answer = change_tool::change(&mut world, &chat, 93, None, b"Small fix");
-    let engine::CallAnswer::Delegated(made) = answer else {
-        panic!("change delegated: {answer:?}; limits {:?}", world.env.limits.tasks)
-    };
-    let producer = next_assignment(&mut world, 1);
+    let parked = world.protocol.answer(CHANNEL, chat.task, chat.attempt, 5, tasks::End::Parked, engine::Parts::none());
+    world.send(parked);
+    let owner =
+        start_change_owner(&mut world, 92, b"Coordinate the fix", tasks::TemplateBudget::AsAllowed { cap: None });
+    let answer = change_tool::change(&mut world, &owner, 93, None, b"Small fix");
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("change delegated: {answer:?}") };
+    let producer = next_assignment(&mut world, 2);
     let branch = live_task(&world, producer.task)
         .spec
         .parameters
@@ -929,7 +924,7 @@ fn repository_scoped_reviewer() -> (World, engine::Assignment, skein_forge::api:
     let mut authorities =
         [made[0].task, producer.task].map(|task| (task, live_task(&world, task).authority.clone())).to_vec();
     let head = produce(&mut world, &producer, &branch);
-    let reviewer = next_assignment(&mut world, 2);
+    let reviewer = next_assignment(&mut world, 3);
     authorities.push((reviewer.task, live_task(&world, reviewer.task).authority.clone()));
     for (task, authority) in authorities {
         assert_repository_grants(task, &authority);
@@ -951,7 +946,7 @@ fn a_changes_grants_name_its_repository_alone() {
             ),
             Ok(Answer::PullFiles { .. })
         ),
-        "chat change passes its reads to the reviewer"
+        "change passes its reads to the reviewer"
     );
     // A second adopted repository in the same project makes this an authority refusal,
     // rather than a missing-repository or cross-project refusal.
@@ -1177,7 +1172,9 @@ fn a_request_for_changes_is_still_a_repair() {
 // temper/docs/design/domain/forge/change/repairs.md: a failed review repair holds at its attempted count.
 #[test]
 fn a_failed_review_repair_names_its_task_account_and_release() {
-    let mut world = World::configured_limits(
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -1186,7 +1183,8 @@ fn a_failed_review_repair_names_its_task_account_and_release() {
         None,
         StoryLimits { turn: true, batch: Some(4), landing_members: Some(4), ..StoryLimits::default() },
     );
-    world.adopt();
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
     let mut hello = super::landing::hello_prepare(2);
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
         &mut hello
@@ -1195,27 +1193,10 @@ fn a_failed_review_repair_names_its_task_account_and_release() {
     };
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(hello);
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(200) };
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    let engine::CallAnswer::Delegated(made) =
-        super::change_tool::change(&mut world, &chat, 93, None, b"Keep both lines")
-    else {
-        panic!("change")
-    };
+    let owner =
+        start_change_owner(&mut world, 92, b"Keep both lines", tasks::TemplateBudget::AsAllowed { cap: Some(200) });
+    let answer = change_tool::change(&mut world, &owner, 93, None, b"Keep both lines");
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("change delegated: {answer:?}") };
     let change = made[0].task;
     let producer = next_assignment(&mut world, 1);
     let branch = producer.workspace.repositories[0].push.clone().expect("branch");
@@ -2328,11 +2309,10 @@ fn ended_result(world: &World, task: u64) -> &tasks::TaskResult {
 #[expect(clippy::too_many_lines, reason = "the funding story spans cancellation, repair, fresh review and landing")]
 fn a_review_at_a_head_whose_ci_fails_is_cancelled_and_the_repair_is_funded() {
     use temper_engine_domain_forge_change::{State, Status};
-    const H1: u64 = 2;
     let world = World::configured_policy(true, true, false, 1000, Gate { agent: true, ..Gate::default() }, None);
     let (mut world, _, producer, branch) =
         temper_engine_domain_world::forge_routes::change_world_funded(world, Change::default(), 10);
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     let first_head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, FILE, CONTENT, 1)
         .expect("producer pushed H1");
     let event = world.protocol.answer(
@@ -2355,7 +2335,7 @@ fn a_review_at_a_head_whose_ci_fails_is_cancelled_and_the_repair_is_funded() {
     world.send(event);
     let first_review = next_assignment(&mut world, 2);
     let change = requester(&world, first_review.task);
-    assert_eq!(first_head, H1);
+    assert_eq!(world.fake.branch(b"org/repo", &branch), Some(first_head));
     assert_review_head(&world, &first_review, translate::commit(first_head));
     assert_eq!(live_task(&world, change).numbers, tasks::Numbers { budget: 10, spent: 0, spent_below: 3, reserved: 7 });
     assert_eq!(live_task(&world, first_review.task).numbers.budget, 7);
@@ -2537,42 +2517,12 @@ fn a_review_without_charter_authority_holds_naming_the_missing_executor() {
 }
 
 fn concurrent_change(world: &mut World, key: u8, words: &[u8]) -> u64 {
-    let ask = adoption_chat(world);
-    let before = world.assigned.len();
-    let earlier: Vec<_> = world.assigned.iter().map(|run| run.task).collect();
-    let _first = assigned_chat(world, key, ask);
-    let chat = (0..MAX_TICKS)
-        .find_map(|_| {
-            let chat = world
-                .assigned
-                .iter()
-                .skip(before)
-                .find(|run| {
-                    matches!(live_task(world, run.task).requester, tasks::Party::Person(_))
-                        && !earlier.contains(&run.task)
-                })
-                .cloned();
-            if chat.is_none() {
-                world.tick();
-            }
-            chat
-        })
-        .unwrap_or_else(|| {
-            panic!(
-                "chat {key}: earlier {earlier:?}, assigned {:?}, live {:?}",
-                world.assigned.iter().map(|run| run.task).collect::<Vec<_>>(),
-                world
-                    .store
-                    .rows
-                    .values()
-                    .filter_map(|record| match record {
-                        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) =>
-                            Some((row.number, row.requester, row.executor(), row.flags, &row.phase)),
-                        _ => None,
-                    })
-                    .collect::<Vec<_>>()
-            )
-        });
+    let chat = temper_engine_domain_world::forge_routes::start_change_owner(
+        world,
+        key,
+        &[b'x'; 128],
+        tasks::TemplateBudget::AsAllowed { cap: Some(100) },
+    );
     let answer = super::change_tool::change(world, &chat, u64::from(key) + 100, None, words);
     let engine::CallAnswer::Delegated(made) = answer else { panic!("chat {key} change delegated: {answer:?}") };
     let task = made[0].task;
@@ -2598,10 +2548,11 @@ pub(super) fn producer_for(world: &mut World, change: u64) -> engine::Assignment
 }
 
 pub(crate) fn pending_large_with_alpha_and_beta(tasks: u32) -> (World, u64, u64, u64) {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method};
     let mut documents = jig_protocol_config_fixtures::small().core.documents;
     documents.grants = 32;
     documents.text_bytes = 512;
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -2610,7 +2561,8 @@ pub(crate) fn pending_large_with_alpha_and_beta(tasks: u32) -> (World, u64, u64,
         Some(documents),
         StoryLimits { slots: Some(8), tasks: Some(tasks), forge_charter: Some(2), ..StoryLimits::default() },
     );
-    world.adopt();
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
     world.send(protocol::hello_slots(CHANNEL, 8, Box::new([])));
     let large = concurrent_change(&mut world, 101, b"Large change remains pending");
     let large_producer = producer_for(&mut world, large);
@@ -2802,6 +2754,9 @@ mod retier;
 fn lost_read_diagnostics_change_no_reviewer_grant_or_answer() {
     let (mut world, reviewer, head) = repository_scoped_reviewer();
     restore_sibling_repository(&mut world);
+    // The limit here is for denied reads, not facts reported while loading the way.
+    while world.root.pop_fact().is_some() {}
+    assert_eq!(world.root.facts_lost(), 0);
     for number in 0..=engine::FACTS {
         let answer = read_answer(
             &mut world,
@@ -2929,15 +2884,9 @@ fn push_append(world: &mut World, run: &engine::Assignment, branch: &[u8], conte
 fn resolve_append(world: &mut World, run: &engine::Assignment, branch: &[u8], content: &[u8]) {
     let old = world.fake.branch(b"org/repo", branch).expect("branch head");
     let base = world.fake.branch(b"org/repo", b"main").expect("base head");
-    let merge = fake::merge_commit(
-        &mut world.fake,
-        &world.fake_env.limits,
-        old,
-        base,
-        Box::new([raw::File { path: FILE.into(), content: content.into() }]),
-        b"Resolve conflict",
-    )
-    .expect("scripted resolution");
+    let files = world.files_with(base, &[(FILE, content)]);
+    let merge = fake::merge_commit(&mut world.fake, &world.fake_env.limits, old, base, files, b"Resolve conflict")
+        .expect("scripted resolution");
     world.run_push(run, branch, merge, 1);
     super::delegates::fixtures::answer_producer(world, run);
 }

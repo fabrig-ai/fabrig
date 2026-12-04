@@ -1606,10 +1606,7 @@ fn goals_navigation(root: &temper_client_domain::Domain, shown: bool) {
 
 #[test]
 fn goals_navigation_shows_when_the_setting_is_on() {
-    let root = fixtures::root_with_ways(
-        temper_client_domain::Address::Home { project: fixtures::PROJECT },
-        Some(temper_client_domain::forge::ways::Ways { goals: true, ..temper_client_domain::forge::ways::Ways::STOCK }),
-    );
+    let root = fixtures::root_for(temper_client_domain::Address::Home { project: fixtures::PROJECT });
     goals_navigation(&root, true);
 }
 

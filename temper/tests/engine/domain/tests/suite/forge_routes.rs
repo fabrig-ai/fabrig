@@ -21,6 +21,40 @@ use temper_engine_forge_world::{self as forge_world, translate};
 
 const CANCEL_TICKS: u32 = 1000; // The forge world's bound for cancellation and hold release.
 
+#[test]
+fn turn_and_tier_worlds_keep_their_project_charters() {
+    use temper_engine_domain_world::tier_runs::Tier;
+
+    const PROJECT: u32 = 1; // The forge world's seeded project.
+    const CI_PASSES: u32 = 1000; // The fake forge's always-passing rate.
+    let cases = [
+        ("turn", StoryLimits { turn: true, ..StoryLimits::default() }),
+        ("tier", StoryLimits { tier: Some(Tier::default()), ..StoryLimits::default() }),
+    ];
+    for (case, limits) in cases {
+        let mut world = World::configured_limits(true, true, false, CI_PASSES, Gate::default(), None, limits);
+        world.tick();
+        let key = Key::Core(jig_domain_core::Key::People(people::Key::Policy(PROJECT)));
+        let Some(Record::Core(jig_domain_core::Record::People(people::Stored::Policy { value, .. }))) =
+            world.store.rows.get(&key)
+        else {
+            panic!("{case}: seeded project policy missing");
+        };
+        let [role] = value.roles.as_ref() else { panic!("{case}: expected the seeded project role") };
+        let charters: Vec<_> = role
+            .authority
+            .delegation
+            .kinds
+            .iter()
+            .filter_map(|kind| match kind {
+                people::Executor::Charter(number) => Some(*number),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(charters, [1, 2, 4], "{case}: seeded role's charter delegation");
+    }
+}
+
 fn cancel_task(world: &mut World, task: u64) {
     cancel_task_with_key(world, task, 96);
 }
@@ -43,8 +77,13 @@ fn request_cancel(world: &mut World, task: u64, key: u8) {
 }
 
 fn cancel_task_with_key(world: &mut World, task: u64, key: u8) {
+    let run = landing::task_row(world, task).and_then(|row| {
+        // A hold can already be stopping this attempt when the party cancels.
+        row.run()?;
+        world.assigned.iter().rev().find(|run| run.task == task && run.attempt == row.attempt).cloned()
+    });
     request_cancel(world, task, key);
-    if let Some(run) = world.assigned.iter().find(|run| run.task == task).cloned() {
+    if let Some(run) = run {
         // The scripted worker drains its cancelled run and returns its racing result.
         goal_landing::finish_run(world, &run, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
     }
@@ -68,12 +107,14 @@ mod fabrig_ways;
 mod gallery;
 mod owner_ask;
 mod person_links;
+#[path = "roots_tools.rs"]
+mod roots_tools;
 mod rules_by_path;
 mod temper_dir;
 mod temper_dir_goal;
 mod ways;
 #[path = "forge_routes/work.rs"]
-mod work;
+pub(super) mod work;
 pub(crate) use work::{seeded_copy_accepts, seeded_multiple_exits};
 mod written;
 
@@ -106,6 +147,8 @@ pub(crate) mod goal_closer;
 #[path = "forge_routes/goal_closes.rs"]
 pub(super) mod goal_closes;
 mod raised_closer;
+#[path = "roots_close.rs"]
+mod roots_close;
 #[path = "forge_routes/status.rs"]
 pub(crate) mod status;
 
@@ -247,29 +290,37 @@ mod documents;
 #[path = "forge_routes/goal_landing_title.rs"]
 mod goal_landing_title;
 
+fn held_report(world: &World, owner: u64, words: &[u8]) -> engine::Delegate {
+    let work = jig_domain_core::test_access::core(world.root.test_engine()).work(owner).expect("the owner's way");
+    let recipe = work.named(b"report").expect("kept report recipe");
+    let mut report = temper_engine_domain_world::fixtures::report_delegate(words, Box::new([]));
+    report.recipe = Some(recipe.name.clone());
+    report.charter = recipe.charter_ref(&work.name);
+    report.flags = recipe.template.flags;
+    report.label = recipe.template.label;
+    report.contract = recipe.template.contract.clone();
+    report.wake = recipe.template.wake;
+    report
+}
+
 #[test]
 #[expect(clippy::too_many_lines, reason = "one race follows the kept merge through refusal and Met to landing")]
 fn a_merge_asked_while_kept_is_refused_naming_the_pending() {
-    let (mut world, chat, producer, branch) = change_world(false, 1000, None);
+    let (mut world, owner, producer, branch) = change_world(false, 1000, None);
     let c = match live_task(&world, producer.task).requester {
         tasks::Party::Task(task) => task,
         tasks::Party::Person(_) | tasks::Party::Deployment { .. } => panic!("producer belongs to its change"),
     };
+    let report = held_report(&world, owner.task, b"dependency e");
     let event = world.protocol.call(
         Token::new(7),
-        chat.task,
-        chat.attempt,
+        owner.task,
+        owner.attempt,
         791,
-        engine::Call {
-            completion: 1,
-            position: 2,
-            tool: engine::Tool::Delegate {
-                batch: Box::new([temper_engine_domain_world::fixtures::report_delegate(b"dependency e", Box::new([]))]),
-            },
-        },
+        engine::Call { completion: 1, position: 2, tool: engine::Tool::Delegate { batch: Box::new([report]) } },
     );
     world.send(event);
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
         .expect("producer pushed");
     let event = world.protocol.answer(
@@ -311,8 +362,8 @@ fn a_merge_asked_while_kept_is_refused_naming_the_pending() {
     let revision = spec_revision(&world, c);
     let event = world.protocol.call(
         Token::new(7),
-        chat.task,
-        chat.attempt,
+        owner.task,
+        owner.attempt,
         792,
         engine::Call {
             completion: 1,
@@ -399,7 +450,7 @@ pub(super) fn live_task(world: &World, task: u64) -> &tasks::TaskRecord {
 fn a_pushed_change_is_recovered_before_its_worker_reports_the_head() {
     let (mut world, chat, producer, branch) = change_world(false, 1000, None);
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     let pushed = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
@@ -412,7 +463,7 @@ fn a_pushed_change_is_recovered_before_its_worker_reports_the_head() {
         attempt: producer.attempt,
     })));
     world.drain_cut();
-    world.restart(true, true);
+    world.restart_same();
     for _ in 0..200 {
         world.tick();
         if world.root.caught_up(0) {
@@ -471,7 +522,7 @@ fn a_pushed_change_is_recovered_before_its_worker_reports_the_head() {
         )),
         "the chat still owns the change result"
     );
-    world.close();
+    world.close_reobserved_method(1);
 }
 
 #[test]
@@ -479,7 +530,7 @@ fn a_change_whose_ci_never_reports_is_stalled_and_held() {
     let (mut world, chat, producer, branch) = change_world(true, 1000, None);
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("change producer") };
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
@@ -551,7 +602,7 @@ fn a_change_whose_ci_takes_minutes_lands_without_being_held() {
     let (mut world, _chat, producer, branch) =
         change_world_in(world, paths::Change { no_ci: false, owner_gate: false, tracked: false });
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
@@ -651,7 +702,7 @@ fn check_gate_landing(no_ci: bool, owner_gate: bool, stopped: bool) {
         change_world_with_policy(no_ci, 1000, None, !owner_gate, no_ci, owner_gate, false);
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("change parent") };
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"review this diff", 1)
@@ -824,9 +875,10 @@ fn a_failing_check_is_repaired_and_checked_again() {
     check_gate_repair(true);
 }
 
-fn assert_gate_repair_words(words: &[u8], kind: &str) {
-    let expected =
-        format!("Repair gate 1 ({kind}) at 975835de1c97: changes requested\nRepair the requested gate changes.");
+fn assert_gate_repair_words(words: &[u8], kind: &str, head: u64) {
+    let digits = engine::commit_text(&translate::commit(head));
+    let short = core::str::from_utf8(&digits[..12]).expect("commit digits");
+    let expected = format!("Repair gate 1 ({kind}) at {short}: changes requested\nRepair the requested gate changes.");
     let words = core::str::from_utf8(words).expect("repair instruction");
     assert!(words.starts_with(&expected), "{words}");
     assert!(words.contains("Preserve the requested change"), "{words}");
@@ -837,7 +889,7 @@ fn assert_gate_repair_words(words: &[u8], kind: &str) {
 fn check_gate_repair(no_ci: bool) {
     let (mut world, _chat, producer, branch) = change_world_with_policy(no_ci, 1000, None, true, no_ci, false, false);
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"first version", 1)
@@ -891,7 +943,8 @@ fn check_gate_repair(no_ci: bool) {
     }
     let repair = world.assigned.get(3).expect("review repair assigned").clone();
     let kind = if no_ci { "check" } else { "review" };
-    assert_gate_repair_words(&live_task(&world, repair.task).spec.words, kind);
+    let head = world.fake.branch(b"org/repo", &branch).expect("reviewed head");
+    assert_gate_repair_words(&live_task(&world, repair.task).spec.words, kind, head);
     assert!(
         repair.sections.iter().any(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Reviews)
             && matches!(&section.body, engine::BriefBody::Text(words)
@@ -985,7 +1038,7 @@ fn failed_ci_repair(
 /// Push the producer's head, fail the named checks and end the producer.
 fn start_failed_ci(world: &mut World, producer: &engine::Assignment, branch: &[u8], checks: &[&[u8]]) {
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: Box::from(branch), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: Box::from(branch), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", branch, b"file", b"first", 1)
@@ -1046,7 +1099,7 @@ fn a_failed_ci_repair_brief_names_the_failed_step_and_its_logs_end() {
     world.external(
         1,
         raw::Op::Write(raw::Write::Status {
-            commit: 1,
+            commit: world.main_tip(),
             context: Box::from(&b"build"[..]),
             state: raw::Check::Passed,
             description: Box::new([]),
@@ -1114,7 +1167,15 @@ fn an_unreadable_failed_job_log_is_named_and_repair_still_runs() {
     let (mut world, _chat, producer, branch) = change_world(false, 0, None);
     world.fail_job_reads = true;
     let repair = failed_ci_repair(&mut world, &producer, &branch, &[b"build", b"lint"]);
-    assert!(live_task(&world, repair.task).spec.words.starts_with(b"Repair CI at 975835de1c97: build, lint\n"));
+    let head = world.fake.branch(b"org/repo", &branch).expect("failed head");
+    let digits = engine::commit_text(&translate::commit(head));
+    let short = core::str::from_utf8(&digits[..12]).expect("commit digits");
+    assert!(
+        live_task(&world, repair.task)
+            .spec
+            .words
+            .starts_with(format!("Repair CI at {short}: build, lint\n").as_bytes())
+    );
     let words = ci_words(&repair);
     assert!(contains(words, b"[job log could not be read]"), "{}", String::from_utf8_lossy(words));
     assert!(contains(words, b"Description:"), "{}", String::from_utf8_lossy(words));
@@ -1305,7 +1366,7 @@ fn a_review_whose_forge_reads_take_seconds_is_prepared_once() {
     );
     let (mut world, _chat, producer, branch) =
         change_world_in(world, paths::Change { no_ci: false, owner_gate: false, tracked: false });
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"review this diff", 1)
         .expect("producer pushed");
     // Even four domain reads take >1s; GitHub expands them into more HTTP requests.
@@ -1432,7 +1493,7 @@ fn a_review_whose_forge_reads_take_seconds_is_prepared_once_and_merges() {
     );
     let (mut world, _chat, producer, branch) =
         change_world_in(world, paths::Change { no_ci: false, owner_gate: false, tracked: false });
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"review this diff", 1)
         .expect("producer pushed");
     // Keep the review's file gather outstanding while the hint's fresh chain runs.
@@ -1576,18 +1637,22 @@ fn a_review_whose_forge_reads_take_seconds_is_prepared_once_and_merges() {
 
 #[test]
 fn a_large_conflicting_pull_is_sized_before_its_brief_deadline() {
-    let world = World::configured_brief(
+    let world = World::configured_limits(
         true,
         true,
         false,
         1000,
         Gate::default(),
         None,
-        Some(temper_engine_domain_world::forge_routes::box_limits().brief),
+        StoryLimits {
+            brief: Some(temper_engine_domain_world::forge_routes::box_limits().brief),
+            stall: Some(Duration::from_secs(120)),
+            ..StoryLimits::default()
+        },
     );
     let (mut world, _chat, producer, branch) = change_world_in(world, Change::default());
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"branch change", 1)
@@ -1614,7 +1679,7 @@ fn a_large_conflicting_pull_is_sized_before_its_brief_deadline() {
         engine::Parts::none(),
     );
     world.send(event);
-    for _ in 0..500 {
+    for _ in 0..1000 {
         world.tick();
         if world.assigned.len() >= 3 {
             break;
@@ -1666,7 +1731,7 @@ fn a_large_conflicting_pull_is_sized_before_its_brief_deadline() {
 fn a_conflicting_update_is_resolved_from_a_merge_in_progress() {
     let (mut world, _chat, producer, branch) = change_world(false, 1000, None);
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"branch change", 1)
@@ -1716,15 +1781,9 @@ fn a_conflicting_update_is_resolved_from_a_merge_in_progress() {
         resolver.sections
     );
     let old = world.fake.branch(b"org/repo", &branch).expect("existing branch head");
-    let merge = fake::merge_commit(
-        &mut world.fake,
-        &world.fake_env.limits,
-        old,
-        base,
-        Box::new([raw::File { path: Box::from(&b"file"[..]), content: Box::from(&b"resolved"[..]) }]),
-        b"Resolve conflict",
-    )
-    .expect("resolved merge commit");
+    let files = world.files_with(base, &[(b"file", b"resolved")]);
+    let merge = fake::merge_commit(&mut world.fake, &world.fake_env.limits, old, base, files, b"Resolve conflict")
+        .expect("resolved merge commit");
     world.run_push(&resolver, &branch, merge, 1);
     let event = world.protocol.answer(
         Token::new(7),
@@ -1771,7 +1830,7 @@ fn a_conflicting_update_is_resolved_from_a_merge_in_progress() {
 fn an_approval_carries_over_a_clean_update_and_is_asked_again_after_a_repair() {
     let (mut world, _chat, producer, branch) = change_world(false, 1000, Some(engine::Freshness::Clean));
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     let first = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fix", 1)
@@ -1864,7 +1923,7 @@ fn an_approval_carries_over_a_clean_update_and_is_asked_again_after_a_repair() {
     world.external(
         1,
         raw::Op::Write(raw::Write::Status {
-            commit: 1,
+            commit: world.main_tip(),
             context: Box::from(&b"build"[..]),
             state: raw::Check::Passed,
             description: Box::new([]),
@@ -1872,7 +1931,7 @@ fn an_approval_carries_over_a_clean_update_and_is_asked_again_after_a_repair() {
         }),
     );
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     let first = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"broken", 1)
@@ -2018,7 +2077,7 @@ fn an_approval_carries_over_a_clean_update_and_is_asked_again_after_a_repair() {
 fn a_worker_frozen_past_its_grace_resumes_with_a_push_in_hand_and_lands_nothing_twice() {
     let (mut world, chat, producer, branch) = change_world(false, 1000, None);
     assert!(world.fake.branch(b"org/repo", &branch).is_none(), "new change branch");
-    let pushed = world.worker_commit(1, b"file", b"already pushed");
+    let pushed = world.worker_commit(world.main_tip(), b"file", b"already pushed");
     world.run_push(&producer, &branch, pushed, 1);
     world.send(protocol::lost(Token::new(7)));
     world.send(protocol::hello_slots(Token::new(8), 2, Box::new([])));
@@ -2113,7 +2172,7 @@ fn a_broken_landing_branch_gets_one_deployment_repair_before_waiting_changes_lan
         panic!("producer belongs to a4")
     };
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     let original = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fix", 1)
@@ -2383,7 +2442,7 @@ pub(super) fn assigned_chat(world: &mut World, key: u8, ask: jig_domain_people::
         }
     }
     panic!(
-        "chat request {key} was not assigned; tasks={:?}; answers={:?}",
+        "chat request {key} was not assigned; tasks={:?}; answers={:?}; reply={:?}",
         world
             .store
             .rows
@@ -2402,7 +2461,8 @@ pub(super) fn assigned_chat(world: &mut World, key: u8, ask: jig_domain_people::
                 Record::Core(jig_domain_core::Record::People(people::Stored::Answer { outcome, .. })) => Some(outcome),
                 _ => None,
             })
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>(),
+        world.web_replies.last()
     );
 }
 
@@ -2798,33 +2858,27 @@ fn a_saved_repository_tag_becomes_a_concrete_checkout_in_the_next_attempt() {
 
 #[test]
 fn a_goal_ending_while_its_issue_is_opening_eventually_closes_that_issue() {
-    let mut world = World::configured(true, false);
+    let mut world = World::configured_limits(
+        true,
+        true,
+        false,
+        1000,
+        Gate::default(),
+        None,
+        StoryLimits {
+            scripted_ways: true,
+            goal_files: temper_engine_domain_world::starting::REPORT_GOAL,
+            ..StoryLimits::default()
+        },
+    );
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = walking::goal_from(
-                world.chat(1, b"Finish the goal"),
-                people::TaskExecutor::Agent { charter: 1 },
-                jig_test_profile::fixtures::Goal { budget: 50, priority: 3, deadline: None },
-            );
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(94)),
-                    sign_in: world.signed_in.expect("owner session"),
-                    key: [94; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    world.until(Until::Assigned);
-    let goal = world.assigned[0].clone();
+    let goal = walking::goal(
+        &mut world,
+        94,
+        b"Finish the goal",
+        jig_test_profile::fixtures::Goal { budget: 50, priority: 3, deadline: None },
+    );
     let event = world.protocol.answer(
         Token::new(7),
         goal.task,
@@ -2926,25 +2980,9 @@ fn stock_subscription_goal() -> (World, engine::Assignment) {
     hello.bounds.message_bytes = limits.tasks.message_bytes.max(limits.tasks.result_bytes);
     hello.bounds.inbox = limits.tasks.run_inbox;
     world.send(event);
-    let intent = goal_branch::goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal")
-    };
-    batch[0].authority.tools = 1967;
-    batch[0].budget = people::Budget::AsAllowed { cap: None };
-    batch[0].tracked = Some(1);
-    batch[0].symbols[0].connector = 1;
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let mut call = goal_branch::stock_request();
+    call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    let goal = goal_branch::assign_goal(&mut world, 92, call);
     world.until(Until::Ready);
     (world, goal)
 }
@@ -3003,8 +3041,9 @@ fn finish_subscription_batch(world: &mut World, goal: &engine::Assignment) {
     let producer = world.assigned.iter().find(|run| run.task != goal.task).expect("batch producer").clone();
     let tasks::Party::Task(change) = live_task(world, producer.task).requester else { panic!("change producer") };
     let Some(row) = world.store.change(change) else { panic!("durable change") };
-    let branch = row.branch.clone();
-    change_tool::land_change(world, &producer, &branch);
+    let base = goal_branch::branch_tip(world, &row.base);
+    change_tool::deliver_change_from(world, &producer, &row.branch, b"Small fix", base);
+    goal_landing::await_landed(world, change);
     assert_eq!(world.merges, 1, "first batch lands before teardown");
     let current = world.assigned.iter().rev().find(|run| run.task == goal.task).expect("current goal").clone();
     let event = world.protocol.answer(
@@ -3054,10 +3093,10 @@ fn forge_subscription_rooms_name_their_limits() {
         ("branch", b"subscribe_forge", "malformed branch"),
     ] {
         let task_room = bound == "timer" || bound == "delegate";
-        let (mut world, goal, _) = subscription_goal_bound(if task_room { "task" } else { bound });
+        let (mut world, goal, _) = subscription_goal_bound(if bound == "timer" { "task" } else { bound });
         let delegate = if bound == "delegate" {
-            let mut delegate =
-                temper_engine_domain_world::fixtures::report_delegate(b"Wait for the goal", Box::new([]));
+            let mut delegate = held_report(&world, goal.task, b"Wait for the goal");
+            delegate.executor = tasks::Executor::Agent { charter: goal.charter };
             delegate.authority = live_task(&world, goal.task).authority.clone();
             delegate.authority.budget.spend = 10;
             delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
@@ -3232,35 +3271,21 @@ fn subscription_goal_bound(bound: &str) -> (World, engine::Assignment, Box<[u8]>
         1000,
         Gate::default(),
         None,
-        StoryLimits { tools: Some(1967), ..StoryLimits::default() },
+        goal_branch::with_goals(StoryLimits { tools: Some(1967), ..StoryLimits::default() }),
     );
     match bound {
         "forge" => world.env.limits.forge.subscriptions = 1,
         "resources" => world.env.limits.forge.resources_per_task = 1,
-        "task" => world.env.limits.tasks.subscriptions = 1,
+        "task" | "delegate" => world.env.limits.tasks.subscriptions = 1,
         "paths" => world.env.limits.forge.paths_per_subscription = 0,
         _ => {}
     }
     let client = world.env.limits.forge.client;
     world = world.with_forge_client(client);
-    world.adopt();
+    let mut world =
+        if bound == "delegate" { goal_branch::method_with_report(world) } else { goal_branch::method(world) };
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let intent = goal_branch::goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal")
-    };
-    batch[0].authority.tools = 1967;
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     assert_eq!(live_task(&world, goal.task).authority.tools.0, 1967);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into();
     world.until(Until::Ready);
@@ -4074,25 +4099,13 @@ fn a_stop_with_a_committed_forge_effect_only_commits_the_restart_word_and_makes_
 fn goal_branch_survives_cut(cut: u8) {
     let mut world = goal_branch::adopted_world();
     world.until(Until::ForgeReplies);
-    let request = goal_branch::goal_request(&world, true);
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = request;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(92)),
-                    sign_in: world.signed_in.expect("owner"),
-                    key: [92; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
+    let request = goal_branch::goal_request(goal_branch::DEFAULT_WORDS);
+    temper_engine_domain_world::starting::send_application(
+        &mut world,
+        92,
+        92,
+        engine::Application::StartWork(Box::new(request)),
+    );
     let mut making = None;
     for _ in 0..1000 {
         // Deliver the tip and the pinned .goal answer outside tick: tick also
@@ -4286,7 +4299,7 @@ fn a_tracked_goals_changes_install_their_landing_topic_alone_without_agent_calls
             && subscriber.goal_tasks.as_ref().is_some_and(|tasks| !tasks.is_empty())),
         "goal subscribed as its plan names the landing branch"
     );
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     let pushed = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
         .expect("producer pushed");
     let event = world.protocol.answer(
@@ -4819,7 +4832,7 @@ fn a_write_unanswered_past_its_lifetime_stops_unsettled_naming_it() {
 #[test]
 fn a_stop_waits_for_a_sent_merge_to_be_proved() {
     let (mut world, _chat, producer, branch) = change_world(false, 1000, None);
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
         .expect("producer pushed");
     world.hold_write_answers = Some(HoldWrite::Merge);

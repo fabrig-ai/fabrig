@@ -1,7 +1,6 @@
 //! Engine story fixtures for temper/docs/design/domain/after-landing-runs.md, 2–3, and temper/docs/design/domain/after-landing.md, 5–6 and 12.
 use crate::forge_routes::{Gate, StoryLimits, World};
 use crate::tier_runs;
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::api as raw;
 use skein_lib::Duration;
@@ -141,27 +140,65 @@ fn configured(turn: bool, tier: Tier, limits: StoryLimits) -> World {
 /// Room for the red's header, test ids, run URL and log, and both change results.
 #[must_use]
 pub fn news_world() -> World {
-    news_world_with(Tier::default(), false)
+    news_world_with(Tier::default(), false, crate::starting::MAIN_GOAL)
 }
 
 /// The news world with a second tier following goal branches every 20 minutes.
 #[must_use]
 pub fn goal_world() -> World {
-    news_world_with(Tier { goals: true, ..Tier::default() }, false)
+    news_world_with(
+        Tier { goals: true, wait: temper_engine_domain_forge_change::Wait::Landed, ..Tier::default() },
+        false,
+        &[],
+    )
 }
 
 /// Red findings exercise project triager settings through the root's settings entrance.
 #[must_use]
 pub fn findings_world() -> World {
-    findings_world_with(Tier::default())
+    findings_world_for_milestones(Tier::default())
 }
 
 #[must_use]
 pub fn findings_world_with(tier: Tier) -> World {
-    news_world_with(tier, true)
+    news_world_with(tier, true, &[])
 }
 
-fn news_world_with(options: Tier, kinds: bool) -> World {
+/// A finding world in which gathered goals land each change directly on main.
+#[must_use]
+pub fn findings_world_for_milestones(tier: Tier) -> World {
+    news_world_with(tier, true, BASE_MILESTONE)
+}
+
+// Keep milestone ancestry but judge the goal's changes on main.
+const BASE_MILESTONE: &[(&[u8], &[u8])] = &[
+    (b".temper/ways.toml", b"offer = ['milestone']\n"),
+    crate::starting::MAIN_GOAL[1],
+    crate::starting::MAIN_GOAL[2],
+    (
+        b".temper/ways/milestone.toml",
+        br"headline = 'Milestone'
+start = 'milestone'
+[tasks.milestone]
+executor = 'gathering'
+gathers = 'goal'
+[tasks.goal]
+executor = { agent = 'goal' }
+tracked = true
+delegates = { change = {} }
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = []
+[tasks.build]
+executor = { agent = 'build' }
+contract = 'change'
+",
+    ),
+];
+
+fn news_world_with(options: Tier, kinds: bool, goal_files: &'static [(&'static [u8], &'static [u8])]) -> World {
     let mut limits = StoryLimits {
         kinds,
         message_bytes: Some(NEWS_MESSAGE_BYTES),
@@ -169,37 +206,35 @@ fn news_world_with(options: Tier, kinds: bool) -> World {
         message_inbox_bytes: Some(NEWS_INBOX_BYTES),
         inbox_recipients: Some(NEWS_INBOX_RECIPIENTS),
         call_records: Some(NEWS_CALL_RECORDS),
+        scripted_ways: true,
+        goal_closer: options.goals || kinds,
+        goal_files,
+        close_kind: options.goals.then_some(true),
         ..StoryLimits::default()
     };
     if options.goals {
         limits.subscriptions = Some(GOAL_SUBSCRIPTIONS);
         limits.inbox_messages = Some(GOAL_INBOX_MESSAGES);
-        limits.message_inbox_bytes = Some(GOAL_INBOX_BYTES);
+        let close_bytes = temper_engine_service_vocabulary::limits::CLOSE_RESULT_BYTES;
+        limits.goal_report_words = Some(NEWS_RESULT_BYTES);
+        limits.message_result_bytes = Some(close_bytes.max(NEWS_RESULT_BYTES));
+        limits.message_inbox_bytes = Some(GOAL_INBOX_BYTES + GOAL_INBOX_MESSAGES * close_bytes);
         limits.inbox_recipients = Some(GOAL_INBOX_RECIPIENTS);
         limits.call_records = Some(GOAL_CALL_RECORDS);
     }
     configured(false, options, limits)
 }
 
-/// A tracked goal without a goal branch; its changes land into main.
-#[must_use]
-pub fn goal(world: &World) -> jig_domain_people::PartyIntent {
-    let intent = world.chat(1, b"Repair a red after landing");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].tracked = Some(0);
-    batch[0].label = 2;
-    batch[0].flags = people::Flags { listed: true, ..people::Flags::PLAIN };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(project),
-        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-    )
+/// A tracked goal, following the variant the world offers: into main or on its own branch.
+pub fn goal(world: &mut World, key: u8) -> engine::Assignment {
+    let mut call = crate::starting::goal_call(
+        b"goal",
+        1,
+        b"Repair a red after landing",
+        jig_test_profile::fixtures::Goal { budget: 400, priority: 0, deadline: None },
+    );
+    call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(400) });
+    crate::walking::goal_from(world, key, call)
 }
 
 /// Red news alone, apart from ordinary landing news in the same inbox.

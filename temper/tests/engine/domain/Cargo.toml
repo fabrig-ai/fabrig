@@ -38,7 +38,9 @@ jig-protocol-store.workspace = true
 jig-protocol-config.workspace = true
 skein-kv.workspace = true
 temper-protocol-store.workspace = true
+temper-config-shell.workspace = true
 temper-engine-service-vocabulary.workspace = true
+temper-engine-service-startup.workspace = true
 temper-engine-service-stock.workspace = true
 temper-service-core.workspace = true
 skein-lib.workspace = true
@@ -70,6 +72,7 @@ smith-charter.workspace = true
 smith-protocol-translate.workspace = true
 smith-domain-session.workspace = true
 smith-domain-tools.workspace = true
+temper-protocol-ways.workspace = true
 
 [dev-dependencies]
 jig-domain-core-vocabulary.workspace = true
@@ -81,16 +84,13 @@ temper-client-domain-forge.workspace = true
 temper-docs.workspace = true
 temper-engine-domain-boundary.workspace = true
 temper-engine-domain-reporting.workspace = true
-temper-protocol-ways.workspace = true
 temper-protocol-temper-dir = { path = "../../../crates/temper-protocol-temper-dir" }
 jig-protocol-store-kit.workspace = true
-temper-config-shell.workspace = true
 skein-fork.workspace = true
 skein-scratch.workspace = true
 smith-protocol-channel.workspace = true
 temper-limits-fixtures.workspace = true
 temper-reference-settings.workspace = true
-temper-engine-service-startup.workspace = true
 smith-transcript.workspace = true
 jig-client-kit.workspace = true
 jig-people-kit.workspace = true

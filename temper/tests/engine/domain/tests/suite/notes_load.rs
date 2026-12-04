@@ -106,7 +106,10 @@ fn hold_transcripts(mut driver: Driver) -> (Driver, Vec<engine::Event>) {
 #[test]
 fn restart_notes_fit_after_a_window_finishes() {
     let (mut driver, mut held) = restarted_transcripts();
-    assert!(driver.note_loads.is_empty(), "both windows still hold their slots");
+    assert!(
+        driver.note_loads.iter().all(|(_, range)| matches!(range, jig_domain_notes::Range::Goals { .. })),
+        "only the start's cleanup may have loaded notes; both windows still hold their slots"
+    );
     driver.send(held.remove(0));
     driver.events.extend(held);
     driver.pump();

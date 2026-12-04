@@ -154,6 +154,18 @@ fn refused(words: &[u8]) -> wire::Answer {
     wire::Answer::Unadmitted(wire::Unadmitted { words: words.into() })
 }
 
+fn keep_goal_open(world: &mut World, run: &engine::Assignment) {
+    // These runs wait for more work rather than asking the goal's closer to start.
+    let timer = world.scripted_call(
+        run,
+        97,
+        engine::Tool::Subscribe {
+            kind: tasks::SubscriptionKind::Timer { at: skein_lib::Wall::from_nanos(u64::MAX), period: None },
+        },
+    );
+    assert!(matches!(timer, engine::CallAnswer::Subscribed { .. }), "{timer:?}");
+}
+
 pub(super) fn park_with_documents(world: &mut World, run: &engine::Assignment, outcome: forge_top::CopyLanding) {
     world.scripted_read_inbox(run);
     let mut end = world.protocol.answer(
@@ -427,14 +439,7 @@ fn a_goal_designers_documents_settle_before_the_delivery_and_reach_its_next_runs
     assert_eq!(record(&world, designer.task), Some(&kept));
     world.run_push(&designer, &branch, design, 1);
 
-    let timer = world.scripted_call(
-        &designer,
-        97,
-        engine::Tool::Subscribe {
-            kind: tasks::SubscriptionKind::Timer { at: skein_lib::Wall::from_nanos(u64::MAX), period: None },
-        },
-    );
-    assert!(matches!(timer, engine::CallAnswer::Subscribed { .. }), "{timer:?}");
+    keep_goal_open(&mut world, &designer);
     park_with_documents(&mut world, &designer, forge_top::CopyLanding::Moved);
     let next = world
         .assigned
@@ -478,7 +483,7 @@ fn new_goals_record_documents_with_or_without_dot_goal_but_make_no_empty_ref() {
             goal_landing::project_plan(&mut world);
         }
         world.forge_reads = Some(Vec::new());
-        let designer = assigned_chat(&mut world, 92, request);
+        let designer = goal_branch::assign_goal(&mut world, 92, request);
         let branch = format!("temper/{}/g{}", designer.task, designer.task);
         assert_eq!(forge_hold(&world, branch.as_bytes()).unwrap().dot_goal, forge_top::DotGoal::Documents);
         assert!(
@@ -518,20 +523,20 @@ const PIN_TEXT: &[u8] = b"10:1a2b3c4d5e6f00112233445566778899aabbccdd";
 const HANDED_LINE: &str = "The documents you were handed are the read-only directory documents in your workspace, at 1a2b3c4d5e6f as task 10 saved them when it offered this work.";
 
 fn handed_world(gate: Gate) -> (World, engine::Assignment, Box<[u8]>) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         true,
         1000,
         gate,
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             brief: Some(temper_limits_fixtures::small().root.brief),
             result_bytes: Some(512),
             ..StoryLimits::default()
-        },
+        }),
     );
-    world.adopt();
+    let mut world = goal_branch::method(world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
     goal_branch::running_goal_in(world)
 }
@@ -608,10 +613,12 @@ fn a_resolution_reads_the_same_handed_documents_as_its_producer() {
     let change = handed_change(&mut world, &goal, b"main", PIN_TEXT);
     let producer = reviews::next_assignment(&mut world, 1);
     let row = world.store.change(change).unwrap();
-    let base = fake::advance(&mut world.fake, &world.fake_env, REPO, b"main", b"file", b"conflicting base", 1).unwrap();
+    // Deliver from the old base, then move main so the two edits conflict.
     let head = reviews::produce(&mut world, &producer, &row.branch);
     let head = skein_fake_forge_domain::commit_count(&head).unwrap();
+    let base = fake::advance(&mut world.fake, &world.fake_env, REPO, b"main", b"file", b"conflicting base", 1).unwrap();
     goal_landing::status(&mut world, head, raw::Check::Passed);
+    goal_landing::status(&mut world, base, raw::Check::Passed);
     let resolution = reviews::next_assignment(&mut world, 2);
     assert_eq!(
         world.store.change(change).unwrap().delegate,
@@ -639,6 +646,7 @@ fn a_malformed_handed_documents_parameter_refuses_the_change_start() {
 #[test]
 fn an_unsaved_documents_holding_survives_failure_and_settles_on_a_noop_delivery() {
     let (mut world, first, _) = goal_branch::running_stock_goal();
+    keep_goal_open(&mut world, &first);
     let file_too_large = forge_top::CopyLanding::Explained(forge_top::CopyPushFailure {
         repository: None,
         reason: forge_top::CopyPushReason::TooLarge,

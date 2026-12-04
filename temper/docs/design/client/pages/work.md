@@ -145,11 +145,10 @@
     All always, and the current one always. "Waits" is drawn always and
     counts nothing: it goes to `Waits { project, filter }`, a page that
     keeps its own head and read (`waits.md`, 1), and Work reads no waits,
-    so its budget stays as it is. Kind 7's switches Goals and
-    Changes (`settings.md`, 2) hide their filters, as overrides that hide a filter its rule
-    would show and never show one it would hide (`../../draft/surfaces.md`,
-    section 12); until kind 7 is read, or with its read refused, neither hides,
-    and what they hide stays under All. N is what its list holds:
+    so its budget stays as it is. Each filter draws by its rule alone:
+    kind 7, whose switches hid filters, is retired
+    (`../../protocol/configuration/settings-kinds.md`, 1), and Work
+    reads no setting for them. N is what its list holds:
     the goals' rows read, the changes queued and landed, the
     chats with work. "Chats" goes to `Chats { filter: All }`, the person's
     chats, a page that keeps its own head (`chats.md`, 1).
@@ -528,20 +527,10 @@
   name a goal by its id where it has one, else by its title
   (`milestone.md`, 2).
 
-  **Ways** are one public function, `goals::ways`, of the view, the project's
-  templates with `tracked` set and not ended by their requester, in number
-  order, each with a name and a line: so a milestone's template 8, ended by
-  its requester, is never a way (`../../domain/milestones.md`, section 10), and
-  every part that picks a way, the forge's default way,
-  the engine's start of a goal and a row's way, takes the same rule.
-  A way's words go by its template's name, never its shown words, which a
-  deployment may set (`../../protocol/configuration/stock-settings.md`, 1,
-  *The stock's names*): template `goal`: "Task by task", "The same plan; each
-  task lands on its own once checked." Template `draft-goal`: "Plan, tasks,
-  land whole", "A plan, its tasks on a goal branch, landed as one change once
-  all are checked." Any other: its shown name, no line. The filter's and the page's
-  words are drawn in the terminal as a page of its own, heading, filters as
-  numbered buttons, a row a numbered link with its state and headline.
+  **Ways** are the project's offered ways. A work row's way comes from
+  the root's recorded way, never from a template number
+  (`../../domain/ways/README.md`, 6). Ended work with no recorded way
+  names none (`../../domain/ways/roots.md`, 4).
 
 ## 2. Open questions
 

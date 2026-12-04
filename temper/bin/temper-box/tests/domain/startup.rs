@@ -449,24 +449,24 @@ fn serve_checks_the_owned_agents_admission_at_each_bound() {
         (
             "max_turns",
             7,
-            Some("engine.charters[0].turns: needs 64 turns; the agent's profile.policy.max_turns allows 7\n"),
+            Some("engine.charters[0].turns: needs 800 turns; the agent's profile.policy.max_turns allows 7\n"),
         ),
         (
             "max_turns",
             15,
-            Some("engine.charters[0].turns: needs 64 turns; the agent's profile.policy.max_turns allows 15\n"),
+            Some("engine.charters[0].turns: needs 800 turns; the agent's profile.policy.max_turns allows 15\n"),
         ),
         (
             "max_turns",
             799,
-            Some("engine.charters[1].turns: needs 800 turns; the agent's profile.policy.max_turns allows 799\n"),
+            Some("engine.charters[0].turns: needs 800 turns; the agent's profile.policy.max_turns allows 799\n"),
         ),
         ("max_turns", 800, None),
         (
             "check_timeout",
             300_001,
             Some(
-                "engine.charters[1].reserve_time_ms: needs checks within 300000 ms; the agent's profile.policy.check_timeout is 300001 ms; raise charter 2's reserve_time (temper help settings) or lower the timeout\n",
+                "engine.charters[0].reserve_time_ms: needs checks within 300000 ms; the agent's profile.policy.check_timeout is 300001 ms; raise charter 2's reserve_time (temper help settings) or lower the timeout\n",
             ),
         ),
         ("check_timeout", 300_000, None),

@@ -174,8 +174,6 @@ fn fixture_with_task(
         None,
         None,
         Some(&[]),
-        Some(d::forge::ways::Ways::STOCK),
-        classes.is_none(),
         true,
         classes,
     );
@@ -884,7 +882,7 @@ pub fn check_size(tree: &skein_ui::Tree, words: &str, files: &str) {
 
 #[must_use]
 pub fn stop_root(owner: bool, set: bool) -> d::Domain {
-    use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason, Subject, Way};
+    use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason, Subject};
     let classes = if set {
         Classes {
             items: Box::new([Item { subject: Subject::Set(1), words: Box::default(), class: Class::Ask, act: None }]),
@@ -895,7 +893,7 @@ pub fn stop_root(owner: bool, set: bool) -> d::Domain {
             }]),
         }
     } else {
-        Classes::stock(Way::AgentsReview)
+        Classes::stock()
     };
     let (mut root, _, watch) = fixture_classes_role(
         QUESTION,

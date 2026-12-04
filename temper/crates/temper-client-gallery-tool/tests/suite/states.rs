@@ -1,6 +1,6 @@
 use skein_fake_person::{Face, Find, Found, TreeFace};
 use skein_ui::{Role, scene::Scene};
-use temper_client_gallery_tool::{Sample, ViewInputs, built_root, page, samples};
+use temper_client_gallery_tool::{Sample, ViewInputs, built_root, samples};
 use temper_client_view::paths::draw;
 use temper_client_view_kit::readers::{has_text_run as has_text, require_named as find};
 
@@ -93,7 +93,7 @@ enum Part {
     Cards { section: &'static str, from: &'static [&'static str] },
     StyledText { style: skein_ui::Style, text: &'static [&'static str] },
     GroupLines { name: &'static str, lines: &'static [&'static str] },
-    StockWays { current: Option<usize> },
+    OwnWay,
     Path { stops: &'static [&'static str] },
     Drawing { style: skein_ui::Style, count: usize },
     Expanded { name: &'static str },
@@ -101,7 +101,6 @@ enum Part {
     Configured { value: bool },
     Reader { role: jig_client::contract::HeldRole },
     After { first: skein_ui::Style, then: skein_ui::Style },
-    Buttons { style: skein_ui::Style, names: &'static [&'static str] },
     Links { style: skein_ui::Style, names: &'static [&'static str] },
     NoStyle { style: skein_ui::Style },
     Selected { name: &'static str },
@@ -119,9 +118,6 @@ enum Part {
     Goals { rows: &'static [&'static str] },
     Plan { live: u32, title: &'static str },
 }
-const ASK_KEEP: Part = Part::Buttons { style: temper_client_view::look::WAY_ACTS, names: &["Keep it"] };
-const ASK_USE: Part = Part::Buttons { style: temper_client_view::look::WAY_ACTS, names: &["Use this"] };
-const ASK_ALONE: Part = Part::Buttons { style: temper_client_view::look::WAY_ACTS, names: &[] };
 const REMEMBERED_THREE: &[&str] = &[
     "Keep answers concise and start with the result.",
     "Ask temper chat 14 · Today · Thursday 22 October",
@@ -859,7 +855,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how",
-        heading: "Agents review every change, and code lands it",
+        heading: "A way of its own",
         parts: &[
             Part::Named { role: Role::Heading { level: 2 }, name: "What reaches you" },
             Part::Named { role: Role::Text, name: "on Hello" },
@@ -889,13 +885,10 @@ static HOLDS: [Holds; samples::N] = [
             },
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Select, name: "Away until" },
-            Part::Text { text: "the way: Agents review" },
-            Part::StyledText {
-                style: temper_client_view::look::WAY_LINE,
-                text: &["An agent makes each change, another reviews it, and code lands it."],
-            },
+            Part::Text { text: "the way: its own" },
+            Part::StyledText { style: temper_client_view::look::WAY_LINE, text: &["Hello runs settings of its own."] },
             Part::Named { role: Role::Link, name: "Ask temper to change this" },
-            Part::StockWays { current: Some(1) },
+            Part::OwnWay,
             Part::Named { role: Role::Item, name: "review, an agent" },
             Part::Named { role: Role::Item, name: "verify, code" },
             Part::Drawing { style: temper_client_view::look::WAYS_MAIN, count: 1 },
@@ -905,16 +898,16 @@ static HOLDS: [Holds; samples::N] = [
             },
             Part::NoRole { role: Role::Table },
             Part::Configured { value: false },
-            Part::Named { role: Role::Button, name: "Keep it" },
+            Part::Absent { role: Role::Button, name: "Keep it" },
             Part::Absent { role: Role::Button, name: "Use this" },
-            Part::Named { role: Role::Heading { level: 2 }, name: "What the project shows" },
-            Part::Named { role: Role::Check, name: "Goals" },
+            Part::Absent { role: Role::Heading { level: 2 }, name: "What the project shows" },
+            Part::Absent { role: Role::Check, name: "Goals" },
             Part::Absent { role: Role::Heading { level: 2 }, name: "Budgets" },
         ],
     },
     Holds {
         name: "how-approve",
-        heading: "You approve every change",
+        heading: "A way of its own",
         parts: &[
             Part::Named { role: Role::Heading { level: 2 }, name: "What reaches you" },
             Part::Named { role: Role::Text, name: "on Hello" },
@@ -935,9 +928,9 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Paragraph, name: "They ask even while you’re away." },
             HOW_WAIT_NOTE,
             Part::Absent { role: Role::Select, name: "Away until" },
-            Part::Text { text: "the way: You approve" },
+            Part::Text { text: "the way: its own" },
             Part::Named { role: Role::Link, name: "Ask temper to change this" },
-            Part::StockWays { current: Some(0) },
+            Part::OwnWay,
             Part::Named { role: Role::Item, name: "you approve, a person" },
             Part::Drawing { style: temper_client_view::look::WAYS_MAIN, count: 1 },
             Part::Named {
@@ -951,11 +944,11 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-draft",
-        heading: "Draft first, then agents build it on its own branch",
+        heading: "A way of its own",
         parts: &[
-            Part::Text { text: "the way: Draft first" },
+            Part::Text { text: "the way: its own" },
             Part::Named { role: Role::Link, name: "Ask temper to change this" },
-            Part::StockWays { current: Some(2) },
+            Part::OwnWay,
             Part::Named { role: Role::Item, name: "draft, a person" },
             Part::Named { role: Role::Item, name: "goal branch, a branch" },
             Part::Named { role: Role::Item, name: "verify, code" },
@@ -996,29 +989,22 @@ static HOLDS: [Holds; samples::N] = [
                 name: "Status agent",
                 description: "When you look at Home after landings or findings: writes the lines at its top",
             },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Budgets" },
-            Part::StyledText {
-                style: temper_client_view::look::HOW_ROW,
-                text: &["Goals", "each given its own when it starts", "80"],
-            },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Ways of working" },
+            Part::Absent { role: Role::Heading { level: 2 }, name: "Budgets" },
+            Part::Absent { role: Role::Heading { level: 2 }, name: "Ways of working" },
         ],
     },
     Holds {
         name: "how-yours",
         heading: "A way of its own",
         parts: &[
-            Part::StyledText {
-                style: temper_client_view::look::WAY_LINE,
-                text: &["shop runs a way of its own: agents review every change, and a rule of yours adds a sign-off."],
-            },
+            Part::StyledText { style: temper_client_view::look::WAY_LINE, text: &["Hello runs settings of its own."] },
             Part::Named {
                 role: Role::Paragraph,
-                name: "shop runs a way of its own: agents review every change, and a rule of yours adds a sign-off. Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.",
+                name: "Hello runs settings of its own, drawn below. Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.",
             },
             Part::Text { text: "the way: its own" },
             Part::Named { role: Role::Link, name: "Ask temper to change this" },
-            Part::StockWays { current: None },
+            Part::OwnWay,
             Part::Named { role: Role::Item, name: "produce, an agent" },
             Part::Named { role: Role::Item, name: "main, a branch" },
             Part::NoRole { role: Role::Table },
@@ -1027,16 +1013,11 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
-        name: "how-menu",
-        heading: "Agents review every change, and code lands it",
-        parts: &[Part::StockWays { current: Some(1) }, Part::Named { role: Role::Button, name: "Keep it" }],
-    },
-    Holds {
         name: "how-card",
-        heading: "Agents review every change, and code lands it",
+        heading: "A way of its own",
         parts: &[
-            Part::StockWays { current: Some(1) },
-            Part::Text { text: "the way: Agents review" },
+            Part::OwnWay,
+            Part::Text { text: "the way: its own" },
             Part::Named { role: Role::Link, name: "Ask temper to change this" },
             Part::Named { role: Role::Item, name: "review, an agent" },
             Part::Drawing { style: temper_client_view::look::WAYS_MAIN, count: 1 },
@@ -1062,10 +1043,10 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "night-how",
-        heading: "Agents review",
+        heading: "A way of its own",
         parts: &[
-            Part::StockWays { current: Some(1) },
-            Part::Text { text: "the way: Agents review" },
+            Part::OwnWay,
+            Part::Text { text: "the way: its own" },
             Part::Named { role: Role::Link, name: "Ask temper to change this" },
             Part::Named { role: Role::Item, name: "review, an agent" },
             Part::Drawing { style: temper_client_view::look::WAYS_MAIN, count: 1 },
@@ -1079,9 +1060,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-follows",
-        heading: "Draft first, then agents build it on its own branch",
+        heading: "A way of its own",
         parts: &[
-            Part::StockWays { current: Some(2) },
+            Part::OwnWay,
             Part::Named { role: Role::Heading { level: 2 }, name: "What follows a landing" },
             Part::Named { role: Role::Text, name: "code triggers, agents judge" },
             Part::Named { role: Role::Heading { level: 3 }, name: "cowsql/vsr-rs follows cowsql/vsr" },
@@ -1103,12 +1084,12 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Text, name: "a standing role · 28 left" },
             Part::Named { role: Role::Text, name: "40" },
             Part::Named { role: Role::Text, name: "Goals" },
-            Part::Named { role: Role::Text, name: "80" },
+            Part::AbsentExact { role: Role::Text, name: "80" },
         ],
     },
     Holds {
         name: "how-files",
-        heading: "Agents review every change, and code lands it",
+        heading: "A way of its own",
         parts: &[
             Part::Named { role: Role::Heading { level: 2 }, name: "Gates and tiers from files" },
             Part::Named { role: Role::Text, name: "a landing changes them, an owner signs" },
@@ -1122,9 +1103,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "night-how-follows",
-        heading: "Draft first, then agents build it on its own branch",
+        heading: "A way of its own",
         parts: &[
-            Part::StockWays { current: Some(2) },
+            Part::OwnWay,
             Part::Named { role: Role::Heading { level: 2 }, name: "What follows a landing" },
             Part::Named { role: Role::Text, name: "code triggers, agents judge" },
             Part::Named { role: Role::Heading { level: 3 }, name: "cowsql/vsr-rs follows cowsql/vsr" },
@@ -1146,15 +1127,15 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Text, name: "a standing role · 28 left" },
             Part::Named { role: Role::Text, name: "40" },
             Part::Named { role: Role::Text, name: "Goals" },
-            Part::Named { role: Role::Text, name: "80" },
+            Part::AbsentExact { role: Role::Text, name: "80" },
             Part::Pressed { name: "Night mode" },
         ],
     },
     Holds {
         name: "how-reaches",
-        heading: "Draft first, then agents build it on its own branch",
+        heading: "A way of its own",
         parts: &[
-            Part::StockWays { current: Some(2) },
+            Part::OwnWay,
             Part::Named { role: Role::Heading { level: 2 }, name: "What reaches you" },
             Part::Named { role: Role::Text, name: "on factory" },
             HOW_REACHES_DECIDE,
@@ -1169,9 +1150,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "night-how-reaches",
-        heading: "Draft first, then agents build it on its own branch",
+        heading: "A way of its own",
         parts: &[
-            Part::StockWays { current: Some(2) },
+            Part::OwnWay,
             Part::Named { role: Role::Heading { level: 2 }, name: "What reaches you" },
             Part::Named { role: Role::Text, name: "on factory" },
             HOW_REACHES_DECIDE,
@@ -1187,9 +1168,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-rules",
-        heading: "Draft first, with the protocol core asking you",
+        heading: "A way of its own",
         parts: &[
-            Part::StockWays { current: None },
+            Part::OwnWay,
             Part::Named { role: Role::Item, name: "you, a person (if protocol core)" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Rules by path" },
             Part::Destination { name: "+ A rule", href: "/projects/1/ask" },
@@ -1201,9 +1182,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-rules-card",
-        heading: "Draft first, with the protocol core asking you",
+        heading: "A way of its own",
         parts: &[
-            Part::StockWays { current: None },
+            Part::OwnWay,
             HOW_RULES_TABLE,
             HOW_RULES_NOTE,
             Part::Expanded { name: "you, a person (if protocol core)" },
@@ -1226,10 +1207,10 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-team",
-        heading: "Agents review everything, then one of you signs off",
+        heading: "A way of its own",
         parts: &[
             Part::Reader { role: jig_client::contract::HeldRole::Owner },
-            Part::StockWays { current: None },
+            Part::OwnWay,
             Part::Named { role: Role::Item, name: "review, an agent" },
             Part::Named { role: Role::Item, name: "one of you, a person" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Rules by path" },
@@ -1247,9 +1228,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "night-how-team",
-        heading: "Agents review everything, then one of you signs off",
+        heading: "A way of its own",
         parts: &[
-            Part::StockWays { current: None },
+            Part::OwnWay,
             HOW_TEAM_TABLE,
             HOW_RULES_NOTE,
             Part::StyleCount { style: temper_client_view::look::HOW_WHO_PERSON, count: 4 },
@@ -1260,18 +1241,6 @@ static HOLDS: [Holds; samples::N] = [
             },
             Part::Absent { role: Role::Disclosure, name: "Foreman" },
             Part::Pressed { name: "Night mode" },
-        ],
-    },
-    Holds {
-        name: "chat-view-way",
-        heading: "T10 · How changes land",
-        parts: &[
-            Part::Named { role: Role::Group, name: "Agents review" },
-            Part::Text { text: "Agents review" },
-            Part::Text { text: " · now" },
-            Part::Named { role: Role::List, name: "The way a change goes" },
-            Part::Text { text: "produce, an agent" },
-            Part::Text { text: "This is the way tally uses now." },
         ],
     },
     Holds {
@@ -1316,7 +1285,6 @@ static HOLDS: [Holds; samples::N] = [
         name: "night-ask",
         heading: "Ask temper",
         parts: &[
-            ASK_KEEP,
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
             Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
@@ -3925,16 +3893,15 @@ static HOLDS: [Holds; samples::N] = [
         name: "ask-first-run",
         heading: "Ask temper",
         parts: &[
-            ASK_KEEP,
             Part::StyleCount { style: temper_client_view::look::RAIL_SEP, count: 1 },
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
             Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
             Part::Named { role: Role::Region, name: "How work runs" },
-            Part::StockWays { current: Some(1) },
+            Part::OwnWay,
             Part::Named { role: Role::Group, name: "How work runs" },
-            Part::Named { role: Role::Button, name: "Keep it" },
+            Part::Absent { role: Role::Button, name: "Keep it" },
             Part::Configured { value: false },
             Part::Reader { role: jig_client::contract::HeldRole::Owner },
             Part::Absent { role: Role::Heading { level: 2 }, name: "Ways to begin" },
@@ -3955,75 +3922,10 @@ static HOLDS: [Holds; samples::N] = [
             Part::Value { role: Role::TextArea, name: "Ask temper, or tell it how you work", value: "" },
         ],
     },
-    Holds { name: "ask-ways-menu", heading: "Ask temper", parts: &[ASK_KEEP, Part::StockWays { current: Some(1) }] },
-    Holds {
-        name: "ask-ways-approve-menu",
-        heading: "Ask temper",
-        parts: &[ASK_USE, Part::Named { role: Role::Group, name: "You approve" }, Part::StockWays { current: Some(1) }],
-    },
-    Holds {
-        name: "ask-ways-approve",
-        heading: "Ask temper",
-        parts: &[
-            ASK_USE,
-            Part::StockWays { current: Some(1) },
-            Part::Named { role: Role::Group, name: "You approve" },
-            Part::Text { text: "An agent makes each change; nothing reaches main until you approve it." },
-            Part::Path {
-                stops: &[
-                    "you ask, a person",
-                    "produce, an agent",
-                    "check, code",
-                    "repair, an agent",
-                    "check, code",
-                    "you approve, a person",
-                    "conflict, code",
-                    "resolve, an agent",
-                    "merge, code",
-                    "main, a branch",
-                ],
-            },
-            Part::Named { role: Role::Button, name: "Use this" },
-            Part::Absent { role: Role::Button, name: "Keep it" },
-        ],
-    },
-    Holds {
-        name: "ask-ways-draft",
-        heading: "Ask temper",
-        parts: &[
-            ASK_USE,
-            Part::StockWays { current: Some(1) },
-            Part::Named { role: Role::Group, name: "Draft first" },
-            Part::Text {
-                text: "You and an agent write a design draft; agents build it on its own branch, and it lands whole.",
-            },
-            Part::Path {
-                stops: &[
-                    "draft, a person",
-                    "plan, an agent",
-                    "produce ×n, an agent",
-                    "merge, code",
-                    "check, code",
-                    "repair, an agent",
-                    "goal branch, a branch",
-                    "check, code",
-                    "conflict, code",
-                    "resolve, an agent",
-                    "merge, code",
-                    "verify, code",
-                    "main, a branch",
-                ],
-            },
-            Part::Drawing { style: temper_client_view::look::WAYS_MAIN, count: 2 },
-            Part::Drawing { style: temper_client_view::look::WAYS_LANDING, count: 1 },
-            Part::Named { role: Role::Button, name: "Use this" },
-        ],
-    },
     Holds {
         name: "ask-ways-card",
         heading: "Ask temper",
         parts: &[
-            ASK_KEEP,
             Part::Named { role: Role::Group, name: "How work runs" },
             Part::Named { role: Role::Region, name: "Review" },
             Part::Expanded { name: "review, an agent" },
@@ -4046,8 +3948,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "ask-ways-card-person",
         heading: "Ask temper",
         parts: &[
-            ASK_USE,
-            Part::Named { role: Role::Group, name: "You approve" },
+            Part::Named { role: Role::Group, name: "How work runs" },
             Part::Named { role: Role::Region, name: "You approve" },
             Part::Expanded { name: "you approve, a person" },
             Part::Text { text: "a person · decides whether it lands" },
@@ -4061,9 +3962,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "ask-ways-yours",
         heading: "Ask temper",
         parts: &[
-            ASK_ALONE,
-            Part::Text { text: "An agent makes each change, and code lands it once CI passes." },
-            Part::StockWays { current: None },
+            Part::OwnWay,
             Part::Named { role: Role::Group, name: "How work runs" },
             Part::Path { stops: &["you ask, a person", "produce, an agent", "merge, code", "main, a branch"] },
             Part::Absent { role: Role::Button, name: "Use this" },
@@ -4074,43 +3973,16 @@ static HOLDS: [Holds; samples::N] = [
         name: "ask-ways-yours-bare",
         heading: "Ask temper",
         parts: &[
-            ASK_ALONE,
-            Part::StockWays { current: None },
+            Part::OwnWay,
             Part::Text { text: "Hello runs settings of its own." },
             Part::Named { role: Role::Group, name: "How work runs" },
-        ],
-    },
-    Holds {
-        name: "ask-ways-yours-menu",
-        heading: "Ask temper",
-        parts: &[
-            ASK_ALONE,
-            Part::StockWays { current: None },
-            Part::Text { text: "An agent makes each change, and code lands it once CI passes." },
-            Part::Named { role: Role::Group, name: "How work runs" },
-        ],
-    },
-    Holds {
-        name: "ask-ways-refused",
-        heading: "Ask temper",
-        parts: &[
-            ASK_USE,
-            Part::Named { role: Role::Group, name: "You approve" },
-            Part::Named { role: Role::Button, name: "Use this" },
-            Part::Named { role: Role::Alert, name: "" },
-            Part::Text {
-                text: "refused by its owner: project 1 role 0 on forge forge.example requires 1 distinct known forge people; currently 0 eligible",
-            },
-            Part::After { first: temper_client_view::look::WAYS_FOOT, then: temper_client_view::look::WAYS_REFUSED },
-            Part::Configured { value: false },
         ],
     },
     Holds {
         name: "ask-ways-member",
         heading: "Ask temper",
         parts: &[
-            ASK_ALONE,
-            Part::StockWays { current: Some(1) },
+            Part::OwnWay,
             Part::Named { role: Role::Group, name: "How work runs" },
             Part::Named { role: Role::List, name: "The way a change goes" },
             Part::Reader { role: jig_client::contract::HeldRole::Member },
@@ -4119,23 +3991,9 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
-        name: "ask-ways-kept",
-        heading: "Ask temper",
-        parts: &[
-            ASK_ALONE,
-            Part::Text { text: "Agents review is now this project's own, as revision 1." },
-            Part::StockWays { current: Some(1) },
-            Part::Named { role: Role::Group, name: "How work runs" },
-            Part::Absent { role: Role::Button, name: "Use this" },
-            Part::Absent { role: Role::Button, name: "Keep it" },
-            Part::Configured { value: true },
-        ],
-    },
-    Holds {
         name: "ask-typing",
         heading: "Ask temper",
         parts: &[
-            ASK_KEEP,
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
             Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
@@ -4152,7 +4010,6 @@ static HOLDS: [Holds; samples::N] = [
         name: "ask-sending",
         heading: "Ask temper",
         parts: &[
-            ASK_KEEP,
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
             Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
@@ -4169,7 +4026,6 @@ static HOLDS: [Holds; samples::N] = [
         name: "ask-refused",
         heading: "Ask temper",
         parts: &[
-            ASK_KEEP,
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
             Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
@@ -4250,9 +4106,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Text { text: "How temper will run tally" },
             Part::Named { role: Role::Heading { level: 5 }, name: "temper enforces" },
-            Part::Text { text: "Drafts: on" },
             Part::Text { text: "Questions: asked of me too" },
-            Part::Text { text: "Way: Plan, tasks, land whole" },
             Part::Named { role: Role::Button, name: "Accept" },
             Part::Named { role: Role::Button, name: "Change something" },
         ],
@@ -4262,9 +4116,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Drafts: on" },
             Part::Text { text: "Questions: asked of me too" },
-            Part::Text { text: "Way: Plan, tasks, land whole" },
             Part::Named { role: Role::Paragraph, name: "✓ Accepted · new work follows it" },
             Part::Absent { role: Role::Button, name: "Accept" },
         ],
@@ -4274,9 +4126,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Drafts: on" },
             Part::Text { text: "Questions: asked of me too" },
-            Part::Text { text: "Way: Plan, tasks, land whole" },
             Part::Named { role: Role::Paragraph, name: "Rejected · nothing changes" },
             Part::Absent { role: Role::Paragraph, name: "Waiting for an owner" },
             Part::Absent { role: Role::Button, name: "Accept" },
@@ -4288,9 +4138,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Drafts: on" },
             Part::Text { text: "Questions: asked of me too" },
-            Part::Text { text: "Way: Plan, tasks, land whole" },
             Part::Named { role: Role::Paragraph, name: "Withdrawn · nothing changes" },
             Part::Absent { role: Role::Paragraph, name: "Waiting for an owner" },
             Part::Absent { role: Role::Button, name: "Accept" },
@@ -4302,9 +4150,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Drafts: on" },
             Part::Text { text: "Questions: asked of me too" },
-            Part::Text { text: "Way: Plan, tasks, land whole" },
             Part::Named { role: Role::Paragraph, name: "Replaced by the proposal below" },
             Part::Named { role: Role::Button, name: "Accept" },
         ],
@@ -4427,7 +4273,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "settings",
         heading: "How work runs in tally.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 2 }, name: "Ways of working" },
+            Part::Absent { role: Role::Heading { level: 2 }, name: "Ways of working" },
             Part::Absent { role: Role::Check, name: "Away switch" },
             Part::Links { style: temper_client_view::look::SETTINGS_TABS, names: &["How work runs", "Repositories"] },
             Part::Absent { role: Role::Link, name: "Start" },
@@ -4437,24 +4283,24 @@ static HOLDS: [Holds; samples::N] = [
     Holds {
         name: "settings-drafts-off",
         heading: "How work runs in tally.",
-        parts: &[Part::Named { role: Role::Check, name: "Chats can write drafts" }],
+        parts: &[Part::Absent { role: Role::Check, name: "Chats can write drafts" }],
     },
     Holds {
         name: "settings-goals-off",
         heading: "How work runs in tally.",
-        parts: &[Part::Named { role: Role::Check, name: "Goals" }],
+        parts: &[Part::Absent { role: Role::Check, name: "Goals" }],
     },
     Holds {
         name: "settings-changes-off",
         heading: "How work runs in tally.",
-        parts: &[Part::Named { role: Role::Check, name: "Changes" }],
+        parts: &[Part::Absent { role: Role::Check, name: "Changes" }],
     },
     Holds {
         name: "settings-all-hidden",
         heading: "How work runs in tally.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 2 }, name: "What the project shows" },
-            Part::Named { role: Role::Check, name: "Chats can write drafts" },
+            Part::Absent { role: Role::Heading { level: 2 }, name: "What the project shows" },
+            Part::Absent { role: Role::Check, name: "Chats can write drafts" },
             Part::Absent { role: Role::Heading { level: 2 }, name: "Ways of working" },
         ],
     },
@@ -4462,18 +4308,18 @@ static HOLDS: [Holds; samples::N] = [
         name: "settings-goals",
         heading: "How work runs in tally.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 2 }, name: "What the project shows" },
-            Part::Named { role: Role::Check, name: "Chats can write drafts" },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Ways of working" },
-            Part::Named { role: Role::Choice, name: "The default" },
+            Part::Absent { role: Role::Heading { level: 2 }, name: "What the project shows" },
+            Part::Absent { role: Role::Check, name: "Chats can write drafts" },
+            Part::Absent { role: Role::Heading { level: 2 }, name: "Ways of working" },
+            Part::Absent { role: Role::Choice, name: "The default" },
         ],
     },
     Holds {
         name: "settings-chat-open",
         heading: "How work runs in tally.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 2 }, name: "What the project shows" },
-            Part::Named { role: Role::Check, name: "Chats can write drafts" },
+            Part::Absent { role: Role::Heading { level: 2 }, name: "What the project shows" },
+            Part::Absent { role: Role::Check, name: "Chats can write drafts" },
             Part::Named { role: Role::Link, name: "Ask temper" },
             Part::Absent { role: Role::Link, name: "Go on" },
             Part::Absent { role: Role::Link, name: "Start" },
@@ -4483,9 +4329,9 @@ static HOLDS: [Holds; samples::N] = [
         name: "settings-refused",
         heading: "How work runs in tally.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 2 }, name: "What the project shows" },
-            Part::Named { role: Role::Check, name: "Chats can write drafts" },
-            Part::Named { role: Role::Status, name: "This act is not offered" },
+            Part::Absent { role: Role::Heading { level: 2 }, name: "What the project shows" },
+            Part::Absent { role: Role::Check, name: "Chats can write drafts" },
+            Part::Absent { role: Role::Status, name: "This act is not offered" },
         ],
     },
     Holds {
@@ -5108,8 +4954,7 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
 ];
-const SPENDS: [(&str, Role, &str); 49] = [
-    ("chat-view-way", Role::Paragraph, "0 spent · of 40"),
+const SPENDS: [(&str, Role, &str); 48] = [
     ("chat-view-proposal", Role::Paragraph, "0 spent · of 40"),
     ("chat-view-charter", Role::Paragraph, "0 spent · of 40"),
     ("chat-terminal-proposal", Role::Paragraph, "0 spent · of 40"),
@@ -5518,37 +5363,14 @@ fn states(project_home: bool) {
                         .collect();
                     assert_eq!(actual, *text, "{}: row text", sample.name);
                 }
-                Part::StockWays { current } => {
-                    let menu = descendants(tree, Role::Menu, "Stock ways", sample.name);
-                    let items: Vec<_> = menu.iter().filter(|node| node.role == Role::MenuItem).collect();
-                    let ways = root.pages().stock_ways().expect("ways shown");
-                    let shown = usize::try_from(ways.shown().expect("shown way")).expect("shown way index fits usize");
-                    let mut names =
-                        vec!["You approve".to_string(), "Agents review".to_string(), "Draft first".to_string()];
-                    if current.is_none() {
-                        let me = root.pages().me(root.client()).expect("signed-in person's document");
-                        let project = me.projects.get(0).expect("first project for the project's own way");
-                        names.insert(0, format!("{}'s own", String::from_utf8_lossy(project.name.bytes())));
-                    }
-                    assert_eq!(items.len(), names.len(), "{}: own first, then stock", sample.name);
-                    assert!(!tree.nodes().iter().any(|n| n.name.as_deref() == Some(b"Back")));
-                    let button = menu[0].button.as_ref().expect("shown way button");
-                    let name = if shown == 3 { &names[0] } else { &names[shown + usize::from(current.is_none())] };
-                    assert_eq!(button.words.as_ref(), name.as_bytes());
-                    assert_eq!(button.name.as_ref(), format!("Way shown: {name}").as_bytes());
-                    for (position, (item, name)) in items.iter().zip(&names).enumerate() {
-                        let index =
-                            if current.is_none() { if position == 0 { 3 } else { position - 1 } } else { position };
-                        assert_eq!(item.name.as_deref(), Some(name.as_bytes()), "{}", sample.name);
-                        assert_eq!(
-                            item.states.as_slice().contains(&skein_ui::State::Selected),
-                            shown == index,
-                            "{}: shown way ticked",
+                Part::OwnWay => {
+                    let ways = root.pages().project_ways().expect("ways shown");
+                    assert!(ways.path().is_some(), "{}: project's path", sample.name);
+                    for absent in [b"Keep it".as_slice(), b"Use this", b"Stock ways", b"Stock ways:"] {
+                        assert!(
+                            !tree.nodes().iter().any(|node| node.name.as_deref() == Some(absent)),
+                            "{}: {absent:?} absent",
                             sample.name
-                        );
-                        assert_eq!(
-                            item.description.as_deref(),
-                            if *current == Some(index) || index == 3 { Some(b"current".as_slice()) } else { None }
                         );
                     }
                     assert!(!tree.nodes().iter().any(|node| node.role == Role::Tabs), "{}: no tabs", sample.name);
@@ -5572,44 +5394,6 @@ fn states(project_home: bool) {
                                 .nodes()
                                 .iter()
                                 .any(|n| n.styles.as_slice().contains(&temper_client_view::look::WAY_ASK))
-                        );
-                    }
-                    if matches!(
-                        sample.name,
-                        "ask-ways-menu" | "ask-ways-approve-menu" | "ask-ways-yours-menu" | "how-menu"
-                    ) {
-                        assert_eq!(sample.open_menu(), Some(b"Stock ways".as_slice()));
-                        let html = page(&sample, &skein_ui_bundle::Digest(*b"0123456789abcdef"));
-                        assert!(html.contains(&format!("aria-expanded=\"true\">{name}")), "{}: menu open", sample.name);
-                        assert!(html.contains(&format!("aria-label=\"Way shown: {name}\"")));
-                        for item in &items {
-                            let start =
-                                html.find(&format!("<div data-node=\"{}\"", item.id.0)).expect("printed menu item");
-                            let printed = html[start..].split_once("</div>").expect("menu item's closing tag").0;
-                            let (attributes, body) = printed.split_once('>').expect("end of menu item's opening tag");
-                            assert_eq!(
-                                attributes.contains("aria-selected=\"true\""),
-                                item.states.as_slice().contains(&skein_ui::State::Selected)
-                            );
-                            if item.description.is_some() {
-                                assert_eq!(
-                                    body,
-                                    format!(
-                                        "<span>{}</span><span id=\"skein-ui-description-{}\">current</span>",
-                                        String::from_utf8_lossy(
-                                            item.name.as_deref().expect("described menu item's name")
-                                        ),
-                                        item.id.0
-                                    ),
-                                    "{}: name then description span",
-                                    sample.name
-                                );
-                            }
-                        }
-                        assert!(
-                            !html.contains(&format!("id=\"skein-ui-menu-{}\" hidden", menu[0].id.0)),
-                            "{}: menu visible",
-                            sample.name
                         );
                     }
                 }
@@ -5723,18 +5507,6 @@ fn states(project_home: bool) {
                 }
                 Part::Text { text } => {
                     assert!(has_text(tree, text), "{}: missing text {text:?}", sample.name);
-                }
-                Part::Buttons { style, names } => {
-                    let nodes = tree.nodes();
-                    let start =
-                        nodes.iter().position(|node| node.styles.as_slice().contains(style)).expect("button row");
-                    let end = start + usize::try_from(nodes[start].size).expect("row span");
-                    let actual: Vec<_> = nodes[start..end]
-                        .iter()
-                        .filter(|node| node.role == Role::Button)
-                        .map(|node| std::str::from_utf8(node.name.as_deref().expect("button name")).expect("English"))
-                        .collect();
-                    assert_eq!(actual, *names, "{}: buttons in order", sample.name);
                 }
                 Part::Named { role, name } => {
                     find(tree, *role, name, sample.name);

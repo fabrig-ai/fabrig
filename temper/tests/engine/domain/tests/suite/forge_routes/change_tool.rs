@@ -1,5 +1,14 @@
-//! A chat's change goes through the same named delegation admission as a raw batch.
+//! In-work changes and named forge reads (temper/docs/design/domain/ways/README.md, 6).
 use super::*;
+use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner};
+
+fn owner_world(world: World, kind: ChangeOwner, words: &[u8], cap: Option<u64>) -> (World, engine::Assignment) {
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, kind, false, bound);
+    host_change_owner(&mut world);
+    let owner = start_change_owner(&mut world, 92, words, tasks::TemplateBudget::AsAllowed { cap });
+    (world, owner)
+}
 
 fn chat_world(adopt: bool) -> (World, engine::Assignment) {
     chat_world_with_words(adopt, &[b'x'; 128])
@@ -33,6 +42,86 @@ fn chat_world_in(mut world: World, adopt: bool, words: &[u8]) -> (World, engine:
         ),
     );
     (world, chat)
+}
+
+/// A fixture way whose coordinator still owns the changes and their news.
+pub(super) fn coordinated(world: World) -> World {
+    let bound = world.env.limits.tasks.result_bytes;
+    change_method(world, ChangeOwner::Untracked, false, bound)
+}
+
+pub(super) fn coordinator(world: &mut World, key: u8, budget: u64) -> engine::Assignment {
+    start_change_owner(world, key, b"Coordinate the fixes", tasks::TemplateBudget::AsAllowed { cap: Some(budget) })
+}
+
+/// A small project's direct change and handover exit, using the scripted worker's charters.
+pub(super) const CHANGE_FILES: &[(&[u8], &[u8])] = &[
+    (
+        b".temper/ways.toml",
+        br"offer = ['change']
+[chat]
+executor = { agent = 'goal' }
+holds = ['copy']
+conversation = true
+wakes = ['results', 'words']
+",
+    ),
+    temper_engine_domain_world::starting::MAIN_GOAL[1],
+    temper_engine_domain_world::starting::MAIN_GOAL[2],
+    (
+        b".temper/ways/change.toml",
+        br"headline = 'Change'
+takes = ['words']
+start = 'change'
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = []
+[tasks.build]
+executor = { agent = 'build' }
+contract = 'change'
+",
+    ),
+];
+
+pub(super) fn accept_change_offer(world: &mut World, words: &[u8]) -> (engine::Assignment, u64) {
+    use temper_engine_domain_world::starting::{application, assigned, begin_chat, started};
+
+    world.work_answers.get_or_insert_with(Vec::new);
+    let answer = begin_chat(
+        world,
+        92,
+        engine::StartChat {
+            project: 1,
+            words: words.into(),
+            // The chat and the accepted offer are funded separately from the person's pool.
+            budget: Some(tasks::TemplateBudget::AsAllowed { cap: Some(100) }),
+            deadline: None,
+            llm: None,
+            after: Box::new([]),
+        },
+    );
+    let (chat, _, _) = started(answer, b"chat");
+    let run = assigned(world, chat);
+    let offer = work::offer_for_test(world, &run, b"change", words);
+    let answer = application(
+        world,
+        93,
+        93,
+        engine::Application::AcceptOffer(forge_top::AcceptOffer {
+            project: 1,
+            task: chat,
+            offer,
+            budget: forge_top::OpenBudget::Amount(100),
+        }),
+    );
+    let engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::OfferStarted { task, after, goals }) = answer
+    else {
+        panic!("the handover starts its way: {answer:?}");
+    };
+    assert!(after.is_none() && goals.is_empty(), "one change started");
+    (run, task)
 }
 
 pub(crate) fn change(
@@ -74,376 +163,7 @@ pub(crate) fn change_landing(
             return world.answers[before].clone();
         }
     }
-    panic!("change was not answered");
-}
-
-// Two changes share the half left after the chat's 60-unit run reservation.
-const PLAN_CAP: u64 = 200;
-const PLAN_CALL: u64 = 93;
-const PLAN_STEPS: u32 = 1000;
-const CHAT_AND_FIRST_PRODUCER: usize = 2;
-const CHAT_AND_BOTH_PRODUCERS: usize = 3;
-const TWO_CHANGES: usize = 2;
-
-fn plan_world(control: bool) -> (World, engine::Assignment) {
-    plan_world_with_limits(control, &StoryLimits { tasks_batch: Some(2), ..StoryLimits::default() })
-}
-
-fn plan_world_with_limits(control: bool, limits: &StoryLimits) -> (World, engine::Assignment) {
-    let mut world = World::configured_limits(true, true, false, PLAN_STEPS, Gate::default(), None, limits.clone());
-    world.adopt();
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("create")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(PLAN_CAP) };
-    let family = jig_domain_core::ToolFamilies::JIG.control.0;
-    if control {
-        batch[0].authority.tools |= family;
-    } else {
-        batch[0].authority.tools &= !family;
-    }
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    (world, chat)
-}
-
-fn plan_change(world: &mut World, chat: &engine::Assignment, input: &[u8]) -> Option<engine::CallAnswer> {
-    let before = start_plan_change(world, chat, input);
-    world.until(Until::Ready);
-    world.answers.get(before).cloned()
-}
-
-fn plan_change_admission(world: &mut World, chat: &engine::Assignment, input: &[u8]) -> Option<engine::CallAnswer> {
-    let errors = world.call_errors.len();
-    let before = start_plan_change(world, chat, input);
-    // Observe the committed admission without running every admitted procedure to idle.
-    for _ in 0..200 {
-        world.tick();
-        if world.answers.len() > before || world.call_errors.len() > errors {
-            return world.answers.get(before).cloned();
-        }
-    }
-    panic!("change admission was not answered");
-}
-
-fn start_plan_change(world: &mut World, chat: &engine::Assignment, input: &[u8]) -> usize {
-    world.until(Until::Ready);
-    let before = world.answers.len();
-    let input = smith_domain_run::HostInput::attested(input.into()).expect("bounded input");
-    let temper_engine_smith::Decoded::Call(call) = temper_engine_smith::call_configured(
-        smith_domain_run::CallName { activation: chat.attempt, completion: 1, position: 1 },
-        b"change",
-        &input,
-        &walking::models(),
-        &[],
-    )
-    .expect("change decodes") else {
-        panic!("change call")
-    };
-    let event = world.protocol.call(Token::new(7), chat.task, chat.attempt, PLAN_CALL, call);
-    world.send(event);
-    before
-}
-
-fn stored_change(world: &World, task: u64) -> forge_top::ChangeRow {
-    world.store.change(task).expect("durable change")
-}
-
-#[test]
-fn a_plan_member_from_a_task_without_control_is_refused() {
-    let (mut world, chat) = plan_world(false);
-    let rows = world.store.rows.clone();
-    plan_change(&mut world, &chat, br#"{"words":"Small fix","landing":"main"}"#);
-    assert_eq!(world.call_errors.len(), 1);
-    assert_eq!(world.call_errors[0].text.as_ref(), b"change's landing, branch, name, after, questions, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
-    assert_eq!(world.store.rows, rows, "no delegate or call record is built");
-}
-
-#[test]
-fn a_branch_without_the_control_family_is_a_plans_member_refused() {
-    let (mut world, chat) = plan_world(false);
-    let rows = world.store.rows.clone();
-    plan_change(&mut world, &chat, br#"{"words":"Small fix","branch":"mine"}"#);
-    assert_eq!(world.call_errors.len(), 1);
-    assert_eq!(world.call_errors[0].text.as_ref(), b"change's landing, branch, name, after, questions, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
-    assert_eq!(world.store.rows, rows, "no delegate or call record is built");
-}
-
-#[test]
-fn a_producer_from_a_task_without_control_is_refused() {
-    let (mut world, chat) = plan_world(false);
-    let rows = world.store.rows.clone();
-    plan_change(&mut world, &chat, br#"{"words":"Small fix","producer":6}"#);
-    assert_eq!(world.call_errors.len(), 1);
-    assert_eq!(world.call_errors[0].text.as_ref(), b"change's landing, branch, name, after, questions, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
-    assert_eq!(world.store.rows, rows, "no delegate or call record is built");
-    assert_eq!(world.assigned.len(), 1);
-}
-
-#[test]
-fn a_control_changes_choices_are_validated_before_delegation() {
-    for (input, expected) in [
-        (br#"{"words":"Small fix","producer":7}"#.as_slice(), tasks::Refusal::Executor),
-        (br#"{"changes":[{"words":"First fix"},{"words":"Second fix","producer":7}]}"#, tasks::Refusal::Executor),
-    ] {
-        let (mut world, chat) = plan_world(true);
-        let answer = plan_change(&mut world, &chat, input);
-        assert!(
-            matches!(&answer, Some(engine::CallAnswer::DelegationRefused(problem)) if problem.why == expected),
-            "{input:?}: {answer:?}"
-        );
-        assert_eq!(world.call_errors.len(), 0);
-        assert!(!world.store.rows.keys().any(|key| matches!(key, Key::Forge(forge_top::Key::ChangeHot(_)))));
-        assert_eq!(
-            world
-                .store
-                .rows
-                .keys()
-                .filter(|key| matches!(key, Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(_)))))
-                .count(),
-            1,
-            "no delegate is built"
-        );
-        assert_eq!(world.assigned.len(), 1);
-    }
-}
-
-#[test]
-fn a_control_changes_producer_llm_is_admitted_and_saved() {
-    let (mut world, chat) = plan_world(true);
-    let answer = plan_change(
-        &mut world,
-        &chat,
-        br#"{"words":"Small fix","producer":1,"llm":{"producer":{"main":{"model":"scripted"}}}}"#,
-    );
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("configured choices admitted: {answer:?}") };
-    assert_eq!(world.call_errors.len(), 0);
-    let row = stored_change(&world, made[0].task);
-    assert_eq!(row.producing_charter, 1);
-    assert_eq!(
-        row.producing_llm.as_ref().expect("saved producer choice").main,
-        tasks::ModelEffort { model: 0, effort: None, speed: None }
-    );
-    assert!(row.review_llm.is_none());
-}
-
-#[test]
-fn two_changes_in_one_call_are_one_batch_the_second_after_the_first() {
-    let (mut world, chat) = plan_world(true);
-    let answer = plan_change(
-        &mut world,
-        &chat,
-        br#"{"changes":[{"name":"a","words":"First fix"},{"words":"Second fix","after":["a"]}]}"#,
-    );
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("one batch: {answer:?}") };
-    assert_eq!(made.len(), TWO_CHANGES);
-    assert_eq!(live(&world, made[0].task).spec.words.as_ref(), b"First fix");
-    let second = live(&world, made[1].task);
-    assert_eq!(second.spec.words.as_ref(), b"Second fix");
-    assert_eq!(second.dependencies.as_ref(), &[made[0].task]);
-    assert_eq!(live(&world, made[0].task).authority.delegation.tasks, 5, "nine descendant slots shared equally");
-    assert_eq!(second.authority.delegation.tasks, 4, "one slot per change reserved before sharing descendants");
-    assert_eq!(second.authority.budget.spend, 35, "half of the 140 left, shared equally");
-    world.until(Until::SecondAssignment);
-    world.until(Until::Ready);
-    assert_eq!(world.assigned.len(), CHAT_AND_FIRST_PRODUCER);
-    let producer = world.assigned[1].clone();
-    assert_eq!(live(&world, producer.task).requester, tasks::Party::Task(made[0].task));
-    let branch = stored_change(&world, made[0].task).branch.clone();
-    land_change(&mut world, &producer, &branch);
-    for _ in 0..PLAN_STEPS {
-        world.tick();
-        if world.assigned.len() == CHAT_AND_BOTH_PRODUCERS {
-            break;
-        }
-    }
-    assert_eq!(world.merges, 1);
-    assert_eq!(world.assigned.len(), CHAT_AND_BOTH_PRODUCERS);
-    assert_eq!(live(&world, world.assigned[2].task).requester, tasks::Party::Task(made[1].task));
-}
-
-#[test]
-fn a_change_batch_admits_thirty_two_members_and_refuses_one_more() {
-    const BATCH: u32 = 32; // temper/docs/design/protocol/configuration/settings-output.md, 1, A batch.
-    const ONE_MORE: u32 = BATCH + 1;
-    const TASK_ROOM: u32 = ONE_MORE * 2; // One change and one producer for each member.
-    // Both admission rows, including their world setup, measured 102 ms CPU together.
-    for (count, expected) in [
-        (BATCH, Ok(usize::try_from(BATCH).unwrap())),
-        (ONE_MORE, Err((authority::Answer::Refuse, Box::from([authority::Finding::Oversized])))),
-    ] {
-        let (mut world, chat) = plan_world_with_limits(
-            true,
-            &StoryLimits {
-                authority_batch: Some(BATCH),
-                tasks_batch: Some(ONE_MORE),
-                task_delegates: Some(ONE_MORE),
-                tasks: Some(TASK_ROOM + 1),
-                tree_tasks: Some(TASK_ROOM + 1),
-                inbox_messages: Some(ONE_MORE),
-                inbox_bytes: Some(ONE_MORE * 128),
-                ..StoryLimits::default()
-            },
-        );
-        let input = serde_json::to_vec(&serde_json::json!({
-            "changes": vec![serde_json::json!({"words": "Small fix"}); usize::try_from(count).unwrap()]
-        }))
-        .expect("change batch JSON");
-        let answer = plan_change_admission(&mut world, &chat, &input);
-        let outcome = match answer {
-            Some(engine::CallAnswer::Delegated(made)) => Ok(made.len()),
-            Some(engine::CallAnswer::DelegationDenied { answer, findings }) => Err((answer, findings)),
-            other => panic!("batch of {count}: {other:?}; errors: {:?}", world.call_errors),
-        };
-        assert_eq!(outcome, expected, "batch of {count}");
-        let admitted = outcome.unwrap_or(0);
-        assert_eq!(world.answers.len(), 1, "one answer for one batch");
-        assert_eq!(
-            world
-                .store
-                .rows
-                .keys()
-                .filter(|key| matches!(key, Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(_)))))
-                .count(),
-            admitted + 1
-        );
-        assert_eq!(live(&world, chat.task).delegates.len(), admitted);
-    }
-}
-
-#[test]
-fn a_change_names_its_landing_branch() {
-    let (mut world, chat) = plan_world(true);
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: b"release".as_slice().into(), commit: 1 }));
-    let answer = plan_change(&mut world, &chat, br#"{"words":"Small fix","landing":"release"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("delegated: {answer:?}") };
-    assert!(
-        live(&world, made[0].task)
-            .spec
-            .parameters
-            .contains(&tasks::Parameter::Bytes { name: 2, value: b"release".as_slice().into() })
-    );
-    world.until(Until::SecondAssignment);
-    let branch = stored_change(&world, made[0].task).branch.clone();
-    let producer = world.assigned[1].clone();
-    land_change(&mut world, &producer, &branch);
-    let raw::Answer::Pull(pull) = world.external(1, raw::Op::Read(raw::Read::Pull { number: 1 })) else {
-        panic!("opened pull")
-    };
-    assert_eq!(pull.base.as_ref(), b"release");
-    assert_eq!(world.merges, 1);
-}
-
-#[test]
-fn a_change_without_a_landing_uses_the_adopted_landing() {
-    let mut world = World::configured(true, true);
-    world.adopt_landing(b"staging");
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
-    let engine::CallAnswer::Delegated(made) = change(&mut world, &chat, 93, None, b"Small fix") else {
-        panic!("change admitted")
-    };
-    let task = made[0].task;
-    assert!(
-        live(&world, task)
-            .spec
-            .parameters
-            .contains(&tasks::Parameter::Bytes { name: 2, value: b"staging".as_slice().into() })
-    );
-    world.until(Until::SecondAssignment);
-    let branch = stored_change(&world, task).branch.clone();
-    let producer = world.assigned[1].clone();
-    land_change(&mut world, &producer, &branch);
-    let number = stored_change(&world, task).pull.expect("change pull");
-    let raw::Answer::Pull(pull) = world.external(1, raw::Op::Read(raw::Read::Pull { number })) else {
-        panic!("opened pull")
-    };
-    assert_eq!(pull.base.as_ref(), b"staging");
-    assert_eq!(world.merges, 1);
-    world.close();
-}
-
-#[test]
-fn landing_goal_without_a_held_goal_branch_is_refused() {
-    let (mut world, chat) = plan_world(true);
-    let rows = world.store.rows.clone();
-    plan_change(&mut world, &chat, br#"{"words":"Small fix","landing":"goal"}"#);
-    assert_eq!(world.call_errors.len(), 1);
-    assert_eq!(world.call_errors[0].text.as_ref(), b"landing goal: this task holds no goal branch in org/repo.");
-    assert_eq!(world.store.rows, rows, "the missing goal branch makes no delegate");
-}
-
-#[test]
-fn an_after_naming_no_earlier_change_is_refused() {
-    let (mut world, chat) = plan_world(true);
-    let answer = plan_change(
-        &mut world,
-        &chat,
-        br#"{"changes":[{"words":"First fix","after":["b"]},{"name":"b","words":"Second fix"}]}"#,
-    );
-    assert!(matches!(answer, Some(engine::CallAnswer::DelegationRefused(problem))
-        if problem.why == tasks::Refusal::Dependencies));
-    assert_eq!(world.assigned.len(), 1);
-    assert!(!world.store.rows.keys().any(|key| matches!(key, Key::Forge(forge_top::Key::ChangeHot(_)))));
-}
-
-#[test]
-fn an_after_naming_another_projects_task_refuses_by_name() {
-    const OTHER_PROJECT: u32 = 2;
-    const PERIOD_BUDGET: u64 = 1000; // Room for the other project's chat at PLAN_CAP.
-    let (mut world, chat) =
-        plan_world_with_limits(true, &StoryLimits { second_project: true, ..StoryLimits::default() });
-    world.send(engine::Event::Party(engine::PartyInput::Period {
-        project: OTHER_PROJECT,
-        period: 1,
-        budget: PERIOD_BUDGET,
-        next: None,
-    }));
-    world.until(Until::Ready);
-    let intent = world.chat(OTHER_PROJECT, b"Work in the other project");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("creation fixture")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(PLAN_CAP) };
-    let other = assigned_chat(
-        &mut world,
-        94,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    assert_ne!(live(&world, other.task).project, live(&world, chat.task).project);
-
-    let input = format!(r#"{{"words":"Small fix","after":[{}]}}"#, other.task);
-    let answer = plan_change(&mut world, &chat, input.as_bytes()).expect("change answered");
-    let engine::CallAnswer::DelegationRefused(problem) = &answer else {
-        panic!("cross-project dependency must be refused: {answer:?}");
-    };
-    let member = problem.task.expect("refused batch member");
-    let rendered = temper_engine_smith::answer(&answer);
-    assert!(rendered.error());
-    assert_eq!(
-        rendered.text(),
-        format!("Refused: task {member} dependency T{} is outside your reach", other.task).as_bytes(),
-    );
-    assert!(!world.store.rows.keys().any(|key| matches!(key, Key::Forge(forge_top::Key::ChangeHot(_)))));
-    world.close();
+    panic!("change was not answered: {:?}", world.call_errors);
 }
 
 fn live(world: &World, task: u64) -> &tasks::TaskRecord {
@@ -453,113 +173,6 @@ fn live(world: &World, task: u64) -> &tasks::TaskRecord {
         panic!("live task {task}")
     };
     row
-}
-
-#[test]
-fn change_expands_the_only_repository_field_by_field() {
-    let (mut world, chat) = chat_world(true);
-    let parent = live(&world, chat.task).clone();
-    let answer = change(&mut world, &chat, 93, None, b"Small fix");
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("delegated: {answer:?}") };
-    let row = live(&world, made[0].task);
-    assert_eq!(row.project, parent.project);
-    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 0, code: 2 });
-    assert_eq!(
-        row.spec,
-        tasks::Spec {
-            job: None,
-            asks: false,
-            words: Box::from(&b"Small fix"[..]),
-            parameters: Box::new([
-                tasks::Parameter::Resource {
-                    name: 1,
-                    connector: 0,
-                    resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository)
-                },
-                tasks::Parameter::Bytes { name: 2, value: Box::from(&b"main"[..]) },
-            ]),
-            inputs: Box::new([]),
-        }
-    );
-    assert_eq!(
-        row.contract,
-        tasks::Contract::Change {
-            connector: 0,
-            kind: 1,
-            words: 512.min(world.env.limits.tasks.result_bytes),
-            choices: Box::new([])
-        }
-    );
-    assert_eq!(row.authority.tools, parent.authority.tools);
-    assert_eq!(
-        row.authority.grants,
-        [1, 2, 3, 4, 10, 11, 12, 17]
-            .into_iter()
-            .flat_map(|kind| {
-                let prefix = [b"forge".as_slice(), b"forge.example", b"org"];
-                [
-                    (kind == 1).then(|| tasks::Grant {
-                        connector: 0,
-                        kind,
-                        pattern: tasks::Pattern {
-                            segments: prefix.map(Box::from).into(),
-                            last: tasks::Last::Exact(Box::from(b"repo".as_slice())),
-                        },
-                    }),
-                    Some(tasks::Grant {
-                        connector: 0,
-                        kind,
-                        pattern: tasks::Pattern {
-                            segments: [b"forge".as_slice(), b"forge.example", b"org", b"repo"].map(Box::from).into(),
-                            last: tasks::Last::Open(Box::new([])),
-                        },
-                    }),
-                ]
-                .into_iter()
-                .flatten()
-            })
-            .collect::<Box<[_]>>()
-    );
-    assert_eq!(
-        row.authority.delegation.kinds.as_ref(),
-        &[tasks::AuthorityExecutor::Charter(1), tasks::AuthorityExecutor::Charter(4)]
-    );
-    assert_eq!(row.authority.delegation.tasks, 6);
-    assert_eq!(row.authority.delegation.depth, 2.min(parent.authority.delegation.depth - 1));
-    assert_eq!(
-        row.authority.budget.spend,
-        (parent.numbers.budget - parent.numbers.spent - parent.numbers.spent_below - parent.numbers.reserved) / 2
-    );
-    assert_eq!(row.authority.budget.deadline, parent.authority.budget.deadline);
-    assert_eq!(row.authority.notes, tasks::Scopes(0));
-    assert!(row.authority.note_resources.is_empty());
-    assert!(row.dependencies.is_empty());
-    assert_eq!(row.wake, tasks::WakePolicy::DEFAULT);
-    assert_eq!(row.label, 0);
-    assert_eq!(row.flags, tasks::Flags::PLAIN);
-    assert!(row.llm().is_none());
-    assert_eq!(made[0].given, None, "named funding");
-    world.until(Until::SecondAssignment);
-    assert!(
-        world.assigned[1].run.contract
-            == tasks::Contract::Change {
-                connector: 0,
-                kind: 2,
-                words: world.env.limits.tasks.result_bytes,
-                choices: Box::new([])
-            },
-        "the same code-2 procedure starts its producer"
-    );
-}
-
-#[test]
-fn a_change_keeps_no_note_scope() {
-    let (mut world, chat) = super::goal_tool::chat_with_note_scope(authority::Scopes(7));
-    let answer = change(&mut world, &chat, PLAN_CALL, None, b"Small fix");
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("delegated: {answer:?}") };
-    let row = live(&world, made[0].task);
-    assert_eq!(row.authority.notes, tasks::Scopes(0));
-    assert!(row.authority.note_resources.is_empty());
 }
 
 fn producer(words: &[u8], bound: u32) -> (World, tasks::TaskRecord) {
@@ -572,8 +185,16 @@ fn producer(words: &[u8], bound: u32) -> (World, tasks::TaskRecord) {
         None,
         StoryLimits { spec_bytes: Some(bound), ..StoryLimits::default() },
     );
-    let (mut world, chat) = chat_world_in(world, true, &[b'x'; 128]);
-    let engine::CallAnswer::Delegated(_) = change(&mut world, &chat, 93, None, words) else { panic!("delegated") };
+    let (mut world, chat) = owner_world(world, ChangeOwner::Untracked, &[b'x'; 128], None);
+    let member = temper_engine_domain_world::forge_routes::scripted_change(
+        &world,
+        &chat,
+        words,
+        40,
+        world.env.limits.tasks.result_bytes,
+    );
+    let answer = world.scripted_call(&chat, 93, engine::Tool::Delegate { batch: Box::new([member]) });
+    assert!(matches!(answer, engine::CallAnswer::Delegated(_)), "change delegated: {answer:?}");
     world.until(Until::SecondAssignment);
     let row = live(&world, world.assigned[1].task).clone();
     (world, row)
@@ -609,168 +230,9 @@ waits for CI and merges it. Finish with your change once it is done; only the ch
 }
 
 #[test]
-fn change_with_no_repository_is_refused_once() {
-    let (mut world, chat) = chat_world(false);
-    let first = change(&mut world, &chat, 93, None, b"Small fix");
-    assert!(matches!(first, engine::CallAnswer::ChangeRefused { ref repositories, .. } if repositories.is_empty()));
-    let task_rows = world
-        .store
-        .rows
-        .keys()
-        .filter(|key| matches!(key, Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(_)))))
-        .count();
-    let again = change(&mut world, &chat, 93, None, b"Small fix");
-    assert_eq!(again, first);
-    assert_eq!(
-        world
-            .store
-            .rows
-            .keys()
-            .filter(|key| matches!(key, Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(_)))))
-            .count(),
-        task_rows
-    );
-    let key = jig_domain_core::CallKey { task: chat.task, attempt: chat.attempt, completion: 93, position: 1 };
-    assert!(world.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Call(key)))));
-}
-
-#[test]
-fn change_with_an_unknown_repository_names_the_available_one() {
-    let (mut world, chat) = chat_world(true);
-    let first = change(&mut world, &chat, 93, Some(b"org/missing"), b"Small fix");
-    assert!(
-        matches!(&first, engine::CallAnswer::ChangeRefused { named: Some(named), repositories, .. } if named.as_ref() == b"org/missing" && repositories.as_ref() == [Box::from(&b"org/repo"[..])])
-    );
-    assert_eq!(change(&mut world, &chat, 93, Some(b"org/missing"), b"Small fix"), first);
-    assert_eq!(world.assigned.len(), 1);
-}
-
-#[test]
-fn change_accepts_a_second_change_within_the_chats_task_allotment() {
-    let (mut world, chat) = configured_chat(
-        100,
-        Box::new([people::Executor::Charter(1), people::Executor::Charter(4), people::Executor::Procedure(2)]),
-        7,
-    );
-    assert!(matches!(change(&mut world, &chat, 93, None, b"First fix"), engine::CallAnswer::Delegated(_)));
-    assert!(matches!(change(&mut world, &chat, 94, None, b"Second fix"), engine::CallAnswer::Delegated(_)));
-}
-
-#[test]
-fn change_refuses_oversized_words_as_a_delegate_spec() {
-    let (mut world, chat) = chat_world(true);
-    let words = vec![b'x'; skein_lib::usize_of(world.env.limits.tasks.spec_bytes) + 1];
-    assert!(
-        matches!(change(&mut world, &chat, 93, None, &words), engine::CallAnswer::DelegationRefused(problem) if problem.why == tasks::Refusal::Spec)
-    );
-    assert_eq!(world.assigned.len(), 1);
-}
-
-fn configured_chat(cap: u64, kinds: Box<[people::Executor]>, tasks: u32) -> (World, engine::Assignment) {
-    let mut world = World::configured(true, true);
-    world.adopt();
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("create")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(cap) };
-    batch[0].authority.delegation.kinds = kinds;
-    batch[0].authority.delegation.tasks = tasks;
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    (world, chat)
-}
-
-#[test]
-fn change_without_procedure_permission_gets_delegates_executor_denial() {
-    let (mut world, chat) = configured_chat(100, Box::new([people::Executor::Charter(1)]), 11);
-    assert!(
-        matches!(change(&mut world, &chat, 93, None, b"Small fix"), engine::CallAnswer::DelegationDenied { findings, .. } if findings.contains(&authority::Finding::Executor { source: authority::Source::Task, executor: Some(tasks::AuthorityExecutor::Procedure(2)) }))
-    );
-    assert_eq!(world.assigned.len(), 1);
-}
-
-#[test]
-fn change_without_task_capacity_gets_delegates_tasks_denial() {
-    let (mut world, chat) = configured_chat(
-        100,
-        Box::new([people::Executor::Charter(1), people::Executor::Charter(4), people::Executor::Procedure(2)]),
-        0,
-    );
-    assert!(
-        matches!(change(&mut world, &chat, 93, None, b"Small fix"), engine::CallAnswer::DelegationDenied { findings, .. } if findings.contains(&authority::Finding::Tasks { source: authority::Source::Task }))
-    );
-}
-
-#[test]
-fn change_with_one_task_left_is_refused_as_the_tree_limit() {
-    let (mut world, chat) = configured_chat(
-        100,
-        Box::new([people::Executor::Charter(1), people::Executor::Charter(4), people::Executor::Procedure(2)]),
-        1,
-    );
-    plan_change(&mut world, &chat, br#"{"words":"Small fix"}"#);
-    assert_eq!(world.call_errors.len(), 1);
-    assert_eq!(world.call_errors[0].text.as_ref(), b"change batch: task tree limit; available 1 tasks, required 2 (one change task and at least one descendant per member). Fewer changes per call cannot help: even one change needs two tasks of lifetime authority.");
-    assert_eq!(world.assigned.len(), 1);
-}
-
-#[test]
-fn change_with_one_level_left_is_refused_as_the_depth_limit() {
-    let mut world = World::configured(true, true);
-    world.adopt();
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("create")
-    };
-    batch[0].authority.delegation.depth = 1;
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    assert!(
-        matches!(change(&mut world, &chat, 93, None, b"Small fix"), engine::CallAnswer::DelegationRefused(problem) if problem.why == tasks::Refusal::Depth)
-    );
-    assert_eq!(world.assigned.len(), 1);
-}
-
-#[test]
 fn a_goal_under_the_run_cap_funds_a_change_while_its_agent_runs() {
-    let mut world = goal_branch::adopted_world();
-    let intent = goal_branch::goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal request")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(40) };
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let (mut world, goal) =
+        owner_world(World::configured(true, true), ChangeOwner::Goal, b"Make a small fix on my branch", Some(40));
     assert_eq!(live(&world, goal.task).numbers.budget, 40);
     let answer = change(&mut world, &goal, 93, None, b"Small fix");
     let engine::CallAnswer::Delegated(made) = answer else { panic!("change admitted: {answer:?}") };
@@ -783,30 +245,19 @@ fn a_goal_under_the_run_cap_funds_a_change_while_its_agent_runs() {
     assert_eq!(live(&world, goal.task).numbers.reserved, 30);
 }
 
-#[test]
-fn change_with_half_the_remainder_at_minimum_is_refused_as_funding() {
-    let (mut world, chat) = configured_chat(
-        12,
-        Box::new([people::Executor::Charter(1), people::Executor::Charter(4), people::Executor::Procedure(2)]),
-        11,
-    );
-    assert_eq!(chat.run.budget, 6, "the run holds its six-unit reserve floor");
-    assert!(matches!(change(&mut world, &chat, 93, None, b"First fix"), engine::CallAnswer::Delegated(_)));
-    let row = live(&world, chat.task);
-    assert_eq!(
-        (row.numbers.budget - row.numbers.reserved - row.numbers.spent - row.numbers.spent_below) / 2,
-        1,
-        "fixture leaves half at the minimum"
-    );
-    assert!(
-        matches!(change(&mut world, &chat, 94, None, b"Small fix"), engine::CallAnswer::DelegationRefused(problem) if problem.why == tasks::Refusal::Funding)
-    );
+/// A coordinator whose project has two owned readable adoptions.
+pub(super) fn several_repositories() -> (World, engine::Assignment) {
+    several_repositories_for(true)
 }
 
-/// A chat whose project has two owned readable adoptions.
-pub(super) fn several_repositories() -> (World, engine::Assignment) {
+fn several_repositories_for(work: bool) -> (World, engine::Assignment) {
     let mut world = World::configured(true, true);
-    world.adopt();
+    if work {
+        let bound = world.env.limits.tasks.result_bytes;
+        world = change_method(world, ChangeOwner::Untracked, false, bound);
+    } else {
+        world.adopt();
+    }
     world.until(Until::Ready);
     fake::repository(
         &mut world.fake,
@@ -862,34 +313,15 @@ pub(super) fn several_repositories() -> (World, engine::Assignment) {
     }
     assert_eq!(world.adopted.len(), 2, "second adoption: {:?}", world.adopted);
     assert!(matches!(world.adopted[1], forge_top::ApplicationOutcome::Adopted(_)), "{:?}", world.adopted);
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
-    (world, chat)
-}
-
-#[test]
-fn change_with_several_unnamed_repositories_is_refused_once() {
-    let (mut world, chat) = several_repositories();
-    let first = change(&mut world, &chat, 93, None, b"Small fix");
-    assert!(
-        matches!(&first, engine::CallAnswer::ChangeRefused { named: None, repositories, .. } if repositories.len() == 2),
-        "{first:?}"
-    );
-    assert_eq!(change(&mut world, &chat, 93, None, b"Small fix"), first);
-    assert_eq!(world.assigned.len(), 1);
-}
-
-#[test]
-fn change_selects_the_named_repository_among_several() {
-    let (mut world, chat) = several_repositories();
-    let engine::CallAnswer::Delegated(made) = change(&mut world, &chat, 93, Some(b"org/extra"), b"Small fix") else {
-        panic!("delegated")
+    let run = if work {
+        host_change_owner(&mut world);
+        start_change_owner(&mut world, 92, b"Inspect both repositories", tasks::TemplateBudget::AsAllowed { cap: None })
+    } else {
+        world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
+        let ask = adoption_chat(&world);
+        assigned_chat(&mut world, 92, ask)
     };
-    assert_eq!(
-        live(&world, made[0].task).spec.parameters[0],
-        tasks::Parameter::Resource { name: 1, connector: 0, resource: forge_top::tag(forge_world::REPO.forge, 3) }
-    );
+    (world, run)
 }
 
 pub(super) fn named_read(
@@ -930,7 +362,7 @@ fn a_chat_reads_its_only_repository_by_branch_without_a_repository_name() {
 
 #[test]
 fn an_unnamed_read_with_two_repositories_names_both() {
-    let (mut world, chat) = several_repositories();
+    let (mut world, chat) = several_repositories_for(false);
     let answer = named_read(&mut world, &chat, 93, b"read_branch", br#"{"branch":"main"}"#);
     assert!(
         matches!(answer, engine::CallAnswer::ReadRepositoryRefused { named: None, ref repositories }
@@ -944,7 +376,7 @@ fn an_empty_repository_name_reads_the_only_repository_and_refuses_two() {
     let (mut world, chat) = chat_world(true);
     let answer = named_read(&mut world, &chat, 93, b"read_branch", br#"{"repository":"","branch":"main"}"#);
     assert!(matches!(answer, engine::CallAnswer::ForgeRead(ref result) if result.is_ok()), "{answer:?}");
-    let (mut world, chat) = several_repositories();
+    let (mut world, chat) = several_repositories_for(false);
     let answer = named_read(&mut world, &chat, 93, b"read_pull", br#"{"repository":"","number":1}"#);
     assert!(
         matches!(answer, engine::CallAnswer::ReadRepositoryRefused { named: None, ref repositories }
@@ -971,7 +403,7 @@ fn a_read_with_an_unknown_name_names_the_project_repositories() {
 
 #[test]
 fn a_named_context_repository_is_readable() {
-    let (mut world, chat) = several_repositories();
+    let (mut world, chat) = several_repositories_for(false);
     world.send(engine::Event::Party(engine::PartyInput::Application {
         scope: people::ApplicationScope::Project(1),
         reply_to: ReplyTo::new(Token::new(96)),
@@ -1226,7 +658,7 @@ fn pull_request_ci_world() -> World {
 
 pub(super) fn pull_request_ci_repair() -> (World, engine::Assignment, u64) {
     let (mut world, _chat, producer, branch) = change_world_in(pull_request_ci_world(), Change::default());
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"first", 1)
         .expect("producer head");
     let event = world.protocol.answer(
@@ -1374,12 +806,12 @@ fn a_decoded_job_zero_read_reaches_the_fake_and_is_answered() {
 }
 
 #[test]
-fn a_chats_two_kib_change_lands_with_its_words_whole_in_the_producers_brief() {
+fn a_coordinators_two_kib_change_lands_with_its_words_whole_in_the_producers_brief() {
     const WORD_BYTES: usize = 2048;
     let mut words = vec![b'x'; WORD_BYTES];
     words[..b"Export CSV\n".len()].copy_from_slice(b"Export CSV\n");
     let small = temper_limits_fixtures::small();
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -1388,10 +820,7 @@ fn a_chats_two_kib_change_lands_with_its_words_whole_in_the_producers_brief() {
         None,
         StoryLimits { brief: Some(small.root.brief), spec_bytes: Some(4096), ..StoryLimits::default() },
     );
-    world.adopt();
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
+    let (mut world, chat) = owner_world(world, ChangeOwner::Untracked, b"Export CSV", None);
     let engine::CallAnswer::Delegated(made) = change(&mut world, &chat, 93, None, &words) else { panic!("delegated") };
     let change_task = made[0].task;
     world.until(Until::SecondAssignment);
@@ -1438,7 +867,7 @@ pub(crate) fn deliver_change_from(
         world.run_push(producer, branch, head, 1);
         head
     };
-    passed_build(world, head);
+    goal_landing::status(world, head, raw::Check::Passed);
     let tasks::Contract::Change { connector, .. } = live(world, producer.task).contract else {
         panic!("change contract")
     };
@@ -1455,6 +884,10 @@ pub(crate) fn deliver_change_from(
 
 fn land_titled_change(world: &mut World, producer: &engine::Assignment, branch: &[u8], title: &[u8]) {
     deliver_change(world, producer, branch, title);
+    wait_for_delivered_change(world, producer);
+}
+
+pub(super) fn wait_for_delivered_change(world: &mut World, producer: &engine::Assignment) {
     let tasks::Party::Task(change) = live(world, producer.task).requester else { panic!("change requester") };
     for _ in 0..1000 {
         if matches!(
@@ -1533,15 +966,18 @@ fn producer_titles_name_changes_when_the_brief_opens_with_context() {
 }
 
 fn handed_title(title: &[u8]) -> Box<[u8]> {
-    let (mut world, chat) = chat_world(true);
+    let (mut world, owner) =
+        owner_world(World::configured(true, true), ChangeOwner::Untracked, b"Hand over a change", None);
     world.fake_env.limits.limits.title_bytes = 256;
     let branch = b"temper/handed".as_slice();
     push_change(&mut world, branch);
     let mut delegate =
         temper_engine_domain_world::fixtures::report_delegate(b"Context. The complete brief.", Box::new([]));
+    delegate.recipe = Some(b"change".as_slice().into());
+    delegate.wake = Some(tasks::WakePolicy::DEFAULT);
     delegate.executor = tasks::Executor::Procedure { connector: 0, code: 2 };
     delegate.contract = tasks::Contract::Change { connector: 0, kind: 1, words: 128, choices: Box::new([]) };
-    delegate.authority = live(&world, chat.task).authority.clone();
+    delegate.authority = live(&world, owner.task).authority.clone();
     delegate.authority.budget.spend = 40;
     delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     delegate.spec.parameters = Box::new([
@@ -1556,8 +992,8 @@ fn handed_title(title: &[u8]) -> Box<[u8]> {
     ]);
     let event = world.protocol.call(
         Token::new(7),
-        chat.task,
-        chat.attempt,
+        owner.task,
+        owner.attempt,
         93,
         engine::Call { completion: 1, position: 1, tool: engine::Tool::Delegate { batch: Box::new([delegate]) } },
     );
@@ -1595,7 +1031,7 @@ fn handed_branches_keep_explicit_titles_and_fit_only_the_forge_bound() {
 }
 
 fn push_change(world: &mut World, branch: &[u8]) {
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.into(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.into(), commit: world.main_tip() }));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", branch, b"file", b"fixed", 1)
         .expect("the handed branch's head");
     passed_build(world, head);
@@ -1612,50 +1048,4 @@ fn passed_build(world: &mut World, head: u64) {
             link: Box::new([]),
         }),
     );
-}
-
-#[test]
-fn questions_are_a_plans_member() {
-    let (mut world, chat) = plan_world(false);
-    let rows = world.store.rows.clone();
-    let assigned = world.assigned.len();
-    assert_eq!(plan_change(&mut world, &chat, br#"{"words":"Small fix","questions":"none"}"#), None);
-    assert_eq!(world.call_errors.len(), 1);
-    assert_eq!(world.call_errors[0].text.as_ref(), b"change's landing, branch, name, after, questions, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
-    assert_eq!(world.store.rows, rows, "no delegate or call record is built");
-    assert_eq!(world.assigned.len(), assigned, "nothing is delegated");
-}
-
-#[test]
-fn questions_foreman_is_refused_alone_and_in_a_batch() {
-    for input in [
-        br#"{"words":"Small fix","questions":"foreman"}"#.as_slice(),
-        br#"{"changes":[{"name":"a","words":"First fix"},{"words":"Small fix","questions":"foreman","after":["a"]}]}"#
-            .as_slice(),
-    ] {
-        let input = smith_domain_run::HostInput::attested(input.into()).expect("change input");
-        assert_eq!(
-            temper_engine_smith::call(
-                smith_domain_run::CallName { activation: 1, completion: 1, position: 1 },
-                b"change",
-                &input,
-            )
-            .expect_err("retired route"),
-            temper_engine_smith::Problem::Range(b"questions"),
-        );
-    }
-}
-
-#[test]
-fn questions_none_makes_the_change_as_today() {
-    let (mut world, chat) = plan_world(true);
-    let answer = plan_change(&mut world, &chat, br#"{"words":"Small fix","questions":"none"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("delegated: {answer:?}") };
-    assert_eq!(made.len(), 1);
-    assert_eq!(live(&world, made[0].task).spec.words.as_ref(), b"Small fix");
-    world.until(Until::SecondAssignment);
-    let producer = world.assigned[1].clone();
-    let branch = stored_change(&world, made[0].task).branch.clone();
-    land_change(&mut world, &producer, &branch);
-    assert_eq!(world.merges, 1, "the change lands on the fake forge");
 }

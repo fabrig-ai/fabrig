@@ -51,6 +51,16 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
     }
     value["application"]["test"]["github"] = json!({"api":{"socket":fixtures::FORGE.to_string()},"transport":"plaintext","remote":format!("http://{}",fixtures::FORGE),"web":format!("http://{}",fixtures::FORGE)});
     manifest::configure(value);
+    // Copy and change preparation name installation-scoped repository refs.
+    value.jig_over_all([("notes.scopes", 32), ("tasks.authority_segments", 8), ("people.amendment_bytes", 4096)]);
+    if waiting() {
+        value.jig_over_all([
+            ("tasks.authority_bytes", 2048),
+            ("people.amendment_bytes", 4096),
+            ("tasks.result_bytes", 512),
+            ("people.inbox_tasks", 16),
+        ]);
+    }
     for project in value["world_settings"]["policies"].as_array_mut().expect("policies") {
         for pointer in ["/policy/ceiling/grants", "/policy/roles/0/authority/grants"] {
             for grant in project.pointer_mut(pointer).expect("grants").as_array_mut().expect("grants") {
@@ -273,22 +283,23 @@ fn commands(caller: &mut Caller, link: Box<[u8]>, scenario: Scenario) -> usize {
         b"scope-account",
     ]));
     caller.commands.push_back(Command::new(&[b"account", b"list", b"--until", b"usable"]));
-    let words = if matches!(scenario, Scenario::Delivered) {
-        b"@plan Fix the adopted repository".as_slice()
+    let start: &[&[u8]] = if matches!(scenario, Scenario::Delivered) {
+        &[
+            b"work",
+            b"start",
+            b"--project",
+            b"1",
+            b"--way",
+            b"change",
+            b"--as-allowed",
+            b"--key",
+            b"scope-change",
+            b"@edit Fix the adopted repository",
+        ]
     } else {
-        b"Read the README"
+        &[b"chat", b"start", b"--project", b"1", b"--key", b"scope-chat", b"Read the README"]
     };
-    caller.commands.push_back(Command::new(&[
-        b"chat",
-        b"start",
-        b"--template",
-        b"chat",
-        b"--project",
-        b"1",
-        b"--key",
-        b"scope-chat",
-        words,
-    ]));
+    caller.commands.push_back(Command::new(start));
     12
 }
 #[expect(clippy::struct_excessive_bools, reason = "stop, service end, handoff and read observations are independent")]
@@ -307,18 +318,30 @@ struct Judge {
     changed: Vec<u64>,
     read: bool,
     moves: usize,
+    copy_refs: std::collections::BTreeSet<Box<[u8]>>,
+    base: Option<u64>,
 }
 impl Judge {
     #[expect(clippy::too_many_lines, reason = "the ordered referee checks return their findings at each step")]
     fn act_checked(&mut self, _now: Time, procs: &mut [Proc]) -> Result<(), String> {
         let (first, other) = procs.split_at_mut(1);
         let Proc::Service(service) = &mut first[0] else { return Err(String::from("service first")) };
+        while let Some(note) = service.service.notes().pop() {
+            match note {
+                temper_service::Note::Worker(temper_service::worker_alone::Note::Unprepared { detail, .. }) => {
+                    eprintln!("GitHub checkout not prepared: {}", String::from_utf8_lossy(&detail));
+                }
+                temper_service::Note::Engine(temper_service::EngineNote::RunRefused(_)) => eprintln!("{note:?}"),
+                _ => {}
+            }
+        }
         let Proc::Other(HarnessProcess::Calls(caller)) = &mut other[0] else {
             return Err(String::from("caller second"));
         };
         if !self.handed
             && let Some(link) = service.service.links().pop()
         {
+            self.base = self.forge.borrow().domain.branch(b"acme/app", b"main");
             self.calls = commands(caller, link, self.scenario);
             self.handed = true;
         }
@@ -335,7 +358,10 @@ impl Judge {
         for (index, answer) in caller.answers.iter().enumerate().skip(self.answers) {
             let refused = index == 3 || index == 8;
             if answer.exit != Exit::Code(if refused { 2 } else { 0 }) {
-                return Err(format!("GitHub call {index} accepted/refused as scripted"));
+                return Err(format!(
+                    "GitHub call {index} accepted/refused as scripted: {}",
+                    String::from_utf8_lossy(&answer.error)
+                ));
             }
             if refused {
                 let public = [&answer.output[..], &answer.error].concat();
@@ -391,6 +417,12 @@ impl Judge {
                     return Err(String::from("authenticated checkout was exercised"));
                 }
                 if matches!(self.scenario, Scenario::ReadOnly) {
+                    if self.copy_refs.len() != 2 || self.forge.borrow().domain.branch(b"acme/app", b"main") != self.base
+                    {
+                        return Err(String::from(
+                            "only the copy and offer refs are initialized at main's untouched head",
+                        ));
+                    }
                     if !(self.read) {
                         return Err(String::from("the agent read the installed README"));
                     }
@@ -484,7 +516,18 @@ impl skein_world::Referee<Proc> for Judge {
 
         let mut forge = self.forge.borrow_mut();
         while let Some(observed) = forge.domain.pop_observation() {
-            if let domain::Observation::Moved { repository, branch, to, .. } = observed {
+            if let domain::Observation::Moved { repository, branch, from, to, .. } = observed {
+                // A read-only turn initializes the copy's own refs at the unchanged base.
+                // Any later movement or any other write is still a failure.
+                if matches!(self.scenario, Scenario::ReadOnly)
+                    && repository.as_ref() == b"acme/app"
+                    && from.is_none()
+                    && self.base == Some(to)
+                    && matches!(branch.as_ref(), b"temper/1/p1" | b"temper/1/o1")
+                    && self.copy_refs.insert(branch.clone())
+                {
+                    continue;
+                }
                 self.moves += 1;
                 match (&(branch.as_ref()), &(b"main")) {
                     (left, right) if left == right => {
@@ -562,7 +605,11 @@ pub fn run(scenario: Scenario) {
     disk.close(setup);
     let client = disk.reopen_root(2);
     let machine = Machine::new(disk);
-    let parameters = world::parameters(&machine, transport.clone());
+    let mut parameters = world::parameters(&machine, transport.clone());
+    if matches!(scenario, Scenario::ReadOnly) {
+        // Mount the copy and its documents normally, while Git uses the authenticated HTTP peer.
+        parameters.route = Some(protocol().git());
+    }
     let outcome = programs::with(parameters, || {
         let mut world = skein_world::World::new_controlled(
             fixtures::SEED,
@@ -583,6 +630,8 @@ pub fn run(scenario: Scenario) {
                 changed: Vec::new(),
                 read: false,
                 moves: 0,
+                copy_refs: std::collections::BTreeSet::new(),
+                base: None,
             },
         )
         .with_machine(machine);
@@ -605,7 +654,7 @@ pub fn run(scenario: Scenario) {
                 if matches!(scenario, Scenario::ReadOnly) {
                     fixtures::read_then_wait_provider()
                 } else {
-                    stories::template_change_provider(Story::Adopt)
+                    stories::repository_provider(Story::Adopt)
                 },
                 None,
             )))

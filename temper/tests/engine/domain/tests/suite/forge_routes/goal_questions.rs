@@ -1,7 +1,7 @@
 //! A goal's changes ask, settle their questions and land into its held branch
 //! (temper/docs/design/domain/forge/change/questions.md, 1, and temper/docs/design/domain/forge/branches.md, 1;
 //! temper/docs/design/draft/reference-code-production.md, 8).
-use super::goal_branch::{branch_tip, forge_hold, goal_request};
+use super::goal_branch::{branch_tip, forge_hold};
 use super::questions::{replies, row};
 use super::*;
 use temper_engine_domain_forge_change::{Route, Stands};
@@ -27,7 +27,8 @@ const C_REPORT: &[u8] = b"Done: clarified the design.\n## Left\n- none";
 // A goal plus three changes, each with its six delegates.
 const STORY_TASKS: u32 = 1 + 3 * (1 + 6);
 // Each result retains the producer's report before the check evidence is cut.
-const RESULT_BYTES: u32 = 256;
+// The way's change contract holds the full report beside the retained landing account.
+const RESULT_BYTES: u32 = 384;
 // Three change results, two topic notices, core news, a question and a hold escalation.
 const INBOX_BYTES: u32 = 8 * RESULT_BYTES;
 // One slot beyond the usual eight for the released question's procedure notice beside the
@@ -86,10 +87,6 @@ fn landing_rules() -> Box<[engine::LandingRule]> {
     ])
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the same story checks admission, effects and replay through the scoped acts"
-)]
 fn start_with(bound: Option<u32>, independent: bool, inbox_messages: Option<u32>) -> Story {
     use temper_engine_domain_world::forge_routes::GoalQuestionRoom;
     let mut world = World::configured_limits(
@@ -99,7 +96,7 @@ fn start_with(bound: Option<u32>, independent: bool, inbox_messages: Option<u32>
         STEPS,
         Gate::default(),
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             slots: Some(WORKER_SLOTS),
             result_bytes: Some(RESULT_BYTES),
             questions: bound,
@@ -111,26 +108,11 @@ fn start_with(bound: Option<u32>, independent: bool, inbox_messages: Option<u32>
             }),
             landing_deployment: Some(landing_rules()),
             ..StoryLimits::default()
-        },
+        }),
     );
     adopt_fresh(&mut world);
     world.send(protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([])));
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
     // Keep the goal's inbox credit distinct from its producer's question credit.
     world.send(engine::Event::Party(engine::PartyInput::Act {
@@ -192,7 +174,7 @@ fn start_with(bound: Option<u32>, independent: bool, inbox_messages: Option<u32>
     }
     assert_eq!(row(&world, a).base, branch);
     assert_eq!(row(&world, a).questions.route, Route::Up);
-    assert!(live_task(&world, b).spec.parameters.contains(&tasks::Parameter::Number { name: 14, value: 2 }));
+    assert_eq!(row(&world, b).questions.route, Route::Up);
     Story { world, goal, a, b, branch, main, producer }
 }
 
@@ -431,12 +413,37 @@ pub(super) fn finish_story(story: &mut Story) {
         let base = branch_tip(&mut story.world, &story.branch);
         land(&mut story.world, story.goal.task, story.b, &producer, base, b"B", B_REPORT);
     }
-    let turns = live_task(&story.world, story.goal.task).turn();
-    let mut event = story.world.protocol.answer(
+    story.goal = super::goal_closer::controlling_goal(&mut story.world, &story.goal);
+    let mut spent = 5;
+    for _ in 0..STEPS {
+        report(&mut story.world, &story.goal, spent);
+        story.world.until(Until::Ready);
+        if ended(&story.world, story.goal.task).is_some() {
+            break;
+        }
+        let Some(next) = super::goal_closer::current_goal(&story.world, story.goal.task) else { break };
+        // Landing and answer notices can reach the coordinator behind its first finish.
+        assert!(next.attempt > story.goal.attempt);
+        story.goal = next;
+        spent = 0;
+    }
+    super::goal_landing::wait_finished_goal(&mut story.world, story.goal.task);
+    assert!(matches!(
+        ended(&story.world, story.goal.task).expect("goal ended").phase,
+        tasks::Phase::Ended(tasks::Ending::Done(_))
+    ));
+    story.world.until(Until::Ready);
+    assert!(forge_hold(&story.world, &story.branch).is_none(), "the goal releases g when done");
+    story.world.close();
+}
+
+fn report(world: &mut World, goal: &engine::Assignment, spent: u64) {
+    world.scripted_read_inbox(goal);
+    let mut event = world.protocol.answer(
         CHANNEL,
-        story.goal.task,
-        story.goal.attempt,
-        5,
+        goal.task,
+        goal.attempt,
+        spent,
         tasks::End::Finished {
             result: tasks::TaskResult::Report { words: b"Done: the changes landed.".as_slice().into() },
             cancel_delegates: false,
@@ -450,21 +457,8 @@ pub(super) fn finish_story(story: &mut Story) {
     else {
         panic!("worker result")
     };
-    answer.turns = turns;
-    story.world.send(event);
-    for _ in 0..STEPS {
-        story.world.tick();
-        if ended(&story.world, story.goal.task).is_some() && story.world.store.pending.is_empty() {
-            break;
-        }
-    }
-    assert!(matches!(
-        ended(&story.world, story.goal.task).expect("goal ended").phase,
-        tasks::Phase::Ended(tasks::Ending::Done(_))
-    ));
-    story.world.until(Until::Ready);
-    assert!(forge_hold(&story.world, &story.branch).is_none(), "the goal releases g when done");
-    story.world.close();
+    answer.turns = live_task(world, goal.task).turn();
+    world.send(event);
 }
 
 fn amend_spec(story: &mut Story, target: u64, spec: &str, completion: u32) {
@@ -659,9 +653,11 @@ fn a_change_past_its_questions_holds_and_the_goal_releases_it() {
         .expect("first answer")
         .number;
     story.world.scripted_read_inbox(&producer);
+    // An answer is consumed by the read fence; unlike Words it is not recorded again.
+    assert!(!live_task(&story.world, producer.task).inbox.iter().any(|entry| entry.number == answer));
     assert_eq!(
         story.world.scripted_call(&producer, 109, engine::Tool::MarkRead { messages: Box::new([answer]) }),
-        engine::CallAnswer::WordsRecorded { recorded: Box::new([answer]), unknown: Box::new([]) }
+        engine::CallAnswer::WordsRecorded { recorded: Box::new([]), unknown: Box::new([answer]) }
     );
     let question = story.world.producer_question(&producer, 110, SECOND);
     park(&mut story.world, &producer);
@@ -759,24 +755,28 @@ fn fresh_goal(story: &mut Story) {
 }
 
 fn recovered_question(story: &mut Story) -> u64 {
-    let answer = story.world.scripted_call(
-        &story.goal,
-        120,
-        engine::Tool::ReadTask { task: story.a, field: jig_domain_core::reads::TaskTextField::Specification, from: 0 },
+    answer_target(&mut story.world, &story.goal, story.a, 120)
+}
+
+pub(super) fn answer_target(world: &mut World, goal: &engine::Assignment, task: u64, call: u64) -> u64 {
+    let answer = world.scripted_call(
+        goal,
+        call,
+        engine::Tool::ReadTask { task, field: jig_domain_core::reads::TaskTextField::Specification, from: 0 },
     );
     let rendered = temper_engine_smith::answer(&answer);
     let words = core::str::from_utf8(rendered.text()).expect("host read is UTF-8");
-    let prefix = format!("Answer target {}, question ", story.a);
+    let prefix = format!("Answer target {task}, question ");
     let number = words
         .split(&prefix)
         .nth(1)
-        .expect("durable answer target and question in read_task")
+        .unwrap_or_else(|| panic!("durable answer target and question in read_task: {words}"))
         .split_whitespace()
         .next()
         .expect("question number")
         .parse()
         .expect("numeric question");
-    assert!(words.contains(&format!("answerer task {}", story.goal.task)));
+    assert!(words.contains(&format!("answerer task {}", goal.task)));
     number
 }
 
@@ -1019,8 +1019,10 @@ fn a_fresh_goal_run_recovers_and_answers_an_escalated_question() {
 
 fn adopt_fresh(world: &mut World) {
     use jig_domain_core::settings as s;
+    goal_branch::seed_method(world);
     world.adopt();
     let mut charter = walking::charter();
+    charter.name = Some(b"goal".as_slice().into());
     charter.policy.resume = false;
     let against = temper_engine_domain_world::kinds::revision(&world.store.rows);
     world.send(engine::Event::Party({

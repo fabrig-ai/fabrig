@@ -28,12 +28,10 @@ fn delegate_count(world: &World, task: u64) -> usize {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one race follows a hold before reads through release and landing")]
 fn a_change_held_for_effects_before_its_producer_asks_its_producer_once_released() {
-    let mut world = World::configured(true, true);
-    world.adopt();
+    let mut world = change_tool::coordinated(World::configured(true, true));
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
-    let engine::CallAnswer::Delegated(made) = super::change_tool::change(&mut world, &chat, 93, None, b"Small fix")
+    let coordinator = change_tool::coordinator(&mut world, 92, 250);
+    let engine::CallAnswer::Delegated(made) = change_tool::change(&mut world, &coordinator, 93, None, b"Small fix")
     else {
         panic!("change delegated")
     };
@@ -116,9 +114,8 @@ fn a_change_held_for_effects_before_its_producer_asks_its_producer_once_released
         Some((producer.task, temper_engine_domain_forge_change::Delegate::Produce))
     );
     let branch = change_row(&world, task).branch.clone();
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
-    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
-        .expect("producer pushed");
+    let head = world.worker_commit(world.main_tip(), b"file", b"fixed");
+    world.run_push(&producer, &branch, head, 1);
     let event = world.protocol.answer(
         CHANNEL,
         producer.task,
@@ -192,7 +189,37 @@ fn a_lagging_pull_head_waits_without_drift_then_goes_on_at_the_branch_head() {
 
 #[test]
 fn a_chat_tells_its_person_why_its_change_holds_before_waiting() {
-    let (mut world, chat, change) = super::producer_failure::failed_production(REASON);
+    let world = World::configured_limits(
+        true,
+        true,
+        false,
+        1000,
+        Gate::default(),
+        None,
+        StoryLimits {
+            scripted_ways: true,
+            goal_files: change_tool::CHANGE_FILES,
+            task_holdings: Some(3),
+            result_bytes: Some(tasks::HOLD_ACCOUNT_BYTES),
+            // The chat's live delegate and landing subscription keep inbox room;
+            // the hold's Words need ordinary inbox room beside both.
+            message_inbox_bytes: Some(3 * tasks::HOLD_ACCOUNT_BYTES),
+            ..StoryLimits::default()
+        },
+    );
+    let mut world = temper_engine_domain_world::starting::adopted(world);
+    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    let (chat, change) = change_tool::accept_change_offer(&mut world, b"Fix widget's empty search state");
+    let producer = reviews::producer_for(&mut world, change);
+    let terminal = world.protocol.answer(
+        CHANNEL,
+        producer.task,
+        producer.attempt,
+        5,
+        tasks::End::Finished { result: tasks::TaskResult::Failure { reason: REASON.into() }, cancel_delegates: false },
+        engine::Parts::none(),
+    );
+    world.send(terminal);
     let resumed = super::reviews::next_assignment(&mut world, CHAT_AND_PRODUCER);
     assert_eq!(resumed.task, chat.task);
     let notice = resumed
@@ -254,28 +281,13 @@ fn eight_changes_open_through_a_six_entry_outbox_without_a_persons_release() {
     );
     world.fake_env.limits.latency_min = Duration::ZERO;
     world.fake_env.limits.latency_max = Duration::ZERO;
-    world.adopt();
+    world = change_tool::coordinated(world);
     world.send(protocol::hello_slots(CHANNEL, 8, Box::new([])));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(1000) };
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let coordinator = change_tool::coordinator(&mut world, 92, 1000);
     let event = world.protocol.call(
         CHANNEL,
-        chat.task,
-        chat.attempt,
+        coordinator.task,
+        coordinator.attempt,
         93,
         engine::Call {
             completion: 93,
@@ -293,8 +305,18 @@ fn eight_changes_open_through_a_six_entry_outbox_without_a_persons_release() {
     };
     let changes: Vec<_> = made.iter().map(|member| member.task).collect();
     assert_eq!(changes.len(), CHANGES);
-    let parked = world.protocol.answer(CHANNEL, chat.task, chat.attempt, 5, tasks::End::Parked, engine::Parts::none());
-    world.send(parked);
+    let finished = world.protocol.answer(
+        CHANNEL,
+        coordinator.task,
+        coordinator.attempt,
+        5,
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { words: b"Requested eight fixes".as_slice().into() },
+            cancel_delegates: false,
+        },
+        engine::Parts::none(),
+    );
+    world.send(finished);
     let producers: Vec<_> = changes.iter().map(|task| super::reviews::producer_for(&mut world, *task)).collect();
     world.hold_write_answers = Some(HoldWrite::All);
     for (task, producer) in changes.iter().zip(&producers) {

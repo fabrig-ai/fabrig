@@ -337,11 +337,9 @@ reads them itself through `see`, as its brief's person
 A milestone is tracked, so each part that took every tracked task for a
 goal takes a milestone's executor out:
 
-- **Ways:** a way is a template that is tracked and not ended by its
-  requester (`../client/pages/work.md`, 1, *Ways*), so template 4, ended
-  by its closer, stays one and template 8 is never one, in the
-  start sheet, the forge's default way, the engine's start of a goal or
-  a row's way.
+- **Ways:** a way's start recipe determines whether it makes a
+  milestone or a goal. A milestone starts a gathering; `work start
+  --into` adds a task from its `gathers` recipe (`ways/README.md`, 2).
 - **Forge issues:** a milestone has no issue; its goals keep theirs
   (section 8).
 - **The status agent's live goals** (section 9), **Ask temper's goals**

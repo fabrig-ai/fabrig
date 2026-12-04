@@ -2,25 +2,9 @@
 use super::*;
 
 fn created(world: &mut World, key: u8, budget: u64) -> u64 {
-    let intent = goal_request(world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal batch")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(budget) };
-    let people::Outcome::Created { first, .. } = ask(
-        world,
-        key,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    ) else {
-        panic!("goal created")
-    };
-    first
+    let mut call = goal_request(DEFAULT_WORDS);
+    call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(budget) });
+    start_goal(world, key, call)
 }
 
 fn creations(world: &World, branch: &[u8]) -> usize {
@@ -35,8 +19,7 @@ fn creations(world: &World, branch: &[u8]) -> usize {
 }
 
 pub(crate) fn passed_making() -> (World, u64, Box<[u8]>) {
-    let mut world = World::configured(true, true).with_forge_entries(1);
-    world.adopt();
+    let mut world = method(unadopted_world().with_forge_entries(1));
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     world.hold_write_answers = Some(HoldWrite::All);
     let first = created(&mut world, 90, 100);
@@ -97,8 +80,7 @@ fn made_once(mut world: World, goal: u64, branch: &[u8]) {
 }
 
 fn making_goal() -> (World, u64) {
-    let mut world = World::configured(true, true);
-    world.adopt();
+    let mut world = method(unadopted_world());
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     world.hold_write_answers = Some(HoldWrite::All);
     let goal = created(&mut world, GOAL_REQUEST, GOAL_BUDGET);

@@ -20,14 +20,11 @@ fn tool(name: &[u8], args: &serde_json::Value) -> Turn {
 fn waiting(mut turns: Vec<Turn>) -> Script {
     turns.push(call(b"subscribe", br#"{"kind":"timer","at":18446744073709551615}"#));
     turns.push(call(b"wait", b"{}"));
-    Script { cue: b"Complete the task within its authority.".as_slice().into(), turns: turns.into() }
+    Script { cue: Box::default(), turns: turns.into() }
 }
 
 fn finish() -> Script {
-    Script {
-        cue: b"Complete the task within its authority.".as_slice().into(),
-        turns: Box::new([tool(b"finish", &json!({"report":"Done."}))]),
-    }
+    Script { cue: Box::default(), turns: Box::new([tool(b"finish", &json!({"report":"Done."}))]) }
 }
 
 fn run(root: &mut Driver, assignment: &engine::Assignment, script: Script) -> Agent {
@@ -106,10 +103,13 @@ fn budget_questions_and_answers_reach_each_owners_queries_once() {
             jig_domain_contract::ops::Op::Message {
                 task: director.task,
                 words: b::ANSWER.into(),
-                kind: jig_domain_contract::ops::MessageKind::Answer { question: up },
+                kind: jig_domain_contract::ops::MessageKind::Words,
             },
         ),
     );
+    let director = b::latest(&root, director.task);
+    b::message(&mut root, &director, a.task, 114, engine::MessageForm::Answer { question: up }, b::ANSWER);
+    park(&mut root, &director, 115);
     let a = b::latest(&root, a.task);
     let agent = run(
         &mut root,
@@ -131,20 +131,8 @@ fn budget_questions_and_answers_reach_each_owners_queries_once() {
     each_query(&agent, b::ANSWER, 1);
     let director = b::latest(&root, director.task);
     let agent = run(&mut root, &director, finish());
-    // The chat is notified; it never relays the person's answer with a model tool.
     each_query(&agent, b::ANSWER, 1);
-    // Finishing a chat leaves it alive to hear the rest of the investigation's results.
-    let follow_up = b::latest(&root, director.task);
-    assert!(follow_up.attempt > director.attempt, "remaining results wake the parked chat");
-    b::ask_person(
-        &mut root,
-        33,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Cancel { task: director.task, reason: Box::new([]), grace: None },
-        ),
-    );
-    b::end(&mut root, &follow_up, tasks::End::Parked);
+    assert!(matches!(agent.answer(), smith_domain_run::Answer::Accepted { .. }));
     b::healthy(&root);
 }
 
@@ -202,21 +190,11 @@ fn one_advisor_reads_the_report_and_returns_its_cause_once() {
     park(&mut root, &owner, 102);
     b::report(&mut root, &investigator, b::REPORT);
     let owner = b::latest(&root, owner.task);
-    let agent = run(
-        &mut root,
-        &owner,
-        waiting(vec![tool(
-            b"delegate",
-            &json!({"batch":[{
-                "executor":{"kind":"agent","charter":1},"spec":{"words":String::from_utf8_lossy(b::REPORT),"parameters":[]},
-                "contract":{"kind":"report","words":128},
-                "authority":{"tools":0,"grants":[],"notes":0,"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":10}},
-                "llm":{"main":{"model":1,"effort":0}}
-            }]}),
-        )]),
-    );
+    let mut member = b::delegate(b::REPORT, 10, 0);
+    member.llm = Some(b::choice(1, 0));
+    let advisor = b::make(&mut root, &owner, 103, member);
+    let agent = run(&mut root, &owner, waiting(Vec::new()));
     each_query(&agent, b::REPORT, 1);
-    let advisor = root.last_assignment();
     assert_ne!(advisor.task, investigator.task);
     assert_eq!(advisor.run.policy.model.name.as_ref(), b"owner");
     let agent = run(

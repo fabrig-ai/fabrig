@@ -1,5 +1,5 @@
 //! Close changes use a job producer (temper/docs/design/domain/forge/change/README.md, 1 and temper/docs/design/domain/forge/change/repairs.md and temper/docs/design/domain/forge/branches-closer.md, 1).
-use super::goal_branch::{branch_tip, goal_request};
+use super::goal_branch::branch_tip;
 use super::light_rules::change_row;
 use super::*;
 use temper_engine_domain_forge_change as change;
@@ -46,12 +46,12 @@ fn goal_world_with_landing_settings(
         STEPS,
         Gate::default(),
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             result_bytes: Some(512),
             close_kind: Some(authority),
             landing_deployment: Some(landing_deployment),
             ..StoryLimits::default()
-        },
+        }),
     );
     if let Some(flakes) = flakes {
         world = world.with_flakes(flakes);
@@ -59,14 +59,13 @@ fn goal_world_with_landing_settings(
     if let Some(ceiling) = hook_ceiling {
         world = world.with_hook_ceiling(ceiling);
     }
-    world.adopt();
+    let mut world = goal_branch::method(world);
     if close_worker {
         hello_close_worker(&mut world);
     } else {
         world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
     }
-    let request = goal_request(&world, true);
-    let goal = assigned_chat(&mut world, 92, request);
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     let head = branch_tip(&mut world, &branch);
@@ -106,7 +105,7 @@ pub(super) fn make_change(
 ) -> u64 {
     let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Settle goal 7's status.", Box::new([]));
     delegate.executor = tasks::Executor::Procedure { connector: 0, code: 2 };
-    delegate.contract = tasks::Contract::Change { connector: 0, kind: 1, words: 256, choices: Box::new([]) };
+    goal_branch::change_recipe(world, goal.task, &mut delegate);
     delegate.authority = live_task(world, goal.task).authority.clone();
     delegate.authority.delegation.depth = delegate.authority.delegation.depth.saturating_sub(1);
     delegate.authority.delegation.tasks = 6;
@@ -277,37 +276,6 @@ fn a_goal_part_watch_follows_the_close_and_landing_steps() {
     expect_watched_closing(&mut world, goal.task, &GoalClosing::Landing);
     assert_eq!(parts::read_goal(&mut world, goal.task).closing, GoalClosing::Landing);
     world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher: GOAL_WATCH }));
-    world.close();
-}
-
-#[test]
-fn a_goal_part_is_closing_during_a_branchless_closers_report_read() {
-    use crate::root_routes::parts::read_goal;
-    use temper_client_protocol_wire::v1::GoalClosing;
-
-    let (mut world, goal, _) = goal_closer::goal_world(true, false);
-    let before = read_goal(&mut world, goal.task);
-    assert!(!before.own_branch);
-    assert_eq!(before.closing, GoalClosing::None);
-    world.held_application_notes = Some(Vec::new());
-    let closer = goal_closer::make_closer(&mut world, &goal, 94);
-    for _ in 0..STEPS {
-        if !world.held_application_notes.as_ref().unwrap().is_empty() {
-            break;
-        }
-        world.tick();
-    }
-    let answers = world.held_application_notes.take().expect("held note loads");
-    assert_eq!(answers.len(), 1, "closer is reading its goal's report");
-    let part = read_goal(&mut world, goal.task);
-    assert!(!part.own_branch);
-    assert_eq!(part.closing, GoalClosing::Closing);
-    for answer in answers {
-        world.send(answer);
-    }
-    goal_closer::wait_ended(&mut world, closer);
-    let report = goal_closer::result_words(&world, closer);
-    assert!(core::str::from_utf8(report).unwrap().contains("The landing: none, no goal branch."));
     world.close();
 }
 

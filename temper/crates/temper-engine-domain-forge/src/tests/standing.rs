@@ -795,7 +795,7 @@ fn approval_waits_keep_the_heads_first_time_and_order() {
 pub(super) fn set_path_class(d: &mut Domain, pattern: &[u8]) {
     use skein_codec::Record as _;
     use temper_protocol_reaches::{Classes, PathSet};
-    let mut classes = Classes::stock(temper_protocol_reaches::Way::AgentsReview);
+    let mut classes = Classes::stock();
     classes.sets =
         Box::new([PathSet { number: 1, name: b"observed".as_slice().into(), patterns: Box::new([pattern.into()]) }]);
     let size = temper_protocol_reaches::classes_record(&classes)
@@ -906,31 +906,67 @@ fn a_step_walks_its_own_edits_after_reviews() {
 }
 
 #[test]
-fn a_busy_tree_read_waits_with_no_paths() {
+fn a_busy_tree_page_retries_without_discarding_earlier_pages() {
+    use super::walk::{Pages, Trees, blob, folder};
     use skein_forge::api::{Answer, Op, Read};
+    const REFUSED_PAGE: u32 = 2; // The fixture serves two entries on the first page.
+    let mut d = queued_fixture();
+    let (review, _) = gather_rule_paths(&mut d, None, false);
+    fixtures::answer(&mut d, review, Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }));
+    let mut trees = Trees::new();
+    let docs = trees.intern(Box::new([blob(b"a.md", 1, 0o100_644)]));
+    trees
+        .put(fixtures::BASE, Box::new([folder(b"docs", docs), blob(b"one", 2, 0o100_644), blob(b"two", 3, 0o100_644)]));
+    trees.put(HEAD, Box::new([]));
+    let (first, _) = fixtures::next_call(&mut d);
+    fill_other_read_slots(&mut d);
+    let read = Read::Tree { object: fixtures::BASE, page: 1 };
+    fixtures::answer(&mut d, first, Ok(trees.answer(&read, Pages::GitHub)));
+    for _ in 1..CLIENT.pending {
+        fixtures::answer_next(&mut d, Ok(Answer::Settings(adopted().settings)));
+    }
+
+    let mut clock = env();
+    fixtures::advance(&mut d, &mut clock, Duration::from_secs(1));
+    for (object, page) in [(fixtures::BASE, REFUSED_PAGE), (HEAD, 1), (docs, 1)] {
+        let read = Read::Tree { object, page };
+        let (call, op) = fixtures::next_at(&mut d, &clock);
+        assert_eq!(op, Op::Read(read.clone()), "resume the original walk at the refused page");
+        fixtures::answer_at(&mut d, &clock, call, Ok(trees.answer(&read, Pages::GitHub)));
+    }
+    let result = d.change_touched(CHANGE);
+    assert!(result.whole);
+    assert_eq!(result.sets & 1, 1, "the first page's docs entry was kept");
+}
+
+#[test]
+fn a_busy_tree_read_waits_with_no_paths() {
+    use skein_forge::api::{Answer, Op};
     let mut d = queued_fixture();
     let (call, _) = gather_rule_paths(&mut d, None, false);
-    for owner in 1_u64..u64::from(CLIENT.pending) {
-        outputs(
-            &mut d,
-            Event::Client(skein_forge_client::Event::Read {
-                owner: Token::new(8000_u64.saturating_add(owner)),
-                repository: REPO,
-                read: Read::Settings,
-            }),
-        );
-    }
+    fill_other_read_slots(&mut d);
     let requests =
         fixtures::answer(&mut d, call, Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }));
     assert_eq!(domain::read_session::client_refusals(&mut d), 1, "only the walk was refused");
-    assert!(d.steps.is_empty(), "the failed walk isn't cached or retried in this gather");
+    assert_eq!(d.steps.len(), 1, "the gather is still waiting for its paths");
     assert_eq!(d.change_touched(CHANGE), Touched::UNKNOWN);
-    let mut waiting = false;
     for request in &requests {
-        waiting |= matches!(request, Request::ChangeDecision { decision: change::Decision::Wait { .. }, .. });
-        assert!(!matches!(request, Request::Call { op: Op::Write(_), .. }));
+        assert!(!matches!(request, Request::ChangeDecision { .. } | Request::Call { op: Op::Write(_), .. }));
     }
-    assert!(waiting);
+}
+
+fn fill_other_read_slots(d: &mut Domain) {
+    const FIRST_FILLER: u64 = 8001;
+    for slot in 0..u64::from(CLIENT.pending - 1) {
+        outputs(
+            d,
+            Event::Client(skein_forge_client::Event::Read {
+                owner: Token::new(FIRST_FILLER.saturating_add(slot)),
+                repository: REPO,
+                read: skein_forge::api::Read::Settings,
+            }),
+        );
+    }
 }
 
 #[test]

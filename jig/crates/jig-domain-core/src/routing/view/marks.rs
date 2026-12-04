@@ -1,8 +1,10 @@
 //! Bounded subject marks gathered while a decision routes.
-//! `client/domain/contract/watches.md`, 1.2. Task saves gather the affected watched
-//! subjects; party-entry updates gather frame and inbox subjects. Marks coalesce
-//! until projection handoffs finish. Summary marks refresh one shared snapshot
-//! at its pace (jig/docs/design/domain/engine/views.md, 7).
+//! Task saves gather the affected watched subjects; party-entry updates gather
+//! frame and inbox subjects. Marks coalesce until projection handoffs finish.
+//! A watch that loses its subject ends as gone
+//! (`jig/docs/design/client/domain/contract/watches.md`, 1.2).
+//! Summary marks refresh one shared snapshot at its pace
+//! (`jig/docs/design/domain/engine/views.md`, 7).
 
 use crate::{
     Core, Limits, Output,
@@ -292,8 +294,7 @@ fn timeless_ending(core: &Core, watcher: Token, binding: &crate::WatchBinding) -
 }
 
 pub(crate) fn endings_owed(core: &Core) -> bool {
-    // Every watch flight keeps a subject. Other flights owe no watch ending.
-    if core.watches.subjects().is_empty() {
+    if core.flights.watch_flights() == 0 {
         return false;
     }
     for (id, flight) in core.flights.iter() {
@@ -384,12 +385,12 @@ fn mark_summary_moves(core: &mut Core, env: &Env<Limits>) {
 }
 
 pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
-    if core.watches.subjects().is_empty() {
+    if core.flights.watch_flights() == 0 {
         let mut out = Queue::uncapped();
         crate::routing::stopping::drained(core, &mut out);
         return out;
     }
-    let mut any = core.lifecycle.draining() && (core.flights.watch_flights() == 0);
+    let mut any = crate::routing::stopping::drain_ready(core);
     for (id, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         let watcher = &id.token();
@@ -441,7 +442,7 @@ pub(crate) fn watch_visibility(core: &Core, watcher: Token) -> Option<views::End
 }
 
 fn visibility_end(core: &Core, watcher: Token, binding: &crate::WatchBinding) -> Option<views::End> {
-    let subject = core.watches.subject(binding.subject).expect("bound subject");
+    let Some(subject) = core.watches.subject(binding.subject) else { return Some(views::End::Gone) };
     match subject {
         Subject::Application { scope, .. } => {
             if *scope == ApplicationScope::Own || core.people.role(binding.party, scope.project()).is_some() {

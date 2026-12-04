@@ -110,7 +110,7 @@ fn start_refusal_names_unflagged_models_by_their_choice_parts() {
 #[test]
 fn start_refusal_explains_each_llm_bound() {
     for (why, expected) in [
-        (c::LlmWhy::Charter, "not one of charter 1's models"),
+        (c::LlmWhy::Charter, "not one of charter 11's models"),
         (c::LlmWhy::Authority, "outside the authority the task is given"),
         (c::LlmWhy::Effort, "its effort is not one the model declares"),
         (c::LlmWhy::Speed, "its speed is not one the model declares"),

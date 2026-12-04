@@ -26,6 +26,8 @@ fn largest_roots_stay_within_decoded_bounds() {
             SettingAnswer,
             ProposalItemsAnswer,
             CharterWords,
+            ProjectWords,
+            StockWay,
             WaysPanel,
             ViewAnswer,
             HistoryAnswer,

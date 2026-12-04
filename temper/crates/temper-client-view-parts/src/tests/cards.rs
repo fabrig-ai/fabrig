@@ -470,7 +470,6 @@ pub(crate) fn draw_settings(root: &d::Domain, card: &d::pages::inbox::Card, repl
 pub(crate) fn proposed_values(
     root: &mut d::Domain,
     out: &Queue<d::Request>,
-    drafts: bool,
     route: w::QuestionsRoute,
     owned_approval: bool,
 ) {
@@ -487,18 +486,13 @@ pub(crate) fn proposed_values(
             read = Some(*token);
         }
     }
-    let ways = w::ProjectWays { drafts, goals: drafts, changes: drafts, way: 0 };
-    let mut writer = Writer::new(
-        usize::try_from(ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")).unwrap(),
-    );
-    ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
     let questions = w::ProjectQuestions { route };
     let mut q = Writer::new(
         usize::try_from(questions.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
             .unwrap(),
     );
     questions.write(&temper_client_protocol_wire::v1::CEILINGS, &mut q).unwrap();
-    let mut classes = temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview);
+    let mut classes = temper_protocol_reaches::Classes::stock();
     classes.sets = Box::new([
         temper_protocol_reaches::PathSet {
             number: 1,
@@ -538,7 +532,7 @@ pub(crate) fn proposed_values(
     );
     record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut classes_value).unwrap();
     let mut items = List::with_capacity(3);
-    for (kind, value) in [(7, writer.finish()), (6, q.finish()), (8, classes_value.finish())] {
+    for (kind, value) in [(6, q.finish()), (8, classes_value.finish())] {
         items
             .push(w::ProposalItem {
                 kind,
@@ -589,31 +583,25 @@ fn a_settings_proposal_s_reason_draws_its_markdown() {
     assert_eq!(detail.text.get(0).unwrap().text.as_ref(), b"charter 2");
 }
 #[test]
-fn kinds_six_seven_and_eight_are_named_until_their_values_are_read() {
+fn kinds_six_and_eight_are_named_until_their_values_are_read() {
     let items = [
-        (c::Setting::Application { kind: 7, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set),
         (c::Setting::Application { kind: 6, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set),
         (c::Setting::Application { kind: 8, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set),
     ];
-    for (on, route, expected) in [
-        (true, w::QuestionsRoute::Up, b"Questions: asked of me too".as_slice()),
-        (false, w::QuestionsRoute::Up, b"Questions: asked of me too"),
-        (false, w::QuestionsRoute::None, b"Questions: not asked"),
+    for (route, expected) in [
+        (w::QuestionsRoute::Up, b"Questions: asked of me too".as_slice()),
+        (w::QuestionsRoute::None, b"Questions: not asked"),
     ] {
         let (mut root, out) = settings_root(settings_page(&items, true));
         let before = fixtures::text(&draw_settings(&root, &settings_card(&root), false));
-        assert!(skein_lib::bytes::find(&before, b"project-ways 1").is_some());
+
         assert!(skein_lib::bytes::find(&before, b"project-questions 1").is_some());
         assert!(skein_lib::bytes::find(&before, b"project-classes 1").is_some());
-        proposed_values(&mut root, &out, on, route, false);
+        proposed_values(&mut root, &out, route, false);
         let tree = draw_settings(&root, &settings_card(&root), false);
         let said = fixtures::text(&tree);
         for expected in [
             expected,
-            if on { b"Drafts: on" } else { b"Drafts: off" },
-            if on { b"Goals: shown" } else { b"Goals: hidden" },
-            if on { b"Changes page: shown" } else { b"Changes page: hidden" },
-            b"Way: Task by task",
             b"What reaches you:",
             b"Agents decide, then tell you: wording choices, retries and splits, test-only changes",
             b"Asks you; Away may decide: implementation choices, new dependencies, departures from a landed design, starting work on findings",
@@ -646,7 +634,7 @@ fn kinds_six_seven_and_eight_are_named_until_their_values_are_read() {
         })));
         let said = fixtures::text(&draw_settings(&root, &card, false));
         assert!(
-            skein_lib::bytes::find(&said, if on { b"Goals: shown" } else { b"Goals: hidden" }).is_some(),
+            skein_lib::bytes::find(&said, expected).is_some(),
             "decided cards retain the application values already read"
         );
     }
@@ -925,16 +913,16 @@ fn an_empty_proposal_has_no_items_list() {
 #[test]
 fn a_review_adds_application_and_policy_rows_without_repeating_jigs_heads() {
     let items = [
-        (c::Setting::Application { kind: 7, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set),
+        (c::Setting::Application { kind: 6, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set),
         (c::Setting::Application { kind: u32::MAX, scope: 7, number: 3 }, c::RevisionItemEdit::Removed),
         (c::Setting::ProjectPolicy { project: 2 }, c::RevisionItemEdit::Reset),
         (c::Setting::Charter(c::SettingNumber { number: 2 }), c::RevisionItemEdit::Set),
     ];
     let (mut root, out) = settings_root(settings_page(&items, true));
-    proposed_values(&mut root, &out, true, w::QuestionsRoute::None, false);
+    proposed_values(&mut root, &out, w::QuestionsRoute::None, false);
     let tree = draw_settings(&root, &settings_card(&root), false);
     for expected in [
-        b"Goals: shown".as_slice(),
+        b"Questions: not asked".as_slice(),
         b"application kind 4294967295, 7, 3 removed",
         b"project policy 2 reset",
         b"charter 2",

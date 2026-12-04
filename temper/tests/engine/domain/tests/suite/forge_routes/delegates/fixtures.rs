@@ -3,8 +3,6 @@ use super::super::*;
 
 pub(crate) const OWNER: u64 = 1;
 pub(crate) const PUSHER: u64 = 2;
-pub(crate) const INITIAL_COMMIT: u64 = 1;
-pub(crate) const BASE_COMMIT: u64 = 3;
 const CHANNEL: Token = Token::new(7);
 const ANSWER: u64 = 5;
 const CONNECTOR: u16 = 0;

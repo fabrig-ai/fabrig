@@ -63,10 +63,58 @@ impl Record {
 pub enum Range {
     /// Every index line in the project, goal and resource scopes, in key order.
     Project { project: u32, after: Option<Key> },
+    /// All goal scope index lines, in key order.
+    Goals { after: Option<Key> },
     /// A globally named entry.
     Entry { name: u64 },
     /// The lines of one scope.
     Lines { scope: Scope, after: Option<u64> },
+}
+
+impl Range {
+    /// Whether this range admits the given key (jig/docs/design/protocol/store/keys.md, 1.3).
+    #[must_use]
+    pub fn contains(&self, key: &Key) -> bool {
+        match self {
+            Self::Project { project, after } => match key {
+                Key::Line { scope, .. } => {
+                    let in_project = match scope {
+                        Scope::Deployment | Scope::Party { .. } => false,
+                        Scope::Project { project: found }
+                        | Scope::Goal { project: found, .. }
+                        | Scope::Resources { project: found, .. } => project == found,
+                    };
+                    in_project && past(key, after.as_ref())
+                }
+                Key::Entry { .. } => false,
+            },
+            Self::Goals { after } => match key {
+                Key::Line { scope: Scope::Goal { .. }, .. } => past(key, after.as_ref()),
+                Key::Entry { .. } | Key::Line { .. } => false,
+            },
+            Self::Entry { name } => match key {
+                Key::Entry { name: found } => name == found,
+                Key::Line { .. } => false,
+            },
+            Self::Lines { scope, after } => match key {
+                Key::Line { scope: found, name } => {
+                    let past = match after {
+                        Some(cursor) => name > cursor,
+                        None => true,
+                    };
+                    scope == found && past
+                }
+                Key::Entry { .. } => false,
+            },
+        }
+    }
+}
+
+fn past(key: &Key, after: Option<&Key>) -> bool {
+    match after {
+        Some(cursor) => key > cursor,
+        None => true,
+    }
 }
 
 /// Bounded records returned for one load.
@@ -93,11 +141,30 @@ pub enum Change {
     Delete { recalled: u32 },
 }
 
+/// Counts for a charter walk, including any pages erased before a failure.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Erased {
+    pub scopes: u64,
+    pub notes: u64,
+}
+
+/// The child's reasons for ending a charter walk early.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CharterRefusal {
+    Busy,
+    InvalidPage,
+    LoadFailed,
+}
+
 /// Events from the parent and the store.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Event {
     /// Drop project notes (jig/docs/design/domain/engine/briefs.md, 2).
     DropProject { owner: Token, project: u32 },
+    /// Erase notes in goal scopes owned by tasks of this charter.
+    EraseCharter { owner: Token, charter: u32 },
+    /// The scopes on this page whose tasks have the named executor, in order.
+    CharterMatched { owner: Token, scopes: List<Scope> },
     /// Lines in the requested scopes, capped to `most`, with a remainder count.
     Index { owner: Token, scopes: List<Scope>, most: u32 },
     /// One zero-based page of entries by name or description search.
@@ -119,6 +186,10 @@ pub enum Event {
 pub enum Request {
     /// Project notes are dropped (jig/docs/design/domain/engine/briefs.md, 2).
     ProjectDropped { owner: Token },
+    /// Determine which of the page's distinct goal scopes belong to the charter.
+    CheckCharter { owner: Token, charter: u32, scopes: List<Scope> },
+    /// The walk ended; preceding pages are not rolled back on failure.
+    CharterFinished { owner: Token, erased: Erased, result: Result<(), CharterRefusal> },
     /// The requested index and the number of lines beyond it.
     Indexed { owner: Token, lines: List<Line>, more: u32 },
     /// One page of recalled entries; `more` says another page exists.

@@ -35,10 +35,9 @@ pub(super) struct Story {
     widened: BTreeSet<u64>,
     pending_asks: BTreeSet<u64>,
     assignments: Vec<engine::Assignment>,
-    milestone: Option<u64>,
-    chats: BTreeMap<Party, u64>,
     latch: Option<u64>,
     latched: BTreeSet<u64>,
+    train_released: bool,
     linked: BTreeSet<u64>,
     comparison: Option<comparison::Run>,
     named_at: Option<u64>,
@@ -88,13 +87,13 @@ impl World {
             widened: BTreeSet::new(),
             pending_asks: BTreeSet::new(),
             assignments: Vec::new(),
-            milestone: None,
-            chats: BTreeMap::new(),
             latch: None,
             latched: BTreeSet::new(),
+            train_released: false,
             linked: BTreeSet::new(),
         });
         setup::forge(&mut world);
+        setup::ways(&mut world);
         // Both comparison sides use the same worker hello/admission path.
         world.absence.enabled = true;
         world.workload_faults = draw.map(|draw| faults::Faults::new(seed, draw));
@@ -157,6 +156,7 @@ impl World {
             if self.party.sign_in.is_some()
                 && self.workload.as_ref().expect("workload").other.sign_in.is_some()
                 && self.adoption == super::Adoption::Adopted
+                && self.root.project_temper_revision(1).is_some_and(|row| row.number != 0)
             {
                 break;
             }
@@ -180,26 +180,33 @@ impl World {
             );
             assert!(!matches!(reply, people::Reply::Outcome(people::Outcome::Refused(_))), "key uses: {reply:?}");
         }
-        let train = self.workload().goals.iter().find(|goal| goal.train).expect("train").clone();
-        for party in [Party::First, Party::Second] {
-            let words = if party == train.party {
-                format!("@chat:{}@ Run the train goal.", train.name)
-            } else {
-                "@chat:questions@ Answer workload questions.".to_owned()
-            };
-            let ask = self.chat_request(1, words.as_bytes());
-            let task = created(&self.workload_ask(party, ask));
-            self.workload.as_mut().expect("workload").chats.insert(party, task);
-        }
-        let milestone = self.workload_ask(Party::First, setup::milestone(self));
-        let milestone = created(&milestone);
-        self.workload.as_mut().expect("workload").milestone = Some(milestone);
+        // Admit the train before the milestone's goals compete for main.
         let goals = self.workload().goals.clone();
+        let train = goals.iter().find(|goal| goal.train).expect("drawn train");
+        let start = setup::goal(self, train, None);
+        let task = self.workload_start(train.party, start);
+        self.name_goal(&train.name, task);
+        let milestone =
+            self.workload_start(Party::First, super::work_start::work(b"milestone", b"The workload milestone", 5000));
         for goal in goals.iter().filter(|goal| !goal.train) {
-            let ask = setup::goal(self, goal, milestone);
-            let task = created(&self.workload_ask(goal.party, ask));
+            let start = setup::goal(self, goal, Some(milestone));
+            let task = self.workload_start(goal.party, start);
             self.name_goal(&goal.name, task);
         }
+    }
+
+    fn workload_start(&mut self, party: Party, start: engine::Application) -> u64 {
+        let story = self.workload.as_mut().expect("workload world");
+        let number = story.next_reply;
+        story.next_reply += 1;
+        let sign_in = match party {
+            Party::First => self.party.sign_in,
+            Party::Second => story.other.sign_in,
+        }
+        .expect("the party signed in");
+        let mut key = [0; 16];
+        key[..8].copy_from_slice(&number.to_le_bytes());
+        self.start_application(sign_in, key, start)
     }
 
     fn name_goal(&mut self, name: &str, task: u64) {
@@ -612,7 +619,13 @@ impl World {
         let mut trains = self
             .workload_landings()
             .filter(|row| changes.iter().all(|task| row.landing.members.iter().any(|member| member.change == *task)));
-        let Some(train) = trains.next() else { return Err(format!("no train gathered {changes:?}")) };
+        let Some(train) = trains.next() else {
+            let rounds: Vec<_> = self
+                .workload_landings()
+                .map(|row| row.landing.members.iter().map(|member| member.change).collect::<Vec<_>>())
+                .collect();
+            return Err(format!("no train gathered {changes:?}; rounds {rounds:?}"));
+        };
         if trains.next().is_some() {
             return Err(format!("more than one train gathered {changes:?}"));
         }
@@ -682,14 +695,6 @@ impl World {
             .collect::<Vec<_>>()
             .join("\n")
     }
-}
-
-fn created(reply: &people::Reply) -> u64 {
-    let people::Reply::Outcome(people::Outcome::Created { first, last, .. }) = reply else {
-        panic!("created: {reply:?}")
-    };
-    assert_eq!(first, last);
-    *first
 }
 
 #[cfg(test)]

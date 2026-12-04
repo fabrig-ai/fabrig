@@ -1506,10 +1506,7 @@ impl Chat {
             | Act::StartCopyChat
             | Act::AcceptOffer { .. }
             | Act::Attend { .. }
-            | Act::WayTab { .. }
             | Act::WayStop { .. }
-            | Act::UseWay { .. }
-            | Act::KeepWay { .. }
             | Act::Home(_)
             | Act::SkipToBegin
             | Act::RetryPlayground

@@ -1,7 +1,7 @@
 //! A change's agents ask no one, and its inbox explains where to send direction.
 use super::*;
 
-use super::delegates::fixtures::{BASE_COMMIT, INITIAL_COMMIT, OWNER, PUSHER, answer_producer, next_delegate};
+use super::delegates::fixtures::{OWNER, PUSHER, answer_producer, next_delegate};
 
 const MAX_TICKS: u32 = 200;
 const PASSES: u32 = 1000;
@@ -32,7 +32,7 @@ fn holds_no_message(world: &World, task: u64) {
 
 fn push(world: &mut World, branch: &[u8]) {
     assert_eq!(
-        world.external(PUSHER, raw::Op::Git(raw::Git::Create { branch: branch.into(), commit: INITIAL_COMMIT })),
+        world.external(PUSHER, raw::Op::Git(raw::Git::Create { branch: branch.into(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     );
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", branch, b"file", b"branch change", OWNER)
@@ -44,10 +44,9 @@ fn a_changes_delegates_hold_no_message_family() {
     let (mut world, _, producer, branch) = change_world(false, PASSES, None);
     holds_no_message(&world, producer.task);
     push(&mut world, &branch);
-    assert_eq!(
-        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file", b"base change", OWNER),
-        Ok(BASE_COMMIT)
-    );
+    let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file", b"base change", OWNER)
+        .expect("base moved independently");
+    assert_eq!(world.main_tip(), base);
     answer_producer(&mut world, &producer);
     let resolution = next_delegate(&mut world);
     holds_no_message(&world, resolution.task);

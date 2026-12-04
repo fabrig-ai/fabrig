@@ -38,12 +38,12 @@ pub(crate) fn model_list() -> bool {
     STORY.with(|slot| matches!(slot.get(), Story::ModelsList))
 }
 
-// Two one-token producer turns leave three, below the four-unit admission floor.
-const CHANGE_ALLOWANCE: u64 = 5;
-pub(crate) const WORK_ALLOWANCE: u64 = 50;
 const RUN_ALLOWANCE: u64 = 8;
 
 thread_local! { static STORY: std::cell::Cell<Story> = const { std::cell::Cell::new(Story::Chat { words: b"Hello" }) }; }
+// Two one-token producer turns leave three, below the four-unit admission floor.
+const CHANGE_ALLOWANCE: u64 = 5;
+const WORK_ALLOWANCE: u64 = 50;
 thread_local! { static REPOSITORY_WALK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 pub(crate) fn set(story: Story) {
     STORY.with(|slot| slot.set(story));
@@ -53,7 +53,7 @@ pub(crate) fn set_walk(story: Story, phase: crate::world::Phase) {
     set(story);
     REPOSITORY_WALK.set(match story {
         Story::HeldChange | Story::CodingAtStop => true,
-        Story::Adopt => matches!(phase, crate::world::Phase::Story | crate::world::Phase::LandedRestart),
+        Story::Adopt => matches!(phase, crate::world::Phase::Story) && !recovery::merge_granted(),
         _ => false,
     });
 }
@@ -101,6 +101,9 @@ pub(crate) fn home_ways_read(rows: &BTreeMap<root::Key, root::Record>) -> bool {
 }
 
 pub(crate) fn person() -> (Vec<Step<temper_client_domain::Address>>, Option<usize>) {
+    if recovery::merge_granted() || matches!(STORY.with(std::cell::Cell::get), Story::Merge) {
+        return landing_person();
+    }
     let mut steps = vec![
         Step::Go {
             address: temper_client_domain::Address::Inbox { filter: temper_client_domain::address::Filter::ALL },
@@ -139,6 +142,43 @@ pub(crate) fn person() -> (Vec<Step<temper_client_domain::Address>>, Option<usiz
         steps.push(see(Find::text(format!("You accepted Change: T{CHANGE_TASK}, {OFFER_TITLE}").as_bytes())));
     }
     (steps, open_chat_step)
+}
+fn landing_person() -> (Vec<Step<temper_client_domain::Address>>, Option<usize>) {
+    let mut steps = vec![
+        Step::Go {
+            address: temper_client_domain::Address::Inbox { filter: temper_client_domain::address::Filter::ALL },
+        },
+        see(Find::exactly_named(Role::Link, b"How work runs")),
+        press(Role::Link, b"How work runs"),
+        see(Find::exactly_named(Role::Link, b"Repositories")),
+        press(Role::Link, b"Repositories"),
+        see(Find::named(Role::Link, b"Add repositories")),
+        press(Role::Link, b"Add repositories"),
+        see(Find::exactly_named(Role::Heading { level: 2 }, "Repositories · 0".as_bytes())),
+        see(Find::named(Role::TextField, b"Owner")),
+        ty(Role::TextField, b"Owner", b"acme"),
+        Step::Type { find: Find::exactly_named(Role::TextField, b"Name"), words: b"app".as_slice().into() },
+        ty(Role::TextField, b"Landing branch", b"main"),
+        // The first adoption defaults to home; pressing the checkbox would unset it.
+        see(Find::exactly_named(Role::Check, b"Make it the project's home")),
+        see(Find::exactly_named(Role::Button, b"Adopt acme/app")),
+        press(Role::Button, b"Adopt acme/app"),
+        see(Find::text(b"acme/app")),
+    ];
+    steps.extend([
+        Step::Go { address: temper_client_domain::Address::NewChat },
+        see(Find::named(Role::TextArea, b"What do you want done?")),
+        ty(Role::TextArea, b"What do you want done?", PLAN_REQUEST),
+        press(Role::Button, b"Send"),
+    ]);
+    steps.push(see(Find::text(PLAN_REQUEST)));
+    let accept = Find::exactly_named(Role::Button, b"Accept")
+        .within(Box::new([skein_fake_person::Target::Role { role: Role::Region, name: b"Offers".as_slice().into() }]));
+    steps.push(see(accept.clone()));
+    steps.push(Step::Press { find: accept });
+    let receipt: &[u8] = if recovery::merge_granted() { b"You accepted it: change" } else { b"You accepted Change" };
+    steps.push(see(Find::named(Role::Status, receipt)));
+    (steps, None)
 }
 pub(crate) fn adoption_person() -> Vec<Step<temper_client_domain::Address>> {
     adopt(Some(clear_home()))
@@ -205,51 +245,56 @@ pub(crate) fn provider(story: Story) -> skein_fake_peers::llm::Peer {
         return fixtures::read_then_wait((story.is_copy_chat() && needs_settings()).then_some(STOP_HOLD));
     }
     match story {
+        Story::Adopt if recovery::merge_granted() => repository_provider(story),
         Story::Adopt | Story::CodingAtStop | Story::HeldChange => walk_provider(story),
-        Story::Merge => template_change_provider(story),
+        Story::Merge => repository_provider(story),
         _ => fixtures::provider(),
     }
 }
 
-/// The lower forge tests explicitly start a template chat, not a copy chat.
-pub(crate) fn template_change_provider(story: Story) -> skein_fake_peers::llm::Peer {
-    let grant = |kind| serde_json::json!({"connector":fixtures::FORGE_CONNECTOR,"kind":kind,"segments":["forge","127.0.0.1:3000"],"terminal":"open","last":"acme"});
-    let grants: Vec<_> = grant_kinds().map(grant).collect();
-    let mut delegate = serde_json::json!({"batch":[{
-        "executor":{"kind":"procedure","connector":fixtures::FORGE_CONNECTOR,"code":fixtures::PROCEDURE_CODE},
-        "spec":{"words":"@edit Fix","parameters":[{"name":fixtures::PARAMETER_NAMES[0],"kind":"resource","connector":fixtures::FORGE_CONNECTOR,"resource":fixtures::REPOSITORY_TAG},{"name":fixtures::PARAMETER_NAMES[1],"kind":"bytes","value":"main"}]},
-        "contract":{"kind":"change","connector":fixtures::FORGE_CONNECTOR,"change_kind":fixtures::CHANGE_KIND,"words":fixtures::CHANGE_WORDS},
-        "authority":{"tools":fixtures::PRODUCER_TOOLS,"grants":grants,"delegation":{"kinds":[{"kind":"agent","number":fixtures::AGENT_KIND}],"tasks":fixtures::PRODUCER_TASKS,"depth":fixtures::PRODUCER_DEPTH},"budget":{"spend":fixtures::PRODUCER_SPEND},"notes":fixtures::PRODUCER_NOTES}
-    }]});
-    if matches!(story, Story::Merge) {
-        delegate["batch"][0]["spec"]["parameters"]
-            .as_array_mut()
-            .expect("parameters")
-            .extend([
-                serde_json::json!({"name":fixtures::PARAMETER_NAMES[2],"kind":"bytes","value":std::str::from_utf8(fixtures::MERGE_BRANCH).expect("fixture branch")}),
-                serde_json::json!({"name":10,"kind":"bytes","value":"Fix"}),
-            ]);
-    }
-    let delegate = serde_json::to_vec(&delegate).expect("delegate JSON");
+/// The landing and GitHub stories use a named way, not a template delegate.
+pub(crate) fn repository_provider(story: Story) -> skein_fake_peers::llm::Peer {
+    let offer =
+        call(b"deliver", br#"{"fields":{"way":"change","title":"@edit Fix","body":"Fix the adopted repository."}}"#);
     let finish = call(
         b"finish",
         br#"{"form":"change","text":"","fields":{"title":"Fix the file","body":"The file is fixed."}}"#,
     );
-    let edits = if matches!(story, Story::Merge) {
+    let edits = if matches!(story, Story::CodingAtStop) {
+        vec![
+            call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#),
+            call(b"wait", b"{}"),
+            call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#),
+            held_turn(),
+        ]
+    } else if matches!(story, Story::HeldChange) {
+        let read = call(b"read", br#"{"path":"conflict.txt"}"#);
+        let mut turns = vec![read; usize::try_from(RUN_ALLOWANCE - 3).expect("run reserve")];
+        turns.extend([call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#), finish.clone()]);
+        turns
+    } else if matches!(story, Story::Merge) {
         vec![finish.clone()]
     } else {
         vec![call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#), finish.clone()]
     };
+    let plan = if recovery::merge_granted() {
+        vec![
+            call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#),
+            call(b"deliver", br#"{"fields":{"way":"land","title":"@edit Fix","body":"Fix the adopted repository."}}"#),
+            call(b"wait", b"{}"),
+            call(b"wait", b"{}"),
+        ]
+    } else {
+        vec![offer, call(b"wait", b"{}"), call(b"wait", b"{}")]
+    };
     fixtures::scripted_provider(Box::new([
-        Script {
-            cue: b"@plan".as_slice().into(),
-            turns: Box::new([call(b"delegate", &delegate), call(b"wait", b"{}"), call(b"wait", b"{}")]),
-        },
+        Script { cue: b"@plan".as_slice().into(), turns: plan.into_boxed_slice() },
         Script { cue: b"@edit".as_slice().into(), turns: edits.into_boxed_slice() },
         Script {
             cue: b"Resolve the merge conflict".as_slice().into(),
             turns: Box::new([call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#), finish]),
         },
+        crate::m15::review(),
     ]))
 }
 fn walk_provider(story: Story) -> skein_fake_peers::llm::Peer {
@@ -336,6 +381,27 @@ pub(crate) fn forge_with_readme(story: Story, readme: Option<(&[u8], &[u8])>) ->
     forge_with_files(story, readme, &[])
 }
 
+fn fixture_workflows() -> Box<[skein_fake_forge_domain::api::Workflow]> {
+    if recovery::merge_granted() {
+        Box::new([skein_fake_forge_domain::api::Workflow {
+            fails: Box::new([]),
+            flaky: Box::new([]),
+            report: None,
+            select: None,
+            file: b"check.yml".as_slice().into(),
+            jobs: Box::new([b"check".as_slice().into()]),
+            requirements: Box::new([]),
+            latency_min: Duration::ZERO,
+            latency_max: Duration::ZERO,
+            silent: fixtures::CI_SILENT,
+            passes: fixtures::CI_PASSES,
+            cue: None,
+        }])
+    } else {
+        Box::new([])
+    }
+}
+
 pub(crate) fn forge_with_files(
     story: Story,
     readme: Option<(&[u8], &[u8])>,
@@ -367,6 +433,7 @@ pub(crate) fn forge_with_files(
     let config = skein_fake_forge_domain::Config {
         limits: skein_fake_forge_domain::Limits {
             statuses: fixtures::FORGE_STATUSES,
+            workflows: u32::from(recovery::merge_granted()),
             ..documents::hosted_git::config().limits
         },
         ..documents::hosted_git::config()
@@ -376,7 +443,7 @@ pub(crate) fn forge_with_files(
         &mut domain,
         &config,
         skein_fake_forge_domain::api::Setup {
-            workflows: Box::new([]),
+            workflows: fixture_workflows(),
             id: fixtures::REPOSITORY,
             name: b"acme/app".as_slice().into(),
             default: b"main".as_slice().into(),
@@ -435,6 +502,9 @@ pub(crate) fn forge_with_files(
     transport
 }
 pub(crate) fn prepare_merge_branch(transport: &temper_fake_git_hosted::Typed) {
+    prepare_merge_branch_named(transport, fixtures::MERGE_BRANCH);
+}
+pub(crate) fn prepare_merge_branch_named(transport: &temper_fake_git_hosted::Typed, branch: &[u8]) {
     let mut forge = transport.forge.borrow_mut();
     let env = skein_lib::Env { now: forge.now, wall: skein_lib::Wall::EPOCH, limits: forge.config.clone() };
     let token = forge.next_reply();
@@ -447,7 +517,7 @@ pub(crate) fn prepare_merge_branch(transport: &temper_fake_git_hosted::Typed) {
             user: fixtures::WORKER_USER,
             repository: b"acme/app".as_slice().into(),
             op: skein_fake_forge_domain::api::Op::Git(skein_fake_forge_domain::api::Git::Create {
-                branch: fixtures::MERGE_BRANCH.into(),
+                branch: branch.into(),
                 commit: fixtures::BRANCH_HEAD,
             }),
         },
@@ -502,13 +572,28 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
         return;
     }
     documents::configure(value);
-    if repository_walk() {
-        // Both roots draw on the same 100-unit period. Starting the copy
-        // as allowed must leave funds for the person's later acceptance.
-        let policy = &mut value["world_settings"]["policies"][0]["policy"];
-        policy["ceiling"]["budget"]["spend"] = WORK_ALLOWANCE.into();
-        policy["roles"][0]["authority"]["budget"]["spend"] = WORK_ALLOWANCE.into();
+    let policy = &mut value["world_settings"]["policies"][0]["policy"];
+    for pointer in ["/ceiling", "/roles/0/authority"] {
+        let authority = policy.pointer_mut(pointer).expect("world authority");
+        authority["tools"] = 515.into();
+        authority["grants"] = serde_json::json!([1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17]
+            .map(|kind| serde_json::json!({"connector":1,"kind":kind,"pattern":{"segments":["forge"],"last":"open","value":""}})));
     }
+    if STORY.with(|slot| matches!(slot.get(), Story::Adopt | Story::HeldChange | Story::CodingAtStop | Story::Merge)) {
+        // The composer reserves as allowed. Leave half of the period's pool for the accepted work.
+        for pointer in ["/ceiling", "/roles/0/authority"] {
+            policy.pointer_mut(pointer).expect("world authority")["budget"]["spend"] = WORK_ALLOWANCE.into();
+        }
+    }
+    value.jig_over_all([
+        ("authority.grants", 16),
+        ("tasks.authority_grants", 16),
+        ("tasks.authority_bytes", 1024),
+        ("tasks.parameters", 10),
+        ("tasks.spec_bytes", 2048),
+        ("authority.executors", temper_engine_service::stock::counts().1),
+        ("tasks.executor_kinds", temper_engine_service::stock::counts().1),
+    ]);
     if recovery::merge_granted() {
         recovery::grant_merge(value);
         // The home ways, copy refs and pre-merge tree walk share one
@@ -520,6 +605,9 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
         value.jig_over("tasks.spec_bytes", 1024);
     }
     if STORY.with(|slot| matches!(slot.get(), Story::HeldChange)) {
+        // Leave the producer its run reserve, which its two turns spend before review.
+        value["world_settings"]["policies"][0]["policy"]["period_spend"] = 58.into();
+        value["world_settings"]["policies"][0]["policy"]["roles"][0]["period_spend"] = 58.into();
         value["world_settings"]["landing"]["deployment"] = serde_json::json!([{
             "connector": 1, "kind": 4,
             "pattern": {"segments": ["forge", "127.0.0.1:3000"], "last": "open", "value": "acme"},
@@ -561,10 +649,6 @@ pub(crate) fn uses_stock() -> bool {
 
 // `merge pull request` (temper-engine-domain-forge-vocabulary's hold words).
 const MERGE_PULL: u16 = 4;
-pub(crate) fn grant_kinds() -> impl Iterator<Item = u16> {
-    fixtures::GRANT_KINDS.into_iter().chain(recovery::merge_granted().then_some(MERGE_PULL))
-}
-
 thread_local! { static FIRST_START: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 pub(crate) fn first_start() -> bool {
     FIRST_START.with(std::cell::Cell::get)
@@ -620,8 +704,28 @@ pub(crate) fn given(document: &temper_playground::documents::Configuration) -> t
         let temper_service::stock::Given::Own { jig, .. } = &mut given else { panic!("repository defaults") };
         jig.charters[0].policy.waiting = Duration::from_millis(u64::from(fixtures::CHAT_WAIT_MS));
     }
+    if recovery::merge_granted() {
+        full_forge_defaults(&document, &mut given);
+    }
     crate::push::given(&mut given);
     given
+}
+
+/// Keep the fixture's policy settings alongside the stock jobs the accepted way can use.
+pub(crate) fn full_forge_defaults(
+    document: &temper_playground::documents::Configuration,
+    given: &mut temper_service::stock::Given,
+) {
+    let temper_service::stock::Given::Own { forge, .. } = given else { unreachable!("repository defaults") };
+    let limits = temper_service::limits::engine(&document.jig, &document.limits).expect("repository limits");
+    let mut defaults = temper_service::stock::forge(&limits).into_vec();
+    defaults.retain(|stock| {
+        !forge
+            .iter()
+            .any(|fixture| (fixture.kind, fixture.scope, fixture.number) == (stock.kind, stock.scope, stock.number))
+    });
+    defaults.extend(forge.iter().cloned());
+    *forge = defaults.into_boxed_slice();
 }
 
 /// The provider releases this only after serve has ended the agent.

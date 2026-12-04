@@ -1,5 +1,5 @@
 use super::{Bound, Choice, Field, Form, Limit, Shape, Value, Width, Word};
-pub static FORMS: [Form; 101] = [
+pub static FORMS: [Form; 99] = [
     Form { shape: Shape::File, name: b"file", choice: Choice::Every, line: b"`settings apply`/`settings propose` file." },
     Form { shape: Shape::Item, name: b"item", choice: Choice::Every, line: b"`setting` plus exactly one `set`/`edit`/`overlay`/`remove`/`reset`." },
     Form { shape: Shape::Setting, name: b"setting", choice: Choice::Every, line: b"Kind and number; project for project settings." },
@@ -103,16 +103,14 @@ pub static FORMS: [Form; 101] = [
     Form { shape: Shape::FollowOwner, name: b"follow-owner", choice: Choice::One { words: &[] }, line: b"project person or live standing role." },
     Form { shape: Shape::FollowCheck, name: b"follow-check", choice: Choice::Every, line: b"Target workflow and report artifact: each required, 1 to 256 bytes." },
     Form { shape: Shape::TemplateGoal, name: b"template-goal", choice: Choice::Every, line: b"Goal design-first/close-out switches. Absent: plans, no close-out." },
-    Form { shape: Shape::ProjectWays, name: b"project-ways", choice: Choice::Every, line: b"Project display. Absent: drafts true, others false, way 0." },
     Form { shape: Shape::ProjectQuestions, name: b"project-questions", choice: Choice::One { words: &[
         Word { word: b"none", line: b"No question route; the stock's value." },
         Word { word: b"up", line: b"change's questions go up to its parent." },
     ] }, line: b"route a project's change takes when its maker names none." },
-    Form { shape: Shape::ProjectClasses, name: b"project-classes", choice: Choice::Every, line: b"Classes by kind and path set; absent: Agents review's table." },
+    Form { shape: Shape::ProjectClasses, name: b"project-classes", choice: Choice::Every, line: b"Classes by kind and path set; absent: the stock classes table." },
     Form { shape: Shape::ClassItem, name: b"class-item", choice: Choice::Every, line: b"One wordless item per subject. Money, irreversible, rules and other always wait, with no item." },
     Form { shape: Shape::PathSet, name: b"path-set", choice: Choice::Every, line: b"Repository-relative path patterns, uniquely numbered 1 to 6." },
     Form { shape: Shape::CharterWords, name: b"charter-words", choice: Choice::Text, line: b"Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence." },
-    Form { shape: Shape::ProjectWords, name: b"project-words", choice: Choice::Every, line: b"How work runs headline and lede; default: way's words." },
     Form { shape: Shape::ProjectLanding, name: b"project-landing", choice: Choice::Every, line: b"Landing: next start. Copy bounds: live." },
     Form { shape: Shape::LandingFlakes, name: b"landing-flakes", choice: Choice::One { words: &[Word { word: b"none", line: b"No known-flake gate reruns or delivery flake findings." }] }, line: b"String `none` or object `{\"rerun\": N}`." },
     Form { shape: Shape::RepairSettings, name: b"repairs", choice: Choice::Every, line: b"Repair limits." },
@@ -135,7 +133,7 @@ pub static FORMS: [Form; 101] = [
     Form { shape: Shape::TemperLimits, name: b"temper-limits", choice: Choice::List { item: Shape::LimitOverride, bound: Bound::Most(256) }, line: b"Application kind 22; as limits." },
     Form { shape: Shape::LimitOverride, name: b"limit-override", choice: Choice::Every, line: b"Reasoned override." },
 ];
-pub static FIELDS: [Field; 385] = [
+pub static FIELDS: [Field; 379] = [
     Field {
         shape: Shape::File,
         name: b"items",
@@ -189,11 +187,9 @@ pub static FIELDS: [Field; 385] = [
             Word { word: b"template-goal", line: b"" },
             Word { word: b"follow", line: b"" },
             Word { word: b"dependency", line: b"" },
-            Word { word: b"project-ways", line: b"" },
             Word { word: b"project-questions", line: b"" },
             Word { word: b"project-classes", line: b"" },
             Word { word: b"charter-words", line: b"" },
-            Word { word: b"project-words", line: b"" },
             Word { word: b"project-landing", line: b"" },
             Word { word: b"project-gates", line: b"" },
             Word { word: b"project-areas", line: b"" },
@@ -1450,10 +1446,6 @@ pub static FIELDS: [Field; 385] = [
     Field { shape: Shape::FollowCheck, name: b"format", value: Value::Words(&[Word { word: b"junit", line: b"JUnit XML." }, Word { word: b"lines", line: b"Line-format report." }]), list: None, null: false, line: b"Required report format." },
     Field { shape: Shape::TemplateGoal, name: b"design", value: Value::Boolean, list: None, null: false, line: b"Coordinator delivers design before planning changes? Required." },
     Field { shape: Shape::TemplateGoal, name: b"close_out", value: Value::Boolean, list: None, null: false, line: b"Coordinator makes close-out after goal lands? Required." },
-    Field { shape: Shape::ProjectWays, name: b"drafts", value: Value::Boolean, list: None, null: false, line: b"Whether chats can write drafts." },
-    Field { shape: Shape::ProjectWays, name: b"goals", value: Value::Boolean, list: None, null: false, line: b"Whether the rail shows Goals." },
-    Field { shape: Shape::ProjectWays, name: b"changes", value: Value::Boolean, list: None, null: false, line: b"Whether the rail shows Changes." },
-    Field { shape: Shape::ProjectWays, name: b"way", value: Value::Integer(Width::U32), list: None, null: false, line: b"Goal's starting template: project-offered, tracked set; 0 for the first." },
     Field { shape: Shape::ProjectClasses, name: b"items", value: Value::Shape(Shape::ClassItem), list: Some(Bound::Limit(Limit::ClassesItems)), null: false, line: b"table's class items." },
     Field { shape: Shape::ProjectClasses, name: b"sets", value: Value::Shape(Shape::PathSet), list: Some(Bound::Limit(Limit::ClassesSets)), null: false, line: b"path sets its items may name." },
     Field { shape: Shape::ClassItem, name: b"kind", value: Value::Words(&[Word { word: b"wording", line: b"" }, Word { word: b"retry", line: b"" }, Word { word: b"implementation", line: b"" }, Word { word: b"tests", line: b"" }, Word { word: b"dependency", line: b"" }, Word { word: b"departure", line: b"" }, Word { word: b"findings", line: b"" }]), list: None, null: false, line: b"Exactly one of kind or set." },
@@ -1464,8 +1456,6 @@ pub static FIELDS: [Field; 385] = [
     Field { shape: Shape::PathSet, name: b"number", value: Value::Integer(Width::U8), list: None, null: false, line: b"Distinct in this table, 1..6." },
     Field { shape: Shape::PathSet, name: b"name", value: Value::Text(Bound::Limit(Limit::SetName)), list: None, null: false, line: b"nonempty name." },
     Field { shape: Shape::PathSet, name: b"patterns", value: Value::Text(Bound::Limit(Limit::SetPatternBytes)), list: Some(Bound::Limit(Limit::SetPatterns)), null: false, line: b"Nonempty repo-relative patterns: * within segments, ** as a segment." },
-    Field { shape: Shape::ProjectWords, name: b"headline", value: Value::Text(Bound::Most(120)), list: None, null: false, line: b"Required; 1-120 UTF-8 bytes, no controls." },
-    Field { shape: Shape::ProjectWords, name: b"lede", value: Value::Text(Bound::Most(480)), list: None, null: false, line: b"Required; 1-480 UTF-8 bytes, no controls." },
     Field { shape: Shape::ProjectLanding, name: b"by", value: Value::Words(&[Word { word: b"queue", line: b"Default." }, Word { word: b"turn", line: b"Prepare, prove, turn." }]), list: None, null: false, line: b"Optional." },
     Field { shape: Shape::ProjectLanding, name: b"wait", value: Value::Words(&[Word { word: b"cleared", line: b"Default." }, Word { word: b"landed", line: b"Ends at landing." }]), list: None, null: false, line: b"Optional." },
     Field { shape: Shape::ProjectLanding, name: b"combine", value: Value::Shape(Shape::LandingCombineSettings), list: None, null: false, line: b"Optional; main merge, other squash." },

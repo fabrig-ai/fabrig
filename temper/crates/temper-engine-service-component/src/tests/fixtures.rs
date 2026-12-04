@@ -88,8 +88,7 @@ fn engine_for(jig: jig_protocol_config::Engine) -> settings::Engine {
             allowance: u64::MAX,
             ..temper_engine_domain::room::HostPart::EMPTY
         },
-        ways_stock: crate::stock::ways(),
-        kinds_stock: temper_engine_domain::landing_stock(&[], &skein_lib::Map::with_capacity(0), 1, 4),
+        kinds_stock: temper_engine_domain::landing_stock(&[], &skein_lib::Map::with_capacity(0), 2, 4),
         landing_held: false,
         limits: own,
     }
@@ -354,7 +353,6 @@ fn completed_root(
         core,
         landing_held: false,
         kinds_stock: crate::stock::with_welcome(settings.kinds_stock, false),
-        ways_stock: settings.ways_stock,
         forge,
         identities,
         machine: Some(crate::system::machine_config(settings.test_github.as_ref())),
@@ -904,7 +902,19 @@ pub fn restart(service: &mut crate::Service) {
 pub fn ready() -> crate::Service {
     let mut service = started();
     restart(&mut service);
+    // The operator has read the drafter's start report before these stories begin.
+    discard_drafter_notes(service.notes());
     service
+}
+
+pub fn discard_drafter_notes(notes: &mut skein_lib::Queue<crate::Note>) {
+    for _ in 0..notes.len() {
+        let note = notes.pop().expect("counted operator note");
+        if let crate::Note::DrafterNotes { .. } = note {
+            continue;
+        }
+        notes.push(note);
+    }
 }
 pub fn period(number: u64) -> temper_engine_domain::Event {
     temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Period {
@@ -1365,7 +1375,7 @@ pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
-        executor: people::TaskExecutor::Agent { charter: 1 },
+        executor: people::TaskExecutor::Agent { charter: 17 },
         words: words.into(),
         parameters: Box::new([]),
         inputs: Box::new([]),

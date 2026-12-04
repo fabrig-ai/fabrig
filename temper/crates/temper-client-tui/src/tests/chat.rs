@@ -267,14 +267,14 @@ fn the_chat_draws_each_entry() {
             "a reply with a view between two paragraphs",
             Input {
                 rows: Box::new([turn(&[c::Block::Text(text(p::MIXED))])]),
-                shown: Some(Shown::Drawn(Box::new(p::way(false)))),
+                shown: Some(Shown::Drawn(Box::new(p::checked_path()))),
                 ..Input::empty()
             },
             &[
                 (look::SAID, "What landed overnight?"),
                 (
                     look::AGENT,
-                    "Under You approve:You approveAn agent makes each change; nothing reaches main until you approve it.○ you ask✦ produce▪ check✦ repair▪ check○ you approve✦ resolve▪ merge┃ mainNothing lands without you.",
+                    "On the main branch:○ you ask✦ produce▪ check✦ repair▪ check○ you approve✦ resolve▪ merge┃ mainThe path ends at main.",
                 ),
             ],
         ),
@@ -283,7 +283,7 @@ fn the_chat_draws_each_entry() {
             Input { rows: Box::new([turn(&[c::Block::Text(text(p::MIXED))])]), ..Input::empty() },
             &[
                 (look::SAID, "What landed overnight?"),
-                (look::AGENT, "Under You approve:Drawing way You approve…Nothing lands without you."),
+                (look::AGENT, "On the main branch:Drawing path acme/shop…The path ends at main."),
             ],
         ),
         row(
@@ -291,7 +291,7 @@ fn the_chat_draws_each_entry() {
             Input { working: true, writing: Some(p::MIXED), ..Input::empty() },
             &[
                 (look::SAID, "What landed overnight?"),
-                (look::AGENT, "Under You approve:way You approve\nNothing lands without you. "),
+                (look::AGENT, "On the main branch:path acme/shop\nThe path ends at main. "),
             ],
         ),
         row(
@@ -634,9 +634,9 @@ fn the_chats_are_their_goldens() {
         let part = data(Box::new([
             Entry::Said(request.as_slice().into()),
             Entry::Viewed(Box::new([
-                Piece::Text(b"Under You approve:".as_slice().into()),
-                Piece::View(printed::Printed::Drawn(Box::new(p::way(false)))),
-                Piece::Text(b"Nothing lands without you.".as_slice().into()),
+                Piece::Text(b"On the main branch:".as_slice().into()),
+                Piece::View(printed::Printed::Drawn(Box::new(p::checked_path()))),
+                Piece::Text(b"The path ends at main.".as_slice().into()),
             ])),
         ]));
         views.push(draw_request(part, None, size.columns, request)).unwrap();
@@ -910,7 +910,7 @@ fn a_printed_view_keeps_its_own_rows_together() {
         Piece::Text(b"First, the path:".as_slice().into()),
         Piece::View(printed::Printed::Drawn(Box::new(w::View::Path(path)))),
         Piece::Text(b"Here is the way:".as_slice().into()),
-        Piece::View(printed::Printed::Drawn(Box::new(p::way(false)))),
+        Piece::View(printed::Printed::Drawn(Box::new(p::checked_path()))),
         Piece::View(printed::Printed::Drawn(Box::new(charter))),
         Piece::Text(b"Those are the rules.".as_slice().into()),
     ]))]));
@@ -924,9 +924,6 @@ fn a_printed_view_keeps_its_own_rows_together() {
             "      ▪ check it",
             "",
             "  Here is the way:",
-            "",
-            "  You approve",
-            "  An agent makes each change; nothing reaches main until you approve it.",
             "",
             "  ○ you ask",
             "  ✦ produce",

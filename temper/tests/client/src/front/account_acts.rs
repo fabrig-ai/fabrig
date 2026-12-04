@@ -55,6 +55,11 @@ pub fn signed_in_plan(seed: u64) -> (Joint, Root, u32) {
     event(&mut front, &mut root, Temper::went(Address::Accounts));
     (front, root, source)
 }
+/// The amendment fixture uses the same ctl client with two goals started in a way.
+#[must_use]
+pub fn amendment_tools_fixture(seed: u64) -> (Joint, Root) {
+    fixture_root(seed, Tools::Amend, 2, None, false, WelcomeForge::None, false)
+}
 #[must_use]
 pub fn tools_fixture(seed: u64) -> (Joint, Root) {
     fixture_root(seed, Tools::On, 2, None, false, WelcomeForge::None, false)
@@ -117,6 +122,7 @@ pub fn tools_fixture_with_spend(seed: u64, spend: u64) -> (Joint, Root) {
 enum Tools {
     Off,
     On,
+    Amend,
     Anthropic,
     GoalChoice,
     Spend(u64),
@@ -456,6 +462,7 @@ fn fixture_root(
         Tools::Spend(spend) => Some(spend),
         Tools::Off
         | Tools::On
+        | Tools::Amend
         | Tools::Anthropic
         | Tools::GoalChoice
         | Tools::Trial
@@ -463,13 +470,15 @@ fn fixture_root(
         | Tools::TwoSignIns
         | Tools::Lending => None,
     };
+    let copyless = matches!(tools, Tools::On | Tools::Spend(_));
     let two_sign_ins = tools == Tools::TwoSignIns;
     let lending_story = tools == Tools::Lending;
     let selection_story = tools == Tools::TrialSelection;
     let trial_story = matches!(tools, Tools::Trial | Tools::TrialSelection);
     let goal_choice = tools == Tools::GoalChoice;
+    let amendments = tools == Tools::Amend;
     let anthropic = tools == Tools::Anthropic;
-    let tools = matches!(tools, Tools::On | Tools::Anthropic | Tools::GoalChoice | Tools::Spend(_));
+    let tools = matches!(tools, Tools::On | Tools::Amend | Tools::Anthropic | Tools::GoalChoice | Tools::Spend(_));
     let welcome = forge != WelcomeForge::None;
     let forge_setup = matches!(forge, WelcomeForge::Owned | WelcomeForge::Playground { .. });
     let mut limits = if tools { temper_client_tools::limits::client() } else { fixtures::domain_limits() };
@@ -642,6 +651,14 @@ fn fixture_root(
         }
         let mut engine_limits = engine_limits();
         engine_limits.tasks.charters = 2;
+        if copyless {
+            super::with_copyless_ask(&mut config, &mut engine_limits);
+        }
+        if amendments {
+            fixtures::configure_work_ways(&mut config, &mut engine_limits);
+            // Alongside the two starts and the control acts, keep the adoption answer.
+            engine_limits.people.requests += 1;
+        }
         if spend.is_some() {
             // The funding story now explicitly closes both chats to release their budgets.
             engine_limits.people.requests += 2;

@@ -583,8 +583,7 @@ is at its size's mark:
 
 ## 9. The stock
 
-- **The classes:** `Classes::stock` (`temper-protocol-reaches`), for
-  Agents review and Draft first alike, gains an eighth item after
+- **The stock classes:** `Classes::stock` (`temper-protocol-reaches`) has an eighth item after
   `findings` at Ask: kind `findings`, at Decide, its words "routine
   repairs after landing", the rule as its person reads it under
   Decided for you ("Allowed: routine repairs after landing.",
@@ -650,7 +649,7 @@ the root's world (`temper-engine-domain-world`):
   drops a commit, confirming its `owned` or `moved` attribution keeps
   the finding's recorded goals, but suspected or changed attribution
   to a dropped commit is refused;
-- the class: on the stock tables, the triager's `repair` starts its work
+- the class: on the stock table, the triager's `repair` starts its work
   and writes its Decided-for-you row naming the root, with no `decided`
   called, its question the words' title line and `?` and its `why` the
   line after the title's empty line, or with no title line the code's
@@ -662,7 +661,7 @@ the root's world (`temper-engine-domain-world`):
   the repair choice starts the work past `repair_attempts` and the cap,
   counted in no cap, and consumes it; a second, one of another task's
   escalation, and one naming a finding it doesn't hold are refused;
-- stock: the Agents review and Draft first tables hold the
+- stock: the classes hold the
   routine-repair item at Decide with its `act` and its words, and
   charter 14 names the sorts, `repair` and `escalate`, a repair's title
   line, its `way`, and words a person reads written for someone who knows

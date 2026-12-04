@@ -8,77 +8,36 @@ const SOURCE: &[u8] = b"docs/x";
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
 
-fn open(world: &mut World, connector: u16, spend: u64) -> (u64, u64) {
+fn open(world: &mut World, spend: u64) -> (u64, u64) {
     world.external(2, raw::Op::Git(raw::Git::Create { branch: SOURCE.into(), commit: 1 }));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", SOURCE, b"file", b"fixed", 2)
         .expect("person pushed source");
-    let intent = world.chat(1, b"Opened from docs/x");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("batch")
-    };
-    let member = &mut batch[0];
-    member.executor = people::TaskExecutor::Procedure { connector, code: 2 };
-    member.contract = people::Contract::Change { connector, kind: 1, words: world.env.limits.tasks.result_bytes };
-    member.parameters = Box::new([
-        people::Parameter::Resource {
-            name: 1,
-            connector,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-        },
-        people::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-        people::Parameter::Bytes { name: 10, value: b"Opened fix".as_slice().into() },
-        people::Parameter::Bytes { name: 19, value: SOURCE.into() },
-    ]);
-    member.symbols = Box::new([]);
-    member.tracked = None;
-    member.flags = people::Flags {
-        ended_by: people::EndedBy::Result,
-        conversation: false,
-        listed: true,
-        retention: people::Retention::Kept,
-    };
-    member.budget = people::Budget::Named;
-    member.authority.spend = spend;
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(project),
-                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-            );
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(92)),
-                    sign_in: world.signed_in.expect("owner session"),
-                    key: [92; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
+    let before = world.root.deployment().tasks;
+    let answers = world.adopted.len();
+    temper_engine_domain_world::starting::send_application(
+        world,
+        92,
+        92,
+        engine::Application::OpenChange(forge_top::OpenChange {
+            project: 1,
+            repository: None,
+            branch: SOURCE.into(),
+            at: None,
+            into: None,
+            title: b"Opened fix".as_slice().into(),
+            body: None,
+            budget: forge_top::OpenBudget::Amount(spend),
         }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
+    );
     for _ in 0..STEPS {
         world.tick();
-        if let Some(outcome) = world.store.rows.values().find_map(|row| match row {
-            Record::Core(jig_domain_core::Record::People(people::Stored::Answer { key, outcome, .. }))
-                if key.key == [92; 16] =>
-            {
-                Some(outcome)
-            }
-            _ => None,
-        }) {
-            let people::Outcome::Created { first, last, .. } = outcome else { panic!("opened: {outcome:?}") };
-            assert_eq!(first, last);
-            return (*first, head);
+        if let Some(outcome) = world.adopted.get(answers) {
+            let forge_top::ApplicationOutcome::Opened { task } = outcome else { panic!("opened: {outcome:?}") };
+            assert_eq!(world.root.deployment().tasks, before + 1);
+            return (*task, head);
         }
     }
-    panic!("person's batch did not answer")
+    panic!("person's open did not answer: {:?}", world.web_replies)
 }
 
 fn probe_forge(world: &mut World) {
@@ -94,7 +53,7 @@ fn probe_forge(world: &mut World) {
 fn taking_retry(world: &mut World) -> u64 {
     use skein_forge::api::{Error, Op, Read};
     world.busy_reads = true;
-    let (task, _) = open(world, 0, 100);
+    let (task, _) = open(world, 100);
     for _ in 0..STEPS {
         world.tick();
         if world.held_reads.as_ref().is_some_and(|reads| reads.iter().any(|request| {
@@ -289,7 +248,7 @@ fn bounded_delegate(world: &World, task: u64, run: &engine::Assignment, head: u6
 fn an_opened_changes_prepare_conflict_delegates_a_bounded_resolution_under_the_forges_charter() {
     let mut world = trouble_world(false);
     world.manual_prepare_jobs();
-    let (task, head) = open(&mut world, 0, 100);
+    let (task, head) = open(&mut world, 100);
     let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file", b"base conflict", 2)
         .expect("base moved");
     let job = catch_up::next_job(&mut world, task);
@@ -314,7 +273,7 @@ fn an_opened_changes_prepare_conflict_delegates_a_bounded_resolution_under_the_f
 #[test]
 fn an_opened_changes_blamed_red_delegates_a_bounded_repair_under_the_forges_charter() {
     let mut world = trouble_world(true);
-    let (task, head) = open(&mut world, 0, 100);
+    let (task, head) = open(&mut world, 100);
     for _ in 0..STEPS {
         world.prepare_tick();
         if !world.assigned.is_empty() {
@@ -334,7 +293,7 @@ fn an_opened_changes_blamed_red_delegates_a_bounded_repair_under_the_forges_char
 #[test]
 fn an_opened_changes_landing_repair_is_judged_against_the_failed_rounds_newer_base() {
     let mut world = trouble_world(true);
-    let (task, head) = open(&mut world, 0, 100);
+    let (task, head) = open(&mut world, 100);
     let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"other", b"base moved", 2)
         .expect("main moved after the source was pushed");
     for _ in 0..STEPS {
@@ -403,7 +362,7 @@ fn an_opened_change_waits_for_stocks_gate_one_review_then_lands() {
     };
     offer.bounds = bounds;
     world.send(hello);
-    let (task, head) = open(&mut world, 1, 67_560);
+    let (task, head) = open(&mut world, 67_560);
     let reviewer = delegate(&mut world, task);
     assert_eq!(reviewer.charter, 4);
     let row = change_row(&world, task);

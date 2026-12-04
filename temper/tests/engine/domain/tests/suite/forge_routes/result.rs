@@ -1,5 +1,8 @@
 //! The requester reads all the evidence of a CSV change's repair and landing.
 use super::*;
+use temper_engine_domain_world::forge_routes::{
+    ChangeOwner, change_method, host_change_owner, scripted_change, start_change_owner,
+};
 
 const CSV: &[u8] = b"fn main() { println!(\"fruit,count\\napples,3\"); }\n";
 fn finish(world: &mut World, run: &engine::Assignment, result: tasks::TaskResult) {
@@ -33,13 +36,12 @@ fn next(world: &mut World, index: usize) -> engine::Assignment {
 }
 #[test]
 fn the_csv_changes_requester_reads_the_failed_context_repair_and_approved_review_whole() {
-    let (mut world, chat, producer, branch) = repair_world();
+    let (mut world, owner, producer, branch) = repair_world();
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("change") };
     // Park the requester so its next assignment must carry the whole result.
-    let event =
-        world.protocol.answer(Token::new(7), chat.task, chat.attempt, 5, tasks::End::Parked, engine::Parts::none());
-    world.send(event);
-    let h1 = world.worker_commit(1, b"src/main.rs", b"fn main() {}\n");
+    park_requester(&mut world, &owner);
+    let base = world.main_tip();
+    let h1 = world.worker_commit(base, b"src/main.rs", b"fn main() {}\n");
     world.run_push(&producer, &branch, h1, 1);
     world.external(
         1,
@@ -71,7 +73,7 @@ fn the_csv_changes_requester_reads_the_failed_context_repair_and_approved_review
         tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
     );
     let requester = next(&mut world, 4);
-    assert_eq!(requester.task, chat.task);
+    assert_eq!(requester.task, owner.task);
     assert_csv_landing(&world, &requester, change, repair.task, h2);
     world.close();
 }
@@ -134,7 +136,7 @@ fn a_landed_change_names_the_cut_of_a_bound_sized_report() {
 fn landed_report(report_bytes: usize, result_bytes: u32, cut: bool) {
     let mut report = REPORT.to_vec();
     report.resize(report_bytes, b'r');
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -143,14 +145,7 @@ fn landed_report(report_bytes: usize, result_bytes: u32, cut: bool) {
         None,
         StoryLimits { result_bytes: Some(result_bytes), ..StoryLimits::default() },
     );
-    world.adopt();
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
-    let engine::CallAnswer::Delegated(made) = change_tool::change(&mut world, &chat, 93, None, b"Edit README") else {
-        panic!("change delegated")
-    };
-    let change = made[0].task;
+    let (mut world, owner, change) = report_change(world, b"Edit README", result_bytes);
     assert_eq!(
         live_task(&world, change).contract,
         tasks::Contract::Change { connector: 0, kind: 1, words: result_bytes, choices: Box::new([]) }
@@ -161,15 +156,10 @@ fn landed_report(report_bytes: usize, result_bytes: u32, cut: bool) {
         panic!("producer belongs to its change")
     };
     assert_eq!(parent, change);
-    assert_eq!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
-        raw::Answer::Branch(raw::Created::Created)
-    );
-    let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"README", b"edited", 1)
-        .expect("producer pushed README");
-    let event =
-        world.protocol.answer(Token::new(7), chat.task, chat.attempt, 5, tasks::End::Parked, engine::Parts::none());
-    world.send(event);
+    let base = world.main_tip();
+    let head = world.worker_commit(base, b"README", b"edited");
+    world.run_push(&producer, &branch, head, 1);
+    park_requester(&mut world, &owner);
     let tasks::TaskResult::Change { title, connector, kind, resource, .. } = change_result() else {
         panic!("producer result")
     };
@@ -179,7 +169,7 @@ fn landed_report(report_bytes: usize, result_bytes: u32, cut: bool) {
         tasks::TaskResult::Change { title, connector, kind, resource, words: report.clone().into() },
     );
     let requester = next(&mut world, 2);
-    assert_eq!(requester.task, chat.task);
+    assert_eq!(requester.task, owner.task);
     let Some(row) = world.store.change(change) else { panic!("durable change") };
     assert_eq!(row.report.as_ref(), report.as_slice());
     let temper_engine_domain_forge_change::State::Landed { merge, .. } = row.change.state else { panic!("landed") };
@@ -217,7 +207,7 @@ fn landed_report(report_bytes: usize, result_bytes: u32, cut: bool) {
     } else {
         assert_eq!(words, whole, "report {report_bytes}, result {result_bytes}");
     }
-    let rendered = engine::inbox_words(chat.task, message);
+    let rendered = engine::inbox_words(owner.task, message);
     let sender = engine::inbox_sender(message);
     assert!(
         rendered.len() + sender.len() <= usize::try_from(result_bytes).expect("result bound"),
@@ -242,7 +232,7 @@ fn finish_report(world: &mut World, run: &engine::Assignment, words: &[u8]) {
 }
 
 fn repair_world() -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -253,33 +243,48 @@ fn repair_world() -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) 
         // carries `then CI passed at H`, beside both retained reports.
         StoryLimits { result_bytes: Some(640), ..StoryLimits::default() },
     );
-    world.adopt();
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
-    let answer = change_tool::change(&mut world, &chat, 93, None, b"Export the widget table");
-    assert!(matches!(answer, engine::CallAnswer::Delegated(_)));
+    let (mut world, owner, change) = report_change(world, b"Export the widget table", 640);
     let producer = next(&mut world, 1);
+    assert_eq!(live_task(&world, producer.task).requester, tasks::Party::Task(change));
     let branch = producer.workspace.repositories[0].push.clone().expect("change branch");
-    (world, chat, producer, branch)
+    (world, owner, producer, branch)
 }
 
-fn push_export(world: &mut World, branch: &[u8], path: &[u8], producer_words: &[u8]) -> u64 {
+fn report_change(world: World, words: &[u8], result_bytes: u32) -> (World, engine::Assignment, u64) {
+    let mut world = change_method(world, ChangeOwner::Untracked, false, result_bytes);
+    host_change_owner(&mut world);
+    let owner = start_change_owner(
+        &mut world,
+        92,
+        b"Read the change's result",
+        tasks::TemplateBudget::AsAllowed { cap: Some(200) },
+    );
+    let member = scripted_change(&world, &owner, words, 40, result_bytes);
+    let answer = world.scripted_call(&owner, 93, engine::Tool::Delegate { batch: Box::new([member]) });
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("change delegated: {answer:?}") };
+    (world, owner, made[0].task)
+}
+
+fn park_requester(world: &mut World, owner: &engine::Assignment) {
+    let event =
+        world.protocol.answer(Token::new(7), owner.task, owner.attempt, 5, tasks::End::Parked, engine::Parts::none());
+    world.send(event);
+}
+
+fn push_export(
+    world: &mut World,
+    producer: &engine::Assignment,
+    branch: &[u8],
+    path: &[u8],
+    producer_words: &[u8],
+) -> u64 {
     let source = if producer_words == JSON_REPORT { b"exports JSON".as_slice() } else { CSV };
-    let mut head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", branch, b"src/main.rs", source, 1)
-        .expect("producer exports");
+    let base = world.main_tip();
+    let mut head = world.worker_commit(base, b"src/main.rs", source);
     if producer_words == JSON_REPORT {
-        head = fake::advance(
-            &mut world.fake,
-            &world.fake_env,
-            b"org/repo",
-            branch,
-            path,
-            b"PR: guessed\nOpened: guessed\n",
-            1,
-        )
-        .expect("producer guesses note values");
+        head = world.worker_commit(head, path, b"PR: guessed\nOpened: guessed\n");
     }
+    world.run_push(producer, branch, head, 1);
     head
 }
 
@@ -293,9 +298,8 @@ fn opened_note(world: &mut World, number: u64) -> Box<[u8]> {
 }
 
 fn repaired_story(path: &[u8], producer_words: &[u8], repair_words: &[u8]) {
-    let (mut world, chat, producer, branch) = repair_world();
+    let (mut world, owner, producer, branch) = repair_world();
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("change") };
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
     let number = if producer_words == JSON_REPORT { 3 } else { 2 };
     for n in 1..number {
         assert_eq!(
@@ -310,7 +314,7 @@ fn repaired_story(path: &[u8], producer_words: &[u8], repair_words: &[u8]) {
             raw::Answer::Created(n)
         );
     }
-    let head = push_export(&mut world, &branch, path, producer_words);
+    let head = push_export(&mut world, &producer, &branch, path, producer_words);
     world.external(
         1,
         raw::Op::Write(raw::Write::Status {
@@ -321,21 +325,19 @@ fn repaired_story(path: &[u8], producer_words: &[u8], repair_words: &[u8]) {
             state: raw::Check::Failed,
         }),
     );
-    let parked =
-        world.protocol.answer(Token::new(7), chat.task, chat.attempt, 5, tasks::End::Parked, engine::Parts::none());
-    world.send(parked);
+    park_requester(&mut world, &owner);
     finish_report(&mut world, &producer, producer_words);
     let repair = next(&mut world, 2);
     assert!(contains(ci_words(&repair), b"Failed check: / changes (pull_request)"));
     let note = opened_note(&mut world, number);
     world.run_push_edit(&repair, &branch, path, &note, 1);
     finish_report(&mut world, &repair, repair_words);
-    finish_repaired_story(world, &chat, change, path, producer_words, repair_words, note);
+    finish_repaired_story(world, &owner, change, path, producer_words, repair_words, note);
 }
 
 fn finish_repaired_story(
     mut world: World,
-    chat: &engine::Assignment,
+    owner: &engine::Assignment,
     change: u64,
     path: &[u8],
     producer_words: &[u8],
@@ -352,7 +354,7 @@ fn finish_repaired_story(
         tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
     );
     let requester = next(&mut world, 4);
-    assert_eq!(requester.task, chat.task);
+    assert_eq!(requester.task, owner.task);
     let message = requester
         .messages
         .iter()

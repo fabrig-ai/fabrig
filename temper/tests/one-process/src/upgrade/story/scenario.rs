@@ -1,31 +1,50 @@
 //! Scripted acts and the checks after the new build opens.
 use super::{CoreRecord, Record, STATE, fixtures, golden, referee};
-// The live upgrade's agent needs the existing issue-write tool, not a
-// tracked goal that would itself publish progress after restart.
-pub(super) fn publish_ways(transport: &temper_fake_git_hosted::Typed, wall: skein_lib::Wall) {
-    const RECOVERY: &[u8] = b"headline = 'Recover a write'\nstart = 'check'\ntakes = ['words']\n[tasks.check]\nexecutor = { agent = 'delegating-chat' }\ncontract = 'report'\n";
-    let change = temper_protocol_ways::stock_ways().iter().find(|way| way.name == b"change").expect("stock change way");
+/// The restart probe uses an agent without a checkout, so reopening its run
+/// cannot create another review snapshot or move a branch.
+pub(super) fn install_probe_way(transport: &temper_fake_git_hosted::Typed) {
+    const WAYS: &[u8] = b"offer = ['change', 'upgrade-probe']\n";
+    const PROBE: &[u8] = br#"headline = "Upgrade probe"
+start = "probe"
+[tasks.probe]
+executor = { agent = "upgrade-probe" }
+contract = "report"
+"#;
+    let change = temper_protocol_ways::stock_ways().iter().find(|way| way.name == b"change").expect("stock change");
     let mut forge = transport.forge.borrow_mut();
-    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall, limits: forge.config.clone() };
-    for (path, words) in [
-        (b".temper/ways.toml".as_slice(), b"offer = ['change', 'recover']\n".as_slice()),
-        (b".temper/ways/change.toml", change.text),
-        (b".temper/ways/recover.toml", RECOVERY),
-        (b".temper/charters/chat.md", b"+++\nsettings = 'chat'\n+++\nOffer work for the owner to accept.\n"),
-        (b".temper/charters/implementer.md", b"+++\nsettings = 'implementer'\n+++\nMake the requested change.\n"),
-        (b".temper/charters/reviewer.md", b"+++\nsettings = 'reviewer'\n+++\nReview the requested change.\n"),
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: forge.config.clone() };
+    for (path, body) in [
+        (b".temper/ways.toml".as_slice(), WAYS),
+        (b".temper/ways/change.toml".as_slice(), change.text),
+        (b".temper/ways/upgrade-probe.toml".as_slice(), PROBE),
+        (b".temper/charters/implementer.md".as_slice(), b"+++\nsettings = 'implementer'\n+++\nImplement the change.\n"),
         (
-            b".temper/charters/delegating-chat.md",
-            b"+++\nsettings = 'delegating-chat'\n+++\nCheck the remembered write.\n",
+            b".temper/charters/upgrade-probe.md".as_slice(),
+            b"+++\nsettings = 'triager'\n+++\nRecord the probe's result.\n",
         ),
+        (b".temper/charters/reviewer.md".as_slice(), b"+++\nsettings = 'reviewer'\n+++\nReview the change.\n"),
+        (b".temper/charters/chat.md".as_slice(), b"+++\nsettings = 'chat'\n+++\nReply to the person.\n"),
     ] {
-        skein_fake_forge_domain::advance(&mut forge.domain, &env, b"playground/widget", b"main", path, words, 1)
-            .expect("publish an upgrade story way file");
+        skein_fake_forge_domain::advance(&mut forge.domain, &env, b"playground/widget", b"main", path, body, 2)
+            .expect("seed the source's ways");
     }
+    while forge.domain.pop_observation().is_some() {}
 }
-
 pub(super) fn provider() -> skein_fake_peers::llm::Peer {
-    let mut scripts = golden::llm_scripts(golden::CodingWay::Recovery);
+    let mut scripts = golden::llm_scripts();
+    if !STATE.with(|s| s.borrow().upgrade) {
+        let csv = scripts["cued"]
+            .as_array_mut()
+            .expect("cued")
+            .iter_mut()
+            .find(|script| {
+                script["cue"].as_str().is_some_and(|cue| cue.starts_with("## Task\n\nAdd CSV export to widget"))
+            })
+            .expect("CSV chat");
+        csv["turns"] = serde_json::json!([
+            {"lines":[{"text":"The CSV plan is ready."},{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":2}
+        ]);
+    }
     let coding = scripts["cued"]
         .as_array_mut()
         .expect("cued")

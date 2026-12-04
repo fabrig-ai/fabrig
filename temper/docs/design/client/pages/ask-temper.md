@@ -39,41 +39,15 @@
     (`../forge/records.md`; `settings.md`, 2, *A way's acts*), none written by hand; a way's words are
     the read's. Until the read answers, the ways' region holds nothing; if
     its watch ends, it says, muted, "The ways can't be read now.". It shows
-    one way at a time, with no tabs (the look request `ways-current`, the
-    person's words of 2026-11-16): the way the project runs, or a stock way
-    chosen from the head's drop-down, which way is shown being the page's state, in
-    no address. In this order:
+    the project's own path, with no preset menu or act. In this order:
     - *the lede,* in ink, "How a change is produced and lands in PROJECT.",
       PROJECT the project's name;
     - *the ways,* a region named "How work runs", 18 pixels under the
       lede, holding the head, the path and the last line;
-    - *the head:* the shown way in one line, 15 px in ink-2, the column
-      to itself: a stock way's `line` from the read ("An agent makes each
-      change, another reviews it, and code lands it."); on a way of the
-      project's own, the `lede` of the project's words, kind 10's
-      `ProjectWords`, which the read carries and Ask temper writes with
-      the proposal that moves the project off a stock way; where they are
-      absent or their `lede` empty, "PROJECT runs settings of its own.".
-      Its acts, in this order: the way's act (below), and a drop-down
-      naming the way shown, as a plain drop-down does (the look request
-      `ways-shown`, the person's words of 2026-11-19): its button,
-      outlined, in ink, with a chevron, reads the shown way's name
-      ("Agents review", "You approve") or, on a way of the project's own,
-      "PROJECT's own", and is named "Way shown: NAME"; its menu, named
-      "Stock ways", in the model menu's look, lists "PROJECT's own" first
-      where the project runs a way of its own, then the read's stock ways
-      by name, in its order ("You approve", "Agents review", "Draft
-      first"), the way shown ticked, and the way the project runs saying
-      "current", faint, at its right. Choosing a way shows it in place,
-      its line, its path and its act, as a tab showed one; choosing the
-      way the project runs shows it again. There is no "Back". Either
-      closes an open stop's card. The acts sit at the lede's right, the
-      lede leaving them room, so that each stock way's line fits on one
-      line in the 720 px column and switching ways moves nothing; a long
-      project name wraps the lede under itself, never under the acts;
-    - *its path,* a group named "How work runs" while the way the project
-      runs is shown, else by the shown way's name: temper's drawing of the
-      way (`chat/conversation.md`, 3), named "The way a change goes", its
+    - *the head:* “PROJECT runs settings of its own.”, the line in
+      ink-2. A long project name wraps the lede under itself.
+    - *its path,* a group named "How work runs": temper's drawing
+      (`chat/conversation.md`, 3), named "The way a change goes", its
       fallback a stop a line; while a stop is open, its card (below); then
       its foot, the legend at its left, a line named "An agent, an agent
       when needed, a person, code; no merge tool above the dotted line",
@@ -81,17 +55,8 @@
       and "no merge tool above", each after its mark, and "How does temper
       work?" alone at its right, so that the foot is the same height in
       every state;
-    - *its act,* before the drop-down, as `settings.md`, 2, *A way's acts*,
-      says: "Use this" on a stock way the project doesn't run, filled in
-      ink (the signal's orange at night), or "Keep it" on the way it runs
-      while To begin's first step is left, filled likewise; none on a way
-      of the project's own, for a person who may not change settings, or
-      on the way it runs once that step is done; disabled while one is
-      out. A refusal stands under the foot in jig's words with the
-      forge's reason, as Settings says one under its row (`settings.md`,
-      2); an act answered says its toast (`settings.md`, 2).
-    - *"How does temper work?",* in the foot, at the legend's right, with
-      every way shown: a button in the foot's outlined look
+    - *"How does temper work?",* in the foot, at the legend's right,
+      a button in the foot's outlined look
       (`.temper-ways-acts > button`), its hint "Sends: Briefly, how does
       temper work, from my ask to main? And how do these three differ?".
       Pressed, it starts the chat as "Send" does (below), its first message
@@ -106,7 +71,7 @@
     - *a stop's card:* a stop pressed, in the drawing or as its line in
       the fallback, opens its card under the path, the drawing's caret
       at the stop (`chat/conversation.md`, 3); pressed again it closes, another stop moves
-      it, choosing another way closes it, as the page's state, in no address. It
+      it. The open stop is the page's state, in no address. It
       is the stop's `card` from the read, framed as the tabs are: a
       level-3 heading, the stop's words with a capital ("Review"), its
       `who` beside it in grey ("an agent · holds a change until it
@@ -120,22 +85,13 @@
       "Asked to"; a person's role and what they decide; code's checks,
       the queue or the turn). A bar opens no card.
 
-    On a phone the lede takes the width and the head wraps as one row: the
-    line first, then the act and the drop-down from the left, the menu
-    opening under its button; the
+    On a phone the lede takes the width and the
     path runs down the page (`chat/conversation.md`, 3); the card has no
     caret and its facts stack, each label over its value. At 1366 by 745
-    the opening fits the conversation with no scrolling, the menu open or
-    closed. The terminal has no style to tell them apart: the line; the
-    path its fallback, a stop a line, its actor in words; the card its
-    heading, line, link and facts; the legend and "How does temper
-    work?"; the act where shown; then "Stock ways:" and its names, a line
-    each, "PROJECT's own" first where the project runs a way of its own,
-    then the three, the way the project runs "NAME, now", its "current"
-    in words, choosing one showing it as the browser's menu does; then
-    the last line. The
-    opening goes after a first message, as the chat it starts opens in
-    its place.
+    the opening fits the conversation with no scrolling. The terminal
+    prints the line, the path one stop a line, the open card, the legend,
+    "How does temper work?" and the last line. The opening goes after a
+    first message, as the chat it starts opens in its place.
   - *The composer,* a form named "Ask temper", at the
     foot, focused as the page opens: its text area "Ask temper, or tell it
     how you work", that its placeholder too, its text 14
@@ -198,18 +154,15 @@
   or Resume, and Close; the conversation as a chat's in place of the
   starters; the composer of this layout, its text area "Message" as a
   chat's, and none on an ended chat; the rail's "Ask temper" and the tab
-  bar's "Ask" are current. Its address stays `/chats/<task>`. A chat from
-  template 1 is any chat.
+  bar's "Ask" are current. Its address stays `/chats/<task>`. A chat in its own copy has the ordinary chat page.
 
 ## 2. Open questions
 
 - **Ask temper's ways after landing** (1, *Ask temper's page*; `settings.md`, 2;
   `chat/conversation.md`, 3): temper/ui compares the look request `ask-temper-ways` with main
-  at 1440, 1000 and 420 px (`../web/look-requests.md`, 4): each way shown, a
-  stop's card open on an agent, a person and code, a way of the project's
-  own, a refusal, a member with no act, "Keep it" gone once To begin's
-  step is done, at night, and the terminal's print. With them, the repairs of its first
-  render check: the path's marks and labels with no outline
+  at 1440, 1000 and 420 px (`../web/look-requests.md`, 4): the project's
+  path, a stop's card open on an agent, a person and code, at night, and
+  the terminal's print. With them, the repairs of its first render check: the path's marks and labels with no outline
   (`../web/look.md`), the path at 1000 px 658 by 127.94, the open card
   14 px under it at every width, the gallery's print at 420 down the page
   (`../web/gallery.md`, 1), the reviewer's "Asked to" whole and CI's checks;
@@ -222,32 +175,10 @@
   (`settings.md`, 1, *A role's or a rule's page*), which no request draws and no gallery
   state prints. Owner: temper/ui. Default: each difference a finding
   filed back under the request's trailer.
-- **Ask temper's head after landing** (1, *Ask temper's page*): temper/ui
-  compares the look request `ways-current`'s pages with main at 1440,
-  1000 and 420 px (`../web/look-requests.md`, 4): the head on Agents
-  review with "Keep it", on a way of the project's own, its line from
-  the project's words and without them, the menu open on each, a
-  stock way chosen with "Use this" (its "Back" gone with `ways-shown`), a stop's card and a
-  refusal under the head's new place, the head wrapping on a phone with
-  its menu under its button, the foot's one height in every state, and
-  the terminal's print. Owner: temper/ui. Default: each difference a
-  finding filed back under the request's trailer.
-- **Ask temper's drop-down after landing** (1, *the head*; `settings.md`,
-  2, *The path of a change*): temper/ui compares the look request
-  `ways-shown`'s hand-made pages (`../web/journeys/ways-shown/`, from its
-  own commit, under its overlay) with the gallery's states drawn on main
-  (`../web/gallery.md`: `ask-first-run`, `ask-ways-menu`,
-  `ask-ways-approve`, `ask-ways-approve-menu`) at 1440, 1000 and 420 px
-  (`../web/look-requests.md`, 4): the button naming the way shown, the
-  menu 179 px wide ticking it, "current" faint at the running way's
-  right, the head 23 px high with the menu open or closed and the
-  drawing at one height on every way; and the states its message names
-  in words: "PROJECT's own" on a way of the project's own
-  (`ask-ways-yours`, `ask-ways-yours-menu`), a long project name
-  wrapping the lede under itself, the phone's head wrapping as before,
-  and How work runs' head (`how`, `how-menu`, `how-yours`). Owner:
-  temper/ui. Default: each difference a finding filed back under the
-  request's trailer.
+- **Ask temper's head after landing** (1, *Ask temper's page*): check
+  that the project path and its stop cards fit the column and the phone
+  layout without the retired menu. Default: the current project path.
+
 - **A way of the project's own, its words** (1, *Ask temper's page*,
   *the head*): Ask temper's charter already asks for project words with
   a proposal that leaves the project on, or moves it to, a way of its own

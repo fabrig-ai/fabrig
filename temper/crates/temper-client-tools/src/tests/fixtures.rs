@@ -33,10 +33,9 @@ pub(crate) fn owned(words: &[&str]) -> Box<[Box<[u8]>]> {
     owned.into_boxed()
 }
 pub(crate) use temper_fixtures::tool_calls::{
-    ACCEPT_OFFER, ADOPTION, CLOSE_CALL, CREATE_CHAT_CALL, EVERY_TOOL, FINDING_BLAME_LANDING_CALL,
-    FINDING_BLAME_NONE_CALL, FINDING_ESCALATE_CALL, FINDING_REPAIR_CALL, FOLLOW_HOLD, FOLLOW_MERGE, FOLLOW_SKIP,
-    FOLLOW_START, OPEN_CHANGE, PARTY_REISSUE_CALL, STOP_CALL, TIER_HOLD, TIER_RELEASE, WITHDRAW_CALL, WORKER_ADD,
-    WORKER_PLACES, WORKER_REMOVE,
+    ACCEPT_OFFER, ADOPTION, CLOSE_CALL, EVERY_TOOL, FINDING_BLAME_LANDING_CALL, FINDING_BLAME_NONE_CALL,
+    FINDING_ESCALATE_CALL, FINDING_REPAIR_CALL, FOLLOW_HOLD, FOLLOW_MERGE, FOLLOW_SKIP, FOLLOW_START, OPEN_CHANGE,
+    PARTY_REISSUE_CALL, STOP_CALL, TIER_HOLD, TIER_RELEASE, WITHDRAW_CALL, WORKER_ADD, WORKER_PLACES, WORKER_REMOVE,
 };
 pub(crate) const PUSH_SUBSCRIPTION: &[u8] = br#"{"endpoint":"http://push.test:4000/sub","keys":{"p256dh":"BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4","auth":"BTBZMqHH6r4Tts7J_aSIgg"}}"#;
 
@@ -326,7 +325,7 @@ impl Harness {
                         None => self.pending_reads.pop().expect("submitted family read"),
                     };
                     if self.stock_ways && crate::tests::way::catalog_read(&what).is_some() {
-                        // Stock projects retain the existing template path and its fixtures.
+                        // Give ordinary starts a stock catalog unless a test serves its own.
                         let result =
                             crate::tests::way::catalog_page(temper_client_protocol_wire::v1::WaysState::Stock, false);
                         let previous = self.serving.replace(call);

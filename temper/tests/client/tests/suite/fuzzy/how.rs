@@ -1,30 +1,28 @@
 //! Parts follow their facts, drawings keep every stop and columns keep every subject
 //! (temper/docs/design/client/pages/settings.md, 2; temper/docs/design/draft/surfaces.md, 12).
 mod landings;
-use jig_client::contract::TemplateBudget;
 use skein_lib::{List, Rng};
 use skein_ui::{Builder, Role};
 use std::collections::BTreeSet;
 use temper_client_domain::{
     forge,
-    pages::how::{self, Budget, Facts, Head, Line, Path, Read},
+    pages::how::{self, Facts, Head, Line, Path, Read},
 };
 use temper_client_protocol_wire::v1 as w;
 use temper_client_view::paths;
 use temper_client_world::fixtures;
 use temper_protocol_reaches::{
-    Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATTERNS, PathSet, SETS, Subject, WORDS_BYTES, Way,
+    Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATTERNS, PathSet, SETS, Subject, WORDS_BYTES,
 };
 
 // Match public_address's independently replayable 2,000 draws.
 const SEEDS: u64 = 2_000;
 // A draw follows sixteen settings moves, mixing each of the six moves below.
 const MOVES: u32 = 16;
-// Four reads, two Ask offerings, two Goals settings, five budget forms,
-// two classes-read states and two project-count states.
-const FACT_COMBINATIONS: usize = 4 * 2 * 2 * 5 * 2 * 2;
+// Four reads, two Ask offerings, two classes-read states and two project-count states.
+const FACT_COMBINATIONS: usize = 3 * 2 * 2 * 2;
 
-type Combination = (u8, bool, bool, u8, bool, bool);
+type Combination = (u8, bool, bool, bool);
 
 fn amount(rng: &mut Rng) -> u64 {
     match rng.below(3) {
@@ -32,22 +30,6 @@ fn amount(rng: &mut Rng) -> u64 {
         1 => u64::MAX,
         _ => rng.next_u64(),
     }
-}
-
-fn budget(rng: &mut Rng) -> Option<TemplateBudget> {
-    match rng.below(5) {
-        0 => None,
-        1 => Some(TemplateBudget::Given),
-        2 => Some(TemplateBudget::Amount(amount(rng))),
-        3 => Some(TemplateBudget::AsAllowed { cap: None }),
-        _ => Some(TemplateBudget::AsAllowed { cap: Some(amount(rng)) }),
-    }
-}
-
-fn current(rng: &mut Rng) -> Read {
-    // The three stock ways and a way of the project's own.
-    let index = rng.below(4);
-    Read::Shown { current: if index < 3 { Some(u32::try_from(index).expect("stock index")) } else { None } }
 }
 
 fn facts(rng: &mut Rng) -> Facts {
@@ -65,14 +47,11 @@ fn facts(rng: &mut Rng) -> Facts {
         standing_too_large: None,
         roles: false,
         asking: rng.chance(500),
-        read: match rng.below(4) {
+        read: match rng.below(3) {
             0 => Read::Reading,
             1 => Read::Ended,
-            2 => Read::Shown { current: None },
-            _ => Read::Shown { current: Some(u32::try_from(rng.below(3)).expect("stock index")) },
+            _ => Read::Shown,
         },
-        goals: rng.chance(500),
-        budget: budget(rng),
         classes: rng.chance(500),
         several: rng.chance(500),
     }
@@ -104,8 +83,7 @@ fn check_parts(facts: &Facts, seed: u64, step: u32) {
         Read::Reading => (Head::Reading, Path::Reading),
         Read::Ended => (Head::Reading, Path::Ended),
         Read::TooLarge(refused) => (Head::Reading, Path::TooLarge(refused)),
-        Read::Shown { current: None } => (Head::Own, Path::Shown),
-        Read::Shown { current: Some(index) } => (Head::Way(index), Path::Shown),
+        Read::Shown => (Head::Own, Path::Shown),
     };
     assert_eq!(shown.head, head, "seed {seed}, step {step}, {facts:?}: heading follows the read");
     assert_eq!(shown.path, path, "seed {seed}, step {step}, {facts:?}: path follows the read");
@@ -115,14 +93,7 @@ fn check_parts(facts: &Facts, seed: u64, step: u32) {
         None
     };
     assert_eq!(shown.rules, rules, "seed {seed}, step {step}: rules need a shown row");
-    let figure = match facts.budget {
-        Some(TemplateBudget::Amount(value)) if facts.goals => Some(Budget::Amount(value)),
-        Some(TemplateBudget::AsAllowed { cap: Some(value) }) if facts.goals => Some(Budget::UpTo(value)),
-        Some(TemplateBudget::Amount(_) | TemplateBudget::AsAllowed { cap: Some(_) | None } | TemplateBudget::Given)
-        | None => None,
-    };
     assert_eq!(shown.standing, facts.standing, "standing roles do not depend on Goals");
-    assert_eq!(shown.budget, figure, "seed {seed}, step {step}, {facts:?}: Budgets needs Goals and a figure");
 }
 
 fn path(rng: &mut Rng, limits: &w::Limits) -> w::BranchPath {
@@ -221,17 +192,9 @@ fn combination(facts: &Facts) -> Combination {
         Read::Reading => 0,
         Read::Ended => 1,
         Read::TooLarge(_) => 4,
-        Read::Shown { current: None } => 2,
-        Read::Shown { current: Some(_) } => 3,
+        Read::Shown => 2,
     };
-    let budget = match facts.budget {
-        None => 0,
-        Some(TemplateBudget::Given) => 1,
-        Some(TemplateBudget::Amount(_)) => 2,
-        Some(TemplateBudget::AsAllowed { cap: None }) => 3,
-        Some(TemplateBudget::AsAllowed { cap: Some(_) }) => 4,
-    };
-    (read, facts.asking, facts.goals, budget, facts.classes, facts.several)
+    (read, facts.asking, facts.classes, facts.several)
 }
 
 fn sweep(
@@ -252,13 +215,13 @@ fn sweep(
     for step in 1..=MOVES {
         match rng.below(6) {
             0 => {
-                // Using a way replaces its settings and its entire path.
+                // A new ways read can replace the settings and the entire path.
                 settings = facts(&mut rng);
-                settings.read = current(&mut rng);
+                settings.read = Read::Shown;
                 route = path(&mut rng, limits);
             }
-            1 => settings.goals = !settings.goals,
-            2 => settings.budget = budget(&mut rng),
+            1 => settings.classes = !settings.classes,
+            2 => settings.several = !settings.several,
             3 => settings.read = Read::Ended,
             4 => settings.read = Read::Reading,
             _ => settings.asking = !settings.asking,
@@ -416,11 +379,7 @@ fn moved_table(classes: &Classes, rng: &mut Rng) -> Classes {
             }
         }
         _ => {
-            return Classes::stock(match rng.below(3) {
-                0 => Way::YouApprove,
-                1 => Way::AgentsReview,
-                _ => Way::DraftFirst,
-            });
+            return if rng.chance(500) { Classes::stock() } else { Classes::default() };
         }
     }
     Classes { items: items.into_boxed_slice(), sets: sets.into_boxed_slice() }

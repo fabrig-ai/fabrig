@@ -7,14 +7,14 @@ pub mod acts;
 pub mod defaults;
 pub mod oracle;
 pub mod scripts;
+pub(crate) mod ways;
 
 // Fresh deployment numbers used by the scripts and placement observations.
 pub const PROJECT: u64 = 1;
 pub const DIRECTOR: u64 = 1;
 pub const A: u64 = 2;
 pub const DESIGN: u64 = 3;
-// After step_4_1's chat and A's delegation create tasks 1..=5,
-// step_4_3's chat creates CHECK; its delegate creates B, which delegates BENCHMARK.
+// The opener uses tasks 1..=5. The check starts B, which starts BENCHMARK.
 pub const CHECK: u64 = 6;
 pub const B: u64 = 7;
 pub const BENCHMARK: u64 = 8;
@@ -35,9 +35,6 @@ pub const DEFAULT_MODEL: &str = "fake";
 pub const KIT: &str = "acme/app";
 pub const OWNER_MODEL: &str = "owner";
 pub const OWNER_EFFORT: &str = "xhigh";
-// Model and effort numbers are their configuration order, after the default model.
-pub const OWNER_MODEL_NUMBER: u8 = 1;
-pub const OWNER_EFFORT_NUMBER: u8 = 0;
 pub const DRAFT: &str = "docs/drafts/export.md";
 pub const DESIGN_DOC: &str = "docs/design/export.md";
 pub const OWNERS_DOC: &str = "docs/process/owners.md";
@@ -136,7 +133,9 @@ impl Agent {
 
 #[must_use]
 pub fn kit_tree() -> Box<[api::File]> {
-    let mut tree = (forge::fixture().setup)().tree.into_vec();
+    let mut setup = (forge::fixture().setup)();
+    ways::opener(&mut setup);
+    let mut tree = setup.tree.into_vec();
     for (path, words) in [(DRAFT, DRAFT_WORDS), (OWNERS_DOC, OWNERS_WORDS)] {
         tree.push(api::File { path: path.as_bytes().into(), content: words.as_bytes().into() });
     }
@@ -205,6 +204,13 @@ pub fn fixture() -> forge::Fixture {
             // The director delegates, messages, amends and keeps project notes.
             // The extra owner adds one delegation level before the change procedure.
             for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
+                let authority = &mut project["policy"]["ceiling"];
+                authority["delegation"]["kinds"]
+                    .as_array_mut()
+                    .expect("kinds")
+                    .push(json!({"kind":"charter","number":fixtures::COORDINATOR_CHARTER}));
+                project["policy"]["roles"][0]["authority"]["delegation"]["kinds"] =
+                    project["policy"]["ceiling"]["delegation"]["kinds"].clone();
                 project["policy"]["ceiling"]["tools"] = 391.into();
                 project["policy"]["ceiling"]["notes"] = 2.into();
                 project["policy"]["roles"][0]["authority"]["notes"] = 2.into();
@@ -212,6 +218,7 @@ pub fn fixture() -> forge::Fixture {
                 project["policy"]["roles"][0]["authority"]["delegation"]["depth"] = 5.into();
                 project["policy"]["roles"][0]["authority"]["tools"] = 391.into();
             }
+            value.jig_over("documents.lines", 4);
             // A tracked owner reserves core news, landing news, an answer and its
             // delegate's result together; the landing fixture's inbox holds 4 KiB.
             value.jig_over("tasks.inbox_bytes", 16384);
@@ -231,22 +238,9 @@ pub fn fixture_placed() -> forge::Fixture {
     forge::Fixture {
         configure: |value, agent, forge| {
             (fixture().configure)(value, agent, forge);
-            // The chat and A both use charter 1 in the base fixture. A waiting
-            // run keeps its one slot until a message resumes it, so give only
-            // the director a charter whose wait exceeds PATIENCE.
+            // The director uses the long wait to keep its one worker slot.
             let wait = crate::PATIENCE.saturating_mul(3);
             value["world_settings"]["second_wait_ms"] = wait.as_millis().into();
-            // Creating offers the landing charters 1 and 4 plus this director's charter 2.
-            value.jig_over("documents.lines", 3);
-            value.jig_over("tasks.charters", 2);
-            value["world_settings"]["executor"] = 2.into();
-            // The person must also be offered the new executor for that chat.
-            let mut kinds = value["world_settings"]["policies"][0]["policy"]["ceiling"]["delegation"]["kinds"].clone();
-            kinds.as_array_mut().expect("executor kinds").push(json!({"kind":"charter","number":2}));
-            for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
-                project["policy"]["ceiling"]["delegation"]["kinds"] = kinds.clone();
-                project["policy"]["roles"][0]["authority"]["delegation"]["kinds"] = kinds.clone();
-            }
             landing::admit(value);
         },
         ..fixture()
@@ -321,14 +315,25 @@ pub const PHASE_REPORT: &str = "Export's next phase has its direction.";
 pub const HANG_READ: &str = "A's next-phase question is read; its answer is still waiting.";
 /// The restarted director's final report.
 pub const HANG_REPORT: &str = "The restarted director answered A and its next phase reported.";
-/// The first question in this fresh deployment, checked in the read and answer.
-pub const PHASE_QUESTION_NUMBER: u64 = 1;
+/// The question follows the accepted offer's notice.
+pub const PHASE_QUESTION_NUMBER: u64 = 2;
 
 /// The base case's one-slot workers, owner model, notes and placed director.
-/// No repository adoption, landing policy, protected tree or check scripts are needed.
+/// The chat needs a home for its copy, but this case lands no repository change.
 #[must_use]
 pub fn fixture_4_6() -> forge::Fixture {
     forge::Fixture {
+        setup: || {
+            let mut setup = (forge::fixture().setup)();
+            ways::offer(
+                &mut setup,
+                "next-phase",
+                "Resume the next phase",
+                "director",
+                "executor = { agent = 'owner', model = 'owner', effort = 'xhigh' }",
+            );
+            setup
+        },
         configure: |value, agent, forge| {
             (fixture_placed().configure)(value, agent, forge);
             value["world_settings"]["landing"]["projects"] = json!([]);
@@ -362,6 +367,13 @@ pub fn fixture_5_1() -> forge::Fixture {
     forge::Fixture {
         setup: || {
             let mut setup = (forge::fixture().setup)();
+            ways::owner_case(
+                &mut setup,
+                "read-rules",
+                "Read the process",
+                "executor = { agent = 'director' }\ndelegates = { owner = {} }",
+                "executor = { agent = 'owner', model = 'owner', effort = 'xhigh' }",
+            );
             let mut tree = setup.tree.into_vec();
             tree.push(api::File { path: RULES_FILE.as_bytes().into(), content: OLD_RULES.as_bytes().into() });
             setup.tree = tree.into_boxed_slice();
@@ -380,7 +392,7 @@ pub fn fixture_5_1() -> forge::Fixture {
 // Act 2, step 5.3 (testing/reference-case.md)
 pub const SHAPE: u64 = 1;
 pub const MOVER: u64 = 2;
-pub const MOVER_QUESTION_NUMBER: u64 = 1;
+pub const MOVER_QUESTION_NUMBER: u64 = 2;
 pub const MOVER_AMENDMENT_REVISION: u64 = 1;
 pub const SHAPE_PERSON: &str = "@case_shape Help A move Export to the new shape; amend its instructions when it asks.";
 pub const MOVER_SPEC: &str = "@case_mover Own Export; ask the director how to go on under the new shape and report.";
@@ -388,7 +400,6 @@ pub const OLD_BRIEF: &str = "Implement Export in one long session.";
 pub const MOVER_QUESTION: &str = "How do I go on under the new shape?";
 pub const NEW_BRIEF: &str = "x3 finishes the old way, outside any milestone, under the person's two-hour cap; if it doesn't finish, we evaluate together. Then make the milestone plan first.";
 pub const SHAPE_REASON: &str = "Continue x3 under the cap, then plan the milestones.";
-pub const SHAPE_DELEGATED: &str = "A owns Export under its old brief.";
 pub const SHAPE_AMENDED: &str = "A's instructions now answer its question.";
 pub const MOVER_ASKED: &str = "The new-shape question awaits the director.";
 pub const MOVER_REPORT: &str = "x3 will finish under the cap; the milestone plan comes next.";
@@ -397,19 +408,21 @@ pub const SHAPE_REPORT: &str = "A reported under its amended instructions.";
 #[must_use]
 pub fn fixture_5_3() -> forge::Fixture {
     forge::Fixture {
+        setup: || {
+            let mut setup = (forge::fixture().setup)();
+            ways::offer(&mut setup, "amend", "Amend instructions", "director", "executor = { agent = 'mover' }");
+            let mut tree = setup.tree.into_vec();
+            tree.push(api::File {
+                path: b".temper/charters/mover.md".as_slice().into(),
+                content: format!("+++\nsettings = 'chat'\n+++\n{OLD_BRIEF}\n").into_bytes().into_boxed_slice(),
+            });
+            setup.tree = tree.into_boxed_slice();
+            setup
+        },
         configure: |value, agent, forge| {
-            (fixture().configure)(value, agent, forge);
-            value["world_settings"]["owner_brief"] = true.into();
-            // Creating offers the landing charters 1 and 4 plus the owner's charter 2.
-            value.jig_over("documents.lines", 3);
-            value.jig_over("tasks.charters", 2);
-            let mut kinds = value["world_settings"]["policies"][0]["policy"]["ceiling"]["delegation"]["kinds"].clone();
-            kinds.as_array_mut().expect("executor kinds").push(json!({"kind":"charter","number":2}));
-            for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
-                project["policy"]["ceiling"]["delegation"]["kinds"] = kinds.clone();
-                project["policy"]["roles"][0]["authority"]["delegation"]["kinds"] = kinds.clone();
-            }
-            // Neither task mounts a repository or delegates a change.
+            (fixture_placed().configure)(value, agent, forge);
+            // The chat waits on one worker while A comes back with its amended brief on the other.
+            value.jig_over("fleet.calls", 2);
             value["world_settings"]["landing"]["projects"] = json!([]);
             landing::admit(value);
         },
@@ -418,7 +431,7 @@ pub fn fixture_5_3() -> forge::Fixture {
 }
 
 // Act 2, step 5.2 (testing/reference-case.md)
-// The chat delegates B, which owns h1 and its coder and reviewer.
+// The director starts B, which owns h1 and its coder and reviewer.
 pub const PAUSE_WORKERS: &[&str] = &["ws", "s1", "s2"];
 pub const PAUSE: u64 = 1;
 pub const BOWNER: u64 = 2;
@@ -439,7 +452,8 @@ pub const REVIEW_HOLD: &[u8] = b"case-5-2-review";
 pub fn fixture_5_2() -> forge::Fixture {
     forge::Fixture {
         setup: || {
-            let mut setup = (fixture().setup)();
+            let mut setup = (landing::fixture().setup)();
+            ways::pause(&mut setup);
             setup.checks.cue =
                 Some(api::Cue::File { path: H1_DOC.as_bytes().into(), green: H1_LINE.as_bytes().into() });
             setup
@@ -461,7 +475,7 @@ pub fn fixture_5_2() -> forge::Fixture {
             }
             for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
                 // The chat reserves ten and B forty, with no other siblings.
-                project["policy"]["roles"][0]["authority"]["budget"]["spend"] = 50.into();
+                project["policy"]["roles"][0]["authority"]["budget"]["spend"] = 80.into();
             }
             // The coder's checkout needs both its LLM and application git grants,
             // as in fixture_check. The cluster supplies one slot per worker.
@@ -514,7 +528,8 @@ pub const PLANNED_CODING_HOLD: &[u8] = b"case-5-4-h1-code";
 pub fn fixture_5_4() -> forge::Fixture {
     forge::Fixture {
         setup: || {
-            let mut setup = (fixture().setup)();
+            let mut setup = (landing::fixture().setup)();
+            ways::direction(&mut setup);
             let mut tree = setup.tree.into_vec();
             tree.push(api::File { path: B_FILE.as_bytes().into(), content: B_WORDS.as_bytes().into() });
             setup.tree = tree.into();
@@ -528,24 +543,24 @@ pub fn fixture_5_4() -> forge::Fixture {
             small_two_call_window(value, agent);
             value.jig_over("hub.run_calls", 2);
             // Read all three spec parameters, including the planned path (name 6).
-            value.jig_over("documents.lines", 3);
+            value.jig_over("documents.lines", 4);
             // The director's two-owner batch was refused: "batch limit".
             value.jig_over("tasks.batch", 2);
-            // Then "task 2 goal limit": both owners must be tracked.
-            value.jig_over("tasks.project_goals", 2);
             value.jig_over("fleet.calls", PAUSE_WORKERS.len());
-            // "Authority refused: task allowance": the tree has eleven tasks,
-            // two owners plus A's six descendants and B's two, under the chat.
-            value.jig_over("tasks.tree_tasks", 11);
+            // The batch divides the remaining task allowance between A and B.
+            // A needs room for two changes, each with a producer and reviewer.
+            value.jig_over("tasks.tree_tasks", 16);
             for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
-                project["policy"]["ceiling"]["delegation"]["tasks"] = 11.into();
-                project["policy"]["roles"][0]["authority"]["delegation"]["tasks"] = 11.into();
-            }
-            // The director was told "spend allowance": its run reserves ten,
-            // and A and B reserve thirty and twenty for their subtrees.
-            value["world_settings"]["cap"] = 60.into();
-            for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
-                project["policy"]["roles"][0]["authority"]["budget"]["spend"] = 60.into();
+                // B subscribes to its planned path before starting the change.
+                let tools = 0x0187 | 0x0020;
+                project["policy"]["ceiling"]["tools"] = tools.into();
+                project["policy"]["roles"][0]["authority"]["tools"] = tools.into();
+                project["policy"]["ceiling"]["delegation"]["tasks"] = 16.into();
+                project["policy"]["roles"][0]["authority"]["delegation"]["tasks"] = 16.into();
+                project["policy"]["ceiling"]["budget"]["spend"] = 160.into();
+                project["policy"]["roles"][0]["authority"]["budget"]["spend"] = 160.into();
+                project["policy"]["roles"][0]["period_spend"] = 160.into();
+                project["policy"]["period_spend"] = 160.into();
             }
             // Adoption and the fake forge's hooks supply listing changes (5.2).
             let story_ms = crate::PATIENCE.as_nanos().div_euclid(1_000_000);
@@ -700,6 +715,9 @@ pub mod waiting {
 
 fn waiting_setup(id: u32, name: &str) -> api::Setup {
     let mut setup = (landing::fixture().setup)();
+    if id == waiting::APP_ID {
+        ways::waiting(&mut setup);
+    }
     setup.id = id;
     setup.name = name.as_bytes().into();
     let mut tree = setup.tree.into_vec();
@@ -736,7 +754,7 @@ pub fn fixture_6_6() -> forge::Fixture {
             // Three lines carry a change's repository, branch and path; they
             // also cover the maximum requester ancestry. Two adopted repositories
             // and two checkout repositories fit the existing small capacities.
-            value.jig_over("documents.lines", 3);
+            value.jig_over("documents.lines", 4);
             // The coder's write + finish and the starter's delegate + wait share
             // one completion, serialized by the existing single call slot.
             agent["profile"]["declared"]["calls_per_response"] = 1.into();
@@ -772,7 +790,7 @@ pub mod qa {
     pub const OWNER_SPEC: &str = "@case_qa_owner Delegate A1 to land QA's test.";
     pub const SUBOWNER_SPEC: &str = "@case_qa_subowner Delegate a tester then land its test through your change.";
     pub const TESTER_SPEC: &str = "@case_qa_tester Report one adversarial test as path and content.";
-    pub const CHANGE_SPEC: &str = "@case_qa_coder Land the test at tests/qa.rs from T's result, your named spec input.";
+    pub const CHANGE_SPEC: &str = "@case_qa_coder Land the tester's report";
     pub const QA_TEST_PATH: &str = "tests/qa.rs";
     pub const QA_TEST: &str = "#[test]\nfn regression() { assert_eq!(2 + 2, 4); }\n";
     pub const TEST_REPORT: &str = "tests/qa.rs\n#[test]\nfn regression() { assert_eq!(2 + 2, 4); }\n";
@@ -786,17 +804,15 @@ pub mod qa {
 pub fn fixture_6_8() -> forge::Fixture {
     forge::Fixture {
         setup: || {
-            let mut setup = (fixture().setup)();
+            let mut setup = (landing::fixture().setup)();
+            ways::qa(&mut setup);
             setup.checks.cue =
                 Some(api::Cue::File { path: qa::QA_TEST_PATH.as_bytes().into(), green: qa::QA_TEST.as_bytes().into() });
             setup
         },
         configure: |value, agent, forge| {
             (fixture().configure)(value, agent, forge);
-            // c adds its input result to three ancestors and its own result;
-            // coder/reviewer have four ancestors and a result. Small's four
-            // store joins cannot read these; use standard's sixteen, as 6.2.
-
+            // The coder and reviewer read a result and four ancestors.
             value.temper_over("forge.named_calls", 128);
             value.temper_over("root.journal.deliveries", 1097);
             value.temper_over("root.journal.held", 3291);
@@ -804,6 +820,9 @@ pub fn fixture_6_8() -> forge::Fixture {
             // depth six yields the director's five, as 6.2's fixture does.
             for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
                 project["policy"]["ceiling"]["delegation"]["depth"] = 6.into();
+                project["policy"]["ceiling"]["budget"]["spend"] = 180.into();
+                project["policy"]["roles"][0]["period_spend"] = 180.into();
+                project["policy"]["period_spend"] = 180.into();
                 project["policy"]["roles"][0]["authority"]["delegation"]["depth"] = 6.into();
             }
             // Seven tasks, with A adding one ancestor over 6.6's smoke.
@@ -813,11 +832,9 @@ pub fn fixture_6_8() -> forge::Fixture {
             value.jig_over("hub.run_calls", 1);
             value.jig_over("fleet.calls", PAUSE_WORKERS.len());
             value.jig_over("hub.accounts", 2);
-            // A reserves A1 (50) and its run's ten; the director
-            // reserves A (80) and its run. All remain below the base ceiling 100.
-            value["world_settings"]["cap"] = 100.into();
+            // Each start bases its share on the current parent's remaining purse.
             for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
-                project["policy"]["roles"][0]["authority"]["budget"]["spend"] = 100.into();
+                project["policy"]["roles"][0]["authority"]["budget"]["spend"] = 180.into();
             }
             let story_ms = crate::PATIENCE.as_nanos().div_euclid(1_000_000);
             for name in ["poll_ms", "poll_max_ms"] {

@@ -126,9 +126,12 @@ all. Then temper's:
     - `goal-provenance.md`: a goal's `Draft:` and `Chat:` lines, written
       by code ahead of its words, and the one reading its page, its
       closer and late-red filing share.
-11. **ways/README.md:** a piece of work's way: its start, values in four
-    layers, its resolution to the work's recipes, the work's own rule
-    and classes, and running work keeping its way.
+11. **ways/:** a piece of work's way:
+    - `README.md`: its start, values in four layers, its resolution to
+      the work's recipes, the work's own rule and classes, and running
+      work keeping its way;
+    - `roots.md`: a root of work made by a start in a way alone, what
+      counts as work, and the refusals of every other path to one.
 12. **copies/:** an agent's copy of a repository, held between its
     turns in a conversation with its person:
     - `README.md`: the copy and its offer refs, its run, what it holds

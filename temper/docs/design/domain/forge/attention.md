@@ -643,21 +643,13 @@ wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 5).
   `**` only as a whole segment. So `include/vsr.h`, `src/protocol.*` and
   `docs/protocol/**`. A call's path is relative to its repository's root,
   1 to 256 bytes, with no leading `/`; a call names at most 16.
-- **The stock tables,** `Classes::stock(Way)`, the draft's defaults
-  (`../../draft/what-reaches-you.md`, section 2): *You approve*, no item, so
-  every movable kind asks even when away; *Agents review* and *Draft
-  first*, `wording`, `retry` and `tests` at `Decide`, then
-  `implementation`, `dependency`, `departure` and `findings` at `Ask`,
-  in that order, so that starting work on findings asks unless the
-  person is away (`../../draft/home-for-a-person.md`, 5), then an
-  eighth item, `findings` with the words "routine repairs after
-  landing" at `Decide`, so that a triager's routine `repair` is
-  decided (`../red-repairs.md`, 4.1 and section 9);
-  no set in any. A project whose kind 8 holds a table without a `findings` item
-  asks it even when away, as any subject with no item, until its
-  person's Stop asking or a proposal moves it. A project whose kind 8 holds no value has Agents
-  review's, the stock way of kind 2's stock rule 1
-  (`../../protocol/configuration/stock.md`).
+- **The stock table,** `Classes::stock()`: `wording`, `retry` and
+  `tests` at `Decide`, then `implementation`, `dependency`, `departure`
+  and `findings` at `Ask`, in that order. Its eighth item is `findings`
+  with the words "routine repairs after landing" at `Decide`, marked
+  `repair` (`../red-repairs.md`, 4.1 and 9). It has no path sets. A
+  project with no value of kind 8 takes this table; in a table of its
+  own, a movable subject with no item asks even when away.
 - **The judgement,** `judge(classes, ask) -> Reach`, of an
   `Ask { kind, paths, under, away, always }`: the call's kind, its
   paths, `under` the number of an item with words it says its choice

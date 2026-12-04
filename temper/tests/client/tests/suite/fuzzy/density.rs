@@ -400,18 +400,29 @@ impl World {
         Some(Readout::Jig(c::ReadResult::Value(value)))
     }
 
+    fn classes(selected: u32) -> w::ProjectClasses {
+        use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
+        let words = skein_lib::Decimal::of(u64::from(selected));
+        temper_protocol_reaches::classes_record(&Classes {
+            items: Box::new([Item {
+                subject: Subject::Kind(Kind::Implementation),
+                words: words.as_bytes().into(),
+                class: Class::Ask,
+                act: None,
+            }]),
+            sets: Box::new([]),
+        })
+        .expect("bounded classes")
+    }
+
     fn setting_read(&self, what: &Readable) -> Option<Readout> {
         if let Readable::Family { scope: c::Scope::Project(project), record, .. } = what
             && let w::Read::Setting(setting) =
                 wire::decode_reading(&record.bytes, &w::CEILINGS).expect("bounded density fixture").read
-            && setting.kind == 7
+            && setting.kind == 8
         {
-            let value = w::ProjectWays {
-                drafts: true,
-                goals: false,
-                changes: true,
-                way: self.ways[usize::try_from(project - 1).expect("bounded density fixture")],
-            };
+            let selected = self.ways[usize::try_from(project - 1).expect("bounded density fixture")];
+            let value = Self::classes(selected);
             let mut writer = Writer::new(
                 usize::try_from(value.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
                     .expect("bounded density fixture"),
@@ -557,9 +568,9 @@ impl World {
                     name: None,
                     setting: c::Setting::Application { kind: 2, scope: project, number: 1 },
                     shown: Some(text(if self.ways[usize::try_from(project - 1).expect("generated project")] == 0 {
-                        b"You approve"
+                        b"Owner sign-off"
                     } else {
-                        b"Agents review"
+                        b"Agent review gate"
                     })),
                     follows: c::SettingFollows::Change,
                     last: Some(self.revision),
@@ -569,12 +580,12 @@ impl World {
             settings
                 .push(c::SettingLine {
                     name: None,
-                    setting: c::Setting::Application { kind: 7, scope: project, number: 1 },
+                    setting: c::Setting::Application { kind: 8, scope: project, number: 1 },
                     shown: Some(text(
                         if self.ways[usize::try_from(project - 1).expect("bounded density fixture")] == 0 {
-                            b"You approve"
+                            b"Owner sign-off"
                         } else {
-                            b"Agents review"
+                            b"Agent review gate"
                         },
                     )),
                     follows: c::SettingFollows::Change,
@@ -596,8 +607,10 @@ impl World {
         self.drain();
         if let Some(project) = self.root.pages().project() {
             assert_eq!(
-                self.root.forge().ways(project).expect("the revised project ways were read").way,
-                self.ways[usize::try_from(project - 1).expect("generated project")],
+                self.root.forge().classes(project).expect("the revised project classes were read"),
+                &temper_protocol_reaches::classes_from(&Self::classes(
+                    self.ways[usize::try_from(project - 1).expect("generated project")]
+                )),
                 "the client consumed the settings revision"
             );
         }
@@ -1015,7 +1028,7 @@ fn generate(seed: u64) -> World {
     world.inbox();
     world.approvals = vec![approval(1, &mut world.rng)];
     world.approval_rows();
-    assert!(world.open().contains(&c::ObjectKey::Task(201)), "approval asked under You approve is open");
+    assert!(world.open().contains(&c::ObjectKey::Task(201)), "a request for owner sign-off is open");
     world.settings(1);
     world.settings(1);
     for project in 1..=projects {

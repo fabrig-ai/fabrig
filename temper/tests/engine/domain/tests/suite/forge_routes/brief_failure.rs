@@ -47,7 +47,7 @@ fn pull_words(assigned: &engine::Assignment) -> &[u8] {
 fn start(world: &mut World, producer: &engine::Assignment, branch: &[u8]) {
     let checks: &[&[u8]] = &[b"build"];
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: Box::from(branch), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: Box::from(branch), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", branch, b"file", b"first", 1)
@@ -250,7 +250,10 @@ fn a_repair_whose_checks_cannot_be_read_starts_on_its_pull() {
         ci_words(assigned),
         b"[the failed checks could not be read: the forge's answer did not match its read]"
     ));
-    assert!(live_task(&world, assigned.task).spec.words.starts_with(b"Repair CI at 975835de1c97: build\n"));
+    let head = world.fake.branch(b"org/repo", &branch).expect("the failed head");
+    let digits = engine::commit_text(&translate::commit(head));
+    let repair = format!("Repair CI at {}: build\n", String::from_utf8_lossy(&digits[..12]));
+    assert!(live_task(&world, assigned.task).spec.words.starts_with(repair.as_bytes()));
     let task = assigned.task;
     let facts = facts(&mut world);
     assert!(facts.contains(&engine::Fact::BriefReadRefused {

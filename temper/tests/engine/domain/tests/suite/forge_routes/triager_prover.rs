@@ -22,6 +22,8 @@ fn world() -> World {
             tier: Some(tier_runs::Tier::default()),
             kinds: true,
             standing_roles: true,
+            scripted_ways: true,
+            goal_files: temper_engine_domain_world::starting::HELD_MAIN_GOAL,
             tasks: Some(12),
             spec_bytes: Some(4096),
             notes: Some(authority::Scopes::GOAL),
@@ -206,35 +208,12 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
     park(&mut world, &prover, 302, "Waiting for test findings");
     tiers::baseline(&mut world);
 
-    let intent = tier_runs::goal(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal fixture")
-    };
-    batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 0, code: 6 });
-    batch[0].symbols = Box::new([]);
-    let goal = assigned_chat(
-        &mut world,
-        94,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    let answer = change_tool::change_landing(
-        &mut world,
-        &goal,
-        303,
-        None,
-        b"Change the C test suite",
-        Some(engine::ChangeLanding::Branch(b"main".as_slice().into())),
-    );
+    let goal = tier_runs::goal(&mut world, 94);
+    let answer = change_tool::change_landing(&mut world, &goal, 303, None, b"Change the C test suite", None);
     let red = tier_runs::produce_delegated(&mut world, answer, b"main", b"failures", b"suite.alpha\n");
     let commit = merge(&world, red);
     assert!(matches!(change(&world, red).change.state, State::Landed { .. }));
-    // A closer-ended goal without a branch has no main-landings subscription.
+    // A goal holding its own branch does not subscribe to main landings.
     // Keep it and its uncleared change live, but free the worker for the roles.
     assert!(!world.store.rows.values().any(|record| matches!(record, Record::Forge { row }
         if matches!(row.as_ref(), forge_top::Stored::Subscription(subscription)

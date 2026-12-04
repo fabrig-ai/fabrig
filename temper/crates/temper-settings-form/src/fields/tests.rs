@@ -5,7 +5,7 @@ use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::List;
 
 // T1 names every decoder shape, including the alternative-only objects.
-const SHAPES: [Shape; 101] = [
+const SHAPES: [Shape; 99] = [
     Shape::File,
     Shape::Item,
     Shape::Setting,
@@ -79,13 +79,11 @@ const SHAPES: [Shape; 101] = [
     Shape::FollowTarget,
     Shape::FollowOwner,
     Shape::FollowCheck,
-    Shape::ProjectWays,
     Shape::ProjectQuestions,
     Shape::ProjectClasses,
     Shape::ClassItem,
     Shape::PathSet,
     Shape::CharterWords,
-    Shape::ProjectWords,
     Shape::ProjectLanding,
     Shape::LandingFlakes,
     Shape::RepairSettings,
@@ -367,10 +365,8 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                         && field.name == b"project"
                         && kind != b"landing-rule"
                         && kind != b"project-policy"
-                        && kind != b"project-ways"
                         && kind != b"project-questions"
                         && kind != b"project-classes"
-                        && kind != b"project-words"
                         && kind != b"project-landing"
                         && kind != b"project-gates"
                         && kind != b"project-areas"
@@ -389,10 +385,8 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                             b"limits",
                             b"temper-limits",
                             b"project-policy",
-                            b"project-ways",
                             b"project-questions",
                             b"project-classes",
-                            b"project-words",
                             b"project-landing",
                             b"project-gates",
                             b"project-areas",

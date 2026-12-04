@@ -588,21 +588,7 @@
   `ways`, `WaysSubject`: `project`. The root makes its document, since
   roles, charters and models are the core's (`../../domain/forge/change/branch-path.md`).
   Its document, `WaysPanel` (`../../protocol/configuration/settings.md`, 8):
-  - `project`; `ways`, at most 4, the stock's in their order, each a
-    `StockWay`: `name`, at most 64 bytes; `headline`, at most 120, How
-    work runs' heading while the project runs it; `line`, at most 256; `path`, its
-    path over the project; `items`, at most 10, each a `ProposalItem`, what
-    "Use this" sends; `delegation`, whether the project's policy lacks the
-    delegation the way needs (13.10 there); `roles`, at most 4, the
-    standing roles it brings (`../../protocol/configuration/settings.md`,
-    8), each a `WayRole`: `charter`, u32; `words`, at most 480 bytes;
-    `budget`, u64, a week's; and `running`, whether the project runs a
-    live standing role by that charter, which "Use this" starts where
-    not;
-  - `current`, option, the index of the way the project runs; `own`, the
-    project's own path; `words`, option, the project's words, kind 10, a
-    `ProjectWords`, `headline` at most 120 bytes and `lede` at most 480
-    (`../../protocol/configuration/settings-kinds.md`, 1); `rules`, a `PathRules`,
+  - `project`; `own`, the project's path; `rules`, a `PathRules`,
     the project's rules by path (`../../domain/forge/change/branch-path.md`,
     *Rules by path*): `rows`, at most 9, each a `PathRule`, `paths` at most
     256 bytes, `review`, `sign_off` and `lands` at most 64 each, an empty

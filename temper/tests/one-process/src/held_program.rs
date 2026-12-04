@@ -51,11 +51,14 @@ impl Harness for Held {
         }
     }
     fn given(document: &temper_playground::documents::Configuration) -> temper_service::stock::Given {
-        let mut given = documents::given_with(document, model_check::active(), false);
+        let mut given = documents::given_with(document, model_check::active() || landing::active(), false);
         if landing::active() {
-            landing::give(&mut given);
+            landing::give(document, &mut given);
         }
         given
+    }
+    fn agent_workspace_roots() -> u32 {
+        if landing::active() { 2 } else { 1 }
     }
     fn agent_settings() -> temper_service::settings::Agent {
         let mut agent = documents::agent();
@@ -401,7 +404,10 @@ impl Judge {
         }
         if self.stage == 1 && self.answered == 3 {
             verify(caller, 2)?;
-            command(caller, &["chat", "start", "--template", "chat", "--project", "1", "--key", "held-chat", "Hello"]);
+            command(
+                caller,
+                &["chat", "start", "--template", "ask-temper", "--project", "1", "--key", "held-chat", "Hello"],
+            );
             self.stage = 2;
         }
         if self.stage == 2 && self.answered == 7 {

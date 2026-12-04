@@ -901,6 +901,10 @@ paths = [
 ]
 [[fixture.reader]]
 pair = "default"
+package = "temper-deployment-fixtures"
+filter = "kind(lib) & test(/^operator_settings::tests::/)"
+[[fixture.reader]]
+pair = "default"
 package = "temper-one-process-world"
 filter = "binary(=suite) & test(=golden::floor_golden_store_opens_and_serves_the_kept_person)"
 [[fixture.reader]]

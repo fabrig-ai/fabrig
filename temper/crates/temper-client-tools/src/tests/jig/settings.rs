@@ -2311,14 +2311,10 @@ fn forge_value(kind: u32) -> Box<[u8]> {
         br#"{"items":[{"setting":{"kind":"project-gates","project":1},"set":{"repositories":[{"forge":1,"repository":7,"gates":[{"name":"gate","workflow":"gate.yml","blocking":true,"report":{"artifact":"report","format":"lines","fuzzy":"slow::","matched":"slow","rest":"quick"}}],"tiers":[{"name":"slow","workflow":"slow.yml","artifact":"report","format":"junit","branch":"goal"}]}]}}]}"#.as_slice()
     } else if kind == 8 {
         br#"{"items":[{"setting":{"kind":"project-classes","project":7},"set":{"items":[{"kind":"wording","class":"decide"},{"kind":"implementation","words":"keep the format","class":"ask"},{"set":2,"class":"ask-away"}],"sets":[{"number":2,"name":"protocol","patterns":["src/protocol.*","docs/protocol/**"]}]}}]}"#.as_slice()
-    } else if kind == 7 {
-        br#"{"items":[{"setting":{"kind":"project-ways","project":7},"set":{"drafts":true,"goals":false,"changes":false,"way":0}}]}"#.as_slice()
     } else if kind == 6 {
         br#"{"items":[{"setting":{"kind":"project-questions","project":7},"set":"up"}]}"#.as_slice()
     } else if kind == 9 {
         br#"{"items":[{"setting":{"kind":"charter-words","number":1},"set":"reviews every change"}]}"#.as_slice()
-    } else if kind == 10 {
-        br#"{"items":[{"setting":{"kind":"project-words","project":7},"set":{"headline":"Our way","lede":"We review every change."}}]}"#.as_slice()
     } else if kind == 14 {
         br#"{"items":[{"setting":{"kind":"project-areas","project":7},"set":{"areas":[{"name":"tests","words":"C tests","owner":{"task":42}}]}}]}"#.as_slice()
     } else if kind == 21 {
@@ -2655,8 +2651,6 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
         (vec!["settings", "show", "project-triager", "7"], 15, 7, "project-triager 7", false),
         (vec!["settings", "show", "agents"], 21, 0, "agents", false),
         (vec!["settings", "show", "agents"], 21, 0, "agents", true),
-        (vec!["settings", "show", "project-words", "7"], 10, 7, "project-words 7", false),
-        (vec!["settings", "show", "project-words", "shop"], 10, fixtures::PROJECT, "project-words", false),
         (vec!["settings", "show", "template-goal", "1"], 11, 0, "template-goal 1", false),
         (vec!["settings", "show", "follow", "1", "--project", "7"], 12, 7, "follow 1 --project 7", false),
         (
@@ -2667,7 +2661,6 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
             false,
         ),
         (vec!["settings", "show", "project-questions", "7"], 6, 7, "project-questions 7", false),
-        (vec!["settings", "show", "project-ways", "7"], 7, 7, "project-ways 7", false),
         (vec!["settings", "show", "project-classes", "7"], 8, 7, "project-classes 7", false),
         (vec!["settings", "show", "project-classes", "shop"], 8, fixtures::PROJECT, "project-classes", false),
         (vec!["settings", "show", "project-classes", "7", "--revision", "5"], 8, 7, "project-classes 7", false),
@@ -2716,10 +2709,8 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
                     4 => "\"value\":{\"by\":\"turn\",\"batch\":4",
                     5 => "\"value\":{\"repositories\":[{\"forge\":1,\"repository\":7",
                     6 => "\"value\":\"up\"",
-                    7 => "\"drafts\":true",
                     8 => "\"class\":\"ask-away\"",
                     9 => "\"value\":\"reviews every change\"",
-                    10 => "\"value\":{\"headline\":\"Our way\",\"lede\":\"We review every change.\"}",
                     11 => "\"design\":true,\"close_out\":true",
                     12 => "\"workflow\":\"tests.yml\"",
                     14 => "\"owner\":{\"task\":42}",
@@ -2798,7 +2789,6 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
                 4 => "\"by\":\"turn\",\"batch\":4",
                 5 => "\"repositories\":[{\"forge\":1,\"repository\":7",
                 6 => "\"up\"",
-                7 => "\"drafts\":true",
                 8 => {
                     if json {
                         "\"class\":\"ask-away\""
@@ -2807,7 +2797,6 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
                     }
                 }
                 9 => "reviews every change",
-                10 => "We review every change.",
                 11 => "\"design\":true,\"close_out\":true",
                 12 => "\"workflow\":\"tests.yml\"",
                 14 => "\"owner\":{\"task\":42}",
@@ -2826,10 +2815,8 @@ fn forge_setting_commands_print_removed_and_unset_values_and_preserve_refusals()
             for (kind, scope, number, argv) in [
                 (3, 0, 2, vec!["settings", "show", "forge-charter", "2"]),
                 (11, 0, 2, vec!["settings", "show", "template-goal", "2"]),
-                (7, 2, 1, vec!["settings", "show", "project-ways", "2"]),
                 (8, 2, 1, vec!["settings", "show", "project-classes", "2"]),
                 (9, 0, 1, vec!["settings", "show", "charter-words", "1"]),
-                (10, 7, 1, vec!["settings", "show", "project-words", "7"]),
                 (4, 1, 1, vec!["settings", "show", "project-landing", "1"]),
                 (5, 1, 1, vec!["settings", "show", "project-gates", "1"]),
             ] {
@@ -2850,7 +2837,7 @@ fn forge_setting_commands_print_removed_and_unset_values_and_preserve_refusals()
                         "{text}"
                     );
                 }
-                if kind == 3 || kind == 4 || kind == 5 || kind == 9 || kind == 10 || kind == 11 {
+                if kind == 3 || kind == 4 || kind == 5 || kind == 9 || kind == 11 {
                     assert!(
                         text.contains(if json {
                             "\"value\":null"
@@ -2878,7 +2865,7 @@ fn forge_setting_commands_print_removed_and_unset_values_and_preserve_refusals()
                         .unwrap();
                         assert_eq!(
                             temper_protocol_reaches::classes_from(&record),
-                            temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview)
+                            temper_protocol_reaches::Classes::stock()
                         );
                     }
                 } else {
@@ -3824,7 +3811,7 @@ fn revision_show_reads_temper_set_values_at_the_recorded_revision() {
     for json in [false, true] {
         let (mut root, call) =
             fixtures::read_call(if json { &["revision", "show", "5", "--json"] } else { &["revision", "show", "5"] });
-        let items = [(2, 1), (3, 0), (4, 7), (5, 7), (9, 0), (10, 7)].map(|(kind, scope)| c::RevisionItem {
+        let items = [(2, 1), (3, 0), (4, 7), (5, 7), (9, 0)].map(|(kind, scope)| c::RevisionItem {
             setting: c::Setting::Application { kind, scope, number: 1 },
             edit: c::RevisionEdit::Application(c::SizedEdit::Set {
                 size: u32::try_from(forge_value(kind).len()).unwrap(),
@@ -3838,7 +3825,7 @@ fn revision_show_reads_temper_set_values_at_the_recorded_revision() {
                 items: list(items),
             })))),
         );
-        for (kind, scope) in [(2, 1), (3, 0), (4, 7), (5, 7), (9, 0), (10, 7)] {
+        for (kind, scope) in [(2, 1), (3, 0), (4, 7), (5, 7), (9, 0)] {
             assert!(root.answer(call).is_none(), "revision must read historical forge values before printing");
             let temper_client_protocol_wire::v1::Read::RevisionSetting(query) = forge_query(&root, call) else {
                 panic!("revision-qualified read")
@@ -3856,10 +3843,7 @@ fn revision_show_reads_temper_set_values_at_the_recorded_revision() {
             "project-gates",
             "\"by\":\"turn\",\"batch\":4",
             "\"repositories\":[{\"forge\":1,\"repository\":7",
-            "project-words",
             "reviews every change",
-            "Our way",
-            "We review every change.",
         ] {
             assert!(text.contains(needle), "{text}");
         }

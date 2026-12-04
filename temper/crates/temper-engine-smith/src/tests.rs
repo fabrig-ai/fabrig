@@ -152,7 +152,7 @@ fn root_charter_becomes_a_smith_start_with_ordered_brief_and_exact_budget() {
     assert_eq!(charter.brief.sections[0].title.as_ref(), b"Task");
     assert_eq!(charter.brief.sections[0].text.as_ref(), b"Say hello");
     assert_eq!(charter.budget.spend, 40);
-    assert_eq!(charter.grants.host_tools.len(), 7);
+    assert_eq!(charter.grants.host_tools.len(), 5);
     assert_eq!(grants[0].name.generation, 2);
     assert!(transcript.is_none());
 }
@@ -171,7 +171,7 @@ fn declaration_named<'a>(tools: &'a [run::HostTool], name: &[u8]) -> Option<&'a 
 fn each_family_needs_both_charter_and_authority() {
     let f = jig_domain_core::ToolFamilies::JIG;
     let rows: &[(u64, &[&[u8]])] = &[
-        (f.delegate.0, &[b"finding", b"red", b"follow", b"goal", b"change", b"delegate"]),
+        (f.delegate.0, &[b"finding", b"red", b"follow", b"delegate"]),
         (f.message.0, &[b"mark_read", b"message", b"introduce"]),
         (f.control.0, &[b"decided", b"amend", b"cancel", b"measure", b"release"]),
         (f.decide.0, &[b"decide", b"decide_escalation", b"withdraw"]),
@@ -193,7 +193,7 @@ fn each_family_needs_both_charter_and_authority() {
                 Duration::from_secs(1),
                 charter,
                 authority,
-                crate::calls::WorkTools::Legacy,
+                crate::calls::WorkTools::None,
                 false,
             );
             let mut offered = offered.iter();
@@ -222,7 +222,7 @@ fn asking_charters_keep_their_own_forms_and_require_authority() {
             timeout,
             tasks::Tools(charter),
             tasks::Tools(authority),
-            crate::calls::WorkTools::Legacy,
+            crate::calls::WorkTools::None,
             false,
         );
         assert_eq!(offered.len(), names.len());
@@ -241,7 +241,7 @@ fn asking_charters_keep_their_own_forms_and_require_authority() {
     }
     let all = engine::RunPolicy::EVERY_FAMILY;
     assert!(!engine::asking(all));
-    let offered = crate::calls::tools_for(timeout, all, all, crate::calls::WorkTools::Legacy, false);
+    let offered = crate::calls::tools_for(timeout, all, all, crate::calls::WorkTools::None, false);
     for name in [b"see".as_slice(), b"document", b"remember"] {
         assert!(declaration_named(&offered, name).is_none());
     }
@@ -262,7 +262,7 @@ fn stock_coder_and_goal_offers_follow_their_family_intersection() {
         Duration::from_secs(1),
         tasks::Tools(514),
         tasks::Tools(514),
-        crate::calls::WorkTools::Legacy,
+        crate::calls::WorkTools::None,
         false,
     );
     assert_eq!(coder.len(), 8);
@@ -278,7 +278,7 @@ fn stock_coder_and_goal_offers_follow_their_family_intersection() {
         Duration::from_secs(1),
         tasks::Tools(1_023),
         tasks::Tools(4_007),
-        crate::calls::WorkTools::Legacy,
+        crate::calls::WorkTools::None,
         false,
     );
     for name in [b"decide".as_slice(), b"decide_escalation", b"withdraw", b"propose", b"effect_forge"] {
@@ -292,7 +292,7 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
         Duration::from_secs(10),
         engine::RunPolicy::EVERY_FAMILY,
         tasks::Tools(jig_domain_core::ToolFamilies::JIG.read.0),
-        crate::calls::WorkTools::Legacy,
+        crate::calls::WorkTools::None,
         false,
     );
     let mut decided = None;
@@ -311,7 +311,7 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
         Duration::from_secs(10),
         engine::RunPolicy::EVERY_FAMILY,
         tasks::Tools(jig_domain_core::ToolFamilies::JIG.control.0),
-        crate::calls::WorkTools::Legacy,
+        crate::calls::WorkTools::None,
         false,
     );
     let decided = declaration_named(&control, b"decided").expect("control declaration");
@@ -3682,14 +3682,14 @@ fn branch_lists_render_whole_within_the_host_byte_bound() {
     }
 }
 
-/// domain/agent/tools.md: a declaration says what a run calls instead.
+/// domain/agent/tools.md: the inventory retains old forms, but a chat is not sent to change.
 #[test]
-fn declarations_say_when_to_call_goal_and_what_prefix_to_give() {
+fn registry_keeps_goal_and_describes_the_read_prefix() {
     let mut count = 0_usize;
     for tool in crate::calls::SPECS {
         match tool.name {
             b"goal" => assert_eq!(tool.description, b"Track one goal from a way, or only for work to agree first (set agree) or a read-only survey. For a repository change, call change."),
-            b"delegate" => assert!(tool.description.ends_with(b"Repository changes: call change.")),
+            b"delegate" => assert_eq!(tool.description, b"Batch direct delegates within authority. tracked {priority}: lower first."),
             b"read_forge" => {
                 let schema = crate::json::parse(tool.whole()).expect("whole JSON schema");
                 let prefix = schema.required(b"properties").unwrap().required(b"prefix").unwrap();
@@ -4022,7 +4022,7 @@ fn task_reads_declare_read_effect_and_decode_continuations() {
             Duration::from_secs(10),
             engine::RunPolicy::EVERY_FAMILY,
             tasks::Tools(authority),
-            crate::calls::WorkTools::Legacy,
+            crate::calls::WorkTools::None,
             false,
         );
         let mut found = false;

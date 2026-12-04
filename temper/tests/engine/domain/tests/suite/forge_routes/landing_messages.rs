@@ -1,5 +1,5 @@
 //! The root delegates the producer's member messages, with their trailers only on squashes.
-use super::super::goal_landing::{ended, producing_into_goal_with_message, row, status};
+use super::super::goal_landing::{ended, row, start_goal_child, status};
 use super::*;
 use skein_forge::api::Read;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
@@ -38,6 +38,7 @@ struct Delegated {
 }
 
 fn delegate(into_main: bool, words: &[u8], head_message: &[u8], long_history: bool) -> Delegated {
+    use super::super::goal_branch;
     let world = World::configured_limits(
         true,
         true,
@@ -47,13 +48,13 @@ fn delegate(into_main: bool, words: &[u8], head_message: &[u8], long_history: bo
         None,
         // The two descriptions and the goal-branch upstream need more than the
         // world's 512-byte empty-description prepare carrier.
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             turn: true,
             spec_bytes: Some(1024),
             forge_rows: long_history.then_some(PAGE_ROWS),
             forge_commits: long_history.then_some(48),
             ..StoryLimits::default()
-        },
+        }),
     );
     let (mut world, goal, producer, change) = if into_main {
         let (mut world, goal, producer, _) = change_world_in(world, Change { tracked: true, ..Change::default() });
@@ -63,15 +64,13 @@ fn delegate(into_main: bool, words: &[u8], head_message: &[u8], long_history: bo
         push_change(&mut world, &producer, b"org/repo");
         (world, goal, producer, change)
     } else {
-        let mut world = world;
-        world.adopt();
+        let mut world = goal_branch::method(world);
         world.send(hello_prepare(2));
-        let ask = super::super::goal_branch::goal_request(&world, true);
-        let goal = assigned_chat(&mut world, 92, ask);
+        let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
         let branch = format!("temper/{}/g{}", goal.task, goal.task);
         world.until(Until::Ready);
         let (change, producer) =
-            producing_into_goal_with_message(&mut world, &goal, branch.as_bytes(), 93, b"feature", head_message);
+            start_goal_child(&mut world, &goal, branch.as_bytes(), 93, TITLE, b"feature", head_message);
         assert_eq!(row(&world, change).base.as_ref(), branch.as_bytes());
         (world, goal, producer, change)
     };
@@ -200,13 +199,14 @@ fn a_main_prepare_keeps_the_members_goal_in_both_messages() {
 fn a_main_prepare_gives_only_combines_that_differ_and_flags_only_squashes() {
     use engine::Combine::{Merge, Squash};
     use forge_top::change_way::{ChangeShare, ChangeWay, WayRequirements};
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
 
     for (train, name) in [(Merge, "merge"), (Squash, "squash")] {
         let mut policy = super::go_live::landing(temper_landing_fixtures::Way::Turn);
         policy.combine_main = train;
         policy.batch = 3;
         policy.repositories = Box::new([]);
-        let mut world = World::configured_limits(
+        let world = World::configured_limits(
             true,
             true,
             false,
@@ -224,7 +224,8 @@ fn a_main_prepare_gives_only_combines_that_differ_and_flags_only_squashes() {
             },
         )
         .with_landing_held(true);
-        world.adopt();
+        let bound = world.env.limits.tasks.result_bytes;
+        let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
         let mut hello = hello_prepare(4);
         let engine::Event::Worker(engine::WorkerInput::Link {
             link: engine::Link::Hello { hello: worker, .. }, ..
@@ -235,8 +236,8 @@ fn a_main_prepare_gives_only_combines_that_differ_and_flags_only_squashes() {
         worker.bounds.message_bytes = 256;
         world.send(hello);
         world.manual_prepare_jobs();
-        let ask = adoption_chat(&world);
-        let chat = assigned_chat(&mut world, 92, ask);
+        let chat =
+            start_change_owner(&mut world, 92, b"Coordinate the batch", tasks::TemplateBudget::AsAllowed { cap: None });
         let mut changes = Vec::new();
         for key in 95..98 {
             let (change, producer) = make_change(&mut world, &chat, key, b"org/repo");
@@ -251,7 +252,7 @@ fn a_main_prepare_gives_only_combines_that_differ_and_flags_only_squashes() {
         for (&change, combine) in changes.iter().zip([Some(Squash), Some(Merge), None]) {
             let mut row = row(&world, change);
             branches.push(std::str::from_utf8(&row.branch).expect("member branch").to_owned());
-            assert!(row.way_policy.is_none());
+            assert!(row.way_policy.as_ref().is_some_and(|policy| policy.share.is_none()));
             if let Some(combine) = combine {
                 row.way_policy = Some(Box::new(ChangeWay {
                     producer: None,

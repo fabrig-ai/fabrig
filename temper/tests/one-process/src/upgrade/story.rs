@@ -19,7 +19,7 @@ use skein_lib::{Time, Wall};
 use std::{cell::RefCell, rc::Rc};
 use temper_playground::{
     Links,
-    machine::{self, Machine, SignalHost},
+    machine::{self, Machine},
     programs::{self, Harness},
     service::Observe,
 };
@@ -57,12 +57,18 @@ impl Harness for Upgrade {
         STATE.with(|s| s.borrow_mut().delegation = Some(RestartDelegation::from_engine(engine)));
     }
     fn given(document: &temper_playground::documents::Configuration) -> temper_service::stock::Given {
-        let temper_service::stock::Given::Own { mut jig, forge, ways } = temper_playground::documents::given(document)
-        else {
+        let temper_service::stock::Given::Own { mut jig, forge } = temper_playground::documents::given(document) else {
             panic!("world defaults")
         };
+        // Both policies come from the current stock on the source fixture. The extra
+        // policy slot is part of the playground harness, not a legacy source of work.
+        let mut stock = jig.policies.get(&1).expect("stock policy").clone();
+        stock.name = None;
+        *jig.policies.get_mut(&2).expect("fixture policy") = stock;
         let effect = jig_domain_core::ToolFamilies::JIG.effect.0;
         jig.rules.ceiling.tools.0 |= effect;
+        let probe = jig.charters.iter_mut().find(|charter| charter.number == 14).expect("stock triager");
+        probe.policy.tools.0 |= effect;
         for number in [1, 2] {
             let policy = &mut jig.policies.get_mut(&number).expect("world policy").policy;
             policy.ceiling.tools.0 |= effect;
@@ -70,7 +76,7 @@ impl Harness for Upgrade {
                 role.authority.tools.0 |= effect;
             }
         }
-        temper_service::stock::Given::Own { jig, forge, ways }
+        temper_service::stock::Given::Own { jig, forge }
     }
 }
 #[derive(Default)]

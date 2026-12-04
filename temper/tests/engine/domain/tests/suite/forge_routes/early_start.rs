@@ -1,5 +1,5 @@
 //! Early producers, their once rule and kept landings (temper/docs/design/domain/forge/change/questions.md, 1).
-use super::goal_branch::{branch_tip, goal_request};
+use super::goal_branch::branch_tip;
 use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
@@ -23,10 +23,18 @@ fn world_with(across: bool) -> World {
 }
 
 fn world_with_inbox(across: bool, inbox_bytes: Option<u32>) -> World {
-    world_with_limits(across, inbox_bytes, None, 1)
+    world_with_limits(across, inbox_bytes, None, 1, false)
 }
 
-fn world_with_limits(across: bool, inbox_bytes: Option<u32>, spec_bytes: Option<u32>, dependencies: u32) -> World {
+fn world_with_limits(
+    across: bool,
+    inbox_bytes: Option<u32>,
+    spec_bytes: Option<u32>,
+    dependencies: u32,
+    report: bool,
+) -> World {
+    // A dependent can be assigned while all its prerequisite producers are live.
+    let slots = WORKER_SLOTS.max(dependencies + 2);
     let mut world = World::configured_limits(
         true,
         true,
@@ -34,17 +42,20 @@ fn world_with_limits(across: bool, inbox_bytes: Option<u32>, spec_bytes: Option<
         STEPS,
         Gate::default(),
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             across,
             inbox_bytes,
             spec_bytes,
-            slots: Some(WORKER_SLOTS),
+            slots: Some(slots),
             result_bytes: Some(RESULT_BYTES),
+            tasks_batch: Some(dependencies.max(2)),
+            authority_batch: (dependencies > 2).then_some(dependencies),
+            tasks_dependencies: Some(dependencies),
+            // With several prerequisites, main, g, and the producer refs coexist.
+            forge_branches: (dependencies > 2).then_some(dependencies + 3),
             ..StoryLimits::default()
-        },
+        }),
     );
-    world.env.limits.tasks.batch = 2;
-    world.env.limits.tasks.dependencies = dependencies;
     let segments = [b"forge".as_slice(), b"forge.example", b"org", b"repo", b"branch"].map(Box::from);
     world = world.with_landing_deployment(Box::new([
         engine::LandingRule {
@@ -76,8 +87,14 @@ fn world_with_limits(across: bool, inbox_bytes: Option<u32>, spec_bytes: Option<
             approvals: Box::new([]),
         },
     ]));
-    world.adopt();
-    world.send(protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([])));
+    let mut world = if across {
+        goal_branch::repository_method(world)
+    } else if report {
+        goal_branch::method_with_report(world)
+    } else {
+        goal_branch::method(world)
+    };
+    world.send(protocol::hello_slots(CHANNEL, slots, Box::new([])));
     world
 }
 
@@ -215,23 +232,12 @@ pub(super) fn goal_world() -> (World, engine::Assignment, Box<[u8]>, u64) {
     goal_world_in(world())
 }
 
+pub(super) fn goal_world_with_report() -> (World, engine::Assignment, Box<[u8]>, u64) {
+    goal_world_in(world_with_limits(false, None, None, 1, true))
+}
+
 fn goal_world_in(mut world: World) -> (World, engine::Assignment, Box<[u8]>, u64) {
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     let main = branch_tip(&mut world, &branch);
@@ -386,15 +392,15 @@ fn landed(world: &mut World, task: u64) {
 }
 
 pub(super) fn stop(world: &mut World, goal: &engine::Assignment) {
+    stop_task(world, goal.task);
+}
+
+pub(super) fn stop_task(world: &mut World, task: u64) {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
             let intent = jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Project(1),
-                jig_domain_contract::ops::Op::Cancel {
-                    task: goal.task,
-                    reason: b"Story observed".as_slice().into(),
-                    grace: None,
-                },
+                jig_domain_contract::ops::Op::Cancel { task, reason: b"Story observed".as_slice().into(), grace: None },
             );
             jig_domain_contract::ops::Act {
                 by: jig_domain_contract::ops::Actor::Party {
@@ -422,11 +428,11 @@ pub(super) fn stop(world: &mut World, goal: &engine::Assignment) {
     }
     for _ in 0..STEPS {
         world.tick();
-        if ended(world, goal.task) {
+        if ended(world, task) {
             break;
         }
     }
-    assert!(ended(world, goal.task), "story's goal cancelled");
+    assert!(ended(world, task), "story's root cancelled");
     world.close();
 }
 
@@ -464,7 +470,7 @@ fn amend_words(world: &mut World, goal: &engine::Assignment, change: u64, words:
 
 #[test]
 fn an_early_producers_start_lines_keep_dependency_order_and_survive_amendment_and_resume() {
-    let (mut world, goal, _, base) = goal_world_in(world_with_limits(false, None, None, 2));
+    let (mut world, goal, _, base) = goal_world_in(world_with_limits(false, None, None, 2, false));
     let first = make(&mut world, &goal, b"First prerequisite", &[]);
     let upstream = questions::next_producer(&mut world, first);
     let (first_head, _) = checked_push(&mut world, &upstream, base, b"first");
@@ -508,19 +514,50 @@ waits for CI and merges it. Finish with your change once it is done; only the ch
 fn a_tight_early_producer_spec_drops_scope_before_cutting_start_lines() {
     const SPEC_BYTES: u32 = 1024; // Room for a long change and the goal's own spec.
     for cut in [false, true] {
-        let (mut world, goal, _, base) = goal_world_in(world_with_limits(false, None, Some(SPEC_BYTES), 1));
-        let dependency = make(&mut world, &goal, b"Prerequisite", &[]);
-        let upstream = questions::next_producer(&mut world, dependency);
-        let head = push(&mut world, &upstream, base, b"prerequisite");
-        let change = make(&mut world, &goal, b"Fix parser", &[dependency]);
+        let mut world = world_with_limits(false, None, Some(SPEC_BYTES), 3, false);
+        let mut request = goal_branch::goal_request(goal_branch::DEFAULT_WORDS);
+        request.values.budget = Some(tasks::TemplateBudget::Amount(480));
+        let goal = goal_branch::assign_goal(&mut world, 92, request);
+        let base = branch_tip(&mut world, &goal_branch::goal_branch(goal.task));
+        let files = [b"first".as_slice(), b"second", b"third"];
+        let changes = files.map(|file| engine::ChangeCall {
+            landing: Some(engine::ChangeLanding::Goal),
+            ..engine::ChangeCall::words(file.into(), None)
+        });
+        let answer = call(&mut world, &goal, engine::Tool::Change { changes: Box::new(changes) });
+        let engine::CallAnswer::Delegated(made) = answer else { panic!("prerequisites admitted together: {answer:?}") };
+        let [first, second, third] = made.as_ref() else { panic!("three prerequisites") };
+        let prerequisites = [(first, files[0]), (second, files[1]), (third, files[2])].map(|(made, file)| {
+            let upstream = questions::next_producer(&mut world, made.task);
+            let head = push(&mut world, &upstream, base, file);
+            (made.task, upstream, head)
+        });
+        let change = make(&mut world, &goal, b"Fix parser", &prerequisites.each_ref().map(|(task, _, _)| *task));
         let row = change_row(&world, change);
-        let line = start_line(dependency, head);
-        let facts_room = if cut { line.len() / 2 } else { line.len() };
+        let line = prerequisites.each_ref().map(|(task, _, head)| start_line(*task, *head)).concat();
+        // The change's own spec also carries its way parameter, which the producer
+        // doesn't need. Three prerequisite lines leave enough room for both bounds.
+        let facts_room = if cut { line.len() - 8 } else { line.len() };
         let room = usize::try_from(SPEC_BYTES).expect("spec bound fits") - row.base.len() - row.branch.len();
         let mut words = b"Fix parser\n".to_vec();
         words.resize(room - facts_room, b'x');
+        let parameter_bytes: usize = live_task(&world, change)
+            .spec
+            .parameters
+            .iter()
+            .filter_map(|parameter| match parameter {
+                tasks::Parameter::Bytes { value, .. } => Some(value.len()),
+                _ => None,
+            })
+            .sum();
+        assert!(
+            words.len() + parameter_bytes <= usize::try_from(SPEC_BYTES).unwrap(),
+            "way text fits the change's spec: {parameter_bytes} bytes"
+        );
         amend_words(&mut world, &goal, change, &words);
-        report_checked_push(&mut world, &upstream, head);
+        for (_, upstream, head) in prerequisites {
+            report_checked_push(&mut world, &upstream, head);
+        }
         let producer = questions::next_producer(&mut world, change);
         let line = if cut { [&line[..facts_room - "…\n".len()], "…\n".as_bytes()].concat() } else { line };
         let expected = [&words[..b"Fix parser\n".len()], &line, &words[b"Fix parser\n".len()..]].concat();
@@ -967,7 +1004,18 @@ fn a_dependency_into_another_repository_does_not_wait_for_a_push() {
     let mut world = world_with(true);
     adopt_library(&mut world);
     let (mut world, goal, _, _) = goal_world_in(world);
-    let upstream = make(&mut world, &goal, b"Change repo", &[]);
+    let upstream = call(
+        &mut world,
+        &goal,
+        engine::Tool::Change {
+            changes: Box::new([engine::ChangeCall {
+                recipe: Some(b"change".as_slice().into()),
+                ..engine::ChangeCall::words(b"Change repo".as_slice().into(), Some(b"org/repo".as_slice().into()))
+            }]),
+        },
+    );
+    let engine::CallAnswer::Delegated(made) = upstream else { panic!("prerequisite admitted: {upstream:?}") };
+    let upstream = made[0].task;
     reviews::next_assignment(&mut world, 1);
     let answer = call(
         &mut world,
@@ -975,6 +1023,7 @@ fn a_dependency_into_another_repository_does_not_wait_for_a_push() {
         engine::Tool::Change {
             changes: Box::new([engine::ChangeCall {
                 after: Box::new([engine::ChangeAfter::Task(upstream)]),
+                recipe: Some(b"external".as_slice().into()),
                 ..engine::ChangeCall::words(b"Change lib".as_slice().into(), Some(b"org/lib".as_slice().into()))
             }]),
         },
@@ -1267,7 +1316,7 @@ fn a_checked_dependency_head_starts_the_dependent_after_restart() {
     report_checked_push(&mut world, &upstream, checked);
     assert_eq!(change_row(&world, dependency).change.last_checked, Some(translate::commit(checked)));
     world.drain_cut();
-    world.restart(true, true);
+    world.restart_same();
     let answer = call_number(
         &mut world,
         &goal,

@@ -443,7 +443,9 @@ fn read_cursor(entry: &Entry, empty: bool, previous: Option<&Key>, cursor: &Key)
             | crate::CoreRange::RunProofs
             | crate::CoreRange::Calls
             | crate::CoreRange::ApplicationNotes(
-                jig_domain_core::notes::Range::Lines { .. } | jig_domain_core::notes::Range::Project { .. },
+                jig_domain_core::notes::Range::Lines { .. }
+                | jig_domain_core::notes::Range::Project { .. }
+                | jig_domain_core::notes::Range::Goals { .. },
             ),
         )
         | Range::Census(_)
@@ -504,7 +506,9 @@ fn valid_range(range: &Range) -> bool {
             | crate::CoreRange::RunProofs
             | crate::CoreRange::Calls
             | crate::CoreRange::ApplicationNotes(
-                jig_domain_core::notes::Range::Lines { .. } | jig_domain_core::notes::Range::Project { .. },
+                jig_domain_core::notes::Range::Lines { .. }
+                | jig_domain_core::notes::Range::Project { .. }
+                | jig_domain_core::notes::Range::Goals { .. },
             ),
         )
         | Range::Census(_)

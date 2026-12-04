@@ -750,7 +750,6 @@ fn world_in_layout(
     let mut forge_watch = None;
     let mut accounts_watch = None;
     let mut settings_chat_watch = None;
-    let mut settings_watch = None;
     let settings_chat = settings.filter(|name| name.starts_with("ask-chat-"));
     let mut playground_read = false;
     let hello_me = {
@@ -924,15 +923,12 @@ fn world_in_layout(
                             }
                             Some(c::Delivery::Deployment(Box::new(doc)))
                         }
-                        c::Subject::Settings => {
-                            settings_watch = Some(watch);
-                            Some(c::Delivery::Settings(Box::new(c::SettingsDocument {
-                                newest: 0,
-                                settings: List::with_capacity(0),
-                                held: List::with_capacity(0),
-                                pending: List::with_capacity(0),
-                            })))
-                        }
+                        c::Subject::Settings => Some(c::Delivery::Settings(Box::new(c::SettingsDocument {
+                            newest: 0,
+                            settings: List::with_capacity(0),
+                            held: List::with_capacity(0),
+                            pending: List::with_capacity(0),
+                        }))),
                         c::Subject::Chips { tasks } if matches!(goals, Some("chat-goal-linked")) => {
                             let mut chips = List::with_capacity(tasks.len());
                             for number in &tasks {
@@ -1024,10 +1020,6 @@ fn world_in_layout(
                             family_page(&mut root, read, wire::limit_holds_answer(&answer), &mut out);
                         }
                         v1::Read::Setting(setting) => {
-                            if setting.kind == 7 && goals.is_some() {
-                                project_ways(&mut root, read, false, true, false, &mut out);
-                                continue;
-                            }
                             let bytes = settings.and_then(|name| {
                                 if setting.kind == 8
                                     && !matches!(
@@ -1037,11 +1029,7 @@ fn world_in_layout(
                                 {
                                     return None;
                                 }
-                                if how && setting.kind == 7 {
-                                    Some(ways::setting(name))
-                                } else {
-                                    Some(settings_bytes(name, setting.kind))
-                                }
+                                Some(settings_bytes(name, setting.kind))
                             });
                             let value = v1::SettingAnswer {
                                 areas_from: None,
@@ -1281,7 +1269,7 @@ fn world_in_layout(
         finish_settings_proposal(&mut root, settings_chat_watch.expect("settings chat watch"), name, &mut out);
     }
     if let Some(name) = settings.filter(|name| name.starts_with("ask-ways-") || ways::is_how(name)) {
-        ways::press(&mut root, name, settings_watch.expect("ways settings watch"), &mut out);
+        ways::press(&mut root, name, &mut out);
     }
     (root, accounts_watch)
 }
@@ -5097,9 +5085,6 @@ pub(super) fn changes_world(name: &str) -> Domain {
                     &wire::decode_reading(&record.bytes, &v::CEILINGS).expect("gallery setting read").read
                 {
                     match setting.kind {
-                        7 => {
-                            project_ways(&mut root, read, false, false, name != "changes-landed-only", &mut out);
-                        }
                         8 => project_classes(&mut root, read, &mut out),
                         _ => panic!("gallery setting read"),
                     }
@@ -5117,42 +5102,6 @@ pub(super) fn changes_world(name: &str) -> Domain {
     assert!(out.is_empty(), "changes sample settled");
     root
 }
-pub(super) fn project_ways(
-    root: &mut Domain,
-    read: Token,
-    drafts: bool,
-    goals: bool,
-    changes: bool,
-    out: &mut Queue<Request>,
-) {
-    use temper_client_protocol_wire::{self as wire, v1 as v};
-    let ways = v::ProjectWays { drafts, goals, changes, way: 0 };
-    let mut writer = skein_lib::Writer::new(
-        usize::try_from(ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-            .expect("ways fit"),
-    );
-    ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured ways");
-    let value = v::SettingAnswer {
-        areas_from: None,
-        combine_from: None,
-        files: List::with_capacity(0),
-        revision: None,
-        value: Some(writer.finish()),
-    };
-    step(
-        root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Family { family: FORGE, record: Some(wire::setting_answer(&value)) },
-                },
-            },
-        },
-        out,
-    );
-}
-
 pub(super) fn project_classes(root: &mut Domain, read: Token, out: &mut Queue<Request>) {
     use temper_client_protocol_wire::{self as wire, v1 as v};
     let value = v::SettingAnswer {
@@ -5333,33 +5282,17 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
 fn settings_bytes(name: &str, kind: u32) -> Box<[u8]> {
     use temper_client_protocol_wire::v1 as v;
     if kind == 8 {
-        use temper_protocol_reaches::{Classes, Way, classes_record};
+        use temper_protocol_reaches::{Classes, classes_record};
         if matches!(name, "how-reaches" | "how-rules" | "how-rules-card") {
             return ways::reaches_setting(name);
         }
-        let classes =
-            classes_record(&Classes::stock(if name == "how-team" { Way::AgentsReview } else { Way::YouApprove }))
-                .expect("project classes");
+        let classes = classes_record(&if name == "how-team" { Classes::stock() } else { Classes::default() })
+            .expect("project classes");
         let mut writer = skein_lib::Writer::new(
             usize::try_from(classes.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
                 .expect("classes bytes"),
         );
         classes.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured classes");
-        writer.finish()
-    } else if kind == 7 {
-        let shown = name != "settings-all-hidden";
-        let all = shown && name != "settings-goals";
-        let ways = v::ProjectWays {
-            drafts: all && name != "settings-drafts-off",
-            goals: shown && name != "settings-goals-off",
-            changes: all && name != "settings-changes-off",
-            way: if shown { 4 } else { 0 },
-        };
-        let mut writer = skein_lib::Writer::new(
-            usize::try_from(ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                .expect("ways bytes"),
-        );
-        ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured ways");
         writer.finish()
     } else {
         assert_eq!(kind, 6);
@@ -5374,11 +5307,7 @@ fn settings_bytes(name: &str, kind: u32) -> Box<[u8]> {
     }
 }
 pub(super) fn settings_world(name: &str) -> Domain {
-    use temper_client_domain::forge::{
-        self,
-        ways::{Act, Asked, Ways},
-    };
-    let (mut root, _) = world_in_layout(
+    let (root, _) = world_in_layout(
         Solo,
         Address::Settings { project: PROJECT },
         Then::Shown,
@@ -5387,44 +5316,6 @@ pub(super) fn settings_world(name: &str) -> Domain {
         Some(name),
         false,
     );
-    if name == "settings-refused" {
-        let mut out = Queue::uncapped();
-        let shown = root.forge().ways(PROJECT).expect("delivered ways");
-        step(
-            &mut root,
-            Event::Act {
-                action: temper_client_domain::Action::Forge(forge::Act::Ways(Act::Set {
-                    project: PROJECT,
-                    asked: Asked::Ways(Ways { drafts: false, ..shown }),
-                })),
-            },
-            &mut out,
-        );
-        step(&mut root, Event::Client { event: jig_client::Event::Stored }, &mut out);
-        for _ in 0..64 {
-            let Some(request) = out.pop() else { break };
-            if let Some(jig_client::Down::Send { attempt, .. }) = crate::driver::down(request) {
-                step(
-                    &mut root,
-                    Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::Answer {
-                                attempt,
-                                envelope: skein_lib::RequestEnvelope::Final,
-                                answer: Some(jig_client::Answered::Jig(c::Answer::Refused {
-                                    refusal: c::Refusal::NotOffered,
-                                    at: None,
-                                })),
-                                why: None,
-                            },
-                        },
-                    },
-                    &mut out,
-                );
-            }
-        }
-        assert!(root.forge().ways_refused(forge::ways::Control::Ways).is_some());
-    }
     root
 }
 
@@ -5449,12 +5340,12 @@ fn settings_proposal(key: c::ProposalKey, name: &str) -> c::ReadValue {
         List::from_boxed(Box::new([c::Setting::Charter(c::SettingNumber { number: 1 })]))
     } else if name == "ask-chat-proposal-two-projects" {
         List::from_boxed(Box::new([
-            c::Setting::Application { kind: 7, scope: PROJECT, number: 1 },
-            c::Setting::Application { kind: 7, scope: 2, number: 1 },
+            c::Setting::Application { kind: 6, scope: PROJECT, number: 1 },
+            c::Setting::Application { kind: 6, scope: 2, number: 1 },
         ]))
     } else {
         List::from_boxed(Box::new([
-            c::Setting::Application { kind: 7, scope: PROJECT, number: 1 },
+            c::Setting::Application { kind: 6, scope: PROJECT, number: 1 },
             c::Setting::Application { kind: 6, scope: PROJECT, number: 1 },
         ]))
     };
@@ -5486,12 +5377,9 @@ fn settings_proposal(key: c::ProposalKey, name: &str) -> c::ReadValue {
 }
 fn settings_proposal_values(root: &mut Domain, read: Token, out: &mut Queue<Request>) {
     use temper_client_protocol_wire::{self as wire, v1 as v};
-    let mut items = List::with_capacity(2);
-    for kind in [7, 6] {
-        let value = v::SettingValue { value: settings_bytes("settings", kind) };
-        let item = v::ProposalItem { kind, scope: PROJECT, number: 1, edit: v::SettingEdit::Set(value) };
-        items.push(item).expect("proposal items");
-    }
+    let value = v::SettingValue { value: settings_bytes("settings", 6) };
+    let item = v::ProposalItem { kind: 6, scope: PROJECT, number: 1, edit: v::SettingEdit::Set(value) };
+    let items = List::from_boxed(Box::new([item]));
     let record = v::ProposalItemsAnswer { items, owned_approval: false };
     step(
         root,

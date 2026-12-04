@@ -584,7 +584,7 @@ fn run_to(
     let first = previous.is_none();
     let peer = fake_llm(landing_scripts(ANSWER, forge));
     peer.configure(root);
-    let script = if first { person::adopt_and_start_change(forge) } else { person::found() };
+    let script = if first { person::adopt_and_start_change() } else { person::found() };
     let clock = Clock::new();
     let mut binary = serve(root);
     let streams = binary.take_streams().expect("serve pipes");

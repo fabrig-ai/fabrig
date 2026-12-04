@@ -24,7 +24,9 @@ impl Forge {
     pub(crate) fn new(transport: temper_fake_git_hosted::Typed, story: Story) -> Self {
         let content: &[u8] = if matches!(story, Story::Merge) { b"topic\n" } else { b"base\n" };
         let mut tree = BTreeMap::from([(b"conflict.txt".to_vec(), content.to_vec())]);
-        if crate::stories::repository_walk() {
+        if crate::stories::recovery::merge_granted() {
+            tree.insert(b"README.md".to_vec(), crate::stories::recovery::README.to_vec());
+        } else if crate::stories::repository_walk() {
             tree.extend(crate::stories::walk_files(story));
         }
         Self {

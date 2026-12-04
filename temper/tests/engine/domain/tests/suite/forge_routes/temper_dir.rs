@@ -2,7 +2,7 @@
 use super::approval_identity::{
     adopt_with_identity, box_owner, forge_with_only_temper, post_approval_read, seed_person_link, settle,
 };
-use super::light_rules::{change_row, pushed_path_change_after_adoption, pushed_path_change_as};
+use super::light_rules::{change_row, pushed_path_change_after_adoption, pushed_path_change_before_result};
 use super::*;
 use jig_domain_core::{AtBound, Bound, WaitKind, WaitObject, reads};
 use skein_forge::api::{Commit, Read};
@@ -61,7 +61,7 @@ fn before_adoption_as(
         mode,
         sign_off,
         files,
-        StoryLimits { person_executor: true, ..StoryLimits::default() },
+        StoryLimits { person_executor: true, turn: way == Way::Turn, ..StoryLimits::default() },
         way,
         figure,
     )
@@ -87,29 +87,35 @@ fn before_adoption_with(
     way: Way,
     figure: Option<Duration>,
 ) -> World {
-    let mut world = World::configured_limits(true, true, true, 1000, Gate::default(), None, limits)
-        .with_landing_deployment(Box::new([engine::LandingRule {
-            sets: Box::new([]),
-            connector: 0,
-            kind: 4,
-            enforce: true,
-            pattern: authority::Pattern {
-                segments: Box::new([b"forge".as_slice().into()]),
-                last: authority::Last::Open(Box::new([])),
-            },
-            ci: false,
-            up_to_date: false,
-            gates: Box::new([]),
-            approvals: Box::new([]),
-        }]));
+    let mut world = World::configured_limits(
+        true,
+        true,
+        true,
+        1000,
+        Gate::default(),
+        None,
+        StoryLimits { scripted_ways: true, ..limits },
+    )
+    .with_landing_deployment(Box::new([engine::LandingRule {
+        sets: Box::new([]),
+        connector: 0,
+        kind: 4,
+        enforce: true,
+        pattern: authority::Pattern {
+            segments: Box::new([b"forge".as_slice().into()]),
+            last: authority::Last::Open(Box::new([])),
+        },
+        ci: false,
+        up_to_date: false,
+        gates: Box::new([]),
+        approvals: Box::new([]),
+    }]));
     if let Some(figure) = figure {
         world.env.limits.waits.sign_off = figure;
         let people = &mut world.env.limits.people;
         people.sign_in_lifetime = people.sign_in_lifetime.saturating_add(figure);
     }
     let mut world = world.with_settings_owner_configured(owner, |config| {
-        let implementer = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 2);
-        implementer.expect("world's producer charter").name = Some(b"implementer".as_slice().into());
         config.forges[0].mode = mode;
         if let Some(sign_off) = sign_off {
             let landing = temper_engine_domain_world::oracle::config::landing(config, PROJECT);
@@ -126,6 +132,8 @@ fn before_adoption_with(
     });
     forge_with_only_temper(&mut world);
     for (path, body) in files {
+        let bytes = u32::try_from(body.len()).expect("bounded fixture method file");
+        world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(bytes);
         fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, body, 1)
             .expect("seed landing tip before adoption");
     }
@@ -286,13 +294,43 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
     world.close();
 }
 
+const LIGHT_METHOD: &[(&[u8], &[u8])] = &[
+    (b".temper/ways.toml", b"offer = ['change']\n"),
+    (
+        b".temper/ways/change.toml",
+        br"headline = 'Change the method'
+start = 'change'
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = []
+landing = { ci = false, up_to_date = false }
+[tasks.build]
+executor = { agent = 'planner' }
+contract = 'change'
+",
+    ),
+    METHOD[2],
+];
+
 fn change_with_linked_owner(way: Way, base_edit: Option<&[u8]>, figure: Option<Duration>) -> (World, u64) {
     let identity = people::IdentityKey { provider: 3, subject: b"owner".as_slice().into() };
-    let mut fixture = before_adoption_as(&identity, forge_top::Mode::Connected, Some(true), &[], way, figure);
+    // A turn's bounded sign-off is not a review wait. Start that story in a
+    // project way without the stock way's review, then change the method.
+    let files = if way == Way::Turn { LIGHT_METHOD } else { &[] };
+    let mut fixture = before_adoption_as(&identity, forge_top::Mode::Connected, Some(true), files, way, figure);
     seed_person_link(&mut fixture, &identity, 7);
     adopt_with_identity(&mut fixture, identity);
-    let (mut world, task, _, _) =
-        pushed_path_change_after_adoption(restore_adoption(fixture), b"main", METHOD, base_edit);
+    let (mut world, task, head, _, result) =
+        pushed_path_change_before_result(restore_adoption(fixture), b"main", METHOD, base_edit, None);
+    world.send(result);
+    if way == Way::Turn {
+        let row = change_row(&world, task);
+        goal_landing::pass_landing_ci(&mut world, &row, translate::commit(head));
+    } else {
+        light_rules::approve_way_review(&mut world, task);
+    }
     if base_edit.is_some() {
         for _ in 0..400 {
             let row = change_row(&world, task);
@@ -349,7 +387,15 @@ fn a_turn_owner_sign_off_goes_overdue_in_project_waits() {
     // Give the story time for its initial reads and repeat polls without skipping any forge reply.
     const SIGN_OFF_FIGURE: Duration = Duration::from_secs(90);
     let (mut world, task) = change_with_linked_owner(Way::Turn, None, Some(SIGN_OFF_FIGURE));
-    let since = change_row(&world, task).change.since;
+    let row = change_row(&world, task);
+    let ask = row.owner_ask.unwrap_or_else(|| {
+        let facts: Vec<_> = std::iter::from_fn(|| world.root.pop_fact()).collect();
+        panic!(
+            "owner sign-off has an admitted question: {row:?}; phase={:?}; facts={facts:?}",
+            live_task(&world, task).phase
+        )
+    });
+    let since = ask.since;
     let at = Wall::from_nanos(since.as_nanos() + SIGN_OFF_FIGURE.as_nanos());
     let bounded = sign_off_wait(&mut world, task);
     assert_eq!(bounded.wait.since, since);
@@ -357,7 +403,6 @@ fn a_turn_owner_sign_off_goes_overdue_in_project_waits() {
     assert_eq!(bounded.position.place, reads::WaitPlace::Bounded { at });
     let WaitObject::Procedure { step, things } = &bounded.wait.object else { panic!("owner sign-off procedure") };
     assert_eq!(*step, CHANGE_GATING);
-    let ask = change_row(&world, task).owner_ask.expect("owner sign-off has an admitted question");
     assert_eq!(
         things.iter().map(|thing| (thing.what, thing.number)).collect::<Vec<_>>(),
         [(THING_OWNER_SIGN_OFF, u64::from(PROJECT)), (THING_TASK, ask.task)]
@@ -476,7 +521,12 @@ fn assert_methodless_reads(world: &World, head: Commit, base: Commit, expected_w
         .collect();
     // The post-landing home read can also list a tip, so check the landing probe's first two reads.
     assert!(probes.starts_with(&[head, base]), "probe both exact tips: {probes:?}");
-    assert!(!reads.iter().any(|(_, read)| *read == Read::Compare { before: base, after: head }));
+    // The stock review compares the pull before the method check starts. The
+    // check itself must use its two endpoint probes, not a second compare.
+    let first_probe = reads.iter().position(|(_, read)| {
+        matches!(read, Read::File { path, head: tip, .. } if path.as_ref() == b".temper" && *tip == head)
+    }).expect("pinned head probe");
+    assert!(!reads[first_probe..].iter().any(|(_, read)| *read == Read::Compare { before: base, after: head }));
     for object in [head, base] {
         let root_pages = reads.iter().filter(|(_, read)| *read == Read::Tree { object, page: 1 }).count();
         assert_eq!(root_pages, expected_walks, "walks of the landing pair");
@@ -560,7 +610,8 @@ fn a_change_beyond_the_comparison_cap_waits_for_an_owner_only_if_it_edits_ci() {
                 forge_rows: Some(8),
                 ..StoryLimits::default()
             },
-        );
+        )
+        .with_sign_in_lifetime(Duration::from_secs(3600));
         adopt_with_identity(&mut world, forge_top::user_key(1, 7));
         let world = restore_adoption(world);
         let paths: Vec<_> = (0..FILES).map(|file| format!("src/file{file:02}").into_bytes()).collect();
@@ -595,13 +646,15 @@ fn a_change_beyond_the_comparison_cap_waits_for_an_owner_only_if_it_edits_ci() {
 
 #[test]
 fn ci_ignores_the_writer_and_member_but_an_owners_request_repairs() {
-    let (mut world, task, head, _) = pushed_path_change_as(
+    let (mut world, task, head, _, result) = pushed_path_change_before_result(
         world_with_sign_off(false),
         b"main",
         &[(b".temper/ci.toml", b"format = 1\n")],
         None,
         Some(2),
     );
+    world.send(result);
+    light_rules::approve_way_review(&mut world, task);
     settle(&mut world);
     assert!(matches!(change_row(&world, task).change.state, State::Queued { .. }));
     assert_eq!(world.merges, 0);

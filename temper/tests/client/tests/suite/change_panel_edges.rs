@@ -8,17 +8,23 @@ use temper_engine_domain as engine;
 
 type ClientWorld = World<Temper, Joint>;
 
-fn change_world() -> (ClientWorld, u64) {
+fn change_world_with_producer(produced: bool) -> (ClientWorld, u64) {
     let limits = fixtures::domain_limits();
     let mut front = Joint::with_change_landing(fixtures::SEED, &limits);
-    front.engine.forge =
-        Some(temper_engine_domain_world::forge_stand::ForgeStand::with_checks(fixtures::REPOSITORIES, &[b"build"]));
-    fixtures::adopt_change_repository(&mut front);
-    front.engine.forge.as_mut().expect("fake forge").push_branch(7, b"temper/qa");
-    let task = fixtures::goal_with_pushed_change(&mut front, b"temper/qa");
+    let task = if produced {
+        fixtures::produced_change(&mut front, false).0
+    } else {
+        fixtures::adopt_copy_ways(&mut front, &[b"build"]);
+        front.engine.forge.as_mut().expect("stand").push_branch(7, b"temper/qa");
+        fixtures::goal_with_pushed_change(&mut front, b"temper/qa")
+    };
     let world =
         World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
     (world, task)
+}
+
+fn change_world() -> (ClientWorld, u64) {
+    change_world_with_producer(true)
 }
 
 fn tick(world: &mut ClientWorld) {
@@ -54,7 +60,7 @@ fn review(world: &mut ClientWorld, client: ClientId) -> u64 {
 // client/forge/served.md, 2: a change ended before its page opens keeps its last panel.
 #[test]
 fn late_open_landed_change_keeps_its_final_panel() {
-    let (mut world, task) = change_world();
+    let (mut world, task) = change_world_with_producer(false);
     let client = world.client(fixtures::PARTY, fixtures::inbox());
     let mut delegate = None;
     for _ in 0..100 {
@@ -62,8 +68,11 @@ fn late_open_landed_change_keeps_its_final_panel() {
         let front = world.front();
         delegate = front.engine.store.rows.keys().find_map(|key| {
             if let engine::Key::Core(jig_domain_core::Key::Tasks(jig_domain_tasks::Key::Live(number))) = key
-                && *number != task
                 && front.hosted_attempt(*number).is_some()
+                && front.engine.task(*number).is_some_and(|row| {
+                    matches!(row.contract, jig_domain_tasks::Contract::Verdict { .. })
+                        && row.requester == jig_domain_tasks::Party::Task(task)
+                })
             {
                 Some(*number)
             } else {
@@ -87,7 +96,8 @@ fn late_open_landed_change_keeps_its_final_panel() {
     }
     assert!(
         world.front().engine.task(task).is_none(),
-        "setup: the change must end before its task page is ever opened"
+        "setup: the change must end before its task page is ever opened: {:?}",
+        world.front().engine.store.change(task).as_ref().map(|row| &row.change.state)
     );
     assert!(world.root(client).person().forge().panel().is_none());
     world.go(client, fixtures::task_page(task));

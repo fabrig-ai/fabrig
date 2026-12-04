@@ -21,20 +21,19 @@ A project is where work happens: the repositories adopted into it, one of them i
   (temper help party).
 - **Its policy** is its own: what its work may do and spend, and what
   each role may start (temper help policy).
-- **Its ways,** in `project-ways`, govern drafts in chats, Work's Goals and
-  Changes filters and the way a goal starts by. The filters'
-  switches hide no rail entry; their work stays under Work's All filter.
-  Its `project-questions` setting gives a change's question route when its
-  maker names none (temper help settings). Its `project-words` gives How work
-  runs its headline and lede when the project runs a way of its own;
-  Ask temper writes them with its proposals.
+- **Its ways** come from `.temper/` in its home repository, or from the
+  stock if the home has no `ways.toml` or the project has no home. A way's
+  start recipe says what work it makes; a chat's exits offer the project's
+  ways. `way list --project PROJECT` shows what is offered. Its
+  `project-questions` setting gives a change's question route when its
+  maker names none (temper help settings).
 - **Its period** holds what its work may spend; each member's pool is
   drawn from it (temper help budget).
 
 A project's `project-classes` setting says when agents decide, then tell you;
 ask you; or ask you even when away. Four kinds always wait: money,
-irreversible acts, rules and other. The project's way sets its classes;
-you can change them as any setting (temper help settings).
+irreversible acts, rules and other. Change the classes as any setting
+(temper help settings). A way can give its work its own classes.
 
 ## How it changes
 
@@ -97,8 +96,8 @@ you can change them as any setting (temper help settings).
 - **ctl:** `me` lists your projects; `project make NAME --key KEY` makes one; `forge setup` and `forge connect`
   can make one with its first repository (temper help forge);
   `repository adopt` adds a repository; `task list`, `inbox` and
-  `model list` read one project's, and `chat start --template chat` starts a chat in
-  one; `project show` reads a project: whether it is public and its
+  `model list` read one project's, and `chat start` starts a chat with
+  its own copy in one; `project show` reads a project: whether it is public and its
   public page's path, its homes, its roles with their
   parties, its spends, its open period and each party's pool in it;
   `project fund` raises its period spend or a role's;

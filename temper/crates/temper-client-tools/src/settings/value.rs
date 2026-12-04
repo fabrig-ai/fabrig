@@ -42,22 +42,6 @@ pub(crate) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
                 w::QuestionsRoute::Up => b"up",
             });
         }
-        7 => {
-            let Ok(value) = w::ProjectWays::decode(&w::CEILINGS, &mut reader) else { return false };
-            if !reader.is_empty() {
-                return false;
-            }
-            out.object_start();
-            out.key(b"drafts");
-            out.boolean(value.drafts);
-            out.key(b"goals");
-            out.boolean(value.goals);
-            out.key(b"changes");
-            out.boolean(value.changes);
-            out.key(b"way");
-            out.unsigned(u64::from(value.way));
-            out.object_end();
-        }
         8 | 14 | 15 => {
             return settings_form::render::application_value(kind, bytes, out);
         }

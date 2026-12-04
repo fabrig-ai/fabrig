@@ -52,7 +52,8 @@ impl Intent {
                 };
                 Intent::Edit { owner: *owner, party: *party, name: *name, recalled }
             }
-            Event::Loaded { .. } | Event::LoadFailed { .. } => {
+            Event::EraseCharter { .. } => unreachable!("this world has no task records for a charter walk"),
+            Event::Loaded { .. } | Event::LoadFailed { .. } | Event::CharterMatched { .. } => {
                 unreachable!("a caller starts with a call")
             }
         }

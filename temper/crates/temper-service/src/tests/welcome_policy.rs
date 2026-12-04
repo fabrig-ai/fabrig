@@ -71,7 +71,6 @@ fn generated_with_test(test: Option<&[u8]>) -> (engine::Config, engine::Limits) 
             allowance: u64::MAX,
             ..temper_engine_domain::room::HostPart::EMPTY
         },
-        ways_stock: crate::stock::ways(),
         kinds: Box::default(),
         period_span: crate::stock::PERIOD_SPAN,
         kinds_stock: Box::default(),
@@ -92,7 +91,6 @@ fn generated_with_test(test: Option<&[u8]>) -> (engine::Config, engine::Limits) 
                 ..temper_engine_domain::room::HostPart::EMPTY
             },
             kinds_stock: crate::stock::forge(&limits),
-            ways_stock: Box::default(),
             machine: Some(crate::system::machine_config(settings.test_github.as_ref())),
             period_span: crate::stock::PERIOD_SPAN,
             core,
@@ -234,14 +232,12 @@ fn a_fresh_box_me_lists_the_stock_charters_at_fabrig_scale() {
 }
 
 // Charter number, maximum turns, and wall seconds, in offer order.
-const STOCK_OFFERS: [(u32, u32, u64); 12] = [
-    (1, 64, 3600),
+const STOCK_OFFERS: [(u32, u32, u64); 10] = [
     (2, 800, 28_800),
     (4, 800, 28_800),
     (5, 800, 28_800),
     (9, 4, 300),
     (11, 64, 3600),
-    (12, 64, 3600),
     (13, 800, 28_800),
     (14, 800, 28_800),
     (15, 800, 28_800),
@@ -313,7 +309,7 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
     // Init runs the Standard profile; also prove the stricter product question.
     assert_eq!(limits.policy_bytes, 16_384);
     assert!(config.core.seed_projects.is_empty());
-    assert_eq!(config.kinds_stock.len(), 19);
+    assert_eq!(config.kinds_stock.len(), 16);
     assert!(config.kinds_stock.iter().any(|row| (row.kind, row.scope, row.number) == (9, 0, 17)));
     let stock = config.core.defaults.policies.get(&1).expect("stock policy 1");
     let snapshot =
@@ -458,7 +454,7 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
     );
     let bytes = people::policy_bytes(&snapshot).expect("exact joined snapshot bytes");
     // The write job adds one 8-byte executor place to each of the four policy authorities.
-    assert_eq!(bytes, 6_583);
+    assert_eq!(bytes, 6_519);
     std::eprintln!(
         "real init joined policy: {bytes}/8192 requested bytes, configured bound {}; profile project capacity {capacity}; adopted=2; owner=39, repositories=64 bytes each; next welcome MakeProject refuses Projects",
         limits.policy_bytes

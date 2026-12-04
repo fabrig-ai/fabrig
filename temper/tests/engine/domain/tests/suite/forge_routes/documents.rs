@@ -4,8 +4,10 @@
 use super::*;
 use jig_domain_core::Document;
 use jig_domain_link::EndpointBound;
+use temper_engine_domain_world::starting;
 
 const CHANNEL: Token = Token::new(7);
+const STOCK_CHAT: u32 = 17;
 const CHAT: Token = Token::new(92);
 const CONTINUE: Token = Token::new(93);
 const PROJECT: u32 = 1;
@@ -339,14 +341,27 @@ fn chat_with_document(world: &mut World) -> engine::Assignment {
     bounds.message_bytes = world.env.limits.tasks.message_bytes.max(world.env.limits.tasks.result_bytes);
     bounds.inbox = world.env.limits.tasks.run_inbox;
     world.send(event);
-    let ask = world.chat(PROJECT, b"Follow the README document");
-    assigned_chat(world, 92, ask)
+    world.work_answers = Some(Vec::new());
+    let answer = starting::begin_chat(
+        world,
+        92,
+        engine::StartChat {
+            project: PROJECT,
+            words: b"Follow the README document".as_slice().into(),
+            budget: None,
+            deadline: None,
+            llm: None,
+            after: Box::new([]),
+        },
+    );
+    let (task, _, _) = starting::started(answer, b"chat");
+    starting::assigned(world, task)
 }
 
 #[test]
 fn a_proposed_charter_document_reaches_a_later_runs_brief() {
     let (mut world, head) = settings_world();
-    let (against, mut value) = shown_charter(&mut world, 1);
+    let (against, mut value) = shown_charter(&mut world, STOCK_CHAT);
     let document = serde_json::json!({
         "forge": "forge.example", "repository": "org/repo", "branch": "main", "path": "README.md"
     });
@@ -355,7 +370,7 @@ fn a_proposed_charter_document_reaches_a_later_runs_brief() {
         world.signed_in.expect("owner"),
         against,
         80,
-        document_items(1, &value),
+        document_items(STOCK_CHAT, &value),
     ));
     world.until(Until::Ready);
     let proposal = world
@@ -367,7 +382,7 @@ fn a_proposed_charter_document_reaches_a_later_runs_brief() {
         })
         .unwrap_or_else(|| panic!("document proposal refused: {:?}", world.web_replies));
     accept_document(&mut world, proposal, against);
-    let (revision, shown) = shown_charter(&mut world, 1);
+    let (revision, shown) = shown_charter(&mut world, STOCK_CHAT);
     assert_eq!(revision, against + 1);
     let mut expected = document;
     expected["heading"] = serde_json::Value::Null;
@@ -381,7 +396,7 @@ fn a_proposed_charter_document_reaches_a_later_runs_brief() {
 #[test]
 fn applied_charter_documents_keep_null_and_named_headings() {
     let (mut world, head) = settings_world();
-    for number in [1, 2] {
+    for number in [STOCK_CHAT, 2] {
         for heading in [serde_json::Value::Null, serde_json::json!("Rules")] {
             let (against, mut value) = shown_charter(&mut world, number);
             let document = serde_json::json!({

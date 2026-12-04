@@ -6,7 +6,6 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
 use skein_lib::{Duration, Queue, ReplyTo, Token};
-use smith_agent_world::Job;
 use smith_domain_run as run;
 use temper_engine_domain as engine;
 use temper_engine_domain::{Delivery, Key, Record};
@@ -18,7 +17,7 @@ mod report;
 // Writes for the system goal world's approval, planning and five-task route.
 const GOAL_WRITES: u32 = 4_735;
 
-const PLAN: &[u8] = br#"{"batch":[{"executor":{"kind":"agent","charter":1},"spec":{"words":"@report Complete the goal's first task"},"contract":{"kind":"report","words":128},"authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":10},"notes":0}}]}"#;
+const PLAN: &[u8] = br#"{"words":"@report Complete the goal's first task","recipe":"report"}"#;
 
 fn plan_script() -> Script {
     let call = |name: &[u8], arguments: &[u8]| Turn {
@@ -29,7 +28,7 @@ fn plan_script() -> Script {
     Script {
         cue: b"@goalplan".as_slice().into(),
         turns: Box::new([
-            call(b"delegate", PLAN),
+            call(b"start", PLAN),
             call(b"wait", b"{}"),
             Turn {
                 lines: Box::new([Line::Text { text: b"Waiting for the first task.".as_slice().into() }]),
@@ -43,6 +42,8 @@ fn plan_script() -> Script {
 
 fn configured() -> Driver {
     let mut limits = walking::limits();
+    limits.tasks.spec_bytes = 512;
+    limits.tasks.parameters = 2;
     limits.fleet.slots = 5;
     limits.fleet.attempts = 8;
     limits.fleet.calls = 4;
@@ -55,7 +56,6 @@ fn configured() -> Driver {
     limits.tasks.delegates = 3;
     limits.tasks.depth = 2;
     limits.tasks.batch = 3;
-    limits.tasks.spec_bytes = 128;
     limits.tasks.inbox_messages = 7;
     limits.tasks.inbox_bytes = 1024;
     limits.people.people = 4;
@@ -78,6 +78,7 @@ fn configured() -> Driver {
     limits.journal.result_bytes = 1024;
     let config = std::array::from_fn(|_| {
         let mut config = world::config(903);
+        world::reporting_config(&mut config);
         let mut rules = config.core.defaults.rules.clone();
         // Leave the standing goal and chat room to fund their planned delegates.
         rules.maximum_run_spend = 10;
@@ -115,169 +116,14 @@ fn configured() -> Driver {
     driver
 }
 
-/// Sign `user` in; the person and session its reply names. Person numbers
-/// come from the replies: a first start seeds the configured owners.
-fn sign_in(driver: &mut Driver, user: u64, reply: u64) -> (u64, u64) {
-    driver.send(engine::Event::Party(engine::PartyInput::SignedIn {
-        until: None,
-        held: None,
-        reply_to: ReplyTo::new(Token::new(reply)),
-        identity: people::Identity {
-            key: temper_engine_domain_forge::user_key(1, user),
-            login: b"person".as_slice().into(),
-            name: b"Person".as_slice().into(),
-        },
-    }));
-    driver.settle();
-    driver
-        .delivered
-        .iter()
-        .find_map(|delivery| match delivery {
-            Delivery::WebReply { to, reply: people::Reply::SignedIn { person, sign_in, .. } }
-                if *to == ReplyTo::new(Token::new(reply)) =>
-            {
-                Some((*person, *sign_in))
-            }
-            _ => None,
-        })
-        .expect("signed in")
-}
-
-/// A goal the person asks for under the deployment's charter.
-fn goal(driver: &Driver, spec: &[u8], budget: u64, priority: u32) -> jig_domain_people::PartyIntent {
-    temper_engine_domain_world::walking::goal_from(
-        driver.chat_ask(1, spec),
-        people::TaskExecutor::Agent { charter: 1 },
-        jig_test_profile::fixtures::Goal { budget, priority, deadline: None },
-    )
-}
-
-fn proposed_goal(spec: &[u8], budget: u64, priority: u32) -> jig_domain_people::PartyIntent {
-    let mut ask = jig_test_profile::fixtures::propose_goal(temper_engine_domain_world::walking::goal(
-        1,
-        spec,
-        people::TaskExecutor::Agent { charter: 1 },
-        jig_test_profile::fixtures::Goal { budget, priority, deadline: None },
-    ));
-    let Some(jig_domain_contract::ops::Op::Propose {
-        proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(batch)),
-        ..
-    }) = ask.ops.get_mut(0)
-    else {
-        panic!("goal proposal")
-    };
-    batch[0].authority.tools = 3;
-    batch[0].authority.delegation =
-        people::Delegation { kinds: Box::new([people::Executor::Charter(1)]), tasks: 3, depth: 1 };
-    batch[0].contract = people::Contract::Report { words: 128 };
-    batch[0].wake.as_mut().expect("goal fixture names its wake policy").results = people::ResultsWake::LastOrFailure;
-    ask
-}
-
 #[test]
-#[expect(clippy::too_many_lines, reason = "the story follows proposal, approval, planning, and completion")]
-fn a_smith_goal_is_proposed_accepted_planned_and_done() {
+fn a_smith_goal_is_started_planned_and_done() {
     let mut driver = configured();
     driver.send(world::hello(5));
     driver.settle();
-    let (owner, owner_session) = sign_in(&mut driver, 7, 301);
-    let (maintainer, maintainer_session) = sign_in(&mut driver, 8, 302);
-    let (member, member_session) = sign_in(&mut driver, 9, 303);
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: ReplyTo::new(Token::new(304)),
-                sign_in: owner_session,
-                key: [34; 16],
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::SetRoles {
-                holdings: Box::new([
-                    people::Holding { person: owner, role: people::Role::Owner },
-                    people::Holding { person: maintainer, role: people::Role::Maintainer },
-                    people::Holding { person: member, role: people::Role::Member },
-                ]),
-            },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
+    driver.sign_in();
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = proposed_goal(b"@goalplan Ship the goal", 150, 7);
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(305)),
-                    sign_in: member_session,
-                    key: [35; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    let proposal = driver
-        .delivered
-        .iter()
-        .find_map(|delivery| match delivery {
-            Delivery::WebReply {
-                reply: people::Reply::Outcome(people::Outcome::Proposed { proposal, .. }), ..
-            } => Some(*proposal),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("goal proposal committed: {:?}", driver.delivered));
-    assert!(
-        !driver
-            .store
-            .rows
-            .values()
-            .any(|row| matches!(row, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(_)))))
-    );
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: ReplyTo::new(Token::new(306)),
-                sign_in: maintainer_session,
-                key: [36; 16],
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::DecideProposal {
-                proposer: people::Proposer::Party(member),
-                proposal,
-                decision: people::ProposalDecision::Accept,
-                running: None,
-            },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    // A decided proposal moves to its history family.
-    assert!(
-        matches!(driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::DecidedProposal(proposal)))),
-        Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::DecidedProposal(row))))
-            if row.state == tasks::PersonProposalState::Accepted { by: tasks::Party::Person(maintainer) }),
-        "{:?}",
-        driver.delivered.iter().rev().take(3).collect::<Vec<_>>()
-    );
-    let goal = driver
-        .delivered
-        .iter()
-        .find_map(|delivery| match delivery {
-            Delivery::Assigned { assignment, .. } if assignment.task > 0 => Some(assignment.clone()),
-            _ => None,
-        })
-        .unwrap_or_else(|| {
-            panic!("accepted goal assigned: delivered={:?} rows={:?}", driver.delivered, driver.store.rows)
-        });
+    let goal = world::start_reporting(&mut driver, 34, b"@goalplan Ship the goal", false);
     let mut planner = world::scripted_waiting_agent_for(&goal, None, plan_script());
     world::run_assignment(&mut driver, &goal, &mut planner);
     assert!(matches!(planner.answer(), run::Answer::Parked { .. }), "{:?}", planner.answer());
@@ -289,7 +135,11 @@ fn a_smith_goal_is_proposed_accepted_planned_and_done() {
             _ => None,
         })
         .expect("plan assigned its first task");
-    let mut worker = world::agent_for(&child, None, Job::Reporting);
+    let script = Script {
+        cue: b"@report".as_slice().into(),
+        turns: Box::new([crate::composed::call(b"finish", br#"{"report":"First task complete."}"#)]),
+    };
+    let mut worker = world::scripted_agent_for(&child, script);
     world::run_assignment(&mut driver, &child, &mut worker);
     assert!(matches!(worker.answer(), run::Answer::Accepted { outcome: run::outcome::Declared::Report(_), .. }));
     let resumed = driver
@@ -325,14 +175,14 @@ fn a_smith_goal_is_proposed_accepted_planned_and_done() {
 }
 
 fn burst_parent_script() -> Script {
-    let child = r#"{"executor":{"kind":"agent","charter":1},"spec":{"words":"@burst Send one coordinator update"},"contract":{"kind":"report","words":128},"authority":{"tools":2,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":10},"notes":0}}"#;
+    let child = r#"{"words":"@burst Send one coordinator update","recipe":"report"}"#;
     let delegate = format!(r#"{{"batch":[{child},{child},{child}]}}"#).into_bytes();
     Script {
         cue: b"@burstplan".as_slice().into(),
         turns: Box::new([
             Turn {
                 lines: Box::new([Line::Call {
-                    name: b"delegate".as_slice().into(),
+                    name: b"start".as_slice().into(),
                     arguments: delegate.into_boxed_slice(),
                 }]),
                 finish: Finish::ToolCalls,
@@ -407,40 +257,9 @@ fn a_smith_coordinator_is_woken_once_by_a_burst() {
     let mut driver = configured();
     driver.send(world::hello(5));
     driver.settle();
-    let (_, owner_session) = sign_in(&mut driver, 7, 401);
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = goal(&driver, b"@burstplan Coordinate updates", 50, 1);
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(402)),
-                    sign_in: owner_session,
-                    key: [42; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
+    driver.sign_in();
     driver.settle();
-    let coordinator = driver
-        .delivered
-        .iter()
-        .find_map(|delivery| match delivery {
-            Delivery::WebReply {
-                reply: people::Reply::Outcome(people::Outcome::Created { first: task, last, given: None }),
-                ..
-            } => {
-                assert_eq!(task, last, "one template task");
-                Some(*task)
-            }
-            _ => None,
-        })
-        .expect("coordinator goal started");
+    let coordinator = world::start_reporting(&mut driver, 41, b"@burstplan Coordinate updates", false).task;
     let first = driver
         .delivered
         .iter()
@@ -456,7 +275,7 @@ fn a_smith_coordinator_is_woken_once_by_a_burst() {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(403)),
-                sign_in: owner_session,
+                sign_in: driver.session(),
                 key: [43; 16],
             },
             jig_domain_contract::requests::ApplicationScope::Project(1),

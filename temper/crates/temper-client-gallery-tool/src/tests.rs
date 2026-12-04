@@ -489,42 +489,18 @@ fn reference_lede_names_the_worlds_templates_in_number_order() {
 }
 
 #[test]
-fn each_settings_switch_off_keeps_its_value_and_changes_its_navigation() {
-    for (name, off, changes) in [
-        ("settings-drafts-off", "Chats can write drafts", true),
-        ("settings-goals-off", "Goals", true),
-        ("settings-changes-off", "Changes", false),
-    ] {
-        let sample = samples::samples().into_iter().find(|sample| sample.name == name).expect("switch-off sample");
-        let view = view(&sample);
-        let tree = view.tree();
-        for label in ["Chats can write drafts", "Goals", "Changes"] {
-            let check = tree
+fn settings_has_no_retired_project_switches() {
+    let sample = samples::samples().into_iter().find(|sample| sample.name == "settings").expect("settings sample");
+    let view = view(&sample);
+    for label in ["Chats can write drafts", "Goals", "Changes"] {
+        assert!(
+            !view
+                .tree()
                 .nodes()
                 .iter()
-                .find(|node| node.role == Role::Check && node.name.as_deref() == Some(label.as_bytes()))
-                .expect("exact project switch name");
-            assert_eq!(check.states.as_slice().contains(&skein_ui::State::Pressed), label != off, "{name}: {label}");
-        }
-        let root = samples::domain(&sample);
-        let filters = temper_client_domain::pages::work::shown(
-            &temper_client_domain::pages::work::Filters {
-                goals: 1,
-                changes: 1,
-                ..temper_client_domain::pages::work::Filters::default()
-            },
-            temper_client_domain::pages::work::overrides(&root, 1),
+                .any(|node| node.role == Role::Check && node.name.as_deref() == Some(label.as_bytes())),
+            "retired switch: {label}"
         );
-        for (label, present, expected) in
-            [("Goals", filters.goals, off != "Goals"), ("Changes", filters.changes, changes)]
-        {
-            assert_eq!(present, expected, "{name}: {label} Work filter");
-        }
-        let ways = tree
-            .nodes()
-            .iter()
-            .any(|node| node.role == Role::Heading { level: 2 } && node.name.as_deref() == Some(b"Ways of working"));
-        assert_eq!(ways, off != "Goals", "{name}: ways");
     }
 }
 

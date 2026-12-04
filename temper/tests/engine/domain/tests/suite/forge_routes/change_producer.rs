@@ -1,6 +1,6 @@
 //! A change keeps its named producer and role LLM choices through delegation and assignment
 //! (temper/docs/design/domain/agent/tools-change.md, 1; temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/change/gates.md, 3).
-use super::goal_branch::goal_request;
+use super::goal_branch;
 use super::*;
 use jig_domain_link::EndpointBound;
 
@@ -34,17 +34,35 @@ fn choice(model: u8) -> tasks::LlmChoice {
 }
 
 fn goal(allow_producer: bool) -> (World, engine::Assignment) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
         STEPS,
         Gate { agent: true, ..Gate::default() },
         None,
-        StoryLimits { result_bytes: Some(RESULT_BYTES), ..StoryLimits::default() },
+        goal_branch::with_goals(StoryLimits { result_bytes: Some(RESULT_BYTES), ..StoryLimits::default() }),
     )
     .with_producer_model(SECOND);
-    world.adopt();
+    let world = if allow_producer {
+        world
+    } else {
+        world.with_settings_owner_configured(&forge_top::user_key(1, 7), |config| {
+            for project in &mut config.core.seed_projects {
+                for role in &mut project.policy.policy.roles {
+                    role.authority.delegation.kinds = role
+                        .authority
+                        .delegation
+                        .kinds
+                        .iter()
+                        .copied()
+                        .filter(|kind| *kind != authority::Executor::Charter(PRODUCER))
+                        .collect();
+                }
+            }
+        })
+    };
+    let mut world = goal_branch::direct_method(world, b"goal");
     let mut event = protocol::hello_slots(CHANNEL, 2, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
@@ -55,31 +73,8 @@ fn goal(allow_producer: bool) -> (World, engine::Assignment) {
         .map(|model| EndpointBound { endpoint: model.endpoint, window: model.window, output: model.output })
         .collect();
     world.send(event);
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    // Role choices run on main, whose landing rule requires a review.
-    batch[0].symbols = Box::new([]);
-    if !allow_producer {
-        batch[0].authority.delegation.kinds = Box::new([
-            people::Executor::Charter(1),
-            people::Executor::Charter(REVIEWER),
-            people::Executor::Procedure(2),
-        ]);
-    }
-    let goal = assigned_chat(
-        &mut world,
-        GOAL_REQUEST,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal =
+        goal_branch::assign_goal(&mut world, GOAL_REQUEST, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
     (world, goal)
 }
@@ -178,7 +173,7 @@ fn a_change_names_its_producer_and_llm_and_its_tasks_run_under_them() {
         live_task(&world, change)
             .spec
             .parameters
-            .contains(&tasks::Parameter::Bytes { name: 11, value: b"2;1;0".as_slice().into() })
+            .contains(&tasks::Parameter::Bytes { name: 11, value: b";1;0".as_slice().into() })
     );
     let row = change_row(&world, change);
     assert_eq!(row.producing_charter, PRODUCER);
@@ -209,14 +204,14 @@ fn a_change_naming_a_charter_the_run_may_not_delegate_to_is_refused() {
     let (mut world, goal) = goal(false);
     let before = task_rows(&world);
     let answer = change(&mut world, &goal, PRODUCER);
-    assert!(matches!(&answer, engine::CallAnswer::DelegationDenied {
-        answer: authority::Answer::Propose, findings,
-    } if findings.iter().any(|finding| matches!(finding,
-        authority::Finding::Authority { source: authority::Source::Task, lacks, .. } if lacks.executors))));
+    assert!(
+        matches!(&answer, engine::CallAnswer::DelegationRefused(problem) if problem.why == tasks::Refusal::Executor),
+        "{answer:?}"
+    );
     assert_eq!(task_rows(&world), before, "refusal makes no task");
     assert_eq!(world.assigned.len(), PRODUCER_RUN, "only the goal runs");
     let text = error_text(&answer);
-    assert!(text.contains("Authority needs proposal"), "{text}");
+    assert!(text.to_ascii_lowercase().contains("executor"), "{text}");
     world.close();
 }
 

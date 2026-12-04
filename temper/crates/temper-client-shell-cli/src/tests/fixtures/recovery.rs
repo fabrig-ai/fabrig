@@ -6,7 +6,6 @@ const PARTY: u64 = 7;
 const PROJECT: u32 = 3;
 const TASK_RECORD_NUMBER: u64 = 7; // The chip in jig_client_test_records::task_record().
 const BUDGET: u64 = 7; // Fits the shared authority's spend, exposing an admitted chat.
-const ONE: u32 = 1; // One template and one membership are sufficient to offer chat.
 /// The engine's membership offer for recovery and project-setup stories.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Offers {
@@ -47,8 +46,15 @@ pub fn chat_me() -> w::Me {
         grace: None,
         llm: None,
     };
-    let mut charters = List::with_capacity(ONE);
-    charters.push(1).expect("one charter");
+    let asking = w::Template {
+        name: Some(b"ask-temper".as_slice().into()),
+        number: 5,
+        shown: text(b"Ask temper"),
+        executor: w::TemplateExecutor::Charter(w::TemplateCharter { value: 11 }),
+        ..template.clone()
+    };
+    let charters = List::from_boxed(Box::new([1, 11]));
+    let templates = [piece(&encode!(template)), piece(&encode!(asking))].concat();
     let creating = w::CreatingBounds {
         within: w::BoundsCreate {
             authority: jig_client_test_records::wire_owner_authority_document(),
@@ -71,7 +77,7 @@ pub fn chat_me() -> w::Me {
         name: text(b"shop"),
         role: w::HeldRole::Owner,
         pool: None,
-        templates: piece(&encode!(template)),
+        templates: templates.into(),
         creating: Some(creating),
         models: List::with_capacity(0),
     };
@@ -83,9 +89,10 @@ pub fn chat_me() -> w::Me {
 pub(super) fn record(party: u64) -> jig_client::Record {
     let lim = link_limits();
     let me = translate::documents::frame(chat_me(), &lim).expect("chat me");
-    let request = jig_client::shapes::chat(
+    let request = jig_client::shapes::chat_from(
         &me,
         PROJECT,
+        5,
         jig_client::contract::Text::new(b"hello".as_slice().into(), crate::limits::native().root.tools.text)
             .expect("words"),
     )

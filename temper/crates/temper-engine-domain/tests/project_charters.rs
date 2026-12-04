@@ -12,6 +12,16 @@ use temper_engine_step_kit::{project_charters::*, start::limits};
 temper_engine_step_kit::start_fixture!(temper_engine_domain);
 temper_engine_step_kit::project_charter_fixture!(temper_engine_domain, super::step_start_fixture);
 
+fn next_charter_fact(root: &mut temper_engine_domain::Domain) -> Option<Fact> {
+    while let Some(fact) = root.pop_fact() {
+        if let Fact::DrafterNotes { .. } = fact {
+            continue;
+        }
+        return Some(fact);
+    }
+    None
+}
+
 #[test]
 fn a_moved_home_revision_gives_or_clears_charters_in_its_own_commit() {
     let mut world = World::new(&[(IMPLEMENTER, WORDS)]);
@@ -43,7 +53,7 @@ fn a_moved_home_revision_gives_or_clears_charters_in_its_own_commit() {
         })
     );
     assert_eq!(test_access::core(world.root.test_engine()).project_charters(PROJECT), row.number);
-    assert!(world.root.pop_fact().is_none());
+    assert!(next_charter_fact(&mut world.root).is_none());
 
     // Hooks are read but are not part of the revision. This good read merely
     // advances the observation, not the revision number or its set.
@@ -53,7 +63,7 @@ fn a_moved_home_revision_gives_or_clears_charters_in_its_own_commit() {
     assert_eq!(same.observed, row.observed + 1);
     assert_eq!((same.number, same.commit, same.refused), (row.number, row.commit, None));
     assert_eq!(sets, None);
-    assert!(world.root.pop_fact().is_none(), "the unchanged number is not even offered");
+    assert!(next_charter_fact(&mut world.root).is_none(), "the unchanged number is not even offered");
 
     fake::reset_branch(&mut world.forge, &world.fake_env, REPOSITORY, MAIN, charters_only, 7).unwrap();
     world.notice();
@@ -111,7 +121,7 @@ contract = 'report'
                 }]),
             }]
         );
-        assert!(world.root.pop_fact().is_none());
+        assert!(next_charter_fact(&mut world.root).is_none());
     }
 }
 
@@ -134,7 +144,7 @@ fn start_backfills_an_old_revision_and_does_not_offer_it_again() {
         assert_eq!(test_access::core(root.test_engine()).project_charters(PROJECT), 4);
         assert_eq!(test_access::core(root.test_engine()).project_charter_set(PROJECT, 4), Some(&expected));
         assert_eq!(store.rows.get(&durable), Some(&saved_set(expected.clone())));
-        assert!(root.pop_fact().is_none(), "a matching restored revision is not offered again");
+        assert!(next_charter_fact(&mut root).is_none(), "a matching restored revision is not offered again");
     }
 }
 
@@ -170,10 +180,10 @@ fn start_reports_a_core_refusal_or_an_unreadable_file_and_keeps_the_previous_set
         store.keep(revision(&[(CAREFUL, text), (IMPLEMENTER, WORDS), (WAYS, OFFERS), (WAY, BUILD)]));
         let (mut root, _) = start(&limits, &mut store, true);
         assert_eq!(
-            root.pop_fact(),
+            next_charter_fact(&mut root),
             Some(Fact::ProjectCharters(ProjectChartersDiagnostic { project: PROJECT, revision: 4, fault: expected }))
         );
-        assert!(root.pop_fact().is_none(), "the rejected revision was offered once");
+        assert!(next_charter_fact(&mut root).is_none(), "the rejected revision was offered once");
         assert_eq!(test_access::core(root.test_engine()).project_charters(PROJECT), 3);
         assert_eq!(test_access::core(root.test_engine()).project_charter_set(PROJECT, 3), Some(&previous));
     }

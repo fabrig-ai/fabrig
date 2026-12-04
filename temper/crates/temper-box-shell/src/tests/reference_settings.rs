@@ -353,12 +353,12 @@ fn reference_charters() -> Vec<jig_domain_core::settings::Item> {
 fn reference_delegations() -> [Vec<jig_client::contract::AuthorityExecutor>; 1] {
     use jig_client::contract::AuthorityExecutor as Executor;
     let executors = vec![
-        Executor::Charter(1),
         Executor::Charter(2),
         Executor::Charter(4),
         Executor::Charter(COORDINATOR),
         Executor::Charter(STATUS),
         Executor::Charter(11),
+        Executor::Charter(17),
         Executor::Procedure(2),
         Executor::Procedure(3),
         Executor::Procedure(4),
@@ -447,31 +447,15 @@ fn init_limits_hold_reference_delegation() {
 }
 
 #[test]
-fn the_reference_project_file_shows_its_goals_and_lands_main_alone() {
+fn the_reference_project_file_lands_main_alone() {
     use temper_engine_domain_forge::{GateLast, settings};
 
     let items =
         settings_form::file::decode(temper_docs::reference::PROJECT.as_bytes(), &temper_client_tools::limits::form())
             .expect("reference project settings");
-    assert_eq!(items.len(), 2);
-    assert_eq!(
-        items.get(0).expect("project ways first").setting,
-        Setting::Application { kind: 7, scope: 1, number: 1 }
-    );
-    let SettingValue::Application(bytes) = value(&items, Setting::Application { kind: 7, scope: 1, number: 1 }) else {
-        panic!("project ways")
-    };
-    let decoded = temper_engine_smith::kinds::decode(
-        7,
-        bytes,
-        &temper_engine_smith::kinds::Bounds { segments: 16, segment_bytes: 4096, gates: 64, approvals: 64 },
-    )
-    .expect("reference ways");
-    let temper_engine_domain_forge::settings::Value::Ways(ways) = decoded.value else { panic!("project ways record") };
-    assert_eq!((ways.drafts, ways.goals, ways.changes, ways.way), (true, true, true, 4));
-
     let setting = Setting::Application { kind: 2, scope: 1, number: 1 };
-    assert_eq!(items.get(1).expect("project landing rule second").setting, setting);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items.get(0).expect("project landing rule").setting, setting);
     let SettingValue::Application(bytes) = value(&items, setting) else { panic!("project landing rule") };
     let decoded = temper_engine_smith::kinds::decode(
         2,

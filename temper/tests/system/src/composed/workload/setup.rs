@@ -1,5 +1,5 @@
 //! Settings and authentic party entrances for workloads (workloads.md, 5).
-use super::{Goal, Party, REMOTE, World, engine, parties, people, scripts, tasks};
+use super::{Goal, Party, REMOTE, World, engine, parties, scripts, tasks};
 use skein_lib::{Duration, Map};
 use temper_engine_domain_forge::{self as forge, settings};
 use temper_fake_checkout::git::Remote;
@@ -24,6 +24,7 @@ pub(super) fn marker(change: &temper_workload::draw::Change) -> String {
 
 pub(super) fn config(seed: u64, workload: &temper_workload::draw::Workload, park_cell: bool) -> engine::Config {
     let mut config = super::super::agreement::config(seed);
+    config.landing_held = true;
     for project in &mut config.core.seed_projects {
         for role in &mut project.policy.policy.roles {
             role.period_spend = config.core.defaults.rules.period_spend / 2;
@@ -33,12 +34,8 @@ pub(super) fn config(seed: u64, workload: &temper_workload::draw::Workload, park
         if charter.number == 2 {
             charter.policy.tools.0 |= jig_domain_core::ToolFamilies::JIG.delegate.0;
             charter.policy.shell |= park_cell;
-        }
-    }
-    for template in &mut config.core.defaults.templates {
-        if template.number == 2 {
-            template.executor = people::TemplateExecutor::Charter(1);
-            template.flags.ended_by = tasks::EndedBy::Closer(tasks::Closer { connector: 1, code: 6 });
+        } else if charter.number == 5 {
+            charter.policy.resume = true;
         }
     }
     config.core.jobs = Box::new([temper_service_core::limits::prepare_bound()]);
@@ -209,73 +206,35 @@ pub(super) fn forge(world: &mut World) {
     world.forge.grant(REMOTE, 8, f::Permission::Read);
 }
 
-pub(super) fn milestone(world: &World) -> jig_domain_people::PartyIntent {
-    let intent = world.chat_request(1, b"The workload milestone");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        unreachable!()
-    };
-    let member = &mut batch[0];
-    member.executor =
-        people::TaskExecutor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
-    member.contract = people::Contract::Report { words: 128 };
-    member.flags = people::Flags { listed: true, ended_by: people::EndedBy::Requester, ..people::Flags::PLAIN };
-    member.tracked = Some(1);
-    member.label = 4;
-    member.authority.spend = 500;
-    member.budget = people::Budget::Named;
-    jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(project),
-        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-    )
+pub(super) fn ways(world: &mut World) {
+    use super::super::work_start as ways;
+    let milestone = ways::stock_way_text(b"milestone");
+    let train = ways::stock_way_text(b"goal")
+        .replace("into = \"parent\"", "into = \"base\"")
+        .replace("producer = \"build\"", "producer = \"build\"\ngates = []");
+    ways::project_ways(world, b"offer = ['train', 'milestone']\n", &[("train", &train), ("milestone", milestone)]);
 }
 
-pub(super) fn goal(world: &World, goal: &Goal, milestone: u64) -> jig_domain_people::PartyIntent {
+pub(super) fn goal(world: &World, goal: &Goal, milestone: Option<u64>) -> engine::Application {
     let words = format!("{} Implement this workload goal.", scripts::goal_cue(goal));
-    let intent = world.chat_request(1, words.as_bytes());
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
+    let budget = 300 + 32 * 2 * u64::from(super::super::stretches::ROUNDS);
+    let engine::Application::StartWork(mut call) = super::super::work_start::work(b"train", words.as_bytes(), budget)
     else {
         unreachable!()
     };
-    let member = &mut batch[0];
-    member.executor = people::TaskExecutor::Agent { charter: 1 };
-    member.contract = people::Contract::Report { words: 1024 };
-    member.flags = people::Flags {
-        listed: true,
-        ended_by: people::EndedBy::Closer(people::Closer { connector: 1, code: 6 }),
-        ..people::Flags::PLAIN
-    };
-    member.tracked = Some(1);
-    member.label = 2;
-    member.symbols = Box::new([people::Symbol { connector: 1, symbol: 1 }]);
-    // The two-child goal and its change can pass a sixteenth of this spend to
-    // a producer. Each extra fake completion costs one unit, above the reserve.
-    member.authority.spend = 150 + 16 * 2 * u64::from(super::super::stretches::ROUNDS);
-    // temper/docs/design/domain/forge/branches-closer.md, 1: reserve twelve tasks
-    // for (two repairs + the change) * (three landing attempts + one),
-    // beside the original work and closer. Both COMPOSED changes may be red.
-    member.authority.delegation.tasks = 24;
-    member.authority.delegation.depth = 4;
-    member.budget = people::Budget::Named;
-    member.llm = Some(people::LlmChoice {
+    if !goal.train {
+        call.way = None;
+        call.into = Some(milestone.expect("gathered goal's milestone"));
+        call.after =
+            goal.after.iter().map(|name| world.workload_names().task(name).expect("earlier milestone goal")).collect();
+    }
+    call.values.llm = Some(tasks::LlmChoice {
         account: Some(account(goal.party)),
-        main: people::ModelEffort { model: 0, effort: None, speed: None },
+        main: tasks::ModelEffort { model: 0, effort: None, speed: None },
         subagents: Box::default(),
         later: None,
     });
-    member.dependencies = goal
-        .after
-        .iter()
-        .map(|name| people::Dependency::Existing(world.workload_names().task(name).expect("earlier milestone goal")))
-        .collect();
-    jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(project),
-        jig_domain_contract::ops::Op::Delegate { task: milestone, batch },
-    )
+    engine::Application::StartWork(call)
 }
 
 pub(super) fn account(party: Party) -> u32 {

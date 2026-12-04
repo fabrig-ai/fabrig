@@ -109,7 +109,7 @@ Illustrative, a person in two projects, Hello and shop, on Hello's:
     client's `rows` limit, as Home's chats read theirs. The labels are
     the project's templates' (`jig_client::shapes::template` of
     `shapes::CHAT` and `shapes::GOAL`): the stock's chat, Ask temper and
-    drafting templates carry the chat's label.
+    ended design sessions on the record also carry the chat's label.
   - *the team's reads,* for Team on PROJECT (7): Team's roles' watch and
     the project's document, which every project page reads
     (`../../pages/team.md`, 1, *Its reads*); each listed role's Now, read

@@ -50,39 +50,14 @@ fn row(world: &World, task: u64) -> &tasks::TaskRecord {
 }
 fn delegate(world: &mut World) {
     let (task, attempt) = parent(world);
-    let mut authority = row(world, task).authority.clone();
-    authority.budget.spend = 10;
-    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    let batch = [b"moved delegate".as_slice(), b"cancelled delegate".as_slice()].map(|words| core::Delegate {
-        recipe: None,
-        recipes: None,
-        charter: None,
-        charter_scope: tasks::CharterScope::Project,
-        executor: tasks::Executor::Agent { charter: 1 },
-        spec: tasks::Spec {
-            job: None,
-            asks: false,
-            words: words.into(),
-            parameters: Box::new([]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Report { words: 128 },
-        authority: authority.clone(),
-        symbolic_grants: Box::new([]),
-        dependencies: Box::new([]),
-        wake: Some(tasks::WakePolicy::DEFAULT),
-        ..temper_engine_domain_world::fixtures::report_delegate(b"fixture", Box::new([]))
-    });
+    let batch =
+        [b"moved delegate".as_slice(), b"cancelled delegate".as_slice()].map(|words| super::recipe(b"leaf", words));
     crate::link::call(
         world,
         task,
         attempt,
         DELEGATE_REPLY,
-        root::Call {
-            completion: DELEGATE_COMPLETION,
-            position: 0,
-            tool: root::Tool::Delegate { batch: Box::new(batch) },
-        },
+        root::Call { completion: DELEGATE_COMPLETION, position: 0, tool: root::Tool::Start { batch: Box::new(batch) } },
     );
 }
 fn compound(world: &mut World) {

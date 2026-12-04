@@ -23,44 +23,20 @@ pub fn as_report(mut ask: people::PartyIntent) -> people::PartyIntent {
     ask
 }
 
-/// Fill the goal template with its supplied tracked terms.
-#[must_use]
+/// Start the project's goal way with the story's tracked terms and await its run.
 pub fn goal(
-    project: u32,
+    world: &mut crate::forge_routes::World,
+    key: u8,
     words: &[u8],
-    executor: people::TaskExecutor,
     terms: jig_test_profile::fixtures::Goal,
-) -> jig_domain_people::PartyIntent {
-    goal_from(chat(project, words), executor, terms)
+) -> engine::Assignment {
+    goal_from(world, key, crate::starting::goal_call(b"goal", 1, words, terms))
 }
 
-#[must_use]
-pub fn goal_from(
-    ask: jig_domain_people::PartyIntent,
-    executor: people::TaskExecutor,
-    terms: jig_test_profile::fixtures::Goal,
-) -> jig_domain_people::PartyIntent {
-    let intent = ask;
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        unreachable!()
-    };
-    let member = &mut batch[0];
-    member.executor = executor;
-    member.budget = people::Budget::Named;
-    member.authority.spend = terms.budget;
-    member.authority.deadline = terms.deadline;
-    member.tracked = Some(terms.priority);
-    member.flags.ended_by = people::EndedBy::Result;
-    member.flags.conversation = false;
-    member.flags.listed = true;
-    member.label = 2;
-    jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(project),
-        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-    )
+/// Start from a fully specified request when a story names a different way or terms.
+pub fn goal_from(world: &mut crate::forge_routes::World, key: u8, call: engine::StartWork) -> engine::Assignment {
+    let task = crate::starting::start_goal(world, key, call);
+    crate::starting::assigned(world, task)
 }
 
 /// Fill a chat with the world's configured authority, including durable policy changes.

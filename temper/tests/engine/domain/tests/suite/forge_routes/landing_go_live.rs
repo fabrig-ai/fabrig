@@ -100,11 +100,13 @@ pub(crate) fn a_project_with_its_own_roles_goes_live_by_turn_with_running_stays(
             ..StoryLimits::default()
         },
     );
-    world.adopt();
+    world = temper_engine_domain_world::starting::adopted(world);
     world.send(worker_hello(Box::new([])));
-    let ask = world.chat(1, b"Make a small fix");
-    let chat = assigned_chat(&mut world, 92, ask);
-    let (change, producer) = make_change(&mut world, &chat, 93, b"org/repo");
+    let mut call = temper_engine_domain_world::starting::call(Some(b"change"));
+    call.words = b"Small fix".as_slice().into();
+    call.values.budget = Some(tasks::TemplateBudget::Amount(148_632));
+    let change = goal_branch::start_goal(&mut world, 92, call);
+    let producer = reviews::producer_for(&mut world, change);
     let prior = temper_engine_domain_world::kinds::revision(&world.store.rows);
     assert_eq!(live_task(&world, producer.task).settings.task, prior);
     assert_eq!(live_task(&world, producer.task).settings.run, Some(prior));
@@ -133,9 +135,11 @@ pub(crate) fn a_project_with_its_own_roles_goes_live_by_turn_with_running_stays(
         }
     }
     assert!(world.root.ready(), "restart: {:?}; {:?}", world.root.start_phase(), world.root.start_stop());
-    world.send(worker_hello(
-        [&chat, &producer].map(|run| protocol::hosting(run.task, run.attempt, jig_domain_link::Phase::Active)).into(),
-    ));
+    world.send(worker_hello(Box::new([protocol::hosting(
+        producer.task,
+        producer.attempt,
+        jig_domain_link::Phase::Active,
+    )])));
     assert_eq!(world.root.landing_way(1), temper_engine_domain_forge_change::Way::Turn);
     assert_eq!(*project_policy(&world), policy_before, "restart keeps the project's own roles");
     world.send(engine::Event::Party({

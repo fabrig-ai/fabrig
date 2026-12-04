@@ -14,7 +14,7 @@ use smith_domain_run as run;
 
 // Measured host room for charter 5; the stock brief reserves framing for
 // 64 section titles and keeps at least 66 bytes to spare.
-const CHARTER_5_HOST_ROOM: u32 = 237_628;
+const CHARTER_5_HOST_ROOM: u32 = 239_280;
 const STOCK_BRIEF_BYTES: u32 = 235_978;
 const FRAMING: u32 = 64 * (16 + 7);
 const MARGIN: u32 = 66;
@@ -154,7 +154,7 @@ fn red_is_offered_only_to_stock_delegators_with_room_for_their_briefs() {
         }
         assert_eq!(
             charter.grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"red"),
-            [1, 5, 13, 14, 15, 16].contains(&number),
+            [5, 13, 14, 15, 16].contains(&number),
             "charter {number}"
         );
     }
@@ -178,7 +178,7 @@ fn finding_is_offered_only_to_stock_delegators_with_room_for_their_briefs() {
             .expect("stock declarations");
     }
     for (number, offered) in declarations.into_boxed() {
-        assert_eq!(offered, [1, 5, 13, 14, 15, 16].contains(&number), "charter {number}");
+        assert_eq!(offered, [5, 13, 14, 15, 16].contains(&number), "charter {number}");
     }
 }
 
@@ -197,15 +197,12 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
     assert_eq!(configuration.service.limits.channel.bodies.turn_body, 21_079_010);
 
     for (number, open) in [
-        (1, false),
-        (1, true),
         (2, false),
         (4, false),
         (5, false),
         (9, false),
         (10, false),
         (11, true),
-        (12, true),
         (13, false),
         (14, false),
         (15, false),
@@ -240,7 +237,7 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
             // 16 each for name and alias slice, 48 for prices. Main's
             // inline LLM isn't charged here, and no speed owns a payload.
             // The configured hooks path owns another 13 bytes.
-            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 62_047;
+            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 60_267;
             assert_eq!(original.owned_bytes().unwrap(), CHARTER_5_WITH_SMALL_BRIEF_OWNED);
 
             assert_eq!(receiving, 212_767, "the joint bound also owns the directory’s hook metadata");
@@ -311,15 +308,12 @@ fn the_stock_brief_with_a_whole_spec_fits_both_receiving_bounds() {
     assert!(brief.brief_bytes <= full.min(room - FRAMING));
     let sections = whole_spec_sections(&brief, OTHER);
     for (number, open) in [
-        (1, false),
-        (1, true),
         (2, false),
         (4, false),
         (5, false),
         (9, false),
         (10, false),
         (11, true),
-        (12, true),
         (13, false),
         (14, false),
         (15, false),
@@ -501,7 +495,7 @@ fn stock_small_heap_through_construction_admission_and_first_turn() {
     eprintln!("heap agent Service::new held={} peak={}", measured.held(), measured.peak());
     drop(service);
     measure_worker();
-    for number in [1, 2, 4] {
+    for number in [17, 2, 4] {
         measure_turn(number);
     }
 }

@@ -1,6 +1,6 @@
 //! A goal's dependent changes land under its branch's rules and keep their reports
 //! (temper/docs/design/domain/agent/tools-change.md, 1; temper/docs/design/domain/forge/change/README.md, 2, and temper/docs/design/domain/forge/change/gates.md, 2, and temper/docs/design/domain/forge/branches.md, 1).
-use super::goal_branch::{branch_tip, forge_hold, goal_request};
+use super::goal_branch::{self, branch_tip, forge_hold};
 use super::*;
 
 const CHANNEL: Token = Token::new(7);
@@ -31,14 +31,21 @@ fn world_for_goal(turns: u32, beyond: &[&[u8]]) -> World {
         STEPS,
         Gate::default(),
         None,
-        StoryLimits { result_bytes: Some(RESULT_BYTES), forge_charter: Some(2), ..StoryLimits::default() },
+        StoryLimits {
+            scripted_ways: true,
+            goal_closer: true,
+            result_bytes: Some(RESULT_BYTES),
+            tools: Some(1023 | jig_domain_core::ToolFamilies::JIG.control.0),
+            forge_charter: Some(2),
+            tasks_batch: Some(u32::try_from(TWO_CHANGES).expect("two changes fit u32")),
+            ..StoryLimits::default()
+        },
     );
-    world.env.limits.tasks.batch = u32::try_from(TWO_CHANGES).expect("two changes fit u32");
     world = world.with_landing_deployment(goal_landing_rules());
     if !beyond.is_empty() {
         world = world.with_extra_models(beyond);
     }
-    world.adopt();
+    let mut world = goal_branch::method(world);
     let mut hello = protocol::hello_slots(CHANNEL, 2, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: bounds, .. }, .. }) =
         &mut hello
@@ -226,22 +233,9 @@ fn assert_landed(world: &mut World, goal: u64, change: u64, base: u64, head: u64
 #[test]
 fn a_goal_makes_two_changes_into_its_branch_the_second_after_the_first() {
     let mut world = world();
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(
-        &mut world,
-        GOAL_REQUEST,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    goal_landing::project_plan(&mut world);
+    let goal =
+        goal_branch::assign_goal(&mut world, GOAL_REQUEST, goal_branch::goal_request(b"Make a small fix on my branch"));
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     let row = live_task(&world, goal.task);
@@ -296,18 +290,16 @@ fn a_goal_makes_two_changes_into_its_branch_the_second_after_the_first() {
     assert!(!world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Update { .. })));
     assert_eq!(branch_tip(&mut world, b"main"), moved_main);
 
+    assert_eq!(world.fake.branch(b"org/repo", &branch), Some(b_merge), "both changes are on g before it lands");
     finish(&mut world, &goal, tasks::TaskResult::Report { words: b"Done: both changes landed.".as_slice().into() });
-    for _ in 0..STEPS {
-        world.tick();
-        if ended(&world, goal.task).is_some() {
-            break;
-        }
-    }
-    assert!(matches!(ended(&world, goal.task).expect("G ended").phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
-    world.until(Until::Ready);
+    goal_landing::wait_finished_goal(&mut world, goal.task);
     assert!(forge_hold(&world, &branch).is_none(), "G releases its hold as it ends");
-    assert_eq!(branch_tip(&mut world, &branch), b_merge, "g survives G's ending");
-    assert!(!world.writes.iter().any(|write| matches!(write,
+    let main = branch_tip(&mut world, b"main");
+    let tree = &world.fake.object(main).expect("landed tree").tree;
+    for path in [b"A".as_slice(), b"B", b"other"] {
+        assert!(tree.contains_key(path), "whole landing preserves both changes and main's concurrent edit");
+    }
+    assert!(world.writes.iter().any(|write| matches!(write,
         skein_forge::api::Write::DeleteBranch { branch: deleted } if *deleted == branch)));
     world.close();
 }
@@ -323,6 +315,7 @@ fn inspecting_goal(beyond: &[&[u8]]) -> (World, engine::Assignment, Box<[u8]>) {
     let mut world = world_for_goal(32, beyond);
     world.fake_env.limits.limits.content_bytes = 4096;
     let mut charter = walking::charter();
+    charter.name = Some(b"goal".as_slice().into());
     charter.rest = !beyond.is_empty();
     charter.policy.resume = false;
     charter.policy.modify = false;
@@ -357,22 +350,8 @@ fn inspecting_goal(beyond: &[&[u8]]) -> (World, engine::Assignment, Box<[u8]>) {
         }
     }));
     world.until(Until::Ready);
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal request")
-    };
-    batch[0].flags.conversation = true;
-    let goal = assigned_chat(
-        &mut world,
-        GOAL_REQUEST,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal =
+        goal_branch::assign_goal(&mut world, GOAL_REQUEST, goal_branch::goal_request(b"Make a small fix on my branch"));
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into();
     (world, goal, branch)
@@ -405,6 +384,14 @@ fn land_design(
     let (taken, turns) = super::goal_tier::read_messages(world, goal);
     super::park_after_turn(world, goal, taken, turns);
     let change = temper_engine_domain_world::tier_runs::produce_delegated(world, answer, branch, DESIGN, &text);
+    let pull = change_row(world, change).pull.expect("design pull");
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
+        hint: skein_forge::api::Hint {
+            repository: forge_world::REPO,
+            change: skein_forge::api::Change::Item(pull),
+            key: None,
+        },
+    })));
     for _ in 0..STEPS {
         world.tick();
         if ended(world, change).is_some() {
@@ -571,6 +558,7 @@ fn a_goal_and_its_survey_read_designs_landed_on_g() {
     read_landed_design(&mut world, &goal, head, b"updated-design-final-line");
     assert_eq!(branch_tip(&mut world, b"main"), main, "main stays unchanged");
     assert!(!world.fake.object(main).expect("main tree").tree.contains_key(DESIGN));
+    goal_branch::observe_goal_branch(&mut world, &branch);
     world.close();
 }
 

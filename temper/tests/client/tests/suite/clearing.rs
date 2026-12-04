@@ -1,51 +1,17 @@
 //! The lowest joined world: retained forge verdicts, task documents, translations and ctl.
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::{ReplyTo, Token};
-use temper_engine_domain as engine;
-use temper_engine_domain_world::{forge_routes::World, protocol, tier_runs as tiers};
+use temper_engine_domain_world::{forge_routes::World, tier_runs as tiers};
 
 use temper_engine_domain_world::tier_task_show as task_show;
 
-fn cleared_change() -> (World, u64) {
+fn cleared_change() -> (World, u64, u64) {
     let mut world = task_show::world();
-    world.adopt();
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let intent = world.chat(1, b"Small fix");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: ReplyTo::new(Token::new(92)),
-                sign_in: world.signed_in.expect("owner"),
-                key: [92; 16],
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    tiers::until(&mut world, tiers::LANDING_TICKS, "chat assigned", |world| !world.assigned.is_empty());
-    let chat = world.assigned[0].clone();
-    tiers::until(&mut world, tiers::RUN_TICKS, "baseline judged", |world| tiers::tier(world).record.sequence == 1);
-    let answer = world.scripted_call(
-        &chat,
-        93,
-        engine::Tool::Change { changes: Box::new([engine::ChangeCall::words(b"Small fix".as_slice().into(), None)]) },
-    );
+    let (requester, answer) = task_show::start_change(&mut world, b"Small fix");
     let number = tiers::produce_delegated(&mut world, answer, b"main", b"file", b"small fix");
     tiers::until(&mut world, tiers::RUN_TICKS * 3, "change cleared", |world| {
         matches!(tiers::task(world, number).phase, tasks::Phase::Ended(_))
     });
-    (world, number)
+    (world, requester, number)
 }
 
 fn compare_result(world: &mut World, number: u64) {
@@ -81,10 +47,10 @@ fn compare_result(world: &mut World, number: u64) {
 
 #[test]
 fn task_show_reads_a_cleared_change_before_and_after_restart() {
-    let (mut world, number) = cleared_change();
-    assert_eq!(number, 3);
+    let (mut world, requester, number) = cleared_change();
+    assert_eq!(tiers::task(&world, number).requester, tasks::Party::Task(requester));
     tiers::until(&mut world, tiers::LANDING_TICKS, "requester result", |world| {
-        tiers::task(world, 1).inbox.iter().any(|word| word.from == tasks::Party::Task(number))
+        tiers::task(world, requester).inbox.iter().any(|word| word.from == tasks::Party::Task(number))
     });
     task_show::assert_words(&mut world, number, "Small fix");
     compare_result(&mut world, number);

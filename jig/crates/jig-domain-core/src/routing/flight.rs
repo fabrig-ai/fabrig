@@ -548,7 +548,7 @@ impl Flights {
         self.count(Kind::Key)
     }
     pub(crate) fn watch_flights(&self) -> u32 {
-        self.count(Kind::Watch)
+        self.party_watches.len()
     }
     pub(crate) fn result_read_flights(&self) -> u32 {
         self.count(Kind::ResultRead)

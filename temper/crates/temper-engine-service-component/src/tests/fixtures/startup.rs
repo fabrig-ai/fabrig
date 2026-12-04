@@ -31,7 +31,6 @@ pub fn demo_service() -> crate::Service {
                 defaults
             },
             forge: Box::default(),
-            ways: crate::stock::ways(),
         },
         &startup_limits().0,
         &startup_limits().1,

@@ -6,7 +6,11 @@ use jig_domain_core as core;
 use jig_domain_core::test_access;
 use skein_lib::Wall;
 use temper_client_protocol_wire::v1::{self as wire, Record as _};
-use temper_engine_domain::ways::{WORK_LANDING, WorkDeadline, WorkValues};
+use temper_engine_domain::ways::{WORK_LANDING, WorkDeadline};
+use temper_engine_domain_world::starting::{adopted, application, publish, put_files, refused, send_application};
+pub(crate) use temper_engine_domain_world::starting::{
+    begin_chat, call, exact_refusal, method_world, start, started, unadopted, unadopted_with, ways, world,
+};
 use temper_protocol_temper_dir as method;
 
 const PROJECT: u32 = 1;
@@ -36,77 +40,6 @@ executor = { agent = 'careful' }
 contract = 'change'
 ";
 
-pub(super) fn unadopted() -> World {
-    unadopted_with(&goal_branch::stock_defaults())
-}
-
-fn unadopted_with(defaults: &core::settings::Defaults) -> World {
-    let limits = temper_engine_domain_world::forge_routes::box_limits();
-    let mut world = World::configured_stock_limits(defaults, &stock::box_model(), &limits);
-    world.fake_env.limits.limits.files = 16;
-    world.fake_env.limits.limits.content_bytes = 2048;
-    world
-}
-
-fn world() -> World {
-    adopted(unadopted())
-}
-
-fn adopted(mut world: World) -> World {
-    world.declare_settings_kinds();
-    world.adopt();
-    wait_home(&mut world);
-    world.work_answers = Some(Vec::new());
-    world
-}
-
-fn wait_home(world: &mut World) {
-    for _ in 0..BOUND {
-        if world.root.project_temper_revision(PROJECT).is_some_and(|row| row.number > 0) {
-            return;
-        }
-        world.tick();
-    }
-    panic!("home wasn't read: {:?}", world.root.project_temper_revision(PROJECT));
-}
-
-fn put_files(world: &mut World, files: &[(&[u8], &[u8])]) -> u64 {
-    let mut tip = world.fake.branch(b"org/repo", b"main").expect("home main");
-    for (path, bytes) in files {
-        tip = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, bytes, 7)
-            .expect("publish a method file");
-    }
-    tip
-}
-
-pub(super) fn method_world(mut world: World, files: &[(&[u8], &[u8])]) -> World {
-    // These stories start with an existing method. Read it through real
-    // adoption, without booting once against an empty home just for setup.
-    let tip = put_files(&mut world, files);
-    let world = adopted(world);
-    let revision = world.root.project_temper_revision(PROJECT).expect("adopted method");
-    assert_eq!(revision.commit, Some(translate::commit(tip)));
-    world
-}
-
-fn publish(world: &mut World, files: &[(&[u8], &[u8])], refused: bool) -> forge_top::DotTemperRevision {
-    let tip = put_files(world, files);
-    let commit = translate::commit(tip);
-    // A restart reads the home even when no branch watch has seen its previous tip.
-    world.crash_restart(tip);
-    world.sign_in();
-    for _ in 0..BOUND {
-        if let Some(row) = world.root.project_temper_revision(PROJECT) {
-            let observed = if refused { row.refused.as_ref().and_then(|last| last.commit) } else { row.commit };
-            if observed == Some(commit) {
-                return row.clone();
-            }
-        }
-        world.tick();
-    }
-    panic!("revision wasn't read at {tip}: {:?}", world.root.project_temper_revision(PROJECT));
-}
-
 const METHOD: &[(&[u8], &[u8])] = &[
     (WAY_FILE, OFFER),
     (CHARTER, CHARTER_WORDS),
@@ -117,7 +50,7 @@ const METHOD: &[(&[u8], &[u8])] = &[
     (b".temper/ways/gather.toml", GATHER),
 ];
 
-fn installed() -> World {
+pub(super) fn installed() -> World {
     method_world(unadopted(), METHOD)
 }
 
@@ -135,65 +68,6 @@ pub(super) fn sharing_method(mut world: World) -> World {
     )
 }
 
-pub(super) fn call(way: Option<&[u8]>) -> StartWork {
-    StartWork {
-        project: PROJECT,
-        way: way.map(Box::from),
-        words: b"Fix a typo in the docs".as_slice().into(),
-        repository: None,
-        into: None,
-        after: Box::new([]),
-        llm: None,
-        values: WorkValues { budget: Some(tasks::TemplateBudget::Amount(100)), ..WorkValues::EMPTY },
-    }
-}
-
-fn send_application(world: &mut World, key: u8, reply: u64, request: Application) {
-    let digest = if let Application::AcceptOffer(call) = &request {
-        use temper_client_protocol_wire::{requesting, v1 as w};
-        let budget = match call.budget {
-            forge_top::OpenBudget::Amount(amount) => w::OpenBudget::Amount(w::OpenAmount { amount }),
-            forge_top::OpenBudget::AsAllowed => w::OpenBudget::AsAllowed,
-        };
-        let offer = w::AcceptOffer { project: call.project, task: call.task, offer: call.offer, budget };
-        skein_lib::sha256::digest(&requesting(&w::Requesting { request: w::Request::AcceptOffer(offer) }))
-    } else {
-        [key; 32]
-    };
-    world.send(engine::Event::Party(engine::PartyInput::Application {
-        scope: people::ApplicationScope::Project(PROJECT),
-        reply_to: ReplyTo::new(Token::new(reply)),
-        sign_in: world.signed_in.expect("signed-in owner"),
-        key: [key; 16],
-        digest,
-        carried: None,
-        request,
-    }));
-}
-
-fn application(world: &mut World, key: u8, reply: u64, request: Application) -> ApplicationAnswer {
-    send_application(world, key, reply, request);
-    for _ in 0..BOUND {
-        if let Some((_, answer)) =
-            world.work_answers.as_ref().expect("recording work answers").iter().rev().find(|(to, _)| to.raw() == reply)
-        {
-            return answer.clone();
-        }
-        world.tick();
-    }
-    panic!("work application {key} didn't answer: {:?}", world.web_replies);
-}
-
-pub(super) fn start(world: &mut World, key: u8, call: StartWork) -> ApplicationAnswer {
-    application(world, key, u64::from(key), Application::StartWork(Box::new(call)))
-}
-
-type Started = (u64, Box<[u8]>, Box<[Box<[u8]>]>);
-
-fn begin_chat(world: &mut World, key: u8, call: StartChat) -> ApplicationAnswer {
-    application(world, key, u64::from(key), Application::StartChat(Box::new(call)))
-}
-
 #[track_caller]
 fn assert_work_shown(world: &mut World, task: u64, way: &[u8], shown: &[u8]) {
     let core::reads::Answer::Document(document) = world.party_read(core::reads::Read::Task { task }) else {
@@ -202,42 +76,6 @@ fn assert_work_shown(world: &mut World, task: u64, way: &[u8], shown: &[u8]) {
     let core::documents::Document::Task(row) = *document else { panic!("task page for {task}") };
     let recipes = row.recipes.expect("work root's recipes");
     assert_eq!((recipes.name.as_ref(), recipes.shown.as_ref()), (way, shown));
-}
-
-pub(super) fn started(answer: ApplicationAnswer, expected_way: &[u8]) -> Started {
-    let ApplicationAnswer::Work(WorkOutcome::Started { task, way, source, ignored }) = answer else {
-        panic!("start refused: {answer:?}");
-    };
-    assert_eq!(way.as_ref(), expected_way);
-    (task, source, ignored)
-}
-
-fn refused(answer: ApplicationAnswer, text: &str) {
-    let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("expected {text}: {answer:?}") };
-    let words = std::str::from_utf8(&words).expect("refusal is text");
-    assert!(words.contains(text), "{words:?} should name {text:?}");
-}
-
-fn exact_refusal(answer: ApplicationAnswer, text: &str) {
-    let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
-    assert_eq!(words.as_ref(), text.as_bytes());
-}
-
-pub(super) fn ways(world: &mut World) -> engine::WorkWays {
-    let before = world.ways_reads.len();
-    world.send(engine::Event::Party(engine::PartyInput::ForgeRead {
-        reply: ReplyTo::new(Token::new(249)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        scope: people::ApplicationScope::Project(PROJECT),
-        query: engine::ForgeRead::Ways { project: PROJECT },
-    }));
-    for _ in 0..BOUND {
-        if let Some(ways) = world.ways_reads.get(before) {
-            return ways.clone();
-        }
-        world.tick();
-    }
-    panic!("ways didn't answer: {:?}", world.reads);
 }
 
 #[test]
@@ -995,7 +833,12 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
         if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
             assert_eq!(available.offered[index].start, None);
             let name = std::str::from_utf8(offered.name).unwrap();
-            exact_refusal(request, &format!("way `{name}` is a landing exit, which only an accept starts"));
+            exact_refusal(
+                request,
+                &format!(
+                    "way `{name}` is a landing exit, which only an accept starts; Project 1 offers land, change, goal, milestone"
+                ),
+            );
         } else {
             let (task, source, _) = started(request, offered.name);
             assert!(source.starts_with(b"stock at temper-engine "));
@@ -1013,34 +856,47 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     }
     started(start(&mut world, 157, call(None)), default.expect("stock default"));
 
-    let ask = adoption_chat(&world);
+    let raw_goal = goal_closes::legacy_goal_ask(&mut world, 2, b"Make a raw goal");
+    let (ask, _) = crate::root_routes::open_chat::client_request_with_models(&raw_goal, Box::new([]));
+    let allocated = world.root.deployment().tasks;
+    let replies = world.web_replies.len();
     world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = ask;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(158)),
-                    sign_in: world.signed_in.unwrap(),
-                    key: [158; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
+        act: Box::new(jig_domain_contract::ops::Act {
+            by: jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(159)),
+                sign_in: world.signed_in.expect("owner"),
+                key: [159; 16],
+            },
+            scope: ask.scope,
+            ops: ask.ops,
+            compound: ask.compound,
         }),
         carrying: None,
         models: Box::new([]),
         kinds: Box::new([]),
     }));
-    let plain = (0..BOUND)
-        .find_map(|_| {
-            world.tick();
-            world.web_replies.iter().find_map(|reply| match reply {
-                people::Reply::Outcome(people::Outcome::Created { first, .. }) => Some(*first),
-                _ => None,
-            })
-        })
-        .expect("plain jig creation");
+    world.until(Until::Ready);
+    assert_eq!(
+        &world.web_replies[replies..],
+        &[people::Reply::Refused(people::Refusal::Recipe {
+            words: b"task 1 would be a root of work, which starts in a way; Project 1 offers change, goal, milestone"
+                .as_slice()
+                .into(),
+        })]
+    );
+    assert_eq!(world.root.deployment().tasks, allocated);
+
+    // Ask temper is still made by jig's Create, not by a way.
+    let mut ask = adoption_chat(&world);
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("report batch")
+    };
+    batch[0].executor = people::TaskExecutor::Agent { charter: 11 };
+    let people::Outcome::Created { first: plain, .. } = milestones::ask(&mut world, 158, ask) else {
+        panic!("plain jig creation")
+    };
     assert_eq!(test_access::core(world.root.test_engine()).work(plain), None);
     let row = live_task(&world, plain);
     let tasks::Party::Person(person) = row.requester else { panic!("plain creation by a person") };
@@ -1077,7 +933,7 @@ fn a_projects_catalogue_decides_the_start_and_refusals() {
     refused(not_offered, "; it offers land, fix, build, plan, quick-chat");
     exact_refusal(
         start(&mut world, 155, call(Some(b"land"))),
-        "way `land` is a landing exit, which only an accept starts",
+        "way `land` is a landing exit, which only an accept starts; Project 1 offers land, fix, build, plan, quick-chat",
     );
     let mut request = call(Some(b"fix"));
     request.into = Some(fix);
@@ -1291,9 +1147,11 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
 }
 
 #[path = "work/use_tools.rs"]
-mod use_tools;
+pub(crate) mod use_tools;
 pub(super) use use_tools::milestone_goal_with_relay;
 
 #[path = "work/copies.rs"]
 mod copies;
+pub(super) use copies::accepted_goal;
+pub(super) use copies::offer_for_test;
 pub(crate) use copies::{seeded_copy_accepts, seeded_multiple_exits};

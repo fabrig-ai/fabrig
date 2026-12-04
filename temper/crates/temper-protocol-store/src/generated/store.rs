@@ -8162,28 +8162,6 @@ pub fn settings_follows_to_domain(record: crate::v25::SettingsFollows) -> temper
 }
 
 #[must_use]
-pub fn project_ways_to_record(value: &temper_engine_domain_forge_vocabulary::settings::ProjectWays) -> crate::v25::ProjectWays {
-    let temper_engine_domain_forge_vocabulary::settings::ProjectWays { drafts: field_000000, goals: field_000001, changes: field_000002, way: field_000003 } = value;
-    crate::v25::ProjectWays {
-        drafts: *field_000000,
-        goals: *field_000001,
-        changes: *field_000002,
-        way: *field_000003
-    }
-}
-
-#[must_use]
-pub fn project_ways_to_domain(record: crate::v25::ProjectWays) -> temper_engine_domain_forge_vocabulary::settings::ProjectWays {
-    let crate::v25::ProjectWays { drafts: field_000000, goals: field_000001, changes: field_000002, way: field_000003 } = record;
-    temper_engine_domain_forge_vocabulary::settings::ProjectWays {
-        drafts: field_000000,
-        goals: field_000001,
-        changes: field_000002,
-        way: field_000003
-    }
-}
-
-#[must_use]
 pub fn class_subject_to_record(value: &temper_protocol_reaches::Subject) -> crate::v25::ClassSubject {
     match value {
         temper_protocol_reaches::Subject::Kind(held) => crate::v25::ClassSubject::Kind(crate::v25::ReachKindOf { kind: reach_kind_to_record(held) }),

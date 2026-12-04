@@ -138,8 +138,12 @@ fn an_answered_producer_opens_its_head_after_a_sibling_moves_the_goal_branch() {
     // A's pushed head starts from the old base, not B's landed head.
     land(&mut story.world, story.goal.task, story.a, &producer, story.main, b"A", b"Done: A.");
     assert_eq!(story.world.merges, 2);
-    assert!(story.world.writes.iter().any(|write| matches!(write,
-        skein_forge::api::Write::OpenPull { title, .. } if title.as_ref() == b"A")));
+    assert!(
+        story.world.writes.iter().any(|write| matches!(write,
+        skein_forge::api::Write::OpenPull { title, .. } if title.as_ref() == b"A")),
+        "opens the answered producer's head: {:?}",
+        story.world.writes
+    );
     finish_story(&mut story);
 }
 
@@ -381,6 +385,7 @@ fn a_release_recovering_an_old_end_starts_a_fresh_stall_allowance() {
     projection.delegate = Some((ended.number, temper_engine_domain_forge_change::Delegate::Produce));
     projection.delegate_status = temper_engine_domain_forge_change::Status::Unknown;
     projection.title = Box::new([]);
+    world.drain_cut();
     seed_projection(&mut world, projection);
     let revision = live_task(&world, task).revisions.hold;
     party(

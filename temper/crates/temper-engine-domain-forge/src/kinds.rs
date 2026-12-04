@@ -451,10 +451,10 @@ impl Domain {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Goal(_)
                     | Value::Follow(_)
                     | Value::Dependency(_)
@@ -481,7 +481,7 @@ impl Domain {
                     | Value::Follow(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::CharterWords(_)
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
@@ -491,7 +491,7 @@ impl Domain {
                     | Value::Limits(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
-                    | Value::ProjectWords(_),
+                    | Value::ProjectWords,
                 ..
             })
             | None => Route::None,
@@ -511,7 +511,7 @@ impl Domain {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Goal(_)
                     | Value::CharterWords(_)
                     | Value::ProjectAreas(_)
@@ -521,10 +521,10 @@ impl Domain {
                     | Value::Limits(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
-                    | Value::ProjectWords(_),
+                    | Value::ProjectWords,
                 ..
             })
-            | None => temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview),
+            | None => temper_protocol_reaches::Classes::stock(),
         }
     }
 
@@ -542,7 +542,7 @@ impl Domain {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
@@ -551,36 +551,7 @@ impl Domain {
                     | Value::Limits(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
-                    | Value::ProjectWords(_),
-                ..
-            })
-            | None => None,
-        }
-    }
-
-    /// A project's words as held, none with none stored (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
-    #[must_use]
-    pub fn project_words(&self, project: u32) -> Option<&settings::ProjectWords> {
-        match self.setting(10, project, 1) {
-            Some(settings::SizedValue { value: Value::ProjectWords(words), .. }) => Some(words),
-            Some(settings::SizedValue {
-                value:
-                    Value::Goal(_)
-                    | Value::Dependency(_)
-                    | Value::Follow(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Questions(_)
-                    | Value::Ways(_)
-                    | Value::CharterWords(_)
-                    | Value::Classes(_)
-                    | Value::ProjectAreas(_)
-                    | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
-                    | Value::Limits(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_),
+                    | Value::ProjectWords,
                 ..
             })
             | None => None,
@@ -600,7 +571,7 @@ impl Domain {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::CharterWords(_)
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
@@ -610,7 +581,7 @@ impl Domain {
                     | Value::Limits(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
-                    | Value::ProjectWords(_),
+                    | Value::ProjectWords,
                 ..
             })
             | None => None,
@@ -694,6 +665,9 @@ impl Domain {
 
     #[must_use]
     pub fn setting(&self, kind: u32, scope: u32, number: u32) -> Option<&settings::SizedValue> {
+        if kind == 7 || kind == 10 {
+            return None;
+        }
         let key = SettingKey { kind, scope, number, slot: SettingSlot::Change };
         match self.setting_rows.get(&key) {
             Some(Edit::Set(value)) => Some(value),
@@ -718,6 +692,9 @@ impl Domain {
     /// The caller verifies that the retained revision set this item.
     #[must_use]
     pub fn revision_setting(&self, kind: u32, scope: u32, number: u32, revision: u32) -> Option<&settings::SizedValue> {
+        if kind == 7 || kind == 10 {
+            return None;
+        }
         let mut next = None;
         for (key, edit) in &self.setting_rows {
             if (key.kind, key.scope, key.number) != (kind, scope, number) {
@@ -759,6 +736,9 @@ impl Domain {
     }
 
     fn setting_default(&self, kind: u32, scope: u32, number: u32) -> Option<&settings::SizedValue> {
+        if kind == 7 || kind == 10 {
+            return None;
+        }
         match self.scope_default(kind, scope, number) {
             Some(value) => Some(value),
             None => self.every_project_default(kind, scope, number),
@@ -858,7 +838,7 @@ impl Domain {
                     | Value::Rule(_)
                     | Value::Goal(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::CharterWords(_)
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
@@ -868,7 +848,7 @@ impl Domain {
                     | Value::Limits(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
-                    | Value::ProjectWords(_),
+                    | Value::ProjectWords,
                 ..
             })
             | None => 0,
@@ -915,7 +895,7 @@ fn value_state(value: Option<&settings::SizedValue>) -> (u32, Option<u32>) {
                 | Value::Goal(_)
                 | Value::Questions(_)
                 | Value::Follow(_)
-                | Value::Ways(_)
+                | Value::Ways
                 | Value::CharterWords(_)
                 | Value::Classes(_)
                 | Value::ProjectAreas(_)
@@ -925,7 +905,7 @@ fn value_state(value: Option<&settings::SizedValue>) -> (u32, Option<u32>) {
                 | Value::Limits(_)
                 | Value::Welcome(_)
                 | Value::ProjectTriager(_)
-                | Value::ProjectWords(_),
+                | Value::ProjectWords,
             size,
         }) => (*size, None),
         None => (0, None),

@@ -1,30 +1,15 @@
 //! Hand-made ways documents and page presses (temper/docs/design/client/web/gallery.md, 2).
 use super::{Address, Domain, Event, FirstRun, List, Queue, Request, Then, c, doc, step, world_in_layout};
-use skein_lib::{RequestEnvelope, Token, Writer, bytes};
+use skein_lib::{Token, Writer, bytes};
 use temper_client_domain::{Action, pages::Act};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_protocol_reaches::{Classes, Way, classes_record};
+use temper_protocol_reaches::{Classes, classes_record};
 
 const PROJECT: u32 = 1;
-const REVISION: u32 = 1;
 const CORE_PATHS: &str = "include/vsr.h · src/protocol.* · src/transition.* · docs/protocol.md";
 const SIGN_NOTE: &str =
     "A sign-off is for one head. A change pushed after it needs signing again; taking main cleanly keeps it.";
-const NAMES: [&str; 3] = ["You approve", "Agents review", "Draft first"];
-const HEADLINES: [&str; 3] = [
-    "You approve every change",
-    "Agents review every change, and code lands it",
-    "Draft first, then agents build it on its own branch",
-];
-const LINES: [&str; 3] = [
-    "An agent makes each change; nothing reaches main until you approve it.",
-    "An agent makes each change, another reviews it, and code lands it.",
-    "You and an agent write a design draft; agents build it on its own branch, and it lands whole.",
-];
-const REFUSED: &str =
-    "project 1 role 0 on forge forge.example requires 1 distinct known forge people; currently 0 eligible";
-
 pub(super) fn world(name: &str) -> Domain {
     world_in_layout(
         if is_draft(name) || name == "how-team" { super::Reference } else { FirstRun { step: 7 } },
@@ -55,17 +40,6 @@ pub(super) fn frame(me: &mut c::Me, name: &str) {
         let template = project.templates.iter_mut().find(|template| template.number == 4).expect("draft goal template");
         template.budget = c::TemplateBudget::Amount(80);
     }
-}
-
-pub(super) fn setting(name: &str) -> Box<[u8]> {
-    let draft = is_draft(name);
-    let ways = w::ProjectWays { drafts: draft, goals: draft, changes: false, way: if draft { 4 } else { 0 } };
-    let mut writer = Writer::new(
-        usize::try_from(ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-            .expect("ways bytes"),
-    );
-    ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured ways");
-    writer.finish()
 }
 
 pub(super) fn reaches_setting(name: &str) -> Box<[u8]> {
@@ -102,42 +76,18 @@ pub(super) fn reaches_setting(name: &str) -> Box<[u8]> {
 }
 
 pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Option<&str>, out: &mut Queue<Request>) {
-    let mut ways = List::with_capacity(3);
-    for (index, (way_name, line)) in NAMES.into_iter().zip(LINES).enumerate() {
-        ways.push(w::StockWay {
-            headline: HEADLINES[index].as_bytes().into(),
-            name: way_name.as_bytes().into(),
-            line: line.as_bytes().into(),
-            path: delivered_path(index, name),
-            items: items(project, index),
-            delegation: false,
-            roles: List::with_capacity(0),
-        })
-        .expect("three ways");
-    }
     let yours = matches!(
         name,
-        Some(
-            "ask-ways-yours"
-                | "ask-ways-yours-bare"
-                | "ask-ways-yours-menu"
-                | "how-yours"
-                | "how-rules"
-                | "how-rules-card"
-                | "how-team"
-        )
+        Some("ask-ways-yours" | "ask-ways-yours-bare" | "how-yours" | "how-rules" | "how-rules-card" | "how-team")
     );
-    let current = match name {
-        Some("how-approve") => 0,
+    let path_fixture = match name {
+        Some("how-approve" | "ask-ways-card-person") => 0,
         Some("how-draft" | "how-reaches" | "how-rules" | "how-rules-card" | "how-follows") => 2,
         _ => 1,
     };
     let panel = w::WaysPanel {
         rules: rules(name),
-        words: project_words(name),
         project,
-        ways,
-        current: if yours { None } else { Some(u32::try_from(current).expect("stock way")) },
         own: match name {
             Some("how-rules" | "how-rules-card") => rules_path(false),
             Some("how-team") => rules_path(true),
@@ -145,7 +95,7 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
                 if yours {
                     own()
                 } else {
-                    delivered_path(current, name)
+                    delivered_path(path_fixture, name)
                 }
             }
         },
@@ -198,28 +148,6 @@ fn files(name: Option<&str>) -> List<w::RepositoryFile> {
             refused: None,
         },
     ]))
-}
-
-fn project_words(name: Option<&str>) -> Option<w::ProjectWords> {
-    let (headline, lede) = match name {
-        Some("ask-ways-yours" | "ask-ways-yours-menu") => {
-            ("Agents make changes and code lands them", "An agent makes each change, and code lands it once CI passes.")
-        }
-        Some("how-yours") => (
-            "A way of its own",
-            "shop runs a way of its own: agents review every change, and a rule of yours adds a sign-off.",
-        ),
-        Some("how-rules" | "how-rules-card") => (
-            "Draft first, with the protocol core asking you",
-            "vsr's process as temper runs it: who acts at each step, what reaches you, and what follows a landing.",
-        ),
-        Some("how-team") => (
-            "Agents review everything, then one of you signs off",
-            "shop runs a way of its own: agents review every change, and two rules of yours add sign-offs. Every change needs one of you, and anything under payments/ needs two of you.",
-        ),
-        _ => return None,
-    };
-    Some(w::ProjectWords { headline: headline.as_bytes().into(), lede: lede.as_bytes().into() })
 }
 
 fn rules(name: Option<&str>) -> w::PathRules {
@@ -371,88 +299,17 @@ fn act(root: &mut Domain, action: Act, out: &mut Queue<Request>) {
     step(root, Event::Act { action: Action::Pages(action) }, out);
 }
 
-pub(super) fn press(root: &mut Domain, name: &str, settings: Token, out: &mut Queue<Request>) {
-    if matches!(name, "ask-ways-approve" | "ask-ways-approve-menu" | "ask-ways-card-person" | "ask-ways-refused") {
-        act(root, Act::WayTab { project: PROJECT, tab: 0 }, out);
-    } else if name == "ask-ways-draft" {
-        act(root, Act::WayTab { project: PROJECT, tab: 2 }, out);
-    }
+pub(super) fn press(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
     let stop = match name {
         "ask-ways-card" | "how-card" => Some(w::PathStep::Review),
         "ask-ways-card-person" | "how-rules-card" => Some(w::PathStep::Approve),
         _ => None,
     };
     if let Some(stop) = stop {
-        let ways = root.pages().stock_ways().expect("ways page");
-        let tabs = ways.tabs();
-        let tab = tabs.get(ways.shown().expect("shown tab")).expect("shown way");
-        let stop = tab.path.stops.iter().position(|value| value.step == stop).expect("card stop");
+        let ways = root.pages().project_ways().expect("ways page");
+        let stop =
+            ways.path().expect("shown path").stops.iter().position(|value| value.step == stop).expect("card stop");
         act(root, Act::WayStop { project: PROJECT, stop: u32::try_from(stop).expect("bounded stops") }, out);
-    }
-    if !matches!(name, "ask-ways-refused" | "ask-ways-kept") {
-        return;
-    }
-    let kept = name == "ask-ways-kept";
-    act(root, if kept { Act::KeepWay { project: PROJECT } } else { Act::UseWay { project: PROJECT, way: 0 } }, out);
-    step(root, Event::Client { event: jig_client::Event::Stored }, out);
-    let mut sent = None;
-    while let Some(request) = out.pop() {
-        if let Some(jig_client::Down::Send { attempt, request: jig_client::Ask::Jig(request), .. }) =
-            super::super::driver::down(request)
-        {
-            assert!(matches!(*request, c::Ask::ChangeSettings(_)), "way sends ChangeSettings");
-            assert!(sent.replace(attempt).is_none(), "one way decision");
-        }
-    }
-    let answer = if kept {
-        c::Answer::Done(c::Outcome::SettingsChanged(c::OutcomeSettingsChanged { revision: REVISION }))
-    } else {
-        c::Answer::Refused {
-            refusal: c::Refusal::Judged {
-                at: 0,
-                setting: c::Setting::Application { kind: 2, scope: PROJECT, number: 1 },
-                why: super::text(REFUSED),
-            },
-            at: None,
-        }
-    };
-    step(
-        root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::Answer {
-                    attempt: sent.expect("way press sends"),
-                    envelope: RequestEnvelope::Final,
-                    why: None,
-                    answer: Some(jig_client::Answered::Jig(answer)),
-                },
-            },
-        },
-        out,
-    );
-    if kept {
-        let mut settings_rows = List::with_capacity(1);
-        settings_rows
-            .push(c::SettingLine {
-                name: None,
-                setting: c::Setting::Application { kind: 2, scope: PROJECT, number: 1 },
-                shown: Some(doc("Landing rule")),
-                follows: c::SettingFollows::Change,
-                last: Some(REVISION),
-                application: None,
-            })
-            .expect("owned rule");
-        super::deliver(
-            root,
-            settings,
-            c::Delivery::Settings(Box::new(c::SettingsDocument {
-                newest: REVISION,
-                settings: settings_rows,
-                held: List::with_capacity(0),
-                pending: List::with_capacity(0),
-            })),
-            out,
-        );
     }
 }
 
@@ -696,92 +553,6 @@ fn delivered_path(index: usize, name: Option<&str>) -> w::BranchPath {
     }
     parts.stops = List::from_boxed(stops.into_boxed_slice());
     parts
-}
-
-fn items(project: u32, index: usize) -> List<w::ProposalItem> {
-    let mut items = List::with_capacity(6);
-    for number in 1..=4 {
-        let edit = if number == 1 || (index == 2 && number == 2) {
-            let goal = number == 2;
-            let mut segments = List::with_capacity(u32::from(goal));
-            if goal {
-                segments.push(b"temper".as_slice().into()).expect("goal prefix");
-            }
-            let last = if index == 2 && !goal {
-                w::LandingLast::Exact(w::LandingExact { value: b"main".as_slice().into() })
-            } else {
-                w::LandingLast::Open(w::LandingOpen { value: Box::default() })
-            };
-            let pattern = w::LandingPattern { segments, last };
-            let mut gates = List::with_capacity(u32::from(index == 1));
-            if index == 1 {
-                gates
-                    .push(w::RuleGate { number: 1, blocking: true, freshness: w::RuleFreshness::Clean })
-                    .expect("one gate");
-            }
-            let mut approvals = List::with_capacity(u32::from(index == 0));
-            if index == 0 {
-                approvals
-                    .push(w::RuleApproval { role: 0, people: 1, freshness: w::RuleFreshness::Clean })
-                    .expect("one approval");
-            }
-            let rule = w::LandingRule {
-                pattern,
-                enforce: true,
-                ci: !goal,
-                up_to_date: !goal,
-                gates,
-                approvals,
-                sets: List::with_capacity(0),
-            };
-            let mut writer = Writer::new(
-                usize::try_from(rule.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                    .expect("rule bytes"),
-            );
-            rule.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured rule");
-            w::SettingEdit::Set(w::SettingValue { value: writer.finish() })
-        } else {
-            w::SettingEdit::Removed
-        };
-        items.push(w::ProposalItem { kind: 2, scope: project, number, edit }).expect("four rules");
-    }
-    if index == 2 {
-        let ways = w::ProjectWays { drafts: true, goals: true, changes: false, way: 4 };
-        let mut writer = Writer::new(
-            usize::try_from(ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                .expect("ways bytes"),
-        );
-        ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured ways");
-        items
-            .push(w::ProposalItem {
-                kind: 7,
-                scope: project,
-                number: 1,
-                edit: w::SettingEdit::Set(w::SettingValue { value: writer.finish() }),
-            })
-            .expect("fifth item");
-    }
-    let way = match index {
-        0 => Way::YouApprove,
-        1 => Way::AgentsReview,
-        2 => Way::DraftFirst,
-        _ => unreachable!("three stock ways"),
-    };
-    let classes = classes_record(&Classes::stock(way)).expect("stock classes fit the record");
-    let mut writer = Writer::new(
-        usize::try_from(classes.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-            .expect("classes bytes"),
-    );
-    classes.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured classes");
-    items
-        .push(w::ProposalItem {
-            kind: 8,
-            scope: project,
-            number: 1,
-            edit: w::SettingEdit::Set(w::SettingValue { value: writer.finish() }),
-        })
-        .expect("six stock items at most");
-    items
 }
 
 pub(super) fn follow_row(

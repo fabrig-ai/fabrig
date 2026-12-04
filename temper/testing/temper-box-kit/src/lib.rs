@@ -652,6 +652,20 @@ pub fn until_link_then(directory: &Path, signal: Signal, deadline: Duration) -> 
 pub const ANSWER: &[u8] = b"Process answer";
 pub use forgejo::landing_scripts;
 pub use temper_real_loop_world::landing::EDIT;
+/// The copyless chat replies in words, then waits for its person.
+#[must_use]
+pub fn ask_script(answer: &[u8]) -> skein_fake_llm_domain::api::Script {
+    use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
+    Script {
+        cue: Box::new([]),
+        turns: Box::new([Turn {
+            lines: Box::new([Line::Text { text: answer.into() }]),
+            finish: Finish::Stop,
+            tokens: 20,
+        }]),
+    }
+}
+
 #[must_use]
 pub fn chat_script(answer: &[u8]) -> skein_fake_llm_domain::api::Script {
     use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
@@ -824,7 +838,7 @@ impl Referee<Process> for ChatJudge<'_> {
 }
 #[must_use]
 pub fn run_ask(directory: &Path, words: &[u8], answer: &[u8], deadline: Duration) -> Seen {
-    let peer = fake_llm(Box::new([chat_script(answer)]));
+    let peer = fake_llm(Box::new([ask_script(answer)]));
     run_story(directory, person::answered_ask(words, answer), Some(peer), deadline, Ending::Stop)
 }
 /// Run the native person's script on the initialized box, including its demo setup.
@@ -852,10 +866,8 @@ fn native_settings_setup(directory: &Path, agents: Option<serde_json::Value>, te
         Step::Run(Call::new(&["settings", "show", "--json"]).in_directory("private")),
         Step::Run(Call::new(&["settings", "show", "template", template, "--json"]).in_directory("private")),
         Step::Then(Box::new(move |calls| {
-            // These scripts deliver their answer through finish; preserve the
-            // inherited result ending before the native client makes its chat.
             ctl::setting_change_file(&file, &calls[2], |value| {
-                value["flags"]["ended_by"] = "result".into();
+                assert_eq!(value["executor"]["charter"], 17, "stock chat template");
                 // This world's standalone peer, rather than the box's scripted default, answers the chat.
                 value["llm"] = serde_json::json!({"account":null, "main":{"model":"gpt-6.1-sol", "effort":"high"}, "subagents":[]});
             });
@@ -973,7 +985,7 @@ fn run_story(
     };
     Seen {
         // With settings setup, ctl signed in once and the native client loaded
-        // that same session. Count the actual sign-in on either path.
+        // that same session. Count the sign-in exchange on either path.
         signed_in: person.client.as_ref().expect("native client").seen().signed_in + u32::from(setting_up),
         finished: person.finished,
         stderr: binary.stderr().to_vec(),

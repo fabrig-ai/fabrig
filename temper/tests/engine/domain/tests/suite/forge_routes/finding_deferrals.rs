@@ -171,7 +171,7 @@ fn an_unmet_task_watch_returns_an_unheard_finding_to_the_reminder_pace() {
 
 #[test]
 fn finding_deferral_refusals_leave_both_halves_unchanged() {
-    let (mut world, triager) = red_findings::project_two_triager();
+    let (mut world, triager) = red_findings::project_two_triager_with_goal();
     let triager = file_and_offer(&mut world, &triager);
     hear(&mut world, &triager);
     let goal = goal(&mut world);
@@ -207,7 +207,7 @@ fn finding_deferral_refusals_leave_both_halves_unchanged() {
 
 #[test]
 fn a_goal_can_defer_the_finding_routed_to_it() {
-    let (mut world, triager) = red_findings::project_two_triager();
+    let (mut world, triager) = red_findings::project_two_triager_with_goal();
     file(&mut world, 1);
     let goal = goal(&mut world);
     route(&mut world, &triager, 1, forge_top::Triage::Route(goal.task));
@@ -242,12 +242,14 @@ fn file_and_offer(world: &mut World, first: &engine::Assignment) -> engine::Assi
 }
 
 fn goal(world: &mut World) -> engine::Assignment {
-    let ask = walking::goal_from(
-        world.chat(PROJECT, b"Investigate a finding"),
-        people::TaskExecutor::Agent { charter: 1 },
+    use temper_engine_domain_world::starting;
+    let call = starting::goal_call(
+        b"goal",
+        PROJECT,
+        b"Investigate a finding",
         jig_test_profile::fixtures::Goal { budget: 100, deadline: None, priority: 1 },
     );
-    assigned_chat(world, 94, ask)
+    walking::goal_from(world, 94, call)
 }
 
 fn route(world: &mut World, run: &engine::Assignment, number: u32, act: forge_top::Triage) {

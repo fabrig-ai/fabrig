@@ -271,7 +271,7 @@ fn root_state_with_name(
                         down: jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } },
                     },
             } = request
-                && f::ways_read(&record.bytes)
+                && f::classes_read(&record.bytes)
             {
                 f::client(
                     &mut root,
@@ -280,7 +280,7 @@ fn root_state_with_name(
                             read,
                             result: jig_client::Readout::Family {
                                 family: temper_client_protocol_wire::FORGE,
-                                record: Some(f::draft_setting(true)),
+                                record: Some(f::classes_setting()),
                             },
                         },
                     },
@@ -2493,13 +2493,13 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                 }
             }
             jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } }
-                if f::ways_read(&record.bytes) =>
+                if f::classes_read(&record.bytes) =>
             {
                 Up::ReadDone {
                     read,
                     result: jig_client::Readout::Family {
                         family: temper_client_protocol_wire::FORGE,
-                        record: Some(f::draft_setting(true)),
+                        record: Some(f::classes_setting()),
                     },
                 }
             }

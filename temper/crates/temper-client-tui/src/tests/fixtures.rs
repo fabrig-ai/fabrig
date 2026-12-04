@@ -355,30 +355,21 @@ pub fn build(view: &mut crate::View, tui: &crate::Tui, root: &Domain) -> Queue<s
     out
 }
 
-// Kind 7's project value, delivered through the forge's public read envelope.
-pub fn draft_setting(drafts: bool) -> Box<[u8]> {
-    ways_setting(drafts, 0)
-}
-fn ways_setting(drafts: bool, way: u32) -> Box<[u8]> {
+pub fn classes_setting() -> Box<[u8]> {
     use temper_client_protocol_wire::{self as wire, v1 as w};
-    let value = w::ProjectWays { drafts, goals: false, changes: false, way };
-    let mut writer = Writer::new(
-        usize::try_from(value.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")).unwrap(),
-    );
-    value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
     wire::setting_answer(&w::SettingAnswer {
         areas_from: None,
         combine_from: None,
         files: List::with_capacity(0),
         revision: None,
-        value: Some(writer.finish()),
+        value: None,
     })
 }
 
-pub fn ways_read(record: &[u8]) -> bool {
+pub fn classes_read(record: &[u8]) -> bool {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     if let w::Read::Setting(setting) = &wire::decode_reading(record, &w::CEILINGS).unwrap().read {
-        setting.kind == 7
+        setting.kind == 8
     } else {
         false
     }
@@ -389,7 +380,6 @@ pub fn ways_read(record: &[u8]) -> bool {
 pub struct GoalCase {
     pub body: Option<&'static [u8]>,
     pub repository: bool,
-    pub drafts: bool,
     pub linked: bool,
     pub asking: bool,
     pub ways: bool,
@@ -400,7 +390,6 @@ impl GoalCase {
     pub const READY: Self = Self {
         body: Some(b"# Plan\n\nWords\n"),
         repository: true,
-        drafts: true,
         linked: false,
         asking: false,
         ways: true,
@@ -550,13 +539,10 @@ impl GoalCase {
                         digest: [0; 32],
                     }
                 }
-                Down::Read { read, what: Readable::Family { record, .. } } if ways_read(&record.bytes) => {
+                Down::Read { read, what: Readable::Family { record, .. } } if classes_read(&record.bytes) => {
                     Up::ReadDone {
                         read,
-                        result: jig_client::Readout::Family {
-                            family: wire::FORGE,
-                            record: Some(ways_setting(self.drafts, 4)),
-                        },
+                        result: jig_client::Readout::Family { family: wire::FORGE, record: Some(classes_setting()) },
                     }
                 }
                 Down::Read { read, what: Readable::Jig(c::Read::Notes { scope, .. }) } => {

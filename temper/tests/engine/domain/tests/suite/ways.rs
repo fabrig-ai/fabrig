@@ -16,8 +16,6 @@ mod roles;
 const PROJECT: u32 = 1;
 const FORGE: u16 = 1;
 const WATCHER: Token = Token::new(700);
-// The stock has three ways (protocol/configuration/settings.md, 8).
-const STOCK_WAYS: usize = 3;
 // The direct driver's eight passes reach an unacknowledged journal commit.
 const HELD_PASSES: usize = 8;
 
@@ -97,75 +95,6 @@ fn change(driver: &mut Driver, key: u8, items: Box<[core_settings::Item]>) {
     driver.send(kinds::change(driver.session(), kinds::revision(&driver.store.rows), key, items));
 }
 
-fn own_ways() -> settings::ProjectWays {
-    settings::ProjectWays { drafts: false, goals: false, changes: true, way: 0 }
-}
-
-fn items() -> [Box<[ways::Item]>; STOCK_WAYS] {
-    use temper_protocol_reaches::{Classes, Way};
-    let mut approve = rule();
-    approve.ci = true;
-    approve.up_to_date = true;
-    approve.approvals =
-        Box::new([settings::RuleApproval { role: 0, people: 1, freshness: forge::JudgeFreshness::Clean }]);
-    let mut review = approve.clone();
-    review.approvals = Box::new([]);
-    review.gates =
-        Box::new([settings::RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Clean }]);
-    let mut main = approve.clone();
-    main.approvals = Box::new([]);
-    main.pattern.last = forge::GateLast::Exact(b"main".as_slice().into());
-    let mut goal = rule();
-    goal.pattern.last = forge::GateLast::Open(b"temper".as_slice().into());
-    let rules = [
-        (vec![(1, approve)], Way::YouApprove),
-        (vec![(1, review)], Way::AgentsReview),
-        (vec![(1, main), (2, goal)], Way::DraftFirst),
-    ];
-    rules.map(|(rules, way)| {
-        let mut items: Vec<_> = (1..=4)
-            .map(|number| ways::Item {
-                kind: 2,
-                scope: PROJECT,
-                number,
-                edit: rules
-                    .iter()
-                    .find(|(n, _)| *n == number)
-                    .map_or(ways::Edit::Remove, |(_, rule)| ways::Edit::Set(settings::Value::Rule(rule.clone()))),
-            })
-            .collect();
-        if rules.len() == 2 {
-            let mut value = own_ways();
-            value.drafts = true;
-            value.goals = true;
-            value.way = 4;
-            items.push(ways::Item {
-                kind: 7,
-                scope: PROJECT,
-                number: 1,
-                edit: ways::Edit::Set(settings::Value::Ways(value)),
-            });
-        }
-        items.push(ways::Item {
-            kind: 8,
-            scope: PROJECT,
-            number: 1,
-            edit: ways::Edit::Set(settings::Value::Classes(Classes::stock(way))),
-        });
-        if way == Way::DraftFirst {
-            items.push(ways::Item {
-                kind: 15,
-                scope: PROJECT,
-                number: 1,
-                edit: ways::Edit::Set(settings::Value::ProjectTriager(settings::ProjectTriager {
-                    owner: settings::AreaOwner::Charter(14),
-                })),
-            });
-        }
-        items.into_boxed_slice()
-    })
-}
-
 fn set_roles(driver: &mut Driver, key: u8, holdings: Box<[people::Holding]>) {
     driver.send(Event::Party(PartyInput::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
@@ -233,11 +162,20 @@ fn member(driver: &mut Driver) -> u64 {
 }
 
 #[test]
-fn a_ways_watch_delivers_the_stock_items_and_readers_permission_after_commit() {
+fn a_ways_watch_delivers_the_readers_permission_after_commit() {
     for (is_member, may_change) in [(false, true), (true, false)] {
         let mut driver = driver();
         let session = if is_member { member(&mut driver) } else { driver.session() };
-        change(&mut driver, 20, Box::new([kinds::item(7, PROJECT, 1, &settings::Value::Ways(own_ways()))]));
+        change(
+            &mut driver,
+            20,
+            Box::new([kinds::item(
+                6,
+                PROJECT,
+                1,
+                &settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
+            )]),
+        );
         watch(&mut driver, session);
         for _ in 0..HELD_PASSES {
             driver.advance(false);
@@ -249,21 +187,6 @@ fn a_ways_watch_delivers_the_stock_items_and_readers_permission_after_commit() {
         let document = got[0];
         assert_eq!(document.project, PROJECT);
         assert_eq!(document.may_change, may_change);
-        assert_eq!(document.ways.len(), STOCK_WAYS);
-        for ((entry, name), items) in
-            document.ways.iter().zip(["You approve", "Agents review", "Draft first"]).zip(items())
-        {
-            assert_eq!(entry.name.as_ref(), name.as_bytes());
-            assert_eq!(entry.items, items, "{name}");
-            assert_eq!(entry.delegation, name == "Draft first");
-            if name == "Draft first" {
-                assert_eq!(entry.roles.len(), 1);
-                assert_eq!(entry.roles[0].role.charter, 14);
-                assert!(!entry.roles[0].running);
-            } else {
-                assert!(entry.roles.is_empty());
-            }
-        }
     }
 }
 
@@ -275,7 +198,6 @@ fn a_project_without_ways_toml_watches_the_stock_catalogue() {
     driver.settle();
     let documents = documents(&driver);
     let [panel] = documents.as_slice() else { panic!("one initial ways document") };
-    assert_eq!(panel.ways.len(), STOCK_WAYS);
     let offered: Vec<_> = panel.offered.iter().map(|row| row.name.as_ref()).collect();
     assert_eq!(offered, [b"land".as_slice(), b"change", b"goal", b"milestone"]);
     for row in &panel.offered {
@@ -289,7 +211,7 @@ fn a_project_without_ways_toml_watches_the_stock_catalogue() {
 #[test]
 fn committed_settings_adoptions_and_roles_mark_the_ways_watch() {
     let mut driver = driver();
-    let next_owner = member(&mut driver);
+    let _next_owner = member(&mut driver);
     let session = driver.session();
     watch(&mut driver, session);
     driver.settle();
@@ -361,32 +283,6 @@ fn committed_settings_adoptions_and_roles_mark_the_ways_watch() {
             .collect::<Vec<_>>()
     );
     assert!(!got[4].may_change, "the reader is now a member");
-    assert!(got.iter().all(|document| document.words.is_none()), "no project's words have been held");
-    ack(&mut driver);
-    let words = settings::ProjectWords {
-        headline: b"Agents review every change".as_slice().into(),
-        lede: b"Agents make and review changes before they land.".as_slice().into(),
-    };
-    let before_words = documents(&driver).len();
-    driver.send(kinds::change(
-        next_owner,
-        kinds::revision(&driver.store.rows),
-        41,
-        Box::new([kinds::item(10, PROJECT, 1, &settings::Value::ProjectWords(words.clone()))]),
-    ));
-    for _ in 0..HELD_PASSES {
-        driver.advance(false);
-    }
-    assert_eq!(documents(&driver).len(), before_words, "the words wait for their commit");
-    driver.settle();
-    let got = documents(&driver);
-    assert_eq!(
-        got.len(),
-        before_words.checked_add(1).unwrap(),
-        "the project's words' commit marks ways: {:?}",
-        driver.delivered.iter().filter(|delivery| matches!(delivery, Delivery::WebReply { .. })).collect::<Vec<_>>()
-    );
-    assert_eq!(got.last().unwrap().words.as_ref(), Some(&words));
 }
 
 const VIEW_REPLY: Token = Token::new(800);
@@ -473,7 +369,16 @@ fn view_driver() -> (Driver, engine::Assignment) {
     }));
     driver.settle();
     // A second revision lets @revision 1 exercise the newest-only contract.
-    change(&mut driver, 31, Box::new([kinds::item(7, PROJECT, 1, &settings::Value::Ways(own_ways()))]));
+    change(
+        &mut driver,
+        31,
+        Box::new([kinds::item(
+            6,
+            PROJECT,
+            1,
+            &settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
+        )]),
+    );
     driver.settle();
     (driver, run)
 }
@@ -573,7 +478,6 @@ fn words(path: &ways::Path) -> Vec<&str> {
 
 #[derive(Debug, PartialEq, Eq)]
 enum Picture {
-    Way { name: String, line: String, current: bool, words: Vec<String> },
     Path { repository: Option<String>, branch: String, words: Vec<String> },
     Proposal { before: Vec<String>, after: Vec<String> },
     Charter { number: u32, who: String, name: String, facts: Vec<(String, String)> },
@@ -587,9 +491,6 @@ fn strings(words: &[&str]) -> Vec<String> {
 fn drawn(view: ways::View) -> Picture {
     let text = |bytes: Box<[u8]>| String::from_utf8(bytes.into()).expect("view text");
     match view {
-        ways::View::Way { name, line, path, current } => {
-            Picture::Way { name: text(name), line: text(line), current, words: strings(&words(&path)) }
-        }
         ways::View::Path(path) => Picture::Path {
             words: strings(&words(&path)),
             repository: path.repository.map(text),
@@ -627,26 +528,8 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
     let (task, proposal) = view_proposal(&mut driver, &run);
     let proposal_address = format!("proposal t{task}/{proposal}");
     let newest = kinds::revision(&driver.store.rows);
-    let draft = &[
-        "draft",
-        "plan",
-        "produce ×n",
-        "merge",
-        "catch up",
-        "goal branch",
-        "check",
-        "repair",
-        "check",
-        "conflict",
-        "resolve",
-        "merge",
-        "verify",
-        "main",
-    ];
     for (address, session, accept, expected) in [
-        ("roles".to_owned(), owner, false, Picture::Roles(vec![("Chat".into(), "For each chat: talks with you and asks for the changes".into()), ("Coding agent".into(), "For each change: makes each change, repairs it and resolves its conflicts".into()), ("Reviewer".into(), "For each change: reviews each change at its head, and holds it until it approves".into())])),
-        ("way agents review".to_owned(), owner, false, Picture::Way { name: "Agents review".into(), line: "An agent makes each change, another reviews it, and code lands it.".into(), current: true, words: strings(VIEW_MAIN) }),
-        ("way Draft first".to_owned(), owner, false, Picture::Way { name: "Draft first".into(), line: "You and an agent write a design draft; agents build it on its own branch, and it lands whole.".into(), current: false, words: strings(draft) }),
+        ("roles".to_owned(), owner, false, Picture::Roles(vec![("Chat".into(), "For each chat: Complete the task within its authority.".into()), ("Coding agent".into(), "For each change: makes each change, repairs it and resolves its conflicts".into()), ("Reviewer".into(), "For each change: reviews each change at its head, and holds it until it approves".into())])),
         ("path org/repo".to_owned(), owner, false, Picture::Path { repository: Some("org/repo".into()), branch: "main".into(), words: strings(VIEW_MAIN) }),
         ("path org/repo other".to_owned(), owner, false, Picture::Path { repository: Some("org/repo".into()), branch: "other".into(), words: strings(VIEW_OTHER) }),
         ("path org/repo @revision 1".to_owned(), owner, false, Picture::NotDrawn(format!("revision 1 isn't drawn yet; views draw the newest settings, revision {newest}."))),
@@ -654,17 +537,16 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
         (format!("path org/repo @revision {newest}"), owner, false, Picture::Path { repository: Some("org/repo".into()), branch: "main".into(), words: strings(VIEW_MAIN) }),
         ("rule 2/1".to_owned(), owner, false, Picture::Rule { kind: 2, number: 1, who: "a landing rule · holds a merge until it is met".into(), name: "the project's rule 1".into(), facts: vec![("Covers".into(), "every branch".into()), ("Asks".into(), "CI, up to date".into()), ("Gates".into(), "the reviewer, blocking, at a clean head".into())] }),
         ("rule 1/1".to_owned(), owner, false, Picture::NotDrawn("no rule 1/1.".into())),
-        ("rule 3/1".to_owned(), owner, false, Picture::NotDrawn("no view rule 3/1; views: way NAME · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
-        ("rule 2/0".to_owned(), owner, false, Picture::NotDrawn("no view rule 2/0; views: way NAME · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
-        ("rule 2/1 @revision 2".to_owned(), owner, false, Picture::NotDrawn("no view rule 2/1 @revision 2; views: way NAME · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
+        ("rule 3/1".to_owned(), owner, false, Picture::NotDrawn("no view rule 3/1; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
+        ("rule 2/0".to_owned(), owner, false, Picture::NotDrawn("no view rule 2/0; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
+        ("rule 2/1 @revision 2".to_owned(), owner, false, Picture::NotDrawn("no view rule 2/1 @revision 2; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
         ("path org/missing".to_owned(), owner, false, Picture::NotDrawn("no repository org/missing in this project.".into())),
         ("proposal p99/1".to_owned(), owner, false, Picture::NotDrawn("no proposal p99/1.".into())),
         ("proposal t99/1".to_owned(), owner, false, Picture::NotDrawn("no proposal t99/1.".into())),
-        ("path malformed".to_owned(), owner, false, Picture::NotDrawn("no view path malformed; views: way NAME · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
+        ("path malformed".to_owned(), owner, false, Picture::NotDrawn("no view path malformed; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
         ("charter 99".to_owned(), owner, false, Picture::NotDrawn("no charter 99.".into())),
         (proposal_address.clone(), owner, false, Picture::Proposal { before: strings(VIEW_MAIN), after: strings(VIEW_AFTER) }),
-        ("way unknown".to_owned(), owner, false, Picture::NotDrawn("no way unknown; the ways are You approve, Agents review and Draft first.".into())),
-        ("way".to_owned(), owner, false, Picture::NotDrawn("no view way; views: way NAME · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
+        ("way You approve".to_owned(), owner, false, Picture::NotDrawn("no view way You approve; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
         ("charter 99".to_owned(), member, false, Picture::NotDrawn("no charter 99.".into())),
         (proposal_address.clone(), member, false, Picture::Proposal { before: strings(VIEW_MAIN), after: strings(&["you ask", "produce", "an owner approves", "merge", "verify", "main"]) }),
         (proposal_address.clone(), owner, true, Picture::NotDrawn(format!("proposal t{task}/{proposal} is decided; a decided proposal's paths aren't drawn yet."))),
@@ -817,51 +699,16 @@ fn close_view_chat(driver: &mut Driver, run: &engine::Assignment, owner: u64, pr
 
 // The stock paths cross the root's settings, adoption and watch boundaries.
 #[expect(clippy::too_many_lines, reason = "the fixture names the stock, adoption and restored tiers together")]
-fn path_driver(ci_and_tiers: bool, equal_paths: bool) -> Driver {
+fn path_driver(ci_and_tiers: bool) -> Driver {
     let mut limits = kinds::limits();
     limits.tasks.spec_bytes = 512;
     limits.tasks.parameters = 4;
     limits.people.requests = 8; // Adoption, chat and the owner's settings change.
     let mut config = kinds::configuration(&limits);
-    let models = config
-        .core
-        .settings
-        .models
-        .iter()
-        .enumerate()
-        .map(|(at, model)| core_settings::CatalogueModel {
-            first_read: None,
-            number: u32::try_from(at).expect("fixture models") + 1,
-            model: model.clone(),
-            shown: None,
-            description: None,
-            picker: true,
-            withdrawn: false,
-            source: core_settings::ModelSource::Stock,
-            estimated: false,
-        })
-        .collect();
     config.core.defaults.rules.ceiling.tools.0 |= jig_domain_core::ToolFamilies::JIG.ask.0;
     let policy = &mut config.core.seed_projects[0].policy.policy;
     policy.ceiling.tools.0 |= jig_domain_core::ToolFamilies::JIG.ask.0;
     policy.roles[0].authority.tools.0 |= jig_domain_core::ToolFamilies::JIG.ask.0;
-    let stock = temper_engine_service_stock::stock::with_models(models, limits.tasks.result_bytes);
-    let mut charters = config.core.defaults.charters.into_vec();
-    let mut coordinator = charters[0].clone();
-    coordinator.number = 5;
-    charters.push(coordinator);
-    config.core.defaults.charters = charters.into_boxed_slice();
-    let mut template = stock.templates.iter().find(|template| template.number == 4).expect("stock draft goal").clone();
-    template.resources[0].connector = config.core.connectors[0];
-    if let jig_domain_tasks::EndedBy::Closer(closer) = &mut template.flags.ended_by {
-        closer.connector = config.core.connectors[0];
-    }
-    let mut templates = config.core.defaults.templates.into_vec();
-    templates.push(template);
-    config.core.defaults.templates = templates.into_boxed_slice();
-    if equal_paths {
-        config.ways_stock[0] = config.ways_stock[1].clone();
-    }
     if ci_and_tiers {
         let tiers = [(b"slow".as_slice(), forge::Follows::Landing), (b"goal".as_slice(), forge::Follows::Goals)].map(
             |(name, follows)| temper_landing_fixtures::TierCheck {
@@ -964,33 +811,23 @@ fn path_words(path: &ways::Path) -> String {
 }
 
 #[test]
-fn stock_ways_paths_follow_the_projects_ci_and_tiers() {
+fn a_projects_own_path_follows_its_ci_and_tiers() {
     for (ci_and_tiers, expected) in [
-        (
-            true,
-            [
-                "you ask, produce, check, repair, check, you approve, conflict, resolve, merge, verify, main",
-                "you ask, produce, check, review, repair, check, conflict, resolve, merge, verify, main",
-                "draft, plan, produce ×n, merge, check, repair, catch up, goal branch, check, conflict, resolve, merge, verify, main",
-            ],
-        ),
-        (
-            false,
-            [
-                "you ask, produce, you approve, conflict, resolve, merge, main",
-                "you ask, produce, review, repair, conflict, resolve, merge, main",
-                "draft, plan, produce ×n, merge, catch up, goal branch, conflict, resolve, merge, main",
-            ],
-        ),
+        (true, "you ask, produce, check, review, repair, check, conflict, resolve, merge, verify, main"),
+        (false, "you ask, produce, review, repair, conflict, resolve, merge, main"),
     ] {
-        let driver = path_driver(ci_and_tiers, false);
-        let document = documents(&driver).last().copied().expect("ways document");
-        assert_eq!(document.current, Some(1), "Agents review: {ci_and_tiers}");
-        assert_eq!(document.ways.len(), STOCK_WAYS);
-        assert_eq!(document.own.repository.as_deref(), Some(b"org/repo".as_slice()));
-        for (way, expected) in document.ways.iter().zip(expected) {
-            assert_eq!(path_words(&way.path), expected, "{}: {ci_and_tiers}", String::from_utf8_lossy(&way.name));
-        }
+        let driver = path_driver(ci_and_tiers);
+        let got = documents(&driver);
+        let [panel] = got.as_slice() else { panic!("one initial ways document") };
+        let ways::WaysDocument { project, own, rules: _, may_change, files: _, offered, gallery: _, writing, own_ways } =
+            panel;
+        assert_eq!(*project, PROJECT);
+        assert!(*may_change);
+        assert!(writing.is_none() && !own_ways);
+        assert_eq!(own.repository.as_deref(), Some(b"org/repo".as_slice()));
+        assert_eq!(path_words(own), expected);
+        let names: Vec<_> = offered.iter().map(|row| row.name.as_ref()).collect();
+        assert_eq!(names, [b"land".as_slice(), b"change", b"goal", b"milestone"]);
     }
 }
 
@@ -998,7 +835,7 @@ fn stock_ways_paths_follow_the_projects_ci_and_tiers() {
 fn a_ways_watch_draws_the_gallery_over_the_project() {
     // The full nested route over this floor's CI and tiers exceeds the ordinary 24 stops.
     const NESTED_MILESTONE_STOPS: usize = 30;
-    let driver = path_driver(true, false);
+    let driver = path_driver(true);
     let got = documents(&driver);
     let [panel] = got.as_slice() else { panic!("one initial ways document") };
     assert_eq!(panel.gallery.len(), temper_protocol_ways::gallery().len());
@@ -1013,19 +850,16 @@ fn a_ways_watch_draws_the_gallery_over_the_project() {
     assert_eq!(path.gathered.as_ref().unwrap().recipe.as_ref(), b"goal");
     let offered: Vec<_> = panel.offered.iter().map(|row| row.name.as_ref()).collect();
     assert_eq!(offered, [b"land".as_slice(), b"change", b"goal", b"milestone"]);
-    assert_eq!(panel.ways.len(), STOCK_WAYS);
-    assert_eq!(panel.current, Some(1));
-    assert!(panel.own.same(&panel.ways[1].path));
 }
 
-fn see_ways(driver: &mut Driver, completion: u32) -> String {
+fn see(driver: &mut Driver, completion: u32, line: &[u8], error: bool) -> String {
     let run = driver.last_assignment();
     driver.call(
         Token::new(7),
         run.task,
         run.attempt,
         u64::from(completion),
-        engine::Call { completion, position: 0, tool: engine::Tool::See { line: b"ways".as_slice().into(), from: 0 } },
+        engine::Call { completion, position: 0, tool: engine::Tool::See { line: line.into(), from: 0 } },
     );
     driver.pump();
     let at = driver
@@ -1040,67 +874,56 @@ fn see_ways(driver: &mut Driver, completion: u32) -> String {
     let Delivery::Host(delivery) = driver.delivered.remove(at) else { unreachable!() };
     let engine::HostDelivery::See { to, answer, .. } = *delivery else { unreachable!() };
     let rendered =
-        temper_engine_smith::see_answer(b"ways", 0, &answer, &[], 8192, temper_engine_smith::ForgeReadBounds::STOCK);
+        temper_engine_smith::see_answer(line, 0, &answer, &[], 8192, temper_engine_smith::ForgeReadBounds::STOCK);
     let text = std::str::from_utf8(rendered.text()).expect("see text").to_owned();
-    assert!(!rendered.error(), "{text}");
+    assert_eq!(rendered.error(), error, "{text}");
     driver.send(Event::Worker(engine::WorkerInput::RenderedHostCall {
         to,
-        answer: jig_domain_core::SettledAnswer::Host { error: false, body: text.as_bytes().into() },
+        answer: jig_domain_core::SettledAnswer::Host { error, body: text.as_bytes().into() },
     }));
     driver.settle();
     text
 }
 
 #[test]
-fn ways_current_is_the_first_equal_path_and_see_ways_marks_yours() {
-    for equal_paths in [false, true] {
-        let mut driver = path_driver(true, equal_paths);
-        let document = documents(&driver).last().copied().expect("ways document");
-        assert_eq!(document.current, Some(u32::from(!equal_paths)), "the first equal path is current");
-        assert_eq!(document.ways[0].path.same(&document.ways[1].path), equal_paths);
-        driver.hello(Token::new(7));
-        driver.settle();
-        driver.send(Event::Party(PartyInput::Act {
-            act: Box::new({
-                let intent = driver.chat_ask(PROJECT, b"How do we work?");
-                jig_domain_contract::ops::Act {
-                    by: jig_domain_contract::ops::Actor::Party {
-                        reply: ReplyTo::new(Token::new(1001)),
-                        sign_in: driver.session(),
-                        key: [31; 16],
-                    },
-                    scope: intent.scope,
-                    ops: intent.ops,
-                    compound: intent.compound,
-                }
-            }),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }));
-        driver.settle();
-        let text = see_ways(&mut driver, 1);
-        assert!(
-            text.contains("Agents review · now\nAgents review every change, and code lands it\nAn agent makes each change, another reviews it, and code lands it.\n"),
-            "{text}"
-        );
-        assert_eq!(text.starts_with("Agents review · now\n"), equal_paths, "{text}");
-        assert_eq!(text.matches(" · now").count(), 1, "only the first equal way: {text}");
-        ack(&mut driver);
-        let mut own = rule();
-        own.pattern.last = forge::GateLast::Open(Box::new([]));
-        own.up_to_date = true;
-        own.gates =
-            Box::new([settings::RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Clean }]);
-        change(&mut driver, 40, Box::new([kinds::item(2, PROJECT, 1, &settings::Value::Rule(own))]));
-        driver.settle();
-        let document = documents(&driver).last().copied().expect("changed ways");
-        assert_eq!(document.current, None, "CI removed from the project's rule");
-        assert!(!document.own.stops.iter().any(|stop| stop.words.as_ref() == b"check"));
-        let text = see_ways(&mut driver, 2);
-        assert!(text.contains("\n\nYours · now\n"), "{text}");
-        assert_eq!(text.matches(" · now").count(), 1, "only Yours: {text}");
-    }
+fn see_ways_follows_the_project_path_after_a_rule_changes() {
+    let mut driver = path_driver(true);
+    driver.hello(Token::new(7));
+    driver.settle();
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(PROJECT, b"How do we work?");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(1001)),
+                    sign_in: driver.session(),
+                    key: [31; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    driver.settle();
+    let text = see(&mut driver, 1, b"ways", false);
+    assert!(text.starts_with("Yours · now\nyou ask (a person) → produce (an agent) → check (code)"), "{text}");
+    assert!(!text.contains("Agents review"), "{text}");
+    ack(&mut driver);
+    let mut own = rule();
+    own.up_to_date = true;
+    own.gates = Box::new([settings::RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Clean }]);
+    change(&mut driver, 40, Box::new([kinds::item(2, PROJECT, 1, &settings::Value::Rule(own))]));
+    driver.settle();
+    let document = documents(&driver).last().copied().expect("changed ways");
+    assert!(!document.own.stops.iter().any(|stop| stop.words.as_ref() == b"check"));
+    let text = see(&mut driver, 2, b"ways", false);
+    assert!(text.starts_with("Yours · now\nyou ask (a person) → produce (an agent) → review (an agent)"), "{text}");
+    let text = see(&mut driver, 3, b"way \"You approve\"", true);
+    assert_eq!(text, format!("see: no address way \"You approve\"; addresses: {}", temper_engine_smith::ADDRESSES));
 }
 
 #[test]
@@ -1166,83 +989,4 @@ fn path_sign_offs_refresh_when_another_person_becomes_an_owner() {
     assert_eq!((stop.words.as_ref(), stop.over.as_ref()), (b"one of you".as_slice(), b"if protocol core".as_slice()));
     assert_eq!(got[1].rules.rows[0].sign_off.as_ref(), b"one of you");
     assert_ne!(other, session);
-}
-
-#[test]
-fn a_ways_watch_marks_a_live_triager_only_after_its_commit() {
-    use jig_domain_authority::Executor;
-    let (mut config, mut limits) = configuration();
-    limits.authority.executors = 2;
-    limits.documents.executors = 2;
-    limits.tasks.executor_kinds = 2;
-    let mut triager = config.core.defaults.charters[0].clone();
-    triager.number = 14;
-    let mut charters = config.core.defaults.charters.into_vec();
-    charters.push(triager);
-    config.core.defaults.charters = charters.into_boxed_slice();
-    let kinds = Box::new([Executor::Charter(1), Executor::Charter(14)]);
-    config.core.defaults.rules.ceiling.delegation.kinds = kinds.clone();
-    let policy = &mut config.core.seed_projects[0].policy.policy;
-    policy.ceiling.delegation.kinds = kinds.clone();
-    for role in &mut policy.roles {
-        role.authority.delegation.kinds = kinds.clone();
-    }
-    let mut driver = Driver::cold(Store::with_limits(&limits), config, &limits);
-    driver.forge = Some(ForgeStand::new());
-    driver.hello(Token::new(7));
-    driver.settle();
-    driver.sign_in();
-    driver.settle();
-    let session = driver.session();
-    watch(&mut driver, session);
-    driver.settle();
-    let roles = &documents(&driver).last().unwrap().ways[2].roles;
-    assert_eq!(roles.len(), 1);
-    assert!(!roles[0].running);
-    ack(&mut driver);
-    let intent = driver.chat_ask(PROJECT, b"Route findings");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("create fixture")
-    };
-    batch[0].executor = people::TaskExecutor::Agent { charter: 14 };
-    batch[0].label = 3;
-    batch[0].flags = people::Flags {
-        ended_by: people::EndedBy::Standing,
-        conversation: false,
-        listed: true,
-        retention: people::Retention::Kept,
-    };
-    driver.send(Event::Party(PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: ReplyTo::new(Token::new(99)),
-                sign_in: session,
-                key: [99; 16],
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    let before = documents(&driver).len();
-    for _ in 0..HELD_PASSES {
-        driver.advance(false);
-    }
-    assert_eq!(documents(&driver).len(), before, "role state waits for its commit");
-    // The watched role is live while queued; this story starts no worker run.
-    driver.pump();
-    assert!(
-        driver.delivered.iter().any(|delivery| matches!(
-            delivery,
-            Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Created { .. }), .. }
-        )),
-        "created role: {:?}",
-        driver.delivered
-    );
-    assert!(documents(&driver).last().unwrap().ways[2].roles[0].running, "the committed live triager marks ways");
 }

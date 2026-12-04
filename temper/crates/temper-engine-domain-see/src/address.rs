@@ -66,10 +66,6 @@ pub fn address(line: &[u8], project: u32) -> Address {
         [b"settings", b"project-triager"] => {
             Address::Setting(Setting::Application { kind: 15, scope: project, number: 1 })
         }
-        [b"settings", b"project-words"] => {
-            Address::Setting(Setting::Application { kind: 10, scope: project, number: 1 })
-        }
-        [b"settings", b"project-ways"] => Address::Setting(Setting::Application { kind: 7, scope: project, number: 1 }),
         [b"settings", b"project-questions"] => {
             Address::Setting(Setting::Application { kind: 6, scope: project, number: 1 })
         }

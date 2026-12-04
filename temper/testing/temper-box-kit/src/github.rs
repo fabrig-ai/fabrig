@@ -18,11 +18,11 @@ use std::{
 };
 
 const INSTALLATION: u64 = 1;
-const CODER: u64 = 3; // Fresh deployment: chat 1, change procedure 2, its coder 3.
+const CODER: u64 = 2; // Fresh deployment: change procedure 1, its coder 2.
+pub const WORK_WORDS: &str = "@coding Update README";
 const EDIT: &[u8] = b"Changed by temper.\n";
 
-/// Both GitHub stories park chat promptly; a stock run and change fit in 64 units.
-/// Read the stock's whole settings after sign-in, then commit both edits together.
+/// Read the stock's whole settings after sign-in, then commit the edits together.
 pub fn settings_setup(client: &Path, following: Vec<ctl::Call>) -> Vec<ctl::Step> {
     use ctl::{Call, Step};
     let file = client.join("settings.json");
@@ -30,18 +30,17 @@ pub fn settings_setup(client: &Path, following: Vec<ctl::Call>) -> Vec<ctl::Step
     let mut steps = vec![
         Step::Run(Call::sign_in()),
         Step::Run(Call::new(&["settings", "show", "--json"])),
-        Step::Run(Call::new(&["settings", "show", "charter", "1", "--json"])),
+        Step::Run(Call::new(&["settings", "show", "charter", "17", "--json"])),
         Step::Run(Call::new(&["settings", "show", "template", "1", "--json"])),
         Step::Then(Box::new(move |calls| {
             let charter = ctl::json(&calls[2]);
             let template = ctl::json(&calls[3]);
             let mut chat = charter["value"].clone();
             chat["waiting"] = 1_000_000.into();
-            let mut recipe = template["value"].clone();
-            recipe["budget"] = serde_json::json!({"as_allowed":{"cap":64}});
+            let recipe = &template["value"];
+            assert_eq!(recipe["executor"]["charter"], 17, "stock chat template");
             let mut change = serde_json::json!({"items":[
-                {"setting":charter["setting"],"set":chat},
-                {"setting":template["setting"],"set":recipe}
+                {"setting":charter["setting"],"set":chat}
             ]});
             let rules = client_landing_items(&file);
             change["items"].as_array_mut().expect("GitHub settings").extend(rules);
@@ -125,7 +124,7 @@ enum Stage {
     Worker,
     Install,
     Adopt,
-    Chat,
+    Work,
     Tree,
     Coder,
     BeforeRestart,
@@ -222,7 +221,7 @@ impl Judge {
                 self.stage,
                 Stage::Install
                     | Stage::Adopt
-                    | Stage::Chat
+                    | Stage::Work
                     | Stage::Tree
                     | Stage::Coder
                     | Stage::BeforeRestart
@@ -415,24 +414,27 @@ impl Judge {
                 self.queue(
                     host,
                     vec![ctl::Call::new(&[
-                        "chat",
+                        "work",
                         "start",
-                        "--template",
-                        "chat",
+                        "--way",
+                        "change",
                         "--project",
                         "1",
+                        "--repository",
+                        "acme/app",
+                        "--as-allowed",
                         "--key",
                         "change",
-                        "@forge_chat Update README",
+                        WORK_WORDS,
                         "--json",
                     ])],
                 )?;
-                self.stage = Stage::Chat;
+                self.stage = Stage::Work;
             }
-            Stage::Chat => {
-                self.mark("signed in, key usable, adopted, chat created");
-                let packet = json_call(calls.ends().last().ok_or_else(|| "chat creation".to_owned())?)?;
-                if packet["outcome"]["done"]["document"]["created"]["first"] != 1 {
+            Stage::Work => {
+                self.mark("signed in, key usable, adopted, change started");
+                let packet = json_call(calls.ends().last().ok_or_else(|| "work start".to_owned())?)?;
+                if packet["task"] != 1 || packet["way"] != "change" {
                     return Err(format!("{packet}"));
                 }
                 self.queue(host, vec![ctl::Call::new(&["task", "show", "1", "--tree", "--json"])])?;

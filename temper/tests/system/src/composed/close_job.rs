@@ -7,7 +7,6 @@ use temper_worker_domain::tooling;
 
 const REMOTE: &[u8] = b"org/repo";
 const COMMAND: &[u8] = b"world close command\n";
-const REQUEST: &[u8] = br#"{"version":1,"goal":1,"changes":[{"task":9,"landed":true}]}"#;
 
 /// Whether the command stages the status file (temper/docs/design/protocol/tooling.md, 4.2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,13 +94,9 @@ impl World {
     /// Let the goal's closer discover the close hook and make its close change.
     #[must_use]
     pub fn close_hook(seed: u64) -> Self {
-        let goal = Script {
-            cue: b"Help the person with their work.".as_slice().into(),
-            turns: Box::new([call(b"wait", b"{}")]),
-        };
+        let goal = Script { cue: b"You run one goal.".as_slice().into(), turns: Box::new([call(b"wait", b"{}")]) };
         let mut world = Self::configured_with(seed, goal.clone(), true, config);
-        world.chat_flags.ended_by = tasks::EndedBy::Closer(tasks::Closer { connector: 1, code: 6 });
-        world.goal_branch = true;
+        world.work_start.entry = Some(super::work_start::work(b"goal", b"Let the close hook settle status.", 600));
         world.scripts.push_back(goal);
         world.forge.advance(REMOTE, b"main", temper_engine_domain_forge::CLOSE_HOOK, COMMAND);
         world.forge.advance(REMOTE, b"main", b"status.md", b"in flight\n");
@@ -118,72 +113,12 @@ impl World {
         world
     }
 
-    /// Make a close change directly with bytes parameter 17, into the goal's branch.
+    /// Let the same closer run the close program's settled or no-change result.
     #[must_use]
     pub fn close_job(seed: u64, row: Row) -> Self {
-        let goal = Script {
-            cue: b"Help the person with their work.".as_slice().into(),
-            turns: Box::new([
-                call(b"change", br#"{"words":"Settle goal 1's status.","landing":"goal"}"#),
-                call(b"wait", b"{}"),
-            ]),
-        };
-        let mut world = Self::configured_with(seed, goal.clone(), true, config);
-        world.goal_branch = true;
-        world.scripts.push_back(goal);
-        world.forge.advance(REMOTE, b"main", temper_engine_domain_forge::CLOSE_HOOK, COMMAND);
-        world.forge.advance(REMOTE, b"main", b"status.md", b"in flight\n");
-        world.close_job = Some(Story {
-            row,
-            closer: false,
-            job: None,
-            hello: Vec::new(),
-            pushes: 0,
-            tip: None,
-            compared_plan: false,
-            spawn: None,
-        });
+        let mut world = Self::close_hook(seed);
+        world.close_job.as_mut().expect("close story").row = row;
         world
-    }
-
-    // Supply the direct procedure delegation, including its close request parameter.
-    pub(super) fn decode_close_call(&mut self, name: &[u8], tool: &[u8], input: &[u8]) -> engine::CallInput {
-        if self.close_job.is_none() || tool != b"change" {
-            return super::review::decode(name, tool, input);
-        }
-        let mut body = link::decode(name, tool, input);
-        let goal = self.assignment();
-        let key = engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(goal.task)));
-        let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(live)))) =
-            self.store.rows.get(&key)
-        else {
-            panic!("goal task live")
-        };
-        let mut delegate =
-            temper_engine_domain_world::fixtures::report_delegate(b"Settle goal 1's status.", Box::new([]));
-        delegate.executor = tasks::Executor::Procedure { connector: 1, code: 2 };
-        delegate.contract = tasks::Contract::Change { connector: 1, kind: 1, words: 256, choices: Box::new([]) };
-        delegate.authority = live.authority.clone();
-        delegate.authority.delegation.depth = delegate.authority.delegation.depth.saturating_sub(1);
-        delegate.authority.delegation.tasks = 6;
-        delegate.authority.budget.spend = 40;
-        let branch = format!("temper/{0}/g{0}", goal.task).into_bytes();
-        let tip = self.forge.branch(REMOTE, &branch).expect("goal branch exists before close");
-        delegate.spec.parameters = Box::new([
-            tasks::Parameter::Resource {
-                name: 1,
-                connector: 1,
-                resource: temper_engine_domain_forge::tag(
-                    temper_engine_forge_world::REPO.forge,
-                    temper_engine_forge_world::REPO.repository,
-                ),
-            },
-            tasks::Parameter::Bytes { name: 2, value: branch.into() },
-            tasks::Parameter::Bytes { name: 17, value: REQUEST.into() },
-        ]);
-        self.close_job.as_mut().expect("close story").tip = Some(tip);
-        body.tool = engine::Tool::Delegate { batch: Box::new([delegate]) };
-        engine::CallInput::Tool(body)
     }
 
     pub(super) fn is_close_hook_story(&self) -> bool {
@@ -266,7 +201,7 @@ impl World {
             request: spawn.request.clone(),
             directory: spawn.directory.clone(),
         };
-        if self.is_close_hook_story() {
+        if self.is_close_hook_story() && story.row == Row::Settled {
             self.finish_close_hook();
         }
         report

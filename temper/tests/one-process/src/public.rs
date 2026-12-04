@@ -44,33 +44,24 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
         .is_some_and(|grants| !grants.is_empty())
     {
         for project in value["world_settings"]["policies"].as_array_mut().expect("policies") {
-            let job = serde_json::json!({"kind":"job","number":1});
-            let kinds = project["policy"]["ceiling"]["delegation"]["kinds"].as_array_mut().expect("kinds");
-            if !kinds.contains(&job) {
-                kinds.push(job);
-            }
-            for pointer in ["/policy/ceiling/grants", "/policy/roles/0/authority/grants"] {
-                let grants = project.pointer_mut(pointer).expect("world grants");
-                let prototype = grants[0].clone();
-                *grants = temper_engine_domain_forge::CHANGE_KINDS
-                    .into_iter()
-                    .chain([15])
-                    .map(|kind| {
-                        let mut grant = prototype.clone();
-                        grant["kind"] = kind.into();
-                        grant
-                    })
-                    .collect();
+            for pointer in ["/policy/ceiling", "/policy/roles/0/authority"] {
+                let authority = project.pointer_mut(pointer).expect("world authority");
+                let job = serde_json::json!({"kind":"job","number":1});
+                let kinds = authority["delegation"]["kinds"].as_array_mut().expect("executor kinds");
+                if !kinds.contains(&job) {
+                    kinds.push(job);
+                }
             }
         }
         for (name, count) in [
-            ("tasks.authority_grants", 8),
+            ("tasks.authority_grants", 16),
             ("tasks.executor_kinds", 3),
             ("authority.executors", 3),
-            ("authority.grants", 8),
-            ("notes.scopes", 12),
-            ("people.amendment_bytes", 2048),
-            ("tasks.authority_bytes", 256),
+            ("authority.grants", 16),
+            ("notes.scopes", 19),
+            ("people.amendment_bytes", 4096),
+            ("tasks.authority_bytes", 1024),
+            ("tasks.authority_segments", 8),
         ] {
             value.jig_over(name, count);
         }

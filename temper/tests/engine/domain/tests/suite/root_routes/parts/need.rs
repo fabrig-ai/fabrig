@@ -1,10 +1,6 @@
 //! Need parts on the root's inbox watches (temper/docs/design/client/forge/parts.md, 3–4).
 use super::super::milestones as fixture;
 use super::*;
-use jig_domain_contract::{
-    ops::{Batch, Op},
-    requests::ApplicationScope,
-};
 use temper_client_domain_forge::parts::asks;
 
 const PROJECT: u32 = 1;
@@ -27,6 +23,7 @@ fn settings(person: bool) -> ([engine::Config; 2], engine::Limits) {
     // A title and its body fit the task's words but not ChangeFrom.title.
     const SPEC_BYTES: u32 = 512;
     let (mut configs, mut bounds) = fixture::settings();
+    owner_way_settings(&mut configs, &mut bounds);
     bounds.tasks.spec_bytes = SPEC_BYTES;
     bounds.people.spec_bytes = SPEC_BYTES;
     if person {
@@ -36,6 +33,8 @@ fn settings(person: bool) -> ([engine::Config; 2], engine::Limits) {
         bounds.tasks.executor_kinds = EXECUTORS;
         bounds.documents.executors = EXECUTORS;
         for config in &mut configs {
+            let shape = config.core.defaults.templates.iter_mut().find(|row| row.number == 2).expect("goal shape");
+            shape.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
             let kinds: Box<[_]> = Box::new([
                 authority::Executor::Charter(1),
                 authority::Executor::Procedure(jig_domain_core::GATHERING),
@@ -50,58 +49,84 @@ fn settings(person: bool) -> ([engine::Config; 2], engine::Limits) {
     (configs, bounds)
 }
 
+const NEED_MILESTONE: &[u8] = br"
+headline = 'Store milestone'
+start = 'gathering'
+[tasks.gathering]
+executor = 'gathering'
+gathers = 'goal'
+[tasks.goal]
+executor = { agent = 'fixture' }
+tracked = true
+delegates = { report = {} }
+[tasks.report]
+executor = { agent = 'fixture' }
+";
+const NEED_GOAL: &[u8] = br"
+headline = 'Store goal'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'fixture' }
+tracked = true
+delegates = { report = {} }
+[tasks.report]
+executor = { agent = 'fixture' }
+";
+const NEED_PERSON: &[u8] = br"
+headline = 'Store choice'
+start = 'gathering'
+[tasks.gathering]
+executor = 'gathering'
+gathers = 'person'
+[tasks.person]
+executor = 'person'
+contract = 'report'
+";
+
 fn world(person: bool) -> Driver {
     let (configs, bounds) = settings(person);
-    let store_limits = engine::Limits {
-        tasks: tasks::Limits {
-            result_bytes: bounds.tasks.result_bytes,
-            ..temper_engine_domain_world::store::widest().tasks
-        },
-        authority: jig_domain_authority::Limits {
-            executors: bounds.authority.executors,
-            ..temper_engine_domain_world::store::widest().authority
-        },
-        ..temper_engine_domain_world::store::widest()
-    };
-    let mut driver = Driver::configured(Store::with_limits(&store_limits), configs, &bounds);
+    let mut driver = Driver::configured(Store::with_limits(&bounds), configs, &bounds);
     hello(&mut driver);
     driver.settle();
     driver.sign_in();
     driver.settle();
+    driver.adopt_way_home(
+        79,
+        &[
+            (b".temper/ways.toml", b"offer = ['store-milestone', 'store-goal', 'store-person']\n"),
+            (b".temper/ways/store-milestone.toml", NEED_MILESTONE),
+            (b".temper/ways/store-goal.toml", NEED_GOAL),
+            (b".temper/ways/store-person.toml", NEED_PERSON),
+            (b".temper/charters/fixture.md", b"+++\nsettings = 'fixture'\n+++\nReport in the fixture.\n"),
+        ],
+        &[],
+    );
     driver
 }
 
 fn make_milestone(driver: &mut Driver, to_person: bool) -> u64 {
-    let mut member = fixture::gathering(driver, MILESTONE_TITLE);
-    if to_person {
-        member.authority.delegation.kinds = Box::new([people::Executor::Role(0)]);
-    }
-    fixture::ask(
-        driver,
-        MAKE_MILESTONE,
-        people::PartyIntent::one(
-            ApplicationScope::Project(PROJECT),
-            Op::Create { batch: Batch::People(Box::new([member])) },
-        ),
-    );
-    MILESTONE
+    let way: &[u8] = if to_person { b"store-person" } else { b"store-milestone" };
+    let mut work = temper_engine_domain_world::starting::call(Some(way));
+    work.words = MILESTONE_TITLE.into();
+    let task = driver.start_work(MAKE_MILESTONE, work);
+    assert_eq!(task, MILESTONE);
+    task
 }
 
 fn goal(driver: &mut Driver, milestone: Option<u64>, words: &[u8]) -> engine::Assignment {
-    let member = fixture::member(driver, words, 20);
-    let batch = Box::new([member]);
-    let op = match milestone {
-        Some(task) => Op::Delegate { task, batch },
-        None => Op::Create { batch: Batch::People(batch) },
-    };
-    fixture::ask(driver, MAKE_MEMBER, people::PartyIntent::one(ApplicationScope::Project(PROJECT), op));
-    driver.last_assignment()
+    let mut work = temper_engine_domain_world::starting::call(milestone.is_none().then_some(b"store-goal".as_slice()));
+    work.words = words.into();
+    work.into = milestone;
+    work.values.budget = Some(tasks::TemplateBudget::Amount(20));
+    let task = driver.start_work(MAKE_MEMBER, work);
+    assigned_task(driver, task)
 }
 
 fn make_delegate(driver: &mut Driver, goal: &engine::Assignment) -> u64 {
     let mut member = plain_delegate(DELEGATE_TITLE);
     member.authority.budget.spend = 5;
     member.authority.tools = tasks::Tools(jig_domain_core::ToolFamilies::JIG.message.0);
+    let member = driver.recipe_member(goal.task, b"report", member);
     call_batch(driver, goal, MAKE_DELEGATE, Box::new([member]))[0]
 }
 
@@ -162,10 +187,20 @@ fn delegate_question(
 }
 
 fn restore(mut driver: Driver, asker: &engine::Assignment) -> Driver {
-    let ([config, _], bounds) = settings(false);
+    let config = driver.restart_configuration();
+    let bounds = driver.env.limits;
     let mut restored = Driver::from_store_at(driver.take_store(), config, &bounds, driver.env.wall);
+    restored.forge = driver.forge.take();
+    restored.connect_forges();
     let hosting = protocol::hosting(asker.task, asker.attempt, jig_domain_link::Phase::Active);
     restored.send(hello_with(Token::new(7), 1, Duration::from_secs(1), Box::new([hosting])));
+    for _ in 0..200 {
+        if restored.root.ready() {
+            break;
+        }
+        restored.advance(true);
+        assert_eq!(restored.root.start_stop(), None, "restore the need fixture");
+    }
     restored.pump();
     restored.sign_in();
     restored.pump();
@@ -274,14 +309,11 @@ fn a_need_without_a_milestone_names_only_its_requester() {
 fn a_person_task_names_itself_below_its_requesting_milestone() {
     let mut driver = world(true);
     let milestone = make_milestone(&mut driver, true);
-    let mut person = fixture::member(&driver, PERSON_TITLE, 5);
-    person.executor = people::TaskExecutor::Person(people::PersonAddress::Role(0));
-    person.contract = people::Contract::Report { words: jig_domain_tasks::REPORT_FLOOR };
-    person.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    person.tracked = None;
-    let op = Op::Delegate { task: milestone, batch: Box::new([person]) };
-    fixture::ask(&mut driver, MAKE_MEMBER, people::PartyIntent::one(ApplicationScope::Project(PROJECT), op));
-    let task = driver.store.header().tasks;
+    let mut work = temper_engine_domain_world::starting::call(None);
+    work.words = PERSON_TITLE.into();
+    work.into = Some(milestone);
+    work.values.budget = Some(tasks::TemplateBudget::Amount(5));
+    let task = driver.start_work(MAKE_MEMBER, work);
     assert_eq!(
         watched(&mut driver, task, d::InboxObject::PersonTask),
         below_milestone(milestone, task, PERSON_TITLE, from(milestone, MILESTONE_TITLE)),
@@ -292,13 +324,32 @@ fn a_person_task_names_itself_below_its_requesting_milestone() {
 fn a_need_does_not_name_a_milestone_across_projects() {
     let mut driver = world(false);
     let milestone = make_milestone(&mut driver, false);
-    let (goal, delegate, question) = delegate_question(&mut driver, Some(milestone), GOAL_TITLE);
-    // Keep the live ancestor linked, and put it outside the inbox row's project.
+    let (_, _, _) = delegate_question(&mut driver, Some(milestone), GOAL_TITLE);
+    // Link refuses a persisted work graph crossing projects before it can
+    // feed the inbox projection.
     let mut foreign = live(&driver, milestone).clone();
     foreign.project = OTHER_PROJECT;
     driver.store.seed(Box::new([live_record(foreign)]), Box::new([]));
-    let mut restored = restore(driver, &delegate);
-    assert_eq!(watched(&mut restored, delegate.task, question), requester_only(goal));
+    let config = driver.restart_configuration();
+    let bounds = driver.env.limits;
+    let mut restored = Driver::from_store_at(driver.take_store(), config, &bounds, driver.env.wall);
+    restored.broken("this fixture exercises a refused cross-project work link");
+    for _ in 0..200 {
+        if restored.root.start_stop().is_some() {
+            break;
+        }
+        restored.advance(true);
+    }
+    assert_eq!(
+        restored.root.start_stop(),
+        Some(engine::StartStop::Core {
+            phase: Some(jig_domain_core::start::Phase::Link),
+            failure: jig_domain_core::start::Failure::Accounting {
+                key: jig_domain_core::Key::Tasks(tasks::Key::Live(milestone))
+            },
+        })
+    );
+    assert!(!restored.root.ready());
 }
 
 #[test]

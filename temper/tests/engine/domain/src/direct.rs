@@ -27,6 +27,8 @@ pub struct Driver {
     pub(crate) store_finding: Option<String>,
     pub(crate) broken: crate::oracle::Fixture,
     pub(crate) restart_config: engine::Config,
+    /// A story started work from a home the cold oracle will have to read again.
+    pub(crate) work_home: Option<u32>,
     /// Set to `Some(Default::default())` to capture the next successful oracle close.
     pub close_observation: Option<crate::oracle::CloseObservation>,
     creating: jig_test_profile::fixtures::Creating,
@@ -181,6 +183,7 @@ impl Driver {
             store_finding: None,
             broken: crate::oracle::Fixture::Checked,
             restart_config: crate::oracle::config::copy(&config),
+            work_home: None,
             close_observation: None,
             creating: jig_test_profile::fixtures::Creating::new(&config.core, limits.tasks.tree_tasks),
             forge: None,
@@ -729,6 +732,77 @@ impl Driver {
                 name: b"Person".as_slice().into(),
             },
         }));
+    }
+
+    /// Adopt this fixture's fake home, including its initial `.temper` files.
+    pub fn adopt_way_home(&mut self, key: u8, files: &[(&[u8], &[u8])], checks: &[&[u8]]) {
+        const REPOSITORY: u32 = 2;
+        let files: Vec<_> = files.iter().map(|(path, words)| (REPOSITORY, *path, *words)).collect();
+        self.forge = Some(crate::forge_stand::ForgeStand::with_checks_and_files(
+            &[(b"org", b"repo", REPOSITORY)],
+            checks,
+            &files,
+        ));
+        self.connect_forges();
+        self.send(engine::Event::Credential { number: 1, generation: 1, valid: Duration::from_secs(3600) });
+        self.settle();
+        let adoption = crate::fixtures::adoption(1);
+        let project = adoption.project;
+        let reply = Token::new(u64::from(key));
+        self.send(engine::Event::Party(engine::PartyInput::Application {
+            scope: people::ApplicationScope::Project(project),
+            reply_to: ReplyTo::new(reply),
+            sign_in: self.session(),
+            key: [key; 16],
+            digest: [key; 32],
+            carried: None,
+            request: engine::Application::Forge(temper_engine_domain_forge::Ask::Adopt(adoption)),
+        }));
+        self.settle();
+        let revision = self.root.project_temper_revision(project).expect("the adopted home's method read");
+        assert!(revision.method && revision.refused.is_none(), "fixture method: {revision:?}");
+    }
+
+    /// Keep a test delegate's narrowed authority and supply the shape of its named edge.
+    pub fn recipe_member(&self, parent: u64, name: &[u8], mut member: engine::Delegate) -> engine::Delegate {
+        let work = test_access::core(self.root.test_engine()).work(parent).expect("work with recipes");
+        let recipe = work.named(name).expect("fixture recipe");
+        member.recipe = Some(recipe.name.clone());
+        member.charter = recipe.charter_ref(&work.name);
+        member.contract = recipe.template.contract.clone();
+        member.flags = recipe.template.flags;
+        member.label = recipe.template.label;
+        member.tracked = recipe.template.tracked;
+        member.wake = recipe.template.wake;
+        member
+    }
+
+    /// Start a piece of work through the party application, without filling a jig task batch.
+    pub fn start_work(&mut self, key: u8, work: engine::StartWork) -> u64 {
+        if self.root.project_temper_revision(work.project).is_some() {
+            self.work_home = Some(work.project);
+        }
+        let reply = Token::new(u64::from(key));
+        self.send(engine::Event::Party(engine::PartyInput::Application {
+            scope: people::ApplicationScope::Project(work.project),
+            reply_to: ReplyTo::new(reply),
+            sign_in: self.session(),
+            key: [key; 16],
+            digest: [key; 32],
+            carried: None,
+            request: engine::Application::StartWork(Box::new(work)),
+        }));
+        self.settle();
+        let answer = self.delivered.iter().rev().find_map(|delivery| match delivery {
+            Delivery::Application { to, outcome, .. } if *to == ReplyTo::new(reply) => outcome.as_ref(),
+            _ => None,
+        });
+        let Some(engine::ApplicationAnswer::Work(temper_engine_domain_forge::WorkOutcome::Started { task, .. })) =
+            answer
+        else {
+            panic!("start work {key}: {answer:?}");
+        };
+        *task
     }
 
     /// A signed-in owner's chat, assigned to the one worker on channel 7.

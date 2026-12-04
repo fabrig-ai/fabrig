@@ -7,12 +7,12 @@ use w::Record;
 
 const GOAL_PART_WATCH: u64 = 863;
 
-fn query(milestone: u64) -> d::TaskQuery {
+fn query(world: &World, milestone: u64) -> d::TaskQuery {
     let mut query = jig_test_profile::fixtures::own_tasks();
     query.project = Some(1);
     query.requester = None;
     query.root = Some(milestone);
-    query.label = Some(4);
+    query.label = Some(task(world, milestone).label);
     query.parts = List::with_capacity(1);
     query
         .parts
@@ -28,7 +28,7 @@ fn decode(line: &d::TaskLine) -> w::MilestonePart {
 
 fn part(world: &mut World, milestone: u64) -> w::MilestonePart {
     tiers::sign_in(world);
-    let answer = world.party_read(reads::Read::Tasks { query: query(milestone), live: None, ended: None });
+    let answer = world.party_read(reads::Read::Tasks { query: query(world, milestone), live: None, ended: None });
     let reads::Answer::Tasks(page) = answer else { panic!("milestone query: {answer:?}") };
     let ended = match &page.ended {
         reads::EndedGroup::Rows { rows, .. } => rows.iter().find(|line| line.chip.number == milestone),
@@ -93,7 +93,7 @@ fn watch(world: &mut World, milestone: u64, goal: u64) {
     world.send(engine::Event::Party(engine::PartyInput::Watch {
         watcher: Token::new(862),
         sign_in: world.signed_in.expect("owner"),
-        subject: d::Watched::Query { query: query(milestone) },
+        subject: d::Watched::Query { query: query(world, milestone) },
         window: d::Window { rows: 8, after: None },
     }));
     let goals = goal_query(world, goal);
@@ -288,7 +288,7 @@ fn milestone_parts_keep_live_and_ended_goal_lines_from_the_party_read() {
     let first = milestones::goal_with_budget(&mut world, 181, milestone, false, b"Ended goal", 300);
     goal_landing::finish_goal(&mut world, &first);
     let second = milestones::goal_with_room(&mut world, 182, milestone, false, b"Live goal", 300, 8);
-    let mut delegates = query(milestone);
+    let mut delegates = query(&world, milestone);
     delegates.label = None;
     delegates.parent = Some(milestone);
     delegates.parts.clear();

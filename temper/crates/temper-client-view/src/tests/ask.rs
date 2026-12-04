@@ -15,19 +15,8 @@ const ENTRY: &[u8] = b"Ask temper, or tell it how you work";
 const LEDE: &str = "How a change is produced and lands in Shop.";
 const DRAFT: &[u8] = b"My way of working";
 const UNKNOWN: u32 = 99;
-// The running way of the project's own is at the stock ways' end.
-const STOCK: u32 = 3;
-const CURRENT: u32 = 1;
 const REVIEW: u32 = 3;
-const NEWEST: u32 = 8;
 // Only the shown way has a panel.
-const ONE_PANEL: usize = 1;
-const NAMES: [&[u8]; 3] = [b"You approve", b"Agents review", b"Draft first"];
-const LINES: [&[u8]; 3] = [
-    b"An agent makes each change; nothing reaches main until you approve it.",
-    b"An agent makes each change, another reviews it, and code lands it.",
-    b"You and an agent write a design draft; agents build it on its own branch, and it lands whole.",
-];
 use jig_client::{Down, Up};
 use skein_lib::{List, Queue, Token};
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -86,7 +75,6 @@ struct Ways {
     me: Token,
     root: d::Domain,
     watch: Token,
-    settings: Token,
 }
 fn event(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
     let mut out = Queue::uncapped();
@@ -101,8 +89,8 @@ fn event(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
 fn up(root: &mut d::Domain, up: Up) -> Queue<d::Request> {
     event(root, d::Event::Client { event: jig_client::Event::Up { up } })
 }
-fn loading_fixture(configured: bool) -> Ways {
-    let (mut root, me, _, _, _, _, settings, _, _) = f::root_at_with_values(
+fn loading_fixture() -> Ways {
+    let (mut root, me, _, _, _, _, _, _, _) = f::root_at_with_values(
         Address::Home { project: f::PROJECT },
         &f::domain_limits(),
         b"Shop",
@@ -110,15 +98,13 @@ fn loading_fixture(configured: bool) -> Ways {
         None,
         None,
         Some(&[]),
-        None,
-        false,
         false,
     );
     let asking = f::asking_me(root.pages().me(root.client()).unwrap().clone());
     f::deliver_me(&mut root, me, asking);
     up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
     let out = event(&mut root, d::Event::Went { place: d::Place::Address(Address::Ask { project: f::PROJECT }) });
-    let wanted = pages::stock_ways::watch(f::PROJECT, &f::domain_limits().forge).unwrap();
+    let wanted = pages::project_ways::watch(f::PROJECT, &f::domain_limits().forge).unwrap();
     let watch = out
         .iter()
         .find_map(|r| {
@@ -133,41 +119,12 @@ fn loading_fixture(configured: bool) -> Ways {
             }
         })
         .expect("ways watch");
-    let mut f = Ways { root, me, watch, settings: settings.expect("settings watch") };
-    settings_document(&mut f, configured);
-    f
+    Ways { me, root, watch }
 }
-fn fixture(current: Option<u32>, may_change: bool, configured: bool) -> Ways {
-    let mut f = loading_fixture(configured);
-    show(&mut f, &panel(current, may_change));
+fn fixture() -> Ways {
+    let mut f = loading_fixture();
+    show(&mut f, &panel());
     f
-}
-fn settings_document(f: &mut Ways, configured: bool) {
-    let mut settings = List::uncapped();
-    if configured {
-        settings
-            .push(c::SettingLine {
-                name: None,
-                setting: c::Setting::Application { kind: 2, scope: f::PROJECT, number: 1 },
-                shown: None,
-                last: Some(NEWEST),
-                follows: c::SettingFollows::Change,
-                application: None,
-            })
-            .unwrap();
-    }
-    up(
-        &mut f.root,
-        Up::Watched {
-            watch: f.settings,
-            event: c::WatchEvent::Delivered(c::Delivery::Settings(Box::new(c::SettingsDocument {
-                newest: NEWEST,
-                settings,
-                held: List::uncapped(),
-                pending: List::uncapped(),
-            }))),
-        },
-    );
 }
 fn show(f: &mut Ways, panel: &w::WaysPanel) {
     up(
@@ -183,34 +140,12 @@ fn show(f: &mut Ways, panel: &w::WaysPanel) {
         },
     );
 }
-fn panel(current: Option<u32>, may_change: bool) -> w::WaysPanel {
-    let ways = NAMES
-        .into_iter()
-        .zip(LINES)
-        .enumerate()
-        .map(|(index, (name, line))| w::StockWay {
-            headline: b"".as_slice().into(),
-            name: name.into(),
-            line: line.into(),
-            path: path(index),
-            items: List::from_boxed(Box::new([w::ProposalItem {
-                kind: 7,
-                scope: f::PROJECT,
-                number: 1,
-                edit: w::SettingEdit::Removed,
-            }])),
-            delegation: false,
-            roles: List::with_capacity(0),
-        })
-        .collect();
+fn panel() -> w::WaysPanel {
     w::WaysPanel {
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
-        words: None,
         project: f::PROJECT,
-        ways: List::from_boxed(ways),
-        current,
-        own: path(0),
-        may_change,
+        own: path(),
+        may_change: true,
         files: List::with_capacity(0),
         offered: List::with_capacity(0),
         gallery: List::with_capacity(0),
@@ -219,56 +154,26 @@ fn panel(current: Option<u32>, may_change: bool) -> w::WaysPanel {
     }
 }
 #[expect(clippy::too_many_lines, reason = "the three paths keep their stops and supplied cards in one fixture")]
-fn path(index: usize) -> w::BranchPath {
+fn path() -> w::BranchPath {
     use w::{
         Actor::{Agent, Bar, Code, Person},
         PathStep as S,
     };
-    let paths: [&[(w::Actor, S, &[u8])]; 3] = [
-        &[
-            (Person, S::Ask, b"you ask"),
-            (Agent, S::Produce, b"produce"),
-            (Code, S::Check, b"check"),
-            (Agent, S::Repair, b"repair"),
-            (Code, S::Check, b"check"),
-            (Person, S::Approve, b"you approve"),
-            (Code, S::Conflict, b"conflict"),
-            (Agent, S::Resolve, b"resolve"),
-            (Code, S::Merge, b"merge"),
-            (Bar, S::Branch, b"main"),
-        ],
-        &[
-            (Person, S::Ask, b"you ask"),
-            (Agent, S::Produce, b"produce"),
-            (Code, S::Check, b"check"),
-            (Agent, S::Review, b"review"),
-            (Agent, S::Repair, b"repair"),
-            (Code, S::Check, b"check"),
-            (Code, S::Conflict, b"conflict"),
-            (Agent, S::Resolve, b"resolve"),
-            (Code, S::Merge, b"merge"),
-            (Bar, S::Branch, b"main"),
-        ],
-        &[
-            (Person, S::Draft, b"draft"),
-            (Agent, S::Plan, b"plan"),
-            (Agent, S::ProduceMany, "produce ×n".as_bytes()),
-            (Code, S::Merge, b"merge"),
-            (Code, S::Check, b"check"),
-            (Agent, S::Repair, b"repair"),
-            (Bar, S::Branch, b"goal branch"),
-            (Code, S::Check, b"check"),
-            (Code, S::Conflict, b"conflict"),
-            (Agent, S::Resolve, b"resolve"),
-            (Code, S::Merge, b"merge"),
-            (Code, S::Verify, b"verify"),
-            (Bar, S::Branch, b"main"),
-        ],
+    let rows: &[(w::Actor, S, &[u8])] = &[
+        (Person, S::Ask, b"you ask"),
+        (Agent, S::Produce, b"produce"),
+        (Code, S::Check, b"check"),
+        (Agent, S::Review, b"review"),
+        (Agent, S::Repair, b"repair"),
+        (Code, S::Check, b"check"),
+        (Code, S::Conflict, b"conflict"),
+        (Agent, S::Resolve, b"resolve"),
+        (Code, S::Merge, b"merge"),
+        (Bar, S::Branch, b"main"),
     ];
-    let stops = paths[index]
+    let stops = rows
         .iter()
-        .enumerate()
-        .map(|(at, (actor, step, words))| {
+        .map(|(actor, step, words)| {
             let code = match step {
                 S::Merge => Some((
                     w::Opens::Queue,
@@ -276,13 +181,6 @@ fn path(index: usize) -> w::BranchPath {
                     "the queue",
                     "Does",
                     "merges exactly the commit its checks saw",
-                )),
-                S::Check if index == 2 && at == 4 => Some((
-                    w::Opens::Tier(w::OpensTier { name: b"slow".as_slice().into() }),
-                    "code · checks the goal's branch",
-                    "slow",
-                    "Runs",
-                    "the tier slow on the goal's branch",
                 )),
                 S::Check => Some((
                     w::Opens::Rule(w::OpensRule { kind: 1, scope: 0, number: 1 }),
@@ -391,13 +289,6 @@ fn path(index: usize) -> w::BranchPath {
         stops: List::from_boxed(stops),
     }
 }
-fn way_item(tree: &Tree, index: usize) -> &Node {
-    styled(tree, look::WAY_MENU)
-        .iter()
-        .filter(|n| n.role == Role::MenuItem || n.role == Role::Button)
-        .nth(index)
-        .unwrap()
-}
 fn press(root: &mut d::Domain, browser: bool, role: Role, label: &[u8]) {
     let mut view = if browser { f::browser_page_view(root) } else { f::page_view(root) };
     let id = named(view.tree(), role, label).id;
@@ -407,7 +298,7 @@ fn press(root: &mut d::Domain, browser: bool, role: Role, label: &[u8]) {
 
 #[test]
 fn requested_opening_keeps_order_roles_and_tokens() {
-    let f = fixture(Some(CURRENT), true, false);
+    let f = fixture();
     for (browser, view) in [(false, f::page_view(&f.root)), (true, f::browser_page_view(&f.root))] {
         let tree = view.tree();
         assert_eq!(
@@ -417,20 +308,16 @@ fn requested_opening_keeps_order_roles_and_tokens() {
                 (Role::Region, vec![look::STARTER_WAYS, look::WAYS, look::WAY]),
             ]
         );
-        let mut way = vec![(Role::Slot, vec![look::WAY_HEAD]), (Role::Group, vec![look::WAYS_PANEL])];
-        if !browser {
-            way.push((Role::Slot, vec![look::WAY_ACTS]));
-        }
-        way.push((Role::Paragraph, vec![look::WAY_ASK]));
-        assert_eq!(parts(tree, look::WAY), way);
-        let mut head = vec![(Role::Paragraph, vec![look::WAY_LINE])];
-        if browser {
-            head.push((Role::Slot, vec![look::WAY_ACTS]));
-        }
-        assert_eq!(parts(tree, look::WAY_HEAD), head);
+        assert_eq!(
+            parts(tree, look::WAY),
+            [
+                (Role::Slot, vec![look::WAY_HEAD]),
+                (Role::Group, vec![look::WAYS_PANEL]),
+                (Role::Paragraph, vec![look::WAY_ASK]),
+            ]
+        );
+        assert_eq!(parts(tree, look::WAY_HEAD), [(Role::Paragraph, vec![look::WAY_LINE])]);
         for (style, expected) in [
-            (look::WAY_ACTS, vec![(Role::Button, vec![look::WAYS_USE]), (Role::Slot, vec![look::WAY_PICK])]),
-            (look::WAY_PICK, vec![(if browser { Role::Menu } else { Role::List }, vec![look::WAY_MENU])]),
             (look::WAYS_PANEL, vec![(Role::Drawing, vec![look::WAYS_PATH]), (Role::Slot, vec![look::WAYS_FOOT])]),
             (look::WAYS_FOOT, vec![(Role::Paragraph, vec![look::WAYS_LEGEND]), (Role::Slot, vec![look::WAYS_ACTS])]),
             (look::WAYS_ACTS, vec![(Role::Button, vec![])]),
@@ -438,7 +325,7 @@ fn requested_opening_keeps_order_roles_and_tokens() {
             assert_eq!(parts(tree, style), expected, "{style:?}");
         }
         assert_eq!(leaves(tree, &styled(tree, look::WAYS_LEDE)[0]), [LEDE.as_bytes()]);
-        assert_eq!(leaves(tree, &styled(tree, look::WAY_LINE)[0]), [LINES[1]]);
+        assert_eq!(leaves(tree, &styled(tree, look::WAY_LINE)[0]), [b"Shop runs settings of its own."]);
         let last = styled(tree, look::WAY_ASK);
         assert_eq!(children(last)[0].styles.as_slice(), &[look::WAY_ASK_MARK]);
         assert_eq!(
@@ -454,7 +341,6 @@ fn requested_opening_keeps_order_roles_and_tokens() {
             (look::WAYS_PANEL, b"How work runs"),
             (look::WAYS_PATH, b"The way a change goes"),
             (look::WAYS_LEGEND, b"An agent, an agent when needed, a person, code; no merge tool above the dotted line"),
-            (look::WAY_MENU, if browser { b"Stock ways" } else { b"Stock ways:" }),
         ] {
             assert_eq!(styled(tree, style)[0].name.as_deref(), Some(name));
         }
@@ -464,75 +350,17 @@ fn requested_opening_keeps_order_roles_and_tokens() {
                 .all(|n| n.role != Role::Heading { level: 2 } && n.role != Role::Tabs && n.role != Role::Tab)
         );
         assert!(!tree.nodes().iter().any(|n| n.styles.as_slice().contains(&look::WAYS_SAYS)));
-    }
-}
-
-#[test]
-fn stock_menu_names_and_ticks_the_shown_way_with_current_described() {
-    for browser in [false, true] {
-        let mut f = fixture(Some(CURRENT), true, false);
-        for (index, (name, stop)) in NAMES
-            .into_iter()
-            .zip([b"you approve, a person".as_slice(), b"review, an agent", b"draft, a person"])
-            .enumerate()
-        {
-            let mut view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-            assert_eq!(
-                styled(view.tree(), look::WAY_MENU)
-                    .iter()
-                    .filter(|n| n.role == Role::MenuItem || n.role == Role::Button)
-                    .count(),
-                NAMES.len()
-            );
-            for (at, name) in NAMES.into_iter().enumerate() {
-                let node = way_item(view.tree(), at);
-                let expected = if !browser && at == 1 { b"Agents review, now" } else { name };
-                assert_eq!(node.name.as_deref(), Some(expected));
-                assert_eq!(
-                    node.states.as_slice().contains(&State::Selected),
-                    browser && Some(u32::try_from(at).unwrap()) == f.root.pages().stock_ways().unwrap().shown(),
-                    "the shown way is ticked"
-                );
-            }
-            let id = way_item(view.tree(), index).id;
-            let action = crate::act(&mut view, id, Act::Press).unwrap();
-            assert_eq!(
-                action,
-                d::Action::Pages(pages::Act::WayTab { project: f::PROJECT, tab: u32::try_from(index).unwrap() })
-            );
-            f::root_event(&mut f.root, d::Event::Act { action });
-            let view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-            assert_eq!(
-                styled(view.tree(), look::WAYS_PANEL)[0].name.as_deref(),
-                Some(if index == 1 { b"How work runs" } else { name })
-            );
-            assert_eq!(
-                view.tree().nodes().iter().filter(|n| n.styles.as_slice().contains(&look::WAYS_PANEL)).count(),
-                ONE_PANEL
-            );
-            assert_eq!(leaves(view.tree(), &styled(view.tree(), look::WAY_LINE)[0]), [LINES[index]]);
-            named(view.tree(), Role::Button, stop);
-            assert!(!view.tree().nodes().iter().any(|n| n.name.as_deref() == Some(b"Back")));
-            assert_eq!(parts_of_acts(view.tree()), [if index == 1 { b"Keep it".as_slice() } else { b"Use this" }]);
-            if browser {
-                let button = styled(view.tree(), look::WAY_MENU)[0].button.as_ref().unwrap();
-                assert_eq!(button.words.as_ref(), name);
-                assert_eq!(button.name.as_ref(), [b"Way shown: ".as_slice(), name].concat());
-                for at in 0..NAMES.len() {
-                    let item = way_item(view.tree(), at);
-                    assert_eq!(item.states.as_slice().contains(&State::Selected), at == index);
-                    assert_eq!(item.description.as_deref(), if at == 1 { Some(b"current".as_slice()) } else { None });
-                }
-            }
+        for absent in [b"Keep it".as_slice(), b"Use this", b"Stock ways", b"Stock ways:"] {
+            assert!(!tree.nodes().iter().any(|n| n.name.as_deref() == Some(absent)), "absent: {absent:?}");
         }
     }
 }
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "the existing interaction rows cover agent and code cards in both shells")]
-fn stop_presses_open_move_close_and_menu_closes_cards() {
+fn stop_presses_open_move_and_close_cards() {
     for browser in [false, true] {
-        let mut f = fixture(Some(CURRENT), true, false);
+        let mut f = fixture();
         let mut view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
         let drawing = styled(view.tree(), look::WAYS_PATH)[0].id;
         for data in [vec![], vec![0, 1]] {
@@ -640,199 +468,14 @@ fn stop_presses_open_move_close_and_menu_closes_cards() {
                 assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/projects/1/settings/rules/1/1".as_slice()));
             }
         }
-        let mut view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-        let id = way_item(view.tree(), 0).id;
-        let action = crate::act(&mut view, id, Act::Press).unwrap();
-        f::root_event(&mut f.root, d::Event::Act { action });
-        let view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-        assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::WAYS_ZOOM)));
-        press(&mut f.root, browser, Role::Button, b"you approve, a person");
-        let mut view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-        let id = way_item(view.tree(), 1).id;
-        let action = crate::act(&mut view, id, Act::Press).unwrap();
-        f::root_event(&mut f.root, d::Event::Act { action });
-        let view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-        assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::WAYS_ZOOM)));
-        assert_eq!(leaves(view.tree(), &styled(view.tree(), look::WAY_LINE)[0]), [LINES[1]]);
-    }
-}
-
-#[test]
-fn own_way_is_first_and_the_menu_returns_to_it() {
-    for name in [b"Hello".as_slice(), b"Another project"] {
-        for lede in [
-            None,
-            Some(b"".as_slice()),
-            Some(b"An agent makes each change, and code lands it once CI passes.".as_slice()),
-        ] {
-            let mut f = fixture(None, true, false);
-            let mut me = f.root.pages().me(f.root.client()).unwrap().clone();
-            me.projects.get_mut(0).unwrap().name = c::DocumentText::complete(c::Text::new(name.into(), 32).unwrap());
-            f::deliver_me(&mut f.root, f.me, me);
-            let mut parts = panel(None, true);
-            parts.words =
-                lede.map(|lede| w::ProjectWords { headline: b"Not the line".as_slice().into(), lede: lede.into() });
-            show(&mut f, &parts);
-            for browser in [false, true] {
-                let view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-                let fallback = format!("{} runs settings of its own.", core::str::from_utf8(name).unwrap());
-                let expected = lede.filter(|line| !line.is_empty()).unwrap_or(fallback.as_bytes());
-                assert_eq!(leaves(view.tree(), &styled(view.tree(), look::WAY_LINE)[0]), [expected]);
-                assert_eq!(
-                    styled(view.tree(), look::WAY_MENU)
-                        .iter()
-                        .filter(|n| n.role == Role::MenuItem || n.role == Role::Button)
-                        .count(),
-                    NAMES.len() + 1
-                );
-                let own = format!("{}'s own", core::str::from_utf8(name).unwrap());
-                let item = way_item(view.tree(), 0);
-                assert_eq!(
-                    item.name.as_deref(),
-                    Some(if browser { own.as_bytes().to_vec() } else { format!("{own}, now").into_bytes() }.as_slice())
-                );
-                assert_eq!(item.states.as_slice().contains(&State::Selected), browser);
-                if browser {
-                    let button = styled(view.tree(), look::WAY_MENU)[0].button.as_ref().unwrap();
-                    assert_eq!(button.words.as_ref(), own.as_bytes());
-                    assert_eq!(button.name.as_ref(), format!("Way shown: {own}").as_bytes());
-                    assert_eq!(item.description.as_deref(), Some(b"current".as_slice()));
-                }
-                assert_eq!(parts_of_acts(view.tree()), Vec::<&[u8]>::new());
-                input(&mut f.root, pages::Act::WayTab { project: f::PROJECT, tab: 0 });
-                press(&mut f.root, browser, Role::Button, b"you approve, a person");
-                press(
-                    &mut f.root,
-                    browser,
-                    if browser { Role::MenuItem } else { Role::Button },
-                    if browser { own.as_bytes().to_vec() } else { format!("{own}, now").into_bytes() }.as_slice(),
-                );
-                let view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-                assert_eq!(leaves(view.tree(), &styled(view.tree(), look::WAY_LINE)[0]), [expected]);
-                assert_eq!(f.root.pages().stock_ways().unwrap().shown(), Some(STOCK));
-                assert_eq!(f.root.pages().stock_ways().unwrap().open(), None);
-            }
-        }
-    }
-}
-
-fn parts_of_acts(tree: &Tree) -> Vec<&[u8]> {
-    children(styled(tree, look::WAY_ACTS))
-        .into_iter()
-        .filter(|n| n.role == Role::Button)
-        .map(|n| n.name.as_deref().unwrap())
-        .collect()
-}
-
-#[test]
-fn acts_follow_current_permission_and_configuration() {
-    for (current, may_change, configured, shown, expected) in [
-        (Some(CURRENT), true, false, 0, Some(b"Use this".as_slice())),
-        (Some(CURRENT), true, false, CURRENT, Some(b"Keep it".as_slice())),
-        (None, true, false, STOCK, None),
-        (Some(CURRENT), false, false, 0, None),
-        (Some(CURRENT), true, true, CURRENT, None),
-    ] {
-        let mut f = fixture(current, may_change, configured);
-        input(&mut f.root, pages::Act::WayTab { project: f::PROJECT, tab: shown });
-        for mut view in [f::page_view(&f.root), f::browser_page_view(&f.root)] {
-            let act = view.tree().nodes().iter().find(|n| n.styles.as_slice().contains(&look::WAYS_USE));
-            assert_eq!(
-                act.and_then(|n| n.name.as_deref()),
-                expected,
-                "current={current:?}, may_change={may_change}, configured={configured}"
-            );
-            let row: Vec<_> = children(styled(view.tree(), look::WAYS_ACTS))
-                .into_iter()
-                .map(|n| n.name.as_deref().unwrap())
-                .collect();
-            assert_eq!(row, [b"How does temper work?".as_slice()]);
-            let acts = children(styled(view.tree(), look::WAY_ACTS));
-            assert_eq!(acts.last().unwrap().styles.as_slice(), &[look::WAY_PICK]);
-            let buttons: Vec<_> =
-                acts.iter().filter(|n| n.role == Role::Button).map(|n| n.name.as_deref().unwrap()).collect();
-            let names: Vec<_> = expected.into_iter().collect();
-            assert_eq!(buttons, names);
-            if let Some(node) = act {
-                let id = node.id;
-                let act = crate::act(&mut view, id, Act::Press);
-                let expected = if shown == CURRENT {
-                    pages::Act::KeepWay { project: f::PROJECT }
-                } else {
-                    pages::Act::UseWay { project: f::PROJECT, way: shown }
-                };
-                assert_eq!(act, Some(d::Action::Pages(expected)));
-            }
-            if current.is_none() {
-                assert_eq!(styled(view.tree(), look::WAYS_PANEL)[0].name.as_deref(), Some(b"How work runs".as_slice()));
-                assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::WAYS_SAYS)));
-            }
-        }
-    }
-}
-
-#[test]
-fn pending_way_acts_stay_visible_disabled_and_refuse_in_words() {
-    for (tab, label, act) in [
-        (0, b"Use this".as_slice(), pages::Act::UseWay { project: f::PROJECT, way: 0 }),
-        (CURRENT, b"Keep it".as_slice(), pages::Act::KeepWay { project: f::PROJECT }),
-    ] {
-        let mut f = fixture(Some(CURRENT), true, false);
-        input(&mut f.root, pages::Act::WayTab { project: f::PROJECT, tab });
-        let sent = event(&mut f.root, d::Event::Act { action: d::Action::Pages(act) });
-        for mut view in [f::page_view(&f.root), f::browser_page_view(&f.root)] {
-            let node = named(view.tree(), Role::Button, label);
-            assert!(disabled(node));
-            let id = node.id;
-            assert_eq!(crate::act(&mut view, id, Act::Press), None);
-        }
-        let out = event(&mut f.root, d::Event::Client { event: jig_client::Event::Stored });
-        let attempt = sent
-            .iter()
-            .chain(out.iter())
-            .find_map(|r| {
-                if let d::Request::Unlinked {
-                    request: jig_client::UnlinkedRequest::Down { down: Down::Send { attempt, .. } },
-                } = r
-                {
-                    Some(*attempt)
-                } else {
-                    None
-                }
-            })
-            .unwrap();
-        let why = b"Forge 2: owner approval asks 2 people; only 1 can approve.";
-        up(
-            &mut f.root,
-            Up::Answer {
-                attempt,
-                envelope: skein_lib::RequestEnvelope::Final,
-                why: None,
-                answer: Some(jig_client::Answered::Jig(c::Answer::Refused {
-                    refusal: c::Refusal::Judged {
-                        at: 0,
-                        setting: c::Setting::Application { kind: 7, scope: f::PROJECT, number: 1 },
-                        why: c::Text::new(why.as_slice().into(), 128).unwrap(),
-                    },
-                    at: None,
-                })),
-            },
-        );
-        for view in [f::page_view(&f.root), f::browser_page_view(&f.root)] {
-            let refusal = styled(view.tree(), look::WAYS_REFUSED);
-            assert_eq!(refusal[0].role, Role::Alert);
-            assert!(f::text(view.tree()).windows(why.len()).any(|s| s == why));
-            assert!(!disabled(named(view.tree(), Role::Button, label)));
-            let panel = children(styled(view.tree(), look::WAYS_PANEL));
-            assert_eq!(panel[panel.len() - 2].styles.as_slice(), &[look::WAYS_FOOT]);
-            assert_eq!(panel.last().unwrap().id, refusal[0].id);
-        }
+        press(&mut f.root, browser, Role::Button, b"merge, code");
+        assert_eq!(f.root.pages().project_ways().unwrap().open(), None);
     }
 }
 
 #[test]
 fn how_button_follows_chat_readiness_not_composer_words() {
-    let mut f = fixture(Some(CURRENT), true, false);
+    let mut f = fixture();
     let ready = root();
     let me = ready.pages().me(ready.client()).unwrap().clone();
     f::deliver_me(&mut f.root, f.me, me);
@@ -861,7 +504,7 @@ fn how_button_follows_chat_readiness_not_composer_words() {
         let id = how.id;
         assert_eq!(crate::act(&mut view, id, Act::Press), None);
     }
-    let mut f = fixture(Some(CURRENT), true, false);
+    let mut f = fixture();
     let mut me = f.root.pages().me(f.root.client()).unwrap().clone();
     let project = me.projects.get_mut(0).unwrap();
     project.templates = List::from_boxed(project.templates.iter().filter(|t| t.number != 5).cloned().collect());
@@ -876,7 +519,7 @@ fn how_button_follows_chat_readiness_not_composer_words() {
 
 #[test]
 fn loading_and_ended_ways_keep_the_lede_and_composer() {
-    let mut f = loading_fixture(false);
+    let mut f = loading_fixture();
     let watch = f.watch;
     for (ended, expected) in [(false, vec![]), (true, vec![(Role::Paragraph, vec![look::WAYS_SAYS])])] {
         if ended {
@@ -897,14 +540,14 @@ fn loading_and_ended_ways_keep_the_lede_and_composer() {
 }
 
 #[test]
-fn terminal_prints_line_path_card_foot_acts_stock_list_and_last_line_in_order() {
-    let mut f = fixture(Some(CURRENT), true, false);
+fn terminal_prints_line_path_card_foot_and_last_line_in_order() {
+    let mut f = fixture();
     input(&mut f.root, pages::Act::WayStop { project: f::PROJECT, stop: REVIEW });
     let view = f::page_view(&f.root);
     let out = print(&view);
     let text = String::from_utf8_lossy(out.text.as_slice());
     assert!(!text.contains("Back"), "{text}");
-    assert_eq!(text.matches("Stock ways:").count(), 1, "{text}");
+    assert!(!text.contains("Stock ways:"), "{text}");
     assert_eq!(text.matches("The way a change goes:").count(), 1, "{text}");
     assert!(text.contains("agent, when needed, person, code; no merge tool above"), "{text}");
     assert!(!text.contains("(selected)"), "the running tick is in words: {text}");
@@ -913,7 +556,7 @@ fn terminal_prints_line_path_card_foot_acts_stock_list_and_last_line_in_order() 
     for word in [
         "== Ask temper ==",
         LEDE,
-        core::str::from_utf8(LINES[1]).unwrap(),
+        "Shop runs settings of its own.",
         "you ask, a person",
         "produce, an agent",
         "check, code",
@@ -937,11 +580,6 @@ fn terminal_prints_line_path_card_foot_acts_stock_list_and_last_line_in_order() 
         "code",
         "no merge tool above",
         "How does temper work?",
-        "Keep it",
-        "Stock ways:",
-        "You approve",
-        "Agents review, now",
-        "Draft first",
         "✦",
         "Change anything by asking temper below.",
         core::str::from_utf8(ENTRY).unwrap(),
@@ -970,32 +608,6 @@ fn terminal_prints_line_path_card_foot_acts_stock_list_and_last_line_in_order() 
     ] {
         assert!(!text.contains(removed), "{removed}: {text}");
     }
-    input(&mut f.root, pages::Act::WayTab { project: f::PROJECT, tab: 0 });
-    input(&mut f.root, pages::Act::WayStop { project: f::PROJECT, stop: 5 });
-    let view = f::page_view(&f.root);
-    let out = print(&view);
-    let text = String::from_utf8_lossy(out.text.as_slice());
-    assert!(!text.contains("Back"), "{text}");
-    let mut rest = text.as_ref();
-    for word in [
-        core::str::from_utf8(LINES[0]).unwrap(),
-        "you ask, a person",
-        "main, a branch",
-        "You approve",
-        "a person · decides whether it lands",
-        "agent",
-        "How does temper work?",
-        "Use this",
-        "Stock ways:",
-        "You approve",
-        "Agents review, now",
-        "Draft first",
-        "✦",
-        "Change anything by asking temper below.",
-    ] {
-        let at = rest.find(word).unwrap_or_else(|| panic!("missing or out of order {word}: {text}"));
-        rest = &rest[at + word.len()..];
-    }
 }
 
 #[test]
@@ -1011,45 +623,9 @@ fn lede_says_where_a_change_lands_in_the_named_project() {
     }
 }
 
-fn draft_first() -> Ways {
-    let mut f = fixture(Some(CURRENT), true, false);
-    input(&mut f.root, pages::Act::WayTab { project: f::PROJECT, tab: 2 });
-    let mut view = f::browser_page_view(&f.root);
-    let use_this = named(view.tree(), Role::Button, b"Use this").id;
-    let action = crate::act(&mut view, use_this, Act::Press).expect("Use this is enabled");
-    assert_eq!(action, d::Action::Pages(pages::Act::UseWay { project: f::PROJECT, way: 2 }));
-    let out = event(&mut f.root, d::Event::Act { action });
-    let attempt = out
-        .iter()
-        .find_map(|request| {
-            let d::Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Send { attempt, .. } },
-            } = request
-            else {
-                return None;
-            };
-            Some(*attempt)
-        })
-        .expect("Use this sends the way's settings");
-    up(
-        &mut f.root,
-        Up::Answer {
-            attempt,
-            envelope: skein_lib::RequestEnvelope::Final,
-            why: None,
-            answer: Some(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::SettingsChanged(
-                c::OutcomeSettingsChanged { revision: NEWEST },
-            )))),
-        },
-    );
-    settings_document(&mut f, true);
-    show(&mut f, &panel(Some(2), true));
-    f
-}
-
 #[test]
 fn asking_composer_uses_the_message_bound_for_send_and_enter() {
-    let mut f = draft_first();
+    let mut f = fixture();
     let bound = usize::try_from(f.root.pages().me(f.root.client()).unwrap().words_bytes).unwrap();
     let mut limits = f::domain_limits();
     limits.client.domain.long_text = 10_000;

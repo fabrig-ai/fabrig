@@ -22,6 +22,7 @@ fn pair() -> Pair {
         None,
         StoryLimits {
             across: true,
+            scripted_ways: true,
             slots: Some(WORKER_SLOTS),
             result_bytes: Some(RESULT_BYTES),
             ..StoryLimits::default()
@@ -43,20 +44,19 @@ fn pair() -> Pair {
     });
     world.env.limits.tasks.batch = 2;
     world = world.with_landing_deployment(Box::new(rules));
-    world.adopt();
+    let mut world = goal_branch::direct_method(world, b"goal");
     adopt_library(&mut world);
     world.send(protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([])));
-    let request = walking::as_report(world.chat(1, b"Land kit and repin app"));
-    let owner = assigned_chat(&mut world, 92, request);
+    let owner = walking::goal_from(&mut world, 92, goal_branch::goal_request(b"Land kit and repin app"));
     record_turn(&mut world, &owner);
-    let input = smith_domain_run::HostInput::attested(br#"{"changes":[{"name":"e1","words":"Fix kit","repository":"org/repo"},{"words":"Repin app","repository":"org/lib","after":["e1"]}]}"#.as_slice().into()).expect("batch input");
+    let input = smith_domain_run::HostInput::attested(br#"{"batch":[{"recipe":"change","name":"e1","words":"Fix kit","repository":"org/repo"},{"recipe":"change","words":"Repin app","repository":"org/lib","after":["e1"]}]}"#.as_slice().into()).expect("batch input");
     let temper_engine_smith::Decoded::Call(decoded) = temper_engine_smith::call(
         smith_domain_run::CallName { activation: owner.attempt, completion: 1, position: 1 },
-        b"change",
+        b"start",
         &input,
     )
     .expect("batch decodes") else {
-        panic!("change call")
+        panic!("start call")
     };
     let engine::CallAnswer::Delegated(made) = call(&mut world, &owner, decoded.tool) else {
         panic!("atomic pair admitted")

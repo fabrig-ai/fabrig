@@ -85,6 +85,7 @@ pub struct Joint {
     /// Worker assignments retained for assertions about requester notifications.
     pub assignments: Vec<engine::Assignment>,
     trial_config: Option<engine::Config>,
+    restart_with_same_settings: bool,
     reply_script: Option<ReplyScript>,
     held_reply: Option<HeldReply>,
     held_host_render: Option<(skein_lib::ReplyTo, Box<[u8]>)>,
@@ -214,6 +215,47 @@ pub fn engine_limits() -> engine::Limits {
     limits.watermark = engine::default_watermark(&limits.journal);
     limits
 }
+// Keep the scripted chat's run and lifetime in worlds with no repository copy.
+fn with_copyless_ask(config: &mut engine::Config, limits: &mut engine::Limits) {
+    use jig_domain_authority::Executor;
+    use jig_domain_people::TemplateExecutor;
+    const ASK_CHARTER: u32 = 11;
+    let mut charter = config.core.defaults.charters[0].clone();
+    charter.number = ASK_CHARTER;
+    charter.name = Some(b"ask-temper".as_slice().into());
+    charter.policy.tools = jig_domain_tasks::Tools(jig_domain_core::ToolFamilies::JIG.ask.0);
+    charter.policy.inspect = false;
+    charter.policy.modify = false;
+    charter.policy.shell = false;
+    charter.policy.agents = false;
+    let mut charters = std::mem::take(&mut config.core.defaults.charters).into_vec();
+    charters.push(charter);
+    limits.tasks.charters = limits.tasks.charters.max(u32::try_from(charters.len()).expect("scripted charters"));
+    config.core.defaults.charters = charters.into_boxed_slice();
+    let mut templates = std::mem::take(&mut config.core.defaults.templates).into_vec();
+    templates.push(jig_domain_core::Template {
+        number: 5,
+        name: Some(b"ask-temper".as_slice().into()),
+        shown: b"ask".as_slice().into(),
+        executor: TemplateExecutor::Charter(ASK_CHARTER),
+        ..templates[0].clone()
+    });
+    config.core.defaults.templates = templates.into_boxed_slice();
+    let delegation = |authority: &mut jig_domain_authority::Authority| {
+        let mut kinds = std::mem::take(&mut authority.delegation.kinds).into_vec();
+        kinds.push(Executor::Charter(ASK_CHARTER));
+        authority.delegation.kinds = kinds.into_boxed_slice();
+        authority.tools.0 |= jig_domain_core::ToolFamilies::JIG.ask.0;
+    };
+    delegation(&mut config.core.defaults.rules.ceiling);
+    limits.authority.executors = limits.authority.executors.max(2);
+    limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(2);
+    limits.documents.executors = limits.documents.executors.max(2);
+    let policy = &mut config.core.seed_projects[0].policy.policy;
+    delegation(&mut policy.ceiling);
+    delegation(&mut policy.roles[0].authority);
+}
+
 pub(crate) fn reading_engine_limits() -> engine::Limits {
     turn_engine_limits(1_048_576, 2_097_152, Some(2))
 }
@@ -1167,11 +1209,12 @@ impl Joint {
         Self::open_chats_with_refused_hello(seed, limits, true)
     }
     fn open_chats_with_refused_hello(seed: u64, limits: client::Limits, refuse_hello: bool) -> Joint {
-        let engine_limits = engine_limits();
+        let mut engine_limits = engine_limits();
         let configs = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
             config.core.defaults.templates =
                 temper_engine_domain_world::fixtures::templates_ending(jig_domain_tasks::EndedBy::Requester);
+            with_copyless_ask(&mut config, &mut engine_limits);
             config
         });
         Self::with_engine_with_refused_hello(
@@ -1230,6 +1273,18 @@ impl Joint {
     }
     #[must_use]
     pub fn with_goal_proposals(seed: u64, limits: client::Limits) -> Self {
+        Self::with_two_conversations(seed, limits, false)
+    }
+
+    /// Two copyless conversations, with the same templates offered after a cold restart.
+    #[must_use]
+    pub fn with_agent_recovery(seed: u64, limits: client::Limits) -> Self {
+        let mut joint = Self::with_two_conversations(seed, limits, true);
+        joint.restart_with_same_settings = true;
+        joint
+    }
+
+    fn with_two_conversations(seed: u64, limits: client::Limits, copyless_ask: bool) -> Self {
         let [(bootstrap, engine_limits), (config, _)] = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
             let rules = config.core.defaults.rules.clone();
@@ -1248,6 +1303,9 @@ impl Joint {
             config.core.seed_projects[0].policy.policy = domain.policy(1).expect("configured seed policy").clone();
             config.core.defaults.rules = domain.rules().clone();
             let mut engine_limits = engine_limits();
+            if copyless_ask {
+                with_copyless_ask(&mut config, &mut engine_limits);
+            }
             engine_limits.fleet.slots = 2;
             engine_limits.fleet.attempts = 4;
             engine_limits.journal.writes = 4096;
@@ -1318,9 +1376,8 @@ impl Joint {
                 engine_limits.loads.read_bytes = 2_097_152;
             }
             if agree {
-                // The 306-byte agreed brief plus a quarter of headroom, rounded up.
-                engine_limits.tasks.spec_bytes = 384;
-                // The chat, its goal and the goal's possible delegate fit the tree.
+                // The copy's refs, the adopted work method and its accepted goal are all live.
+                engine_limits.tasks.holdings = 3;
                 engine_limits.tasks.tree_tasks = tasks;
             }
             engine_limits.tasks.inbox_bytes =
@@ -1333,6 +1390,11 @@ impl Joint {
             engine_limits.journal.writes = 4096;
             engine_limits.journal.deliveries = 64;
             engine_limits.journal.held = 192;
+            if agree {
+                fixtures::configure_copy_work(&mut config, &mut engine_limits);
+            } else {
+                fixtures::configure_work_ways(&mut config, &mut engine_limits);
+            }
             (config, engine_limits)
         });
         Self::with_engine(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 2)
@@ -1405,6 +1467,7 @@ impl Joint {
             engine_limits.journal.writes = 4096;
             engine_limits.journal.deliveries = 64;
             engine_limits.journal.held = 192;
+            fixtures::configure_work_ways(&mut config, &mut engine_limits);
             (config, engine_limits)
         });
         Self::with_engine(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 2)
@@ -1413,10 +1476,12 @@ impl Joint {
     #[must_use]
     pub(crate) fn with_procedures(seed: u64, limits: &client::Limits) -> Self {
         const SLOTS: u32 = 1;
-        // The unknown-panel fixture names its repository and a malformed role choice.
-        const PARAMETERS: u32 = 2;
+        // The change way records its repository, base, title and recipe.
+        const PARAMETERS: u32 = 4;
         let [(bootstrap, mut engine_limits), (config, _)] = std::array::from_fn(|_| Self::procedure_config(seed));
-        engine_limits.tasks.parameters = PARAMETERS;
+        // One change occupies the connector's room; the second remains a core task.
+        engine_limits.forge.changes = 1;
+        engine_limits.tasks.parameters = engine_limits.tasks.parameters.max(PARAMETERS);
         Self::with_engine(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, SLOTS)
     }
     fn procedure_config(seed: u64) -> (engine::Config, engine::Limits) {
@@ -1445,6 +1510,7 @@ impl Joint {
         config.core.defaults.rules = domain.rules().clone();
         let mut engine_limits = engine_limits();
         engine_limits.authority = authority_limits;
+        fixtures::configure_work_ways(&mut config, &mut engine_limits);
         (config, engine_limits)
     }
     /// The last attempt assigned to the joint's scripted worker, if any.
@@ -1509,8 +1575,8 @@ impl Joint {
         changes: Option<u32>,
         unknown_grace: Option<Duration>,
     ) -> Self {
-        // Chat, reviewer and change procedure; chat/change/producer depth;
-        // the same owner in the project and deployment.
+        // The standing role, implementer, reviewer and procedure, and the same owner
+        // in the project and deployment.
         const SETTINGS_EXECUTORS: u32 = 4;
         const SETTINGS_DEPTH: u32 = 3;
         const SETTINGS_OWNERS: u32 = 2;
@@ -1557,14 +1623,18 @@ impl Joint {
                 landing[0].approvals =
                     Box::new([engine::Approval { role: 0, people: 1, freshness: engine::Freshness::Clean }]);
             }
-            config.kinds_stock = engine::landing_stock(&landing, &projects, 1, 4);
+            config.kinds_stock = engine::landing_stock(&landing, &projects, if settings { 2 } else { 1 }, 4);
             let mut rules = config.core.defaults.rules.clone();
             let mut policy = config.core.seed_projects[0].policy.policy.clone();
             rules.ceiling.delegation.kinds =
                 Box::new([a::Executor::Charter(1), a::Executor::Charter(4), a::Executor::Procedure(2)]);
             // The requesting chat, its change and the review gate each consume a level.
-            rules.ceiling.delegation.depth = 3;
+            rules.ceiling.delegation.depth = if goal { 4 } else { 3 };
             rules.ceiling.delegation.tasks = tree_tasks;
+            if goal {
+                rules.ceiling.delegation.kinds =
+                    rules.ceiling.delegation.kinds.iter().copied().chain([a::Executor::Procedure(6)]).collect();
+            }
             // This pushed-branch path needs read, push, open, land and its goal's issue.
             let grant_kinds = if goal { &[1, 2, 3, 4, 8, 10, 11, 12, 17][..] } else { &[1, 2, 3, 4, 8][..] };
             let grants: Box<[a::Grant]> = grant_kinds
@@ -1594,7 +1664,7 @@ impl Joint {
             limits.authority.roles = 3;
             limits.authority.requirements = 8;
             limits.authority.facts = 8;
-            limits.authority.executors = 3;
+            limits.authority.executors = if goal { 4 } else { 3 };
             limits.authority.grants = if goal { 11 } else { 7 };
             limits.authority.segments = 8;
             limits.authority.segment_bytes = 64;
@@ -1605,18 +1675,34 @@ impl Joint {
             limits.tasks.tasks = if goal { 4 } else { 3 };
             limits.tasks.project_tasks = limits.tasks.tasks;
             limits.tasks.tree_tasks = tree_tasks;
-            limits.tasks.depth = 3;
+            limits.tasks.depth = rules.ceiling.delegation.depth;
             limits.tasks.parameters = 5;
+            if matches!(mode, LandingMode::Change | LandingMode::Goal) {
+                fixtures::configure_work_ways(&mut config, &mut limits);
+                limits.tasks.holdings = limits.tasks.holdings.max(3);
+                limits.authority.writes = limits.authority.writes.max(2);
+                limits.authority.grants += 1;
+                limits.documents.grants = limits.authority.grants;
+                // A handed offer takes its commit into the change's own branch.
+                let branch_grant =
+                    jig_domain_authority::Grant { kind: 9, ..policy.roles[0].authority.grants[0].clone() };
+                rules.ceiling.grants = rules.ceiling.grants.iter().cloned().chain([branch_grant.clone()]).collect();
+                policy.ceiling.grants.clone_from(&rules.ceiling.grants);
+                policy.roles[0].authority.grants =
+                    policy.roles[0].authority.grants.iter().cloned().chain([branch_grant]).collect();
+                limits.people.requests = 10; // Adoption, copy, accept, controls and hold commands.
+                limits.tasks.parameters = 6; // repository, base, title, source, chat and way
+            }
             // A gate names its pull and head and keeps the required change context.
             limits.tasks.spec_bytes = 1024;
             limits.tasks.contract_choices = 2;
-            limits.tasks.executor_kinds = 3;
+            limits.tasks.executor_kinds = limits.authority.executors;
             limits.tasks.charters = 4;
             Self::landing_reviewer(&mut config);
             if matches!(mode, LandingMode::CopyChat) {
                 fixtures::configure_copy_chat(&mut config, &mut limits);
             }
-            limits.tasks.authority_grants = if goal { 9 } else { 5 };
+            limits.tasks.authority_grants = if goal { 11 } else { 7 };
             limits.tasks.authority_segments = 9;
             limits.tasks.authority_bytes = if goal { 1024 } else { 512 };
             limits.tasks.inbox_bytes = 1024;
@@ -1657,13 +1743,44 @@ impl Joint {
                 config.core.owners =
                     Box::new([owner.clone(), jig_domain_people::InitialOwner { project: 0, identity: owner.identity }]);
                 limits.people.initial_owners = SETTINGS_OWNERS;
-                rules.ceiling.delegation.kinds =
-                    Box::new([a::Executor::Charter(1), a::Executor::Charter(4), a::Executor::Procedure(2)]);
+                let implementer = &mut config.core.defaults.charters[0];
+                implementer.number = 2;
+                implementer.name = Some(b"implementer".as_slice().into());
+                let mut role = implementer.clone();
+                role.number = 13;
+                role.name = Some(b"standing-role".as_slice().into());
+                let mut chat = implementer.clone();
+                chat.number = 17;
+                chat.name = Some(b"chat".as_slice().into());
+                config.core.defaults.charters[1].name = Some(b"reviewer".as_slice().into());
+                let mut charters = std::mem::take(&mut config.core.defaults.charters).into_vec();
+                charters.extend([role, chat]);
+                config.core.defaults.charters = charters.into_boxed_slice();
+                config.core.defaults.templates[0].executor = jig_domain_people::TemplateExecutor::Charter(17);
+                let mut templates = std::mem::take(&mut config.core.defaults.templates).into_vec();
+                let mut standing = templates[1].clone();
+                standing.number = 7;
+                standing.name = Some(b"standing-role".as_slice().into());
+                standing.shown = b"standing role".as_slice().into();
+                standing.deadline = jig_domain_people::TemplateDeadline::None;
+                standing.tracked = None;
+                standing.flags.ended_by = jig_domain_tasks::EndedBy::Standing;
+                standing.label = 3;
+                templates.push(standing);
+                config.core.defaults.templates = templates.into_boxed_slice();
+                rules.ceiling.delegation.kinds = Box::new([
+                    a::Executor::Charter(2),
+                    a::Executor::Charter(4),
+                    a::Executor::Charter(13),
+                    a::Executor::Procedure(2),
+                ]);
                 policy.ceiling.delegation.kinds.clone_from(&rules.ceiling.delegation.kinds);
-                policy.roles[0].authority.delegation.kinds.clone_from(&rules.ceiling.delegation.kinds);
+                for role in &mut policy.roles {
+                    role.authority.delegation.kinds.clone_from(&rules.ceiling.delegation.kinds);
+                    role.authority.delegation.depth = SETTINGS_DEPTH;
+                }
                 rules.ceiling.delegation.depth = SETTINGS_DEPTH;
                 policy.ceiling.delegation.depth = SETTINGS_DEPTH;
-                policy.roles[0].authority.delegation.depth = SETTINGS_DEPTH;
                 limits.tasks.depth = SETTINGS_DEPTH;
                 limits.authority.executors = SETTINGS_EXECUTORS;
                 limits.tasks.executor_kinds = SETTINGS_EXECUTORS;
@@ -1703,6 +1820,7 @@ impl Joint {
     fn landing_reviewer(config: &mut engine::Config) {
         let mut reviewer = config.core.defaults.charters[0].clone();
         reviewer.number = 4;
+        reviewer.name = Some(b"reviewer".as_slice().into());
         reviewer.policy.modify = false;
         reviewer.policy.agents = false;
         config.core.defaults.charters = Box::new([config.core.defaults.charters[0].clone(), reviewer]);
@@ -1830,6 +1948,7 @@ impl Joint {
             me_deliveries: 0,
             assignments: Vec::new(),
             trial_config: None,
+            restart_with_same_settings: false,
             reply_script: None,
             held_reply: None,
             held_host_render: None,
@@ -2907,16 +3026,16 @@ impl Front<Temper> for Joint {
                     })
                     .collect();
                 let store = self.engine.take_store();
-                let config = walking::config(self.seed);
-                // The restarted engine runs the walking settings: judge asks by the same ones, as jig's kit does.
+                let config = if self.restart_with_same_settings {
+                    self.engine.restart_configuration()
+                } else {
+                    walking::config(self.seed)
+                };
+                let bootstrap = temper_engine_domain_world::oracle::config::copy(&config);
+                // The transport judges new asks against the restarted engine's models and providers.
                 self.transport.models.clone_from(&config.core.settings.models);
                 self.transport.providers = config.core.settings.llm_providers.clone();
-                self.engine = Driver::with_repositories(
-                    store,
-                    [walking::config(self.seed), config],
-                    &limits,
-                    fixtures::REPOSITORIES,
-                );
+                self.engine = Driver::with_repositories(store, [bootstrap, config], &limits, fixtures::REPOSITORIES);
                 self.engine.pump();
                 let mut hello = temper_engine_domain_world::protocol::hello_slots(
                     fixtures::QUESTION_WORKER,

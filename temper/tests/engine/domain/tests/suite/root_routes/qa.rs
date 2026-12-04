@@ -42,7 +42,7 @@ fn fixture(configuration: [engine::Config; 2], bounds: &engine::Limits) -> (Driv
     driver.settle();
     driver.sign_in();
     driver.settle();
-    create_report(&mut driver, 12);
+    start_report_tree(&mut driver, 12);
     driver.settle();
     let run = driver.last_assignment();
     (driver, run)
@@ -79,17 +79,20 @@ fn milestone_owners() -> (Driver, engine::Assignment, engine::Assignment, engine
     bounds.tasks.tree_tasks = 5;
     bounds.people.inbox_tasks = 10;
     bounds.people.inbox_recipients = 21;
+    report_tree_settings(&mut configuration, &mut bounds);
     let (mut driver, director) = fixture(configuration, &bounds);
     let mut owner = report_delegate(b"A", Box::new([]));
     owner.authority.budget.spend = 100;
     owner.authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 3, depth: 2 };
+    let owner = driver.recipe_member(director.task, b"owner", owner);
     let a = batch(&mut driver, &director, 70, Box::new([owner]))[0];
     let owner = assigned_task(&driver, a);
     let mut subowner = report_delegate(b"A1", Box::new([]));
     subowner.authority.budget.spend = 50;
     subowner.authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 1, depth: 1 };
+    let subowner = driver.recipe_member(owner.task, b"subowner", subowner);
     let a1 = batch(&mut driver, &owner, 71, Box::new([subowner]))[0];
     let subowner = assigned_task(&driver, a1);
     (driver, director, owner, subowner)
@@ -98,11 +101,13 @@ fn milestone_owners() -> (Driver, engine::Assignment, engine::Assignment, engine
 #[test]
 fn milestone_words_start_a_sibling_beside_live_qa_and_relay_upward() {
     let (mut driver, director, owner, subowner) = milestone_owners();
-    let tester = batch(&mut driver, &subowner, 72, Box::new([plain_delegate(TESTER_SPEC)]))[0];
+    let tester = driver.recipe_member(subowner.task, b"report", plain_delegate(TESTER_SPEC));
+    let tester = batch(&mut driver, &subowner, 72, Box::new([tester]))[0];
     park_task(&mut driver, &owner);
     message(&mut driver, &subowner, owner.task, 73, M1);
     let receiving = driver.last_assignment();
-    let next = batch(&mut driver, &receiving, 74, Box::new([plain_delegate(b"M2 sub-owner")]))[0];
+    let next = driver.recipe_member(receiving.task, b"report", plain_delegate(b"M2 sub-owner"));
+    let next = batch(&mut driver, &receiving, 74, Box::new([next]))[0];
     let relay = [b"A1's M1 report:\n".as_slice(), M1].concat();
     message(&mut driver, &receiving, director.task, 75, &relay);
     assert_eq!(receiving.task, owner.task);
@@ -157,7 +162,8 @@ fn a_report_only_tester_keeps_its_named_input_and_narrow_authority() {
 #[test]
 fn finished_subtree_documents_keep_parents_results_and_complete_activity() {
     let (mut driver, director, owner, subowner) = milestone_owners();
-    let tester = batch(&mut driver, &subowner, 72, Box::new([plain_delegate(TESTER_SPEC)]))[0];
+    let tester = driver.recipe_member(subowner.task, b"report", plain_delegate(TESTER_SPEC));
+    let tester = batch(&mut driver, &subowner, 72, Box::new([tester]))[0];
     let tester_run = assigned_task(&driver, tester);
     for (run, words) in
         [(&tester_run, b"test".as_slice()), (&subowner, b"M1"), (&owner, b"owner"), (&director, b"director")]

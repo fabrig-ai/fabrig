@@ -1,7 +1,7 @@
 //! A run uses its work's recipes, or a standing role starts one of its granted ways
 //! (temper/docs/design/domain/ways/README.md, 6 and 10).
 use super::{Decision, Domain, Env, Limits, Refusal, Requester, Start, core, offers, people, tasks};
-use crate::{RoleWork, route::forge_route::ChangeRefused};
+use crate::route::forge_route::ChangeRefused;
 
 use jig_domain_contract::requests::Caller;
 
@@ -11,13 +11,21 @@ use temper_engine_domain_ways::work::offers::{
 use temper_protocol_temper_dir::Way;
 use temper_protocol_ways::Grant;
 
-pub(in crate::route) use temper_engine_domain_procedures::work_tools::{
-    OUTSIDE, apply, ask_person, check_grant, creation, grant, member, outside, refused, role, task_member,
-};
 use temper_engine_domain_procedures::work_tools::{allowed, disallowed, role_refused};
+pub(in crate::route) use temper_engine_domain_procedures::work_tools::{
+    apply, ask_person, check_grant, creation, grant, outside, refused, role, task_member,
+};
 
-pub(in crate::route) fn starts_way(domain: &Domain, project: u32, work: &RoleWork) -> bool {
-    temper_engine_domain_procedures::work_tools::starts_way(&domain.forge, project, work)
+pub(in crate::route) fn in_work(domain: &Domain, task: &tasks::RunContext) -> bool {
+    domain.forge.copy(task.task).is_none() && temper_engine_domain_procedures::work_tools::work_recipes(task).is_some()
+}
+
+pub(in crate::route) fn outside_work(domain: &Domain, project: u32, tool: &[u8]) -> ChangeRefused {
+    ChangeRefused::Words(temper_engine_domain_procedures::work_tools::outside_work(
+        super::members::inputs(domain),
+        project,
+        tool,
+    ))
 }
 
 pub(in crate::route) struct Selected {

@@ -18,6 +18,7 @@ use std::{
 
 const INSTALLATION: u64 = 1;
 const CHANGE: u64 = 2; // Fresh deployment: chat 1, change 2, coder 3, reviewer 4.
+const CHANGE_BRANCH: &str = "temper/1/c2";
 const EDIT: &[u8] = b"Changed by temper.\n";
 
 pub fn restart() {
@@ -92,6 +93,7 @@ enum Stage {
     Install,
     Adopt,
     Chat,
+    Offered,
     Change,
     ReplySnapshot,
     ReplyPages,
@@ -147,13 +149,6 @@ impl Judge {
             self.members.prepare("llm");
             let path = self.members.dir("llm").join("llm.json");
             configure_llm(&path);
-            let mut value: Value = serde_json::from_slice(&fs::read(&path).map_err(|_| "LLM fixture".to_owned())?)
-                .map_err(|_| "LLM JSON".to_owned())?;
-            value["asked"][0]["turns"].as_array_mut().ok_or_else(|| "chat turns".to_owned())?.insert(
-                2,
-                serde_json::json!({"lines":[{"call":"read_issues","arguments":{"what":"pull_for","branch":"temper/1/c2","base":"main"}}],"finish":"tool_calls","tokens":20}),
-            );
-            super::write_private(&path, &serde_json::to_vec(&value).map_err(|_| "LLM JSON".to_owned())?);
             self.members.up(&["llm"]);
             self.stage = Stage::Fakes;
         } else if matches!(self.stage, Stage::Fakes) && self.members.is_up() {
@@ -238,6 +233,7 @@ impl Judge {
                 Stage::Install
                     | Stage::Adopt
                     | Stage::Chat
+                    | Stage::Offered
                     | Stage::Change
                     | Stage::ReplySnapshot
                     | Stage::ReplyPages
@@ -442,11 +438,17 @@ impl Judge {
                 if packet["outcome"]["done"]["document"]["created"]["first"] != 1 {
                     return Err(format!("{packet}"));
                 }
-                // The chat's first reply acknowledges its already committed change task.
+                self.queue(host, vec![ctl::Call::wait_for_offer("1")])?;
+                self.stage = Stage::Offered;
+            }
+            Stage::Offered => {
+                use super::forge_land::offer;
+                let packet = json_call(calls.ends().last().ok_or("offered task")?)?;
+                let args = offer::accept("1", offer::change_offer(&packet)?);
                 self.queue(
                     host,
                     vec![
-                        ctl::Call::new(&["task", "show", "1", "--until", "replied"]),
+                        ctl::Call::new(&args.iter().map(String::as_str).collect::<Vec<_>>()),
                         ctl::Call::new(&["change", "show", "2", "--until", "landed", "--json"]),
                         ctl::Call::new(&["change", "show", "2", "--json"]),
                         ctl::Call::new(&["task", "show", "2"]),
@@ -456,6 +458,10 @@ impl Judge {
                 self.stage = Stage::Change;
             }
             Stage::Change => {
+                let accepted = json_call(calls.ends().first().ok_or("offer acceptance")?)?;
+                if super::forge_land::offer::accepted_task(&accepted)? != CHANGE {
+                    return Err(format!("the chat's offer started the expected change: {accepted}"));
+                }
                 let waited = json_call(calls.ends().get(1).ok_or("completed ctl call")?)?;
                 if waited["met"] != true {
                     return Err(format!(
@@ -574,8 +580,8 @@ impl Judge {
     fn reply_snapshot(&mut self, host: &mut cluster::Root, calls: &ctl::Calls) -> Result<(), String> {
         let packet = json_call(calls.ends().last().ok_or_else(|| "reply snapshot".to_owned())?)?;
         let families = jig_domain_core::ToolFamilies::JIG;
-        if packet["authority"]["authority"]["tools"] != families.delegate.0 | families.message.0 | families.read.0 {
-            return Err(format!("the default chat inherits Delegate, Message and Read: {packet}"));
+        if packet["authority"]["authority"]["tools"] != families.message.0 | families.read.0 {
+            return Err(format!("the default copy chat has Message and Read: {packet}"));
         }
         self.reply_snapshot = Some(packet["digest"].as_str().ok_or_else(|| "task digest".to_owned())?.to_owned());
         self.queue(host, vec![ctl::Call::new(&["chat", "show", "1", "--json"])])?;
@@ -608,10 +614,9 @@ impl Judge {
             vec![ctl::Call::new(&[
                 "chat",
                 "start",
-                "--template",
-                "chat",
                 "--project",
                 "1",
+                "--as-allowed",
                 "--key",
                 "change",
                 "@forge_chat Update README",
@@ -755,7 +760,7 @@ impl Judge {
             return Err("same PR and merge commit".to_owned());
         }
         if json_call(calls.ends().get(1).ok_or("completed ctl call")?)?["chip"]["phase"] != "ended" {
-            return Err("the Open chat was closed before restart".to_owned());
+            return Err("the copy chat was closed before restart".to_owned());
         }
         let unknown = &calls.ends().get(6).ok_or("completed ctl call")?;
         if unknown.exit != Some(Exit::Code(2)) {
@@ -775,7 +780,7 @@ impl Judge {
             let rows = &packet["ended"]["rows"];
             if index == 2 {
                 if !rows["after"].is_null() {
-                    return Err("complete single change delegate".to_owned());
+                    return Err("complete single change started from the chat's offer".to_owned());
                 }
                 if rows["rows"].as_array().ok_or_else(|| "ended rows".to_owned())?.len() != 1 {
                     return Err(format!(
@@ -815,8 +820,9 @@ impl Judge {
         if !calls.iter().any(|row| row["writes"] == false && row["status"] == 200) {
             return Err("clone/read observed".to_owned());
         }
-        if calls.iter().filter(|row| row["writes"] == true).count() != 1 {
-            return Err("Must: exactly one push across both lives".to_owned());
+        // The offer pins the unchanged base with one git call; the coder pushes its edit with another.
+        if calls.iter().filter(|row| row["writes"] == true).count() != 2 {
+            return Err("Must: one offer pin and one coder push across both lives".to_owned());
         }
         for call in calls {
             // The record's closed schema is the token-secrecy proof: no string/value field.
@@ -904,8 +910,16 @@ impl Judge {
         if opened[0]["by"] != *bot {
             return Err(format!("assertion `left == right` failed\n  left: {:?}\n right: {:?}", opened[0]["by"], *bot));
         }
-        let pushed: Vec<_> =
-            rows.iter().filter(|row| row["observation"] == "moved" && row["branch"] != "main").collect();
+        // The engine creates the copy and offer refs at the base. The offer itself leaves them unchanged.
+        let copy_refs = ["temper/1/p1", "temper/1/o1"];
+        let mut pushed = Vec::new();
+        for row in rows.iter().filter(|row| row["observation"] == "moved" && row["branch"] != "main") {
+            if row["branch"] == CHANGE_BRANCH {
+                pushed.push(row);
+            } else if !copy_refs.iter().any(|branch| row["branch"] == *branch) || !row["from"].is_null() {
+                return Err(format!("only the coder moves a work branch: {row}"));
+            }
+        }
         if pushed.len() != 1 {
             return Err(format!("assertion `left == right` failed\n  left: {:?}\n right: {:?}", pushed.len(), 1));
         }
@@ -1127,14 +1141,23 @@ pub fn configure_llm(path: &Path) {
 
 pub fn overlay_llm(value: &mut Value) {
     use serde_json::json;
-    value["asked"][0]["turns"][0]["lines"] =
-        json!([{"call":"change","arguments":{"words":"@coding Fix","repository":"acme/app"}}]);
-    // This fixture's chat is Open, as in forge_land: text replies, then Close ends it.
-    value["asked"][0]["turns"].as_array_mut().expect("chat turns").extend([
-        json!({"lines":[{"text":"The change landed."}],"finish":"stop","tokens":20}),
-        json!({"lines":[{"text":"The change chat is closed."}],"finish":"stop","tokens":20}),
-    ]);
-    value["cued"].as_array_mut().expect("scripts").push(json!({"cue":"Review this change at the named head","turns":[{"lines":[{"call":"finish","arguments":{"form":"verdict","label":"1","text":"Checked","fields":{},"items":[]}}],"finish":"tool_calls","tokens":20}]}));
+    value["cued"].as_array_mut().expect("scripts").push(json!({
+        "cue":"@forge_chat Update README",
+        "turns":[
+            {"lines":[{"call":"deliver","arguments":{"fields":{"way":"change","title":super::github::WORK_WORDS,"body":"Update the README."}}}],"finish":"tool_calls","tokens":20},
+            {"lines":[{"text":"The change is ready for you to accept."},{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":20},
+            {"lines":[{"call":"read_issues","arguments":{"what":"pull_for","branch":CHANGE_BRANCH,"base":"main"}}],"finish":"tool_calls","tokens":20},
+            {"lines":[{"text":"The change landed."},{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":20},
+            {"lines":[{"call":"finish","arguments":{"form":"report","text":"The change chat is closed.","fields":{}}}],"finish":"tool_calls","tokens":20}
+        ],
+        "inputs":[
+            {"cue":"Nothing more will come","turn":4},
+            {"cue":"Pull 1 head ","turn":3},
+            {"cue":"Landed: pull request #","turn":2},
+            {"cue":"Begin the work your brief describes.","turn":0},
+            {"cue":"","turn":1}
+        ]
+    }));
 }
 fn configure_engine(value: &mut temper_playground::documents::Configuration) {
     // This fixture seeds its own project on stock policy 1, with no story-specific tool grants.
@@ -1143,7 +1166,6 @@ fn configure_engine(value: &mut temper_playground::documents::Configuration) {
         engine.remove(member);
     }
     engine.insert("projects".into(), serde_json::json!([{"number": 1, "policy": 1}]));
-    // Nine slots hold the stock charters.
     value.jig_over("tasks.charters", 16);
     value.jig_over("core.templates", 7);
     // Keep log polling aligned with the live GitHub story.

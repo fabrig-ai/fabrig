@@ -58,9 +58,11 @@ fn configured_status_world(allowed: bool, funded: bool, limits: &engine::Limits)
     // Scripted workers use the same small run bounds as the other forge stories.
     for charter in &mut defaults.charters {
         let number = charter.number;
+        let name = charter.name.take();
         let tools = charter.policy.tools;
         *charter = walking::charter();
         charter.number = number;
+        charter.name = name;
         if number == 9 {
             charter.policy.tools = tools;
         }
@@ -170,6 +172,10 @@ fn opened_chat(allowed: bool, funded: bool) -> (World, engine::Assignment) {
 }
 fn open_status_world(mut world: World) -> World {
     world.adopt_with_checks(false, Box::new([1]));
+    host_status_world(&mut world);
+    world
+}
+fn host_status_world(world: &mut World) {
     let mut hello_event = protocol::hello_slots(CHANNEL, 3, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) =
         &mut hello_event
@@ -179,34 +185,19 @@ fn open_status_world(mut world: World) -> World {
     hello.bounds.message_bytes = world.env.limits.tasks.result_bytes.max(world.env.limits.tasks.message_bytes);
     hello.bounds.inbox = world.env.limits.tasks.run_inbox;
     world.send(hello_event);
-    looked(&mut world, 170);
-    world
+    looked(world, 170);
 }
 fn opened_chat_in(world: World) -> (World, engine::Assignment) {
     opened_requester(world, true)
 }
 fn opened_requester(world: World, track_goal: bool) -> (World, engine::Assignment) {
-    let mut world = open_status_world(world);
-    let intent = world.chat(PROJECT, b"Make the widget fix");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat request")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    if track_goal {
-        batch[0].tracked = Some(3);
-        batch[0].label = 2;
-    }
-    let requester = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+    let kind = if track_goal { ChangeOwner::Goal } else { ChangeOwner::Untracked };
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, kind, true, bound);
+    host_status_world(&mut world);
+    let requester =
+        start_change_owner(&mut world, 92, b"Make the widget fix", tasks::TemplateBudget::AsAllowed { cap: Some(400) });
     (world, requester)
 }
 fn land_and_look(world: &mut World, requester: &engine::Assignment) -> u64 {
@@ -219,18 +210,21 @@ fn land(world: &mut World, requester: &engine::Assignment) -> u64 {
     land_numbered(world, requester, 93, 1)
 }
 fn land_numbered(world: &mut World, requester: &engine::Assignment, number: u64, landed: u64) -> u64 {
-    let change = super::questions::make_change(world, requester, number, engine::ChangeQuestions::None);
+    let mut call = engine::ChangeCall::words(b"Small fix".as_slice().into(), None);
+    call.questions = Some(engine::ChangeQuestions::None);
+    let answer = world.scripted_call(requester, number, engine::Tool::Change { changes: Box::new([call]) });
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("change admitted: {answer:?}") };
+    land_started(world, made[0].task, number, landed)
+}
+
+fn land_started(world: &mut World, change: u64, number: u64, landed: u64) -> u64 {
     let producer = super::questions::next_producer(world, change);
     let branch = super::questions::row(world, change).branch.clone();
-    let raw::Answer::Commit(base) =
-        world.external(1, raw::Op::Read(raw::Read::Branch { branch: b"main".as_slice().into() }))
-    else {
-        panic!("landing head")
-    };
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: base }));
+    let base = world.main_tip();
     let body = format!("widget fixed {number}");
-    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", body.as_bytes(), 1)
-        .expect("producer pushed");
+    let head = world.worker_commit(base, b"file", body.as_bytes());
+    world.run_push(&producer, &branch, head, 1);
+    goal_landing::status(world, head, raw::Check::Passed);
     let reviewer_index = world.assigned.len();
     answer(
         world,
@@ -242,20 +236,6 @@ fn land_numbered(world: &mut World, requester: &engine::Assignment, number: u64,
             resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
             words: b"pushed".as_slice().into(),
         },
-    );
-    let raw::Answer::Commit(head) = world.external(1, raw::Op::Read(raw::Read::Branch { branch: branch.clone() }))
-    else {
-        panic!("pushed head")
-    };
-    world.external(
-        1,
-        raw::Op::Write(raw::Write::Status {
-            commit: head,
-            context: b"build".as_slice().into(),
-            state: raw::Check::Passed,
-            description: Box::new([]),
-            link: Box::new([]),
-        }),
     );
     let reviewer = super::reviews::next_assignment(world, reviewer_index);
     answer(
@@ -273,8 +253,12 @@ fn land_numbered(world: &mut World, requester: &engine::Assignment, number: u64,
         }
     }
     assert_eq!(
-        facts(world).landed,
-        landed,
+        world
+            .store
+            .rows
+            .get(&Key::Forge(forge_top::Key::ProjectFacts { project: PROJECT }))
+            .map(|_| facts(world).landed),
+        Some(landed),
         "change={:?}; replies={:?}",
         super::questions::row(world, change),
         world.call_errors
@@ -423,6 +407,7 @@ fn stock_change_delegates_after_restart() {
 }
 
 fn stock_change_delegates(restart: bool) {
+    use temper_engine_domain_world::starting;
     let mut world = status_world(true, true);
     // Use the stock world's live root for first start, without its pre-opened store.
     world.store = temper_engine_domain_world::store::Store::with_limits(&world.env.limits);
@@ -456,13 +441,20 @@ fn stock_change_delegates(restart: bool) {
         world.web_replies
     );
 
-    let (mut world, requester) = opened_chat_in(world);
+    // With CI on the repository, the stock way and the floor share a reviewer.
+    // The local check fixture would make floor gate 1 a check instead.
+    world.adopt();
+    host_status_world(&mut world);
     if restart {
         restart_status_world(&mut world);
     }
-    for (number, landed) in [(93, 1), (94, 2)] {
+    for (number, landed) in [(93_u8, 1), (94, 2)] {
         let before = world.assigned.len();
-        land_numbered(&mut world, &requester, number, landed);
+        let mut call = starting::call(Some(b"change"));
+        call.words = b"Small fix".as_slice().into();
+        call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(400) });
+        let task = starting::task(&mut world, number, call, b"change");
+        land_started(&mut world, task, u64::from(number), landed);
         let [producer, reviewer] = &world.assigned[before..] else { panic!("two delegates for landing {landed}") };
         let producer = goal_landing::ended(&world, producer.task).expect("producer finished");
         let reviewer = goal_landing::ended(&world, reviewer.task).expect("reviewer finished");
@@ -482,24 +474,17 @@ fn a_whole_goal_counts_as_one_piece_of_work_and_only_its_main_landing_reaches_th
     const CHILD_TITLE: &[u8] = b"Prepare the widget on the goal branch";
     let mut world = open_status_world(status_world(true, true));
     goal_landing::project_plan(&mut world);
-    let intent = goal_branch::goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal request")
-    };
-    batch[0].symbols[0].connector = 1; // The stock forge connector.
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let mut request = goal_branch::stock_request();
+    request.values.budget = Some(tasks::TemplateBudget::Amount(400));
+    let goal = goal_branch::assign_goal(&mut world, 92, request);
     let branch = format!("temper/{}/g{}", goal.task, goal.task);
-    let (child, producer) = goal_landing::producing_into_goal(&mut world, &goal, branch.as_bytes(), 101, b"goal.txt");
+    let at = world.assigned.len();
+    let admitted =
+        change_tool::change_landing(&mut world, &goal, 101, None, CHILD_TITLE, Some(engine::ChangeLanding::Goal));
+    let engine::CallAnswer::Delegated(made) = admitted else { panic!("goal child admitted: {admitted:?}") };
+    let child = made[0].task;
+    let producer = reviews::next_assignment(&mut world, at);
+    goal_landing::push_goal_child(&mut world, &producer, branch.as_bytes(), b"goal.txt", b"");
     let tasks::Contract::Change { connector, .. } = live_task(&world, producer.task).contract else {
         panic!("producer's change contract")
     };
@@ -517,12 +502,7 @@ fn a_whole_goal_counts_as_one_piece_of_work_and_only_its_main_landing_reaches_th
     goal_landing::await_landed(&mut world, child);
     assert_eq!((facts(&world).landed, facts(&world).main), (1, 0));
 
-    let Some(engine::CallAnswer::Delegated(made)) =
-        goal_landing::mine(&mut world, &goal, 102, br#"{"words":"Land the widget whole","branch":"mine"}"#)
-    else {
-        panic!("whole goal landing admitted")
-    };
-    let landing = made[0].task;
+    let landing = super::goal_closer::start_landing(&mut world, &goal);
     let head = goal_branch::branch_tip(&mut world, branch.as_bytes());
     goal_landing::status(&mut world, head, raw::Check::Passed);
     goal_landing::await_landed(&mut world, landing);
@@ -604,6 +584,7 @@ fn start_standing_role(world: &mut World, key: u8) -> engine::Assignment {
         panic!("role defaults")
     };
     let role = &mut batch[0];
+    role.executor = people::TaskExecutor::Agent { charter: 13 };
     role.label = 3;
     role.tracked = None;
     role.flags.conversation = false;
@@ -1013,6 +994,7 @@ fn its_words_name_the_people_who_signed() {
                 Record::Core(_) => {}
             }
         }
+        world.drain_cut();
         let mut header = world.store.header();
         header.people = header.people.max(9);
         saves.push(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(header))));

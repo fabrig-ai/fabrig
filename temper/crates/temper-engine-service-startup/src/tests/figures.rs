@@ -20,7 +20,7 @@ fn given(count: u32) -> crate::stock::Given {
     providers.first_mut().unwrap().endpoints = endpoints.into_boxed();
     let mut jig = crate::stock::checked_with(Box::new([fixtures::small_model()]), 32).unwrap();
     jig.providers = providers;
-    crate::stock::Given::Own { jig, forge: Box::new([]), ways: Box::new([]) }
+    crate::stock::Given::Own { jig, forge: Box::new([]) }
 }
 #[test]
 fn startup_accepts_64_endpoints_and_names_65() {

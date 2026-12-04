@@ -1,7 +1,7 @@
 //! A task's named decision is live and durable (temper/docs/design/domain/forge/attention.md, 5).
 use super::*;
 use skein_lib::Wall;
-use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, PathSet, Reach, Reason, Subject, Way};
+use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, PathSet, Reach, Reason, Subject};
 
 #[path = "decided/work.rs"]
 mod work;
@@ -15,6 +15,16 @@ fn start(tracked: bool, words: &[u8]) -> (World, engine::Assignment) {
 }
 
 fn start_as(tracked: bool, conversation: bool, ended_by: people::EndedBy, words: &[u8]) -> (World, engine::Assignment) {
+    start_with_classes(tracked, conversation, ended_by, words, None)
+}
+
+fn start_with_classes(
+    tracked: bool,
+    conversation: bool,
+    ended_by: people::EndedBy,
+    words: &[u8],
+    classes_before_work: Option<Classes>,
+) -> (World, engine::Assignment) {
     let mut world = World::configured_limits(
         true,
         true,
@@ -24,7 +34,15 @@ fn start_as(tracked: bool, conversation: bool, ended_by: people::EndedBy, words:
         None,
         StoryLimits { slots: Some(3), kinds: true, ..StoryLimits::default() },
     );
-    world.adopt();
+    if tracked {
+        return tracked_world_with_classes(world, words, classes_before_work);
+    }
+    if conversation || ended_by == people::EndedBy::Standing {
+        world.adopt();
+    } else {
+        // A writable home would give a raw agent a branch, making it work.
+        world.sign_in();
+    }
     world.send(protocol::hello_slots(CHANNEL, 3, Box::new([])));
     let intent = world.chat(1, words);
     let project = intent.project();
@@ -33,13 +51,17 @@ fn start_as(tracked: bool, conversation: bool, ended_by: people::EndedBy, words:
     else {
         panic!("chat template")
     };
-    batch[0].tracked = tracked.then_some(0);
     batch[0].flags.conversation = conversation;
     batch[0].flags.ended_by = ended_by;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
     batch[0].authority.tools = 1 | 2 | 4 | 512;
-    batch[0].authority.delegation.tasks = 11;
-    batch[0].authority.delegation.depth = 3;
+    if conversation || ended_by == people::EndedBy::Standing {
+        batch[0].authority.delegation.tasks = 11;
+        batch[0].authority.delegation.depth = 3;
+    } else {
+        batch[0].authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+        batch[0].authority.grants = Box::new([]);
+    }
     let run = assigned_chat(
         &mut world,
         92,
@@ -48,6 +70,32 @@ fn start_as(tracked: bool, conversation: bool, ended_by: people::EndedBy, words:
             jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
         ),
     );
+    world.until(Until::Ready);
+    (world, run)
+}
+
+fn tracked_world(world: World, words: &[u8]) -> (World, engine::Assignment) {
+    tracked_world_with_classes(world, words, None)
+}
+
+fn tracked_world_with_classes(
+    world: World,
+    words: &[u8],
+    classes_before_work: Option<Classes>,
+) -> (World, engine::Assignment) {
+    use temper_engine_domain_world::forge_routes::{
+        ChangeOwner, change_method_with, host_change_owner, start_change_owner,
+    };
+    const CLASS_DEFAULTS: &[(&[u8], &[u8])] =
+        &[(b".temper/ways.toml", b"offer = ['coordinate']\n[defaults.reaches]\nimplementation = 'decide'\n")];
+    let files = if classes_before_work.is_some() { CLASS_DEFAULTS } else { &[] };
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method_with(world, ChangeOwner::GoalWithReport, false, bound, files);
+    if let Some(value) = classes_before_work {
+        classes(&mut world, value);
+    }
+    host_change_owner(&mut world);
+    let run = start_change_owner(&mut world, 92, words, tasks::TemplateBudget::AsAllowed { cap: Some(400) });
     world.until(Until::Ready);
     (world, run)
 }
@@ -182,26 +230,33 @@ fn case(name: &'static str, caller: Caller, kind: Kind, class: Class, away: bool
 
 fn caller(case: &Case) -> (World, engine::Assignment) {
     let (mut world, parent) = match case.caller {
-        Caller::Goal | Caller::GoalsChild => start(true, case.words),
-        Caller::Chat | Caller::ServedGoal => start(false, case.words),
+        Caller::Goal | Caller::GoalsChild => {
+            start_with_classes(true, false, people::EndedBy::Result, case.words, case.custom.then(custom_classes))
+        }
+        Caller::Chat => start(false, case.words),
+        Caller::ServedGoal => {
+            let (world, chat, run) = super::work::accepted_goal();
+            assert_eq!(live_task(&world, run.task).requester, tasks::Party::Task(chat));
+            return (world, run);
+        }
         Caller::PersonTask => start_as(false, false, people::EndedBy::Result, case.words),
         Caller::Standing => start_as(false, false, people::EndedBy::Standing, case.words),
     };
-    let tool = match case.caller {
-        Caller::Goal | Caller::Chat | Caller::PersonTask | Caller::Standing => return (world, parent),
-        Caller::ServedGoal => engine::Tool::Goal {
-            work: engine::RoleWork::default(),
-            recipe: None,
-            words: case.words.into(),
-            advisor: false,
-            agree: false,
-        },
-        Caller::GoalsChild => {
-            let mut child = temper_engine_domain_world::fixtures::report_delegate(case.words, Box::new([]));
-            child.authority.tools = parent.run.authority.tools;
-            engine::Tool::Delegate { batch: Box::new([child]) }
-        }
-    };
+    if !matches!(case.caller, Caller::GoalsChild) {
+        return (world, parent);
+    }
+    let core = jig_domain_core::test_access::core(world.root.test_engine());
+    let work = core.work(parent.task).expect("goal recipes");
+    let recipe = work.named(b"report").expect("report recipe");
+    let mut child = temper_engine_domain_world::fixtures::report_delegate(case.words, Box::new([]));
+    child.authority.tools = parent.run.authority.tools;
+    child.recipe = Some(recipe.name.clone());
+    child.charter = recipe.charter_ref(&work.name);
+    child.contract = recipe.template.contract.clone();
+    child.flags = recipe.template.flags;
+    child.label = recipe.template.label;
+    child.wake = recipe.template.wake;
+    let tool = engine::Tool::Delegate { batch: Box::new([child]) };
     let answer = world.scripted_call(&parent, 93, tool);
     let engine::CallAnswer::Delegated(made) = answer else { panic!("child made: {answer:?}") };
     world.until(Until::SecondAssignment);
@@ -342,7 +397,7 @@ fn assert_row(world: &World, run: &engine::Assignment, expected: Option<Reach>) 
 
 fn narrow(world: &mut World, run: &engine::Assignment, first: &engine::CallAnswer, completion: u32) {
     let engine::CallAnswer::Decided { reach: Some(reach), .. } = first else { panic!("asked reach") };
-    let stock = Classes::stock(Way::AgentsReview);
+    let stock = Classes::stock();
     classes(
         world,
         temper_protocol_reaches::narrowed(&stock, reach, Offer::Decide(Subject::Kind(Kind::Implementation)), b"")
@@ -573,8 +628,8 @@ fn each_callers_person_and_reach_are_kept() {
         Case {
             after: After::Narrow,
             ..case(
-                "Stop asking",
-                Caller::Goal,
+                "Stop asking in a chat without recipes",
+                Caller::Chat,
                 Kind::Implementation,
                 Class::Ask,
                 false,
@@ -592,9 +647,6 @@ fn each_callers_person_and_reach_are_kept() {
         },
     ] {
         let (mut world, run) = caller(&case);
-        if case.custom {
-            classes(&mut world, custom_classes());
-        }
         let until = case.expired.then_some(world.env.wall);
         away(&mut world, case.away, until);
         let engine::Tool::Decided(mut call) = tool(case.kind) else { panic!("decided") };
@@ -621,7 +673,7 @@ fn each_callers_person_and_reach_are_kept() {
 }
 
 fn asking_change_world(agent: bool) -> (World, engine::Assignment) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -630,27 +682,7 @@ fn asking_change_world(agent: bool) -> (World, engine::Assignment) {
         None,
         StoryLimits { slots: Some(3), ..StoryLimits::default() },
     );
-    world.adopt();
-    world.send(protocol::hello_slots(CHANNEL, 3, Box::new([])));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat template")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let requester = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    world.until(Until::Ready);
-    (world, requester)
+    tracked_world(world, b"Make the agreed fix")
 }
 
 #[test]
@@ -795,18 +827,14 @@ fn a_milestones_goal_judges_for_its_maker_or_no_person() {
         (tasks::Party::Person(1), true, Kind::Implementation, Some(reach(Kind::Implementation, Class::Ask, true))),
         (tasks::Party::Deployment { project: 1 }, true, Kind::Implementation, None),
     ] {
-        let case = case("milestone's goal", Caller::ServedGoal, kind, Class::Decide, away_on, "");
-        let (mut world, run) = caller(&case);
-        world.until(Until::Ready);
-        let tasks::Party::Task(parent) = live_task(&world, run.task).requester else { panic!("goal requester") };
-        // Restore the same task tree with a gathering in the requester's place.
+        let mut world = super::milestones::world();
+        let parent = super::milestones::milestone(&mut world, b"Decide what the milestone needs");
+        let run = super::milestones::goal_with_words(&mut world, parent, false, b"Judge the implementation");
+        assert_eq!(live_task(&world, run.task).requester, tasks::Party::Task(parent));
+        world.drain_cut();
+        // The gathering is made normally; only its served party varies on restoration.
         let mut milestone = live_task(&world, parent).clone();
-        milestone.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: u16::MAX, code: 2 });
         milestone.requester = requester;
-        milestone.flags.conversation = false;
-        milestone.flags.ended_by = tasks::EndedBy::Requester;
-        milestone.phase = tasks::Phase::Active(tasks::Active::Idle);
-        milestone.tracked = Some(1);
         world.store.seed(
             Box::new([Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(milestone))))]),
             Box::new([]),

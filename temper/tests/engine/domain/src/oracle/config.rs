@@ -18,7 +18,6 @@ pub fn copy(config: &engine::Config) -> engine::Config {
     engine::Config {
         host_part: config.host_part,
         kinds_stock,
-        ways_stock: config.ways_stock.clone(),
         period_span: config.period_span,
         core: core::Config {
             fixed_providers: c.fixed_providers.clone(),

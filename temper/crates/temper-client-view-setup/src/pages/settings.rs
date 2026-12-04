@@ -4,7 +4,7 @@ pub(crate) use crate::common::settings::{
 };
 use crate::{
     bindings::Bindings,
-    forge::bindings::{Bindings as ForgeBindings, Meaning, WaysRow},
+    forge::bindings::{Bindings as ForgeBindings, Meaning},
     look,
     words::{Word, Words},
 };
@@ -14,7 +14,7 @@ use temper_client_domain::{
     Address, ChatsFilter, Domain,
     forge::{
         self, listed,
-        ways::{self, Asked, Control, Route, Ways},
+        ways::{self, Asked, Control, Route},
     },
     pages::{Act, away::Act as Away},
 };
@@ -65,7 +65,6 @@ pub fn how_work_runs(
         super::how::roles(b, root, w, bindings, project);
         super::how::budgets(b, root, w, project);
         link(b, w, bindings, Word::LimitsTab, Address::Limits);
-        shows(b, root, w, forge, project);
         if temper_client_domain::pages::delete_project::offered(root.pages().me(root.client()), project) {
             b.open(Role::Button);
             b.name(&w.say(Word::DeleteProject, &[]));
@@ -98,11 +97,6 @@ fn row_line(b: &mut Builder, label: &[u8], small: &[u8]) {
     }
     b.close();
 }
-fn section(b: &mut Builder, w: &Words, title: Word) {
-    b.open(Role::Slot);
-    b.style(look::SETTINGS_SECTION);
-    text(b, Role::Heading { level: 2 }, &w.say(title, &[]), look::SETTINGS_SECTION_TITLE);
-}
 fn refused(b: &mut Builder, root: &Domain, w: &Words, control: Control) {
     if let Some(refusal) = root.forge().ways_refused(control) {
         b.open(Role::Slot);
@@ -111,125 +105,11 @@ fn refused(b: &mut Builder, root: &Domain, w: &Words, control: Control) {
         b.close();
     }
 }
-fn ways_refused(b: &mut Builder, root: &Domain, w: &Words, bindings: &ForgeBindings, project: u32, row: WaysRow) {
-    let last = match bindings.ways_row {
-        Some((in_project, last)) if in_project == project => last,
-        Some((_, _)) | None => WaysRow::Drafts,
-    };
-    if last == row {
-        refused(b, root, w, Control::Ways);
-    }
-}
-fn shows(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut ForgeBindings, project: u32) {
-    section(b, w, Word::SettingsShows);
-    if let Some(refused) = root.forge().ways_too_large(root.client()) {
-        crate::common::too_large::part(b, w, &w.say(Word::SettingsShows, &[]), refused);
-        b.close();
-        return;
-    }
-    let stored = root.forge().ways(project);
-    let asked = root.forge().ways_asked(Control::Ways);
-    let shown = match asked {
-        Some(Asked::Ways(value)) => *value,
-        Some(Asked::Questions(_) | Asked::Classes(_)) | None => stored.unwrap_or(Ways::STOCK),
-    };
-    let disabled = stored.is_none() || asked.is_some();
-    for (key, label, line, value, asked) in [
-        (
-            WaysRow::Drafts,
-            Word::SettingsDrafts,
-            Word::SettingsDraftsLine,
-            shown.drafts,
-            Ways { drafts: !shown.drafts, ..shown },
-        ),
-        (
-            WaysRow::Goals,
-            Word::SettingsGoals,
-            Word::SettingsGoalsLine,
-            shown.goals,
-            Ways { goals: !shown.goals, ..shown },
-        ),
-        (
-            WaysRow::Changes,
-            Word::SettingsChanges,
-            Word::SettingsChangesLine,
-            shown.changes,
-            Ways { changes: !shown.changes, ..shown },
-        ),
-    ] {
-        let label = w.say(label, &[]);
-        row(b, w, &label, Some(line));
-        b.open(Role::Slot);
-        b.style(look::SETTINGS_TOGGLE_ROW);
-        let word = match (key, value) {
-            (WaysRow::Drafts, true) => Word::SettingsOn,
-            (WaysRow::Drafts, false) => Word::SettingsOff,
-            (WaysRow::Goals | WaysRow::Changes | WaysRow::Way(_), true) => Word::SettingsShown,
-            (WaysRow::Goals | WaysRow::Changes | WaysRow::Way(_), false) => Word::SettingsHidden,
-        };
-        crate::cards::text(b, Role::Text, &w.say(word, &[]));
-        b.open(Role::Check);
-        b.name(&label);
-        b.style(look::SETTINGS_SWITCH);
-        b.bind(bindings.insert_way(ways::Act::Set { project, asked: Asked::Ways(asked) }, key));
-        if value {
-            b.state(State::Pressed);
-        }
-        if disabled {
-            b.state(State::Disabled);
-        }
-        b.close();
-        b.close();
-        ways_refused(b, root, w, bindings, project, key);
-        b.close();
-    }
-    b.close();
-    if shown.goals {
-        working(b, root, w, bindings, project, shown);
-    }
-}
-fn working(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut ForgeBindings, project: u32, shown: Ways) {
-    section(b, w, Word::SettingsWays);
-    b.open(Role::ChoiceGroup);
-    b.name(&w.say(Word::SettingsWays, &[]));
-    let selected = match root.pages().me(root.client()) {
-        Some(me) => ways::default_way(me, project, &shown),
-        None => None,
-    };
-    let offered = match root.pages().me(root.client()) {
-        Some(me) => crate::common::goals::ways(me, project, w),
-        None => skein_lib::List::uncapped(),
-    };
-    for way in &offered {
-        // TaskLine records no template: there is no delivered usage count.
-        row_line(b, &way.name, way.line.as_deref().unwrap_or(&[]));
-        b.open(Role::Slot);
-        b.style(look::SETTINGS_TOGGLE_ROW);
-        b.open(Role::Choice);
-        b.name(&w.say(Word::SettingsDefault, &[]));
-        if selected == Some(way.number) {
-            b.state(State::Selected);
-        }
-        if root.forge().ways_asked(Control::Ways).is_some() {
-            b.state(State::Disabled);
-        }
-        b.bind(bindings.insert_way(
-            ways::Act::Set { project, asked: Asked::Ways(Ways { way: way.number, ..shown }) },
-            WaysRow::Way(way.number),
-        ));
-        b.close();
-        b.close();
-        ways_refused(b, root, w, bindings, project, WaysRow::Way(way.number));
-        b.close();
-    }
-    b.close();
-    b.close();
-}
 pub(super) fn questions(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut ForgeBindings, project: u32) {
     let stored = root.forge().questions(project);
     let shown = match root.forge().ways_asked(Control::Questions) {
         Some(Asked::Questions(route)) => *route,
-        Some(Asked::Ways(_) | Asked::Classes(_)) | None => stored.unwrap_or(Route::None),
+        Some(Asked::Classes(_)) | None => stored.unwrap_or(Route::None),
     };
     let label = w.say(Word::SettingsQuestions, &[]);
     row(b, w, &label, None);

@@ -1,5 +1,5 @@
 //! The engine boundary for a prepared landing, with a scripted head worker.
-use super::goal_branch::{branch_tip, goal_request};
+use super::goal_branch::{self, branch_tip};
 use super::light_rules::change_row;
 use super::*;
 use jig_domain_core::test_access;
@@ -34,7 +34,7 @@ pub(super) fn goal_after(
         gates: Box::new([]),
         approvals: Box::new([]),
     }]);
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         true,
@@ -42,6 +42,8 @@ pub(super) fn goal_after(
         Gate::default(),
         None,
         StoryLimits {
+            scripted_ways: true,
+            goal_closer: true,
             result_bytes: Some(512),
             create_branches: true,
             turn,
@@ -52,13 +54,13 @@ pub(super) fn goal_after(
             ..StoryLimits::default()
         },
     );
-    world.adopt();
+    let mut world = goal_branch::method(world);
     before_goal(&mut world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let request = goal_request(&world, true);
+    let request = goal_branch::goal_request(b"Make a small fix on my branch");
     let run = match ownership {
         Some(ownership) => super::goal_branch::assigned_goal_with_ownership(&mut world, request, ownership),
-        None => assigned_chat(&mut world, 92, request),
+        None => goal_branch::assign_goal(&mut world, 92, request),
     };
     let branch = format!("temper/{}/g{}", run.task, run.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
@@ -89,7 +91,7 @@ pub(super) fn head_delegate(world: &World, goal: &engine::Assignment, source: &[
     let key = Key::Forge(forge_top::Key::Repository(forge_world::REPO));
     let Some(Record::Forge { row }) = world.store.rows.get(&key) else { panic!("adopted repository") };
     let forge_top::Stored::Repository(repository) = row.as_ref() else { panic!("repository row") };
-    engine::prepared_change(
+    let mut delegate = engine::prepared_change(
         &world.root,
         &world.env,
         &origin,
@@ -99,7 +101,9 @@ pub(super) fn head_delegate(world: &World, goal: &engine::Assignment, source: &[
         source.into(),
         40,
     )
-    .expect("the goal's prepared delegate")
+    .expect("the goal's prepared delegate");
+    goal_branch::change_recipe(world, goal.task, &mut delegate);
+    delegate
 }
 
 pub(super) fn head_worker(world: &mut World, turn: bool, update: bool) {
@@ -147,7 +151,8 @@ pub(super) fn ended(world: &mut World, job: &host::JobAssignment) {
 
 pub(super) fn initial_head(world: &mut World, job: &host::JobAssignment, own: &[u8], tip: u64) -> u64 {
     assert_eq!(job.kind.0, temper_engine_domain_forge::HEAD_KIND);
-    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(tip), None, Box::new([]), b"prepared")
+    let files = world.files_with(tip, &[]).into_iter().filter(|file| !file.path.starts_with(b".goal/")).collect();
+    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(tip), None, files, b"prepared")
         .expect("prepared tree");
     world.job_push(CHANNEL, job, own, head, 1);
     head
@@ -164,10 +169,17 @@ fn wait_delegated(world: &mut World, task: u64) -> (u64, change::Delegate) {
 }
 
 pub(super) fn landed(world: &mut World, task: u64) -> forge_top::ChangeRow {
+    let mut passed = None;
     for _ in 0..STEPS {
         let row = change_row(world, task);
         if matches!(row.change.state, change::State::Landed { .. } | change::State::Cleared { .. }) {
             return row;
+        }
+        if let Some((head, queued)) = super::goal_landing::landing_ci_state(&row)
+            && passed != Some((head, queued))
+        {
+            super::goal_landing::pass_landing_ci(world, &row, head);
+            passed = Some((head, queued));
         }
         world.tick();
     }
@@ -425,7 +437,7 @@ fn a_prepared_goals_queue_update_merges_into_the_source_and_prepares_again() {
     assert_eq!(item.push.as_deref(), Some(source.as_ref()));
     assert_eq!(item.start, engine::ForgeStart::Merge { branch: source.clone(), base: translate::commit(next_base) });
     assert_eq!(branch_tip(&mut world, &own), prepared);
-    let files = Box::new([raw::File { path: b"new".as_slice().into(), content: b"base advanced".as_slice().into() }]);
+    let files = world.files_with(tip, &[(b"new", b"base advanced")]);
     let merged =
         fake::merge_commit(&mut world.fake, &world.fake_env.limits, tip, next_base, files.clone(), b"updated source")
             .expect("source merge");

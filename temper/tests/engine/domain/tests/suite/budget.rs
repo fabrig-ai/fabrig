@@ -1,6 +1,6 @@
 //! Activation alone waits on the root's transcript and turn budget (domain/root.md, 4.1).
 //! A goal's spend can be raised by its person's amendment.
-use super::forge_routes::{assigned_chat, live_task};
+use super::forge_routes::live_task;
 use jig_domain_core::{self as core, reads};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -8,10 +8,10 @@ use skein_lib::{ReplyTo, Token};
 use temper_engine_domain::{self as engine, Delivery, Record};
 use temper_engine_domain_world::{
     direct::Driver,
-    forge_routes::{Until, World},
-    protocol,
+    forge_routes::{Gate, StoryLimits, Until, World},
+    protocol, starting,
     store::Store,
-    walking::{self, config, limits},
+    walking::{config, limits},
 };
 
 const WORKER: Token = Token::new(7);
@@ -353,37 +353,74 @@ fn a_goal_refused_funding_at_a_change_cuts_it_after_its_budget_is_raised() {
     const SMALL: u64 = 62;
     // The owner's 500-unit pool can fund 200 and leave room for the change and its producer.
     const WIDER: u64 = 200;
-    let mut world = World::configured(true, true);
-    world.adopt();
-    world.send(protocol::hello_slots(WORKER, 2, Box::new([])));
-    let ask = walking::goal_from(
-        world.chat(1, b"Make a small fix"),
-        people::TaskExecutor::Agent { charter: 1 },
-        jig_test_profile::fixtures::Goal { budget: SMALL, priority: 0, deadline: None },
+    const METHOD: &[u8] = br"
+headline = 'Small fix'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'goal' }
+tracked = true
+priority = 0
+delegates = { report = {}, change = {} }
+[tasks.report]
+executor = { agent = 'goal' }
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+[tasks.build]
+executor = { agent = 'implementer' }
+contract = 'change'
+";
+    let mut world = World::configured_limits(
+        true,
+        true,
+        false,
+        1000,
+        Gate::default(),
+        None,
+        StoryLimits { scripted_ways: true, ..StoryLimits::default() },
     );
-    let intent = ask;
-    let project = intent.project();
+    world.fake_env.limits.limits.files = world.fake_env.limits.limits.files.max(4);
+    world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(512);
+    let mut world = starting::method_world(
+        world,
+        &[
+            (b".temper/ways.toml", b"offer = ['small-fix']\n"),
+            (b".temper/ways/small-fix.toml", METHOD),
+            (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nLead the work.\n"),
+            (b".temper/charters/implementer.md", b"+++\nsettings = 'implementer'\n+++\nMake the change.\n"),
+        ],
+    );
+    world.send(protocol::hello_slots(WORKER, 2, Box::new([])));
+    let project = 1;
+    let intent = world.chat(project, b"Make a small fix");
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
         intent.ops.into_boxed().into_iter().next()
     else {
-        panic!("goal batch")
+        panic!("role's creation offer")
     };
     let mut wider = batch[0].authority.clone();
     wider.spend = WIDER;
-    let run = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let mut work = starting::call(Some(b"small-fix"));
+    work.words = b"Make a small fix".as_slice().into();
+    work.values.budget = Some(tasks::TemplateBudget::Amount(SMALL));
+    let (goal, _, _) = starting::started(starting::start(&mut world, 92, work), b"small-fix");
+    world.until(Until::Assigned);
+    let run = world.assigned.iter().find(|run| run.task == goal).expect("goal assigned").clone();
     let row = live_task(&world, run.task);
     let tasks::Party::Person(person) = row.requester else { panic!("person requested goal") };
     assert!(matches!(row.funder, tasks::Funder::Pool { project: funded_project, person: funder, .. }
         if funded_project == project && funder == person));
     assert_eq!(row.authority.budget.spend, SMALL);
     let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Inspect the small fix", Box::new([]));
+    let recipes = core::test_access::core(world.root.test_engine()).work(run.task).expect("small fix recipes");
+    let recipe = recipes.named(b"report").expect("inspection recipe");
+    delegate.recipe = Some(recipe.name.clone());
+    delegate.charter = recipe.charter_ref(&recipes.name);
+    delegate.contract = recipe.template.contract.clone();
+    delegate.flags = recipe.template.flags;
+    delegate.label = recipe.template.label;
+    delegate.wake = recipe.template.wake;
     delegate.authority.tools = row.authority.tools;
     delegate.authority.budget.spend =
         row.numbers.budget - row.numbers.reserved - row.numbers.spent - row.numbers.spent_below - 2;
@@ -396,8 +433,9 @@ fn a_goal_refused_funding_at_a_change_cuts_it_after_its_budget_is_raised() {
         1,
         "the running goal leaves too little for a change"
     );
-    let change =
-        engine::Tool::Change { changes: Box::new([engine::ChangeCall::words(b"Small fix".as_slice().into(), None)]) };
+    let mut call = engine::ChangeCall::words(b"Small fix".as_slice().into(), None);
+    call.recipe = Some(b"change".as_slice().into());
+    let change = engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
     let refused = world.scripted_call(&run, 94, change.clone());
     assert!(
         matches!(&refused, engine::CallAnswer::DelegationRefused(problem) if problem.why == tasks::Refusal::Funding),

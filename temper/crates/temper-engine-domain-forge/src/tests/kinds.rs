@@ -62,7 +62,7 @@ fn stock() -> Box<[Stock]> {
     ])
 }
 
-fn stocked() -> Domain {
+pub(super) fn stocked() -> Domain {
     let mut d = domain();
     d.give_settings_defaults(stock());
     d
@@ -818,11 +818,11 @@ fn forgetting_erases_replaced_rows_of_older_revisions_only() {
     assert_eq!(d.proposal_settings(2).len(), 3);
 }
 
-fn words() -> crate::settings::ProjectWords {
-    crate::settings::ProjectWords { headline: Box::from(b"headline".as_slice()), lede: Box::from(b"lede".as_slice()) }
+fn retired_values() -> [(u32, SizedValue); 2] {
+    [(7, SizedValue { value: Value::Ways, size: 7 }), (10, SizedValue { value: Value::ProjectWords, size: 20 })]
 }
 
-fn project_values() -> [(u32, SizedValue); 6] {
+fn project_values() -> [(u32, SizedValue); 4] {
     [
         (14, SizedValue { value: Value::ProjectAreas(crate::settings::ProjectAreas { areas: Box::new([]) }), size: 4 }),
         (
@@ -834,34 +834,22 @@ fn project_values() -> [(u32, SizedValue); 6] {
                 size: 5,
             },
         ),
-        (10, SizedValue { value: Value::ProjectWords(words()), size: 20 }),
         (6, SizedValue { value: Value::Questions(temper_engine_domain_forge_change::Route::Up), size: 1 }),
-        (
-            7,
-            SizedValue {
-                value: Value::Ways(crate::settings::ProjectWays { drafts: true, goals: false, changes: true, way: 0 }),
-                size: 7,
-            },
-        ),
         (
             8,
             SizedValue {
-                value: Value::Classes(temper_protocol_reaches::Classes::stock(
-                    temper_protocol_reaches::Way::YouApprove,
-                )),
-                size: temper_protocol_reaches::classes_record(&temper_protocol_reaches::Classes::stock(
-                    temper_protocol_reaches::Way::YouApprove,
-                ))
-                .unwrap()
-                .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                .expect("within ceilings"),
+                value: Value::Classes(temper_protocol_reaches::Classes::default()),
+                size: temper_protocol_reaches::classes_record(&temper_protocol_reaches::Classes::default())
+                    .unwrap()
+                    .measure(&temper_client_protocol_wire::v1::CEILINGS)
+                    .expect("within ceilings"),
             },
         ),
     ]
 }
 
 #[test]
-fn a_deleted_project_loses_its_questions_and_ways() {
+fn a_deleted_project_loses_current_and_retired_settings() {
     let mut d = stocked();
     let line = b"charter line".as_slice();
     let charter = item(9, 0, 1, Edit::Set(SizedValue { value: Value::CharterWords(Box::from(line)), size: 20 }));
@@ -870,7 +858,7 @@ fn a_deleted_project_loses_its_questions_and_ways() {
     for slot in [SettingSlot::Default, SettingSlot::Change, SettingSlot::Proposal(7), SettingSlot::Replaced(3)] {
         restore(&mut d, &goal, slot);
     }
-    for (kind, value) in project_values() {
+    for (kind, value) in project_values().into_iter().chain(retired_values()) {
         let project = item(kind, 1, 1, Edit::Set(value.clone()));
         for slot in [SettingSlot::Default, SettingSlot::Change, SettingSlot::Proposal(7), SettingSlot::Replaced(3)] {
             restore(&mut d, &project, slot);
@@ -880,17 +868,20 @@ fn a_deleted_project_loses_its_questions_and_ways() {
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     let sent =
         outputs(&mut d, Event::Ask(contract::Ask::Lifecycle(contract::lifecycle::Ask::ReleaseProject { project: 1 })));
-    for (kind, value) in project_values() {
+    for (kind, value) in project_values().into_iter().chain(retired_values()) {
         for slot in [SettingSlot::Default, SettingSlot::Change, SettingSlot::Proposal(7), SettingSlot::Replaced(3)] {
             let key = SettingKey { kind, scope: 1, number: 1, slot };
             assert!(!d.setting_rows.contains_key(&key), "deleted {key:?}");
             assert!(sent.contains(&Request::Erase { key: Key::Setting(key) }), "erase {key:?}");
         }
         assert_eq!(d.setting(kind, 1, 1), None);
-        assert_eq!(d.setting(kind, 2, 1), Some(&value));
+        assert_eq!(
+            d.setting_rows.get(&SettingKey { kind, scope: 2, number: 1, slot: SettingSlot::Change }),
+            Some(&Edit::Set(value))
+        );
     }
     // Four slots of each project kind, then the release acknowledgement.
-    assert_eq!(sent.len(), 4 * project_values().len() + 1);
+    assert_eq!(sent.len(), 4 * (project_values().len() + retired_values().len()) + 1);
     assert_eq!(d.charter_words(1), Some(line));
     assert_eq!(d.template_goal(1), Some(GOAL));
     for slot in [SettingSlot::Default, SettingSlot::Change, SettingSlot::Proposal(7), SettingSlot::Replaced(3)] {
@@ -920,18 +911,11 @@ fn project_questions_reads_none_until_set_then_the_route() {
         assert_eq!(d.project_questions(1), Route::None);
         assert_eq!(d.judge_settings(&BOUNDS, &[item(6, 1, 1, edit)]).as_ref(), &[Judged::Same]);
     }
-    assert_eq!(d.project_words(1), None);
     assert_eq!(d.charter_words(1), None);
-    let words = words();
     let line = b"charter line".as_slice();
     let charter = item(9, 0, 1, Edit::Set(SizedValue { value: Value::CharterWords(Box::from(line)), size: 20 }));
-    let project = item(10, 1, 1, Edit::Set(SizedValue { value: Value::ProjectWords(words.clone()), size: 20 }));
-    for asked in [&charter, &project] {
-        assert_eq!(d.judge_settings(&BOUNDS, from_ref(asked)).as_ref(), &[Judged::Accept { size: 20, charter: None }]);
-        d.keep_settings(&env(), 4, None, from_ref(asked), &mut out);
-    }
-    assert_eq!(d.project_words(1), Some(&words));
-    assert_eq!(d.project_words(2), None);
+    assert_eq!(d.judge_settings(&BOUNDS, from_ref(&charter)).as_ref(), &[Judged::Accept { size: 20, charter: None }]);
+    d.keep_settings(&env(), 4, None, from_ref(&charter), &mut out);
     assert_eq!(d.charter_words(1), Some(line));
     // A default answers through the same accessor, and a removal hides it.
     let mut defaults = List::uncapped();
@@ -948,11 +932,12 @@ fn project_questions_reads_none_until_set_then_the_route() {
         .unwrap();
     d.give_settings_defaults(defaults.into_boxed());
     for (edit, charter_size, charter_line) in [(Edit::Remove, 0, None), (Edit::Reset, 20, Some(line))] {
-        for (asked, size) in [(item(9, 0, 1, edit.clone()), charter_size), (item(10, 1, 1, edit), 0)] {
-            assert_eq!(d.judge_settings(&BOUNDS, from_ref(&asked)).as_ref(), &[Judged::Accept { size, charter: None }]);
-            d.keep_settings(&env(), 5, None, from_ref(&asked), &mut out);
-        }
-        assert_eq!(d.project_words(1), None);
+        let asked = item(9, 0, 1, edit);
+        assert_eq!(
+            d.judge_settings(&BOUNDS, from_ref(&asked)).as_ref(),
+            &[Judged::Accept { size: charter_size, charter: None }]
+        );
+        d.keep_settings(&env(), 5, None, from_ref(&asked), &mut out);
         assert_eq!(d.charter_words(1), charter_line);
     }
     assert_eq!(d.template_goal(1), None);
@@ -982,7 +967,7 @@ fn project_values_keep_replace_restore_and_propose_as_rules_do() {
     let mut d = stocked();
     let mut out = Queue::uncapped();
     for (kind, value) in [(11, SizedValue { value: Value::Goal(GOAL), size: 2 })].into_iter().chain(project_values()) {
-        let stock = temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview);
+        let stock = temper_protocol_reaches::Classes::stock();
         assert_eq!(d.project_classes(1), stock);
         let scope = u32::from(kind != 11);
         let asked = item(kind, scope, 1, Edit::Set(value.clone()));

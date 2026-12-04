@@ -116,6 +116,9 @@ impl World {
                         assert_eq!(owner, caller, "project drop echoes caller");
                         assert!(answer.replace(Answer::ProjectDropped).is_none(), "one answer per call");
                     }
+                    Request::CheckCharter { .. } | Request::CharterFinished { .. } => {
+                        unreachable!("this world has no task records for a charter walk")
+                    }
                     Request::Save { record } => writes.push(Write::Save(record)),
                     Request::Erase { key } => writes.push(Write::Erase(key)),
                     Request::Load { owner, range } => {
@@ -257,6 +260,7 @@ impl World {
                 }
                 (Rows { records }, more)
             }
+            Range::Goals { .. } => unreachable!("this world has no task records for a charter walk"),
             Range::Entry { name } => {
                 if let Some(record) = self.store.get(&Key::Entry { name: *name }) {
                     records.push(record.clone()).expect("one entry fits one load page");

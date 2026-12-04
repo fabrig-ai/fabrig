@@ -200,7 +200,7 @@ pub fn change_task_refusal(available: u32, count: u32) -> ChangeRefused {
 }
 
 pub fn change_plan_authority(
-    row: Option<&tasks::RunContext>,
+    row: &tasks::RunContext,
     context: &tasks::DelegationContext,
     changes: &[boundary::ChangeCall],
 ) -> Result<(), ChangeRefused> {
@@ -231,9 +231,7 @@ pub fn change_plan_authority(
         };
         return Err(ChangeRefused::Words(Box::from(words)));
     }
-    if let Some(row) = row
-        && let Some(words) = change_refusal(row)
-    {
+    if let Some(words) = change_refusal(row) {
         return Err(ChangeRefused::Words(words));
     }
     Ok(())
@@ -400,29 +398,6 @@ fn held_goal_branch_in_tree(
     Ok(None)
 }
 
-/// Keep ordinary child destinations on their held goal branch (domain/forge/branches.md, 1).
-pub fn change_destination(
-    forge: &forge::Domain,
-    env: &Env<Limits>,
-    task: u64,
-    repository: &forge::Repository,
-    change: &boundary::ChangeCall,
-) -> Result<Box<[u8]>, ChangeRefused> {
-    if change.branch == Some(boundary::ChangeBranch::Mine) && change.landing.is_none() {
-        return Ok(repository.landing.clone());
-    }
-    let base = change_landing(forge, env, task, repository, change.landing.as_ref())?;
-    if change.branch != Some(boundary::ChangeBranch::Mine)
-        && let Some(goal) = change_goal_branch(forge, env, task, repository)?
-        && base != goal
-    {
-        return Err(ChangeRefused::Words(Box::from(
-            b"landing: this task's goal holds a branch; land child changes into it, then land it whole with branch mine.".as_slice(),
-        )));
-    }
-    Ok(base)
-}
-
 pub fn change_landing(
     forge: &forge::Domain,
     env: &Env<Limits>,
@@ -464,82 +439,6 @@ pub fn refuse_named_branch(repository: &forge::Repository, change: &boundary::Ch
         b": only mine can be handed in as a change branch.".as_slice()
     };
     Err(ChangeRefused::Words(skein_lib::bytes::concat(&[b"branch ", branch, reason])))
-}
-
-pub fn change_branch(
-    forge: &forge::Domain,
-    connector: u16,
-    env: &Env<Limits>,
-    task: u64,
-    repository: &forge::Repository,
-    change: &boundary::ChangeCall,
-    earlier: &[Delegate],
-) -> Result<ChangeHead, ChangeRefused> {
-    refuse_named_branch(repository, change)?;
-    let Some(boundary::ChangeBranch::Mine) = &change.branch else { return Ok(ChangeHead::Own) };
-    let choice = b"mine";
-    if change.branch == Some(boundary::ChangeBranch::Mine) && change.landing == Some(boundary::ChangeLanding::Goal) {
-        return Err(ChangeRefused::Words(Box::from(
-            b"branch mine with landing goal: a branch cannot land into itself.".as_slice(),
-        )));
-    }
-    let root = context_root(forge, task).ok_or(ChangeRefused::Refusal(tasks::Refusal::Unknown))?;
-    let branch = tree_branch(repository, root, b'g', task, None, env.limits.forge.name_bytes)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Spec))?;
-    let name = forge::Name {
-        forge: repository.provider.forge,
-        repository: repository.provider.repository,
-        what: branch_what(&branch, env.limits.forge.name_bytes).ok_or(ChangeRefused::Refusal(tasks::Refusal::Spec))?,
-    };
-    let held = match forge.hold(&name) {
-        Some(hold) => hold.task == task,
-        None => false,
-    };
-    if !held {
-        let repository = repository_name(repository);
-        // The fixed refusal and choice fit eighty bytes, beside the repository name.
-        let count = u32::try_from(repository.len()).expect("bounded repository name").saturating_add(80);
-        let mut words = List::with_capacity(count);
-        append(&mut words, b"branch ");
-        append(&mut words, choice);
-        append(&mut words, b": this task holds no ");
-        append(&mut words, b"goal");
-        append(&mut words, b" branch in ");
-        append(&mut words, &repository);
-        append(&mut words, b".");
-        return Err(ChangeRefused::Words(words.into_boxed()));
-    }
-    if let Some(number) = landing_on_source(forge, env, repository.provider, &branch, None) {
-        let mut words = List::with_capacity(70); // Fixed refusal and task number.
-        append(&mut words, b"branch ");
-        append(&mut words, choice);
-        append(&mut words, b": change task ");
-        append(&mut words, &decimal(number));
-        append(&mut words, b" is on it already.");
-        return Err(ChangeRefused::Words(words.into_boxed()));
-    }
-    for prior in earlier {
-        if prior.spec.parameters.contains(&tasks::Parameter::Resource {
-            name: 1,
-            connector,
-            resource: forge::tag(repository.provider.forge, repository.provider.repository),
-        }) && (prior.spec.parameters.contains(&tasks::Parameter::Bytes { name: 3, value: branch.clone() })
-            || prior
-                .spec
-                .parameters
-                .contains(&tasks::Parameter::Bytes { name: forge::routing::PREPARED_SOURCE, value: branch.clone() }))
-        {
-            let mut words = List::with_capacity(64); // Fixed refusal and either branch choice.
-            append(&mut words, b"branch ");
-            append(&mut words, choice);
-            append(&mut words, b": an earlier change of this call is on it.");
-            return Err(ChangeRefused::Words(words.into_boxed()));
-        }
-    }
-    Ok(match forge.dot_goal(&name) {
-        forge::DotGoal::Goal => ChangeHead::Prepared(branch),
-        forge::DotGoal::Project | forge::DotGoal::Unrecorded | forge::DotGoal::Documents => ChangeHead::Held(branch),
-    })
 }
 
 #[must_use]

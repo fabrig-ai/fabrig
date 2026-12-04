@@ -14,11 +14,6 @@ const CORRECTED: &[u8] = b"The goal's documents moved to ";
 
 fn config(seed: u64) -> engine::Config {
     let mut config = super::questioning_config(seed);
-    config.core.defaults.charters[0].policy.modify = true;
-    // The fixture starts the goal through the chat request; give it a finite report contract.
-    let flags = &mut config.core.defaults.templates[0].flags;
-    flags.ended_by = super::tasks::EndedBy::Result;
-    flags.conversation = false;
     config.core.defaults.workers =
         Box::new([two_workers::worker(1, b"designer-worker"), two_workers::worker(2, b"producer-worker")]);
     config
@@ -102,7 +97,7 @@ fn goal_documents() {
     let designer = script(vec![
         write(PATH, FIRST),
         deliver(),
-        call(b"change", br#"{"words":"Implement the design","landing":"goal","questions":"up"}"#),
+        call(b"start", br#"{"words":"Implement the design","questions":"up"}"#),
         call(b"wait", b"{}"),
         // The coordinator's wake: the same task's next run corrects the documents it read.
         call(b"read", br#"{"path":"/documents/contracts.md"}"#),
@@ -127,7 +122,7 @@ fn goal_documents() {
     ]);
     let seed = 926;
     let mut world = World::configured_limits(seed, designer, true, config, limits);
-    world.goal_branch = true;
+    world.work_start.entry = Some(super::work_start::work(b"goal", b"Design and implement the correction.", 600));
     world.lanes[0].process.held_query = Some(4);
     world.lanes.push(Lane::new(Token::new(8), 1, seed, reader, world.lanes[0].worker_env.limits.clone(), Box::new([])));
     world.lanes[1].process.held_query = Some(2);

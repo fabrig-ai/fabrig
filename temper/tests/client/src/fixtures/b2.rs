@@ -1,10 +1,9 @@
 //! Roadmap B2 (wave 2), retaining the first-edition fixture (testing/reference-case.md).
 //! B2's advisor: testing/live-tier.md.
 use super::{
-    DELEGATE_COMPLETION, Joint, QUESTION_WORKER, SEED, delegate_turn, domain_limits, engine, make_goal_with_delegation,
-    report_task, tasks,
+    DELEGATE_COMPLETION, Joint, QUESTION_WORKER, SEED, delegate_turn, domain_limits, engine, make_goal, report_task,
+    tasks, work_ways::work_report_delegate,
 };
-use temper_engine_domain_world::fixtures::report_delegate;
 
 pub const ADVISOR_BRIEF: &[u8] = b"Survey the export's crates";
 pub const ADVISOR_REPORT: &[u8] = b"Two crates hold the export";
@@ -41,7 +40,7 @@ pub struct Planned {
 /// turn and reports. The goal's next run is out, with no call yet.
 pub fn advisor_reported(front: &mut Joint) -> Advised {
     *front = Joint::with_delegates(SEED, &domain_limits(), DELEGATES, PAGE_ROWS);
-    let goal = make_goal_with_delegation(front, false, Some(DELEGATES));
+    let goal = make_goal(front);
     delegate_turn(front, goal, None, GOAL_PROGRESS);
     let advisor = delegate(front, goal, ADVISOR_CALL, FIRST_POSITION, ADVISOR_BRIEF, Box::new([]));
     park(front, goal);
@@ -103,7 +102,7 @@ fn delegate(
         engine::Call {
             completion: DELEGATE_COMPLETION,
             position,
-            tool: engine::Tool::Delegate { batch: Box::new([report_delegate(brief, dependencies)]) },
+            tool: engine::Tool::Delegate { batch: Box::new([work_report_delegate(driver, goal, brief, dependencies)]) },
         },
     );
     driver.settle();

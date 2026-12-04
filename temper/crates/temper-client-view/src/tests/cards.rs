@@ -196,7 +196,7 @@ fn a_settings_proposal_draws_its_title_lines_and_items() {
             [(c::Setting::Application { kind: 2, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set)];
         let (mut root, out) = settings_root(settings_page(&items, true));
         if let Some(owned) = owned {
-            proposed_values(&mut root, &out, true, w::QuestionsRoute::None, owned);
+            proposed_values(&mut root, &out, w::QuestionsRoute::None, owned);
         }
         let tree = draw_settings(&root, &settings_card(&root), false);
         let sentence = b"On this machine temper's agents and CI jobs run as you, so this stops their mistakes, not one trying to get past it.";
@@ -453,7 +453,6 @@ pub(crate) fn draw_settings(root: &d::Domain, card: &d::pages::inbox::Card, repl
 pub(crate) fn proposed_values(
     root: &mut d::Domain,
     out: &Queue<d::Request>,
-    drafts: bool,
     route: w::QuestionsRoute,
     owned_approval: bool,
 ) {
@@ -470,18 +469,13 @@ pub(crate) fn proposed_values(
             read = Some(*token);
         }
     }
-    let ways = w::ProjectWays { drafts, goals: drafts, changes: drafts, way: 0 };
-    let mut writer = Writer::new(
-        usize::try_from(ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")).unwrap(),
-    );
-    ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
     let questions = w::ProjectQuestions { route };
     let mut q = Writer::new(
         usize::try_from(questions.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
             .unwrap(),
     );
     questions.write(&temper_client_protocol_wire::v1::CEILINGS, &mut q).unwrap();
-    let mut classes = temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview);
+    let mut classes = temper_protocol_reaches::Classes::stock();
     classes.sets = Box::new([
         temper_protocol_reaches::PathSet {
             number: 1,
@@ -521,7 +515,7 @@ pub(crate) fn proposed_values(
     );
     record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut classes_value).unwrap();
     let mut items = List::with_capacity(3);
-    for (kind, value) in [(7, writer.finish()), (6, q.finish()), (8, classes_value.finish())] {
+    for (kind, value) in [(6, q.finish()), (8, classes_value.finish())] {
         items
             .push(w::ProposalItem {
                 kind,

@@ -10,10 +10,8 @@ const FIRST_REVISION: u32 = 1;
 const REVISED: u32 = 2;
 const ONE_REPORT: u32 = 1;
 // The system world's configured owner and seeded project.
-const OWNER: u64 = 7;
 const PROJECT: u32 = 1;
 // Fifty units fund the three scripted tool turns and their finishing reserve.
-const BUDGET: u64 = 50;
 const HEADLINE: &[u8] = b"report: The first task landed.";
 const BODY: &[u8] = b"I landed the first task after its checks passed.\n\nLeft: the second task.";
 const READ: Token = Token::new(504);
@@ -45,6 +43,7 @@ fn configured() -> (Driver, engine::Event) {
         let providers = config.core.defaults.providers.clone();
         config.core.defaults =
             temper_engine_service_stock::stock::with_models(llm.models.clone(), limits.tasks.result_bytes);
+        world::reporting_config(&mut config);
         config.core.defaults.workers = workers;
         config.core.defaults.providers = providers;
         config.core.seed_projects[0].policy = config.core.defaults.policies.get(&1).expect("stock policy").clone();
@@ -88,7 +87,7 @@ fn script(task: u64) -> Script {
         tokens: 20,
     };
     Script {
-        cue: b"@goalplan".as_slice().into(),
+        cue: Box::default(),
         turns: Box::new([
             call(b"note", first.as_bytes()),
             call(b"note", revised.as_bytes()),
@@ -102,34 +101,10 @@ fn a_stock_goal_revises_the_report_its_person_reads() {
     let (mut driver, hello) = configured();
     driver.send(hello);
     driver.settle();
-    let (_, session) = sign_in(&mut driver, OWNER, 501);
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = goal(&driver, b"@goalplan Report the goal's progress", BUDGET, 1);
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(502)),
-                    sign_in: session,
-                    key: [52; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
+    driver.sign_in();
     driver.settle();
-    let assignment = driver
-        .delivered
-        .iter()
-        .find_map(|delivery| match delivery {
-            Delivery::Assigned { assignment, .. } => Some(assignment.clone()),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("goal assigned: {:?}", driver.delivered));
+    let session = driver.session();
+    let assignment = world::start_reporting(&mut driver, 51, b"@goalplan Report the goal's progress", true);
     let mut agent = world::scripted_agent_for(&assignment, script(assignment.task));
     world::run_assignment(&mut driver, &assignment, &mut agent);
     driver.send(engine::Event::Party(engine::PartyInput::Read {
@@ -151,7 +126,20 @@ fn a_stock_goal_revises_the_report_its_person_reads() {
             _ => None,
         })
         .expect("person reads the goal's report");
-    assert_eq!(page.rows.len(), ONE_REPORT);
+    let outputs: Vec<_> = agent
+        .prompts()
+        .iter()
+        .flat_map(|query| &query.messages)
+        .flat_map(|message| &message.parts)
+        .filter_map(|part| {
+            if let skein_fake_llm_domain::api::Part::ToolOutput { output, .. } = part {
+                Some(String::from_utf8_lossy(output))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(page.rows.len(), ONE_REPORT, "report calls: {outputs:?}; {:?}", agent.answer());
     for row in &page.rows {
         let reads::PageRow::Note(note) = row else { panic!("report note") };
         assert_eq!(note.number, NOTE);

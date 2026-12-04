@@ -5,6 +5,7 @@ use super::{
     tasks, worker,
 };
 use std::fmt::Write;
+use temper_engine_domain_forge as forge;
 
 /// Stock charters and policies on the composed world's fake model and forge.
 pub(super) fn config(seed: u64) -> engine::Config {
@@ -52,20 +53,63 @@ pub(super) fn config_with_result_bytes(seed: u64, result_bytes: u32) -> engine::
     config
 }
 
+fn plan_config(seed: u64) -> engine::Config {
+    let mut config = config(seed);
+    // The test drives this way's agent to its reserve, then resumes its plan.
+    let goal = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 5).expect("goal charter");
+    goal.policy.turns = 64;
+    goal.policy.reserve_turns = 1;
+    goal.policy.resume = true;
+    config
+}
+
+const PLAN: &str = r#"
+headline = "Agree a plan"
+start = "director"
+takes = ["words"]
+
+[tasks.director]
+executor = { agent = "goal" }
+contract = "report"
+wakes = ["words", "results"]
+delegates = { planner = {} }
+
+[tasks.planner]
+executor = { agent = "goal" }
+contract = "report"
+wakes = ["results", "questions", "words"]
+delegates = { change = {} }
+
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+gates = []
+
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+"#;
+
 impl World {
-    /// Delegate an agreed goal under stock policies, then run its recorded reads and question.
+    /// Start a director in its way; its planner must get agreement before changing the repository.
     #[must_use]
     pub fn agreed_goal(seed: u64, mut script: Script) -> Self {
-        let chat = Script {
-            cue: b"Help the person with their work.".as_slice().into(),
+        let director = Script {
+            cue: b"You run one goal.".as_slice().into(),
             turns: Box::new([
-                call(b"goal", br#"{"words":"Add CSV export to widget. Before anything is changed, have the work tell me its plan and wait for my go-ahead.","agree":true}"#),
+                call(b"start", br#"{"words":"Add CSV export to widget. Before anything is changed, tell me its plan and wait for my go-ahead.","agree":true}"#),
                 call(b"wait", b"{}"),
             ]),
         };
-        // Two conversations may load together; a continuing page needs a slot
-        // while its completed predecessor waits for reclaim.
-        let mut world = Self::configured_limits(seed, chat.clone(), true, config, |limits| limits.loads.loads = 3);
+        let mut world = Self::configured_limits(seed, director.clone(), true, plan_config, |limits| {
+            limits.loads.loads = 3;
+            limits.fleet.slots = 1;
+        });
+        world.work_start.entry =
+            Some(super::work_start::work(b"goal", b"Get agreement before implementing CSV export.", 600));
+        super::work_start::goal_recipe(&mut world, PLAN);
+        script.cue = b"You run one goal.".as_slice().into();
         let head = world.forge.branch(b"org/repo", b"main").expect("main exists");
         let mut hex = String::new();
         for byte in skein_fake_forge_domain::object_bytes(head) {
@@ -84,7 +128,7 @@ impl World {
                 }
             }
         }
-        world.scripts = VecDeque::from([chat, script]);
+        world.scripts = VecDeque::from([director, script]);
         world
     }
 }
@@ -173,7 +217,10 @@ impl World {
             process.wire = true;
             process
         } else if let Some(script) = self.scripts.pop_front() {
-            Process::new(self.seed, script)
+            let mut process = Process::new(self.seed, script);
+            // Copy deliveries use the real tool decoder so the way is carried with title and body.
+            process.wire = self.store.rows.contains_key(&Key::Forge(forge::Key::Copy(task)));
+            process
         } else {
             return;
         };
@@ -200,7 +247,31 @@ impl World {
         let question = row.questions[0].number;
         let tasks::Party::Task(requester) = row.questions[0].asked else { panic!("question to the chat") };
         self.lanes[0].process.resume(script);
-        self.answer_inbox_question(requester, question, words);
+        self.answer_from_goal(
+            requester,
+            task,
+            question,
+            words,
+            vec![call(b"finish", br#"{"report":"The agreed plan is complete."}"#)],
+        );
+    }
+
+    pub(super) fn answer_from_goal(&mut self, goal: u64, asker: u64, question: u64, words: &[u8], then: Vec<Turn>) {
+        let input = serde_json::json!({"target":asker,"form":"answer","question":question,
+            "words":std::str::from_utf8(words).expect("answer text")});
+        let process = if self.assignment().task == goal {
+            &mut self.lanes[0].process
+        } else {
+            self.parked.get_mut(&goal).expect("parked goal")
+        };
+        let mut turns = vec![call(b"message", input.to_string().as_bytes()), call(b"wait", b"{}")];
+        turns.extend(then);
+        process.resume(Script { cue: b"You run one goal.".as_slice().into(), turns: turns.into_boxed_slice() });
+        let key = [u8::try_from(question + 100).expect("fixture question number"); 16];
+        self.act(
+            super::parties::Ask::Say { task: super::parties::Task::Number(goal), words: words.into(), release: None },
+            key,
+        );
     }
 
     /// Answer a numbered question as the authenticated person, on the task shown in their inbox.

@@ -70,7 +70,7 @@ fn pending_change() -> (World, Box<[u8]>, u64) {
         StoryLimits { stall: Some(Duration::from_secs(30 * 60)), ..StoryLimits::default() },
     );
     let (mut world, _, producer, branch) = change_world_in(configured, Change::default());
-    let head = world.worker_commit(1, b"file", b"first");
+    let head = world.worker_commit(world.main_tip(), b"file", b"first");
     world.run_push(&producer, &branch, head, 1);
     status(&mut world, head, raw::Check::Pending);
     finish(&mut world, &producer);

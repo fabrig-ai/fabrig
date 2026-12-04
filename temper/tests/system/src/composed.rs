@@ -73,6 +73,7 @@ mod review;
 pub mod stretches;
 mod two_workers;
 mod walk;
+mod work_start;
 pub mod workload;
 pub use workload::faults::{CAMPAIGN_KINDS, FaultDraw, GATE_KINDS};
 
@@ -207,8 +208,6 @@ pub struct World {
     pub ends: Ends,
     iteration: u64,
     finding: Option<String>,
-    #[cfg(test)]
-    goal_replies: Option<Vec<(Token, people::Reply)>>,
     absence: absence::Controls,
     account_case: Option<accounts::Story>,
     workload: Option<workload::Story>,
@@ -224,6 +223,7 @@ pub struct World {
     account_generation: Option<u64>,
     account_read: Option<jig_domain_core::reads::Answer>,
     creating: jig_test_profile::fixtures::Creating,
+    work_start: work_start::Party,
     chat_flags: tasks::Flags,
     goal_branch: bool,
     root: engine::Domain,
@@ -628,8 +628,6 @@ impl World {
             ends,
             iteration: 0,
             finding: None,
-            #[cfg(test)]
-            goal_replies: None,
             absence: absence::Controls::default(),
             account_case: None,
             workload: None,
@@ -646,6 +644,7 @@ impl World {
             account_read: None,
             goal_branch: false,
             creating: jig_test_profile::fixtures::Creating::new(&config.core, limits.tasks.tree_tasks),
+            work_start: work_start::Party::default(),
             chat_flags: chat_flags(&config),
             root: engine::Domain::new(config, &limits).expect("valid engine configuration"),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
@@ -754,6 +753,7 @@ impl World {
         if self.absence.engine_running
             && self.opened
             && (self.adoption != Adoption::Pending || self.party.sign_in.is_none())
+            && self.work_start_ready()
             && let Some(up) = self.party.tick(self.env.now)
         {
             self.party_request(up);
@@ -1126,8 +1126,14 @@ impl World {
                 },
             }),
             parties::Up::Request { to, sign_in, project, key, ask } => {
+                if let parties::Ask::Chat { words } = &ask
+                    && let Some(request) = self.work_start.entry.take().or_else(|| self.account_start(words))
+                {
+                    self.send_work_start(to, sign_in, project, key, request);
+                    return;
+                }
                 let ask = match ask {
-                    parties::Ask::Chat { words } => self.account_goal(self.chat_request(project, &words)),
+                    parties::Ask::Chat { words } => self.chat_request(project, &words),
                     parties::Ask::Say { task: parties::Task::Number(task), words, release } => {
                         say(project, task, words, release)
                     }
@@ -1508,7 +1514,26 @@ impl World {
             return;
         }
         let reply = self.forge_event(call, repository, op);
+        let notice = match (&reply, op) {
+            (engine::Event::Forge(event), Op::Write(skein_forge::api::Write::OpenPull { .. }))
+                if self.work_start.pull_news =>
+            {
+                match event.as_ref() {
+                    temper_engine_domain_forge::Event::Client(skein_forge_client::Event::Answered {
+                        result: Ok(skein_forge::api::Answer::Created(number)),
+                        ..
+                    }) => Some(*number),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
         self.workload_forge_reply(op, reply);
+        if let Some(number) = notice {
+            let hint = skein_forge::api::Hint { repository, change: skein_forge::api::Change::Item(number), key: None };
+            self.root_events
+                .push_back(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint { hint })));
+        }
         self.workload_forge_answer(op);
     }
 
@@ -1712,8 +1737,10 @@ impl World {
             Delivery::Document { watcher, .. } => self.acknowledge_run(watcher),
             Delivery::Push(_) => panic!("this story has no push devices"),
             Delivery::SourceSignedOut { .. } => panic!("this story requests no source sign-out"),
-            Delivery::Application { to, outcome } => {
-                assert_eq!(to.into_token(), ADOPTION);
+            Delivery::Application { to, outcome } if to != ReplyTo::new(ADOPTION) => {
+                self.work_start_answer(to.into_token().raw(), outcome);
+            }
+            Delivery::Application { outcome, .. } => {
                 assert!(matches!(
                     outcome,
                     Some(temper_engine_domain::ApplicationAnswer::Adopt(
@@ -1808,11 +1835,6 @@ impl World {
     }
 
     fn web_reply(&mut self, to: Token, reply: people::Reply) {
-        #[cfg(test)]
-        if let Some(replies) = &mut self.goal_replies {
-            replies.push((to, reply));
-            return;
-        }
         if self.workload_reply(to, &reply) {
             return;
         }
@@ -1849,6 +1871,9 @@ impl World {
                 parties::Reply::Started { task }
             }
             people::Reply::Outcome(people::Outcome::Said { task, message }) => parties::Reply::Said { task, message },
+            people::Reply::Outcome(people::Outcome::Compound { first_message, .. }) if self.walk.is_some() => {
+                parties::Reply::Said { task: self.party.last_task.expect("recorded chat"), message: first_message }
+            }
             people::Reply::Outcome(people::Outcome::Stopped { task } | people::Outcome::Cancelled { task }) => {
                 parties::Reply::Changed { task }
             }
@@ -2163,6 +2188,42 @@ impl World {
                 self.observed.checkouts += 1;
                 self.forge.at(self.env.now);
                 let op = forge_operation(op, &self.forge_binding.git);
+                let op = match op {
+                    worker::checkout::git::Op::FinishHook { commit, .. } => {
+                        use temper_fake_checkout::git::Remote;
+                        let tree = self.forge.tree(temper_worker_checkout_world::translate::fake(commit));
+                        assert!(!tree.contains_key(b".temper/hooks/finish".as_slice()));
+                        assert!(!tree.contains_key(b".temper/hooks/deliver".as_slice()));
+                        self.lanes[at].worker_events.push_back(worker::Event::Done {
+                            owner,
+                            done: worker::checkout::git::Done::FinishHook {
+                                finish: worker::checkout::FinishHook::None,
+                                hook: None,
+                            },
+                        });
+                        return;
+                    }
+                    worker::checkout::git::Op::PushLeased {
+                        at,
+                        remote,
+                        commit,
+                        branch,
+                        expected,
+                        identity,
+                        account,
+                    } => worker::checkout::git::Op::Push {
+                        at,
+                        remote,
+                        commit,
+                        branch,
+                        expected: Some(expected),
+                        rewind: false,
+                        lazy_blobs: false,
+                        identity,
+                        account,
+                    },
+                    op => op,
+                };
                 self.observe_merge_fetch(&op);
                 self.observe_close_io(&op);
                 let pushed = match &op {
@@ -2232,7 +2293,10 @@ impl World {
                 ..
             } = link
             {
-                let decoded = match self.decode_close_call(&call, &tool, &input) {
+                let decoded = review::decode(&call, &tool, &input);
+                #[cfg(test)]
+                let decoded = latched::bind_batch(self, run.raw(), decoded);
+                let decoded = match decoded {
                     engine::CallInput::Tool(body) => temper_engine_service_vocabulary::tools::typed(
                         body,
                         &self.env.limits,
@@ -2304,14 +2368,15 @@ impl World {
     #[must_use]
     pub fn questioning_producer(seed: u64) -> Self {
         let goal = Script {
-            cue: b"Help the person with their work.".as_slice().into(),
+            cue: b"You run one goal.".as_slice().into(),
             turns: Box::new([
-                call(b"change", br#"{"changes":[{"words":"Make two edits","landing":"goal","questions":"up"},{"words":"Advance the goal","landing":"goal"}]}"#),
+                call(b"start", br#"{"batch":[{"recipe":"waiting","words":"Make two edits","questions":"up"},{"recipe":"change","words":"Advance the goal"}]}"#),
                 call(b"wait", b"{}"),
             ]),
         };
         let mut world = Self::configured_with(seed, goal.clone(), true, questioning_config);
-        world.goal_branch = true;
+        questioning_way(&mut world);
+        world.work_start.entry = Some(work_start::work(b"goal", b"Run the goal and its changes.", 600));
         let moving = Script {
             cue: b"Run only what your change needs".as_slice().into(),
             turns: Box::new([
@@ -2385,7 +2450,13 @@ impl World {
                 return;
             }
         }
-        panic!("producer did not answer: {:?}", self.observed);
+        let phases: Vec<_> = task_rows(&self.store).map(|row| (row.number, &row.phase)).collect();
+        panic!(
+            "producer did not answer: {:?}; phases {phases:?}; relay {:?}; coordinator {:?}",
+            self.observed,
+            self.store.change(2).map(|row| row.questions),
+            self.task_agent(1).prompts().last().map(|query| &query.messages)
+        );
     }
 
     fn assert_producer_history(&mut self, previous: u64, goal: u64, head: u64) {
@@ -2424,31 +2495,35 @@ impl World {
     }
 
     fn answer_producer_question(&mut self) {
+        let ended = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(3)));
+        for _ in 0..STEPS {
+            if self.store.rows.contains_key(&ended) {
+                break;
+            }
+            self.tick();
+        }
+        assert!(self.store.rows.contains_key(&ended), "the independent change has released its holds before answering");
         let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(2)));
+        let until = self.landing_patience();
+        while !task_rows(&self.store).any(|row| row.number == 2 && !row.questions.is_empty())
+            && self.landing_tick(until)
+        {}
         let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
             self.store.rows.get(&key)
         else {
             panic!("live change")
         };
-        let question = row.questions[0].number;
-        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new(jig_domain_contract::ops::Act::one(
-                jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(902)),
-                    sign_in: self.party.sign_in.expect("signed in"),
-                    key: [u8::try_from(question).expect("fixture question number"); 16],
-                },
-                jig_domain_contract::requests::ApplicationScope::Project(1),
-                jig_domain_contract::ops::Op::Message {
-                    task: 1,
-                    words: b"Continue with the second edit.".as_slice().into(),
-                    kind: jig_domain_contract::ops::MessageKind::Answer { question },
-                },
-            )),
-            carrying: None,
-            models: Box::default(),
-            kinds: Box::new([]),
-        }));
+        let credit = row.questions.first().expect("standing change question");
+        let tasks::Party::Task(goal) = credit.asked else { panic!("a question routed to the goal") };
+        let goal_row = task_rows(&self.store).find(|row| row.number == goal).expect("goal live");
+        let question = goal_row
+            .inbox
+            .iter()
+            .find(|word| word.from == tasks::Party::Task(2) && word.kind == tasks::MessageKind::Question)
+            .expect("question from the change in the goal's inbox")
+            .number;
+        assert_eq!(credit.number, question, "the relay answer uses the change's credit on the goal");
+        self.answer_from_goal(goal, 2, question, b"Continue with the second edit.", Vec::new());
     }
 }
 
@@ -2470,8 +2545,35 @@ fn questioning_script() -> Script {
     }
 }
 
+// The first change's interim deliveries must not land while the story
+// keeps its producer in the question/answer cycle. The other recipe can land.
+fn questioning_way(world: &mut World) {
+    world.work_start.pull_news = true;
+    let mut checks = agreement::checks();
+    checks.silent = u32::MAX;
+    world.forge = repository_forge_with_checks(world.seed, checks);
+    let mut recipe = work_start::stock_way_text(b"goal")
+        .replace("delegates = { change = {} }", "delegates = { waiting = {}, change = {} }");
+    recipe.push_str(
+        r#"
+[tasks.waiting]
+executor = "change"
+into = "parent"
+producer = "build"
+questions = "up"
+landing = { ci = true, up_to_date = false }
+"#,
+    );
+    work_start::goal_recipe(world, &recipe);
+}
+
 fn questioning_config(seed: u64) -> engine::Config {
     let mut config = agreement::config(seed);
+    let goal = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 5).expect("goal charter");
+    goal.policy.resume = true;
+    goal.wake.questions = false;
+    goal.wake.news = tasks::WakeRule::Never;
+    goal.wake.results = tasks::ResultsWake::Never;
     let rule = engine::LandingRule {
         sets: Box::new([]),
         connector: 1,
@@ -2684,6 +2786,10 @@ fn refused_forge_limits(limits: &mut engine::Limits) {
 }
 
 fn repository_forge(seed: u64) -> Forge {
+    repository_forge_with_checks(seed, agreement::checks())
+}
+
+fn repository_forge_with_checks(seed: u64, checks: fake::Checks) -> Forge {
     let mut forge = Forge::new(seed);
     forge.repository_with_checks(
         b"org/repo",
@@ -2694,7 +2800,7 @@ fn repository_forge(seed: u64) -> Forge {
             (b"src/lib.rs".to_vec(), b"pub fn answer() -> u32 { 42 }\n".to_vec()),
             (b"src/main.rs".to_vec(), b"fn main() {}\n".to_vec()),
         ]),
-        agreement::checks(),
+        checks,
     );
     forge.grant(b"org/repo", 1, fake::Permission::Admin);
     forge.grant(b"org/repo", 7, fake::Permission::Read);

@@ -53,7 +53,7 @@ fn leaf(role: &authority::Role) -> authority::Authority {
 fn action(kind: authority::ProposalKind, given: authority::Authority) -> authority::Action {
     match kind {
         authority::ProposalKind::Batch => authority::Action::Batch(Box::new([authority::Delegate {
-            executor: authority::Executor::Charter(1),
+            executor: authority::Executor::Charter(17),
             authority: given,
             symbolic: Box::new([]),
         }])),

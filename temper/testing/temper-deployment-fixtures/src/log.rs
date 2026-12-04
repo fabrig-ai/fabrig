@@ -2,6 +2,51 @@
 use jig_protocol_store::transcripts;
 use skein_kv::Op;
 use skein_lib::Reader;
+use std::collections::BTreeMap;
+
+pub(crate) type Map = BTreeMap<Box<[u8]>, Box<[u8]>>;
+
+/// Replay a complete, single-segment fixture log from its first commit.
+pub(crate) fn map(bytes: &[u8]) -> (u64, Map) {
+    let (frames, used) = frames(bytes, 0);
+    assert_eq!(used, bytes.len(), "whole kept log");
+    let mut store = Map::new();
+    let mut last = 0;
+    for (number, ops) in frames {
+        assert_eq!(number, last + 1, "consecutive kept commits");
+        apply(&mut store, ops);
+        last = number;
+    }
+    (last, store)
+}
+
+pub(crate) fn apply(store: &mut Map, ops: impl IntoIterator<Item = Op>) {
+    for op in ops {
+        match op {
+            Op::Put { key, value } => {
+                store.insert(key, value);
+            }
+            Op::Erase { key } => {
+                store.remove(&key);
+            }
+            Op::Append { .. } | Op::Drop { .. } => unreachable!("fixture frames contain only map operations"),
+        }
+    }
+}
+
+/// Advance the kept core-6 deployment header in the same commit as the other rows.
+pub(crate) fn deployment(store: &Map, number: u64) -> Op {
+    const COMMITS: usize = 2 + 1 + 16 + 8 * 8;
+    let key = jig_protocol_store::keys::encode(&jig_domain_core::Key::Core(jig_domain_core::CoreKey::Deployment), 64)
+        .expect("deployment key");
+    let mut value = store.get(key.as_ref()).expect("kept deployment header").clone();
+    assert!(value.starts_with(&[0, 6, 1]), "kept core-6 deployment layout");
+    let field = &mut value[COMMITS..COMMITS + 8];
+    let before = u64::from_be_bytes(field.try_into().expect("commit counter"));
+    assert_eq!(before + 1, number, "kept header agrees with the log");
+    field.copy_from_slice(&number.to_be_bytes());
+    Op::Put { key, value }
+}
 
 /// The first log segment of the active generation's store.
 #[must_use]

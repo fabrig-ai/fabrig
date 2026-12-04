@@ -19,7 +19,8 @@ use temper_playground::{
 };
 const PEM: &[u8] = include_bytes!("fixtures/vapid.pem");
 const ORIGIN: &str = "http://127.0.0.1:31999";
-const SECOND_CHAT: u64 = 3;
+const SECOND_WORK: u64 = 3;
+const FIRST_WORK: usize = 8;
 const DEADLINE: Time = Time::from_nanos(10_000_000_000);
 thread_local! { static ACTIVE: Cell<bool> = const { Cell::new(false) }; }
 pub(crate) fn configure(document: &mut temper_playground::documents::Configuration) {
@@ -28,6 +29,8 @@ pub(crate) fn configure(document: &mut temper_playground::documents::Configurati
             ("tasks.tasks", 8),
             ("tasks.project_tasks", 8),
             ("tasks.tree_tasks", 4),
+            ("tasks.spec_bytes", 2048),
+            ("tasks.parameters", 10),
             ("tasks.delegates", 2),
             ("tasks.result_bytes", u64::from(jig_domain_tasks::REPORT_FLOOR)),
             ("people.inbox_tasks", 16),
@@ -35,17 +38,7 @@ pub(crate) fn configure(document: &mut temper_playground::documents::Configurati
         ] {
             document.jig_over(name, count);
         }
-        // A conversation asks its person through a person delegate (jig's tasks/messages.md, 5).
-        for project in document["world_settings"]["policies"].as_array_mut().expect("policies") {
-            project["policy"]["period_spend"] = 1000.into();
-            project["policy"]["roles"][0]["period_spend"] = 1000.into();
-            for pointer in ["/policy/ceiling", "/policy/roles/0/authority"] {
-                let authority = project.pointer_mut(pointer).expect("project authority");
-                authority["tools"] = 1.into();
-                authority["delegation"]["kinds"] =
-                    serde_json::json!([{"kind":"charter","number":1},{"kind":"role","number":0}]);
-            }
-        }
+        document["world_settings"]["empty_projects"] = true.into();
         document["application"]["push"] = serde_json::json!({
             "key":"push.key", "subject":"mailto:operator@example.test", "services":[ORIGIN]
         });
@@ -54,7 +47,9 @@ pub(crate) fn configure(document: &mut temper_playground::documents::Configurati
 pub(crate) fn given(given: &mut temper_service::stock::Given) {
     if ACTIVE.with(Cell::get) {
         let temper_service::stock::Given::Own { jig, .. } = given else { panic!("fixture defaults") };
-        jig.charters[0].policy.waiting = skein_lib::Duration::from_millis(100);
+        let charter = jig.charters.iter_mut().find(|c| c.number == 2).expect("implementer charter");
+        charter.policy.tools.0 |= 1; // Start the way's question recipe.
+        charter.policy.waiting = skein_lib::Duration::from_millis(100);
     }
 }
 pub(crate) fn files(files: &mut temper_service::settings::Files) {
@@ -68,11 +63,30 @@ fn provider() -> skein_fake_peers::llm::Peer {
         cue: b"@push".as_slice().into(),
         turns: Box::new([
             Turn {
-                lines: Box::new([Line::Call { name: b"delegate".as_slice().into(), arguments: br#"{"batch":[{"executor":{"kind":"person","person":1},"spec":{"words":"Choose a colour? Blue or Green?"},"contract":{"kind":"report","words":256},"authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":0},"notes":0}}]}"#.as_slice().into() }]),
-                finish: Finish::ToolCalls, tokens: 1,
+                lines: Box::new([Line::Call {
+                    name: b"start".as_slice().into(),
+                    arguments: br#"{"recipe":"answer","words":"Choose a colour? Blue or Green?"}"#.as_slice().into(),
+                }]),
+                finish: Finish::ToolCalls,
+                tokens: 1,
             },
-            Turn { lines: Box::new([Line::Call { name: b"wait".as_slice().into(), arguments: b"{}".as_slice().into() }]), finish: Finish::ToolCalls, tokens: 1 },
-            Turn { lines: Box::new([Line::Call { name: b"finish".as_slice().into(), arguments: br#"{"form":"report","text":"The question waits with the person.","fields":{}}"#.as_slice().into() }]), finish: Finish::ToolCalls, tokens: 1 },
+            Turn {
+                lines: Box::new([Line::Call { name: b"wait".as_slice().into(), arguments: b"{}".as_slice().into() }]),
+                finish: Finish::ToolCalls,
+                tokens: 1,
+            },
+            Turn {
+                lines: Box::new([
+                    Line::Call {
+                        name: b"finish".as_slice().into(),
+                        arguments: br#"{"form":"report","text":"The question waits with the person.","fields":{}}"#
+                            .as_slice()
+                            .into(),
+                    },
+                ]),
+                finish: Finish::ToolCalls,
+                tokens: 1,
+            },
         ]),
     }]))
 }
@@ -96,12 +110,13 @@ struct Judge {
     checked: Cell<u64>,
 }
 impl Judge {
-    fn chat(caller: &mut Caller, key: &[u8]) {
+    fn work(caller: &mut Caller, key: &[u8]) {
         caller.commands.push_back(Command::new(&[
-            b"chat",
+            b"work",
             b"start",
-            b"--template",
-            b"chat",
+            b"--way",
+            b"ask-colour",
+            b"--as-allowed",
             b"--project",
             b"1",
             b"--key",
@@ -113,7 +128,7 @@ impl Judge {
         self.store.borrow().rows.values().any(|row| {
             matches!(row,
                 temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(task)))
-                    if task.number == SECOND_CHAT && !task.run().expect("hosted fixture").activation_open
+                    if task.number == SECOND_WORK && !task.run().expect("hosted fixture").activation_open
                         && matches!(task.phase, jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Idle))
             )
         })
@@ -165,9 +180,9 @@ impl Judge {
                 b"--key",
                 b"push-device",
             ]));
-            Self::chat(caller, b"push-first");
+            caller.commands.push_back(Command::new(&[b"project", b"make", b"Questions", b"--key", b"push-project"]));
+            caller.commands.extend(fixtures::adopt_home());
             self.handed = true;
-            self.stage = Stage::First;
         }
         for answer in &caller.answers[self.answers..] {
             match (&(answer.exit), &(Exit::Code(0))) {
@@ -192,7 +207,19 @@ impl Judge {
         }
         self.answers = caller.answers.len();
         match self.stage {
-            Stage::First if caller.answers.len() == 4 && push.received().len() == 1 => {
+            Stage::Setup
+                if self.handed
+                    && caller.answers.len() == FIRST_WORK - 1
+                    && let Some(revision) =
+                        service.service.engine_domain().and_then(|root| root.forge().temper_revision(1)) =>
+            {
+                if let Some(refused) = &revision.refused {
+                    return Err(format!("question way: {}", String::from_utf8_lossy(&refused.words)));
+                }
+                Self::work(caller, b"push-first");
+                self.stage = Stage::First;
+            }
+            Stage::First if caller.answers.len() == FIRST_WORK && push.received().len() == 1 => {
                 let received = &push.received()[0];
                 match (&(received.target.as_ref()), &(b"/push/alice")) {
                     (left, right) if left != right => {
@@ -232,8 +259,8 @@ impl Judge {
                 caller.commands.push_back(Command::new(&[b"push", b"list", b"--json"]));
                 self.stage = Stage::Devices;
             }
-            Stage::Devices if caller.answers.len() == 5 => {
-                let document: serde_json::Value = serde_json::from_slice(&caller.answers[4].output)
+            Stage::Devices if caller.answers.len() == FIRST_WORK + 1 => {
+                let document: serde_json::Value = serde_json::from_slice(&caller.answers[FIRST_WORK].output)
                     .map_err(|why| format!("devices JSON: {why:?}"))?;
                 match (&(document["devices"].as_array().ok_or_else(|| String::from("devices"))?.len()), &(1)) {
                     (left, right) if left != right => {
@@ -243,10 +270,10 @@ impl Judge {
                     _ => {}
                 }
                 push.script(b"/push/alice".as_slice().into(), skein_fake_push::Script::Gone);
-                Self::chat(caller, b"push-second");
+                Self::work(caller, b"push-second");
                 self.stage = Stage::Gone;
             }
-            Stage::Gone if caller.answers.len() == 6 && self.devices() == 0 => {
+            Stage::Gone if caller.answers.len() == FIRST_WORK + 2 && self.devices() == 0 => {
                 match (&(push.received().len()), &(1)) {
                     (left, right) if left != right => {
                         let finding = String::from("Gone records no accepted push");
@@ -257,8 +284,8 @@ impl Judge {
                 caller.commands.push_back(Command::new(&[b"push", b"list", b"--json"]));
                 self.stage = Stage::Empty;
             }
-            Stage::Empty if caller.answers.len() == 7 && self.second_parked() => {
-                let document: serde_json::Value = serde_json::from_slice(&caller.answers[6].output)
+            Stage::Empty if caller.answers.len() == FIRST_WORK + 3 && self.second_parked() => {
+                let document: serde_json::Value = serde_json::from_slice(&caller.answers[FIRST_WORK + 2].output)
                     .map_err(|why| format!("devices JSON: {why:?}"))?;
                 if !(document["devices"].as_array().ok_or_else(|| String::from("devices"))?.is_empty()) {
                     return Err(String::from("Gone marks the devices document"));
@@ -273,9 +300,7 @@ impl Judge {
         if matches!(self.stage, Stage::Done) && service.service.is_empty() {
             self.drained = true;
             for proc in peers {
-                if let Proc::Peer(peer) = proc {
-                    peer.shutdown();
-                }
+                referee::shutdown_peer(proc);
             }
         }
 
@@ -341,7 +366,12 @@ pub fn run() {
     ACTIVE.with(|active| active.set(true));
     stories::set(Story::Chat { words: b"@push" });
     stories::setup_settings(world::Phase::Story);
-    let transport = stories::forge(Story::Chat { words: b"@push" });
+    let transport = stories::forge_with_files(Story::Chat { words: b"@push" }, None, &[
+        (b".temper/ways.toml", b"offer = ['ask-colour']\n"),
+        (b".temper/ways/ask-colour.toml", b"headline = 'Ask for a colour'\nstart = 'ask'\n[tasks.ask]\nexecutor = { agent = 'ask-colour' }\ncontract = 'report'\ndelegates = { answer = {} }\n[tasks.answer]\nexecutor = 'person'\n"),
+        (b".temper/charters/ask-colour.md", b"+++\nsettings = 'implementer'\n+++\nAsk the person to choose a colour.\n"),
+        (b".temper/charters/chat.md", b"+++\nsettings = 'chat'\n+++\nReply.\n"),
+    ]);
     let store = Rc::new(RefCell::new(Store::new()));
     world::lower_store(Some(store.clone()));
     let mut disk = temper_playground::machine::fresh();
@@ -355,9 +385,10 @@ pub fn run() {
         skein_fake_machine::Item::file(b"subscription.json", &subscription).mode(0o600),
     ]);
     disk.close(setup);
+    temper_playground::machine::lay_handover(&mut disk, b"/setup/admin.token", temper_playground::fakes::ADMIN_TOKEN);
     let client = disk.reopen_root(2);
     let machine = Machine::new(disk);
-    let parameters = world::parameters(&machine, transport);
+    let parameters = world::parameters(&machine, transport.clone());
     let outcome = programs::with(parameters, || {
         let mut simulation = skein_world::World::new_controlled(
             fixtures::SEED,
@@ -389,6 +420,12 @@ pub fn run() {
             Proc::Other(HarnessProcess::Calls(Box::new(Caller::scripted(root))))
         });
         simulation.spawn(|| Proc::Peer(Box::new(SignalHost::new(provider(), None))));
+        simulation.spawn(|| {
+            Proc::Forge(Box::new(SignalHost::new(
+                temper_playground::fakes::forge_peer(&transport, fixtures::SEED),
+                None,
+            )))
+        });
         simulation.spawn(|| {
             Proc::Other(HarnessProcess::Push(Box::new(
                 skein_fake_peers::push::Peer::new(

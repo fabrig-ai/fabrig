@@ -3,7 +3,7 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use alloc::boxed::Box;
 use jig_domain_core::reads::ProjectFacts;
-use jig_domain_core_vocabulary::{ProjectCharter, people::TemplateExecutor};
+use jig_domain_core_vocabulary::ProjectCharter;
 use skein_lib::{Decimal, List, Map, bytes};
 use temper_engine_domain_forge::{self as forge, settings};
 use temper_engine_domain_ways::{self as ways, work::offers};
@@ -21,15 +21,10 @@ pub use rule::rule_card;
 
 /// Gather the branch path's inputs from the committed settings and any proposed edits.
 #[must_use]
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the projection reads both children and takes a branch and proposed edits"
-)]
 #[expect(clippy::manual_map, reason = "keep the repository projection explicit, without a closure in step code")]
 pub fn inputs(
     facts: &ProjectFacts,
     forge: &forge::Domain,
-    connector: u16,
     project: u32,
     kind: jig_domain_core_vocabulary::people::Kind,
     items: &[ways::Item],
@@ -57,7 +52,6 @@ pub fn inputs(
     let held = forge.landing_rules(project);
     let rules = ways::laid(&held, forge.every_project_rules(), project, items);
     let charters = forge.charters();
-    let start = if other { ways::Start::Chat } else { start(&facts.templates, forge, connector, project, items) };
     let mut by_number = Map::uncapped();
     for role in &facts.policy.roles {
         by_number
@@ -78,11 +72,7 @@ pub fn inputs(
         ordered.push(role.clone()).expect("bounded policy roles");
     }
     let mut agents = List::<ways::Agent>::uncapped();
-    let goal = match start {
-        ways::Start::Chat | ways::Start::Way(_) => None,
-        ways::Start::Goal { charter, .. } => Some(charter),
-    };
-    for number in [Some(charters.change), Some(charters.review), goal].into_iter().flatten() {
+    for number in [charters.change, charters.review] {
         let mut held = false;
         for agent in &agents {
             held |= agent.charter == number;
@@ -99,7 +89,7 @@ pub fn inputs(
         repository,
         rules,
         sets: path_sets(forge, project, items),
-        start,
+        start: ways::Start::Chat,
         producer: charters.change,
         reviewer: charters.review,
         by: forge.landing_way(project),
@@ -174,7 +164,7 @@ fn path_sets(forge: &forge::Domain, project: u32, items: &[ways::Item]) -> Box<[
         }
         match &item.edit {
             ways::Edit::Remove => {
-                classes = temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview);
+                classes = temper_protocol_reaches::Classes::stock();
             }
             ways::Edit::Set(value) => match value {
                 settings::Value::Classes(value) => classes = value.clone(),
@@ -182,9 +172,9 @@ fn path_sets(forge: &forge::Domain, project: u32, items: &[ways::Item]) -> Box<[
                 | settings::Value::Charter(_)
                 | settings::Value::Goal(_)
                 | settings::Value::Questions(_)
-                | settings::Value::Ways(_)
+                | settings::Value::Ways
                 | settings::Value::CharterWords(_)
-                | settings::Value::ProjectWords(_)
+                | settings::Value::ProjectWords
                 | settings::Value::Dependency(_)
                 | settings::Value::Follow(_)
                 | settings::Value::ProjectAreas(_)
@@ -255,76 +245,6 @@ fn repository_inputs(
         gates: gates.into_boxed(),
         tiers: tiers.into_boxed(),
     }
-}
-
-fn project_ways(forge: &forge::Domain, project: u32) -> Option<&settings::ProjectWays> {
-    match forge.setting(7, project, 1) {
-        Some(settings::SizedValue { value: settings::Value::Ways(value), .. }) => Some(value),
-        Some(settings::SizedValue {
-            value:
-                settings::Value::Rule(_)
-                | settings::Value::Charter(_)
-                | settings::Value::Goal(_)
-                | settings::Value::Questions(_)
-                | settings::Value::CharterWords(_)
-                | settings::Value::Classes(_)
-                | settings::Value::ProjectAreas(_)
-                | settings::Value::AgentFigures(_)
-                | settings::Value::Landing(_)
-                | settings::Value::Gates(_)
-                | settings::Value::Limits(_)
-                | settings::Value::Welcome(_)
-                | settings::Value::ProjectTriager(_)
-                | settings::Value::Dependency(_)
-                | settings::Value::Follow(_)
-                | settings::Value::ProjectWords(_),
-            ..
-        })
-        | None => None,
-    }
-}
-
-/// Read the start the project displays for its landing branch.
-#[must_use]
-pub fn start(
-    templates: &[jig_domain_core::Template],
-    forge: &forge::Domain,
-    connector: u16,
-    project: u32,
-    items: &[ways::Item],
-) -> ways::Start {
-    let value = ways::laid_ways(project_ways(forge, project), project, items);
-    if !value.goals {
-        return ways::Start::Chat;
-    }
-    let mut chosen: Option<&jig_domain_core::Template> = None;
-    for template in templates {
-        if template.tracked.is_some()
-            && template.flags.ended_by != jig_domain_core_vocabulary::tasks::EndedBy::Requester
-            && ((value.way != 0 && template.number == value.way)
-                || (value.way == 0
-                    && match chosen {
-                        Some(previous) => template.number < previous.number,
-                        None => true,
-                    }))
-        {
-            chosen = Some(template);
-        }
-    }
-    if let Some(template) = chosen {
-        for resource in &template.resources {
-            if resource.connector == connector && resource.symbol == crate::GOAL_BRANCH_SYMBOL {
-                return match template.executor {
-                    TemplateExecutor::Charter(charter) => {
-                        let goal = ways::laid_goal(forge.template_goal(template.number), template.number, items);
-                        ways::Start::Goal { charter, design: goal.design, close_out: goal.close_out }
-                    }
-                    TemplateExecutor::Chosen => ways::Start::Chat,
-                };
-            }
-        }
-    }
-    ways::Start::Chat
 }
 
 fn role_name(number: u32) -> Box<[u8]> {
@@ -404,46 +324,14 @@ fn offered(forge: &forge::Domain, project: u32, inputs: &ways::Inputs) -> Box<[w
 pub fn document(
     facts: &ProjectFacts,
     forge: &forge::Domain,
-    connector: u16,
     project: u32,
     kind: jig_domain_core_vocabulary::people::Kind,
-    stock: &[ways::StockWay],
 ) -> ways::WaysDocument {
-    let mut entries = List::uncapped();
-    let mut paths = List::uncapped();
-    for way in stock {
-        let items = ways::items(way, project, project_ways(forge, project));
-        let path = ways::derive(&inputs(facts, forge, connector, project, kind, &items, None, None));
-        paths.push(path.clone()).expect("stock ways");
-        let mut roles = List::uncapped();
-        for role in &way.roles {
-            roles
-                .push(ways::WayRoleEntry {
-                    role: role.clone(),
-                    running: forge.standing_task(project, role.charter).is_some(),
-                })
-                .expect("stock way roles");
-        }
-        entries
-            .push(ways::WayEntry {
-                name: way.name.clone(),
-                headline: way.headline.clone(),
-                line: way.line.clone(),
-                path,
-                items,
-                roles: roles.into_boxed(),
-                delegation: way.delegation && lacks_delegation(&facts.policy),
-            })
-            .expect("stock ways");
-    }
-    let own_inputs = inputs(facts, forge, connector, project, kind, &[], None, None);
+    let own_inputs = inputs(facts, forge, project, kind, &[], None, None);
     let own = ways::derive(&own_inputs);
     ways::WaysDocument {
         project,
-        ways: entries.into_boxed(),
-        current: ways::current(&paths.into_boxed(), &own),
         own,
-        words: forge.project_words(project).cloned(),
         rules: ways::rules_by_path(&own_inputs),
         may_change: facts.role == jig_domain_core_vocabulary::people::Role::Owner,
         files: repository_files(forge, project),
@@ -550,30 +438,6 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
     }
     files.into_boxed()
 }
-/// Whether the deployment ceiling or owner role is missing delegation needed by a stock way.
-#[must_use]
-pub fn lacks_delegation(policy: &jig_domain_core_vocabulary::authority::Policy) -> bool {
-    use jig_domain_core_vocabulary::authority::Executor;
-    let mut owner = None;
-    for role in &policy.roles {
-        if role.number == 0 {
-            owner = Some(&role.authority.delegation);
-            break;
-        }
-    }
-    let Some(owner) = owner else { return true };
-    for delegation in [&policy.ceiling.delegation, owner] {
-        for executor in
-            [Executor::Charter(5), Executor::Procedure(6), Executor::Role(0), Executor::Job(3), Executor::Job(4)]
-        {
-            if !delegation.kinds.contains(&executor) {
-                return true;
-            }
-        }
-    }
-    false
-}
-
 fn text(bytes: &[u8], limit: usize) -> Box<[u8]> {
     let mut end = bytes.len().min(limit);
     for _ in 0_u8..4 {

@@ -54,7 +54,7 @@ pub fn me<'a>(runner: &Runner, client: &'a Client) -> Option<&'a c::Me> {
 pub(super) fn start(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut called: Called, out: &mut Queue<Out>) {
     if (called.call.tool == rows::CHAT_CREATE_AT || called.call.tool == rows::ROLE_START_AT)
         && let Some(me) = me(runner, client)
-        && let Err(why) = creation_names(&mut called.call, me)
+        && let Err(why) = creation_names(&mut called.call, me, runner.parts.expect("host vocabulary"))
     {
         prepared(runner, client, env, called, Err(why), out);
         return;
@@ -258,15 +258,16 @@ fn project_fund(call: &Call, me: &c::Me) -> Prepared {
         None => Err(Failed::Fixed(b"unknown project")),
     }
 }
-fn creation_names(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
+fn creation_names(call: &mut Call, me: &c::Me, parts: &dyn render::Parts) -> Result<(), Failed> {
     if call.tool == rows::CHAT_CREATE_AT
-        && let Some(Value::Text(name)) = value(call, 1)
+        && let Some(selector @ Value::Text(name)) = value(call, 1)
     {
         let project = super::reads::project(call, me).ok_or(Failed::Fixed(b"unknown project"))?;
-        let Some(number) = names::template(me, project, name) else {
-            return Err(Failed::MissingName(names::Missing::new(names::Kind::Template, name)));
+        let Some((_, template)) = names::template(me, project, selector) else {
+            let missing = names::Missing::new(names::Kind::Template, name).words(parts);
+            return Err(chat_template_list(me, project, &[&missing]));
         };
-        names::resolved(call, 1, number);
+        names::resolved(call, 1, template.number);
     }
     if call.tool == rows::ROLE_START_AT
         && let Some(Value::Text(name)) = value(call, 3)
@@ -344,62 +345,39 @@ fn chat(call: &Call, me: &c::Me, limits: &Limits) -> Prepared {
 // client/ctl/tools-acts.md, 1: name the chat templates offered here.
 fn chat_template_refusal(me: &c::Me, project: u32, template: u64) -> Failed {
     let number = Decimal::of(template);
-    let prefix = b"template ";
-    let middle = b" is no chat template of this project; its chat templates: ";
-    let mut length = prefix
-        .len()
-        .checked_add(number.as_bytes().len())
-        .expect("template number fits")
-        .checked_add(middle.len())
-        .expect("refusal prefix fits");
-    let mut any = false;
-    for membership in &me.projects {
-        if membership.project == project {
-            for template in &membership.templates {
-                if template.flags.conversation {
-                    let digits = Decimal::of(u64::from(template.number));
-                    length = length
-                        .checked_add(if any { 2 } else { 0 })
-                        .expect("separator fits")
-                        .checked_add(digits.as_bytes().len())
-                        .expect("template number fits")
-                        .checked_add(1)
-                        .expect("space fits")
-                        .checked_add(template.shown.bytes().len())
-                        .expect("template name fits");
-                    any = true;
-                }
-            }
-        }
+    chat_template_list(me, project, &[b"template ", number.as_bytes(), b" is no chat template of this project"])
+}
+fn chat_template_list(me: &c::Me, project: u32, lead: &[&[u8]]) -> Failed {
+    let mut measure = render::Text::measure();
+    chat_template_words(me, project, lead, &mut measure);
+    let mut out = render::Text::writing_exact(measure);
+    chat_template_words(me, project, lead, &mut out);
+    Failed::Detail(out.finish())
+}
+fn chat_template_words(me: &c::Me, project: u32, lead: &[&[u8]], out: &mut render::Text) {
+    for part in lead {
+        out.put(part);
     }
-    if !any {
-        length = length.checked_add(b"none".len()).expect("empty list fits");
-    }
-    let mut out = Writer::new(length);
-    out.put(prefix).expect("measured prefix");
-    out.put(number.as_bytes()).expect("measured template number");
-    out.put(middle).expect("measured refusal");
+    out.put(b"; its chat templates: ");
     let mut any = false;
     for membership in &me.projects {
         if membership.project == project {
             for template in &membership.templates {
                 if template.flags.conversation {
                     if any {
-                        out.put(b", ").expect("measured separator");
+                        out.put(b", ");
                     }
-                    let digits = Decimal::of(u64::from(template.number));
-                    out.put(digits.as_bytes()).expect("measured number");
-                    out.put(b" ").expect("measured space");
-                    out.put(template.shown.bytes()).expect("measured name");
+                    out.number(u64::from(template.number));
+                    out.put(b" ");
+                    out.put(template.shown.bytes());
                     any = true;
                 }
             }
         }
     }
     if !any {
-        out.put(b"none").expect("measured empty list");
+        out.put(b"none");
     }
-    Failed::Detail(out.finish())
 }
 pub fn words(call: &Call, index: usize, limits: &Limits) -> Result<c::Text, Failed> {
     let bytes = match value(call, index) {

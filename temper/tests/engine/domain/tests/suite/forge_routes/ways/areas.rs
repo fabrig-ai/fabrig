@@ -50,7 +50,7 @@ fn ownership_news(world: &World, task: u64) -> Vec<&[u8]> {
 #[test]
 fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
     let mut world = world();
-    let goal = legacy_goal(&mut world);
+    let editor = home_editor(&mut world);
     let sign_in = world.signed_in.expect("owner signed in");
     let against = world.root.settings_revision();
     world.send(kinds::change(
@@ -62,7 +62,7 @@ fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
                 14,
                 PROJECT,
                 1,
-                &settings::Value::ProjectAreas(crate::findings::area(settings::AreaOwner::Task(goal.task))),
+                &settings::Value::ProjectAreas(crate::findings::area(settings::AreaOwner::Task(editor.task))),
             ),
             kinds::item(
                 15,
@@ -88,11 +88,11 @@ fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
         });
     }
     settle(&mut world);
-    for held in live_task(&world, goal.task).connector_holdings() {
+    for held in live_task(&world, editor.task).connector_holdings() {
         assert_eq!(held.generation, 1);
     }
-    assert_eq!(live_task(&world, goal.task).connector_holdings().len(), 2);
-    let first = land_method(&mut world, &goal, 101, PATH, &[(PATH, CORE)]);
+    assert_eq!(live_task(&world, editor.task).connector_holdings().len(), 2);
+    let first = land_method(&mut world, &editor, 101, PATH, &[(PATH, CORE)]);
     watch(&mut world);
     let doc = document(&world).expect("findings delivered");
     assert_eq!(doc.areas_from.expect("file-held areas").number, first.number);
@@ -100,14 +100,14 @@ fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
     assert_eq!((doc.areas[0].owner.as_ref(), doc.areas[0].holder), (None, None));
     assert!(doc.rows.iter().all(|row| row.holder == Holder::Role(1)));
     assert_eq!(doc.rows.len(), 2);
-    assert_eq!(ownership_news(&world, goal.task), [] as [&[u8]; 0]);
-    assert_eq!(live_task(&world, goal.task).connector_holdings(), []);
+    assert_eq!(ownership_news(&world, editor.task), [] as [&[u8]; 0]);
+    assert_eq!(live_task(&world, editor.task).connector_holdings(), []);
 
     let body = [CORE, TESTS].concat();
-    let second = land_method(&mut world, &goal, 102, PATH, &[(PATH, &body)]);
+    let second = land_method(&mut world, &editor, 102, PATH, &[(PATH, &body)]);
     assert_eq!(
         crate::findings::finding_read(&world.root, PROJECT, 1).expect("first finding").row.holder,
-        Holder::Task(goal.task)
+        Holder::Task(editor.task)
     );
     until(&mut world, "findings marked by the home save", |world| {
         assert_eq!(world.watch_ends.as_deref(), Some([].as_slice()), "watch ended");
@@ -115,15 +115,15 @@ fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
         (source.number == second.number).then_some(())
     });
     until(&mut world, "owner news after the save", |world| {
-        (!ownership_news(world, goal.task).is_empty()).then_some(())
+        (!ownership_news(world, editor.task).is_empty()).then_some(())
     });
     let doc = document(&world).expect("findings delivered");
     assert_eq!(doc.areas_from.expect("file-held areas").commit, second.commit.expect("landed commit"));
-    assert!(doc.rows.iter().all(|row| row.holder == Holder::Task(goal.task)));
+    assert!(doc.rows.iter().all(|row| row.holder == Holder::Task(editor.task)));
     assert_eq!(doc.areas[1].words.as_ref(), b"Tests and fuzzing");
-    assert_eq!(doc.areas[1].owner, Some(settings::AreaOwner::Task(goal.task)));
-    assert_eq!(ownership_news(&world, goal.task), [b"Findings on project 1 are yours now: 1, 2".as_slice()]);
-    let [first_hold, second_hold] = live_task(&world, goal.task).connector_holdings() else {
+    assert_eq!(doc.areas[1].owner, Some(settings::AreaOwner::Task(editor.task)));
+    assert_eq!(ownership_news(&world, editor.task), [b"Findings on project 1 are yours now: 1, 2".as_slice()]);
+    let [first_hold, second_hold] = live_task(&world, editor.task).connector_holdings() else {
         panic!("two holdings started again")
     };
     assert_eq!((first_hold.generation, second_hold.generation), (2, 2));
@@ -131,11 +131,11 @@ fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
     world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: WATCH }));
     world.oracle_documents.clear();
     let same = [body.as_slice(), b"# No change to the areas\n"].concat();
-    let third = land_method(&mut world, &goal, 103, PATH, &[(PATH, &same)]);
+    let third = land_method(&mut world, &editor, 103, PATH, &[(PATH, &same)]);
     assert!(third.number > second.number);
     settle(&mut world);
     assert!(document(&world).is_none(), "an equivalent file does not mark findings");
-    assert_eq!(ownership_news(&world, goal.task).len(), 1);
+    assert_eq!(ownership_news(&world, editor.task).len(), 1);
     world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher: WATCH }));
     world.close();
 }

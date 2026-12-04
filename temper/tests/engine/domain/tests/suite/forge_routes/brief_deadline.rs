@@ -53,20 +53,23 @@ fn repair_started(assigned: &engine::Assignment, branch: &[u8]) {
 fn a_resolution_with_slow_files_starts_with_deadline_notices() {
     let (mut world, producer, branch) = world(1000, None);
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 })),
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
         raw::Answer::Branch(raw::Created::Created)
     ));
-    world.fake_env.limits.limits.files = 12;
-    let files = (0..12)
-        .map(|number| raw::File {
+    let tip = world.main_tip();
+    let tree = &world.fake.object(tip).expect("landing tree").tree;
+    let files = tree
+        .iter()
+        .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
+        .chain((0..12).map(|number| raw::File {
             path: format!("file-{number:02}").into_bytes().into_boxed_slice(),
             content: b"branch change".as_slice().into(),
-        })
+        }))
         .collect();
-    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(1), None, files, b"Many files")
+    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(tip), None, files, b"Many files")
         .expect("twelve changed files");
     assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Push { branch: branch.clone(), commit: head, expected: Some(1) })),
+        world.external(2, raw::Op::Git(raw::Git::Push { branch: branch.clone(), commit: head, expected: Some(tip) })),
         raw::Answer::Pushed(raw::Pushed::Pushed)
     ));
     let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file-00", b"base change", 1)

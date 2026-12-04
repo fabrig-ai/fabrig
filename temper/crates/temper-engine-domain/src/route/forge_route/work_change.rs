@@ -13,8 +13,6 @@ use temper_protocol_temper_dir as dir;
 
 const BAD_CHANGE: ChangeRefused = ChangeRefused::Refusal(tasks::Refusal::Spec);
 
-pub(super) use temper_engine_domain_procedures::start_work::change_member as member;
-
 pub(in crate::route) enum Standing {
     Delegate(ChangePlan),
     Propose { batch: Box<[Delegate]>, reason: Box<[u8]> },
@@ -30,21 +28,12 @@ pub(in crate::route) fn standing(
 ) -> Result<Standing, ChangeRefused> {
     let task = caller.context.task;
     let context = &caller.delegation;
-    let mut grant = None;
-    let mut read_grant = false;
+    let grant = work::tool::grant(&caller.context)?;
     for change in changes {
-        if start || work::tool::starts_way(domain, context.project, &change.work) {
-            if !read_grant {
-                grant = work::tool::grant(&caller.context)?;
-                read_grant = true;
-            }
-            work::tool::check_grant(grant.as_ref(), &change.work, change.recipe.is_some(), Some(change))?;
-        } else if change.recipe.is_some() {
-            return Err(work::tool::ask_person(&[b"recipe: a standing role has no work with a way; use way"]));
-        }
+        work::tool::check_grant(grant.as_ref(), &change.work, change.recipe.is_some(), Some(change))?;
     }
     if !start {
-        temper_engine_domain_procedures::change::change_plan_authority(Some(&caller.context), context, changes)?;
+        temper_engine_domain_procedures::change::change_plan_authority(&caller.context, context, changes)?;
     }
     let Ok(count) = u32::try_from(changes.len()) else { return Err(ChangeRefused::Refusal(tasks::Refusal::Batch)) };
     if count == 0 {
@@ -59,61 +48,54 @@ pub(in crate::route) fn standing(
         if count > 1 {
             context.tasks_left = rooms.get(index).expect("one share per change").saturating_add(1);
         }
-        let mut member = if start || work::tool::starts_way(domain, context.project, &change.work) {
-            let mut call = work::tool::creation(context.project, change.words.clone());
-            work::tool::apply(&mut call, &change.work);
-            let selected = work::tool::select(domain, caller, &call, grant.as_ref())?;
-            if let Err(why) = check_start(selected.way()) {
-                return Err(temper_engine_domain_procedures::work_tools::role_refused(why));
+        let mut call = work::tool::creation(context.project, change.words.clone());
+        work::tool::apply(&mut call, &change.work);
+        let selected = work::tool::select(domain, caller, &call, grant.as_ref())?;
+        if let Err(why) = check_start(selected.way()) {
+            return Err(temper_engine_domain_procedures::work_tools::role_refused(why));
+        }
+        let executor = start_executor(start_recipe(selected.way()));
+        if start && executor != StartExecutor::Gathering && spend <= domain.work_settings.minimum_spend() {
+            return Err(ChangeRefused::Refusal(tasks::Refusal::Funding));
+        }
+        if executor != StartExecutor::Change {
+            start_work::check_fields(change, selected.way(), executor, start)?;
+            if let Some(name) = &change.repository {
+                call.repository = Some(start_work::named_repository(name)?);
             }
-            let executor = start_executor(start_recipe(selected.way()));
-            if start && executor != StartExecutor::Gathering && spend <= domain.work_settings.minimum_spend() {
-                return Err(ChangeRefused::Refusal(tasks::Refusal::Funding));
-            }
-            if executor != StartExecutor::Change {
-                start_work::check_fields(change, selected.way(), executor, start)?;
-                if let Some(name) = &change.repository {
-                    call.repository = Some(start_work::named_repository(name)?);
+            let mut member = work::tool::prepare(domain, env, decision, caller, &call, grant.as_ref(), selected)?;
+            if executor == StartExecutor::Gathering {
+                if count != 1 {
+                    return Err(ChangeRefused::Refusal(tasks::Refusal::Batch));
                 }
-                let mut member = work::tool::prepare(domain, env, decision, caller, &call, grant.as_ref(), selected)?;
-                if executor == StartExecutor::Gathering {
-                    if count != 1 {
-                        return Err(ChangeRefused::Refusal(tasks::Refusal::Batch));
-                    }
-                    let reason = crate::route::goal::gathering_reason(
-                        &member,
-                        skein_lib::usize_of(env.limits.tasks.message_bytes),
-                    )?;
-                    return Ok(Standing::Propose { batch: Box::new([member]), reason });
-                }
-                member.dependencies = temper_engine_domain_procedures::change::change_dependencies(
-                    change,
-                    changes.get(..index).expect("earlier changes in the same call"),
-                )?;
-                batch.push(work::tool::task_member(member, spend)).expect("one creation per change call member");
-                continue;
+                let reason =
+                    crate::route::goal::gathering_reason(&member, skein_lib::usize_of(env.limits.tasks.message_bytes))?;
+                return Ok(Standing::Propose { batch: Box::new([member]), reason });
             }
-            let repository = repository(domain, context.project, change)?;
-            call.repository =
-                Some(forge::DraftRepository { owner: repository.owner.clone(), name: repository.name.clone() });
-            let member = work::tool::prepare(domain, env, decision, caller, &call, grant.as_ref(), selected)?;
-            let mut member = work::tool::task_member(member, spend);
-            let mut recipe = read(&member)?;
-            let work = member.recipes.as_ref().expect("a way start has recipes");
-            let binding = Binding { project: context.project, way: &work.name, revision: work.revision };
-            let llm = tool_values(domain, binding, &context, change, &mut recipe, &mut ignored)?;
-            let text = if change.producer.is_some() || change.questions.is_some() {
-                Some(dir::write_change(&recipe))
-            } else {
-                None
-            };
-            let base = destination(domain, env, None, &repository, recipe.into)?;
-            let setup = Setup { task, context: &context, change, repository: &repository, base, text, llm };
-            prepare(domain, env, &mut member, setup)?;
-            member
+            member.dependencies = temper_engine_domain_procedures::change::change_dependencies(
+                change,
+                changes.get(..index).expect("earlier changes in the same call"),
+            )?;
+            batch.push(work::tool::task_member(member, spend)).expect("one creation per change call member");
+            continue;
+        }
+        let repository = repository(domain, context.project, change)?;
+        call.repository =
+            Some(forge::DraftRepository { owner: repository.owner.clone(), name: repository.name.clone() });
+        let member = work::tool::prepare(domain, env, decision, caller, &call, grant.as_ref(), selected)?;
+        let mut member = work::tool::task_member(member, spend);
+        let mut recipe = read(&member)?;
+        let work = member.recipes.as_ref().expect("a way start has recipes");
+        let binding = Binding { project: context.project, way: &work.name, revision: work.revision };
+        let llm = tool_values(domain, binding, &context, change, &mut recipe, &mut ignored)?;
+        let text = if change.producer.is_some() || change.questions.is_some() {
+            Some(dir::write_change(&recipe))
         } else {
-            super::change_member(domain, env, (task, &context), change, batch.as_slice(), spend, &mut ignored)?
+            None
         };
+        let base = destination(domain, env, None, &repository, recipe.into)?;
+        let setup = Setup { task, context: &context, change, repository: &repository, base, text, llm };
+        prepare(domain, env, &mut member, setup)?;
         let earlier = changes.get(..index).expect("earlier changes in the same call");
         member.dependencies = temper_engine_domain_procedures::change::change_dependencies(change, earlier)?;
         batch.push(member).expect("one creation per change");
@@ -163,7 +145,7 @@ pub(super) fn branch_holder<'a>(
     domain.forge.resource_holder_context(&resource)
 }
 
-/// Rebind a restored goal hold only after the engine has told its standing recipe.
+/// Rebind a restored goal hold once jig tells its context, including a refusal if it has no branch recipe.
 pub(in crate::route) fn restore_holder_base(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -180,17 +162,17 @@ pub(in crate::route) fn restore_holder_base(
     }
 }
 
-/// Supply a goal hold's non-default base to the forge, including on restore.
+/// Supply a goal hold's recipe base or refusal, using an offer pin only at the repository base.
 pub(super) fn goal_base(
     domain: &Domain,
     env: &Env<Limits>,
     row: &tasks::RunContext,
     name: &forge::Name,
 ) -> Option<forge::GoalBase> {
-    if let Some(commit) = offered_branch(row) {
-        return Some(forge::GoalBase::Offered(commit));
+    if let Some(base) = catch_up::goal_base(&domain.forge, env, row, name) {
+        return Some(base);
     }
-    catch_up::goal_base(&domain.forge, env, row, name)
+    Some(forge::GoalBase::Offered(offered_branch(row)?))
 }
 
 fn prepare(domain: &Domain, env: &Env<Limits>, member: &mut Delegate, setup: Setup<'_>) -> Result<(), ChangeRefused> {
@@ -217,13 +199,60 @@ fn tool_values(
     )
 }
 
-/// The two optional choices name models the selected charters and caller allow.
-pub(super) fn model_hints(
-    domain: &Domain,
-    (producer, review): (u32, u32),
-    allowed: tasks::Models,
-    llm: &mut ChangeLlm,
-    ignored: &mut List<Box<[u8]>>,
-) {
-    recipe_terms::model_hints(&domain.work_settings, &domain.models, (producer, review), allowed, llm, ignored);
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skein_lib::Queue;
+    use temper_engine_step_kit::{goal_hold, project_charters::owned_repository};
+
+    #[test]
+    fn restoring_a_legacy_hold_does_not_bind_the_landing_branch() {
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        let repository = owned_repository(1);
+        let provider = repository.provider;
+        let branch = forge::routing::tree_branch(
+            &repository,
+            goal_hold::HOLDER,
+            b'g',
+            goal_hold::HOLDER,
+            None,
+            env.limits.forge.name_bytes,
+        )
+        .expect("the goal's managed branch");
+        let name = forge::Name {
+            forge: provider.forge,
+            repository: provider.repository,
+            what: forge::routing::branch_what(&branch, env.limits.forge.name_bytes).expect("goal branch name"),
+        };
+        let resource = forge::routing::hub_name(domain.config.forge_connector, &name, &env.limits.tasks)
+            .expect("goal branch resource");
+        let mut holder = goal_hold::holder(Box::new([]));
+        holder.recipe = None;
+        holder.recipes = None;
+        holder.work_root = None;
+        holder.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+        domain.forge.restore_begin(env.wall);
+        for record in [
+            forge::Stored::Repository(repository),
+            forge::Stored::Hold(forge::Hold {
+                name,
+                task: holder.task,
+                writer: None,
+                beside: None,
+                caught_up: None,
+                dot_goal: forge::DotGoal::Unrecorded,
+                design_writers: Box::new([]),
+                drift: None,
+            }),
+        ] {
+            forge::step(
+                &mut domain.forge,
+                &crate::translate::environment_forge(&env),
+                forge::Event::Restore { record },
+                &mut Queue::uncapped(),
+            );
+        }
+        restore_holder_base(&mut domain, &env, &resource, &holder);
+        assert_eq!(domain.forge.close_base(provider, &branch, &env.limits.forge), None);
+    }
 }

@@ -2,6 +2,10 @@
 
 Ways of working's look is split from [the browser's look](look.md).
 
+The preset controls drawn in this look are retired
+(`../../draft/ways-only.md`, 7). The path and stop cards still apply;
+see `../pages/settings-workflow.md`, 1, for the current page.
+
 ## 1. Ways of working
 
 - **Ask temper's ways** (`../pages/README.md` and `../pages/chat/conversation.md`, 3) are `ask-temper-ways`'s rules, in

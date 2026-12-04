@@ -18,15 +18,37 @@ pub const A1_DEADLINE: Wall = Wall::from_nanos(800_000_000_000);
 // Director, two owners, investigator and advisor; four are live at once.
 const TASKS: u32 = 5;
 
+const BUDGET_WAY: &[u8] = br"
+headline = 'Investigate the budget'
+start = 'director'
+[tasks.director]
+executor = { agent = 'fixture' }
+delegates = { owner = {}, investigation = {} }
+[tasks.owner]
+executor = { agent = 'fixture' }
+tracked = true
+delegates = { subowner = {} }
+[tasks.subowner]
+executor = { agent = 'fixture' }
+delegates = { investigation = {} }
+[tasks.investigation]
+executor = { agent = 'fixture' }
+";
+
 /// Keep the caller's model transport, adding medium/high and an owner's model.
 #[must_use]
-pub fn configured(mut configs: [engine::Config; 2], conversation: bool) -> (Driver, engine::Assignment) {
+pub fn configured(mut configs: [engine::Config; 2], forward_question: bool) -> (Driver, engine::Assignment) {
     let mut bounds = walking::limits();
     bounds.tasks.tasks = TASKS;
     bounds.tasks.tree_tasks = TASKS;
     bounds.tasks.project_tasks = TASKS;
     bounds.tasks.depth = 4;
     bounds.tasks.delegates = 3;
+    bounds.tasks.spec_bytes = 512;
+    bounds.tasks.parameters = 2;
+    if forward_question {
+        bounds.waits.question = skein_lib::Duration::from_secs(1);
+    }
     bounds.tasks.inbox_messages = 16;
     bounds.tasks.inbox_bytes = 4096;
     bounds.people.inbox_tasks = TASKS * 2;
@@ -43,7 +65,11 @@ pub fn configured(mut configs: [engine::Config; 2], conversation: bool) -> (Driv
     for config in &mut configs {
         // These holders isolate delivery in fresh runs, not transcript-tail rendering.
         config.core.settings.tail_bytes = 0;
+        fixtures::way_shapes(config);
+        let goal = config.core.defaults.templates.iter_mut().find(|row| row.number == 2).expect("goal shape");
+        goal.contract = tasks::Contract::Report { words: 128 };
         let charter = &mut config.core.defaults.charters[0];
+        charter.name = Some(b"fixture".as_slice().into());
         charter.policy.resume = false;
         charter.policy.model.price_unit = 1_000_000;
         charter.policy.model.efforts = Box::new([b"medium".as_slice().into(), b"high".as_slice().into()]);
@@ -73,16 +99,29 @@ pub fn configured(mut configs: [engine::Config; 2], conversation: bool) -> (Driv
     hosting.turns = configs[0].core.defaults.charters[0].policy.turns;
     hosting.time = configs[0].core.defaults.charters[0].policy.time;
     hosting.checks = configs[0].core.defaults.charters[0].policy.reserve_time;
-    let mut driver = Driver::configured(Store::new(), configs, &bounds);
+    let mut driver = Driver::configured(Store::with_limits(&bounds), configs, &bounds);
     driver.settle();
     driver.send(protocol::hello_with(CHANNEL, 0, 4, hosting, Box::new([])));
     driver.settle();
     driver.sign_in();
     driver.settle();
-    let ask = driver.chat_ask(1, b"Direct the budget investigation.");
-    let ask = if conversation { ask } else { crate::walking::as_report(ask) };
-    ask_person(&mut driver, 31, ask);
-    let director = driver.last_assignment();
+    driver.adopt_way_home(
+        30,
+        &[
+            (b".temper/ways.toml", b"offer = ['budget']\n"),
+            (b".temper/ways/budget.toml", BUDGET_WAY),
+            (
+                b".temper/charters/fixture.md",
+                b"+++\nsettings = 'fixture'\n+++\nInvestigate within the allotted budget.\n",
+            ),
+        ],
+        &[],
+    );
+    let mut work = crate::starting::call(Some(b"budget"));
+    work.words = b"Direct the budget investigation.".as_slice().into();
+    work.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    let task = driver.start_work(31, work);
+    let director = latest(&driver, task);
     (driver, director)
 }
 
@@ -137,6 +176,14 @@ pub fn make(
     call: u64,
     member: engine::Delegate,
 ) -> engine::Assignment {
+    let recipe: &[u8] = if member.tracked.is_some() {
+        b"owner".as_slice()
+    } else if member.authority.delegation.depth > 0 {
+        b"subowner"
+    } else {
+        b"investigation"
+    };
+    let member = driver.recipe_member(owner.task, recipe, member);
     fixtures::tool_call(driver, owner, call, engine::Tool::Delegate { batch: Box::new([member]) });
     let Some(engine::CallAnswer::Delegated(made)) = driver.answered(call) else {
         panic!("delegate: {:?}", driver.answered(call))
@@ -180,6 +227,16 @@ pub fn report(driver: &mut Driver, run: &engine::Assignment, words: &[u8]) {
         run,
         tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
     );
+    // The recipe's workspace branch must be released before its result travels up.
+    let key = engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(run.task)));
+    for _ in 0..30 {
+        if driver.store.rows.contains_key(&key) {
+            return;
+        }
+        driver.fire_at(skein_lib::Duration::from_nanos(driver.env.now.as_nanos() + 1_000_000_000));
+        driver.settle();
+    }
+    panic!("report from task {} did not end it: {:?}", run.task, driver.task(run.task).map(|row| &row.phase));
 }
 
 pub fn message(

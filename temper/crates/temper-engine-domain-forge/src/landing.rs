@@ -475,10 +475,10 @@ impl Domain {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Goal(_)
                     | Value::Follow(_)
                     | Value::Dependency(_)
@@ -497,10 +497,10 @@ impl Domain {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Goal(_)
                     | Value::Follow(_)
                     | Value::Dependency(_)

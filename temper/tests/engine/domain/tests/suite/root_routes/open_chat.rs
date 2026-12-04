@@ -341,15 +341,19 @@ fn a_persons_words_wake_a_parked_open_chat_once() {
 }
 
 /// The existing batch fixture supplies room for two live delegates and a compound Close.
-fn delegation_driver() -> Driver {
-    let (configuration, mut bounds) = batch_settings(1, 1, 500, false, false, false);
+fn delegation_driver(work: bool) -> Driver {
+    let (mut configuration, mut bounds) = batch_settings(1, 1, 500, false, false, false);
+    configuration = configuration.map(open_configuration);
+    if work {
+        owner_way_settings(&mut configuration, &mut bounds);
+    }
     bounds.people.operations = 3;
     bounds.journal.writes = 8192;
     // The stored keyed request retains all three Close operations too.
     let mut store_bounds = temper_engine_domain_world::store::widest();
     store_bounds.people.operations = bounds.people.operations;
     let store = Store::with_limits(&store_bounds);
-    let mut driver = Driver::configured(store, configuration.map(open_configuration), &bounds);
+    let mut driver = Driver::configured(store, configuration, &bounds);
     driver.hello(CHANNEL);
     driver.settle();
     driver.sign_in();
@@ -360,7 +364,7 @@ fn delegation_driver() -> Driver {
 #[test]
 fn closing_an_open_chat_keeps_its_turns_and_settles_its_delegates() {
     const REASON: &[u8] = b"Chat closed";
-    let mut driver = delegation_driver();
+    let mut driver = delegation_driver(false);
     let chat = open_ask(&mut driver, QUESTION);
     ask(&mut driver, 62, chat);
     let run = driver.last_assignment();
@@ -454,18 +458,27 @@ fn assert_ended_conversation(driver: &mut Driver, task: u64) {
 #[test]
 fn a_goals_delegate_still_ends_by_its_result_beside_open_chats() {
     const RESULT: &[u8] = b"goal delegate done";
-    let mut driver = delegation_driver();
-    let open = open_ask(&mut driver, b"make a goal");
-    let goal = walking::goal_from(
-        open,
-        people::TaskExecutor::Agent { charter: 1 },
-        jig_test_profile::fixtures::Goal { budget: 150, priority: 1, deadline: None },
+    let mut driver = delegation_driver(true);
+    let method =
+        std::str::from_utf8(OWNER_GRAPH).expect("owner way text").replace("start = 'director'", "start = 'owner'");
+    driver.adopt_way_home(
+        63,
+        &[
+            (b".temper/ways.toml", b"offer = ['owners']\n"),
+            (b".temper/ways/owners.toml", method.as_bytes()),
+            (b".temper/charters/fixture.md", b"+++\nsettings = 'fixture'\n+++\nReport in the fixture.\n"),
+        ],
+        &[],
     );
-    ask(&mut driver, 64, goal);
-    let run = driver.last_assignment();
+    let mut work = temper_engine_domain_world::starting::call(Some(b"owners"));
+    work.words = b"make a goal".as_slice().into();
+    work.values.budget = Some(tasks::TemplateBudget::Amount(150));
+    let goal = driver.start_work(64, work);
+    let run = assigned_task(&driver, goal);
     assert_eq!(live(&driver, run.task).label, shapes::GOAL);
     assert_eq!(live(&driver, run.task).flags.ended_by, tasks::EndedBy::Result);
-    let child = call_batch(&mut driver, &run, 921, Box::new([report_delegate(b"goal report", Box::new([]))]))[0];
+    let member = driver.recipe_member(run.task, b"report", report_delegate(b"goal report", Box::new([])));
+    let child = call_batch(&mut driver, &run, 921, Box::new([member]))[0];
     park_task(&mut driver, &run);
     let delegate = assigned_task(&driver, child);
     assert_eq!(live(&driver, child).flags.ended_by, tasks::EndedBy::Result);

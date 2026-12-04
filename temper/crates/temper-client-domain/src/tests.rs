@@ -17,13 +17,13 @@ mod told;
 mod trials;
 
 pub(crate) mod fixtures;
-mod forge_stock_ways;
 mod forge_ways;
 mod forges;
 mod form;
 mod hello;
 mod pages;
 mod panel;
+mod project_ways;
 use crate::{Address, Event, Fact, Request, forge};
 use jig_client::contract;
 use skein_lib::{List, Queue};

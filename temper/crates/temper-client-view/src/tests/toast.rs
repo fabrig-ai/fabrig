@@ -92,105 +92,29 @@ pub(super) fn refuse_answer(
     );
 }
 
-fn way_answer(kept: bool) -> d::Domain {
-    use jig_client::{Down, UnlinkedRequest, Up};
-    use temper_client_protocol_wire as wire;
-    let mut root = f::root_with_ways(Address::Home { project: f::PROJECT }, None);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: f::domain_limits() };
-    let mut out = Queue::uncapped();
-    d::step(&mut root, &env, Event::Went { place: d::Place::Address(Address::Ask { project: f::PROJECT }) }, &mut out);
-    let wanted = pages::stock_ways::watch(f::PROJECT, &env.limits.forge).unwrap();
-    let mut watch = None;
-    for request in &out {
-        if let d::Request::Unlinked {
-            request: UnlinkedRequest::Down { down: Down::Open { watch: token, subject, .. } },
-        } = request
-            && subject == &wanted
-        {
-            watch = Some(*token);
-        }
-    }
-    let panel = ways_panel(kept);
-    f::root_event(
-        &mut root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: Up::FamilyDelivered {
-                    watch: watch.expect("ways watch"),
-                    record: jig_client::Family {
-                        family: wire::FORGE,
-                        version: wire::CLIENT_VERSION,
-                        bytes: wire::ways_panel(&panel),
-                    },
-                    digest: [0; 32],
-                },
-            },
-        },
-    );
-    let action = if kept {
-        pages::Act::KeepWay { project: f::PROJECT }
-    } else {
-        pages::Act::UseWay { project: f::PROJECT, way: 0 }
-    };
-    let mut out = Queue::uncapped();
-    d::step(&mut root, &env, Event::Act { action: d::Action::Pages(action) }, &mut out);
-    let mut attempt = None;
-    for request in &out {
-        if let d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Send { attempt: token, .. } } } =
-            request
-        {
-            attempt = Some(*token);
-        }
-    }
-    f::root_event(
-        &mut root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: Up::Answer {
-                    attempt: attempt.expect("way act sent"),
-                    envelope: skein_lib::RequestEnvelope::Final,
-                    answer: Some(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::SettingsChanged(
-                        c::OutcomeSettingsChanged { revision: 9 },
-                    )))),
-                    why: None,
-                },
-            },
-        },
-    );
-    root
-}
 #[test]
 fn toast_is_last_on_home_and_chats_in_both_shells_and_undo_is_only_held() {
     for address in [Address::Home { project: f::PROJECT }, Address::Chats { filter: d::ChatsFilter::All }] {
-        for (reply, later, way, stop, said) in [
-            (false, false, None, None, "Answered: First"),
-            (true, false, None, None, "Answered: Replied: “My words”"),
-            (false, true, None, None, "Later: it stays in Needs you, after the others."),
-            (false, false, Some(false), None, "A way is this project's way now, as revision 9."),
-            (false, false, Some(true), None, "A way is now this project's own, as revision 9."),
-            (false, false, None, Some(0), "Applied: the next one is decided and listed. This one still waits for you."),
-            (
-                false,
-                false,
-                None,
-                Some(1),
-                "Proposed: it applies once an owner accepts it. This one still waits for you.",
-            ),
-            (false, false, None, Some(2), "It keeps asking. Stop asking comes back in 7 days."),
-            (false, false, None, Some(3), "temper couldn't keep that. Try Keep asking again."),
+        for (reply, later, stop, said) in [
+            (false, false, None, "Answered: First"),
+            (true, false, None, "Answered: Replied: “My words”"),
+            (false, true, None, "Later: it stays in Needs you, after the others."),
+            (false, false, Some(0), "Applied: the next one is decided and listed. This one still waits for you."),
+            (false, false, Some(1), "Proposed: it applies once an owner accepts it. This one still waits for you."),
+            (false, false, Some(2), "It keeps asking. Stop asking comes back in 7 days."),
+            (false, false, Some(3), "temper couldn't keep that. Try Keep asking again."),
         ] {
-            let mut root = match (way, stop) {
-                (Some(kept), _) => way_answer(kept),
-                (None, Some(stop)) => stop_answer(stop),
-                (None, None) => root(),
+            let mut root = match stop {
+                Some(stop) => stop_answer(stop),
+                None => root(),
             };
-            if stop.is_none() && way.is_none() && later {
+            if stop.is_none() && later {
                 act(&mut root, pages::Act::Needs(needs::Act::Later { object: OBJECT }));
-            } else if stop.is_none() && way.is_none() && reply {
+            } else if stop.is_none() && reply {
                 act(&mut root, pages::Act::Needs(needs::Act::OpenReply { object: OBJECT }));
                 act(&mut root, pages::Act::CardWords { object: OBJECT, words: b"My words".as_slice().into() });
                 act(&mut root, pages::Act::Needs(needs::Act::SendReply { object: OBJECT }));
-            } else if stop.is_none() && way.is_none() {
+            } else if stop.is_none() {
                 act(
                     &mut root,
                     pages::Act::Needs(needs::Act::Choose { object: OBJECT, words: b"First".as_slice().into() }),
@@ -207,7 +131,7 @@ fn toast_is_last_on_home_and_chats_in_both_shells_and_undo_is_only_held() {
                 assert_eq!(nodes[at + 1].role, Role::Text);
                 assert_eq!(nodes[at + 1].text.get(0).unwrap().text.as_ref(), said.as_bytes());
                 let undo = f::find(view.tree(), Role::Button, b"Undo");
-                assert_eq!(undo.is_some(), !later && way.is_none() && stop.is_none());
+                assert_eq!(undo.is_some(), !later && stop.is_none());
                 if let Some(undo) = undo {
                     assert_eq!(
                         crate::act(&mut view, undo, Act::Press),
@@ -500,42 +424,4 @@ fn stop_answer(which: u8) -> d::Domain {
         &mut out,
     );
     root
-}
-
-fn ways_panel(kept: bool) -> temper_client_protocol_wire::v1::WaysPanel {
-    use temper_client_protocol_wire::v1 as w;
-    let path = w::BranchPath {
-        gathered: None,
-        repository: None,
-        branch: b"main".as_slice().into(),
-        stops: List::with_capacity(0),
-    };
-    let way = w::StockWay {
-        headline: b"".as_slice().into(),
-        name: b"A way".as_slice().into(),
-        line: b"A line".as_slice().into(),
-        path: path.clone(),
-        items: List::from_boxed(Box::new([w::ProposalItem {
-            kind: 2,
-            scope: f::PROJECT,
-            number: 4,
-            edit: w::SettingEdit::Removed,
-        }])),
-        delegation: false,
-        roles: List::with_capacity(0),
-    };
-    w::WaysPanel {
-        rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
-        words: None,
-        project: f::PROJECT,
-        ways: List::from_boxed(Box::new([way])),
-        current: if kept { Some(0) } else { None },
-        own: path,
-        may_change: true,
-        files: List::with_capacity(0),
-        offered: List::with_capacity(0),
-        gallery: List::with_capacity(0),
-        writing: None,
-        own_ways: false,
-    }
 }

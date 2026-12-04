@@ -11,8 +11,6 @@ mod agent_kind_marks;
 pub use agent_kind_marks::agent_kind_marks;
 mod providers;
 pub use providers::{providers, scripted};
-mod ways;
-pub use ways::ways;
 
 use alloc::boxed::Box;
 use jig_domain_core::authority;
@@ -42,7 +40,6 @@ pub enum Given {
     Own {
         jig: Defaults,
         forge: Box<[temper_engine_domain_forge::settings::Stock]>,
-        ways: Box<[temper_engine_domain_ways::StockWay]>,
     },
 }
 impl Given {
@@ -51,9 +48,7 @@ impl Given {
     pub fn copied(&self) -> Self {
         match self {
             Self::Stock => Self::Stock,
-            Self::Own { jig, forge, ways } => {
-                Self::Own { jig: copy_defaults(jig), forge: forge.clone(), ways: ways.clone() }
-            }
+            Self::Own { jig, forge } => Self::Own { jig: copy_defaults(jig), forge: forge.clone() },
             Self::Running { given, providers, fixed } => {
                 Self::Running { given: Box::new(given.copied()), providers: providers.clone(), fixed: fixed.clone() }
             }
@@ -69,7 +64,7 @@ impl Given {
         let given = match source {
             Self::Stock => Self::Stock,
             Self::Running { .. } => unreachable!("unwrapped source"),
-            Self::Own { forge, ways, .. } => Self::Own {
+            Self::Own { forge, .. } => Self::Own {
                 jig: source
                     .defaults(
                         &jig_protocol_config::Llm {
@@ -81,7 +76,6 @@ impl Given {
                     )
                     .expect("owned defaults copy"),
                 forge: forge.clone(),
-                ways: ways.clone(),
             },
         };
         Self::Running { given: Box::new(given), providers, fixed }
@@ -444,8 +438,8 @@ pub fn models(llm: &jig_protocol_config::Llm) -> Box<[CatalogueModel]> {
 }
 
 const FORGE: u16 = 1;
-const FIRST_CHOICES: &[&[u8]] = &[b"claude-opus-5-5", b"gpt-6.2-sol"];
-const ASK_FIRST_CHOICES: &[&[u8]] = &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.2-sol"];
+const AGENT_MODELS: &[&[u8]] = &[b"claude-opus-5-5", b"gpt-6.2-sol"];
+const ASK_MODELS: &[&[u8]] = &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.2-sol"];
 
 /// Each project's funding span, from its first period (protocol/configuration/stock.md).
 pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -459,9 +453,9 @@ pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const CHAT_TOOLS: authority::Tools =
     authority::Tools(1 | 2 | 4 | ToolFamilies::JIG.subscribe.0 | 128 | 256 | 512 | 1024 | ToolFamilies::JIG.ask.0);
 
-const CHAT_CHARTER_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(1023);
-// A chat's families without delegate (temper/docs/design/protocol/configuration/stock.md).
-const DRAFTER_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(1022);
+const AGENT_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(1023);
+const STANDING_TOOLS: jig_domain_core::tasks::Tools =
+    jig_domain_core::tasks::Tools(AGENT_TOOLS.0 | ToolFamilies::JIG.settings);
 const CODING_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(514);
 const ASK_TOOLS: jig_domain_core::tasks::Tools =
     jig_domain_core::tasks::Tools(ToolFamilies::JIG.ask.0 | ToolFamilies::JIG.settings);
@@ -572,7 +566,7 @@ fn grant_floors(grants: &[authority::Grant], limits: &authority::Limits, setting
     Ok(())
 }
 
-const CHARTER_COUNT: usize = 13;
+const CHARTER_COUNT: usize = 11;
 
 /// The counts of stock charters and of executors in the stock delegation ceiling, respectively.
 #[must_use]
@@ -621,8 +615,7 @@ pub(crate) fn checked(llm: &jig_protocol_config::Llm, result_bytes: u32) -> Opti
 pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<Defaults> {
     models.first()?;
     let mut charters: Box<[Charter; CHARTER_COUNT]> = Box::new([
-        charter(1, CHAT_TURNS, CHAT_TIME, CHAT_INSTRUCTIONS.as_bytes(), &models, FIRST_CHOICES),
-        charter(2, WORK_TURNS, WORK_TIME, &temper_charter_set::implementer(&charter_set()), &models, FIRST_CHOICES),
+        charter(2, WORK_TURNS, WORK_TIME, &temper_charter_set::implementer(&charter_set()), &models, AGENT_MODELS),
         reviewer(&models),
         coordinator(&models),
         standing_role(13, include_bytes!("stock/role.md"), &models),
@@ -632,7 +625,6 @@ pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<
         status(&models),
         trial(&models),
         ask_charter(&models),
-        drafter(&models),
         copy_chat(&models),
     ]);
     // jig prices the costliest completion; one reserve turn plus one is 2C.
@@ -641,9 +633,8 @@ pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<
         completion = completion.max(jig_domain_core::most_costly(&model.model)?);
     }
     let minimum_run = completion.checked_mul(2)?;
-    let mut run = minimum_run.checked_mul(2)?; // K starts at 4C.
-    // K's floor is four units for each of the chat's 64 run turns, 256 units.
-    run = run.max(u64::from(charters.first()?.policy.turns).checked_mul(4)?);
+    // K is at least 4C and at least four units per stock agent turn.
+    let run = minimum_run.checked_mul(2)?.max(u64::from(AGENT_TURNS).checked_mul(4)?);
     let chat_spend = run.checked_mul(24)?;
     // Eighty chats or goals funded at once from one pool.
     let pool_spend = chat_spend.checked_mul(80)?;
@@ -656,10 +647,8 @@ pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<
     let templates = Box::new([
         chat(result_bytes),
         goal(result_bytes),
-        draft_goal(result_bytes),
         role(result_bytes),
         ask(result_bytes),
-        design(result_bytes),
         milestone(result_bytes),
     ]);
     let mut policies = Map::with_capacity(1);
@@ -742,10 +731,14 @@ fn project_role(number: u32, period_spend: u64, spend: u64, requests: u16, decid
     }
 }
 
-// Chat, Ask temper and drafter charter rows (temper/docs/design/protocol/configuration/stock.md).
-const CHAT_TURNS: u32 = 64;
-// Chat, Ask temper and drafter charter rows: one hour (temper/docs/design/protocol/configuration/stock.md).
-const CHAT_TIME: Duration = Duration::from_secs(3_600);
+// The stock's agent values (temper/docs/design/protocol/configuration/stock-settings.md, 1).
+const AGENT_TURNS: u32 = 64;
+const AGENT_TIME: Duration = Duration::from_secs(3_600);
+const AGENT_HOSTS: jig_domain_core::fleet::Kinds = jig_domain_core::fleet::Kinds::Workers;
+const AGENT_WAITING: Duration = Duration::from_secs(10);
+const AGENT_RESERVE_TURNS: u32 = 1;
+const AGENT_RESERVE_TIME: Duration = Duration::from_millis(agents::CHECK_TIMEOUT_MS);
+const AGENT_CALL_TIMEOUT: Duration = Duration::from_secs(10);
 // Coding and reviewer rows (temper/docs/design/protocol/configuration/stock.md).
 const WORK_TURNS: u32 = 800;
 // Coding and reviewer rows: eight hours (temper/docs/design/protocol/configuration/stock.md).
@@ -783,14 +776,12 @@ fn charter(
         alternatives.push(alternative).expect("one per remaining configured model");
     }
     let name: &[u8] = match number {
-        1 => b"delegating-chat",
         2 => b"implementer",
         4 => b"reviewer",
         5 => b"goal",
         9 => b"status",
         10 => b"trial",
         11 => b"ask-temper",
-        12 => b"drafter",
         13 => b"standing-role",
         14 => b"triager",
         15 => b"prover",
@@ -805,70 +796,52 @@ fn charter(
         wake: WakePolicy::DEFAULT,
         documents: Box::new([]),
         number,
-        hosts: jig_domain_core::fleet::Kinds::Workers,
+        hosts: AGENT_HOSTS,
         spend: 0,
         policy: RunPolicy {
             instructions: bytes::copy_of(instructions),
             model,
             alternatives: alternatives.into_boxed(),
-            waiting: Duration::from_millis(10_000),
+            waiting: AGENT_WAITING,
             resume: true,
             turns,
             time,
-            reserve_turns: 1,
+            reserve_turns: AGENT_RESERVE_TURNS,
             // Stock charters reserve one check; status and trial only finish.
-            reserve_time: Duration::from_millis(if number == 9 || number == 10 {
-                60_000
-            } else {
-                agents::CHECK_TIMEOUT_MS
-            }),
+            reserve_time: if number == 9 || number == 10 { Duration::from_secs(60) } else { AGENT_RESERVE_TIME },
             inspect: true,
-            modify: number != 1,
+            modify: true,
             shell: false,
             agents: true,
-            call_timeout: Duration::from_millis(10_000),
+            call_timeout: AGENT_CALL_TIMEOUT,
             tools: match number {
-                1 | 5 => CHAT_CHARTER_TOOLS,
+                5 => AGENT_TOOLS,
                 2 | 17 => CODING_TOOLS,
                 4 => REVIEWING_TOOLS,
                 9 => STATUS_TOOLS,
                 10 => TRIAL_TOOLS,
                 11 => ASK_TOOLS,
-                12 => DRAFTER_TOOLS,
-                13..=16 => jig_domain_core::tasks::Tools(2047),
+                13..=16 => STANDING_TOOLS,
                 _ => unreachable!("stock charter number"),
             },
         },
     }
 }
 fn ask_charter(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(11, CHAT_TURNS, CHAT_TIME, ASK_INSTRUCTIONS.as_bytes(), models, ASK_FIRST_CHOICES);
+    let mut value = charter(11, AGENT_TURNS, AGENT_TIME, ASK_INSTRUCTIONS.as_bytes(), models, ASK_MODELS);
     value.policy.inspect = false;
     value.policy.modify = false;
     value.policy.shell = false;
     value.policy.agents = false;
     value
 }
-// The drafter's chat policy (temper/docs/design/protocol/configuration/stock.md;
-// temper/docs/design/domain/agent/agents.md, 4).
-fn drafter(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(12, CHAT_TURNS, CHAT_TIME, DRAFTER_INSTRUCTIONS.as_bytes(), models, FIRST_CHOICES);
-    value.policy.inspect = false;
-    value.policy.modify = false;
-    value.policy.shell = false;
-    value.policy.agents = true;
-    value
-}
 // The chat's default matches the implementer; inherited fields are
 // also assembled from the current charter at setting reads (stock.md, 3).
 fn copy_chat(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(17, WORK_TURNS, WORK_TIME, COPY_CHAT_INSTRUCTIONS, models, FIRST_CHOICES);
+    let mut value = charter(17, WORK_TURNS, WORK_TIME, COPY_CHAT_INSTRUCTIONS, models, AGENT_MODELS);
     value.policy.waiting = Duration::from_millis(0);
     value
 }
-
-/// Instructions for the stock chat (charter 1).
-pub const CHAT_INSTRUCTIONS: &str = include_str!("stock/chat.txt");
 
 /// Instructions for the stock copy chat (charter 17).
 pub const COPY_CHAT_INSTRUCTIONS: &[u8] = include_bytes!("../charters/chat.md");
@@ -876,14 +849,11 @@ pub const COPY_CHAT_INSTRUCTIONS: &[u8] = include_bytes!("../charters/chat.md");
 /// Instructions for Ask temper (charter 11).
 pub const ASK_INSTRUCTIONS: &str = include_str!("stock/ask.txt");
 
-/// Instructions for the stock drafter (charter 12).
-pub const DRAFTER_INSTRUCTIONS: &str = include_str!("stock/drafter.txt");
-
 /// Instructions for the stock reviewer (charter 4).
 pub const REVIEW_INSTRUCTIONS: &str = include_str!("stock/review.txt");
 
 fn reviewer(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(4, WORK_TURNS, WORK_TIME, REVIEW_INSTRUCTIONS.as_bytes(), models, FIRST_CHOICES);
+    let mut value = charter(4, WORK_TURNS, WORK_TIME, REVIEW_INSTRUCTIONS.as_bytes(), models, AGENT_MODELS);
     value.policy.modify = false;
     value.policy.agents = false;
     value
@@ -915,7 +885,7 @@ pub fn charter_set() -> temper_charter_set::Set<'static> {
 fn coordinator(models: &[CatalogueModel]) -> Charter {
     let assembled = temper_charter_set::goal_agent(&charter_set(), |name| Reasons::named(name.as_bytes()))
         .expect("the stock set's focused test holds its assembly");
-    let mut value = charter(5, WORK_TURNS, WORK_TIME, &assembled.instructions, models, FIRST_CHOICES);
+    let mut value = charter(5, WORK_TURNS, WORK_TIME, &assembled.instructions, models, AGENT_MODELS);
     let mut parts = List::with_capacity(u32::try_from(assembled.parts.len()).expect("stock part count"));
     for part in assembled.parts {
         let mut on = Reasons::EMPTY;
@@ -937,7 +907,7 @@ const ROLE_WAKE: WakePolicy = WakePolicy { results: ResultsWake::Each, ..COORDIN
 
 fn standing_role(number: u32, instructions: &'static [u8], models: &[CatalogueModel]) -> Charter {
     let (shared, parts) = sections(instructions);
-    let mut value = charter(number, WORK_TURNS, WORK_TIME, &shared, models, FIRST_CHOICES);
+    let mut value = charter(number, WORK_TURNS, WORK_TIME, &shared, models, AGENT_MODELS);
     value.parts = parts;
     value.policy.waiting = Duration::ZERO;
     value.policy.inspect = false;
@@ -970,14 +940,14 @@ fn sections(text: &'static [u8]) -> (Box<[u8]>, Box<[CharterPart]>) {
 }
 
 fn status(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(9, 4, Duration::from_secs(300), include_bytes!("stock/status.txt"), models, FIRST_CHOICES);
+    let mut value = charter(9, 4, Duration::from_secs(300), include_bytes!("stock/status.txt"), models, AGENT_MODELS);
     value.policy.inspect = false;
     value.policy.modify = false;
     value.policy.agents = false;
     value
 }
 fn trial(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(10, 2, Duration::from_secs(120), include_bytes!("stock/trial.txt"), models, FIRST_CHOICES);
+    let mut value = charter(10, 2, Duration::from_secs(120), include_bytes!("stock/trial.txt"), models, AGENT_MODELS);
     value.policy.inspect = false;
     value.policy.modify = false;
     value.policy.agents = false;
@@ -1011,13 +981,11 @@ const BROUGHT: &[authority::Executor] = &[
 
 /// The stock delegation ceiling's executors, in their settings order.
 pub const DELEGATED_EXECUTORS: &[authority::Executor] = &[
-    authority::Executor::Charter(1),
     authority::Executor::Charter(2),
     authority::Executor::Charter(4),
     authority::Executor::Charter(5),
     authority::Executor::Charter(9),
     authority::Executor::Charter(11),
-    authority::Executor::Charter(12),
     authority::Executor::Charter(13),
     authority::Executor::Charter(14),
     authority::Executor::Charter(15),
@@ -1055,7 +1023,7 @@ fn chat(result_bytes: u32) -> Template {
         number: 1,
         name: Some(bytes::copy_of(b"chat")),
         shown: bytes::copy_of(b"chat"),
-        executor: TemplateExecutor::Charter(1),
+        executor: TemplateExecutor::Charter(17),
         contract: Contract::Report { words: result_bytes },
         shallower: 1,
         budget: TemplateBudget::AsAllowed { cap: None },
@@ -1074,30 +1042,6 @@ fn ask(result_bytes: u32) -> Template {
         shown: bytes::copy_of(b"ask"),
         executor: TemplateExecutor::Charter(11),
         ..chat(result_bytes)
-    }
-}
-// A design session is a chat (temper/docs/design/protocol/configuration/stock.md).
-fn design(result_bytes: u32) -> Template {
-    Template {
-        number: 6,
-        name: Some(bytes::copy_of(b"design-session")),
-        shown: bytes::copy_of(b"design session"),
-        executor: TemplateExecutor::Charter(12),
-        ..chat(result_bytes)
-    }
-}
-fn draft_goal(result_bytes: u32) -> Template {
-    Template {
-        number: 4,
-        name: Some(bytes::copy_of(b"draft-goal")),
-        shown: bytes::copy_of(b"goal landed whole"),
-        executor: TemplateExecutor::Charter(5),
-        resources: Box::new([jig_domain_core::people::Symbol { connector: 1, symbol: 1 }]),
-        flags: Flags {
-            ended_by: EndedBy::Closer(jig_domain_core::tasks::Closer { connector: 1, code: 6 }),
-            ..goal(result_bytes).flags
-        },
-        ..goal(result_bytes)
     }
 }
 fn role(result_bytes: u32) -> Template {
@@ -1152,9 +1096,7 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
         (2, 1, settings::Value::Rule(review_rule())),
         (3, 1, settings::Value::Charter(2)),
         (3, 2, settings::Value::Charter(4)),
-        (11, 4, settings::Value::Goal(settings::TemplateGoal { design: false, close_out: false })),
         // Each stock charter's words (temper/docs/design/protocol/configuration/stock.md).
-        (9, 1, settings::Value::CharterWords(bytes::copy_of(b"talks with you and asks for the changes"))),
         (
             9,
             2,
@@ -1193,17 +1135,10 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
         ),
         (
             9,
-            12,
-            settings::Value::CharterWords(bytes::copy_of(
-                b"writes a draft with you, one question at a time, and starts nothing",
-            )),
-        ),
-        (
-            9,
             13,
             settings::Value::CharterWords(bytes::copy_of(b"owns its work for the project's life and keeps its Now")),
         ),
-        (9, 14, settings::Value::CharterWords(bytes::copy_of(ways::TRIAGER_WORDS))),
+        (9, 14, settings::Value::CharterWords(bytes::copy_of(b"Routes what comes in to its area's owner, and triages what fits no area."))),
         (
             9,
             15,
@@ -1226,7 +1161,7 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
     for (kind, number, value) in values {
         stock
             .push(settings::Stock { kind, scope: 0, number, value: settings::SizedValue { size: size(&value), value } })
-            .expect("one landing rule, two forge charters, thirteen charter lines, one goal template and limits");
+            .expect("counted stock settings");
     }
     stock.into_boxed()
 }

@@ -402,11 +402,11 @@ fn limits_raises_the_focus_count() {
 }
 #[test]
 fn shown_by_classes_or_an_on_row() {
-    use temper_protocol_reaches::{Classes, Way};
+    use temper_protocol_reaches::Classes;
     for (table, on, goal, expected) in [
-        (Some(Classes::stock(Way::AgentsReview)), false, false, true),
-        (Some(Classes::stock(Way::YouApprove)), false, false, false),
-        (Some(Classes::stock(Way::YouApprove)), true, false, true),
+        (Some(Classes::stock()), false, false, true),
+        (Some(Classes::default()), false, false, false),
+        (Some(Classes::default()), true, false, true),
         (None, false, false, false),
         (None, false, true, false),
     ] {

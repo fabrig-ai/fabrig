@@ -29,6 +29,53 @@ const WORK_REPORT: &[u8] = b"Both changes landed";
 const CHAT_REPORT: &[u8] = b"Done: both landed";
 const LOOKUP_JOINS: u32 = 1;
 
+const B2_WAY: &[u8] = b"coordinate";
+const B2_METHOD: &[(&[u8], &[u8])] = &[
+    (b".temper/ways.toml", b"offer = ['coordinate']\n"),
+    (b".temper/charters/owner.md", b"+++\nsettings = 'chat'\n+++\nCoordinate the person's work.\n"),
+    (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nAsk the requester the plan and wait.\n"),
+    (b".temper/charters/build.md", b"+++\nsettings = 'implementer'\n+++\nBuild the requested change.\n"),
+    (
+        b".temper/ways/coordinate.toml",
+        br"headline = 'Coordinate exports'
+start = 'owner'
+[tasks.owner]
+executor = { agent = 'owner' }
+wakes = ['words', 'results', 'questions']
+delegates = { goal = {}, change = {} }
+[tasks.goal]
+executor = { agent = 'goal' }
+tracked = true
+wakes = ['results', 'questions']
+delegates = { change = {} }
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+[tasks.build]
+executor = { agent = 'build' }
+contract = 'change'
+",
+    ),
+];
+
+const CHAT_EXIT: &[u8] = b"accept-plan";
+const CHAT_WAYS: &[u8] = b"offer = ['accept-plan']\n[chat]\nexecutor = { agent = 'owner' }\ncontract = 'report'\nholds = ['copy']\nconversation = true\n";
+const CHAT_GOAL: &[u8] = br"headline = 'Work on the plan'
+start = 'goal'
+takes = ['words']
+[tasks.goal]
+executor = { agent = 'goal' }
+tracked = true
+";
+
+#[derive(Clone, Copy)]
+enum StartAs {
+    Coordinator,
+    Chat,
+    Copy,
+}
+
 fn model() -> engine::Model {
     // Defaults, the root and worker bounds read the same init model within one story.
     static MODEL: std::sync::OnceLock<engine::Model> = std::sync::OnceLock::new();
@@ -56,7 +103,11 @@ fn defaults() -> jig_domain_core::settings::Defaults {
             })
             .collect(),
     };
-    temper_engine_service_stock::stock::with_models(llm.models.clone(), box_limits().tasks.result_bytes)
+    let mut defaults =
+        temper_engine_service_stock::stock::with_models(llm.models.clone(), box_limits().tasks.result_bytes);
+    // The question stories check resumption of the transcript, not the stock goal's fresh session policy.
+    defaults.charters.iter_mut().find(|row| row.number == 5).expect("goal charter").policy.resume = true;
+    defaults
 }
 
 fn world_with(defaults: &jig_domain_core::settings::Defaults) -> (World, engine::Assignment) {
@@ -64,17 +115,30 @@ fn world_with(defaults: &jig_domain_core::settings::Defaults) -> (World, engine:
 }
 
 fn started_world(world: World, defaults: &jig_domain_core::settings::Defaults) -> (World, engine::Assignment) {
-    started_world_with_words(world, defaults, WORK_WORDS)
+    started_world_with_words(world, defaults, WORK_WORDS, StartAs::Coordinator)
 }
 
 fn started_world_with_words(
     mut world: World,
     defaults: &jig_domain_core::settings::Defaults,
     words: &[u8],
+    mode: StartAs,
 ) -> (World, engine::Assignment) {
+    use temper_engine_domain_world::starting;
     // Two slots let a caller delegate before it parks; no actor needs a third.
     const SLOTS: u32 = 2;
-    world.adopt();
+    if matches!(mode, StartAs::Chat) {
+        world.adopt();
+    } else {
+        world.fake_env.limits.limits.files = 16;
+        world.fake_env.limits.limits.content_bytes = 512;
+        let mut files = B2_METHOD.to_vec();
+        if matches!(mode, StartAs::Copy) {
+            files[0].1 = CHAT_WAYS;
+            files.push((b".temper/ways/accept-plan.toml", CHAT_GOAL));
+        }
+        world = starting::method_world(world, &files);
+    }
     let mut bounds = protocol::bounds();
     bounds.turns = 800;
     bounds.endpoints =
@@ -100,6 +164,29 @@ fn started_world_with_words(
             },
         },
     }));
+    if matches!(mode, StartAs::Copy) {
+        let call = engine::StartChat {
+            project: PROJECT,
+            words: words.into(),
+            budget: None,
+            deadline: None,
+            llm: None,
+            after: Box::new([]),
+        };
+        let (chat, _, _) = starting::started(starting::begin_chat(&mut world, CHAT_KEY, call), b"chat");
+        world.until(Until::Assigned);
+        let run = admitted(&world, chat);
+        return (world, run);
+    }
+    if matches!(mode, StartAs::Coordinator) {
+        let mut call = starting::call(Some(B2_WAY));
+        call.words = words.into();
+        call.values.budget = Some(defaults.templates[0].budget);
+        let (task, _, _) = starting::started(starting::start(&mut world, CHAT_KEY, call), B2_WAY);
+        world.until(Until::Assigned);
+        let owner = admitted(&world, task);
+        return (world, owner);
+    }
     // jig's Creating fixture supplies authority but hard-codes its own chat contract
     // and ending. Apply the stock template's fields instead of inheriting those.
     let intent = world.chat(PROJECT, words);
@@ -146,13 +233,13 @@ fn stock_world() -> (World, engine::Assignment) {
 #[test]
 fn a_goal_without_modify_cannot_modify_but_its_change_producer_can() {
     let mut configured = defaults();
-    configured.charters[0].policy.modify = false;
+    configured.charters.iter_mut().find(|row| row.number == 5).expect("goal charter").policy.modify = false;
     let (mut world, chat) = world_with(&configured);
     let task = goal(&mut world, &chat, false);
     super::park_chat(&mut world, &chat);
     advance(&mut world);
     let work = admitted(&world, task);
-    assert_eq!(work.charter, 1);
+    assert_eq!(work.charter, 5);
     assert!(!work.run.policy.modify, "the configured charter withholds modification");
     assert!(matches!(work.run.contract, tasks::Contract::Report { .. }));
     let charter = temper_engine_smith::charter(&work);
@@ -268,7 +355,7 @@ fn call(world: &mut World, run: &engine::Assignment, tool: engine::Tool) -> engi
             return world.answers[before].clone();
         }
     }
-    panic!("task {} call unanswered", run.task);
+    panic!("task {} call unanswered: {:?}", run.task, world.call_errors);
 }
 
 fn delegated(world: &mut World, run: &engine::Assignment, tool: engine::Tool) -> u64 {
@@ -509,71 +596,50 @@ struct Tree {
     second_workers: [u64; 3],
 }
 
-fn agree_plan(world: &mut World, chat: u64, work: &engine::Assignment) {
-    let engine::CallAnswer::Sent { message: question, deferred: false, .. } = call(
-        world,
-        work,
-        engine::Tool::Message { target: chat, form: engine::MessageForm::Question, words: PLAN.into() },
-    ) else {
-        panic!("plan question sent")
-    };
-    // At the domain's worker face, wait parks the run; Active::Idle is Waiting for news.
+fn agree_plan(world: &mut World, owner: u64, work: &engine::Assignment) {
+    let question = ask_plan(world, owner, work);
     answer(world, work, WORK_TURNS, tasks::End::Parked);
-    assert_eq!(
-        record(world, work.task).phase,
-        tasks::Phase::Active(tasks::Active::Idle),
-        "the goal waits for the plan's answer"
-    );
-    let chat = admitted(world, chat);
-    answer(world, &chat, CHAT_TURNS, tasks::End::Parked);
-    assert_eq!(
-        record(world, work.task).phase,
-        tasks::Phase::Active(tasks::Active::Idle),
-        "reading the question does not end the goal"
-    );
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-                jig_domain_contract::ops::Op::Message {
-                    task: chat.task,
-                    words: GO_AHEAD.into(),
-                    kind: jig_domain_contract::ops::MessageKind::Answer { question },
-                },
-            );
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(u64::from(ANSWER_KEY))),
-                    sign_in: world.signed_in.expect("owner session"),
-                    key: [ANSWER_KEY; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    advance(world);
-    let chat = admitted(world, chat.task);
-    assert!(
-        record(world, chat.task)
-            .inbox
-            .iter()
-            .any(|word| { word.kind == tasks::MessageKind::QuestionAnswered { question } }),
-        "the chat hears which question its person answered"
-    );
-    answer(world, &chat, CHAT_TURNS, tasks::End::Parked);
+    assert_eq!(record(world, work.task).phase, tasks::Phase::Active(tasks::Active::Idle), "wait for the plan's answer");
+    let owner = owner_turn(world, owner);
+    assert_eq!(record(world, work.task).phase, tasks::Phase::Active(tasks::Active::Idle), "reading does not end work");
+    owner_answers(world, &owner, work.task, question, GO_AHEAD);
+    answer(world, &owner, CHAT_TURNS, tasks::End::Parked);
     assert!(
         record(world, work.task).inbox.iter().any(|word| {
-            word.from == tasks::Party::Task(chat.task)
+            word.from == tasks::Party::Task(owner.task)
                 && word.kind == tasks::MessageKind::Answer { question }
                 && word.words.as_ref() == GO_AHEAD
         }),
-        "the live goal receives the answer to its question"
+        "the live goal receives its plan's answer"
     );
+}
+
+fn owner_turn(world: &mut World, owner: u64) -> engine::Assignment {
+    if !matches!(record(world, owner).phase, tasks::Phase::Active(tasks::Active::Running { .. })) {
+        review_person(
+            world,
+            189,
+            people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Message {
+                    task: owner,
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                    words: b"Review the plan.".as_slice().into(),
+                },
+            ),
+        );
+        advance(world);
+    }
+    admitted(world, owner)
+}
+
+fn owner_answers(world: &mut World, owner: &engine::Assignment, task: u64, question: u64, words: &[u8]) {
+    let reply = call(
+        world,
+        owner,
+        engine::Tool::Message { target: task, form: engine::MessageForm::Answer { question }, words: words.into() },
+    );
+    assert!(matches!(reply, engine::CallAnswer::Sent { .. }), "coordinator answers: {reply:?}");
 }
 
 fn tree(world: &mut World, chat: &engine::Assignment) -> Tree {
@@ -608,8 +674,8 @@ fn tree(world: &mut World, chat: &engine::Assignment) -> Tree {
     report(world, &chat, CHAT_TURNS, CHAT_REPORT);
     assert!(matches!(&record(world, work_task).phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == WORK_REPORT));
-    // The stock chat is a conversation ended by its requester; its report is a reply.
-    assert!(record(world, chat.task).last_reply() > 0);
+    assert!(matches!(&record(world, chat.task).phase,
+        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == CHAT_REPORT));
     Tree { chat: chat.task, work: work_task, advisor: advisor_task, first, second, first_workers, second_workers }
 }
 
@@ -860,18 +926,76 @@ fn every_row_of_b2s_tree_reads_whole_on_standard() {
 mod directory;
 
 fn questioning_goal() -> (World, engine::Assignment, engine::Assignment, u64) {
-    let (mut world, chat) = stock_world();
-    let task = goal(&mut world, &chat, false);
+    let (mut world, owner) = stock_world();
+    let task = goal(&mut world, &owner, false);
     advance(&mut world);
     let work = admitted(&world, task);
-    let engine::CallAnswer::Sent { message: question, deferred: false, .. } = call(
-        &mut world,
-        &work,
-        engine::Tool::Message { target: chat.task, form: engine::MessageForm::Question, words: PLAN.into() },
-    ) else {
+    let question = ask_plan(&mut world, owner.task, &work);
+    (world, owner, work, question)
+}
+
+fn ask_plan(world: &mut World, target: u64, work: &engine::Assignment) -> u64 {
+    let engine::CallAnswer::Sent { message, deferred: false, .. } =
+        call(world, work, engine::Tool::Message { target, form: engine::MessageForm::Question, words: PLAN.into() })
+    else {
         panic!("question sent")
     };
-    (world, chat, work, question)
+    message
+}
+
+fn accepted_chat_work(defaults: &jig_domain_core::settings::Defaults) -> (World, u64, engine::Assignment) {
+    use temper_engine_domain_world::starting;
+    let world = World::configured_stock_limits(defaults, &model(), &box_limits());
+    let (mut world, chat) = started_world_with_words(world, defaults, WORK_WORDS, StartAs::Copy);
+    let offer = super::work::offer_for_test(&mut world, &chat, CHAT_EXIT, WORK_WORDS);
+    let accepted = starting::application(
+        &mut world,
+        180,
+        180,
+        engine::Application::AcceptOffer(forge_top::AcceptOffer {
+            project: PROJECT,
+            task: chat.task,
+            offer,
+            budget: forge_top::OpenBudget::Amount(11 * defaults.rules.maximum_run_spend),
+        }),
+    );
+    let engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::OfferStarted { task, .. }) = accepted else {
+        panic!("accepted the plan offer: {accepted:?}");
+    };
+    advance(&mut world);
+    let work = admitted(&world, task);
+    assert_eq!(record(&world, task).requester, tasks::Party::Task(chat.task));
+    (world, chat.task, work)
+}
+
+fn questioning_chat_work() -> (World, engine::Assignment, engine::Assignment, u64) {
+    let (mut world, chat, work) = accepted_chat_work(&defaults());
+    let question = ask_plan(&mut world, chat, &work);
+    for _ in 0..STEPS {
+        world.tick();
+        if matches!(record(&world, chat).phase, tasks::Phase::Active(tasks::Active::Running { .. })) {
+            let chat = admitted(&world, chat);
+            return (world, chat, work, question);
+        }
+    }
+    panic!("the chat did not hear its accepted work's question");
+}
+
+fn assert_person_can_read_plan(world: &mut World, chat: u64, message: u64) {
+    let reads::Answer::Page(inbox) = world.party_read(reads::Read::Inbox {
+        group: reads::Group::Questions,
+        filter: reads::Filter { project: Some(PROJECT), goal: None },
+        from: None,
+    }) else {
+        panic!("person's question inbox")
+    };
+    assert!(inbox.rows.as_slice().iter().any(|row| matches!(row,
+        reads::PageRow::Inbox(entry) if entry.object == documents::InboxObject::Question { message })));
+    let reads::Answer::Document(document) = world.party_read(reads::Read::Question { task: chat, message }) else {
+        panic!("person can read the reserve question")
+    };
+    let documents::Document::Question(question) = document.as_ref() else { panic!("question document") };
+    assert_eq!(question.words.bytes.as_ref(), PLAN);
 }
 
 fn person_answers(world: &mut World, chat: u64, question: u64) {
@@ -909,7 +1033,7 @@ pub(super) fn person_answers_with(world: &mut World, chat: u64, question: u64, w
 
 #[test]
 fn a_chats_forged_answer_is_refused_by_name() {
-    let (mut world, chat, work, question) = questioning_goal();
+    let (mut world, chat, work, question) = questioning_chat_work();
     // The goal was position one in this completion. The forged answer is a
     // distinct second call, so the committed-call replay rail cannot mask it.
     let before = world.answers.len();
@@ -948,7 +1072,8 @@ fn a_chats_forged_answer_is_refused_by_name() {
 
 #[test]
 fn the_persons_inbox_answer_reaches_the_goal_with_no_chat_call() {
-    let (mut world, chat, work, question) = questioning_goal();
+    let (mut world, chat, work, question) = questioning_chat_work();
+    assert_person_can_read_plan(&mut world, chat.task, question);
     let calls = world.answers.len();
     person_answers(&mut world, chat.task, question);
     assert_eq!(world.answers.len(), calls, "no model host call relays approval");
@@ -979,9 +1104,9 @@ fn a_goals_early_finish_parks_until_the_answer_then_lands() {
     let assignments = world.assigned.len();
     advance(&mut world);
     assert_eq!(world.assigned.len(), assignments, "no run before the answer");
-    person_answers(&mut world, chat.task, question);
-    let chat_notice = admitted(&world, chat.task);
-    answer(&mut world, &chat_notice, CHAT_TURNS, tasks::End::Parked);
+    let owner = owner_turn(&mut world, chat.task);
+    owner_answers(&mut world, &owner, work.task, question, GO_AHEAD);
+    answer(&mut world, &owner, CHAT_TURNS, tasks::End::Parked);
     let resumed = admitted(&world, work.task);
     assert!(resumed.attempt > work.attempt);
     assert!(resumed.run.policy.resume, "the stock charter resumes its transcript");
@@ -1050,119 +1175,132 @@ fn an_agreed_goal_finishing_before_asking_is_parked_then_woken_and_asks() {
     assert_eq!(world.merges, 0);
 }
 
+// Use Smith's typed run boundary to spend the coordinator's ordinary turns,
+// take its finishing reserve and ask through its real named-call admission.
+fn reserve_message(
+    charter: smith_domain_run::Charter,
+    input: &[u8],
+) -> (smith_domain_run::CallName, smith_domain_run::HostInput) {
+    use skein_lib::{Env, Queue, ReplyTo, Time, Wall};
+    use smith_domain_run as run;
+    let ordinary = charter.budget.turns - charter.reserve.turns;
+    let tool = charter
+        .grants
+        .host_tools
+        .iter()
+        .find(|tool| tool.name.as_ref() == b"message")
+        .expect("coordinator's message tool");
+    let effect = tool.effect;
+    let mut limits = smith_agent_world::Settings::calm(713).limits.run;
+    limits.budget = charter.budget;
+    limits.host_tools = u32::try_from(charter.grants.host_tools.len()).expect("stock tool count");
+    limits.brief_sections = u32::try_from(charter.brief.sections.len()).expect("stock sections");
+    limits.host_input_bytes = limits.host_input_bytes.max(u32::try_from(input.len()).expect("question bytes"));
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let mut domain = run::Domain::new(&env.limits, true, 713);
+    let mut out = Queue::uncapped();
+    run::step(
+        &mut domain,
+        &env,
+        run::Event::Start {
+            tell_parts: false,
+            messages: Box::new([]),
+            window: run::Window { turns: u32::MAX, bytes: u64::MAX, largest_turn: 1 },
+            reply_to: ReplyTo::new(Token::new(1)),
+            host_run: Token::new(1),
+            identity: None,
+            activation: 1,
+            charter,
+            workspace: None,
+            transcript: None,
+            resumed: false,
+        },
+        &mut out,
+    );
+    assert!(matches!(out.pop(), Some(run::Request::Admitted { .. })), "the coordinator's run is admitted");
+    let opening = out.pop();
+    let Some(run::Request::Open { conversation, .. }) = opening else {
+        panic!("the coordinator's run opens: {opening:?}")
+    };
+    run::step(&mut domain, &env, run::Event::Started { conversation, peer: Token::new(2) }, &mut out);
+    for turn in 1..=ordinary + 1 {
+        let permit = run::completion_permit(&mut domain, conversation, env.now, run::Most::Unreserved);
+        if turn <= ordinary {
+            assert!(matches!(permit, run::CompletionPermit::Allowed), "ordinary turn {turn}: {permit:?}");
+        } else {
+            assert!(matches!(permit, run::CompletionPermit::Final { .. }), "reserve turn: {permit:?}");
+        }
+        let owner = Token::new(u64::from(turn));
+        assert_eq!(run::reserve(&mut domain, conversation, owner, run::Most::Unreserved), Ok(()));
+        assert!(run::settle_reservation(&mut domain, conversation, owner, 0));
+        run::step(
+            &mut domain,
+            &env,
+            run::Event::Used { conversation, spend: run::Spend { turns: 1, ..run::Spend::ZERO } },
+            &mut out,
+        );
+    }
+    let name = run::CallName { activation: 1, completion: ordinary + 1, position: 1 };
+    run::step(
+        &mut domain,
+        &env,
+        run::Event::Delegated {
+            conversation,
+            call: Token::new(20),
+            name,
+            ask: run::Ask::Host {
+                tool: b"message".as_slice().into(),
+                effect,
+                input: run::HostInput::attested(input.into()).expect("question input"),
+            },
+            deadline: env.now.saturating_add(Duration::from_secs(30)),
+        },
+        &mut out,
+    );
+    while let Some(request) = out.pop() {
+        if let run::Request::HostCall { name, ask: run::HostAsk::Tool { input, tool, .. }, .. } = request {
+            assert_eq!(tool.as_ref(), b"message");
+            return (name, input);
+        }
+        assert!(!matches!(request, run::Request::Return { .. }), "reserve question refused: {request:?}");
+    }
+    panic!("Smith must admit the reserve question");
+}
+
 #[test]
 fn an_agreed_goal_asks_in_its_reserve_turn() {
-    use jig_domain_core::settings as s;
-    use skein_fake_llm_domain::api::{Line, Script};
-    use smith_agent_world::{Settings, fixture};
-
-    let (mut world, chat) = stock_world();
-    // This story reaches the reserve with a short run, within the fake's 32-turn script bound.
-    let mut short = defaults().charters[0].clone();
-    short.policy.turns = 8;
-    world.send(engine::Event::Party({
-        let change = Box::new(s::Change {
-            against: temper_engine_domain_world::kinds::revision(&world.store.rows),
-            items: Box::new([s::Item {
-                setting: s::Setting::Charter(1),
-                edit: s::Edit::Set(s::Value::Charter(Box::new(short))),
-            }]),
-            running: s::Running::Stays,
-        });
-        engine::PartyInput::Act {
-            act: Box::new(jig_domain_contract::ops::Act::one(
-                jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(300)),
-                    sign_in: world.signed_in.expect("deployment owner"),
-                    key: [30; 16],
-                },
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::ChangeSettings {
-                    against: change.against,
-                    digest: [30; 32],
-                    projects: jig_domain_core::settings::application::projects(&change.items),
-                },
-            )),
-            carrying: Some(jig_domain_core::Carrying::Settings(change)),
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }
-    }));
-    world.until(Until::Ready);
-    let task = goal(&mut world, &chat, false);
-    advance(&mut world);
-    let work = admitted(&world, task);
-    let mut charter = temper_engine_smith::charter(&work);
-    assert_eq!((charter.budget.turns, charter.reserve.turns), (8, 1));
-    let mut settings = Settings::calm(713);
-    // The scripted receiver must admit the stock assignment's model-priced spend.
-    settings.limits.run.budget.spend = charter.budget.spend;
-    settings.limits.session.spend = charter.budget.spend;
-    settings.limits.run.host_tools = u32::try_from(charter.grants.host_tools.len()).expect("stock tool count");
-    settings.limits.run.brief_sections = u32::try_from(charter.brief.sections.len()).expect("stock sections");
-    // The fake provider supplies the model binding; the configured turns and reserve stay unchanged.
-    charter.llm = smith_agent_world::scripted_charter(&settings).llm;
-    charter.models = Box::new([]);
+    let mut defaults = defaults();
+    let goal = defaults.charters.iter_mut().find(|row| row.number == 5).expect("goal charter");
+    goal.policy.turns = 9;
+    goal.policy.reserve_turns = 2;
+    let (mut world, chat, work) = accepted_chat_work(&defaults);
+    let charter = temper_engine_smith::charter(&work);
+    assert_eq!((charter.budget.turns, charter.reserve.turns), (9, 2));
     let input = format!(
-        r#"{{"target":{},"form":"question","words":"{}"}}"#,
-        chat.task,
+        r#"{{"target":{chat},"form":"question","words":"{}"}}"#,
         core::str::from_utf8(PLAN).expect("plan text")
     );
-    let mut turns = Vec::new();
-    for _ in 0..charter.budget.turns - charter.reserve.turns {
-        turns.push(fixture::calls(
-            Box::new([Line::Call { name: b"finish".as_slice().into(), arguments: b"{}".as_slice().into() }]),
-            OUTPUT_PER_TURN,
-        ));
-    }
-    turns.push(fixture::calls(
-        Box::new([Line::Call { name: b"message".as_slice().into(), arguments: input.as_bytes().into() }]),
-        OUTPUT_PER_TURN,
-    ));
-    let scripts = Box::new([Script { cue: WORK_WORDS.into(), turns: turns.into() }]);
-    let mut agent = smith_agent_world::World::with_workspace_scripts_charter(
-        settings,
-        None,
-        None,
-        temper_fake_checkout::Checkout::new(),
-        scripts,
-        charter,
-    );
-    agent.run(20_000);
-    let [question] = agent.host_submissions() else { panic!("reserve question was not relayed: {:?}", agent.answer()) };
+    let (name, input) = reserve_message(charter, input.as_bytes());
+    assert_eq!(name.completion, 8, "the question uses the reserve, not an ordinary turn");
     let temper_engine_smith::Decoded::Call(decoded) =
-        temper_engine_smith::call(question.name, &question.tool, &question.input).expect("message decoded")
+        temper_engine_smith::call(name, b"message", &input).expect("message decoded")
     else {
         panic!("message reaches the root")
     };
-    let engine::CallAnswer::Sent { message, deferred: false, .. } = call(&mut world, &work, decoded.tool) else {
-        panic!("reserve question accepted")
+    let answer = call(&mut world, &work, decoded.tool);
+    let engine::CallAnswer::Sent { message, deferred: false, .. } = answer else {
+        panic!("reserve question accepted: {answer:?}")
     };
-    let reads::Answer::Page(inbox) = world.party_read(reads::Read::Inbox {
-        group: reads::Group::Questions,
-        filter: reads::Filter { project: Some(PROJECT), goal: None },
-        from: None,
-    }) else {
-        panic!("person's question inbox")
-    };
-    assert!(inbox.rows.as_slice().iter().any(|row| matches!(row,
-        reads::PageRow::Inbox(entry) if entry.object == documents::InboxObject::Question { message })));
-    let reads::Answer::Document(document) = world.party_read(reads::Read::Question { task: chat.task, message }) else {
-        panic!("person can read the reserve question")
-    };
-    let documents::Document::Question(question) = document.as_ref() else { panic!("question document") };
-    assert_eq!(question.words.bytes.as_ref(), PLAN);
-    assert!(record(&world, task).asked_requester);
+    assert_person_can_read_plan(&mut world, chat, message);
+    assert!(record(&world, work.task).asked_requester);
     assert_eq!(world.merges, 0);
 }
 
 #[test]
 fn an_agreed_goal_changes_once_answered() {
     let (mut world, chat, work, question) = questioning_goal();
+    owner_answers(&mut world, &chat, work.task, question, GO_AHEAD);
     answer(&mut world, &chat, CHAT_TURNS, tasks::End::Parked);
-    person_answers(&mut world, chat.task, question);
-    let notified = admitted(&world, chat.task);
-    answer(&mut world, &notified, CHAT_TURNS, tasks::End::Parked);
     let (change, _) = land_change(&mut world, &work);
     assert!(landed(&world, change));
 }
@@ -1170,7 +1308,7 @@ fn an_agreed_goal_changes_once_answered() {
 #[test]
 fn a_declined_agreed_goal_reports_and_changes_nothing() {
     let (mut world, chat, work, question) = questioning_goal();
-    person_answers_with(&mut world, chat.task, question, b"No; leave it alone");
+    owner_answers(&mut world, &chat, work.task, question, b"No; leave it alone");
     let words = b"Declined; no changes";
     report(&mut world, &work, WORK_TURNS, words);
     assert!(
@@ -1183,11 +1321,11 @@ fn a_declined_agreed_goal_reports_and_changes_nothing() {
 }
 
 #[test]
-fn a_chats_plain_change_request_calls_change() {
+fn a_coordinators_plain_change_request_calls_change() {
     const REQUEST: &[u8] = b"Add CSV export to widget";
     let defaults = defaults();
     let world = World::configured_stock_limits(&defaults, &model(), &box_limits());
-    let (mut world, chat) = started_world_with_words(world, &defaults, REQUEST);
+    let (mut world, chat) = started_world_with_words(world, &defaults, REQUEST, StartAs::Coordinator);
     assert!(!record(&world, chat.task).spec.asks);
     assert_eq!(record(&world, chat.task).spec.words.as_ref(), REQUEST);
     let (change, _) = land_change_with_words(&mut world, &chat, REQUEST);
@@ -1196,7 +1334,8 @@ fn a_chats_plain_change_request_calls_change() {
     assert_eq!(world.merges, 1);
     let chat = admitted(&world, chat.task);
     report(&mut world, &chat, CHAT_TURNS, b"CSV export landed");
-    assert!(record(&world, chat.task).last_reply() > 0);
+    assert!(matches!(&record(&world, chat.task).phase,
+        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == b"CSV export landed"));
 }
 
 #[test]
@@ -1206,10 +1345,10 @@ fn a_stock_chat_reads_an_absent_fix_and_replies_without_a_change() {
     const REPLY: &[u8] = b"Widget prints a table; it has no search or empty search state to fix. No files changed.";
     let defaults = defaults();
     let world = World::configured_stock_limits(&defaults, &model(), &box_limits());
-    let (mut world, chat) = started_world_with_words(world, &defaults, REQUEST);
+    let (mut world, chat) = started_world_with_words(world, &defaults, REQUEST, StartAs::Chat);
     let words = core::str::from_utf8(&chat.run.policy.instructions).expect("stock chat words");
-    assert!(words.contains("For a repository change, first read touched code through forge reads (read_forge what=branch for its head, then read_forge what=file), then call change with their request and only what you read: never describe unread code."));
-    assert!(words.contains("If a requested fix's fault is absent, change nothing: tell the person what the code has."));
+    assert!(words.contains("Read the checkout and\nits project guide"));
+    assert!(words.contains("You start nothing yourself."));
     let head =
         fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file", CODE, 1).expect("table printer");
     let answer = super::change_tool::named_read(&mut world, &chat, 93, b"read_branch", br#"{"branch":"main"}"#);

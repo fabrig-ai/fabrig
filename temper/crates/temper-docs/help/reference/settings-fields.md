@@ -22,7 +22,7 @@ Settings files and `settings show`: JSON types, bounds, effects.
 
 ## setting
 Kind and number; project for project settings.
-- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|project-ways|project-questions|project-classes|charter-words|project-words|project-landing|project-gates|project-areas|project-triager|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
+- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|project-questions|project-classes|charter-words|project-landing|project-gates|project-areas|project-triager|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
 - number:u32;>=1; omit for rules/welcome/limit kinds and unnumbered project settings.
 - project:u32;! project settings/follow/dependency. Absent: charter-words/welcome/agents/limit kinds. Landing rule: >=1; absent: deployment-wide.
 
@@ -540,20 +540,13 @@ Goal design-first/close-out switches. Absent: plans, no close-out.
 - design:bool;Coordinator delivers design before planning changes? Required.
 - close_out:bool;Coordinator makes close-out after goal lands? Required.
 
-## project-ways
-Project display. Absent: drafts true, others false, way 0.
-- drafts:bool;Whether chats can write drafts.
-- goals:bool;Whether the rail shows Goals.
-- changes:bool;Whether the rail shows Changes.
-- way:u32;Goal's starting template: project-offered, tracked set; 0 for the first.
-
 ## project-questions
 route a project's change takes when its maker names none.
 - `none`:No question route; the stock's value.
 - `up`:change's questions go up to its parent.
 
 ## project-classes
-Classes by kind and path set; absent: Agents review's table.
+Classes by kind and path set; absent: the stock classes table.
 - items:[20] class-item;table's class items.
 - sets:[6] path-set;path sets its items may name.
 
@@ -573,11 +566,6 @@ Repository-relative path patterns, uniquely numbered 1 to 6.
 
 ## charter-words
 Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence.
-
-## project-words
-How work runs headline and lede; default: way's words.
-- headline:t[120];! 1-120 UTF-8 bytes, no controls.
-- lede:t[480];! 1-480 UTF-8 bytes, no controls.
 
 ## project-landing
 Landing: next start. Copy bounds: live.

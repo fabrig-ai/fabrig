@@ -101,8 +101,6 @@ pub fn activity_root_at_limits(
     state: ProposalState,
     limits: d::Limits,
 ) -> d::Domain {
-    let drafts = state == ProposalState::LegacyWithDrafts || state == ProposalState::DesignSession;
-    let ways = d::forge::ways::Ways { drafts, ..d::forge::ways::Ways::STOCK };
     let (mut root, me_watch, watch, _, _, _, _, _, _) = f::root_at_with_values(
         d::Address::Chat { task: TASK },
         &limits,
@@ -111,8 +109,6 @@ pub fn activity_root_at_limits(
         Some(activity),
         None,
         Some(&[]),
-        Some(ways),
-        false,
         true,
     );
     let source = f::chat::messaging_root();

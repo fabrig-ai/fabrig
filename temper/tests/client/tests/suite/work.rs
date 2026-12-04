@@ -5,7 +5,6 @@ use jig_client::{Handle, Latest};
 use jig_client_kit::harness::{ClientId, Settings, Until, World};
 use jig_domain_authority as authority;
 use jig_domain_people as people;
-use jig_domain_tasks as tasks;
 use skein_fake_person::{Find, Step, Target};
 use skein_lib::{ReplyTo, Token};
 use skein_ui::{Role, State};
@@ -46,8 +45,6 @@ const SECOND_GOAL: &[u8] = b"Plan the harbour";
 const FIRST_CHAT: &[u8] = b"Sketch the orchard";
 const SECOND_CHAT: &[u8] = b"Sketch the harbour";
 const CHANGE: &[u8] = b"Plant the first tree";
-const BRANCH: &[u8] = b"temper/orchard";
-const WORKER: Token = Token::new(7);
 // Two goals, two chats and the first chat's change.
 const TASKS: u32 = 5;
 // Two running chats; the listed goals reserve no spend and the change is a procedure.
@@ -64,7 +61,7 @@ fn configuration(limits: &mut engine::Limits) -> engine::Config {
     config.core.parts = temper_engine_domain_forge::parts::kinds(fixtures::FORGE);
     config.core.defaults.rules.ceiling.notes = authority::Scopes(1);
     let executors: Box<[authority::Executor]> =
-        Box::new([authority::Executor::Charter(1), authority::Executor::Procedure(2)]);
+        Box::new([authority::Executor::Charter(1), authority::Executor::Charter(4), authority::Executor::Procedure(2)]);
     config.core.defaults.rules.ceiling.delegation.kinds.clone_from(&executors);
     config.core.defaults.rules.ceiling.delegation.depth = 2;
     let grants = GRANTS
@@ -96,6 +93,11 @@ fn configuration(limits: &mut engine::Limits) -> engine::Config {
     let owner = config.core.owners[0].clone();
     config.core.owners = Box::new([owner.clone(), people::InitialOwner { project: 0, identity: owner.identity }]);
     limits.people.initial_owners = 2;
+    fixtures::configure_copy_work(&mut config, limits);
+    let mut reviewer = config.core.defaults.charters[0].clone();
+    reviewer.number = 4;
+    reviewer.name = Some(b"reviewer".as_slice().into());
+    config.core.defaults.charters = Box::new([config.core.defaults.charters[0].clone(), reviewer]);
     temper_client_world::front::first_run_projects(&mut config, limits);
     // A pushed change waits outside the queue until the owner reviews it on the forge.
     let landing = engine::LandingRule {
@@ -115,25 +117,7 @@ fn configuration(limits: &mut engine::Limits) -> engine::Config {
     let mut projects: skein_lib::Map<u32, Box<[engine::LandingRule]>> = skein_lib::Map::with_capacity(1);
     projects.insert(FIRST, Box::new([landing.clone()])).expect("first project's landing");
     config.kinds_stock = engine::landing_stock(&[landing], &projects, 1, 4);
-    let mut stock = config.kinds_stock.into_vec();
-    for project in [FIRST, SECOND] {
-        stock.push(temper_engine_domain_forge::settings::Stock {
-            kind: 7,
-            scope: project,
-            number: 1,
-            value: temper_engine_domain_forge::settings::SizedValue {
-                size: 0,
-                value: temper_engine_domain_forge::settings::Value::Ways(
-                    temper_engine_domain_forge::settings::ProjectWays {
-                        drafts: true,
-                        goals: true,
-                        changes: true,
-                        way: 0,
-                    },
-                ),
-            },
-        });
-    }
+    let stock = config.kinds_stock.into_vec();
     config.kinds_stock = stock.into_boxed_slice();
     config
 }
@@ -176,6 +160,12 @@ fn ask(front: &mut Joint, key: u8, ask: jig_domain_people::PartyIntent) -> peopl
 }
 
 fn task(front: &mut Joint, project: u32, key: u8, words: &[u8], goal: bool) -> u64 {
+    if goal {
+        return fixtures::start_report_work(front, project, key, words, Some(0));
+    }
+    if project == FIRST {
+        return fixtures::open_copy_chat(front, project, key, words, CHAT_SPEND);
+    }
     // Both projects use the first project's configured policy; the driver's fixture
     // knows seeded projects, while the second was made through the engine.
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -185,13 +175,7 @@ fn task(front: &mut Joint, project: u32, key: u8, words: &[u8], goal: bool) -> u
     };
     let spec = &mut batch[0];
     spec.budget = people::Budget::Named;
-    spec.authority.spend = if goal { 0 } else { CHAT_SPEND };
-    if goal {
-        spec.tracked = Some(1);
-        spec.label = 2;
-        spec.flags.conversation = false;
-        spec.flags.listed = true;
-    }
+    spec.authority.spend = CHAT_SPEND;
     let people::Outcome::Created { first, .. } = ask(
         front,
         key,
@@ -220,41 +204,7 @@ fn draft(front: &mut Joint, project: u32, key: u8, words: &[u8]) -> u64 {
 
 fn change(front: &mut Joint, chat: u64) -> u64 {
     front.engine.protocol.defer_render = false;
-    front.engine.forge.as_mut().expect("forge").push_branch(7, BRANCH);
-    let mut child = temper_engine_domain_world::fixtures::report_delegate(CHANGE, Box::new([]));
-    child.executor = tasks::Executor::Procedure { connector: fixtures::FORGE, code: 2 };
-    child.authority.tools = tasks::Tools(0);
-    child.spec.parameters = Box::new([
-        tasks::Parameter::Resource {
-            name: 1,
-            connector: fixtures::FORGE,
-            resource: temper_engine_domain_forge::tag(1, 7),
-        },
-        tasks::Parameter::Bytes { name: 3, value: BRANCH.into() },
-        tasks::Parameter::Bytes { name: 10, value: CHANGE.into() },
-    ]);
-    child.contract = tasks::Contract::Change { connector: fixtures::FORGE, kind: 4, words: 128, choices: Box::new([]) };
-    let owner = &front.engine.task(chat).expect("requesting chat").authority;
-    child.authority.grants.clone_from(&owner.grants);
-    child.authority.budget.spend = CHANGE_SPEND;
-    let attempt = front.engine.task(chat).expect("running chat").attempt;
-    front.engine.call(
-        WORKER,
-        chat,
-        attempt,
-        2,
-        engine::Call { completion: 2, position: 0, tool: engine::Tool::Delegate { batch: Box::new([child]) } },
-    );
-    front.engine.settle();
-    let Some(engine::CallAnswer::Delegated(children)) = front.engine.answered(2) else {
-        panic!("change delegated: {:?}; deliveries: {:?}", front.engine.answered(2), front.engine.delivered)
-    };
-    let change = children[0].task;
-    // The requesting run yields its repository while its delegated change lands.
-    let spent = front.engine.task(chat).expect("requesting chat").run_spent();
-    front.engine.answer(WORKER, chat, attempt, spent, tasks::End::Parked, engine::Parts::none());
-    front.engine.settle();
-    change
+    fixtures::accept_change_exit(front, chat, None, CHANGE, 66, CHANGE_SPEND)
 }
 
 fn world() -> ClientWorld {
@@ -264,11 +214,12 @@ fn world() -> ClientWorld {
     limits.people.inbox_tasks = TASKS * 2;
     limits.people.requests = 12; // Adoption, project and four task creations plus client automatic Seen.
     limits.people.amendment_bytes = 8192; // Six forge grants in the creation's authority.
-    limits.authority.executors = 2;
-    limits.tasks.executor_kinds = 2;
-    limits.documents.executors = 2;
+    limits.authority.executors = 3;
+    limits.tasks.executor_kinds = 3;
+    limits.documents.executors = 3;
+    limits.tasks.charters = 2;
     limits.tasks.depth = 2;
-    limits.tasks.parameters = 3; // Change repository, pushed branch and title.
+    limits.tasks.parameters = 6; // Change repository, base, title, source, chat and way.
     limits.forge.client.pending = 8; // Goal projections, branch watches and the change's fresh reads overlap.
     limits.authority.grants = u32::try_from(GRANTS.len()).expect("fixture grants");
     limits.tasks.authority_grants = limits.authority.grants;
@@ -282,7 +233,7 @@ fn world() -> ClientWorld {
     limits.fleet.slots = SLOTS;
     limits.call_records = 3; // Two retained note answers and the change's delegation.
     limits.forge.named_calls = limits.call_records;
-    limits.tasks.spec_bytes = 384; // The landing procedure's approval question.
+    limits.tasks.spec_bytes = 1024; // The accepted offer, with its source and resolved change recipe.
     limits.tasks.inbox_bytes = 1024;
     limits.journal.result_bytes = 4096;
     limits.journal.run_bytes = 8192;
@@ -297,7 +248,8 @@ fn world() -> ClientWorld {
         &limits,
         SLOTS,
     );
-    fixtures::adopt_change_repository(&mut front);
+    front.engine.sign_in();
+    front.engine.settle();
     let outcome = ask(
         &mut front,
         61,
@@ -307,11 +259,12 @@ fn world() -> ClientWorld {
         ),
     );
     assert!(matches!(outcome, people::Outcome::ProjectMade { project: SECOND, .. }), "{outcome:?}");
+    fixtures::adopt_two_work_ways(&mut front, true);
     task(&mut front, FIRST, 62, FIRST_GOAL, true);
     task(&mut front, SECOND, 63, SECOND_GOAL, true);
     let chat = draft(&mut front, FIRST, 64, FIRST_CHAT);
-    draft(&mut front, SECOND, 65, SECOND_CHAT);
     change(&mut front, chat);
+    draft(&mut front, SECOND, 65, SECOND_CHAT);
     World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front)
 }
 

@@ -480,14 +480,9 @@ fn requires_reads_rules_that_do_not_enforce() {
 
 #[test]
 fn a_projects_kinds_are_judged() {
-    use crate::settings::{ProjectWays, ProjectWords};
     use temper_engine_domain_forge_change::Route;
-    use temper_protocol_reaches::{self as reaches, Classes, Way};
-    for (kind, expected) in [
-        (6, Value::Questions(Route::None)),
-        (8, Value::Classes(Classes::stock(Way::AgentsReview))),
-        (7, Value::Ways(ProjectWays { drafts: true, goals: false, changes: false, way: 0 })),
-    ] {
+    use temper_protocol_reaches::{self as reaches, Classes};
+    for (kind, expected) in [(6, Value::Questions(Route::None)), (8, Value::Classes(Classes::stock()))] {
         assert_eq!(crate::settings::project_stock(kind).unwrap().value, expected, "stock {kind}");
     }
     let invalid = Classes {
@@ -502,14 +497,8 @@ fn a_projects_kinds_are_judged() {
     let values = [
         (6, Value::Questions(Route::None), Ok(())),
         (6, Value::Questions(Route::Up), Ok(())),
-        (7, Value::Ways(ProjectWays { drafts: true, goals: false, changes: true, way: u32::MAX }), Ok(())),
-        (8, Value::Classes(Classes::stock(Way::AgentsReview)), Ok(())),
+        (8, Value::Classes(Classes::stock()), Ok(())),
         (8, Value::Classes(invalid), Err(Refusal::Classes(reaches::Refusal::Fixed { item: 1 }))),
-        (
-            10,
-            Value::ProjectWords(ProjectWords { headline: Box::new([b'h'; 120]), lede: Box::new([b'l'; 480]) }),
-            Ok(()),
-        ),
     ];
     for (kind, value, set_result) in values {
         assert_eq!(Kind::of(kind).unwrap().number(), kind);
@@ -525,14 +514,7 @@ fn a_projects_kinds_are_judged() {
         ] {
             assert_eq!(judge(&item, &BOUNDS), expected, "{kind}: {label}");
         }
-        let other = if kind == 6 || kind == 8 {
-            Value::Ways(ProjectWays { drafts: false, goals: false, changes: false, way: 0 })
-        } else {
-            Value::Questions(Route::None)
-        };
-        assert_eq!(judge(&Item { value: Some(other), ..base }, &BOUNDS), Err(Refusal::Value));
     }
-    let ways = Value::Ways(ProjectWays { drafts: true, goals: false, changes: false, way: 0 });
     for (line, expected) in [
         (Box::from([b'x'; 120].as_slice()), Ok(())),
         (Box::from([b'x'; 121].as_slice()), Err(Refusal::Words)),
@@ -555,23 +537,8 @@ fn a_projects_kinds_are_judged() {
         ("last charter", Item { number: 64, ..base.clone() }, Ok(())),
         ("past charters", Item { number: 65, ..base.clone() }, Err(Refusal::Number)),
         ("remove or reset", Item { value: None, ..base.clone() }, Ok(())),
-        ("ways", Item { value: Some(ways.clone()), ..base }, Err(Refusal::Value)),
-        ("project ways", Item { kind: 10, scope: PROJECT, number: 1, value: Some(ways) }, Err(Refusal::Value)),
     ] {
         assert_eq!(judge(&item, &BOUNDS), expected, "{label}");
-    }
-    for (headline, lede, expected) in [
-        (Box::from([b'h'; 120].as_slice()), Box::from([b'l'; 480].as_slice()), Ok(())),
-        (Box::from([b'h'; 121].as_slice()), Box::from(b"lede".as_slice()), Err(Refusal::Words)),
-        (Box::from(b"headline".as_slice()), Box::from([b'l'; 481].as_slice()), Err(Refusal::Words)),
-    ] {
-        let item = Item {
-            kind: 10,
-            scope: PROJECT,
-            number: 1,
-            value: Some(Value::ProjectWords(ProjectWords { headline, lede })),
-        };
-        assert_eq!(judge(&item, &BOUNDS), expected, "project words {item:?}");
     }
 }
 
@@ -1005,6 +972,37 @@ fn repair_settings_need_landed_and_bounded_counts_and_deadline() {
         match expected {
             Some(why) => assert_eq!(judged.unwrap_err().words().as_ref(), why),
             None => assert_eq!(judged, Ok(())),
+        }
+    }
+}
+
+#[test]
+fn retired_project_settings_refuse_new_values_and_accept_clears() {
+    use crate::settings::{Asked, Edit, Judged, SizedValue};
+
+    let forge = super::kinds::stocked();
+    for (kind, value, words) in [
+        (
+            7,
+            Value::Ways,
+            b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files".as_slice(),
+        ),
+        (10, Value::ProjectWords, b"kind 10, a project's words, is retired".as_slice()),
+    ] {
+        assert_eq!(crate::settings::project_stock(kind), None);
+        for value in [value, Value::Charter(1)] {
+            let set = Asked { kind, scope: PROJECT, number: 1, edit: Edit::Set(SizedValue { value, size: 0 }) };
+            let answers = forge.judge_settings(&BOUNDS, &[set]);
+            let [Judged::Refuse(why)] = answers.as_ref() else { panic!("retired setting: {answers:?}") };
+            assert_eq!(why.words().as_ref(), words);
+        }
+        for edit in [Edit::Remove, Edit::Reset] {
+            let clear = Asked { kind, scope: PROJECT, number: 1, edit };
+            let answers = forge.judge_settings(&BOUNDS, &[clear]);
+            assert!(
+                matches!(answers.as_ref(), [Judged::Same | Judged::Accept { size: 0, charter: None }]),
+                "{answers:?}"
+            );
         }
     }
 }

@@ -1,106 +1,23 @@
-//! A project's stock ways, drawn on Ask temper's page and How work runs
+//! A project's path, drawn on Ask temper's page and How work runs
 //! (temper/docs/design/client/pages/README.md and temper/docs/design/client/pages/settings.md, 2 and temper/docs/design/client/pages/chat/conversation.md, 3).
 use crate::{
     bindings::Bindings,
     look, paths,
-    words::{Shell, Word, Words},
+    words::{Word, Words},
 };
 use skein_lib::{List, bytes::copy_of};
-use skein_ui::{Builder, Role, Run, State, phrases::Hole};
-use temper_client_domain::pages::stock_ways::{StockWays, WayAct};
+use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{Address, pages::Act};
 use temper_client_protocol_wire::v1 as wire;
 
-/// The shown way's line, the column to itself, and, in the browser, its act
-/// and the drop-down naming the way shown (temper/docs/design/client/pages/ask-temper.md, 1).
-/// The terminal calls `head_acts` after the path and its foot.
-pub fn head(b: &mut Builder, ways: &StockWays, project_name: &[u8], w: &Words, bindings: &mut Bindings, project: u32) {
-    let tabs = ways.tabs();
-    let Some(index) = ways.shown() else { return };
-    let Some(tab) = tabs.get(index) else { return };
-    let line = if tab.index.is_some() {
-        tab.line.clone()
-    } else if let Some(words) = ways.words()
-        && !words.lede.is_empty()
-    {
-        copy_of(&words.lede)
-    } else {
-        w.say(Word::WayOwn, &[Hole::Name(copy_of(project_name))])
-    };
+/// The project’s own way line (temper/docs/design/client/pages/ask-temper.md, 1).
+pub fn head(b: &mut Builder, project_name: &[u8], w: &Words) {
+    let line = w.say(Word::WayOwn, &[Hole::Name(copy_of(project_name))]);
     b.open(Role::Slot);
     b.style(look::WAY_HEAD);
     b.open(Role::Paragraph);
     b.style(look::WAY_LINE);
     b.text(Run::Plain, &line);
-    b.close();
-    if w.shell == Shell::Browser {
-        head_acts(b, ways, project_name, w, bindings, project);
-    }
-    b.close();
-}
-
-/// The shown way's act and the drop-down naming it: the project's own way
-/// first, then the stock ways in read order, the way shown ticked and the way
-/// the project runs saying "current" (temper/docs/design/client/pages/ask-temper.md, 1).
-/// The terminal draws a list, the running way's "current" in words.
-pub fn head_acts(
-    b: &mut Builder,
-    ways: &StockWays,
-    project_name: &[u8],
-    w: &Words,
-    bindings: &mut Bindings,
-    project: u32,
-) {
-    let tabs = ways.tabs();
-    let Some(index) = ways.shown() else { return };
-    let Some(shown) = tabs.get(index) else { return };
-    b.open(Role::Slot);
-    b.style(look::WAY_ACTS);
-    act_button(b, ways, index, w, bindings, project);
-    b.open(Role::Slot);
-    b.style(look::WAY_PICK);
-    b.open(if w.shell == Shell::Terminal { Role::List } else { Role::Menu });
-    b.name(&w.say(Word::WayStock, &[]));
-    b.style(look::WAY_MENU);
-    if w.shell == Shell::Browser {
-        let shown_name = if shown.index.is_some() {
-            shown.name.clone()
-        } else {
-            w.say(Word::WayOwnName, &[Hole::Name(copy_of(project_name))])
-        };
-        b.menu_button(&shown_name, &w.say(Word::WayShown, &[Hole::Name(shown_name.clone())]));
-    }
-    for own in [true, false] {
-        for (at, tab) in tabs.iter().enumerate() {
-            if tab.index.is_none() != own {
-                continue;
-            }
-            let at = u32::try_from(at).expect("wire bounds tabs");
-            let name =
-                if own { w.say(Word::WayOwnName, &[Hole::Name(copy_of(project_name))]) } else { tab.name.clone() };
-            if w.shell == Shell::Terminal {
-                b.open(Role::Item);
-                b.open(Role::Button);
-                let now = if tab.current { w.say(Word::WaysNow, &[]) } else { copy_of(b"") };
-                b.name(&skein_lib::bytes::concat(&[&name, &now]));
-            } else {
-                b.open(Role::MenuItem);
-                b.name(&name);
-                if at == index {
-                    b.state(State::Selected);
-                }
-                if tab.current {
-                    b.description(&w.say(Word::WayCurrent, &[]));
-                }
-            }
-            b.bind(bindings.insert(Act::WayTab { project, tab: at }));
-            b.close();
-            if w.shell == Shell::Terminal {
-                b.close();
-            }
-        }
-    }
-    b.close();
     b.close();
     b.close();
 }
@@ -191,34 +108,6 @@ pub fn card(b: &mut Builder, stop: &wire::Stop, w: &Words, bindings: &mut Bindin
     }
     b.close();
     b.close();
-}
-
-/// The way's button, within the calling page's acts row.
-pub fn act_button(b: &mut Builder, ways: &StockWays, index: u32, w: &Words, bindings: &mut Bindings, project: u32) {
-    if let Some(act) = ways.act(index) {
-        let (word, act) = match act {
-            WayAct::Use => (Word::WaysUse, Act::UseWay { project, way: index }),
-            WayAct::Keep => (Word::WaysKeep, Act::KeepWay { project }),
-        };
-        b.open(Role::Button);
-        b.style(look::WAYS_USE);
-        b.name(&w.say(word, &[]));
-        b.bind(bindings.insert(act));
-        if ways.sending() {
-            b.state(State::Disabled);
-        }
-        b.close();
-    }
-}
-
-/// The refusal of the last act, where there is one.
-pub fn refused(b: &mut Builder, ways: &StockWays, w: &Words) {
-    if let Some(refused) = ways.refused() {
-        b.open(Role::Alert);
-        b.style(look::WAYS_REFUSED);
-        crate::cards::refusal(b, w, refused);
-        b.close();
-    }
 }
 
 fn text(b: &mut Builder, role: Role, words: &[u8], style: Option<skein_ui::Style>) {

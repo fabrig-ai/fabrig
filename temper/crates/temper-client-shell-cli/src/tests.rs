@@ -589,8 +589,17 @@ fn two_writes_get_two_ordered_terminals() {
 #[test]
 fn an_unwritable_act_says_not_kept_and_nothing_sent() {
     let text = vec![b'x'; 32768];
-    let words =
-        [b"chat".as_slice(), b"start", b"--template", b"chat", &text, b"--project", b"shop", b"--key", b"start-chat"];
+    let words = [
+        b"chat".as_slice(),
+        b"start",
+        b"--template",
+        b"ask-temper",
+        &text,
+        b"--project",
+        b"shop",
+        b"--key",
+        b"start-chat",
+    ];
     let mut f = fixtures::Disk::act_words_with(&words, fixtures::small_store(&[]));
     f.host.test_document_bytes(32768);
     f.answer_kept();
@@ -1149,9 +1158,23 @@ fn a_call_read_from_stdin_that_names_a_file_is_usage() {
     assert!(f.no_directory());
 }
 #[test]
+fn a_refused_chat_template_exits_one_without_sending_or_keeping_a_start() {
+    let mut f = fixtures::Frame::act_words_with(
+        &[b"chat", b"start", b"--template", b"chat", b"hello", b"--project", b"shop", b"--key", b"start-chat"],
+        fixtures::small_store(&[]),
+    );
+    f.sign_in_then_deliver_me();
+    assert_eq!(f.exit(), Some(Exit::Code(1)));
+    assert_eq!(f.stdout(), b"");
+    assert_eq!(f.stderr(), b"temper ctl: chat start: --template starts Ask temper alone, and chat is no Ask temper template; start a chat with no --template, or work with work start --way NAME: shop offers no ways\n");
+    assert!(!f.act_sent());
+    assert_eq!(f.root_kept(), 0);
+}
+
+#[test]
 fn text_dash_reads_stdin() {
     let mut f = fixtures::Frame::act_words_with(
-        &[b"chat", b"start", b"--template", b"chat", b"-", b"--project", b"shop", b"--key", b"start-chat"],
+        &[b"chat", b"start", b"--template", b"ask-temper", b"-", b"--project", b"shop", b"--key", b"start-chat"],
         fixtures::small_store(&[]),
     );
     f.input = b"hello";

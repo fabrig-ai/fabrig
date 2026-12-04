@@ -1,7 +1,7 @@
 //! The project's checked table (temper/docs/design/domain/forge/attention.md, 6).
 use crate::{
     Act, Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATTERN_BYTES, PATTERNS, PathSet, Refusal, SETS, Subject,
-    WORDS_BYTES, Way, well_formed,
+    WORDS_BYTES, well_formed,
 };
 use alloc::boxed::Box;
 
@@ -149,27 +149,24 @@ impl Classes {
         Ok(())
     }
     #[must_use]
-    pub fn stock(way: Way) -> Classes {
-        match way {
-            Way::YouApprove => Classes::default(),
-            Way::AgentsReview | Way::DraftFirst => Classes {
-                items: Box::new([
-                    own(Kind::Wording, Class::Decide),
-                    own(Kind::Retry, Class::Decide),
-                    own(Kind::Tests, Class::Decide),
-                    own(Kind::Implementation, Class::Ask),
-                    own(Kind::Dependency, Class::Ask),
-                    own(Kind::Departure, Class::Ask),
-                    own(Kind::Findings, Class::Ask),
-                    Item {
-                        subject: Subject::Kind(Kind::Findings),
-                        words: b"routine repairs after landing".as_slice().into(),
-                        class: Class::Decide,
-                        act: Some(Act::Repair),
-                    },
-                ]),
-                sets: Box::default(),
-            },
+    pub fn stock() -> Classes {
+        Classes {
+            items: Box::new([
+                own(Kind::Wording, Class::Decide),
+                own(Kind::Retry, Class::Decide),
+                own(Kind::Tests, Class::Decide),
+                own(Kind::Implementation, Class::Ask),
+                own(Kind::Dependency, Class::Ask),
+                own(Kind::Departure, Class::Ask),
+                own(Kind::Findings, Class::Ask),
+                Item {
+                    subject: Subject::Kind(Kind::Findings),
+                    words: b"routine repairs after landing".as_slice().into(),
+                    class: Class::Decide,
+                    act: Some(Act::Repair),
+                },
+            ]),
+            sets: Box::default(),
         }
     }
     /// The marked item's number in a checked table, or 0 if there is none.

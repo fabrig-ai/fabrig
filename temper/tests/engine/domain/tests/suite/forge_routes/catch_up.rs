@@ -1,5 +1,5 @@
 //! A goal catches its branch up through a change (temper/docs/design/domain/forge/updates.md, 1).
-use super::goal_branch::{branch_tip, goal_request};
+use super::goal_branch::branch_tip;
 use super::light_rules::change_row;
 use super::*;
 use jig_domain_link::JobKind;
@@ -20,14 +20,19 @@ pub(super) fn goal_world_with_limits(
     control: bool,
     limits: &StoryLimits,
 ) -> (World, engine::Assignment, Box<[u8]>, u64) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         true,
         STEPS,
         Gate::default(),
         None,
-        StoryLimits { merge_kind: true, merge_authority: kind, ..limits.clone() },
+        goal_branch::with_goals(StoryLimits {
+            merge_kind: true,
+            merge_authority: kind,
+            tools: Some(if control { 1023 | goal_branch::CONTROL } else { 1023 & !goal_branch::CONTROL }),
+            ..limits.clone()
+        }),
     )
     .with_landing_deployment(Box::new([engine::LandingRule {
         sets: Box::new([]),
@@ -43,29 +48,9 @@ pub(super) fn goal_world_with_limits(
         gates: Box::new([]),
         approvals: Box::new([]),
     }]));
-    world.adopt();
+    let mut world = goal_branch::method(world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal request")
-    };
-    let family = jig_domain_core::ToolFamilies::JIG.control.0;
-    if control {
-        batch[0].authority.tools |= family;
-    } else {
-        batch[0].authority.tools &= !family;
-    }
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     let head = branch_tip(&mut world, &branch);

@@ -32,8 +32,6 @@ fn path_probe_scripts(_forge: std::net::SocketAddr) -> Box<[skein_fake_llm_domai
 }
 fn path_probe_steps(engine: &std::path::Path) -> Vec<temper_real_loop_world::calls::Step> {
     use temper_real_loop_world::calls::call;
-    let mut steps = fixtures::signed_chat("path-probe");
-    let chat = steps.pop().expect("chat opener");
     let mut items = fixtures::setup_items(engine).expect("chat settings");
     items[0]["set"]["shell"] = true.into();
     std::fs::write(
@@ -41,7 +39,8 @@ fn path_probe_steps(engine: &std::path::Path) -> Vec<temper_real_loop_world::cal
         serde_json::to_vec(&serde_json::json!({"items":items})).expect("shell charter settings JSON"),
     )
     .expect("shell charter settings");
-    steps.extend([
+    vec![
+        temper_real_loop_world::calls::sign_in(D1),
         // The cluster's membership transaction is revision 2, before this story's charter.
         call(D1, argv!["settings", "apply", file("shell-settings.json"), "--against", "2", "--key", "shell-chat"]),
         call(
@@ -63,12 +62,11 @@ fn path_probe_steps(engine: &std::path::Path) -> Vec<temper_real_loop_world::cal
                 "probe-home"
             ],
         ),
-        chat,
+        call(D1, argv!["chat", "start", "--project", fixtures::PROJECT, "--key", "path-probe", scripts::WORDS]),
         call(D1, argv!["task", "show", task(PROBE_CHAT), "--until", "replied"]),
         call(D1, argv!["chat", "close", task(PROBE_CHAT), "--key", "close-path-probe"]),
         call(D1, argv!["task", "show", task(PROBE_CHAT), "--until", "ended"]),
-    ]);
-    steps
+    ]
 }
 #[test]
 fn an_agents_shell_finds_a_program_only_on_its_workers_path() {
@@ -81,7 +79,7 @@ fn an_agents_shell_finds_a_program_only_on_its_workers_path() {
         temper_real_loop_world::forge::Fixture {
             configure: |deployment, agent, forge| {
                 temper_real_loop_world::landing::configure(deployment, agent, forge);
-                // The offer must fit charters 1 and 4 and the copy chat (17) brought at start.
+                // The offer must fit the landing and copy-chat charters.
                 deployment.jig_over("documents.lines", 3);
                 // The probe's chat parks at wait; its person ends it after reading.
                 fixtures::requester(deployment);

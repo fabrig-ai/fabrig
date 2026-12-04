@@ -162,11 +162,11 @@ pub fn edges<'a>(
     tools: tasks::Tools,
     batch: &[StartCall],
 ) -> Result<Box<[Edge<'a>]>, ChangeRefused> {
-    if task.recipes.is_none() {
+    let Some(recipes) = work_tools::work_recipes(task) else {
         return Err(ChangeRefused::Words(
             b"start: this task is no standing role and has no work with a way".as_slice().into(),
         ));
-    }
+    };
     control(tools, batch)?;
     let mut picked = List::with_capacity(u32::try_from(batch.len()).or(Err(BAD_BATCH))?);
     for start in batch {
@@ -191,7 +191,7 @@ pub fn edges<'a>(
             }
             Edge::Advisor
         } else {
-            let (recipes, recipe) = match work_members::edge(connector, task, call.recipe.as_deref(), Delegates::Any) {
+            let recipe = match work_members::edge(connector, task, recipes, call.recipe.as_deref(), Delegates::Any) {
                 Ok(edge) => edge,
                 Err(why) => return Err(work_tools::refused(why)),
             };

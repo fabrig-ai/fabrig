@@ -83,6 +83,11 @@ pub enum In {
         by: notes::Recall,
         page: u32,
     },
+    /// Erase the goal scope notes of tasks whose executor is this charter.
+    EraseCharterNotes {
+        owner: Token,
+        charter: u32,
+    },
 }
 
 impl In {
@@ -94,7 +99,8 @@ impl In {
             | Self::Period { .. }
             | Self::StartRecurring { .. }
             | Self::Index { .. }
-            | Self::Recall { .. } => Class::New,
+            | Self::Recall { .. }
+            | Self::EraseCharterNotes { .. } => Class::New,
             Self::Status { .. }
             | Self::EntranceJudged { .. }
             | Self::Charters { .. }
@@ -343,6 +349,13 @@ pub enum Out {
         owner: Token,
         why: notes::Refusal,
     },
+    /// Terminal for a charter walk. Counts include only pages erased, even on failure.
+    CharterNotesErased {
+        owner: Token,
+        scopes: u64,
+        notes: u64,
+        result: Result<(), EraseCharterNotesFailure>,
+    },
     /// A brief failed, for the application's log (`domain/engine/briefs.md`, 1.1).
     BriefFailed {
         task: u64,
@@ -350,4 +363,17 @@ pub enum Out {
     },
     /// A task escalation could not be routed.
     RestoreRefused,
+}
+
+/// Why a charter walk could not run to completion.
+#[derive(Hash, Debug)]
+pub enum EraseCharterNotesFailure {
+    /// The notes operation and its pending charter request are both occupied.
+    Busy,
+    /// The engine stopped before the walk finished.
+    Stopping,
+    /// The store returned something other than the requested page or task record.
+    InvalidPage,
+    /// The store refused a goal-lines page or an ended task lookup.
+    Load(super::store::Failure),
 }

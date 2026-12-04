@@ -39,6 +39,12 @@ The simulated loader and the shell stories' host copy both append this commit
 from the shared `temper-deployment-fixtures` helper. The kept bytes predate
 that open and do not change.
 
+`prepare_log` then appends the operator's settings revision. It removes
+charters 1 and 12 from delegation in the rules and policies (including the
+world's policy 2) and resets any overlays of either. The edits use the
+registry's conversion back to the kept layouts, advance the deployment
+header, and leave the old revision held by live work.
+
 The focused reader `golden::floor_golden_store_opens_and_serves_the_kept_person` starts
 with production sets and compares both patch and job events with the empty
 `upgraded.txt`. No configuration override needs raising at this build. It
@@ -50,10 +56,10 @@ The story supplies the literals in `src/golden.rs`: installation `[9; 16]`,
 deployment `[7; 16]`, person/project 1, account 3 and source 2, repository
 `playground/widget`, task 2's landing commit, chat 1's three turns and reply,
 task 7's attempt 6 and Recheck. A plain reopen leaves task 7 due at attempt 6,
-turn 1; the next task number is 8. The rehearsal decodes 304 records and
+turn 1; the next task number is 8. The rehearsal decodes 308 records and
 restores without pending work. Its broken-copy test names `jig-store-core`'s
 registered version 0 at store key `010000`. The floorless copy refuses before
 decoding. Each rehearsal leaves its source unchanged and empties its scratch.
 The floorless start preserves every existing file, adding only recovery's two
-empty log segments: store `log-00000000000000000103` and secrets
+empty log segments: store `log-00000000000000000104` and secrets
 `log-00000000000000000014` (floor.md, 5).

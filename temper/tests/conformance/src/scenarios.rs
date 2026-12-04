@@ -126,7 +126,7 @@ pub(crate) fn chat_parked(world: &World, task: u64) -> bool {
             if terminal.task == task && terminal.end == tasks::End::Parked)
     })
 }
-fn ended(world: &World, task: u64) -> bool {
+pub(super) fn ended(world: &World, task: u64) -> bool {
     world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task))))
 }
 impl ScenarioApplication for Temper {
@@ -668,37 +668,20 @@ impl ScenarioApplication for Temper {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one bounded producer fixture specifies its authority and reads task facts for diagnostics"
-)]
+pub(crate) fn recipe(name: &[u8], words: &[u8]) -> engine::StartCall {
+    engine::StartCall {
+        call: engine::ChangeCall { recipe: Some(name.into()), ..engine::ChangeCall::words(words.into(), None) },
+        advisor: None,
+        agree: None,
+    }
+}
+
 pub(crate) fn change(world: &mut World, completion: u32) -> Result<(), Violation> {
     if world.systems.state.changes.contains(&u64::from(completion)) {
         return Ok(());
     }
     world.systems.state.changes.push(u64::from(completion));
     let parent = world.systems.state.assignments[0].clone();
-    let grant = tasks::Grant {
-        connector: 0,
-        kind: 3,
-        pattern: tasks::Pattern {
-            segments: Box::new([
-                b"forge".as_slice().into(),
-                b"forge.example".as_slice().into(),
-                b"org".as_slice().into(),
-            ]),
-            last: tasks::Last::Open(b"repo".as_slice().into()),
-        },
-    };
-    let authority = tasks::Authority {
-        tools: tasks::Tools(1023),
-        grants: [3, 4, 15].map(|kind| tasks::Grant { kind, ..grant.clone() }).into(),
-        delegation: tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 4, depth: 1 },
-        budget: tasks::Budget { spend: 20, deadline: None },
-        notes: tasks::Scopes(0),
-        note_resources: Box::new([]),
-        models: tasks::Models::NONE,
-    };
     let before = world.systems.state.assignments.len();
     crate::link::call(
         world,
@@ -708,54 +691,7 @@ pub(crate) fn change(world: &mut World, completion: u32) -> Result<(), Violation
         engine::Call {
             completion: 100 + completion,
             position: 1,
-            tool: engine::Tool::Delegate {
-                batch: Box::new([engine::Delegate {
-                    recipe: None,
-                    recipes: None,
-                    charter: None,
-                    charter_scope: tasks::CharterScope::Project,
-                    executor: tasks::Executor::Procedure { connector: 0, code: 2 },
-                    spec: tasks::Spec {
-                        job: None,
-                        asks: false,
-                        words: b"Small fix".as_slice().into(),
-                        parameters: Box::new([
-                            tasks::Parameter::Resource {
-                                name: 1,
-                                connector: 0,
-                                resource: temper_engine_domain_forge::tag(
-                                    temper_engine_forge_world::REPO.forge,
-                                    temper_engine_forge_world::REPO.repository,
-                                ),
-                            },
-                            tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-                            tasks::Parameter::Bytes { name: 6, value: b"file".as_slice().into() },
-                        ]),
-                        inputs: Box::new([]),
-                    },
-                    contract: tasks::Contract::Change { connector: 0, kind: 1, words: 32, choices: Box::new([]) },
-                    authority,
-                    symbolic_grants: Box::new([tasks::Grant {
-                        connector: 0,
-                        kind: 2,
-                        pattern: tasks::Pattern {
-                            segments: Box::new([
-                                b"forge".as_slice().into(),
-                                b"forge.example".as_slice().into(),
-                                b"org".as_slice().into(),
-                                b"repo".as_slice().into(),
-                                b"branch".as_slice().into(),
-                                b"temper".as_slice().into(),
-                                parent.task.to_string().into_bytes().into(),
-                            ]),
-                            last: tasks::Last::Open(b"c".as_slice().into()),
-                        },
-                    }]),
-                    dependencies: Box::new([]),
-                    wake: Some(tasks::WakePolicy::DEFAULT),
-                    ..temper_engine_domain_world::fixtures::report_delegate(b"fixture", Box::new([]))
-                }]),
-            },
+            tool: engine::Tool::Start { batch: Box::new([recipe(b"change", b"Small fix")]) },
         },
     );
     world.drain()?;

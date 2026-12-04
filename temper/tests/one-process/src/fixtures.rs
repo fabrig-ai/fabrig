@@ -5,8 +5,7 @@ use crate::world::Settings;
 use jig_channel_kit::fixtures as channel;
 use skein_lib::{Duration, Secret};
 pub(crate) use temper_playground::documents::{
-    CHAT_WAIT_MS, CLIENTS, FORGE, FORGE_CONNECTOR, GRANT_KINDS, PROCEDURE_CODE, PRODUCER_SPEND, PRODUCER_TOOLS,
-    REPOSITORY, WORKER_USER, agent_limits,
+    CHAT_WAIT_MS, CLIENTS, FORGE, FORGE_CONNECTOR, PRODUCER_SPEND, REPOSITORY, WORKER_USER, agent_limits,
 };
 pub use temper_playground::documents::{HOOK_SECRET, KEY as LLM_TOKEN};
 pub use temper_playground::fakes::{API_TOKEN, GIT_TOKEN};
@@ -25,15 +24,7 @@ pub const BRANCH_HEAD: u64 = 2;
 pub const MOVED_BASE: u64 = 3;
 pub(crate) const MERGE_BRANCH: &[u8] = b"temper/1/c2";
 pub(crate) const PROJECT: u32 = 1;
-pub(crate) const AGENT_KIND: u16 = 1;
-// A task names the repository by forge 1 and its id, packed (domain/forge/adoption.md).
-pub(crate) const REPOSITORY_TAG: u64 = temper_engine_domain_forge::tag(1, REPOSITORY);
-pub(crate) const PARAMETER_NAMES: [u16; 3] = [1, 2, 3];
-pub(crate) const CHANGE_KIND: u16 = 1;
-pub(crate) const CHANGE_WORDS: u32 = 64;
-pub(crate) const PRODUCER_TASKS: u32 = 2;
-pub(crate) const PRODUCER_DEPTH: u32 = 1;
-pub(crate) const PRODUCER_NOTES: u32 = 0;
+pub(crate) const AGENT_KIND: u16 = 2;
 pub(crate) const CALL_TOKENS: u64 = 1;
 pub(crate) const PERSON_WAIT: Duration = Duration::from_secs(5);
 pub(crate) const FORGE_STATUSES: u32 = 8;
@@ -67,8 +58,26 @@ pub(crate) fn document() -> documents::Configuration {
     value.as_object_mut().expect("deployment").remove("world_settings");
     value
 }
+// The stock recipes refer to these executor numbers even when the world uses a small project policy.
+fn way_executors(value: &mut serde_json::Value) {
+    for project in value["world_settings"]["policies"].as_array_mut().expect("world policies") {
+        for path in ["/policy/ceiling", "/policy/roles/0/authority"] {
+            let authority = project.pointer_mut(path).expect("world authority");
+            let kinds = authority["delegation"]["kinds"].as_array_mut().expect("executor kinds");
+            kinds.retain(|kind| !(kind["kind"] == "charter" && kind["number"] == 1));
+            for number in [2, 4, 11, 17] {
+                let kind = serde_json::json!({"kind":"charter","number":number});
+                if !kinds.contains(&kind) {
+                    kinds.push(kind);
+                }
+            }
+        }
+    }
+}
 pub(crate) fn world_document() -> documents::Configuration {
     let mut value = documents::world_document_with(|value| {
+        // Repository fixtures use the stock implementer, not the removed chat charter.
+        value["world_settings"]["forge_charter"] = AGENT_KIND.into();
         crate::stories::configure(value);
         if crate::stories::uses_stock() {
             documents::chat_policy(value);
@@ -81,17 +90,57 @@ pub(crate) fn world_document() -> documents::Configuration {
         ("clients_http.calls", 9),
         ("clients.exchanges", 9),
     ]);
+    if !crate::stories::uses_stock() && !crate::stories::playground() {
+        // A delegate offer's accepted member carries the resolved recipes and its documents pin.
+        value.jig_over("people.amendment_bytes", 4096);
+    }
     crate::push::configure(&mut value);
     crate::lower::configure(&mut value);
     crate::lower::github::configure(&mut value);
     crate::m15::configure(&mut value);
     crate::public::configure(&mut value);
+    way_executors(&mut value);
+    let bound = temper_engine_service::stock::counts().1;
+    value.jig_over_all([("authority.executors", bound), ("tasks.executor_kinds", bound)]);
     if crate::stories::model_list() {
         value["world_settings"]["llm"]["providers"][0]["keep"] = serde_json::json!(["*"]);
         value["world_settings"]["llm"]["providers"][0]["endpoint"] =
             value["world_settings"]["llm"]["endpoints"][0]["name"].clone();
     }
     value
+}
+/// Attach the fixture's repository as a home before starting a named way.
+pub(crate) fn adopt_home() -> [crate::ctl::Command; 3] {
+    use crate::ctl::Command;
+    [
+        Command::new(&[
+            b"forge",
+            b"connect",
+            b"forgejo-admin",
+            b"/setup/admin.token",
+            b"--api",
+            b"127.0.0.1:3000",
+            b"--git",
+            b"http://127.0.0.1:3000",
+            b"--key",
+            b"work-forge",
+        ]),
+        Command::new(&[b"forge", b"list", b"--until", b"connected:1"]),
+        Command::new(&[
+            b"repository",
+            b"adopt",
+            b"--project",
+            b"1",
+            b"--owner",
+            b"acme",
+            b"--name",
+            b"app",
+            b"--landing",
+            b"main",
+            b"--key",
+            b"work-home",
+        ]),
+    ]
 }
 pub(crate) fn files() -> temper_service::settings::Files {
     let mut files = documents::files();
@@ -178,7 +227,7 @@ pub(crate) fn adoption_given() -> temper_service::stock::Given {
     match GIVEN.get_or_init(|| crate::stories::given(&document())) {
         Given::Stock => Given::Stock,
         Given::Running { given, providers, fixed } => given.with_providers(providers.clone(), fixed.clone()),
-        Given::Own { jig, forge, ways } => {
+        Given::Own { jig, forge } => {
             let mut policies = skein_lib::Map::with_capacity(jig.policies.capacity());
             for (number, policy) in &jig.policies {
                 policies.insert(*number, policy.clone()).expect("adoption policies");
@@ -196,7 +245,6 @@ pub(crate) fn adoption_given() -> temper_service::stock::Given {
                     models: jig.models.clone(),
                 },
                 forge: forge.clone(),
-                ways: ways.clone(),
             }
         }
     }

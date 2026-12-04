@@ -5,11 +5,9 @@ use jig_domain_core as core;
 use jig_domain_core_vocabulary::{people, tasks};
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_boundary::{ChangeCall, ChangeLlm, RoleWork, StartWork as Start};
-use temper_engine_domain_forge as forge;
 use temper_engine_domain_ways::WorkDeadline;
 use temper_engine_domain_ways::work::{Refusal, offers};
 use temper_protocol_ways::{Fault, Grant, GrantValue, read_grant};
-pub const OUTSIDE: &[u8] = b"recipe: this task has no work with a way";
 
 mod brief;
 pub use brief::start_brief;
@@ -17,6 +15,13 @@ pub use brief::start_brief;
 #[must_use]
 pub fn role(task: &tasks::RunContext) -> bool {
     task.ended_by == tasks::EndedBy::Standing
+}
+
+/// A chat keeps a copy recipe, but is no work (temper/docs/design/domain/ways/roots.md, 2).
+#[must_use]
+pub fn work_recipes(task: &tasks::RunContext) -> Option<&tasks::Recipes> {
+    let recipes = task.recipes.as_deref()?;
+    if recipes.name.as_ref() == b"chat" { None } else { Some(recipes) }
 }
 
 /// Read the calling role's live words, never its run's opening brief or its delegates' words.
@@ -41,22 +46,20 @@ pub fn grant_fault(faults: &[Fault]) -> Box<[u8]> {
     bytes::concat(&[b"line ", line.as_bytes(), b": ", &fault.why])
 }
 
-/// An unnamed stock call keeps the legacy path; an unread home is not a stock catalog.
+/// A run outside work cannot make a batch member that would be work (domain/ways/roots.md, 3).
 #[must_use]
-pub fn starts_way(forge: &forge::Domain, project: u32, work: &RoleWork) -> bool {
-    if member(work).is_some() {
-        return true;
-    }
-    let Some(home) = forge.home(project) else { return false };
-    let Some(row) = forge.temper_revision(project) else { return true };
-    row.home != home.provider
-        || row.number == 0
-        || row.commit.is_none()
-        || offers::file(row, offers::WAYS_TOML).is_some()
+pub fn outside_work(inputs: crate::work_members::Inputs<'_>, project: u32, tool: &[u8]) -> Box<[u8]> {
+    let digits = Decimal::of(u64::from(project));
+    let project_name = inputs.settings.project_name(project).unwrap_or(digits.as_bytes());
+    let listing = match offers::catalog(inputs.forge.home(project), inputs.forge.temper_revision(project)) {
+        Ok(catalog) => bytes::concat(&[project_name, b" offers ", &offers::start_names(&catalog)]),
+        Err(why) => bytes::concat(&[project_name, b": ", &temper_engine_domain_ways::work::tool_refusal_words(why)]),
+    };
+    bytes::concat(&[tool, b": task 1 would be work, which starts in a way; ", &listing])
 }
 
 #[must_use]
-pub fn member(work: &RoleWork) -> Option<&'static [u8]> {
+fn member(work: &RoleWork) -> Option<&'static [u8]> {
     if work.way.is_some() {
         Some(b"way")
     } else if work.into.is_some() {

@@ -1,24 +1,27 @@
 //! Reviewed landing from an Open program chat (temper/docs/design/testing/tiers.md, 1.5).
 use super::{
-    Caller, Exit, Host, Local, Proc, Story, Time, command, declare, documents, fixtures, observations, run, sign_in,
-    stories, task_number, verify, world,
+    Caller, Exit, Host, Local, Proc, Story, Time, command, declare, documents, observations, run, sign_in, stories,
+    task_number, verify, world,
 };
 use serde_json::{Value, json};
 use skein_fake_forge_domain::{Observation, api};
 use skein_io::kernel::ServiceSignal;
 use smith_fake_claude::{Seen, Selection};
 use temper_fixtures::landing_story::{
-    CODING_WORDS, ChangeAuthority, EDIT, LANDED, README, REQUESTED, REVIEW_WORDS, change_result, delegate_input,
-    readme_text, verdict,
+    CODING_WORDS, EDIT, LANDED, README, REQUESTED, change_result, readme_text, verdict,
 };
 
 const WORDS: &str = "Land a small change";
 const ACCOUNT_LIST: usize = 3;
-const CHAT: usize = 11;
-const FIRST_REPLY: usize = 13;
-const TREE: usize = 14;
-const LAST_REPLY: usize = 17;
-const ENDED: usize = 20;
+const CHAT: usize = 12;
+const FIRST_REPLY: usize = 14;
+const DIGEST: usize = 15;
+const ACCEPTED: usize = 16;
+const LANDED_REPLY: usize = 20;
+const LANDED_IDLE: usize = 21;
+const FOLLOW_UP_REPLY: usize = 24;
+const ENDED: usize = 27;
+const FOLLOW_UP: &str = "The README edit passed CI and review.";
 
 thread_local! { static LANDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 pub(super) fn active() -> bool {
@@ -27,14 +30,8 @@ pub(super) fn active() -> bool {
 
 pub(super) fn configure(value: &mut documents::Configuration) {
     let forge = value.forge.to_string();
-    let policy = &mut value["world_settings"]["policies"][0]["policy"];
-    let grants = [1, 2, 3, 4, 7, 8, 10, 11, 12, 13]
-        .map(|kind| json!({"connector":1,"kind":kind,"pattern":{"segments":["forge"],"last":"open","value":""}}));
-    let authority = json!({"tools":1,"grants":grants,"delegation":{"kinds":[{"kind":"charter","number":1},{"kind":"charter","number":4},{"kind":"procedure","number":2}],"tasks":8,"depth":4},"budget":{"spend":100,"deadline_unix_seconds":null},"notes":0,"note_resources":[]});
-    policy["ceiling"] = authority.clone();
-    policy["roles"][0]["authority"] = authority;
-    policy["roles"][0]["authority"]["budget"]["spend"] = 64.into();
-    policy["projections"] = grants.into();
+    value["world_settings"]["empty_projects"] = true.into();
+    documents::chat_policy(value);
     value["world_settings"]["landing"]["projects"] = json!([{"project":1,"rules":[{
         "connector":1,"kind":4,"pattern":{"segments":["forge",forge,"acme","app","branch"],"last":"exact","value":"main"},
         "enforce":true,"ci":true,"up_to_date":true,
@@ -50,10 +47,13 @@ pub(super) fn configure(value: &mut documents::Configuration) {
         ("tasks.project_tasks", 8),
         ("tasks.tree_tasks", 8),
         ("tasks.result_bytes", 512),
-        ("tasks.authority_bytes", 512),
-        ("tasks.authority_grants", 12),
+        ("tasks.authority_bytes", 2048),
+        ("tasks.parameters", 10),
+        ("tasks.spec_bytes", 2048),
+        ("tasks.authority_grants", 16),
         ("tasks.authority_segments", 9),
-        ("tasks.executor_kinds", 4),
+        ("tasks.executor_kinds", temper_engine_service::stock::counts().1),
+        ("authority.executors", temper_engine_service::stock::counts().1),
         ("people.amendment_bytes", 2048),
         ("people.inbox_tasks", 16),
         ("authority.grants", 16),
@@ -61,13 +61,23 @@ pub(super) fn configure(value: &mut documents::Configuration) {
     ]);
 }
 
-pub(super) fn give(given: &mut temper_service::stock::Given) {
-    let temper_service::stock::Given::Own { jig, .. } = given else { unreachable!("landing defaults") };
-    jig.templates[0].flags.ended_by = jig_domain_tasks::EndedBy::Requester;
+pub(super) fn give(document: &documents::Configuration, given: &mut temper_service::stock::Given) {
+    let temper_service::stock::Given::Own { jig, forge } = given else { unreachable!("landing defaults") };
+    let mut stock = jig.policies.get(&1).expect("stock policy").clone();
+    stock.name = None;
+    *jig.policies.get_mut(&2).expect("fixture policy") = stock;
+    // The full change path needs the stock head/ancestry job as well as the
+    // program producer and reviewer. Keep the fixture's project floor.
+    let limits = temper_service::limits::engine(&document.jig, &document.limits).expect("landing limits");
+    let mut defaults = temper_service::stock::forge(&limits).into_vec();
+    defaults.extend(forge.iter().filter(|row| row.scope == 1).cloned());
+    *forge = defaults.into_boxed_slice();
 }
 
 struct Judge {
     controls: skein_world::Controls,
+    transport: temper_fake_git_hosted::Typed,
+    store: std::rc::Rc<std::cell::RefCell<super::Store>>,
     answered: usize,
     started: bool,
     stopping: bool,
@@ -82,6 +92,7 @@ impl Judge {
             ACCOUNT_LIST => {
                 verify(caller, ACCOUNT_LIST)?;
                 command(caller, &["account", "list", "--json"]);
+                command(caller, &["project", "make", "Program", "--key", "program-project"]);
                 command(
                     caller,
                     &[
@@ -115,21 +126,36 @@ impl Judge {
                         "adopt-app",
                     ],
                 );
-                command(
-                    caller,
-                    &["chat", "start", "--template", "chat", "--project", "1", "--key", "program-land", WORDS],
-                );
+                command(caller, &["chat", "start", "--project", "1", "--key", "program-land", WORDS]);
             }
             CHAT => {
                 let task = task_number(&caller.answers[CHAT].output)?.to_owned();
-                command(caller, &["task", "show", &task, "--until", "replied"]);
+                command(caller, &["task", "show", &task, "--until", "offered"]);
                 command(caller, &["chat", "show", &task]);
-                command(caller, &["task", "show", &task, "--tree", "--json"]);
+                command(caller, &["task", "show", &task, "--json"]);
+                command(
+                    caller,
+                    &["task", "accept", &task, "1", "--as-allowed", "--key", "start-program-change", "--json"],
+                );
             }
-            TREE => {
-                let (child, digest) = tree(&caller.answers[TREE].output)?;
+            ACCEPTED => {
+                let accepted: Value =
+                    serde_json::from_slice(&caller.answers[ACCEPTED].output).map_err(|why| why.to_string())?;
+                let child =
+                    accepted["task"].as_u64().ok_or_else(|| format!("accepted change task: {accepted}"))?.to_string();
+                let digest = digest(&caller.answers[DIGEST].output)?;
                 let task = task_number(&caller.answers[CHAT].output)?.to_owned();
-                command(caller, &["task", "show", &child.to_string(), "--until", "ended"]);
+                command(caller, &["change", "show", &child]);
+                command(caller, &["change", "show", &child, "--until", "landed"]);
+                command(caller, &["task", "show", &task, "--since", &digest, "--until", "replied"]);
+                command(caller, &["chat", "show", &task]);
+                command(caller, &["task", "show", &task, "--until", "phase:idle", "--json"]);
+            }
+            LANDED_IDLE => {
+                // A parked chat cancels without another turn. Exercise its second resume with a person's words.
+                let digest = digest(&caller.answers[LANDED_IDLE].output)?;
+                let task = task_number(&caller.answers[CHAT].output)?.to_owned();
+                command(caller, &["task", "message", &task, "What passed?", "--key", "program-follow-up"]);
                 command(caller, &["task", "show", &task, "--since", &digest, "--until", "replied"]);
                 command(caller, &["chat", "show", &task]);
                 command(caller, &["task", "show", &task, "--until", "phase:idle"]);
@@ -147,6 +173,16 @@ impl Judge {
         else {
             return Err("service and caller first".into());
         };
+        if let Some(address) = service.observer.hooks {
+            let mut forge = self.transport.forge.borrow_mut();
+            if forge.hooks.is_none() {
+                forge.hooks = Some(skein_fake_forge_forgejo::delivery::Endpoint {
+                    forge: 1,
+                    host: address.to_string().into_bytes().into(),
+                    secret: skein_lib::Secret::new(super::fixtures::HOOK_SECRET.into()),
+                });
+            }
+        }
         if !self.started
             && let Some(link) = service.service.links().pop()
         {
@@ -186,17 +222,10 @@ impl Judge {
     }
 }
 
-fn tree(output: &[u8]) -> Result<(u64, String), String> {
+fn digest(output: &[u8]) -> Result<String, String> {
     let value: Value = serde_json::from_slice(output).map_err(|why| why.to_string())?;
-    let tree = &value["tree"];
-    let root = tree["root"]["task"].as_u64().ok_or_else(|| format!("tree root: {value}"))?;
-    let mut children = tree["rows"].as_array().ok_or("tree rows")?.iter().filter(|node| node["parent"] == root);
-    let child = children.next().and_then(|node| node["chip"]["task"].as_u64()).ok_or("child task number")?;
-    if children.next().is_some() {
-        return Err(format!("expected one child task: {value}"));
-    }
-    let digest = value["task"]["digest"].as_str().ok_or_else(|| format!("task digest: {value}"))?;
-    Ok((child, digest.to_owned()))
+    let task = value.get("task").filter(|task| task.is_object()).unwrap_or(&value);
+    task["digest"].as_str().map(str::to_owned).ok_or_else(|| format!("task digest: {value}"))
 }
 
 impl skein_world::Referee<Proc> for Judge {
@@ -225,7 +254,38 @@ impl skein_world::Referee<Proc> for Judge {
         (!self.drained).then_some(self.deadline)
     }
     fn overdue(&self, now: Time) -> Option<String> {
-        (!self.drained && now >= self.deadline).then(|| format!("landing after {} calls", self.answered))
+        (!self.drained && now >= self.deadline).then(|| {
+            use temper_engine_domain::Record;
+            use temper_engine_domain_forge::Stored;
+            let machine = super::ProgramMachine(temper_playground::machine::Machine(
+                temper_playground::programs::parameters().disk.clone(),
+            ));
+            let bytes = observations(&machine, super::SOURCE);
+            let seen = smith_fake_claude::selections(&bytes);
+            let store = self.store.borrow();
+            let phases = store
+                .rows
+                .values()
+                .filter_map(|row| match row {
+                    Record::Core(jig_domain_core::Record::Tasks(
+                        jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
+                    )) => Some((task.number, &task.phase)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            let change = store.rows.values().find_map(|row| match row {
+                Record::Forge { row } if let Stored::ChangeHot(hot) = row.as_ref() => Some(&hot.change),
+                _ => None,
+            });
+            let repo = store.rows.values().find_map(|row| match row {
+                Record::Forge { row } if let Stored::Repository(repo) = row.as_ref() => Some((repo.kinds, repo.ci)),
+                _ => None,
+            });
+            format!(
+                "landing after {} calls: repo {repo:?}, program {seen:?}, tasks {phases:?}, change {change:?}",
+                self.answered
+            )
+        })
     }
     fn passed(&self) -> bool {
         self.drained && self.finding.is_none()
@@ -236,12 +296,16 @@ impl skein_world::Referee<Proc> for Judge {
 pub fn reviewed_edit() {
     stories::set(Story::Adopt);
     stories::setup_settings(world::Phase::Story);
-    world::lower_store(Some(std::rc::Rc::new(std::cell::RefCell::new(super::Store::new()))));
-    let transport = stories::forge_with_readme(Story::Adopt, Some((README, EDIT)));
+    let store = std::rc::Rc::new(std::cell::RefCell::new(super::Store::new()));
+    world::lower_store(Some(store.clone()));
+    // A red base asks for its own repair. Here both base and edit pass CI.
+    let transport = stories::forge_with_readme(Story::Adopt, Some((README, README)));
     let outcome = LANDING.with(|slot| {
         slot.set(true);
-        let outcome = run(&program_story(fixtures::REPOSITORY_TAG, README), &transport, |controls| Judge {
+        let outcome = run(&program_story(README), &transport, |controls| Judge {
             controls,
+            transport: transport.clone(),
+            store: store.clone(),
             answered: 0,
             started: false,
             stopping: false,
@@ -273,11 +337,13 @@ fn check_chat(caller: &Caller) {
     assert!(caller.answers.iter().all(|answer| answer.exit == Exit::Code(0)), "including final chat end join");
     let first = std::str::from_utf8(&caller.answers[FIRST_REPLY].output).expect("first chat read");
     assert_eq!(first.matches(REQUESTED).count(), 1, "{first}");
-    let text = std::str::from_utf8(&caller.answers[LAST_REPLY].output).expect("final chat read");
+    let text = std::str::from_utf8(&caller.answers[LANDED_REPLY].output).expect("landing reply read");
     assert!(text.find(REQUESTED).expect("first reply") < text.find(LANDED).expect("last reply"), "{text}");
     for reply in [REQUESTED, LANDED] {
         assert_eq!(text.matches(reply).count(), 1, "{text}");
     }
+    let follow_up = std::str::from_utf8(&caller.answers[FOLLOW_UP_REPLY].output).expect("follow-up reply read");
+    assert!(follow_up.contains(FOLLOW_UP), "{follow_up}");
 }
 
 fn check_forge(forge: &mut skein_fake_peers::forge::Forge) {
@@ -303,19 +369,22 @@ fn check_program(bytes: &[u8]) {
     let observations = smith_fake_claude::observations(bytes);
     let prints: Vec<_> =
         observations.iter().filter(|seen| seen.arguments.first().is_some_and(|arg| arg == "-p")).collect();
-    assert_eq!(prints.len(), 4, "{observations:?}");
+    assert_eq!(prints.len(), 5, "{observations:?}");
     let argument = |index: usize, flag: &str| {
         prints[index].arguments.windows(2).find(|pair| pair[0] == flag).expect("program flag")[1].as_str()
     };
-    assert_eq!(argument(3, "--resume"), argument(0, "--session-id"));
+    for resumed in [3, 4] {
+        assert_eq!(argument(resumed, "--resume"), argument(0, "--session-id"));
+    }
     assert!(prints[..3].iter().all(|print| !print.arguments.iter().any(|arg| arg == "--resume")));
     assert_eq!(
         smith_fake_claude::selections(bytes),
         [
             Seen::Selected { script: Selection::Cued(0), turn: 0 },
             Seen::Selected { script: Selection::Cued(1), turn: 0 },
-            Seen::Selected { script: Selection::Cued(2), turn: 0 },
+            Seen::Selected { script: Selection::Otherwise, turn: 0 },
             Seen::Selected { script: Selection::Cued(0), turn: 1 },
+            Seen::Selected { script: Selection::Cued(0), turn: 2 },
         ]
     );
     let acts: Vec<_> =
@@ -330,7 +399,7 @@ fn check_program(bytes: &[u8]) {
 }
 
 /// The program twin uses built-in file acts and an Open chat's text replies.
-fn program_story(repository: u64, readme: &[u8]) -> smith_fake_claude::Story {
+fn program_story(readme: &[u8]) -> smith_fake_claude::Story {
     use smith_fake_claude::{Script, Step, Story, Turn};
     let call = |tool: &str, input| Step::Call { tool: tool.into(), input };
     let (original, changed) = readme_text(readme, EDIT);
@@ -343,42 +412,30 @@ fn program_story(repository: u64, readme: &[u8]) -> smith_fake_claude::Story {
                     Turn {
                         steps: vec![
                             call(
-                                "delegate",
-                                delegate_input(
-                                    ChangeAuthority { coding_kind: 1, scope: None },
-                                    repository,
-                                    CODING_WORDS,
-                                ),
+                                "deliver",
+                                json!({"fields":{"way":"change","title":CODING_WORDS,"body":"Update the README."}}),
                             ),
                             Step::Text(REQUESTED.into()),
                         ],
                         ..Turn::default()
                     },
                     Turn { steps: vec![Step::Text(LANDED.into())], ..Turn::default() },
+                    Turn { steps: vec![Step::Text(FOLLOW_UP.into())], ..Turn::default() },
                 ],
             },
             Script {
                 cue: format!("## Task\n\n{CODING_WORDS}"),
-                turns: vec![Turn {
-                    steps: vec![
-                        Step::Act { tool: "Read".into(), input: json!({"file_path":"README.md"}) },
-                        Step::Act {
-                            tool: "Edit".into(),
-                            input: json!({"file_path":"README.md","old_string":original,"new_string":changed}),
-                        },
-                        Step::Outcome { input: json!({"outcome":change_result()}) },
-                    ],
-                    ..Turn::default()
-                }],
-            },
-            Script {
-                cue: REVIEW_WORDS.into(),
-                turns: vec![Turn {
-                    steps: vec![Step::Outcome { input: json!({"outcome":verdict()}) }],
-                    ..Turn::default()
-                }],
+                turns: vec![Turn::new(vec![
+                    Step::Act { tool: "Read".into(), input: json!({"file_path":"README.md"}) },
+                    Step::Act {
+                        tool: "Edit".into(),
+                        input: json!({"file_path":"README.md","old_string":original,"new_string":changed}),
+                    },
+                    Step::Outcome { input: json!({"outcome":change_result()}) },
+                ])],
             },
         ],
+        turns: vec![Turn::new(vec![Step::Outcome { input: json!({"outcome":verdict()}) }])],
         ..Story::default()
     }
 }

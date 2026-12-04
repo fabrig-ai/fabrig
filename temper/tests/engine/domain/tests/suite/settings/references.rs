@@ -27,8 +27,7 @@ fn a_retired_producer_is_refused_while_named() {
         })
         .expect("stock kind 3 number 1: the change call's default producer");
     assert_eq!(producer, 2);
-    // Leave the stock template and its work intact. Only competing authority
-    // references are cleared, found by walking every stock policy and role.
+    // Clear the authority references so only kind 3 keeps the producer named.
     clear(&mut config.core.defaults.rules.ceiling, producer);
     let policies: Vec<_> = config.core.defaults.policies.iter().map(|(number, _)| *number).collect();
     for number in policies {
@@ -38,8 +37,7 @@ fn a_retired_producer_is_refused_while_named() {
             clear(&mut role.authority, producer);
         }
     }
-    let template = config.core.defaults.templates.iter().find(|t| t.number == 4).expect("stock draft goal");
-    assert_eq!(template.executor, people::TemplateExecutor::Charter(5));
+    assert!(!config.core.defaults.templates.iter().any(|t| t.number == 4), "no stock draft goal");
     let mut driver = Driver::cold(Store::with_limits(&limits), config, &limits);
     driver.settle();
     driver.sign_in();
@@ -54,7 +52,7 @@ fn a_retired_producer_is_refused_while_named() {
         "the forge keeps the stock producer's reference"
     );
     let against = kinds::revision(&driver.store.rows);
-    eprintln!("P59: template 4 change work -> kind 3 number 1 -> remove producer charter {producer}");
+    eprintln!("P59: kind 3 number 1 -> remove producer charter {producer}");
     driver.send(kinds::change(
         driver.session(),
         against,
@@ -80,7 +78,7 @@ fn a_retired_producer_is_refused_while_named() {
                 ..
             }
         )),
-        "P59: retiring producer charter {producer}, named by template 4's change work through kind 3 number 1, must be refused: {:?}",
+        "P59: retiring producer charter {producer}, named by kind 3 number 1, must be refused: {:?}",
         driver.delivered
     );
     assert_eq!(kinds::revision(&driver.store.rows), against, "a refusal commits nothing");
