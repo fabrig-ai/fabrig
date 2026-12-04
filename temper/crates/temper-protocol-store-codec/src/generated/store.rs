@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x2d, 0x28, 0xe5, 0x45, 0xd5, 0x80, 0x18, 0x14, 0x95, 0x5c, 0x40, 0xac, 0x03, 0xbb, 0xe8, 0x49, 0x4a, 0xef, 0x5c,
-    0x72, 0x5e, 0x40, 0x17, 0x17, 0x98, 0xe6, 0x04, 0xda, 0xa5, 0x4e, 0x48, 0x08,
+    0xc5, 0x07, 0x27, 0x25, 0x6c, 0x7a, 0x4d, 0x8f, 0xd3, 0x2e, 0x09, 0x68, 0xa6, 0x35, 0x9c, 0x39, 0x1b, 0x0c, 0x27,
+    0xe0, 0x16, 0x8b, 0x5f, 0x83, 0x71, 0x60, 0x10, 0xb6, 0x1d, 0x02, 0x2a, 0xce,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -213,6 +213,10 @@ pub struct Limits {
     pub way_not_exit_exits_item: u32,
     pub recipe_changed_way: u32,
     pub offer_refusal_words_words: u32,
+    pub ways_pushed_branch: u32,
+    pub ways_target_branch: u32,
+    pub ways_writing_problem_some: u32,
+    pub ways_write_failed_words: u32,
     pub binding_address: u32,
     pub binding_subject: u32,
     pub landing_member_gates: u32,
@@ -696,6 +700,10 @@ pub const CEILINGS: Limits = Limits {
     way_not_exit_exits_item: 32,
     recipe_changed_way: 32,
     offer_refusal_words_words: 1_024,
+    ways_pushed_branch: 1_024,
+    ways_target_branch: 1_024,
+    ways_writing_problem_some: 1_024,
+    ways_write_failed_words: 1_024,
     binding_address: 254,
     binding_subject: 255,
     landing_member_gates: 64,
@@ -1179,6 +1187,10 @@ pub const LIMIT_NAMES: &[&str] = &[
     "way_not_exit_exits_item",
     "recipe_changed_way",
     "offer_refusal_words_words",
+    "ways_pushed_branch",
+    "ways_target_branch",
+    "ways_writing_problem_some",
+    "ways_write_failed_words",
     "binding_address",
     "binding_subject",
     "landing_member_gates",
@@ -1666,6 +1678,10 @@ impl Limits {
             self.way_not_exit_exits_item,
             self.recipe_changed_way,
             self.offer_refusal_words_words,
+            self.ways_pushed_branch,
+            self.ways_target_branch,
+            self.ways_writing_problem_some,
+            self.ways_write_failed_words,
             self.binding_address,
             self.binding_subject,
             self.landing_member_gates,
@@ -2154,6 +2170,10 @@ impl Limits {
             way_not_exit_exits_item: self.way_not_exit_exits_item.min(most),
             recipe_changed_way: self.recipe_changed_way.min(most),
             offer_refusal_words_words: self.offer_refusal_words_words.min(most),
+            ways_pushed_branch: self.ways_pushed_branch.min(most),
+            ways_target_branch: self.ways_target_branch.min(most),
+            ways_writing_problem_some: self.ways_writing_problem_some.min(most),
+            ways_write_failed_words: self.ways_write_failed_words.min(most),
             binding_address: self.binding_address.min(most),
             binding_subject: self.binding_subject.min(most),
             landing_member_gates: self.landing_member_gates.min(most),
@@ -2650,6 +2670,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WAY_NOT_EXIT_EXITS,
     paths::RECIPE_CHANGED_WAY,
     paths::OFFER_REFUSAL_WORDS_WORDS,
+    paths::WAYS_PUSHED_BRANCH,
+    paths::WAYS_TARGET_BRANCH,
+    paths::WAYS_WRITING_PROBLEM,
+    paths::WAYS_WRITE_FAILED_WORDS,
     paths::BINDING_ADDRESS,
     paths::BINDING_SUBJECT,
     paths::LANDING_MEMBER_GATES,
@@ -4011,6 +4035,26 @@ pub mod paths {
     pub const LAND_REFUSED_OFFER: Path = Path::new("LandRefused.offer");
     pub const LAND_REFUSED_REASON: Path = Path::new("LandRefused.reason");
     pub const LAND_REFUSED_TAIL: Path = Path::new("LandRefused (tail)");
+    pub const WAYS_PUSHED_BRANCH: Path = Path::new("WaysPushed.branch");
+    pub const WAYS_PUSHED_COMMIT: Path = Path::new("WaysPushed.commit");
+    pub const WAYS_PUSHED_TAIL: Path = Path::new("WaysPushed (tail)");
+    pub const WAYS_PROPOSAL_ATTEMPT: Path = Path::new("WaysProposal.attempt");
+    pub const WAYS_PROPOSAL_COMMIT: Path = Path::new("WaysProposal.commit");
+    pub const WAYS_PROPOSAL_TAIL: Path = Path::new("WaysProposal (tail)");
+    pub const WAYS_TARGET_BRANCH: Path = Path::new("WaysTarget.branch");
+    pub const WAYS_TARGET_JOB: Path = Path::new("WaysTarget.job");
+    pub const WAYS_TARGET_PROPOSAL: Path = Path::new("WaysTarget.proposal");
+    pub const WAYS_TARGET_SETTLING: Path = Path::new("WaysTarget.settling");
+    pub const WAYS_TARGET_TAIL: Path = Path::new("WaysTarget (tail)");
+    pub const WAYS_WRITING_TASK: Path = Path::new("WaysWriting.task");
+    pub const WAYS_WRITING_FILES: Path = Path::new("WaysWriting.files");
+    pub const WAYS_WRITING_REPOSITORY: Path = Path::new("WaysWriting.repository");
+    pub const WAYS_WRITING_BASE: Path = Path::new("WaysWriting.base");
+    pub const WAYS_WRITING_TARGET: Path = Path::new("WaysWriting.target");
+    pub const WAYS_WRITING_PROBLEM: Path = Path::new("WaysWriting.problem");
+    pub const WAYS_WRITING_TAIL: Path = Path::new("WaysWriting (tail)");
+    pub const WAYS_WRITE_FAILED_WORDS: Path = Path::new("WaysWriteFailed.words");
+    pub const WAYS_WRITE_FAILED_TAIL: Path = Path::new("WaysWriteFailed (tail)");
     pub const APPLICATION_OUTCOME_TAG: Path = Path::new("ApplicationOutcome (tag)");
     pub const APPLICATION_TOKEN: Path = Path::new("Application.token");
     pub const APPLICATION_UNTIL: Path = Path::new("Application.until");
@@ -24575,6 +24619,301 @@ impl Record for LandRefused {
     }
 }
 
+// Type: WaysPushed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaysPushed {
+    pub branch: Box<[u8]>,
+    pub commit: [u8; 32],
+}
+
+// Record: WaysPushed.
+impl WaysPushed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, ways_pushed_branch) },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 36;
+}
+
+impl Record for WaysPushed {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAYS_PUSHED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysPushed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysPushed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.ways_pushed_branch.min(CEILINGS.ways_pushed_branch) }, &self.branch, limits, out, paths::WAYS_PUSHED_BRANCH)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::WAYS_PUSHED_COMMIT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            branch: field::read(field::Bytes { limit: limits.ways_pushed_branch.min(CEILINGS.ways_pushed_branch) }, limits, reader, paths::WAYS_PUSHED_BRANCH)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::WAYS_PUSHED_COMMIT)?,
+        })
+    }
+}
+
+// Type: WaysProposal.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaysProposal {
+    pub attempt: u64,
+    pub commit: [u8; 32],
+}
+
+// Record: WaysProposal.
+impl WaysProposal {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 40;
+}
+
+impl Record for WaysProposal {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAYS_PROPOSAL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysProposal")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysProposal")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.attempt, limits, out, paths::WAYS_PROPOSAL_ATTEMPT)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::WAYS_PROPOSAL_COMMIT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            attempt: field::read(field::U64, limits, reader, paths::WAYS_PROPOSAL_ATTEMPT)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::WAYS_PROPOSAL_COMMIT)?,
+        })
+    }
+}
+
+// Type: WaysTarget.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaysTarget {
+    pub branch: Box<[u8]>,
+    pub job: Option<u64>,
+    pub proposal: Option<WaysProposal>,
+    pub settling: bool,
+}
+
+// Record: WaysTarget.
+impl WaysTarget {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, ways_target_branch) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Named("WaysProposal"),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 55;
+}
+
+impl Record for WaysTarget {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAYS_TARGET_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysTarget")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysTarget")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.ways_target_branch.min(CEILINGS.ways_target_branch) }, &self.branch, limits, out, paths::WAYS_TARGET_BRANCH)?;
+        field::write(field::Optional { item: field::U64 }, &self.job, limits, out, paths::WAYS_TARGET_JOB)?;
+        field::write(field::Optional { item: field::Nested }, &self.proposal, limits, out, paths::WAYS_TARGET_PROPOSAL)?;
+        field::write(field::Boolean, &self.settling, limits, out, paths::WAYS_TARGET_SETTLING)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            branch: field::read(field::Bytes { limit: limits.ways_target_branch.min(CEILINGS.ways_target_branch) }, limits, reader, paths::WAYS_TARGET_BRANCH)?,
+            job: field::read(field::Optional { item: field::U64 }, limits, reader, paths::WAYS_TARGET_JOB)?,
+            proposal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAYS_TARGET_PROPOSAL)?,
+            settling: field::read(field::Boolean, limits, reader, paths::WAYS_TARGET_SETTLING)?,
+        })
+    }
+}
+
+// Type: WaysWriting.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaysWriting {
+    pub task: u64,
+    pub files: [u8; 32],
+    pub repository: Repository,
+    pub base: Option<Commit>,
+    pub target: Option<WaysTarget>,
+    pub problem: Option<Box<[u8]>>,
+}
+
+// Record: WaysWriting.
+impl WaysWriting {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Named("Repository"),
+        skein_codec::bounds::Node::Named("Commit"),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Named("WaysTarget"),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, ways_writing_problem_some) },
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 8] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 140;
+}
+
+impl Record for WaysWriting {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAYS_WRITING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysWriting")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysWriting")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::WAYS_WRITING_TASK)?;
+        field::write(field::Fixed::<32>, &self.files, limits, out, paths::WAYS_WRITING_FILES)?;
+        field::write(field::Nested, &self.repository, limits, out, paths::WAYS_WRITING_REPOSITORY)?;
+        field::write(field::Optional { item: field::Nested }, &self.base, limits, out, paths::WAYS_WRITING_BASE)?;
+        field::write(field::Optional { item: field::Nested }, &self.target, limits, out, paths::WAYS_WRITING_TARGET)?;
+        field::write(field::Optional { item: field::Text { limit: limits.ways_writing_problem_some.min(CEILINGS.ways_writing_problem_some) } }, &self.problem, limits, out, paths::WAYS_WRITING_PROBLEM)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::WAYS_WRITING_TASK)?,
+            files: field::read(field::Fixed::<32>, limits, reader, paths::WAYS_WRITING_FILES)?,
+            repository: field::read(field::Nested, limits, reader, paths::WAYS_WRITING_REPOSITORY)?,
+            base: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAYS_WRITING_BASE)?,
+            target: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAYS_WRITING_TARGET)?,
+            problem: field::read(field::Optional { item: field::Text { limit: limits.ways_writing_problem_some.min(CEILINGS.ways_writing_problem_some) } }, limits, reader, paths::WAYS_WRITING_PROBLEM)?,
+        })
+    }
+}
+
+// Type: WaysWriteFailed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaysWriteFailed {
+    pub words: Box<[u8]>,
+}
+
+// Record: WaysWriteFailed.
+impl WaysWriteFailed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, ways_write_failed_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for WaysWriteFailed {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAYS_WRITE_FAILED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysWriteFailed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysWriteFailed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.ways_write_failed_words.min(CEILINGS.ways_write_failed_words) }, &self.words, limits, out, paths::WAYS_WRITE_FAILED_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Text { limit: limits.ways_write_failed_words.min(CEILINGS.ways_write_failed_words) }, limits, reader, paths::WAYS_WRITE_FAILED_WORDS)?,
+        })
+    }
+}
+
 // Type: ApplicationOutcome.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ApplicationOutcome {
@@ -24590,6 +24929,9 @@ pub enum ApplicationOutcome {
     OfferLanding(OfferLanding),
     LandRefused(LandRefused),
     OfferStarted(OfferStarted),
+    WaysPushed(WaysPushed),
+    WaysWriting(WaysWriting),
+    WaysWriteFailed(WaysWriteFailed),
 }
 
 // Record: ApplicationOutcome.
@@ -24607,11 +24949,14 @@ impl ApplicationOutcome {
         skein_codec::bounds::Node::Named("OfferLanding"),
         skein_codec::bounds::Node::Named("LandRefused"),
         skein_codec::bounds::Node::Named("OfferStarted"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+        skein_codec::bounds::Node::Named("WaysPushed"),
+        skein_codec::bounds::Node::Named("WaysWriting"),
+        skein_codec::bounds::Node::Named("WaysWriteFailed"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 49;
+    pub const ENCODED_AT_ZERO: u64 = 141;
 }
 
 impl Record for ApplicationOutcome {
@@ -24649,6 +24994,9 @@ impl Record for ApplicationOutcome {
             Self::OfferLanding(value) => { field::put(out, &[9], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
             Self::LandRefused(value) => { field::put(out, &[10], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
             Self::OfferStarted(value) => { field::put(out, &[11], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
+            Self::WaysPushed(value) => { field::put(out, &[12], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
+            Self::WaysWriting(value) => { field::put(out, &[13], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
+            Self::WaysWriteFailed(value) => { field::put(out, &[14], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -24667,7 +25015,10 @@ impl Record for ApplicationOutcome {
             9 => Ok(Self::OfferLanding(OfferLanding::read(limits, reader)?)),
             10 => Ok(Self::LandRefused(LandRefused::read(limits, reader)?)),
             11 => Ok(Self::OfferStarted(OfferStarted::read(limits, reader)?)),
-            12..=u8::MAX => Err(Problem { path: paths::APPLICATION_OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
+            12 => Ok(Self::WaysPushed(WaysPushed::read(limits, reader)?)),
+            13 => Ok(Self::WaysWriting(WaysWriting::read(limits, reader)?)),
+            14 => Ok(Self::WaysWriteFailed(WaysWriteFailed::read(limits, reader)?)),
+            15..=u8::MAX => Err(Problem { path: paths::APPLICATION_OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -24690,7 +25041,7 @@ impl Application {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 65;
+    pub const ENCODED_AT_ZERO: u64 = 157;
 }
 
 impl Record for Application {
@@ -51550,6 +51901,11 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WayProject", nodes: WayProject::SHAPE },
     skein_codec::bounds::Declaration { name: "WayRequirements", nodes: WayRequirements::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysKept", nodes: WaysKept::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaysProposal", nodes: WaysProposal::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaysPushed", nodes: WaysPushed::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaysTarget", nodes: WaysTarget::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaysWriteFailed", nodes: WaysWriteFailed::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaysWriting", nodes: WaysWriting::SHAPE },
     skein_codec::bounds::Declaration { name: "Welcome", nodes: Welcome::SHAPE },
     skein_codec::bounds::Declaration { name: "What", nodes: What::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkAnswer", nodes: WorkAnswer::SHAPE },
@@ -51775,6 +52131,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.way_not_exit_exits_item,
     CEILINGS.recipe_changed_way,
     CEILINGS.offer_refusal_words_words,
+    CEILINGS.ways_pushed_branch,
+    CEILINGS.ways_target_branch,
+    CEILINGS.ways_writing_problem_some,
+    CEILINGS.ways_write_failed_words,
     CEILINGS.binding_address,
     CEILINGS.binding_subject,
     CEILINGS.landing_member_gates,

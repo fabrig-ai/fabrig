@@ -925,6 +925,48 @@ pub enum ApplicationOutcome {
     OfferLanding { task: u64 },
     LandRefused { task: u64, offer: u32, reason: LandRefusal },
     OfferStarted { task: u64, after: Option<u64>, goals: Box<[u64]> },
+    WaysPushed(WaysPushed),
+    WaysWriting(Box<WaysWriting>),
+    WaysWriteFailed(WaysWriteFailed),
+}
+
+/// Publication of a person's branch, not the admission of a task
+/// (temper/docs/design/domain/forge/change/written.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaysPushed {
+    pub branch: Box<[u8]>,
+    pub commit: [u8; 32],
+}
+
+/// The mechanical procedure owns the judged files in its task spec.
+/// The application row joins it and the exact write to the person's key.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaysWriting {
+    pub task: u64,
+    pub files: [u8; 32],
+    pub repository: skein_forge::api::Repository,
+    pub base: Option<skein_forge::api::Commit>,
+    pub target: Option<WaysTarget>,
+    pub problem: Option<Box<[u8]>>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaysWriteFailed {
+    pub words: Box<[u8]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaysTarget {
+    pub branch: Box<[u8]>,
+    pub job: Option<u64>,
+    pub proposal: Option<WaysProposal>,
+    pub settling: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct WaysProposal {
+    pub attempt: u64,
+    pub commit: [u8; 32],
 }
 
 /// A way request's retained answer. Replaying the key does not reread the way.

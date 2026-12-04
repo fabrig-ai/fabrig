@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x9b, 0x44, 0x46, 0xe8, 0xa2, 0x0b, 0x05, 0x0a, 0x61, 0x76, 0x5d, 0x09, 0xf6, 0x5e, 0xef, 0x20, 0x41, 0x4c, 0x91,
-    0xa7, 0xcb, 0xaf, 0xf7, 0xb9, 0xba, 0x68, 0xf6, 0xf7, 0xb0, 0x2a, 0xa9, 0x17,
+    0x18, 0xdb, 0xe0, 0x52, 0x7b, 0x51, 0x74, 0xcc, 0x89, 0x35, 0x09, 0x74, 0xf4, 0x0c, 0x1e, 0x74, 0x10, 0x8b, 0x21,
+    0x08, 0xb9, 0xd9, 0x37, 0x95, 0x67, 0x6a, 0xe7, 0x8d, 0xbe, 0xe6, 0x8c, 0xd5,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -427,6 +427,7 @@ pub struct Limits {
     pub checkpoint_path_path: u32,
     pub checkpoint_failed_path: u32,
     pub checkpoint_failed_error: u32,
+    pub ways_pushed_branch: u32,
     pub ways_refused_faults: u32,
     pub ways_refused_faults_item: u32,
     pub landing_exact_value: u32,
@@ -907,6 +908,7 @@ pub const CEILINGS: Limits = Limits {
     checkpoint_path_path: 128,
     checkpoint_failed_path: 128,
     checkpoint_failed_error: 128,
+    ways_pushed_branch: 1_024,
     ways_refused_faults: 16,
     ways_refused_faults_item: 1_024,
     landing_exact_value: 4_096,
@@ -1387,6 +1389,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "checkpoint_path_path",
     "checkpoint_failed_path",
     "checkpoint_failed_error",
+    "ways_pushed_branch",
     "ways_refused_faults",
     "ways_refused_faults_item",
     "landing_exact_value",
@@ -1871,6 +1874,7 @@ impl Limits {
             self.checkpoint_path_path,
             self.checkpoint_failed_path,
             self.checkpoint_failed_error,
+            self.ways_pushed_branch,
             self.ways_refused_faults,
             self.ways_refused_faults_item,
             self.landing_exact_value,
@@ -2356,6 +2360,7 @@ impl Limits {
             checkpoint_path_path: self.checkpoint_path_path.min(most),
             checkpoint_failed_path: self.checkpoint_failed_path.min(most),
             checkpoint_failed_error: self.checkpoint_failed_error.min(most),
+            ways_pushed_branch: self.ways_pushed_branch.min(most),
             ways_refused_faults: self.ways_refused_faults.min(most),
             ways_refused_faults_item: self.ways_refused_faults_item.min(most),
             landing_exact_value: self.landing_exact_value.min(most),
@@ -2849,6 +2854,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHECKPOINT_PATH_PATH,
     paths::CHECKPOINT_FAILED_PATH,
     paths::CHECKPOINT_FAILED_ERROR,
+    paths::WAYS_PUSHED_BRANCH,
     paths::WAYS_REFUSED_FAULTS,
     paths::WAYS_REFUSED_FAULTS,
     paths::LANDING_EXACT_VALUE,
@@ -4809,6 +4815,9 @@ pub mod paths {
     pub const CHECKPOINT_WHY_TAG: Path = Path::new("CheckpointWhy (tag)");
     pub const CHECKPOINT_REFUSED_WHY: Path = Path::new("CheckpointRefused.why");
     pub const CHECKPOINT_REFUSED_TAIL: Path = Path::new("CheckpointRefused (tail)");
+    pub const WAYS_PUSHED_BRANCH: Path = Path::new("WaysPushed.branch");
+    pub const WAYS_PUSHED_COMMIT: Path = Path::new("WaysPushed.commit");
+    pub const WAYS_PUSHED_TAIL: Path = Path::new("WaysPushed (tail)");
     pub const WAYS_REFUSED_FAULTS: Path = Path::new("WaysRefused.faults");
     pub const WAYS_REFUSED_PAST: Path = Path::new("WaysRefused.past");
     pub const WAYS_REFUSED_TAIL: Path = Path::new("WaysRefused (tail)");
@@ -40185,6 +40194,60 @@ impl Record for CheckpointRefused {
     }
 }
 
+// Type: WaysPushed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaysPushed {
+    pub branch: Box<[u8]>,
+    pub commit: [u8; 32],
+}
+
+// Record: WaysPushed.
+impl WaysPushed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, ways_pushed_branch) },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 36;
+}
+
+impl Record for WaysPushed {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAYS_PUSHED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysPushed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysPushed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.ways_pushed_branch.min(CEILINGS.ways_pushed_branch) }, &self.branch, limits, out, paths::WAYS_PUSHED_BRANCH)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::WAYS_PUSHED_COMMIT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            branch: field::read(field::Bytes { limit: limits.ways_pushed_branch.min(CEILINGS.ways_pushed_branch) }, limits, reader, paths::WAYS_PUSHED_BRANCH)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::WAYS_PUSHED_COMMIT)?,
+        })
+    }
+}
+
 // Type: WaysRefused.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WaysRefused {
@@ -40295,6 +40358,7 @@ pub enum Outcome {
     OfferStarted(OfferStarted),
     Attended,
     WaysRefused(WaysRefused),
+    WaysPushed(WaysPushed),
 }
 
 // Record: Outcome.
@@ -40352,7 +40416,8 @@ impl Outcome {
         skein_codec::bounds::Node::Named("OfferStarted"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("WaysRefused"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51] },
+        skein_codec::bounds::Node::Named("WaysPushed"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -40434,6 +40499,7 @@ impl Record for Outcome {
             Self::OfferStarted(value) => { field::put(out, &[49], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::Attended => field::put(out, &[50], paths::OUTCOME_TAG),
             Self::WaysRefused(value) => { field::put(out, &[51], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::WaysPushed(value) => { field::put(out, &[52], paths::OUTCOME_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -40492,7 +40558,8 @@ impl Record for Outcome {
             49 => Ok(Self::OfferStarted(OfferStarted::read(limits, reader)?)),
             50 => Ok(Self::Attended),
             51 => Ok(Self::WaysRefused(WaysRefused::read(limits, reader)?)),
-            52..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
+            52 => Ok(Self::WaysPushed(WaysPushed::read(limits, reader)?)),
+            53..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -45330,6 +45397,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WaysBatchRead", nodes: WaysBatchRead::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysKept", nodes: WaysKept::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysPanel", nodes: WaysPanel::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaysPushed", nodes: WaysPushed::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysRead", nodes: WaysRead::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysRefused", nodes: WaysRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysState", nodes: WaysState::SHAPE },
@@ -45762,6 +45830,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.checkpoint_path_path,
     CEILINGS.checkpoint_failed_path,
     CEILINGS.checkpoint_failed_error,
+    CEILINGS.ways_pushed_branch,
     CEILINGS.ways_refused_faults,
     CEILINGS.ways_refused_faults_item,
     CEILINGS.landing_exact_value,

@@ -37,6 +37,7 @@ pub struct MilestoneOpening {
 #[derive(Hash, Debug)]
 pub(crate) enum Opening {
     Change,
+    Ways { repository: api::Repository, files: [u8; 32] },
     Offer(Box<crate::HandedOffer>),
     Delegate(DelegateOpening),
     Milestone(MilestoneOpening),
@@ -81,6 +82,9 @@ impl Kept {
                 | ApplicationOutcome::MakeKept
                 | ApplicationOutcome::MakeRefused(_)
                 | ApplicationOutcome::Opened { .. }
+                | ApplicationOutcome::WaysPushed(_)
+                | ApplicationOutcome::WaysWriting(_)
+                | ApplicationOutcome::WaysWriteFailed(_)
                 | ApplicationOutcome::OpenRefused(_)
                 | ApplicationOutcome::Work(_)
                 | ApplicationOutcome::OfferLanding { .. }
@@ -143,6 +147,77 @@ impl Domain {
         }
         self.application.pending.insert(request, pending).expect("reserved opening flight");
         true
+    }
+
+    /// Admit the mechanical procedure as the party, retaining the application key
+    /// alongside that creation. The procedure, not the creation, answers Save.
+    pub fn ways_opening(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        token: Token,
+        retention: Duration,
+        (repository, files): (api::Repository, [u8; 32]),
+        out: &mut Queue<Request>,
+    ) -> bool {
+        if !self.opening(env, request, token, retention, None, out) {
+            return false;
+        }
+        self.application.pending.get_mut(&request).expect("reserved Save").opening =
+            Some(Opening::Ways { repository, files });
+        true
+    }
+
+    #[must_use]
+    pub fn ways_write(&self, task: u64) -> Option<(Token, &crate::WaysWriting)> {
+        for (token, (_, kept)) in &self.application.kept {
+            if let Kept::Stored(ApplicationOutcome::WaysWriting(row)) = kept
+                && row.task == task
+            {
+                return Some((*token, row));
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn ways_job(&self, job: u64) -> Option<(Token, &crate::WaysWriting)> {
+        for (token, (_, kept)) in &self.application.kept {
+            if let Kept::Stored(ApplicationOutcome::WaysWriting(row)) = kept
+                && let Some(target) = &row.target
+                && target.job == Some(job)
+            {
+                return Some((*token, row));
+            }
+        }
+        None
+    }
+
+    /// Task numbers order the admitted Saves across projects sharing a provider repository.
+    #[must_use]
+    pub fn first_ways_write(&self, repository: api::Repository) -> Option<u64> {
+        let mut first: Option<u64> = None;
+        for (_, (_, kept)) in &self.application.kept {
+            if let Kept::Stored(ApplicationOutcome::WaysWriting(row)) = kept
+                && row.repository == repository
+                && row.problem.is_none()
+                && match first {
+                    Some(task) => row.task < task,
+                    None => true,
+                }
+            {
+                first = Some(row.task);
+            }
+        }
+        first
+    }
+
+    pub fn save_ways_write(&mut self, token: Token, outcome: ApplicationOutcome) -> Option<Stored> {
+        let (until, kept) = self.application.kept.get_mut(&token)?;
+        let Kept::Stored(ApplicationOutcome::WaysWriting(_)) = kept else { return None };
+        let row = Stored::Application { token: token.raw(), until: *until, outcome: outcome.clone() };
+        *kept = Kept::Stored(outcome);
+        Some(row)
     }
 
     /// Keep a refusal without a store row (temper/docs/design/domain/forge/change/written.md, 2).
@@ -289,7 +364,11 @@ impl Domain {
     pub fn opening_offer(&self, request: Token) -> Option<&crate::HandedOffer> {
         match self.application.pending.get(&request)?.opening.as_ref()? {
             Opening::Offer(offer) => Some(offer),
-            Opening::Change | Opening::Delegate(_) | Opening::Milestone(_) | Opening::Work(_) => None,
+            Opening::Change
+            | Opening::Ways { .. }
+            | Opening::Delegate(_)
+            | Opening::Milestone(_)
+            | Opening::Work(_) => None,
         }
     }
 
@@ -313,7 +392,9 @@ impl Domain {
     pub fn opening_delegate(&self, request: Token) -> Option<DelegateOpening> {
         match self.application.pending.get(&request)?.opening.as_ref()? {
             Opening::Delegate(start) => Some(*start),
-            Opening::Change | Opening::Offer(_) | Opening::Milestone(_) | Opening::Work(_) => None,
+            Opening::Change | Opening::Ways { .. } | Opening::Offer(_) | Opening::Milestone(_) | Opening::Work(_) => {
+                None
+            }
         }
     }
 
@@ -336,7 +417,9 @@ impl Domain {
     pub fn opening_milestone(&mut self, request: Token) -> Option<&mut MilestoneOpening> {
         match self.application.pending.get_mut(&request)?.opening.as_mut()? {
             Opening::Milestone(start) => Some(start),
-            Opening::Change | Opening::Offer(_) | Opening::Delegate(_) | Opening::Work(_) => None,
+            Opening::Change | Opening::Ways { .. } | Opening::Offer(_) | Opening::Delegate(_) | Opening::Work(_) => {
+                None
+            }
         }
     }
 
@@ -548,6 +631,14 @@ pub(crate) fn answered(
         if let people::Outcome::Created { first, .. } = outcome {
             let answer = match opening {
                 Opening::Change => ApplicationOutcome::Opened { task: first },
+                Opening::Ways { repository, files } => ApplicationOutcome::WaysWriting(Box::new(crate::WaysWriting {
+                    task: first,
+                    files,
+                    repository,
+                    base: None,
+                    target: None,
+                    problem: None,
+                })),
                 Opening::Offer(offer) => {
                     if d.change(first).is_some() {
                         crate::domain::link_offer(d, &offer, first, out);
@@ -1176,8 +1267,8 @@ pub(crate) fn making_asked(
 
 pub(crate) fn room(d: &mut Domain, env: &Env<Limits>, request: Token, out: &mut Queue<Request>) -> bool {
     let mut expired = List::with_capacity(d.application.kept.len());
-    for (token, (until, _)) in &d.application.kept {
-        if *until <= env.wall {
+    for (token, (until, kept)) in &d.application.kept {
+        if *until <= env.wall && !writing(kept) {
             expired.push(*token).expect("bounded kept answers");
         }
     }
@@ -1188,7 +1279,10 @@ pub(crate) fn room(d: &mut Domain, env: &Env<Limits>, request: Token, out: &mut 
         && !d.application.kept.is_empty()
     {
         let mut oldest = None;
-        for (token, (until, _)) in &d.application.kept {
+        for (token, (until, kept)) in &d.application.kept {
+            if writing(kept) {
+                continue;
+            }
             let candidate = (*until, *token);
             let earlier = match oldest {
                 Some(kept) => candidate < kept,
@@ -1198,7 +1292,7 @@ pub(crate) fn room(d: &mut Domain, env: &Env<Limits>, request: Token, out: &mut 
                 oldest = Some(candidate);
             }
         }
-        let (_, token) = oldest.expect("nonempty kept answers");
+        let Some((_, token)) = oldest else { break };
         remove_kept(d, token, out);
     }
     if d.application.kept.len().saturating_add(d.application.pending.len()) >= env.limits.applications {
@@ -1206,6 +1300,29 @@ pub(crate) fn room(d: &mut Domain, env: &Env<Limits>, request: Token, out: &mut 
         return false;
     }
     true
+}
+
+fn writing(kept: &Kept) -> bool {
+    match kept {
+        Kept::Stored(ApplicationOutcome::WaysWriting(row)) => row.problem.is_none(),
+        Kept::Stored(
+            ApplicationOutcome::Follow(_)
+            | ApplicationOutcome::Adopted(_)
+            | ApplicationOutcome::CoreRefused(_)
+            | ApplicationOutcome::ForgeRefused(_)
+            | ApplicationOutcome::MakeKept
+            | ApplicationOutcome::MakeRefused(_)
+            | ApplicationOutcome::Opened { .. }
+            | ApplicationOutcome::OpenRefused(_)
+            | ApplicationOutcome::Work(_)
+            | ApplicationOutcome::OfferLanding { .. }
+            | ApplicationOutcome::LandRefused { .. }
+            | ApplicationOutcome::OfferStarted { .. }
+            | ApplicationOutcome::WaysPushed(_)
+            | ApplicationOutcome::WaysWriteFailed(_),
+        )
+        | Kept::WaysRefused { .. } => false,
+    }
 }
 
 fn remove_kept(d: &mut Domain, token: Token, out: &mut Queue<Request>) {
@@ -1240,6 +1357,9 @@ pub(crate) fn retire_repository(d: &mut Domain, repository: api::Repository) {
             Some(ApplicationOutcome::Adopted(row)) => row.repository == repository,
             Some(
                 ApplicationOutcome::Opened { .. }
+                | ApplicationOutcome::WaysPushed(_)
+                | ApplicationOutcome::WaysWriting(_)
+                | ApplicationOutcome::WaysWriteFailed(_)
                 | ApplicationOutcome::OpenRefused(_)
                 | ApplicationOutcome::OfferLanding { .. }
                 | ApplicationOutcome::OfferStarted { .. }

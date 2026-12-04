@@ -220,16 +220,363 @@ fn a_saved_catalogue_uses_the_retained_first_diff_way_and_writer() {
     assert_save_order(false, true, 114, true);
 }
 
-#[test]
-fn no_diff_way_refuses_without_admitting_the_proposed_land_way() {
+const PUBLISH_REPO: &[u8] = b"org/repo";
+
+fn no_diff_home() -> World {
     let files = ways::batch_files();
-    let files = files.each_ref().map(|(path, text)| (*path, text.as_ref()));
+    let mut files = files.iter().map(|(path, text)| (*path, text.as_ref())).collect::<Vec<_>>();
+    files.extend_from_slice(PRESERVED);
     let mut world = produce_world(&files);
-    let before = kept_rows(&world);
+    world.work_answers = Some(Vec::new());
+    world
+}
+
+fn publication_worker(world: &mut World) {
+    world.send(protocol::lost(CHANNEL));
+    let run_spend = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
+    goal_closes::hello_goal_worker_with_slots(
+        world,
+        CHANNEL,
+        0,
+        run_spend,
+        Box::new([temper_engine_service_vocabulary::limits::publish_ways_bound()]),
+        2,
+    );
+}
+
+fn save_started(world: &mut World, key: u8, value: &w::Requesting) -> Token {
+    ways::send_application(world, key, people::ApplicationScope::Own, value)
+}
+
+fn publication_job(world: &mut World, tip: u64, branch: &[u8]) -> (host::JobAssignment, WriteRequest) {
+    for _ in 0..STEPS {
+        if !world.jobs.is_empty() {
+            break;
+        }
+        world.tick();
+    }
+    assert!(
+        !world.jobs.is_empty(),
+        "no publication job: answers {:?}, adopted {:?}, writes {:?}, errors {:?}",
+        world.work_answers,
+        world.adopted,
+        world.writes,
+        world.call_errors
+    );
+    let job = world.jobs.remove(0);
+    let bound = temper_engine_service_vocabulary::limits::publish_ways_bound();
+    assert_eq!((job.kind, job.deadline), (bound.kind, bound.deadline));
+    let workspace = world.job_workspaces.get(&job.run.raw()).expect("scoped checkout");
+    let [repository] = workspace.repositories.as_ref() else { panic!("one repository") };
+    assert_eq!(repository.provider, forge_world::REPO);
+    assert_eq!(
+        repository.start,
+        engine::ForgeStart::PublishWays { base: translate::commit(tip), branch: branch.into() }
+    );
+    assert!(repository.prefixes.is_empty() && repository.push.is_none() && repository.save.is_none());
+    assert!(repository.landing.is_none() && repository.copy.is_none() && workspace.documents.is_none());
+    assert!(!repository.delivers);
+    let tasks::Party::Task(task) = live_task(world, job.run.raw()).requester else {
+        panic!("a forge procedure owns the job")
+    };
+    let procedure = live_task(world, task);
+    assert_eq!(procedure.executor(), tasks::Executor::Procedure { connector: 1, code: forge_top::PUBLISH_WAYS_CODE });
+    assert!(procedure.recipe.is_none());
+    let request = assigned_request(world, task, &job);
+    (job, request)
+}
+
+fn save_head(world: &mut World, tip: u64, request: &WriteRequest) -> u64 {
+    let edits = request.files.iter().map(|file| (file.path.as_ref(), file.text.as_ref())).collect::<Vec<_>>();
+    let files = world.files_with(tip, &edits);
+    fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(tip), None, files, &request.message)
+        .expect("judged files with the pinned tree")
+}
+
+fn publication_admit(
+    world: &mut World,
+    job: &host::JobAssignment,
+    branch: &[u8],
+    tip: u64,
+    head: u64,
+) -> temper_protocol_worker_wire::v1::Answer {
+    use temper_protocol_worker_wire::v1::{AdmitPublication, Ask};
+    let repository = forge_world::REPO;
+    world
+        .ask_worker(
+            (CHANNEL, job.run.raw(), job.attempt.raw()),
+            &Ask::AdmitPublication(AdmitPublication {
+                tag: forge_top::tag(repository.forge, repository.repository),
+                branch: branch.into(),
+                base: translate::commit(tip),
+                commit: translate::commit(head),
+            }),
+        )
+        .expect("publication answer")
+}
+
+fn create_ways(world: &mut World, branch: &[u8], commit: u64) -> raw::Answer {
+    world.external(1, raw::Op::Git(raw::Git::Create { branch: branch.into(), commit }))
+}
+
+// Upload the proposed object with the fake's absent-ref lease, not an update.
+fn push_new_ways(world: &mut World, branch: &[u8], commit: u64) -> raw::Answer {
+    world.external(1, raw::Op::Git(raw::Git::PushNew { branch: branch.into(), commit }))
+}
+
+fn return_publication(
+    world: &mut World,
+    job: &host::JobAssignment,
+    outcome: temper_protocol_worker_wire::v1::Publication,
+) {
+    use temper_protocol_worker_wire::{encode_publish_ways_result, v1::PublishWaysResult};
+    let finish = world.protocol.answer_job(
+        CHANNEL,
+        job.run.raw(),
+        job.attempt.raw(),
+        host::JobEnding::Finished {
+            result: encode_publish_ways_result(&PublishWaysResult { outcome }),
+            work: host::Work { left: None, saved: None },
+        },
+    );
+    world.send(finish);
+}
+
+fn published(world: &mut World, job: &host::JobAssignment, branch: &[u8], tip: u64, head: u64) {
+    use temper_protocol_worker_wire::v1 as worker;
+    assert_eq!(publication_admit(world, job, branch, tip, head), worker::Answer::PublicationAdmitted);
+    assert_eq!(push_new_ways(world, branch, head), raw::Answer::PushNew { existing: None });
+    return_publication(world, job, worker::Publication::Pushed(worker::Commit { commit: translate::commit(head) }));
+}
+
+fn receipt(world: &mut World, tag: Token, branch: &[u8], head: u64) -> engine::ApplicationAnswer {
+    let expected = forge_top::WaysPushed { branch: branch.into(), commit: translate::commit(head) };
+    let answer = ways::until(world, "publication receipt", |world| {
+        world
+            .adopted
+            .iter()
+            .find(|answer| **answer == forge_top::ApplicationOutcome::WaysPushed(expected.clone()))
+            .cloned()
+            .map(engine::ApplicationAnswer::Adopt)
+            .or_else(|| {
+                world.work_answers.as_ref()?.iter().find(|(to, _)| *to == tag).map(|(_, answer)| answer.clone())
+            })
+    });
+    assert_eq!(answer, engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::WaysPushed(expected)));
+    let bytes = temper_engine_service_vocabulary::family::answer(
+        Some(answer.clone()),
+        &w::CEILINGS,
+        &jig_client_protocol_wire::CEILINGS,
+    )
+    .expect("encode publication receipt");
+    let wire =
+        <w::Answer as w::Record>::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("client's decode");
+    assert_eq!(
+        wire.outcome,
+        w::Outcome::WaysPushed(w::WaysPushed { branch: branch.into(), commit: translate::commit(head) })
+    );
+    assert_eq!(world.fake.branch(PUBLISH_REPO, branch), Some(head));
+    answer
+}
+
+#[test]
+fn no_diff_save_publishes_judged_files_and_replays_its_receipt_after_restart() {
+    let mut world = no_diff_home();
+    let tip = world.main_tip();
+    for branch in [b"ways-2".as_slice(), b"ways-10", b"ways-not-a-number"] {
+        assert_eq!(create_ways(&mut world, branch, tip), raw::Answer::Branch(raw::Created::Created));
+    }
+    let writes = world.writes.len();
     let value = request(&[b"land"], None, &[]);
-    assert_eq!(nothing(&mut world, 115, &value), fault(b"the project offers no way that lands code you hand in"));
-    assert_eq!(kept_rows(&world), before);
+    let judged = ways::compose(&mut world, &[b"land"], None, &[]).written();
+    save_started(&mut world, 115, &value);
+    let child = ways::until(&mut world, "the allocated publication is durable", |world| {
+        world.store.rows.values().find_map(|r| {
+            let Record::Forge { row, .. } = r else { return None };
+            let forge_top::Stored::Application { outcome: forge_top::ApplicationOutcome::WaysWriting(write), .. } =
+                row.as_ref()
+            else {
+                return None;
+            };
+            write.target.as_ref()?.job
+        })
+    });
+    assert_eq!(world.jobs, []);
+    prepared_landing::restart(&mut world);
+    world.renew_sign_in();
+    let tag = save_started(&mut world, 115, &value);
+    publication_worker(&mut world);
+    let (job, write) = publication_job(&mut world, tip, b"ways-11");
+    assert_eq!(job.run.raw(), child, "same key resumes the recorded job");
+    assert_eq!(
+        write.files.iter().map(|file| (&file.path, &file.text)).collect::<Vec<_>>(),
+        judged.iter().map(|file| (&file.path, &file.bytes)).collect::<Vec<_>>()
+    );
+    assert!(world.adopted.iter().all(|answer| !matches!(answer, forge_top::ApplicationOutcome::WaysPushed(_))));
+    let head = save_head(&mut world, tip, &write);
+    published(&mut world, &job, b"ways-11", tip, head);
+    let answer = receipt(&mut world, tag, b"ways-11", head);
+    assert_eq!(world.main_tip(), tip);
+    let tree = &world.fake.object(head).expect("published head").tree;
+    for file in &write.files {
+        assert_eq!(tree.get(&file.path), Some(&file.text));
+    }
+    for (path, text) in PRESERVED {
+        assert_eq!(tree.get(*path).map(AsRef::as_ref), Some(*text));
+    }
+    prepared_landing::restart(&mut world);
+    world.renew_sign_in();
+    assert_eq!(apply(&mut world, 115, &value), answer);
+    assert_eq!(world.jobs, []);
     assert!(ways::watch_ways(&mut world).writing.is_none());
+    publication_worker(&mut world);
+    let tag = save_started(&mut world, 116, &value);
+    let (job, write) = publication_job(&mut world, tip, b"ways-12");
+    let head = save_head(&mut world, tip, &write);
+    published(&mut world, &job, b"ways-12", tip, head);
+    receipt(&mut world, tag, b"ways-12", head);
+    assert!(
+        world.store.rows.values().all(
+            |row| !matches!(row, Record::Forge { row, .. } if matches!(row.as_ref(), forge_top::Stored::Change(_)))
+        )
+    );
+    assert_eq!((world.writes.len(), world.merges), (writes, 0));
+    for branch in [b"ways-2".as_slice(), b"ways-10", b"ways-not-a-number"] {
+        assert_eq!(world.fake.branch(PUBLISH_REPO, branch), Some(tip));
+    }
+    assert_eq!(
+        world.external(
+            1,
+            raw::Op::Git(raw::Git::Push { branch: b"main".as_slice().into(), commit: head, expected: Some(tip) })
+        ),
+        raw::Answer::Pushed(raw::Pushed::Pushed)
+    );
+    ways::until(&mut world, "the person's landing is judged", |world| {
+        world
+            .root
+            .project_temper_revision(PROJECT)
+            .filter(|row| row.commit == Some(translate::commit(head)) && row.refused.is_none())
+            .cloned()
+    });
+    world.close();
+}
+
+fn assert_fault(world: &mut World, tag: Token, fault: &[u8]) {
+    let answer = ways::until(world, "publication fault", |world| {
+        world.work_answers.as_ref()?.iter().find(|(to, _)| *to == tag).map(|(_, answer)| answer.clone())
+    });
+    assert_eq!(answer, self::fault(fault));
+}
+
+#[test]
+fn no_diff_save_refuses_bad_batches_denied_roles_and_incomplete_listings() {
+    use skein_forge::api::{Error, Excess, Read};
+    use temper_protocol_worker_wire::v1 as worker;
+    let mut world = no_diff_home();
+    let tip = world.main_tip();
+    let malformed = request(&[b"land"], None, &[(LAND_PATH, b"not TOML")]);
+    assert!(matches!(nothing(&mut world, 115, &malformed), engine::ApplicationAnswer::WaysRefused { .. }));
+    let value = request(&[b"land"], None, &[]);
+    let owner = world.signed_in;
+    paths::sign_in_reader(&mut world);
+    assert!(matches!(
+        nothing(&mut world, 116, &value),
+        engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::CoreRefused(_))
+    ));
+    world.signed_in = owner;
+    world
+        .scripted_forge_reads
+        .push((Read::Branches { prefix: b"ways-".as_slice().into() }, Err(Error::TooLarge(Excess::unnamed()))));
+    publication_worker(&mut world);
+    let tag = save_started(&mut world, 117, &value);
+    assert_fault(&mut world, tag, b"the forge could not list all ways branches for Save");
+    world.scripted_forge_reads.clear();
+    assert_eq!(world.jobs, []);
+    assert_eq!(world.fake.branch(PUBLISH_REPO, b"ways-1"), None);
+
+    let tag = save_started(&mut world, 118, &value);
+    let (job, write) = publication_job(&mut world, tip, b"ways-1");
+    let head = save_head(&mut world, tip, &write);
+    assert!(matches!(publication_admit(&mut world, &job, b"ways-2", tip, head), worker::Answer::Unadmitted(_)));
+    // Even a forged success after a denied destination has no admitted proposal.
+    return_publication(
+        &mut world,
+        &job,
+        worker::Publication::Pushed(worker::Commit { commit: translate::commit(head) }),
+    );
+    assert_fault(&mut world, tag, b"the Save did not publish a branch");
+    assert_eq!(world.fake.branch(PUBLISH_REPO, b"ways-1"), None);
+    assert_eq!(world.fake.branch(PUBLISH_REPO, b"ways-2"), None);
+    world.close();
+}
+
+#[test]
+fn no_diff_save_holds_a_lost_publication_reply_across_restart() {
+    use temper_protocol_worker_wire::v1 as worker;
+    let mut world = no_diff_home();
+    let tip = world.main_tip();
+    let value = request(&[b"land"], None, &[]);
+    let tag = save_started(&mut world, 115, &value);
+    publication_worker(&mut world);
+    let (job, write) = publication_job(&mut world, tip, b"ways-1");
+    let head = save_head(&mut world, tip, &write);
+    assert_eq!(publication_admit(&mut world, &job, b"ways-1", tip, head), worker::Answer::PublicationAdmitted);
+    assert_eq!(push_new_ways(&mut world, b"ways-1", head), raw::Answer::PushNew { existing: None });
+    let failed = world.protocol.answer_job(
+        CHANNEL,
+        job.run.raw(),
+        job.attempt.raw(),
+        host::JobEnding::Failed {
+            failure: host::JobFailure::Undelivered(host::DeliveryOutcome::Failed),
+            detail: b"Create response lost".as_slice().into(),
+            work: host::Work { left: None, saved: None },
+        },
+    );
+    world.send(failed);
+    let words =
+        b"The publication reply for ways-1 was lost: its proposed head is present, but that does not confirm creation";
+    assert_fault(&mut world, tag, words);
+    prepared_landing::restart(&mut world);
+    world.renew_sign_in();
+    assert_eq!(apply(&mut world, 115, &value), fault(words));
+    assert_eq!(world.jobs, []);
+    assert_eq!(world.fake.branch(PUBLISH_REPO, b"ways-1"), Some(head));
+    assert_eq!(world.fake.branch(PUBLISH_REPO, b"ways-2"), None);
+    world.close();
+}
+
+pub(crate) fn competing_saves(same_head: bool, key: u8, gap: u64) {
+    use temper_protocol_worker_wire::v1 as worker;
+    let mut world = no_diff_home();
+    let tip = world.main_tip();
+    let value = request(&[b"land"], None, &[]);
+    let other = request(&[b"land", b"change"], None, &[]);
+    publication_worker(&mut world);
+    let first = save_started(&mut world, key, &value);
+    for _ in 0..gap {
+        world.tick();
+    }
+    let second = save_started(&mut world, key + 1, &other);
+    let (job, write) = publication_job(&mut world, tip, b"ways-1");
+    let head = save_head(&mut world, tip, &write);
+    for _ in 0..gap {
+        world.tick();
+    }
+    assert!(world.jobs.is_empty(), "the other key cannot allocate yet");
+    assert_eq!(publication_admit(&mut world, &job, b"ways-1", tip, head), worker::Answer::PublicationAdmitted);
+    let external = if same_head { head } else { tip };
+    assert_eq!(push_new_ways(&mut world, b"ways-1", external), raw::Answer::PushNew { existing: None });
+    assert_eq!(push_new_ways(&mut world, b"ways-1", head), raw::Answer::PushNew { existing: Some(external) });
+    return_publication(&mut world, &job, worker::Publication::Exists);
+    let (job, retry) = publication_job(&mut world, tip, b"ways-2");
+    assert_eq!(retry, write);
+    published(&mut world, &job, b"ways-2", tip, head);
+    receipt(&mut world, first, b"ways-2", head);
+    let (job, write) = publication_job(&mut world, tip, b"ways-3");
+    let head = save_head(&mut world, tip, &write);
+    published(&mut world, &job, b"ways-3", tip, head);
+    receipt(&mut world, second, b"ways-3", head);
+    assert_eq!(world.fake.branch(PUBLISH_REPO, b"ways-1"), Some(external));
     world.close();
 }
 
@@ -443,7 +790,9 @@ fn produce_world(files: &[(&[u8], &[u8])]) -> World {
         StoryLimits {
             settings_owner: Some(forge_top::user_key(1, 7)),
             write_job: true,
+            publish_job: true,
             create_branches: true,
+            forge_branches: Some(16),
             landing_deployment: Some(Box::new([engine::LandingRule {
                 sets: Box::new([]),
                 connector: 0,

@@ -622,6 +622,7 @@ WaysBatchAnswer: ceilings encoded=4235090 decoded=4686080; at_most(3) encoded=12
 WaysBatchRead: ceilings encoded=1048479 decoded=1050718; at_most(3) encoded=83 decoded=174
 WaysKept: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 WaysPanel: ceilings encoded=5910387 decoded=6584000; at_most(3) encoded=2935 decoded=8031
+WaysPushed: ceilings encoded=1060 decoded=1024; at_most(3) encoded=39 decoded=3
 WaysRead: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 WaysRefused: ceilings encoded=16456 decoded=16640; at_most(3) encoded=29 decoded=57
 WaysState: ceilings encoded=269 decoded=256; at_most(3) encoded=16 decoded=3

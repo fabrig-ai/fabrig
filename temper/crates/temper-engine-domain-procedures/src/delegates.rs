@@ -981,7 +981,8 @@ fn hook_delegate(
 }
 
 /// Procedure delegation takes its ceilings and accounting from its offered context.
-pub(super) fn delegation(row: &jig_domain_contract::ops::RunContext) -> procedures::DelegationContext {
+#[must_use]
+pub fn delegation(row: &jig_domain_contract::ops::RunContext) -> procedures::DelegationContext {
     procedures::DelegationContext {
         project: row.project,
         requester: row.requester,

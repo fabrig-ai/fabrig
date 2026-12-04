@@ -410,6 +410,7 @@ fn answer(request: &Ask, outcome: &Outcome, number: u32, json: bool, limits: &Li
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
         | w::Outcome::WaysRefused(_)
+        | w::Outcome::WaysPushed(_)
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended
         | w::Outcome::OfferStarted(_)

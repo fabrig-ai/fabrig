@@ -32,15 +32,11 @@ pub(super) fn admitted(
     };
     let way = match first_diff(&catalog) {
         Ok(Some(way)) => way,
-        // Only this branch may publish standalone once that operation is available.
         Ok(None) => {
-            return refuse(
-                domain,
-                env,
-                decision,
-                admission,
-                fault(b"the project offers no way that lands code you hand in".as_slice().into()),
-            );
+            let forge_route::OpenedInput::Written(parameter) = draft.source.input else {
+                unreachable!("prepared Save has written files")
+            };
+            return super::publication::admitted(domain, env, decision, admission, project, parameter, facts);
         }
         Err(why) => return refuse(domain, env, decision, admission, way_fault(why)),
     };

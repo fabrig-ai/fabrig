@@ -5328,6 +5328,169 @@ pub fn land_refusal_to_domain(record: crate::v25::LandRefusal) -> temper_engine_
     }
 }
 
+#[must_use]
+pub fn ways_pushed_to_record(value: &temper_engine_domain_forge_vocabulary::WaysPushed) -> crate::v25::WaysPushed {
+    let temper_engine_domain_forge_vocabulary::WaysPushed { branch: field_000000, commit: field_000001 } = value;
+    crate::v25::WaysPushed {
+        branch: field_000000.clone(),
+        commit: *field_000001
+    }
+}
+
+#[must_use]
+pub fn ways_pushed_to_domain(record: crate::v25::WaysPushed) -> temper_engine_domain_forge_vocabulary::WaysPushed {
+    let crate::v25::WaysPushed { branch: field_000000, commit: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::WaysPushed {
+        branch: field_000000,
+        commit: field_000001
+    }
+}
+
+#[must_use]
+pub fn ways_proposal_to_record(value: &temper_engine_domain_forge_vocabulary::WaysProposal) -> crate::v25::WaysProposal {
+    let temper_engine_domain_forge_vocabulary::WaysProposal { attempt: field_000000, commit: field_000001 } = value;
+    crate::v25::WaysProposal {
+        attempt: *field_000000,
+        commit: *field_000001
+    }
+}
+
+#[must_use]
+pub fn ways_proposal_to_domain(record: crate::v25::WaysProposal) -> temper_engine_domain_forge_vocabulary::WaysProposal {
+    let crate::v25::WaysProposal { attempt: field_000000, commit: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::WaysProposal {
+        attempt: field_000000,
+        commit: field_000001
+    }
+}
+
+#[must_use]
+pub fn ways_target_to_record(value: &temper_engine_domain_forge_vocabulary::WaysTarget) -> crate::v25::WaysTarget {
+    let temper_engine_domain_forge_vocabulary::WaysTarget { branch: field_000000, job: field_000001, proposal: field_000002, settling: field_000003 } = value;
+    crate::v25::WaysTarget {
+        branch: field_000000.clone(),
+        job: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        proposal: match field_000002 {
+            Some(item) => {
+                let converted = ways_proposal_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        settling: *field_000003
+    }
+}
+
+#[must_use]
+pub fn ways_target_to_domain(record: crate::v25::WaysTarget) -> temper_engine_domain_forge_vocabulary::WaysTarget {
+    let crate::v25::WaysTarget { branch: field_000000, job: field_000001, proposal: field_000002, settling: field_000003 } = record;
+    temper_engine_domain_forge_vocabulary::WaysTarget {
+        branch: field_000000,
+        job: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        proposal: match field_000002 {
+            Some(item) => {
+                let converted = ways_proposal_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        settling: field_000003
+    }
+}
+
+#[must_use]
+pub fn ways_writing_to_record(value: &temper_engine_domain_forge_vocabulary::WaysWriting) -> crate::v25::WaysWriting {
+    let temper_engine_domain_forge_vocabulary::WaysWriting { task: field_000000, files: field_000001, repository: field_000002, base: field_000003, target: field_000004, problem: field_000005 } = value;
+    crate::v25::WaysWriting {
+        task: *field_000000,
+        files: *field_000001,
+        repository: repository_to_record(field_000002),
+        base: match field_000003 {
+            Some(item) => {
+                let converted = crate::v25::Commit { commit: *item };
+                Some(converted)
+            }
+            None => None,
+        },
+        target: match field_000004 {
+            Some(item) => {
+                let converted = ways_target_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        problem: match field_000005 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn ways_writing_to_domain(record: crate::v25::WaysWriting) -> temper_engine_domain_forge_vocabulary::WaysWriting {
+    let crate::v25::WaysWriting { task: field_000000, files: field_000001, repository: field_000002, base: field_000003, target: field_000004, problem: field_000005 } = record;
+    temper_engine_domain_forge_vocabulary::WaysWriting {
+        task: field_000000,
+        files: field_000001,
+        repository: repository_to_domain(field_000002),
+        base: match field_000003 {
+            Some(item) => {
+                let converted = {
+                    let crate::v25::Commit { commit: held } = item;
+                    held
+                };
+                Some(converted)
+            }
+            None => None,
+        },
+        target: match field_000004 {
+            Some(item) => {
+                let converted = ways_target_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        problem: match field_000005 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn ways_write_failed_to_record(value: &temper_engine_domain_forge_vocabulary::WaysWriteFailed) -> crate::v25::WaysWriteFailed {
+    let temper_engine_domain_forge_vocabulary::WaysWriteFailed { words: field_000000 } = value;
+    crate::v25::WaysWriteFailed {
+        words: field_000000.clone()
+    }
+}
+
+#[must_use]
+pub fn ways_write_failed_to_domain(record: crate::v25::WaysWriteFailed) -> temper_engine_domain_forge_vocabulary::WaysWriteFailed {
+    let crate::v25::WaysWriteFailed { words: field_000000 } = record;
+    temper_engine_domain_forge_vocabulary::WaysWriteFailed {
+        words: field_000000
+    }
+}
+
 pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabulary::ApplicationOutcome) -> Result<crate::v25::ApplicationOutcome, crate::v25::Problem> {
     Ok(match value {
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::Adopted(held) => crate::v25::ApplicationOutcome::Adopted(application_adopted_to_record(held)),
@@ -5375,6 +5538,9 @@ pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabula
                 translated
             }
         }),
+        temper_engine_domain_forge_vocabulary::ApplicationOutcome::WaysPushed(held) => crate::v25::ApplicationOutcome::WaysPushed(ways_pushed_to_record(held)),
+        temper_engine_domain_forge_vocabulary::ApplicationOutcome::WaysWriting(held) => crate::v25::ApplicationOutcome::WaysWriting(ways_writing_to_record(held)),
+        temper_engine_domain_forge_vocabulary::ApplicationOutcome::WaysWriteFailed(held) => crate::v25::ApplicationOutcome::WaysWriteFailed(ways_write_failed_to_record(held)),
     })
 }
 
@@ -5452,6 +5618,9 @@ pub fn application_outcome_to_domain(record: crate::v25::ApplicationOutcome, con
                 }
             }
         },
+        crate::v25::ApplicationOutcome::WaysPushed(held) => temper_engine_domain_forge_vocabulary::ApplicationOutcome::WaysPushed(ways_pushed_to_domain(held)),
+        crate::v25::ApplicationOutcome::WaysWriting(held) => temper_engine_domain_forge_vocabulary::ApplicationOutcome::WaysWriting(Box::new(ways_writing_to_domain(held))),
+        crate::v25::ApplicationOutcome::WaysWriteFailed(held) => temper_engine_domain_forge_vocabulary::ApplicationOutcome::WaysWriteFailed(ways_write_failed_to_domain(held)),
     })
 }
 

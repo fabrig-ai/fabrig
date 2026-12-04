@@ -9,9 +9,9 @@ Answer: ceilings encoded=1073746013 decoded=1073758208; at_most(3) encoded=152 d
 AnswerName: ceilings encoded=1048580 decoded=1048576; at_most(3) encoded=7 decoded=3
 AnswerValue: ceilings encoded=1073746013 decoded=1073758208; at_most(3) encoded=152 decoded=57
 Answered: ceilings encoded=262432 decoded=262400; at_most(3) encoded=38 decoded=6
-Application: ceilings encoded=3158081 decoded=3158016; at_most(3) encoded=80 decoded=114
+Application: ceilings encoded=3158081 decoded=3158016; at_most(3) encoded=163 decoded=114
 ApplicationAdopted: ceilings encoded=3158064 decoded=3158016; at_most(3) encoded=63 decoded=15
-ApplicationOutcome: ceilings encoded=3158065 decoded=3158016; at_most(3) encoded=64 decoded=114
+ApplicationOutcome: ceilings encoded=3158065 decoded=3158016; at_most(3) encoded=147 decoded=114
 Area: ceilings encoded=557 decoded=544; at_most(3) encoded=23 decoded=9
 AreaCharter: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AreaCharterNamed: ceilings encoded=36 decoded=32; at_most(3) encoded=7 decoded=3
@@ -688,6 +688,11 @@ WayPathRule: ceilings encoded=4231 decoded=4864; at_most(3) encoded=84 decoded=1
 WayProject: ceilings encoded=68 decoded=64; at_most(3) encoded=7 decoded=3
 WayRequirements: ceilings encoded=42 decoded=48; at_most(3) encoded=33 decoded=36
 WaysKept: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
+WaysProposal: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
+WaysPushed: ceilings encoded=1060 decoded=1024; at_most(3) encoded=39 decoded=3
+WaysTarget: ceilings encoded=1079 decoded=1024; at_most(3) encoded=58 decoded=3
+WaysWriteFailed: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
+WaysWriting: ceilings encoded=2188 decoded=2048; at_most(3) encoded=146 decoded=6
 Welcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 What: ceilings encoded=65541 decoded=65536; at_most(3) encoded=9 decoded=3
 WorkAnswer: ceilings encoded=14145 decoded=14160; at_most(3) encoded=48 decoded=63

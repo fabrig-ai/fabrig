@@ -157,6 +157,7 @@ pub struct Domain {
     pub(crate) decided_reads: Map<Token, crate::decided::Pending>,
     pub(crate) copy_reads: Map<Token, crate::route::copy_read::Pending>,
     pub(crate) task_forge_admitting: Map<Token, crate::route::documents_read::Admission>,
+    pub(crate) publishing: crate::route::publication::Flights,
     pub(crate) task_forge_reading: Map<Token, crate::route::documents_read::Reading>,
     pub(crate) approval_signers: Map<u32, List<u64>>,
     pub(crate) ways_drawn: skein_lib::Set<u32>,
@@ -715,6 +716,7 @@ impl Domain {
         let mut close_kind = None;
         let mut head_kind = None;
         let mut write_kind = None;
+        let mut publish_kind = None;
         let mut finish_kind = None;
         for bound in &config.core.jobs {
             if bound.kind.0 == forge::PREPARE_KIND {
@@ -731,6 +733,9 @@ impl Domain {
             }
             if bound.kind.0 == forge::HEAD_KIND {
                 head_kind = Some(*bound);
+            }
+            if bound.kind.0 == forge::PUBLISH_WAYS_KIND {
+                publish_kind = Some(*bound);
             }
             if bound.kind.0 == forge::WRITE_KIND {
                 write_kind = Some(*bound);
@@ -754,6 +759,7 @@ impl Domain {
             finish_kind,
             head_kind,
             write_kind,
+            publish_kind,
             forge_connector,
             deployment_id: config.core.deployment,
             tool_families: config.core.settings.tools,
@@ -887,6 +893,7 @@ impl Domain {
             copy_reads: Map::with_capacity(limits.loads.loads),
             task_forge_admitting: Map::with_capacity(limits.loads.loads),
             task_forge_reading: Map::with_capacity(limits.fleet.calls),
+            publishing: crate::route::publication::Flights::new(limits.forge.applications),
             approval_signers: Map::with_capacity(limits.people.projects),
             ways_drawn: skein_lib::Set::with_capacity(limits.people.projects),
             view_reads: temper_engine_domain_reporting::way_pages::Views::new(limits.loads.loads),

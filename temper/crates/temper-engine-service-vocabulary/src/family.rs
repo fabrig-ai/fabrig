@@ -1016,7 +1016,10 @@ pub fn answer(
             }
         },
         Some(root::ApplicationAnswer::Adopt(
-            forge::ApplicationOutcome::MakeKept | forge::ApplicationOutcome::MakeRefused(_),
+            forge::ApplicationOutcome::MakeKept
+            | forge::ApplicationOutcome::MakeRefused(_)
+            | forge::ApplicationOutcome::WaysWriting(_)
+            | forge::ApplicationOutcome::WaysWriteFailed(_),
         )) => return None,
         Some(root::ApplicationAnswer::Tier(value)) => {
             let refusal = match value {
@@ -1067,6 +1070,10 @@ pub fn answer(
         Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Opened { task })) => {
             w::Outcome::Opened(w::Opened { task })
         }
+        Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::WaysPushed(forge::WaysPushed {
+            branch,
+            commit,
+        }))) => w::Outcome::WaysPushed(w::WaysPushed { branch, commit }),
         Some(root::ApplicationAnswer::WaysRefused { faults, past }) => {
             w::Outcome::WaysRefused(w::WaysRefused { faults: List::from_boxed(faults), past })
         }

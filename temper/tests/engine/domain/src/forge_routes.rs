@@ -360,6 +360,7 @@ pub struct StoryLimits {
     pub close_kind: Option<bool>,
     pub head_job: bool,
     pub write_job: bool,
+    pub publish_job: bool,
     /// Expose the stock ways through the world's small scripted charters and templates.
     pub scripted_ways: bool,
     /// A scripted goal's method is present at the fake home's first revision.
@@ -1828,7 +1829,7 @@ impl World {
         if timing.goal_question_room.is_some() {
             store_limits = question_codec(limits);
         }
-        if timing.head_job || timing.write_job {
+        if timing.head_job || timing.write_job || timing.publish_job {
             store_limits = *limits;
         }
         store_limits
@@ -2038,10 +2039,21 @@ impl World {
         if timing.write_job {
             configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::write_bound());
         }
-        if timing.head_job || timing.write_job {
+        if timing.publish_job {
+            configure_change_job(
+                &mut config,
+                &mut limits,
+                temper_engine_service_vocabulary::limits::publish_ways_bound(),
+            );
+        }
+        if timing.head_job || timing.write_job || timing.publish_job {
             fit_close_carriers(&mut limits);
             // The job fixture opens from the same configuration as its cold root.
-            bootstrap = if timing.write_job { forge_bootstrap(&config) } else { crate::oracle::config::copy(&config) };
+            bootstrap = if timing.write_job || timing.publish_job {
+                forge_bootstrap(&config)
+            } else {
+                crate::oracle::config::copy(&config)
+            };
         }
         crate::oracle::config::size_landing_stock(&mut config.kinds_stock);
         let deployment = stock.and_then(|(_, _, deployment)| deployment);

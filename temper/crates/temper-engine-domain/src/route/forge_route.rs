@@ -2325,6 +2325,9 @@ fn outputs_judging(
             forge::Request::ApplicationDone { request, token } => {
                 super::playground::done(domain, env, decision, request, true);
                 super::applications::finished(domain, request, Ok(token));
+                if let Some(forge::ApplicationOutcome::WaysWriting(row)) = domain.forge.application_outcome(token) {
+                    super::publication::wake(domain, row.task);
+                }
             }
             forge::Request::ApplicationAgain { request, why } => {
                 super::playground::done(domain, env, decision, request, false);
@@ -2576,6 +2579,8 @@ fn outputs_judging(
             forge::Request::Read { owner, result } => {
                 if let Some(reading) = domain.catch_up.read(&owner) {
                     way_catch_up::answered(domain, env, reading, result);
+                } else if let Some(reading) = super::publication::take_read(domain, owner) {
+                    super::publication::answered(domain, env, decision, reading, result);
                 } else if let Some(reading) = domain.task_forge_reading.remove(&owner) {
                     super::documents_read::answered(domain, env, decision, reading, result);
                 } else {

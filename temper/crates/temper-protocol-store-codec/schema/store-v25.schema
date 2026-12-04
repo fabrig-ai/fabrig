@@ -336,7 +336,12 @@ record RecipeChanged { way: text 32 offered_revision: u64 current_revision: u64 
 record OfferRefusalWords { words: bytes 1024 }
 enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy, head_moved: CopyBusy, way_not_exit: WayNotExit, recipe_changed: RecipeChanged, delegate_not_accepted, started: OfferWork, words: OfferRefusalWords }
 record LandRefused { task: u64 offer: u32 reason: LandRefusal }
-enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused, work: WorkAnswer, offer_landing: OfferLanding, land_refused: LandRefused, offer_started: OfferStarted }
+record WaysPushed { branch: bytes 1024 commit: fixed 32 }
+record WaysProposal { attempt: u64 commit: fixed 32 }
+record WaysTarget { branch: bytes 1024 job: option u64 = none proposal: option WaysProposal = none settling: bool = false }
+record WaysWriting { task: u64 files: fixed 32 repository: Repository base: option Commit = none target: option WaysTarget = none problem: option text 1024 = none }
+record WaysWriteFailed { words: text 1024 }
+enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused, work: WorkAnswer, offer_landing: OfferLanding, land_refused: LandRefused, offer_started: OfferStarted, ways_pushed: WaysPushed, ways_writing: WaysWriting, ways_write_failed: WaysWriteFailed }
 record Application { token: u64 until: u64 outcome: ApplicationOutcome }
 # Family 16: each forge's writer, before restored effects (protocol/store.md, 2).
 record ForgeWriter { forge: u16 author: u64 }

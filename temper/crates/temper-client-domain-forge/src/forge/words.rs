@@ -1749,6 +1749,7 @@ pub fn sheet_outcome(outcome: &temper_client_protocol_wire::v1::Outcome) -> Box<
         | Outcome::Opened(_)
         | Outcome::OpenRefused(_)
         | Outcome::WaysRefused(_)
+        | Outcome::WaysPushed(_)
         | Outcome::OfferLanding(_)
         | Outcome::Attended
         | Outcome::OfferStarted(_)

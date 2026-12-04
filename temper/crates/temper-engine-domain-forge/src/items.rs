@@ -13,6 +13,39 @@ pub use temper_engine_domain_forge_vocabulary::items::*;
 type CheckoutSelection = (Start, Option<Box<[u8]>>, Option<u64>, Option<Box<[u8]>>, bool);
 
 impl Domain {
+    /// One pinned checkout for a create-only job, with no ordinary delivery destinations.
+    #[must_use]
+    pub fn publication_item(&self, repository: &crate::Repository, base: api::Commit) -> Option<Item> {
+        let bytes = u64::try_from(size_of::<Item>())
+            .ok()?
+            .checked_add(skein_lib::len_u64(repository.host.len()))?
+            .checked_add(skein_lib::len_u64(repository.owner.len()))?
+            .checked_add(skein_lib::len_u64(repository.name.len()))?;
+        Some(Item {
+            copy: None,
+            delivers: false,
+            provider: repository.provider,
+            name: repository.name.clone(),
+            host: repository.host.clone(),
+            owner: repository.owner.clone(),
+            start: Start::Commit(base),
+            push: None,
+            landing: None,
+            pin: None,
+            delivered: None,
+            holder: None,
+            credential: self.git_identity(repository.provider.forge),
+            bytes,
+        })
+    }
+
+    fn git_identity(&self, forge: u16) -> Option<u32> {
+        match self.records.get(&forge) {
+            Some(record) => Some(u32::from(record.number)),
+            None => self.identities.get(&forge).copied(),
+        }
+    }
+
     /// Workspace selection waits for the restart's forge facts (domain/forge/catching-up.md, 4).
     #[must_use]
     pub fn workspace_reads_waiting(&self) -> bool {
@@ -399,10 +432,7 @@ impl Domain {
             pin,
             delivered,
             holder,
-            credential: match self.records.get(&repository.provider.forge) {
-                Some(record) => Some(u32::from(record.number)),
-                None => self.identities.get(&repository.provider.forge).copied(),
-            },
+            credential: self.git_identity(repository.provider.forge),
             bytes,
         })
     }
