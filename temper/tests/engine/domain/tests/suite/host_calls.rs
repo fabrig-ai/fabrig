@@ -559,115 +559,50 @@ fn task_reads_do_not_settle_over_a_mutation_call() {
     assert_eq!(reply, &host::Relayed::Answer { error: false, text: body });
 }
 
-// Designer changes and the charter-7 close-out share delegation admission
-// (temper/docs/design/domain/agent/tools-change.md, 1).
+// A legacy `change` call may select a producer only within the way run's authority.
 #[test]
-fn a_change_authority_refusal_names_producer_and_settings() {
-    let (mut world, chat) = producer_refusal_world();
-    for (number, input, member) in [
-        (71, br#"{"words":"design the next cut","producer":7}"#.as_slice(), "member 1"),
-        (72, br#"{"words":"close out the plan","producer":7}"#.as_slice(), "member 1"),
-        (73, br#"{"changes":[{"words":"code","producer":2},{"words":"design","producer":7}]}"#.as_slice(), "member 2"),
+fn a_change_cannot_name_an_ungranted_producer() {
+    let (mut world, goal) = producer_refusal_world();
+    for (number, input) in [
+        (71, br#"{"words":"design the next cut","producer":7}"#.as_slice()),
+        (72, br#"{"words":"close out the plan","producer":7}"#.as_slice()),
+        (73, br#"{"changes":[{"words":"code","producer":2},{"words":"design","producer":7}]}"#.as_slice()),
     ] {
-        let text = producer_refusal(&mut world, &chat, number, input);
-        assert!(text.contains("charter 7"), "producer missing: {text}");
-        assert!(text.contains(member), "batch member missing: {text}");
-        assert!(text.contains("executor permission"), "dimension missing: {text}");
-        for setting in [
-            "task authority.delegation.kinds",
-            "project policy.ceiling.delegation.kinds",
-            "rules.ceiling.delegation.kinds",
-        ] {
-            assert!(text.contains(setting), "setting {setting} missing: {text}");
-        }
+        let tasks = world.store.header().tasks;
+        let text = producer_refusal(&mut world, &goal, number, input);
+        assert_eq!(text, "Refused: executor");
+        assert_eq!(world.store.header().tasks, tasks, "the refusal creates no member, even before the denied one");
         let before = world.store.applied;
-        let replay = producer_refusal(&mut world, &chat, number, input);
+        let replay = producer_refusal(&mut world, &goal, number, input);
         assert_eq!(replay, text, "settled refusal replays its words");
         assert_eq!(world.store.applied, before, "replay makes no decision");
     }
+    world.close();
 }
 
 fn producer_refusal_world() -> (temper_engine_domain_world::forge_routes::World, engine::Assignment) {
-    use temper_engine_domain_world::{
-        forge_routes::{Until, World},
-        protocol,
-    };
-    let model = crate::stock::box_model();
-    let llm = jig_protocol_config::Llm {
-        endpoints: Box::new([]),
-        providers: Box::new([]),
-        models: (Box::new([model.clone()]))
-            .into_iter()
-            .enumerate()
-            .map(|(at, model)| jig_domain_core::settings::CatalogueModel {
-                first_read: None,
-                number: u32::try_from(at).expect("bounded fixture models") + 1,
-                model,
-                shown: None,
-                description: None,
-                picker: true,
-                withdrawn: false,
-                source: jig_domain_core::settings::ModelSource::Stock,
-                estimated: false,
-            })
-            .collect(),
-    };
-    let mut defaults = temper_engine_service_stock::stock::with_models(llm.models.clone(), 384);
-    let mut designer = defaults.charters[1].clone();
+    let mut defaults = reference_person_defaults();
+    let mut designer = defaults.charters.iter().find(|row| row.number == 2).expect("implementer").clone();
     designer.number = 7;
-    designer.name = None;
+    designer.name = Some(b"plan-designer".as_slice().into());
     defaults.charters = [defaults.charters.as_ref(), &[designer]].concat().into();
-    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
-    limits.tasks.batch = 2;
-    let mut world = World::configured_stock_limits(&defaults, &model, &limits);
-    world.adopt();
-    let mut hello = protocol::hello_slots(Token::new(7), 2, Box::new([]));
-    let engine::Event::Worker(engine::WorkerInput::Link {
-        link: engine::Link::Hello { hello: ref mut worker, .. },
-        ..
-    }) = hello
-    else {
-        panic!("hello")
-    };
-    worker.bounds = jig_test_profile::fixtures::bounds();
-    worker.bounds.time = skein_lib::Duration::from_secs(28_800);
-    worker.bounds.endpoints =
-        Box::new([EndpointBound { endpoint: model.endpoint, window: model.window, output: model.output }]);
-    world.send(hello);
-    let ask = world.chat(1, b"coordinate designers and close out the plan");
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = ask;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: skein_lib::ReplyTo::new(Token::new(1001)),
-                    sign_in: world.signed_in.expect("owner"),
-                    key: [31; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    world.until(Until::Assigned);
-    let chat = world.assigned.last().expect("chat authorized for plan fields").clone();
-    assert_ne!(chat.run.authority.tools.0 & jig_domain_core::ToolFamilies::JIG.control.0, 0);
+    let (mut world, goal) = reference_work(&mut defaults, b"goal", None);
+    assert_ne!(goal.run.authority.tools.0 & jig_domain_core::ToolFamilies::JIG.control.0, 0);
+    let granted = &goal.run.authority.delegation.kinds;
+    assert!(granted.contains(&tasks::AuthorityExecutor::Charter(2)));
+    assert!(!granted.contains(&tasks::AuthorityExecutor::Charter(7)));
     world.protocol.defer_render = true;
-    (world, chat)
+    (world, goal)
 }
 
 fn producer_refusal(
     world: &mut temper_engine_domain_world::forge_routes::World,
-    chat: &engine::Assignment,
+    goal: &engine::Assignment,
     number: u64,
     input: &[u8],
 ) -> String {
-    let call = person_tool(chat, u32::try_from(number).expect("call"), b"change", input);
-    settled_host_refusal(world, chat, number, b"change", call)
+    let call = person_tool(goal, u32::try_from(number).expect("call"), b"change", input);
+    settled_host_refusal(world, goal, number, b"change", call)
 }
 
 fn retain_report(driver: &mut Driver, run: &engine::Assignment, expected: &[u8]) -> u64 {
@@ -758,7 +693,7 @@ type PersonWorld = temper_engine_domain_world::forge_routes::World;
 // a coordinator's result part handles failures and escalations.
 #[test]
 fn reference_goal_leaves_ci_selection_to_its_closer() {
-    let (mut world, goal) = reference_person_world("none");
+    let (mut world, goal) = reference_goal_world();
     let goal = reference_result_wake(&mut world, &goal);
     assert_no_coordinator_close_out(&goal);
     let instructions = String::from_utf8_lossy(&goal.run.policy.instructions);
@@ -769,26 +704,25 @@ fn reference_goal_leaves_ci_selection_to_its_closer() {
 }
 
 fn reference_result_wake(world: &mut PersonWorld, goal: &engine::Assignment) -> engine::Assignment {
-    let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Report the design", Box::new([]));
-    delegate.executor = tasks::Executor::Agent { charter: 2 };
-    delegate.authority.tools = tasks::Tools(0);
-    delegate.authority.budget.spend = 10_000;
-    let answer = world.scripted_call(goal, 90, engine::Tool::Delegate { batch: Box::new([delegate]) });
-    assert!(matches!(answer, engine::CallAnswer::Delegated(_)), "{answer:?}");
-    let reporter = person_assignment(world, 2, None);
+    // A held-branch goal leaves a last success to its closer; a failure wakes the coordinator.
+    let call = person_tool(goal, 90, b"goal", br#"{"words":"Read the design","advisor":true}"#);
+    let answer = world.scripted_call(goal, 90, call.tool);
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("advisor delegated: {answer:?}") };
+    let advisor = temper_engine_domain_world::starting::assigned(world, made[0].task);
     person_park(world, goal);
     person_end(
         world,
-        &reporter,
+        &advisor,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Design result".as_slice().into() },
+            result: tasks::TaskResult::Failure { reason: b"Design evidence missing".as_slice().into() },
             cancel_delegates: false,
         },
     );
     let resumed = person_assignment(world, 5, Some(goal));
     assert!(
-        resumed.messages.iter().any(|word| matches!(word.kind, tasks::MessageKind::Result(_))),
-        "the effective charter belongs to a result wake"
+        resumed.messages.iter().any(|word| word.from == tasks::Party::Task(advisor.task)
+            && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Failed)),
+        "the effective charter belongs to the failed advisor's result wake"
     );
     resumed
 }
@@ -829,7 +763,7 @@ fn a_goal_reads_its_live_changes_result_as_its_specification() {
 
 #[test]
 fn a_goal_reads_its_changes_running_and_retained_coding_agent() {
-    let (mut world, goal) = reference_person_world("none");
+    let (mut world, goal) = reference_goal_world();
     let spec = "Add the descendant task read explanation.";
     let (change, producer) = implementation_change(&mut world, &goal, 5, spec, 2);
     let text = scripted_task_read(&mut world, &goal, 6, producer.task, false);
@@ -850,7 +784,7 @@ fn a_goal_reads_its_changes_running_and_retained_coding_agent() {
 #[test]
 fn producers_keep_unresolved_acceptance_evidence_in_left() {
     for covered in [false, true] {
-        let (mut world, goal) = reference_person_world("none");
+        let (mut world, goal) = reference_goal_world();
         assert_no_coordinator_close_out(&goal);
         let spec = "Add the cancelled-early-start explanation and its task-help pointer; \
                     each needs an assertion for its new words.";
@@ -872,11 +806,10 @@ fn producers_keep_unresolved_acceptance_evidence_in_left() {
 #[test]
 fn help_trimming_requires_existing_fact_preservation_evidence() {
     for retained in [false, true] {
-        let (mut world, goal) = reference_person_world("none");
+        let (mut world, goal) = reference_goal_world();
         assert_no_coordinator_close_out(&goal);
-        let spec = "Trim change help to add the early-start explanation and resolving pointer. \
-                    Existing facts at risk: read_task supplies the answer number. Require a \
-                    before/after fact mapping and named retention assertion alongside addition checks.";
+        let spec =
+            "Explain early starts; point to resolving. Map and test retention of the read_task answer-number hint.";
         let (change, producer) = implementation_change(&mut world, &goal, 5, spec, 2);
         assert_help_preservation_instructions(&producer);
         let report = help_trimming_report(retained);
@@ -897,23 +830,21 @@ fn help_trimming_report(retained: bool) -> String {
     let (after, evidence) = if retained {
         (
             format!("{replacement} {hint}"),
-            "Retention assertion: answer_number_hint checks read_task and answer number together. \
-          Before/after fact mapping: answer-number lookup retained; early-start explanation and \
-          resolving pointer added. Left: none.",
+            "answer_number_hint checks read_task and answer number together. \
+             Mapping: lookup kept; explanation and pointer added. Left: none.",
         )
     } else {
         (
             replacement.to_owned(),
-            "Preservation evidence missing: replacement deletes the answer-number lookup guidance. \
-          Left: restore the answer-number hint and supply retention evidence.",
+            "Mapping: lookup deleted. Left: restore the answer-number hint and supply retention evidence.",
         )
     };
     assert_eq!(after.contains(hint), retained, "scripted replacement retains or deletes the reported fact");
     format!(
-        "Explicitly scripted record of the reported deletion; no recovered seed patch or model transcript.\n\
-         Before: {hint}\nReplacement: {after}\n\
-         Addition assertions: early_start_explanation and resolving_pointer pass.\n\
-         Page bounds: 8190/8192 bytes; link validity and CI pass (scripted).\n{evidence}\n"
+        "Scripted, not a recovered patch or transcript.\n\
+         Before: {hint}\nAfter: {after}\n\
+         early_start_explanation and resolving_pointer pass.\n\
+         8190/8192 bytes; links and CI pass (scripted).\n{evidence}\n"
     )
 }
 
@@ -935,10 +866,9 @@ fn assert_help_preservation_instructions(run: &engine::Assignment) {
 #[test]
 fn producers_keep_missing_row_timings_in_left() {
     for measured in [false, true] {
-        let (mut world, goal) = reference_person_world("none");
+        let (mut world, goal) = reference_goal_world();
         assert_no_coordinator_close_out(&goal);
-        let spec = "Draft item 1: report what each of the eight scoped-check table rows costs; \
-                    measure each row individually. Task 5: implement and report those timings.";
+        let spec = "Draft item 1, task 5: measure and report the eight scoped-check rows separately.";
         let (change, producer) = implementation_change(&mut world, &goal, 5, spec, 2);
         assert_row_timing_instructions(&producer);
         let report = row_timing_report(measured);
@@ -957,10 +887,8 @@ fn producers_keep_missing_row_timings_in_left() {
 
 fn row_timing_report(measured: bool) -> String {
     let evidence = if measured {
-        "Draft item 1 evidence: individual elapsed measurements from the scripted scoped-check runner, \
-         in seconds: row 1=0.100, row 2=0.120, row 3=0.140, row 4=0.160, row 5=0.180, row 6=0.200, \
-         row 7=0.210, row 8=0.212. Each row maps to its own runner start/end measurement; \
-         these are scripted fixture measurements, not costs measured by this domain test.\nLeft: none."
+        "Draft item 1: each row's own start/end in seconds: 1=0.100, 2=0.120, 3=0.140, 4=0.160, \
+         5=0.180, 6=0.200, 7=0.210, 8=0.212. These are scripted runner measurements, not world timings.\nLeft: none."
     } else {
         "Draft item 1 evidence: suite wall time 1.322 seconds; arithmetic average 0.165 seconds per row.\n\
          Missing evidence: individual measured timings for rows 1, 2, 3, 4, 5, 6, 7 and 8.\n\
@@ -1048,11 +976,11 @@ fn person_end(world: &mut PersonWorld, run: &engine::Assignment, end: tasks::End
 
 fn implementation_push(world: &mut PersonWorld, producer: &engine::Assignment) {
     use skein_fake_forge_domain::{self as fake, api as raw};
-    let branch = producer.workspace.repositories[0].push.clone().expect("producer branch");
-    let raw::Answer::Commit(head) =
-        world.external(1, raw::Op::Read(raw::Read::Branch { branch: b"main".as_slice().into() }))
-    else {
-        panic!("main head")
+    let repository = &producer.workspace.repositories[0];
+    let branch = repository.push.clone().expect("producer branch");
+    let base = repository.landing.clone().expect("producer's landing branch");
+    let raw::Answer::Commit(head) = world.external(1, raw::Op::Read(raw::Read::Branch { branch: base })) else {
+        panic!("landing head")
     };
     world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: head }));
     let pushed =
@@ -1115,7 +1043,11 @@ fn implementation_land(world: &mut PersonWorld, change: u64, producer: &engine::
             return;
         }
     }
-    panic!("implementation change {change} landed");
+    panic!(
+        "implementation change {change} not landed: {:?}; runs: {:?}",
+        world.store.change(change).map(|row| row.change.state),
+        world.assigned.iter().map(|run| (run.task, run.attempt, run.charter)).collect::<Vec<_>>()
+    );
 }
 
 fn implementation_report(world: &mut PersonWorld, goal: &engine::Assignment, producer: u64) -> (String, u32) {
@@ -1292,7 +1224,7 @@ fn reference_executor_authority(authority: &mut jig_domain_authority::Authority)
         .filter(|kind| {
             matches!(
                 kind,
-                Executor::Charter(2 | 4 | 5) | Executor::Procedure(2..=4) | Executor::Job(3) | Executor::Role(0)
+                Executor::Charter(2 | 4 | 5) | Executor::Procedure(2..=4 | 6) | Executor::Job(3) | Executor::Role(0)
             )
         })
         .collect();
@@ -1340,8 +1272,15 @@ executor = { agent = 'implementer' }
 contract = 'change'
 ";
 
+fn reference_goal_world() -> (PersonWorld, engine::Assignment) {
+    reference_world("none", b"goal")
+}
+
 fn reference_person_world(missing: &str) -> (PersonWorld, engine::Assignment) {
-    use temper_engine_domain_world::{forge_routes::Until, protocol, starting};
+    reference_world(missing, b"person-choice")
+}
+
+fn reference_world(missing: &str, way: &[u8]) -> (PersonWorld, engine::Assignment) {
     let mut defaults = reference_person_defaults();
     let configured = defaults.policies.get(&1).expect("policy").clone();
     reference_missing_role(&mut defaults, missing);
@@ -1349,28 +1288,24 @@ fn reference_person_world(missing: &str) -> (PersonWorld, engine::Assignment) {
         let owner = &mut defaults.policies.get_mut(&1).expect("policy").policy.roles[0].authority;
         owner.tools.0 &= !jig_domain_core::ToolFamilies::JIG.propose.0;
     }
+    reference_work(&mut defaults, way, (missing == "existing").then_some(configured))
+}
+
+fn reference_work(
+    defaults: &mut jig_domain_core::settings::Defaults,
+    way: &[u8],
+    existing: Option<jig_domain_core::ConfiguredPolicy>,
+) -> (PersonWorld, engine::Assignment) {
+    use temper_engine_domain_world::{forge_routes::Until, protocol, starting};
     let goal_shape = defaults.templates.iter_mut().find(|row| row.number == 2).expect("goal shape");
     goal_shape.contract = tasks::Contract::Report { words: 384 };
     // The stock goal's full policy and parts under the reference overlays.
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     limits.journal.run_bytes = 65_536;
-    let mut world = PersonWorld::configured_stock_limits(&defaults, &crate::stock::box_model(), &limits);
-    world.fake_env.limits.limits.files = world.fake_env.limits.limits.files.max(4);
-    world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(512);
-    let mut world = starting::method_world(
-        world,
-        &[
-            (b".temper/ways.toml", b"offer = ['person-choice']\n"),
-            (b".temper/ways/person-choice.toml", PERSON_WAY),
-            (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nAsk the person when only they can decide.\n"),
-            (
-                b".temper/charters/implementer.md",
-                b"+++\nsettings = 'implementer'\n+++\nImplement the person's choice.\n",
-            ),
-        ],
-    );
-    if missing == "existing" {
-        reference_existing_policy(&mut world, configured);
+    let world = PersonWorld::configured_stock_limits(defaults, &crate::stock::box_model(), &limits);
+    let mut world = if way == b"goal" { starting::adopted(world) } else { person_choice_method(world) };
+    if let Some(policy) = existing {
+        reference_existing_policy(&mut world, policy);
     }
     let mut event = protocol::hello_slots(Token::new(7), 2, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
@@ -1383,16 +1318,35 @@ fn reference_person_world(missing: &str) -> (PersonWorld, engine::Assignment) {
     hello.bounds.endpoints =
         Box::new([EndpointBound { endpoint: model.endpoint, window: model.window, output: model.output }]);
     world.send(event);
-    let mut work = starting::call(Some(b"person-choice"));
-    work.words = b"Coordinate a person-only choice".as_slice().into();
+    let mut work = starting::call(Some(way));
+    work.words =
+        if way == b"goal" { b"Coordinate the change".as_slice() } else { b"Coordinate a person-only choice" }.into();
     work.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
     work.values.deadline = Some(engine::ways::WorkDeadline::At(skein_lib::Wall::from_nanos(1_000_000_000_000_000)));
-    let (task, _, _) = starting::started(starting::start(&mut world, 201, work), b"person-choice");
+    let (task, _, _) = starting::started(starting::start(&mut world, 201, work), way);
     world.until(Until::Assigned);
     let goal = world.assigned.last().expect("coordinator assigned").clone();
     assert_eq!(goal.task, task);
     assert_eq!(goal.charter, 5);
     (world, goal)
+}
+
+fn person_choice_method(mut world: PersonWorld) -> PersonWorld {
+    use temper_engine_domain_world::starting;
+    world.fake_env.limits.limits.files = world.fake_env.limits.limits.files.max(4);
+    world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(512);
+    starting::method_world(
+        world,
+        &[
+            (b".temper/ways.toml", b"offer = ['person-choice']\n"),
+            (b".temper/ways/person-choice.toml", PERSON_WAY),
+            (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nAsk the person when only they can decide.\n"),
+            (
+                b".temper/charters/implementer.md",
+                b"+++\nsettings = 'implementer'\n+++\nImplement the person's choice.\n",
+            ),
+        ],
+    )
 }
 
 fn reference_existing_policy(world: &mut PersonWorld, policy: jig_domain_core::ConfiguredPolicy) {

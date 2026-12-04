@@ -44,6 +44,11 @@ pub(crate) fn pushed_change_in(world: World, conflict: bool, landing: &[u8]) -> 
     pushed_path_change_in(world, conflict, landing, &[(b"file", b"producer")])
 }
 
+/// A conflict on the branch that the coordinator's way holds.
+pub(crate) fn pushed_change_into_owner(world: World) -> (World, u64, u64, u64) {
+    pushed_path_change_in_way(world, None, &[(b"file", b"producer")], Some(b"file"), None)
+}
+
 pub(super) fn pushed_path_change_in(
     world: World,
     conflict: bool,
@@ -70,8 +75,18 @@ pub(super) fn pushed_path_change_as(
     base_edit: Option<&[u8]>,
     pull_author: Option<u64>,
 ) -> (World, u64, u64, u64) {
+    pushed_path_change_in_way(world, Some(landing), edits, base_edit, pull_author)
+}
+
+fn pushed_path_change_in_way(
+    world: World,
+    landing: Option<&[u8]>,
+    edits: &[(&[u8], &[u8])],
+    base_edit: Option<&[u8]>,
+    pull_author: Option<u64>,
+) -> (World, u64, u64, u64) {
     use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
-    let kind = if landing == b"main" { ChangeOwner::Untracked } else { ChangeOwner::BranchChanges };
+    let kind = if landing == Some(b"main") { ChangeOwner::Untracked } else { ChangeOwner::BranchChanges };
     let bound = world.env.limits.tasks.result_bytes;
     let mut world = change_method(world, kind, false, bound);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
@@ -81,6 +96,10 @@ pub(super) fn pushed_path_change_as(
     };
     let task = made[0].task;
     let producer = super::reviews::next_assignment(&mut world, 1);
+    let landing = match landing {
+        Some(branch) => branch,
+        None => owner.workspace.repositories[0].push.as_deref().expect("coordinator's branch"),
+    };
     let start = goal_branch::branch_tip(&mut world, landing);
     let (mut world, task, head, base, result) =
         pushed_path_result(world, task, &producer, Some(&owner), start, landing, edits, base_edit, pull_author);

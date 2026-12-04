@@ -1466,6 +1466,47 @@ fn direct_work(driver: &mut Driver, key: u8, way: &[u8]) -> u64 {
     driver.start_work(key, work)
 }
 
+const REPORT_TREE: &[u8] = br"
+headline = 'Direct report work'
+start = 'director'
+[tasks.director]
+executor = { agent = 'fixture' }
+delegates = { owner = {} }
+[tasks.owner]
+executor = { agent = 'fixture' }
+delegates = { subowner = {}, report = {} }
+[tasks.subowner]
+executor = { agent = 'fixture' }
+delegates = { report = {} }
+[tasks.report]
+executor = { agent = 'fixture' }
+";
+
+fn report_tree_settings(configs: &mut [engine::Config; 2], bounds: &mut engine::Limits) {
+    owner_way_settings(configs, bounds);
+    for config in configs {
+        let goal = config.core.defaults.templates.iter_mut().find(|row| row.number == 2).expect("goal shape");
+        goal.contract = tasks::Contract::Report { words: 128 };
+    }
+}
+
+fn start_report_tree(driver: &mut Driver, key: u8) {
+    driver.adopt_way_home(
+        key - 1,
+        &[
+            (b".temper/ways.toml", b"offer = ['reports']\n"),
+            (b".temper/ways/reports.toml", REPORT_TREE),
+            (b".temper/charters/fixture.md", b"+++\nsettings = 'fixture'\n+++\nDirect report work.\n"),
+        ],
+        &[],
+    );
+    let mut work = temper_engine_domain_world::starting::call(Some(b"reports"));
+    work.words = QUESTION.into();
+    work.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    work.values.deadline = Some(engine::ways::WorkDeadline::None);
+    driver.start_work(key, work);
+}
+
 fn work_batch_fixture(slots: u32, depth: u32) -> (Driver, engine::Assignment) {
     let (mut configs, mut bounds) = batch_settings(slots, depth, 500, false, false, false);
     owner_way_settings(&mut configs, &mut bounds);

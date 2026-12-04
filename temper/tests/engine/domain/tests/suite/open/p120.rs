@@ -1,7 +1,7 @@
 //! P120: the latest authorized amendment must reach a released resolution.
 //! temper/docs/design/domain/forge/change/questions.md, 1, What every delegate is told.
 use super::*;
-use crate::forge_routes::{light_rules::pushed_change_in, merge_job, reviews};
+use crate::forge_routes::{light_rules::pushed_change_into_owner, merge_job, reviews};
 
 const SETTLE_TICKS: u32 = 1000;
 const OLD: &[u8] = b"Keep file when resolving this change.";
@@ -27,7 +27,7 @@ fn amend(world: &mut World, task: u64, key: u8, words: &[u8]) {
 
 #[test]
 fn the_newest_ruling_reaches_the_resolution() {
-    let (mut world, task, head, base) = pushed_change_in(merge_job::world(false, false, false), true, b"temper/goal");
+    let (mut world, task, head, base) = pushed_change_into_owner(merge_job::world(false, false, false));
     amend(&mut world, task, 94, OLD);
     let first = merge_job::next_resolution(&mut world, task);
     assert!(task_row(&world, first.task).expect("first resolution").spec.words.windows(OLD.len()).any(|w| w == OLD));
@@ -50,6 +50,7 @@ fn the_newest_ruling_reaches_the_resolution() {
     ));
     amend(&mut world, task, 95, NEW);
     let revision = task_row(&world, task).expect("held change").revisions.hold;
+    renew_sign_in(&mut world);
     person(
         &mut world,
         96,

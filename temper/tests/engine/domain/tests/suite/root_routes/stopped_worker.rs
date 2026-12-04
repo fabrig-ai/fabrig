@@ -42,6 +42,21 @@ pub(super) fn two_workers(
 }
 
 fn chat_on_first_worker() -> (Driver, engine::Assignment) {
+    on_first_worker(chat)
+}
+
+fn report_leaf(driver: &mut Driver, key: u8) {
+    let mut ask = temper_engine_domain_world::walking::as_report(driver.chat_ask(1, QUESTION));
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("report creation")
+    };
+    batch[0].authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    create_root(driver, key, ask);
+}
+
+fn on_first_worker(create: fn(&mut Driver, u8)) -> (Driver, engine::Assignment) {
     let (configs, bounds) = batch_settings(SLOTS, 1, 500, false, false, false);
     let (configs, bounds) = two_workers(configs, bounds);
     let mut driver = Driver::configured(Store::new(), configs, &bounds);
@@ -50,7 +65,7 @@ fn chat_on_first_worker() -> (Driver, engine::Assignment) {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    create_report(&mut driver, 12);
+    create(&mut driver, 12);
     driver.settle();
     let first = driver.last_assignment();
     (driver, first)
@@ -89,8 +104,8 @@ pub(super) fn finish(driver: &mut Driver, channel: Token, run: &engine::Assignme
 }
 
 #[test]
-fn a_stopped_chat_retries_elsewhere_with_a_fenced_journal() {
-    let (mut driver, first) = chat_on_first_worker();
+fn a_stopped_report_retries_elsewhere_with_a_fenced_journal() {
+    let (mut driver, first) = on_first_worker(report_leaf);
     link_other(&mut driver);
     driver.send(protocol::turn(FIRST, first.task, first.attempt, 1, 1, None, COMMITTED));
     driver.settle();

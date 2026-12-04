@@ -22,6 +22,12 @@ mod p63;
 mod p85;
 mod s7;
 
+fn renew_sign_in(world: &mut World) {
+    // These stories advance the fake clock across the person's session lifetime.
+    world.signed_in = None;
+    world.sign_in();
+}
+
 fn person(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({

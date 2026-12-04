@@ -174,11 +174,12 @@ pub(crate) fn read_goal(world: &mut World, task: u64) -> w::GoalPart {
 #[test]
 fn a_goal_part_names_its_branch_under_a_milestone() {
     let mut world = milestones::world();
+    let main = goal_branch::branch_tip(&mut world, b"main");
     let milestone = milestones::branch_milestone(&mut world, b"Gather the work");
     let run = milestones::goal_with_budget(&mut world, 181, milestone, true, b"Land the work whole", 300);
     assert_ne!(milestone, run.task);
     let branch = format!("temper/{milestone}/g{}", run.task);
-    assert_eq!(goal_branch::branch_tip(&mut world, branch.as_bytes()), 1);
+    assert_eq!(goal_branch::branch_tip(&mut world, branch.as_bytes()), main);
     let part = read_goal(&mut world, run.task);
     assert_eq!(part.milestone, Some(milestone));
     assert!(part.own_branch);
@@ -188,7 +189,6 @@ fn a_goal_part_names_its_branch_under_a_milestone() {
 
 #[test]
 fn a_goal_part_names_its_branch_under_a_multi_segment_prefix() {
-    const BRANCH_SEGMENTS: u32 = 9; // forge/host/owner/repo/branch/team/temper/root/goal
     let mut world = World::configured_limits(
         true,
         true,
@@ -196,15 +196,16 @@ fn a_goal_part_names_its_branch_under_a_multi_segment_prefix() {
         1000,
         Gate::default(),
         None,
-        goal_branch::with_goals(StoryLimits { authority_segments: Some(BRANCH_SEGMENTS), ..StoryLimits::default() }),
+        goal_branch::with_goals(StoryLimits::default()),
     );
     goal_branch::seed_method(&mut world);
     let main = goal_branch::branch_tip(&mut world, b"main");
-    world.adopt_with_prefix(b"team/temper/");
+    // A second slash would require nine authority segments, past the store's eight.
+    world.adopt_with_prefix(b"team/temper-");
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     let run = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
-    let branch = format!("team/temper/{0}/g{0}", run.task);
+    let branch = format!("team/temper-{0}/g{0}", run.task);
     assert_eq!(goal_branch::branch_tip(&mut world, branch.as_bytes()), main);
     assert!(read_goal(&mut world, run.task).own_branch);
     world.close();
