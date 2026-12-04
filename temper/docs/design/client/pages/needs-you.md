@@ -343,8 +343,9 @@
       one (*Its path*, below), else a question's sender where that is a
       task (`from`, `Requester::Task`), else the question's own task, and
       a person task's requester where that is a task. Its row is the
-      chat's asked row whose `answered` names the card's task and
-      question where its path holds a chat and one stands
+      chat's asked row whose `answered` names the question's sender
+      (`asker`, the path's node before the chat) and the card's question
+      where its path holds a chat and one stands
       (`../../domain/copies/following.md`, 5), else the newest `asked` row
       (`../forge/records.md`) of that task in the card's project's `decided` document whose
       `at` is at or before the card's `since` (a person task with none
@@ -467,8 +468,9 @@
     `resolution` as those words; `change N`, `goal N`, `milestone N` and
     `task N`, N the node's task; the chat `your chat N`. Then ": " and
     the chat's judgement: where the project's `decided` document holds
-    the chat's asked row whose `answered` names the card's task and
-    question, "asks you (SUBJECT)", SUBJECT the reach's kind as
+    the chat's asked row whose `answered` names the path's node before
+    the chat and the card's question (the card's task is the chat,
+    `../forge/parts.md`, 3, *`path`*), "asks you (SUBJECT)", SUBJECT the reach's kind as
     `.temper/` names it, its set's name, "a path set" where it carries
     none, or "always" for `always`, and where the row keeps a suggestion
     "; suggests TOOK", its taken option's words; with no such row and the

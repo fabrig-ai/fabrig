@@ -184,21 +184,29 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   words, whose line names its requester, names that requester's: the
   part's milestone and goal, none where that goal is T itself. Its kind
   and record change the client wire's layout, its version frozen.
-  - *`path`,* the nodes a question of T passed on its way to its person
+  - *`path`,* the nodes a question passed on its way to its person
     (`../../draft/autonomy-dial.md`, 5.2;
-    `../../domain/copies/following.md`, 5), the asker first: walking from
-    T up its requesters, as `milestone` and `goal` walk, each task a
-    node, up to and with the first that is a chat holding a copy whose
-    requester is a person (`../../domain/copies/README.md`). Where T is a
-    change whose question passed up stands at its requester
+    `../../domain/copies/following.md`, 5), the asker first. Its need
+    stands under T, the task asked (a chat for its work's question:
+    jig's inbox keeps a conversation's questions under the
+    conversation), and jig hands the need row's facts the question and
+    its sender, a live task of the project, with the sender's requester
+    chain (jig's `domain/engine/views.md`, 2, *An inbox's rows carry
+    their cards and parts*). The walk goes from that sender up its
+    requesters, each task a node, up to and with the first that is a
+    chat holding a copy whose requester is a person
+    (`../../domain/copies/README.md`). Where the sender is a change
+    whose question passed up stands at its requester
     (`../../domain/forge/change/questions.md`, 1), the agent that asked
-    it comes before T: `build` for its producing task, `repair` for a
-    repair, `resolution` for a resolution. Each other node by what the
-    forge knows it as: `change`, `goal`, `milestone`, `chat`, else
-    `task`. Empty where the walk reaches no such chat within 4 nodes or
-    leaves the project's live tasks. A change passes one question up at
-    a time and its need is that question's, so the path stands for the
-    need's life. Appended with its default, it moves the client wire's
+    it comes before the change: `build` for its producing task,
+    `repair` for a repair, `resolution` for a resolution. Each other
+    node by what the forge knows it as: `change`, `goal`, `milestone`,
+    `chat`, else `task`. Empty for a need that is no question or whose
+    sender is no live task, and where the walk reaches no such chat
+    within 4 nodes or leaves the project's live tasks. Each question's
+    need asks its own part, so two questions a chat holds draw two
+    paths, and a change passes one question up at a time, so the path
+    stands for the need's life. Appended with its default, it moves the client wire's
     layout, its version frozen, and a part of an engine before reads
     none.
 
