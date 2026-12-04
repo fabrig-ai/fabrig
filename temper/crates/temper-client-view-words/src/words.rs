@@ -476,6 +476,15 @@ pub enum Word {
     SettingsHidden,
     SettingsWays,
     SettingsDefault,
+    DialLabel,
+    DialDetail,
+    DialHandsOn,
+    DialAsSet,
+    DialHandsOff,
+    DialSavedHandsOn,
+    DialSavedAsSet,
+    DialSavedHandsOff,
+    DialUnchanged,
     SettingsQuestions,
     SettingsUp,
     SettingsAlone,
@@ -2579,7 +2588,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
-const PHRASES: u32 = 3156;
+const PHRASES: u32 = 3165;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2614,10 +2623,10 @@ const PHRASES: u32 = 3156;
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
 // Close-check attention adds five literal and hole segments.
-const SEGMENTS: u32 = 5901;
+const SEGMENTS: u32 = 5918;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73152;
-const ALL: [Word; 2392] = [
+const ENGLISH_BYTES: u32 = 73434;
+const ALL: [Word; 2401] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3039,6 +3048,15 @@ const ALL: [Word; 2392] = [
     Word::SettingsHidden,
     Word::SettingsWays,
     Word::SettingsDefault,
+    Word::DialLabel,
+    Word::DialDetail,
+    Word::DialHandsOn,
+    Word::DialAsSet,
+    Word::DialHandsOff,
+    Word::DialSavedHandsOn,
+    Word::DialSavedAsSet,
+    Word::DialSavedHandsOff,
+    Word::DialUnchanged,
     Word::SettingsQuestions,
     Word::SettingsUp,
     Word::SettingsAlone,
@@ -5426,6 +5444,15 @@ impl Word {
             Self::SettingsHidden => 3446,
             Self::SettingsWays => 3447,
             Self::SettingsDefault => 3448,
+            Self::DialLabel => 9037,
+            Self::DialDetail => 9038,
+            Self::DialHandsOn => 9039,
+            Self::DialAsSet => 9040,
+            Self::DialHandsOff => 9041,
+            Self::DialSavedHandsOn => 9042,
+            Self::DialSavedAsSet => 9043,
+            Self::DialSavedHandsOff => 9044,
+            Self::DialUnchanged => 9045,
             Self::SettingsQuestions => 3458,
             Self::SettingsUp => 3460,
             Self::SettingsAlone => 3461,
@@ -10011,6 +10038,15 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::SettingsHidden => (&[b"Hidden"], &[]),
         Word::SettingsWays => (&[b"Ways of working"], &[]),
         Word::SettingsDefault => (&[b"The default"], &[]),
+        Word::DialLabel => (&[b"Your dial"], &[]),
+        Word::DialDetail => (&[b"Yours alone on ", b". Hands-on asks you what agents would decide; hands-off decides what would ask you, but for what asks whatever your dial."], &[Name]),
+        Word::DialHandsOn => (&[b"Hands-on"], &[]),
+        Word::DialAsSet => (&[b"As set"], &[]),
+        Word::DialHandsOff => (&[b"Hands-off"], &[]),
+        Word::DialSavedHandsOn => (&[b"Your dial on ", b" is hands-on."], &[Name]),
+        Word::DialSavedAsSet => (&[b"Your dial on ", b" is as set."], &[Name]),
+        Word::DialSavedHandsOff => (&[b"Your dial on ", b" is hands-off."], &[Name]),
+        Word::DialUnchanged => (&[b"Your dial didn\xe2\x80\x99t change. Try again."], &[]),
         Word::SettingsQuestions => (&[b"Questions a goal can answer from its plan"], &[]),
         Word::SettingsUp => (&[b"Asked of me too"], &[]),
         Word::SettingsAlone => (&[b"Not asked: each agent decides alone"], &[]),

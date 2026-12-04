@@ -1102,6 +1102,26 @@ fn world_in_layout(
                     )
                     .expect("gallery forge watch");
                     let subject = match &watching.watch {
+                        w::Watch::Dial => {
+                            step(
+                                &mut root,
+                                Event::Client {
+                                    event: jig_client::Event::Up {
+                                        up: jig_client::Up::FamilyDelivered {
+                                            watch,
+                                            record: jig_client::Family {
+                                                family: wire::FORGE,
+                                                version: wire::CLIENT_VERSION,
+                                                bytes: wire::dials(&w::Dials { rows: List::with_capacity(0) }),
+                                            },
+                                            digest: [0; 32],
+                                        },
+                                    },
+                                },
+                                &mut out,
+                            );
+                            continue;
+                        }
                         w::Watch::Devices => {
                             told_devices(&mut root, watch, &mut out);
                             continue;
@@ -1205,8 +1225,7 @@ fn world_in_layout(
                             continue;
                         }
                         w::Watch::Change(subject) => subject,
-                        w::Watch::Dial
-                        | w::Watch::Landing(_)
+                        w::Watch::Landing(_)
                         | w::Watch::Landings(_)
                         | w::Watch::Follows(_)
                         | w::Watch::Decided(_)

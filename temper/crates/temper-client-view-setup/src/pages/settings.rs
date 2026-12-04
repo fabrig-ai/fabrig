@@ -58,7 +58,7 @@ pub fn how_work_runs(
         b.style(look::SETTINGS_BODY);
         super::how::path(b, root, w, bindings, project);
         super::ways_edit::draw(b, root, w, bindings, project);
-        super::how::reaches(b, root, w, forge, project);
+        super::how::reaches(b, root, w, bindings, forge, project);
         super::how::rules(b, root, w, bindings, project);
         super::how::follows(b, root, w, project);
         super::how::files(b, root, w, project);
@@ -127,6 +127,33 @@ pub(super) fn questions(b: &mut Builder, root: &Domain, w: &Words, bindings: &mu
     }
     b.close();
     refused(b, root, w);
+    b.close();
+}
+pub(super) fn dial(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
+    use temper_client_domain::pages::how::{self, ReachDial};
+    let Some(choice) = how::dial_choice(root, project) else { return };
+    let label = w.say(Word::DialLabel, &[]);
+    let detail = w.say(Word::DialDetail, &[Hole::Name(project_name(root, w, project))]);
+    row_line(b, &label, &detail);
+    b.open(Role::Select);
+    b.name(&label);
+    if choice.sending {
+        b.state(State::Disabled);
+    }
+    for (position, word) in [
+        (ReachDial::HandsOn, Word::DialHandsOn),
+        (ReachDial::AsSet, Word::DialAsSet),
+        (ReachDial::HandsOff, Word::DialHandsOff),
+    ] {
+        b.open(Role::Option);
+        b.name(&w.say(word, &[]));
+        if choice.position == position {
+            b.state(State::Selected);
+        }
+        b.bind(bindings.insert(Act::SetDial { project, position }));
+        b.close();
+    }
+    b.close();
     b.close();
 }
 pub fn repositories(

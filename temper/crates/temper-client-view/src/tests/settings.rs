@@ -1601,3 +1601,89 @@ fn what_reaches_you_has_only_the_question_routing_select() {
         assert_eq!(rows, [b"Questions a goal can answer from its plan".as_slice()]);
     }
 }
+
+#[test]
+fn what_reaches_you_draws_the_three_dial_choices_after_questions() {
+    const DETAIL: &[u8] = b"Yours alone on vsr. Hands-on asks you what agents would decide; hands-off decides what would ask you, but for what asks whatever your dial.";
+    for (position, selected) in [(None, b"As set".as_slice()), (Some(w::ReachDial::HandsOn), b"Hands-on".as_slice())] {
+        let (mut root, watch) = super::how::with_dial_watch();
+        super::how::deliver_dial(&mut root, watch, position);
+        for browser in [false, true] {
+            let view = how_view(&root, browser);
+            let tree = view.tree();
+            let section = section_nodes(tree, REACH_TITLE.as_bytes());
+            let selects: Vec<_> =
+                section.iter().filter(|n| n.role == Role::Select).map(|n| n.name.as_deref().unwrap()).collect();
+            assert_eq!(selects, [b"Questions a goal can answer from its plan".as_slice(), b"Your dial"]);
+            let row = setting_row(tree, b"Your dial");
+            assert!(
+                row.iter()
+                    .any(|n| n.name.as_deref() == Some(DETAIL) && n.styles.as_slice().contains(&look::SETTINGS_DETAIL))
+            );
+            let options: Vec<_> = row.iter().filter(|n| n.role == Role::Option).collect();
+            let choices: Vec<_> = options
+                .iter()
+                .map(|n| (n.name.as_deref().unwrap(), n.states.as_slice().contains(&State::Selected)))
+                .collect();
+            assert_eq!(choices, [b"Hands-on".as_slice(), b"As set", b"Hands-off"].map(|name| (name, name == selected)));
+            if !browser {
+                let mut print = skein_ui_text::Print::new(&view.limits().tree).unwrap();
+                skein_ui_text::render(tree, b"temper", None, &mut print);
+                for option in options {
+                    assert!(
+                        print.numbers.as_slice().contains(&option.id),
+                        "{} is numbered",
+                        String::from_utf8_lossy(option.name.as_deref().unwrap())
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_dial_disables_while_sending_and_says_what_happened() {
+    for (outcome, saved) in [
+        (w::Outcome::Dial, true),
+        (w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::TooLarge }), false),
+        (w::Outcome::Unknown, false),
+    ] {
+        let (mut root, watch) = super::how::with_dial_watch();
+        super::how::deliver_dial(&mut root, watch, None);
+        let mut view = how_view(&root, true);
+        let out = settings_send(&mut root, &mut view, Role::Option, b"Hands-off");
+        let attempt = out
+            .iter()
+            .find_map(|request| {
+                if let d::Request::Unlinked {
+                    request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { attempt, .. } },
+                } = request
+                {
+                    Some(*attempt)
+                } else {
+                    None
+                }
+            })
+            .expect("the option sends a dial request");
+        for browser in [false, true] {
+            let pending = how_view(&root, browser);
+            let select = node(pending.tree(), find(pending.tree(), Role::Select, b"Your dial"));
+            assert!(select.states.as_slice().contains(&State::Disabled));
+        }
+        settings_answer(&mut root, attempt, outcome);
+        for browser in [false, true] {
+            let view = how_view(&root, browser);
+            let tree = view.tree();
+            let toast = styled(tree, look::TOAST);
+            let expected =
+                if saved { "Your dial on vsr is hands-off." } else { "Your dial didn’t change. Try again." };
+            assert_eq!(f::nodes_text(toast).as_ref(), expected.as_bytes());
+            let select = node(tree, find(tree, Role::Select, b"Your dial"));
+            assert!(!select.states.as_slice().contains(&State::Disabled));
+            if !saved {
+                let stored = node(tree, find(tree, Role::Option, b"As set"));
+                assert!(stored.states.as_slice().contains(&State::Selected));
+            }
+        }
+    }
+}

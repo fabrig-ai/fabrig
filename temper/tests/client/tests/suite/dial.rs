@@ -105,17 +105,26 @@ impl Story {
                 Temper::take(&mut probe.root, &self.env, &mut probe.out);
                 while let Some(request) = probe.out.pop() {
                     worked = true;
-                    if let Duty::Wire(request) = Temper::duty(request) {
-                        if let Request::Unlinked {
-                            request:
-                                jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
-                        } = &request
-                            && Some(subject)
-                                == temper_client_domain::forge::decided::watch(PROJECT, &self.env.limits.forge).as_ref()
-                        {
-                            probe.decided_watch = Some(*watch);
+                    match Temper::duty(request) {
+                        Duty::Show { address, .. } => {
+                            Temper::step(&mut probe.root, &self.env, Temper::went(address), &mut probe.out);
                         }
-                        self.front.wire(ClientId(index), self.env.now, self.env.wall, request);
+                        Duty::Wire(request) => {
+                            if let Request::Unlinked {
+                                request:
+                                    jig_client::UnlinkedRequest::Down {
+                                        down: jig_client::Down::Open { watch, subject, .. },
+                                    },
+                            } = &request
+                                && Some(subject)
+                                    == temper_client_domain::forge::decided::watch(PROJECT, &self.env.limits.forge)
+                                        .as_ref()
+                            {
+                                probe.decided_watch = Some(*watch);
+                            }
+                            self.front.wire(ClientId(index), self.env.now, self.env.wall, request);
+                        }
+                        Duty::Store(_) | Duty::SignIn { .. } | Duty::SignOut | Duty::Fact => {}
                     }
                 }
             }
@@ -693,9 +702,11 @@ fn a_goals_question_with_no_device_or_push_off_pushes_nothing() {
 }
 
 #[test]
-fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
+fn a_goal_decides_on_hands_off_then_waits_after_overturn_and_as_set() {
     let mut story = Story::sequence_with_settings(true, false);
-    story.set_dial(CLIENT, PROJECT, w::ReachDial::HandsOff);
+    story.visit_how();
+    story.press(Role::Option, b"Hands-off");
+    assert_eq!(story.stored().position, forge::DialPosition::HandsOff);
     story.visit_home();
     let run = story.begin_goal();
     let goal = run.task;
@@ -737,9 +748,13 @@ fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
             .nodes()
             .iter()
             .any(|node| { node.role == Role::Button && node.name.as_deref() == Some(b"Try the other implementation") }),
-        "the returned question has an answer choice before Away is turned off"
+        "the returned question has an answer choice while the dial is hands-off"
     );
-    story.set_dial(CLIENT, PROJECT, w::ReachDial::AsSet);
+    story.visit_how();
+    story.press(Role::Option, b"As set");
+    assert_eq!(story.stored().position, forge::DialPosition::AsSet);
+    story.needs();
+    story.open_need(b"Which local implementation after overturn?");
     story.answer(&run, b"Try the other implementation");
     assert!(
         story
@@ -748,8 +763,10 @@ fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
     );
     asked_after(&decisions, &story.decisions());
     assert!(story.call(&run, 5, b"message", br#"{"target":1,"form":"question","words":"Which local implementation while here?\nChoice: Use the small implementation\nChoice: Use the broad implementation"}"#).starts_with("Message "));
-    story.open_need(b"Which local implementation while here?");
     story.sees("Decided for you · 1".as_bytes());
+    story.visit_home();
+    story.press(Role::Link, b"Needs you 1");
+    story.open_need(b"Which local implementation while here?");
     story.answer(&run, b"Use the small implementation");
     story.finish(&run);
     story.visit_home();

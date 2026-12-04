@@ -102,6 +102,7 @@ enum Part {
     After { first: skein_ui::Style, then: skein_ui::Style },
     Links { style: skein_ui::Style, names: &'static [&'static str] },
     NoStyle { style: skein_ui::Style },
+    SelectedOption { select: &'static str, option: &'static str },
     Selected { name: &'static str },
     Pressed { name: &'static str },
     Text { text: &'static str },
@@ -885,6 +886,7 @@ static HOLDS: [Holds; samples::N] = [
             },
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
+            Part::SelectedOption { select: "Your dial", option: "As set" },
             Part::Absent { role: Role::Select, name: "Away until" },
             Part::Text { text: "the way: its own" },
             Part::StyledText { style: temper_client_view::look::WAY_LINE, text: &["Hello runs settings of its own."] },
@@ -929,6 +931,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Paragraph, name: "They ask whatever your dial." },
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
+            Part::SelectedOption { select: "Your dial", option: "As set" },
             Part::Absent { role: Role::Select, name: "Away until" },
             Part::Text { text: "the way: its own" },
             Part::Named { role: Role::Link, name: "Ask temper to change this" },
@@ -1148,6 +1151,7 @@ static HOLDS: [Holds; samples::N] = [
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
             Part::Named { role: Role::Select, name: "Questions a goal can answer from its plan" },
+            Part::SelectedOption { select: "Your dial", option: "As set" },
             Part::Absent { role: Role::Select, name: "Away until" },
         ],
     },
@@ -1166,6 +1170,7 @@ static HOLDS: [Holds; samples::N] = [
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
             Part::Named { role: Role::Select, name: "Questions a goal can answer from its plan" },
+            Part::SelectedOption { select: "Your dial", option: "As set" },
             Part::Absent { role: Role::Select, name: "Away until" },
             Part::Pressed { name: "Night mode" },
         ],
@@ -5389,6 +5394,17 @@ fn states(project_home: bool) {
                     "{}: absent style",
                     sample.name
                 ),
+                Part::SelectedOption { select, option } => {
+                    let options = descendants(tree, Role::Select, select, sample.name);
+                    let selected: Vec<_> = options
+                        .iter()
+                        .filter(|node| {
+                            node.role == Role::Option && node.states.as_slice().contains(&skein_ui::State::Selected)
+                        })
+                        .map(|node| node.name.as_deref().expect("option name"))
+                        .collect();
+                    assert_eq!(selected, [option.as_bytes()], "{}: {select} selection", sample.name);
+                }
                 Part::Selected { name } => {
                     let id = find(tree, Role::Choice, name, sample.name);
                     assert!(

@@ -276,6 +276,8 @@ pub enum Toasted {
     Overturned,
     OverturnEnded,
     OverturnAlready,
+    DialSaved { project: u32, position: super::how::ReachDial },
+    DialUnchanged,
     Answered { subject: Subject, label: Label },
     AnswerRefused { object: ObjectKey, title: Box<[u8]>, outcome: Outcome },
     Later,

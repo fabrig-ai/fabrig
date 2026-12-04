@@ -4654,10 +4654,10 @@ fn home_draws_close_repair_with_a_ring_but_no_signal() {
 }
 
 #[test]
-fn project_home_keeps_its_everyday_intro_with_away_on() {
+fn project_home_keeps_its_everyday_intro_with_the_dial_hands_off() {
     let mut root = default_decided(decisions_fixture(1));
     // A test-owned subscription puts the engine document in the client
-    // without depending on any page or forge-side Away code.
+    // without depending on any page or forge-side dial code.
     let handle = jig_client::Handle { asker: d::owner::Owner::Forge.asker(), number: u64::MAX };
     let opened = drive(
         &mut root,
@@ -4686,14 +4686,7 @@ fn project_home_keeps_its_everyday_intro_with_away_on() {
         }
     }
     let watch = watch.expect("test watch opened");
-    let row = w::DialRow {
-        project: f::PROJECT,
-        since: STATUS_NOW - STATUS_MINUTE,
-        until: None,
-        off: None,
-        landed: 1,
-        main: 1,
-    };
+    let row = w::DialRow { project: f::PROJECT, position: w::ReachDial::HandsOff };
     let record = jig_client::Family {
         family: wire::FORGE,
         version: wire::CLIENT_VERSION,

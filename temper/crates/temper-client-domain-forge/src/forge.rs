@@ -9,6 +9,7 @@ pub mod connect;
 pub mod decided;
 pub mod deployment;
 pub mod devices;
+pub mod dial;
 pub mod dismissed;
 pub mod family;
 pub mod findings;

@@ -1470,6 +1470,7 @@ impl Chat {
             Act::Switcher(_)
             | Act::ChatName(_)
             | Act::Decided(_)
+            | Act::SetDial { .. }
             | Act::Terminal(_)
             | Act::Told(_)
             | Act::Remembered(_)

@@ -891,3 +891,160 @@ fn task_follow_owner_uses_the_roles_title_else_its_number_never_you() {
         assert_eq!(landed.follows.first().unwrap().owner, how::Owner::Named(expected.into()));
     }
 }
+
+fn dial_fixture() -> (Domain, Token) {
+    let mut root = crate::unlinked(&f::limits(), f::SEED);
+    let me_watch = f::start(&mut root, List::with_capacity(0));
+    up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
+    up(
+        &mut root,
+        Up::Watched {
+            watch: me_watch,
+            event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me(false, false, true)))),
+        },
+    );
+    let out = event(&mut root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
+    let watch = dial_opened(&out).expect("How work runs opens the dial watch");
+    up(&mut root, Up::Watched { watch, event: c::WatchEvent::Opened });
+    (root, watch)
+}
+
+fn dial_opened(out: &Queue<Request>) -> Option<Token> {
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: jig_client::Watchable::Family { scope, window, record }, .. },
+                },
+        } = request
+            && let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS)
+            && watching.watch == w::Watch::Dial
+        {
+            assert_eq!(*scope, c::Scope::Own);
+            assert_eq!(*window, c::Window { rows: 0, after: None });
+            return Some(*watch);
+        }
+    }
+    None
+}
+
+fn deliver_dials(root: &mut Domain, watch: Token, document: &w::Dials, digest: u8) {
+    up(
+        root,
+        Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::dials(document),
+            },
+            digest: [digest; 32],
+        },
+    );
+}
+
+fn dial_row(project: u32, position: w::ReachDial) -> w::DialRow {
+    w::DialRow { project, position }
+}
+
+#[test]
+fn how_work_runs_holds_the_own_dial_and_reads_each_project() {
+    let (mut root, watch) = dial_fixture();
+    assert_eq!(how::dial_choice(&root, f::PROJECT), None);
+    let document = w::Dials {
+        rows: List::from_boxed(Box::new([
+            dial_row(f::PROJECT, w::ReachDial::HandsOn),
+            dial_row(OTHER, w::ReachDial::HandsOff),
+        ])),
+    };
+    deliver_dials(&mut root, watch, &document, 3);
+    assert_eq!(how::dial(&document, f::PROJECT), w::ReachDial::HandsOn);
+    assert_eq!(how::dial(&document, OTHER), w::ReachDial::HandsOff);
+    assert_eq!(how::dial(&document, 3), w::ReachDial::AsSet);
+    assert_eq!(
+        how::dial_choice(&root, f::PROJECT),
+        Some(how::DialChoice { position: w::ReachDial::HandsOn, sending: false })
+    );
+    let out = event(&mut root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
+    assert!(dial_opened(&out).is_none());
+    let out = event(&mut root, Event::Went { place: Place::Address(Address::Ask { project: f::PROJECT }) });
+    assert!(dial_opened(&out).is_none());
+    let mut closed = false;
+    for request in &out {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch: number } } } =
+            request
+            && *number == watch
+        {
+            closed = true;
+        }
+    }
+    assert!(closed, "leaving How work runs closes the dial watch");
+    assert_eq!(how::dial_choice(&root, f::PROJECT), None);
+}
+
+fn set_dial(root: &mut Domain, project: u32, position: w::ReachDial) -> Queue<Request> {
+    event(root, Event::Act { action: crate::Action::Pages(crate::pages::Act::SetDial { project, position }) })
+}
+
+#[test]
+fn set_dial_writes_once_and_falls_back_to_the_watched_row_on_failure() {
+    use crate::pages::needs::Toasted;
+    for (outcome, saved) in [
+        (w::Outcome::Dial, true),
+        (w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::TooLarge }), false),
+        (w::Outcome::Unknown, false),
+    ] {
+        let (mut root, watch) = dial_fixture();
+        assert!(set_dial(&mut root, f::PROJECT, w::ReachDial::HandsOff).is_empty());
+        deliver_dials(&mut root, watch, &w::Dials { rows: List::with_capacity(0) }, 1);
+        assert!(set_dial(&mut root, OTHER, w::ReachDial::HandsOff).is_empty());
+        let out = set_dial(&mut root, f::PROJECT, w::ReachDial::HandsOff);
+        let mut sends = List::with_capacity(1);
+        for request in &out {
+            if let Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down { down: Down::Send { attempt, request, .. } },
+            } = request
+            {
+                sends.push((*attempt, request)).expect("only one dial request");
+            }
+        }
+        let [(attempt, jig_client::Ask::Family { scope, record })] = sends.as_slice() else {
+            panic!("one family send: {sends:?}")
+        };
+        assert_eq!(*scope, c::Scope::Project(f::PROJECT));
+        assert_eq!(
+            wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request,
+            w::Request::SetDial(w::SetDial { project: f::PROJECT, position: w::ReachDial::HandsOff })
+        );
+        assert_eq!(
+            how::dial_choice(&root, f::PROJECT),
+            Some(how::DialChoice { position: w::ReachDial::HandsOff, sending: true })
+        );
+        assert!(set_dial(&mut root, f::PROJECT, w::ReachDial::HandsOn).is_empty());
+        if saved {
+            let document =
+                w::Dials { rows: List::from_boxed(Box::new([dial_row(f::PROJECT, w::ReachDial::HandsOff)])) };
+            deliver_dials(&mut root, watch, &document, 2);
+        }
+        up(
+            &mut root,
+            Up::Answer {
+                attempt: *attempt,
+                envelope: skein_lib::RequestEnvelope::Final,
+                answer: Some(jig_client::Answered::Family(jig_client::Family {
+                    family: wire::FORGE,
+                    version: wire::CLIENT_VERSION,
+                    bytes: wire::answer(&w::Answer { outcome }),
+                })),
+                why: None,
+            },
+        );
+        let (toast, position) = if saved {
+            (Toasted::DialSaved { project: f::PROJECT, position: w::ReachDial::HandsOff }, w::ReachDial::HandsOff)
+        } else {
+            (Toasted::DialUnchanged, w::ReachDial::AsSet)
+        };
+        assert_eq!(root.pages().needs().toast(), Some(&toast));
+        assert_eq!(how::dial_choice(&root, f::PROJECT), Some(how::DialChoice { position, sending: false }));
+    }
+}

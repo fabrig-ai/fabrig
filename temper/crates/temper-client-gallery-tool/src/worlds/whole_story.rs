@@ -558,6 +558,7 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
                     w::Watch::Status(key) => wire::project_status(&status(name, key.project)),
                     w::Watch::Decided(key) => decisions(name, key.project),
                     w::Watch::Follows(key) => follows(name, key.project),
+                    w::Watch::Dial => wire::dials(&w::Dials { rows: List::with_capacity(0) }),
                     w::Watch::Approvals => approvals(name),
                     w::Watch::Dismissed => wire::dismissals(&w::Dismissals { dismissed: List::with_capacity(0) }),
                     _ => continue,

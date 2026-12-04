@@ -185,6 +185,7 @@ pub(crate) fn reaches(
     b: &mut Builder,
     root: &Domain,
     w: &Words,
+    bindings: &mut Bindings,
     forge: &mut crate::forge::bindings::Bindings,
     project: u32,
 ) {
@@ -224,6 +225,7 @@ pub(crate) fn reaches(
         text(b, Role::Paragraph, &w.say(Word::HowReachWritten, &[]), look::HOW_REACH_NOTE);
     }
     super::settings::questions(b, root, w, forge, project);
+    super::settings::dial(b, root, w, bindings, project);
     b.close();
 }
 

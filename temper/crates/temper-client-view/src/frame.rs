@@ -828,9 +828,27 @@ pub(crate) fn playground_banner(
     b.close();
 }
 
+fn dial_saved(
+    root: &Domain,
+    w: &crate::words::Words,
+    project: u32,
+    position: &temper_client_domain::pages::how::ReachDial,
+) -> Box<[u8]> {
+    use crate::words::Word;
+    use temper_client_domain::pages::how::ReachDial;
+    let word = match position {
+        ReachDial::HandsOn => Word::DialSavedHandsOn,
+        ReachDial::AsSet => Word::DialSavedAsSet,
+        ReachDial::HandsOff => Word::DialSavedHandsOff,
+    };
+    let name = crate::common::settings::project_name(root, w, project);
+    w.say(word, &[skein_ui::phrases::Hole::Name(name)])
+}
+
 /// The session's transient status and held answer's Undo (client/pages/README.md).
 pub(crate) fn toast(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mut Bindings) {
     use crate::words::Word;
+    use skein_ui::phrases::Hole;
     use temper_client_domain::pages::needs::{self, Toasted};
     let session = root.pages().needs();
     let Some(toast) = session.toast() else { return };
@@ -839,31 +857,25 @@ pub(crate) fn toast(b: &mut Builder, root: &Domain, w: &crate::words::Words, bin
     let (said, undo) = match toast {
         Toasted::Answered { subject, label } => {
             let label = crate::pages::ask::answered_label(w, label);
-            (w.say(Word::ToastAnswered, &[skein_ui::phrases::Hole::Name(label)]), Some(*subject))
+            (w.say(Word::ToastAnswered, &[Hole::Name(label)]), Some(*subject))
         }
         Toasted::AnswerRefused { object, title, outcome } => {
             let title = if title.is_empty() {
                 match crate::common::inbox::source_task(*object) {
-                    Some(task) => w.say(Word::Task, &[skein_ui::phrases::Hole::Number(task)]),
+                    Some(task) => w.say(Word::Task, &[Hole::Number(task)]),
                     None => w.say(Word::HomeQuestion, &[]),
                 }
             } else {
                 title.clone()
             };
-            let prefix = w.say(Word::ToastAnswerRefused, &[skein_ui::phrases::Hole::Name(title)]);
+            let prefix = w.say(Word::ToastAnswerRefused, &[Hole::Name(title)]);
             let refusal = crate::shared::answer_feedback(outcome, w).words();
             (skein_lib::bytes::concat(&[&prefix, &refusal]), None)
         }
-        Toasted::AreaHanded { title, revision } => (
-            w.say(
-                Word::HandToast,
-                &[skein_ui::phrases::Hole::Name(title.clone()), skein_ui::phrases::Hole::Number(u64::from(*revision))],
-            ),
-            None,
-        ),
-        Toasted::AreasGivenBack { revision } => {
-            (w.say(Word::GiveToast, &[skein_ui::phrases::Hole::Number(u64::from(*revision))]), None)
+        Toasted::AreaHanded { title, revision } => {
+            (w.say(Word::HandToast, &[Hole::Name(title.clone()), Hole::Number(u64::from(*revision))]), None)
         }
+        Toasted::AreasGivenBack { revision } => (w.say(Word::GiveToast, &[Hole::Number(u64::from(*revision))]), None),
         Toasted::TellFiled { project, goes } => (crate::pages::tell::filed(root, w, *project, goes.as_ref()), None),
         Toasted::AreasProposed => (w.say(Word::HandProposed, &[]), None),
         Toasted::Later => (w.say(Word::ToastLater, &[]), None),
@@ -871,6 +883,8 @@ pub(crate) fn toast(b: &mut Builder, root: &Domain, w: &crate::words::Words, bin
         Toasted::Paused => (w.say(Word::ToastPaused, &[]), None),
         Toasted::LeftTalk => (w.say(Word::LeftTalk, &[]), None),
         Toasted::Resumed => (w.say(Word::ToastResumed, &[]), None),
+        Toasted::DialSaved { project, position } => (dial_saved(root, w, *project, position), None),
+        Toasted::DialUnchanged => (w.say(Word::DialUnchanged, &[]), None),
         Toasted::Overturned => (w.say(Word::ToastOverturned, &[]), None),
         Toasted::OverturnEnded => (w.say(Word::ToastOverturnEnded, &[]), None),
         Toasted::OverturnAlready => (w.say(Word::ToastOverturnAlready, &[]), None),
@@ -900,6 +914,8 @@ pub(crate) fn toast(b: &mut Builder, root: &Domain, w: &crate::words::Words, bin
         | Toasted::AreaHanded { .. }
         | Toasted::AreasGivenBack { .. }
         | Toasted::AreasProposed
+        | Toasted::DialSaved { .. }
+        | Toasted::DialUnchanged
         | Toasted::Overturned
         | Toasted::OverturnEnded
         | Toasted::OverturnAlready
