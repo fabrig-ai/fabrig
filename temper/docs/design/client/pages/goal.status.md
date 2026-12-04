@@ -2,7 +2,6 @@
 
 2026-12-04. Where the tree's code lags or departs from [goal.md](goal.md).
 
-- **Not yet:** 2: a plan row's held job's card has no link "Its output" [in flight: change 33737].
 
 - **Design departs:** 2, from the request `ui-goal-page` of 2026-11-05, decided
   by its plan's cut and its proof. A goal's bar is `figure.bar` in the browser
