@@ -18,10 +18,3 @@
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
-- **Not yet:** *Its regions* and *Its tokens*: `tui-working` holds the
-  working row on every chat and talk, `tui-running` carries the mark
-  `✦`, and `tui-signal` carries none of the working row's [in flight:
-  change 33864].
-- **Not yet:** *Its tokens*: `tui-hint` carries the working row's
-  "Worked for TIME", and no turn's time in the conversation [in flight:
-  change 33865].

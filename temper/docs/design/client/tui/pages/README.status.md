@@ -3,10 +3,6 @@
 2026-12-04. Where the tree's code lags or departs from [README.md](README.md).
 
 
-- **Not yet:** 1, *The working row*: it stands above the box on every
-  chat and talk, not under the conversation [in flight: change 33864].
-- **Not yet:** 1, *The working row*: it says how long the last reply
-  took [in flight: change 33865].
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].
 - **Not yet:** 2, *`/quit`*: the commands reference's notes for bare
