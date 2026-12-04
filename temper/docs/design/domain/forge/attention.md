@@ -510,15 +510,17 @@ no brief or wake (`../../draft/what-reaches-you.md`, sections 4 and 6).
   standing role's requester is its person, so it is that person
   (`../agent/standing.md`, section 3). Of a task whose requester is a
   change, its producer, a repair or a resolution, the change's requester
-  where that is a person and the change is work of a way of the
-  project's own `ways.toml`, its recipes' revision a repository
-  revision, never the stock's 0 (`../ways/README.md`, 4 and 8): a change
-  that person started under one of the file's ways has its builder's
-  decisions judged for them by that way's classes (the requester,
-  2026-11-29); a gate's review keeps none. A route of its own, before
-  the served chat's; a change of
-  no way or of a stock way, and a change a task or a role requested,
-  find none by it, so a project without `ways.toml` asks as before. Any other caller is answered ask by the root, with nothing
+  where that is a person, or that chat's person where it is a chat
+  holding a copy (`../copies/following.md`, 5), and the change is work
+  of a way of the project's own `ways.toml`, its recipes' revision a
+  repository revision, never the stock's 0 (`../ways/README.md`, 4 and
+  8): a change that person, or their chat's offer, started under one of
+  the file's ways has its builder's decisions judged for them by that
+  way's classes (the requester, 2026-11-29); a gate's review keeps none.
+  A route of its own, before the served chat's; a change of
+  no way or of a stock way, and a change another task or a role
+  requested, find none by it, so a project without `ways.toml` asks as
+  before. Any other caller is answered ask by the root, with nothing
   asked of the connector: its questions go to its requester, a task,
   which asks in turn. The root hands over too whether the caller's words
   hold a line `Asks: always`, as `always`.

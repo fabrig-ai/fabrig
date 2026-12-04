@@ -23,6 +23,9 @@ application judges, and gives the bound.
 - **Nor past the close:** the decision that asks the conversation to
   finish releases each question it holds, and a question whose asker
   the close moves to the person is the person's at once, as today (4.3).
+- **Nor while it can't turn:** the decision that holds the conversation
+  releases each question it holds, and a question asked of a held
+  conversation is never held (4.4).
 - **Kept** on the conversation's line for the question, as the instant
   its bound ends, and re-armed at a restart (5).
 
@@ -133,6 +136,22 @@ in that decision as one just asked would, dated at its asking
   (`../tasks/changes.md`, 5). A cancelled delegate's question goes with
   that delegate, as it would from the inbox.
 
+### 4.4 Held
+
+- **A held conversation judges nothing:** it takes no turn until its
+  hold is released, so the decision that holds it, for any cause
+  (`../tasks/lifecycle-holds.md`, 1), releases every question it holds:
+  past its run's tries, for its budget, past a deadline or a stall, by
+  its application's hold or any other. A cancel that finds it held, its
+  phase then held from closing, finds nothing held.
+- **Asked while held:** a question asked of a held conversation is never
+  held, as one asked of a conversation in its grace is not: it enters
+  the inbox as it is asked. The hold's release holds nothing again.
+- **A run tried again holds on:** a run that fails and is tried again
+  (`../tasks/lifecycle-holds.md`, 1, *Tries, within a task*) leaves the
+  conversation live, backing off, so it may still judge within the
+  bound, and the bound releases what it doesn't.
+
 ## 5. Kept
 
 - **Stored** on the conversation's line for the question, the record by
@@ -172,11 +191,13 @@ conversation's charter at a bound of 10 minutes:
   settling it with no entry. A
   conversation under an unlisted charter puts its question in the inbox
   as it is asked.
+- **Held:** a conversation held past its run's tries makes one entry for
+  its held question in the decision that holds it; a question asked of
+  it while held makes one as it is asked, and its release makes none; a
+  run that fails once and is tried again makes none before the bound.
 
 ## 7. Later
 
 - **What the application reads** of a conversation's held questions, for
-  rules of its own about them, such as refusing its conversation's own
-  question to its person while one is held (temper's
-  `temper/docs/design/draft/autonomy-dial.md`, 5.2), is not designed here. It
-  comes with the part that needs it.
+  rules of its own about them, is not designed here. It comes with the
+  part that needs it.
