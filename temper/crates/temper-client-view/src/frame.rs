@@ -413,11 +413,11 @@ pub(crate) fn rail(
     bindings: &mut Bindings,
     forge: &mut crate::forge::bindings::Bindings,
     project: u32,
-    times: &mut crate::words::Times,
+    wall: skein_lib::Wall,
     sign_in: &crate::forge_sign_in::Forges,
 ) {
     use crate::words::{Shell, Word};
-    let parts = rail::parts(&rail::facts(root, project, times.now));
+    let parts = rail::parts(&rail::facts(root, project, wall));
     b.open(Role::Navigation);
     b.style(crate::look::RAIL);
     let name = crate::pages::project_name(root.pages().me(root.client()), project).expect("open project has a name");
@@ -438,9 +438,6 @@ pub(crate) fn rail(
         b.close();
     }
     switcher(b, root, w, bindings, project, sign_in, parts);
-    if w.shell == Shell::Browser && parts.away {
-        away(b, root, w, bindings, times, project, crate::look::AWAY_CHIP);
-    }
     b.open(Role::Slot);
     b.style(crate::look::RAIL_NAV);
     entries(b, root, w, bindings, project, parts);
@@ -448,9 +445,6 @@ pub(crate) fn rail(
     new_box(b, w, bindings, parts.new);
     b.open(Role::Slot);
     b.style(crate::look::RAIL_FOOT);
-    if parts.away {
-        away(b, root, w, bindings, times, project, crate::look::AWAY);
-    }
     if root.forge().playground_running() && !root.forge().leaving() {
         let name = w.say(Word::BannerSetUp, &[]);
         crate::link(b, &name, forge.insert(crate::forge::bindings::Meaning::EndPlayground));
@@ -528,75 +522,6 @@ fn person(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mu
             b.close();
         }
     }
-}
-
-/// The shared switch and browser chip (temper/docs/design/client/pages/README.md, Away).
-fn away(
-    b: &mut Builder,
-    root: &Domain,
-    w: &crate::words::Words,
-    bindings: &mut Bindings,
-    times: &mut crate::words::Times,
-    project: u32,
-    style: skein_ui::Style,
-) {
-    use crate::words::{TimeForm, Word};
-    use temper_client_domain::pages::{away::Act, away_all, rail};
-    let across = if rail::across(root) { Some(away_all::across(root, times.now)) } else { None };
-    let (on, until, act) = match across {
-        Some(counts) => (counts.projects > 0 && counts.on == counts.projects, counts.until, Act::ToggleAll),
-        None => (
-            root.away_on(project, times.now),
-            match root.forge().away(project) {
-                Some(row) => row.until,
-                None => None,
-            },
-            Act::Toggle { project },
-        ),
-    };
-    if let Some(until) = until
-        && (on || across.is_some())
-    {
-        times.next = [times.next, Some(until)].into_iter().flatten().min();
-    }
-    let said = if let Some(counts) = across
-        && counts.on > 0
-        && counts.on < counts.projects
-    {
-        w.say(
-            Word::AwayAcross,
-            &[
-                skein_ui::phrases::Hole::Number(u64::from(counts.on)),
-                skein_ui::phrases::Hole::Number(u64::from(counts.projects)),
-            ],
-        )
-    } else if on {
-        match until {
-            Some(until) => {
-                let clock = if across.is_some() { w.turn_clock(until) } else { times.say(w, TimeForm::Clock, until) };
-                w.say(Word::AwayUntil, &[skein_ui::phrases::Hole::Name(clock)])
-            }
-            None => w.say(Word::Away, &[]),
-        }
-    } else {
-        w.say(if style == crate::look::AWAY_CHIP { Word::AwayChipOff } else { Word::Away }, &[])
-    };
-    b.open(Role::Button);
-    b.style(style);
-    b.name(&said);
-    b.bind(bindings.insert(PageAct::Away(act)));
-    if on {
-        b.state(skein_ui::State::Pressed);
-    }
-    if root.pages().away_busy() {
-        b.state(skein_ui::State::Disabled);
-    }
-    if style == crate::look::AWAY {
-        b.open(Role::Slot);
-        b.style(crate::look::AWAY_TRACK);
-        b.close();
-    }
-    b.close();
 }
 
 /// A phone's tab bar, the browser's alone (temper/docs/design/client/view-navigation.md, 1).
@@ -904,14 +829,7 @@ pub(crate) fn playground_banner(
 }
 
 /// The session's transient status and held answer's Undo (client/pages/README.md).
-#[expect(clippy::too_many_lines, reason = "the session toast draws every answered act in one exhaustive dispatch")]
-pub(crate) fn toast(
-    b: &mut Builder,
-    root: &Domain,
-    w: &crate::words::Words,
-    bindings: &mut Bindings,
-    times: &mut crate::words::Times,
-) {
+pub(crate) fn toast(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mut Bindings) {
     use crate::words::Word;
     use temper_client_domain::pages::needs::{self, Toasted};
     let session = root.pages().needs();
@@ -953,44 +871,6 @@ pub(crate) fn toast(
         Toasted::Paused => (w.say(Word::ToastPaused, &[]), None),
         Toasted::LeftTalk => (w.say(Word::LeftTalk, &[]), None),
         Toasted::Resumed => (w.say(Word::ToastResumed, &[]), None),
-        Toasted::AwayOn { project, until } => {
-            let name =
-                crate::pages::project_name(root.pages().me(root.client()), *project).expect("Away project has a name");
-            let said = match until {
-                Some(until) => {
-                    let clock = times.say(w, crate::words::TimeForm::Clock, *until);
-                    w.say(
-                        Word::ToastAwayOnUntil,
-                        &[skein_ui::phrases::Hole::Name(clock), skein_ui::phrases::Hole::Name(name)],
-                    )
-                }
-                None => w.say(Word::ToastAwayOn, &[skein_ui::phrases::Hole::Name(name)]),
-            };
-            (said, None)
-        }
-        Toasted::AwayOff => (w.say(Word::ToastAwayOff, &[]), None),
-        Toasted::AwayRefused => (w.say(Word::ToastAwayRefused, &[]), None),
-        Toasted::AwayAll { on, changed, sent } => {
-            let said = if changed < sent {
-                w.say(
-                    Word::ToastAwayAllPartial,
-                    &[
-                        skein_ui::phrases::Hole::Number(u64::from(*changed)),
-                        skein_ui::phrases::Hole::Number(u64::from(*sent)),
-                    ],
-                )
-            } else {
-                let word = if *on {
-                    if *changed == 1 { Word::ToastAwayAllOnOne } else { Word::ToastAwayAllOn }
-                } else if *changed == 1 {
-                    Word::ToastAwayAllOffOne
-                } else {
-                    Word::ToastAwayAllOff
-                };
-                w.say(word, &[skein_ui::phrases::Hole::Number(u64::from(*changed))])
-            };
-            (said, None)
-        }
         Toasted::Overturned => (w.say(Word::ToastOverturned, &[]), None),
         Toasted::OverturnEnded => (w.say(Word::ToastOverturnEnded, &[]), None),
         Toasted::OverturnAlready => (w.say(Word::ToastOverturnAlready, &[]), None),
@@ -1020,10 +900,6 @@ pub(crate) fn toast(
         | Toasted::AreaHanded { .. }
         | Toasted::AreasGivenBack { .. }
         | Toasted::AreasProposed
-        | Toasted::AwayOn { .. }
-        | Toasted::AwayOff
-        | Toasted::AwayAll { .. }
-        | Toasted::AwayRefused
         | Toasted::Overturned
         | Toasted::OverturnEnded
         | Toasted::OverturnAlready
@@ -1034,16 +910,6 @@ pub(crate) fn toast(
         | Toasted::Paused
         | Toasted::LeftTalk
         | Toasted::Resumed => b.text(Run::Plain, &said),
-    }
-    if let Toasted::AwayOn { project, .. } = toast {
-        action(
-            b,
-            Role::Button,
-            &w.say(Word::AwayLimits, &[]),
-            PageAct::Away(temper_client_domain::pages::away::Act::Limits { project: *project }),
-            false,
-            bindings,
-        );
     }
     if let Some(subject) = undo
         && session.held(subject)

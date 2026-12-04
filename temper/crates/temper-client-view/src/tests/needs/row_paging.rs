@@ -208,7 +208,7 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>) -> u32 {
     pages
 }
 fn paged() -> d::Domain {
-    let (mut root, _, _, _, _, _, _, standing, _) = f::root_at_with_values(
+    let (mut root, _, _, _, _, _, _, standing) = f::root_at_with_values(
         Address::Settings { project: f::PROJECT },
         &limits(),
         b"Shop",

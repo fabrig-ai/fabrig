@@ -962,13 +962,13 @@ fn decided_head_and_rows_follow_the_project_filter() {
                 };
                 assert_eq!(
                     crate::act(&mut view, node, action),
-                    Some(d::Action::Pages(pages::Act::Away(pages::away::Act::Limits { project })))
+                    Some(d::Action::Pages(pages::Act::Decided(pages::decided::Act::Limits { project })))
                 );
             }
             let over = f::find(view.tree(), Role::Button, b"Overturn").unwrap();
             assert_eq!(
                 crate::act(&mut view, over, Act::Press),
-                Some(d::Action::Pages(pages::Act::Away(pages::away::Act::Overturn {
+                Some(d::Action::Pages(pages::Act::Decided(pages::decided::Act::Overturn {
                     project: project.unwrap_or(f::PROJECT),
                     number: if project == Some(f::SECOND_PROJECT) { 2 } else { 1 }
                 })))

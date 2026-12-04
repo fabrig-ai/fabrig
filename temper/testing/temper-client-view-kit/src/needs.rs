@@ -150,7 +150,7 @@ fn fixture_with_task(
     document: Option<&c::Task>,
     from_home: Option<c::ObjectKey>,
 ) -> (d::Domain, skein_lib::Token, skein_lib::Token) {
-    let (mut root, me_watch, _, _, _, _, _, standing, _) = f::root_at_with_values(
+    let (mut root, me_watch, _, _, _, _, _, standing) = f::root_at_with_values(
         Address::Settings { project: f::PROJECT },
         &limits(),
         b"Shop",

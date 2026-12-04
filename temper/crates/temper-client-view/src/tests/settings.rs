@@ -581,17 +581,6 @@ fn section_nodes<'a>(tree: &'a Tree, title: &[u8]) -> &'a [Node] {
 fn node(tree: &Tree, id: skein_ui::NodeId) -> &Node {
     tree.nodes().iter().find(|n| n.id == id).unwrap()
 }
-fn selected(tree: &Tree, name: &[u8]) -> Vec<u8> {
-    let id = find(tree, Role::Select, name);
-    subtree(tree, id)
-        .iter()
-        .find(|n| n.role == Role::Option && n.states.as_slice().contains(&State::Selected))
-        .unwrap()
-        .name
-        .as_deref()
-        .unwrap()
-        .to_vec()
-}
 fn send(root: &mut d::Domain, view: &mut crate::View, id: skein_ui::NodeId, act: Act) -> (Token, c::ChangeSettings) {
     let event = crate::act_event(view, id, act).expect("offered act");
     let mut out = drive(root, event);
@@ -785,40 +774,7 @@ fn no_project_draws_no_path() {
     }
 }
 
-const AWAY_TITLE: &str = "What reaches you";
-const EIGHT: &[u8] = b"08:00, the end of quiet hours";
-fn away_settings(row: Option<w::AwayRow>) -> (d::Domain, Token) {
-    let (mut root, _, _, _, _, _, _, _, watch) =
-        f::root_at_with_values(settings(), &f::domain_limits(), b"Shop", None, None, None, Some(&[]), true);
-    let watch = watch.unwrap();
-    away_deliver(&mut root, watch, row);
-    (root, watch)
-}
-fn away_row(until: Option<u64>, off: Option<u64>) -> w::AwayRow {
-    w::AwayRow { project: f::PROJECT, since: 0, until, landed: 0, off, main: 0 }
-}
-fn away_deliver(root: &mut d::Domain, watch: Token, row: Option<w::AwayRow>) {
-    let mut rows = List::with_capacity(1);
-    if let Some(row) = row {
-        rows.push(row).unwrap();
-    }
-    drive(
-        root,
-        d::Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::FamilyDelivered {
-                    watch,
-                    record: jig_client::Family {
-                        family: f::FORGE,
-                        version: temper_client_protocol_wire::CLIENT_VERSION,
-                        bytes: temper_client_protocol_wire::aways(&w::Aways { rows }),
-                    },
-                    digest: [0; 32],
-                },
-            },
-        },
-    );
-}
+const REACH_TITLE: &str = "What reaches you";
 fn settings_send(root: &mut d::Domain, view: &mut crate::View, role: Role, name: &[u8]) -> Queue<d::Request> {
     let id = find(view.tree(), role, name);
     let event = crate::act_event(view, id, if role == Role::Check { Act::Toggle } else { Act::Press }).unwrap();
@@ -828,36 +784,6 @@ fn settings_send(root: &mut d::Domain, view: &mut crate::View, role: Role, name:
         out.push(request);
     }
     out
-}
-fn away_send(root: &mut d::Domain, view: &mut crate::View, role: Role, name: &[u8]) -> (Token, w::SetAway) {
-    let out = settings_send(root, view, role, name);
-    let sent: Vec<_> =
-        out.iter()
-            .filter_map(|request| {
-                if let d::Request::Unlinked {
-                    request:
-                        jig_client::UnlinkedRequest::Down {
-                            down:
-                                jig_client::Down::Send {
-                                    attempt, request: jig_client::Ask::Family { scope, record }, ..
-                                },
-                        },
-                } = request
-                {
-                    let w::Request::SetAway(value) =
-                        temper_client_protocol_wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request
-                    else {
-                        panic!("SetAway")
-                    };
-                    assert_eq!(*scope, c::Scope::Project(f::PROJECT));
-                    Some((*attempt, value))
-                } else {
-                    None
-                }
-            })
-            .collect();
-    assert_eq!(sent.len(), 1);
-    sent.into_iter().next().unwrap()
 }
 fn settings_answer(root: &mut d::Domain, attempt: Token, outcome: w::Outcome) {
     drive(
@@ -877,17 +803,6 @@ fn settings_answer(root: &mut d::Domain, attempt: Token, outcome: w::Outcome) {
             },
         },
     );
-}
-fn away_answer(root: &mut d::Domain, attempt: Token) {
-    settings_answer(root, attempt, w::Outcome::Away);
-}
-fn drawn_choices(view: &crate::View, until: &[u8]) {
-    assert!(
-        section_nodes(view.tree(), AWAY_TITLE.as_bytes())
-            .iter()
-            .any(|node| node.role == Role::Select && node.name.as_deref() == Some(b"Away until"))
-    );
-    assert_eq!(selected(view.tree(), b"Away until"), until);
 }
 const DECIDE: &str = "Agents decide, then tell you";
 const ASK: &str = "Asks you";
@@ -1139,7 +1054,7 @@ fn reaches_columns_follow_the_project_table() {
             let view = how_view(&root, browser);
             let tree = view.tree();
             assert_eq!(skein_ui::outline::check(tree), None, "{}", case.name);
-            let section = section_nodes(tree, AWAY_TITLE.as_bytes());
+            let section = section_nodes(tree, REACH_TITLE.as_bytes());
             let head = section.iter().find(|n| n.styles.as_slice().contains(&look::SETTINGS_SECTION_HEAD)).unwrap();
             let right = if case.several { "on Shop; each project has its own" } else { "on Shop" };
             assert!(
@@ -1198,7 +1113,6 @@ fn reaches_columns_follow_the_project_table() {
                 section.iter().any(|n| n.role == Role::Select
                     && n.name.as_deref() == Some(b"Questions a goal can answer from its plan"))
             );
-            assert!(section.iter().any(|n| n.role == Role::Select && n.name.as_deref() == Some(b"Away until")));
             let notice = b"Written in .temper/ways.toml; a change there changes it.";
             assert_eq!(
                 section.iter().any(|n| n.role == Role::Paragraph && n.name.as_deref() == Some(notice)),
@@ -1219,81 +1133,25 @@ fn reaches_columns_follow_the_project_table() {
     }
 }
 #[test]
-fn defaults_with_no_row() {
-    let (root, _) = away_settings(None);
-    for view in [how_view(&root, false), how_view(&root, true)] {
-        drawn_choices(&view, EIGHT);
-    }
-}
-#[test]
-fn the_select_writes_until() {
-    for browser in [false, true] {
-        for (label, until) in [(EIGHT, Some(28_800_000_000_000)), (b"I turn it off".as_slice(), None)] {
-            let (mut root, _) = away_settings(Some(away_row(None, None)));
-            let mut view = how_view(&root, browser);
-            let (_, sent) = away_send(&mut root, &mut view, Role::Option, label);
-            assert_eq!(sent, w::SetAway { project: f::PROJECT, on: true, until });
-        }
-    }
-}
-#[test]
-fn it_works_while_off() {
-    for browser in [false, true] {
-        for (role, label, eight, until) in [
-            (Role::Option, EIGHT, true, Some(28_800_000_000_000)),
-            (Role::Option, b"I turn it off".as_slice(), false, None),
-        ] {
-            let (mut root, watch) = away_settings(Some(away_row(Some(28_800_000_000_000), Some(0))));
-            let mut view = how_view(&root, browser);
-            let (attempt, sent) = away_send(&mut root, &mut view, role, label);
-            assert_eq!(sent, w::SetAway { project: f::PROJECT, on: false, until });
-            away_answer(&mut root, attempt);
-            away_deliver(&mut root, watch, Some(away_row(sent.until, Some(0))));
-            let view = how_view(&root, browser);
-            drawn_choices(&view, if eight { EIGHT } else { b"I turn it off" });
-            assert!(!root.away_on(f::PROJECT, f::NOW));
-        }
-    }
-}
-#[test]
 fn limits_focuses_the_section() {
-    let (mut root, _) = away_settings(None);
+    let mut root = f::root_for(settings());
     for count in 1..=2 {
         let out = drive(
             &mut root,
             d::Event::Act {
-                action: d::Action::Pages(pages::Act::Away(pages::away::Act::Limits { project: f::PROJECT })),
+                action: d::Action::Pages(pages::Act::Decided(pages::decided::Act::Limits { project: f::PROJECT })),
             },
         );
         assert!(out.iter().any(|request| *request == d::Request::Show { address: settings(), replace: false }));
         drive(&mut root, d::Event::Went { place: d::Place::Address(settings()) });
         for view in [how_view(&root, false), how_view(&root, true)] {
             assert_eq!(
-                node(view.tree(), find(view.tree(), Role::Heading { level: 2 }, AWAY_TITLE.as_bytes())).focus,
+                node(view.tree(), find(view.tree(), Role::Heading { level: 2 }, REACH_TITLE.as_bytes())).focus,
                 Some(count)
             );
         }
     }
 }
-#[test]
-fn an_expired_until_still_reads_eight() {
-    let (root, _) = away_settings(Some(away_row(Some(0), None)));
-    for view in [how_view(&root, false), how_view(&root, true)] {
-        drawn_choices(&view, EIGHT);
-    }
-}
-#[test]
-fn away_controls_are_numbered_in_the_terminal() {
-    let (root, _) = away_settings(None);
-    let view = how_view(&root, false);
-    let mut print = skein_ui_text::Print::new(&view.limits().tree).unwrap();
-    skein_ui_text::render(view.tree(), b"temper", None, &mut print);
-    let controls: Vec<_> = print.numbers.as_slice().to_vec();
-    for (role, label) in [(Role::Option, EIGHT), (Role::Option, b"I turn it off".as_slice())] {
-        assert!(controls.contains(&find(view.tree(), role, label)), "numbered {label:?}");
-    }
-}
-
 fn making_rows(copy: bool, state: w::MakingState) -> List<w::ForgeRow> {
     let mut row = cf::row(3, w::Kind::Forgejo, w::Mode::Owned, cf::connected(), w::Offer::Offered);
     row.makings = List::with_capacity(3);
@@ -1730,5 +1588,16 @@ fn full_forge_tables_draw_above_rows_in_both_views_and_age_with_the_client_clock
         crate::build(&mut view, &root, skein_lib::Wall::from_nanos(290_000_000_000), &mut Queue::uncapped());
         let text = String::from_utf8(f::text(view.tree()).to_vec()).unwrap();
         assert!(text.contains("The forge's outbox is full for 2 min:"));
+    }
+}
+
+#[test]
+fn what_reaches_you_has_only_the_question_routing_select() {
+    let root = f::root_for(settings());
+    for view in [how_view(&root, false), how_view(&root, true)] {
+        let section = section_nodes(view.tree(), REACH_TITLE.as_bytes());
+        let rows: Vec<_> =
+            section.iter().filter(|n| n.role == Role::Select).map(|n| n.name.as_deref().unwrap()).collect();
+        assert_eq!(rows, [b"Questions a goal can answer from its plan".as_slice()]);
     }
 }

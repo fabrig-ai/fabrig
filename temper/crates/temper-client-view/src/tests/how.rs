@@ -45,7 +45,7 @@ struct Case {
 }
 #[expect(clippy::too_many_lines, reason = "one fixture delivers the project, budget and ways watch for each state")]
 fn fixture(case: &Case) -> (d::Domain, Token) {
-    let (mut root, me, _, _, _, _, _, _, _) = f::root_at_with_values(
+    let (mut root, me, _, _, _, _, _, _) = f::root_at_with_values(
         Address::Home { project: f::PROJECT },
         &f::domain_limits(),
         b"Shop",

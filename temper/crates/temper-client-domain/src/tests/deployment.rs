@@ -202,7 +202,6 @@ fn partyless_watches_and_reads_leave_in_the_live_step() {
         );
         let subjects = [
             forge::dismissed::watch(&f::limits().forge).unwrap(),
-            forge::away::watch(&f::limits().forge).unwrap(),
             forge::trials::watch(&f::limits().forge).unwrap(),
             forge::approvals::watch(&f::limits().forge).unwrap(),
             forge::forges::watch(&f::limits().forge).unwrap(),

@@ -1828,10 +1828,6 @@ fn assert_rail(view: &crate::View, project: &[u8]) {
             assert!(nodes[at].name.as_deref() == Some(project) || nodes[at].name.as_deref() == Some(b"All projects"));
         }
         at = at.checked_add(usize::try_from(nodes[at].size).unwrap()).unwrap();
-        if style == crate::look::PROJECTS && nodes[at].styles.as_slice().contains(&crate::look::AWAY_CHIP) {
-            assert_eq!(nodes[at].role, Role::Button);
-            at = at.checked_add(usize::try_from(nodes[at].size).unwrap()).unwrap();
-        }
     }
     if let Some(node) = nodes.get(at)
         && node.styles.as_slice().contains(&crate::look::NIGHT_SWITCH)
@@ -2110,13 +2106,16 @@ fn opening_rename_takes_focus_from_a_task_composer() {
 #[test]
 fn opening_rename_takes_focus_from_the_limits_heading() {
     use temper_client_domain::{Address, Event, Place};
-    let (mut root, watch) = fixtures::away_frame(None, None);
+    let (mut root, watch, _) =
+        fixtures::root_at(Address::Home { project: fixtures::PROJECT }, &fixtures::domain_limits());
     let mut me = root.pages().me(root.client()).unwrap().clone();
     me.projects.get_mut(0).unwrap().role = jig_client::contract::HeldRole::Owner;
     fixtures::deliver_me(&mut root, watch, me);
     fixtures::root_event(
         &mut root,
-        Event::Act { action: Action::Pages(pages::Act::Away(pages::away::Act::Limits { project: fixtures::PROJECT })) },
+        Event::Act {
+            action: Action::Pages(pages::Act::Decided(pages::decided::Act::Limits { project: fixtures::PROJECT })),
+        },
     );
     fixtures::root_event(
         &mut root,

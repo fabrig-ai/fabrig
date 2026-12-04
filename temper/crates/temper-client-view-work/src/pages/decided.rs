@@ -39,8 +39,8 @@ pub(crate) fn main(
     text(b, Role::Heading { level: 2 }, &heading, None);
     if let Some(project) = project {
         b.open(Role::Button);
-        b.name(&w.say(Word::AwayLimits, &[]));
-        b.bind(bindings.insert(Act::Away(temper_client_domain::pages::away::Act::Limits { project })));
+        b.name(&w.say(Word::DecidedLimits, &[]));
+        b.bind(bindings.insert(Act::Decided(temper_client_domain::pages::decided::Act::Limits { project })));
         b.close();
     } else {
         text(b, Role::Text, &w.say(Word::NeedsDecidedLifetime, &[]), None);
@@ -183,7 +183,10 @@ fn overturn(
             b,
             bindings,
             &w.say(Word::Overturn, &[]),
-            Act::Away(temper_client_domain::pages::away::Act::Overturn { project: row.project, number: row.number }),
+            Act::Decided(temper_client_domain::pages::decided::Act::Overturn {
+                project: row.project,
+                number: row.number,
+            }),
             style,
             busy,
         );

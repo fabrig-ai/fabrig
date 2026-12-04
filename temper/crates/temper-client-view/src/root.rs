@@ -146,7 +146,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
                 &mut view.pages,
                 &mut view.forge,
                 project,
-                &mut times,
+                times.now,
                 &view.forge_sign_in,
             );
         } else {
@@ -375,7 +375,6 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             &mut view.pages,
             &mut view.forge,
             *project,
-            wall,
         );
     } else if let temper_client_domain::Address::Models { project } = root.pages().address() {
         crate::pages::models::main(&mut builder, root, &view.forge_words, &mut view.pages, *project, &mut times);
@@ -472,7 +471,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
     {
         crate::frame::tabbar(&mut builder, root, &view.forge_words, &mut view.pages, project, times.now);
     }
-    crate::frame::toast(&mut builder, root, &view.forge_words, &mut view.pages, &mut times);
+    crate::frame::toast(&mut builder, root, &view.forge_words, &mut view.pages);
     if let Some(open) = root.pages().hand_area() {
         crate::pages::team::hand_sheet(&mut builder, root, open, &view.forge_words, &mut view.pages);
     }
