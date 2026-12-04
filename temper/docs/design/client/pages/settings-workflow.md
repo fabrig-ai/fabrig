@@ -20,7 +20,11 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
 - **Save an edit to the offered ways:** hold the edited batch on the page,
   preview it with `WaysBatch` and submit exactly the previewed batch with
   `WriteWays` (`../../domain/forge/change/written.md`, 2). The page can
-  edit the offer order without a full gallery editor. Show faults before
+  edit the offer order without a full gallery editor. Keep the catalogue's
+  written default, including no written key; do not copy the default a
+  reader would get. Where the panel lacks `written_default`
+  (`../forge/records.md`, 13), show the ways but offer no order edit.
+  Show faults before
   Save; after Save, match the answer to the project and request key. For
   an admitted change, offer Review the change; for a confirmed branch,
   name it and how to land it in `../../domain/forge/change/written.md`,
