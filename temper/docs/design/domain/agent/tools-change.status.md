@@ -1,7 +1,8 @@
 # tools-change: status
 
-2026-12-01. Where the tree's code lags or departs from [tools-change.md](tools-change.md).
+2026-12-04. Where the tree's code lags or departs from [tools-change.md](tools-change.md).
 
+- **Not yet:** 1, the share's refusal: a share no more than a run's minimum is refused `Funding` while the deployment's budgets are off too [in flight: change 33494].
 
 
 `tools-change.md`, section 1 has no known implementation gap in whole-goal child isolation:
