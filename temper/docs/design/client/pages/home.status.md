@@ -1,6 +1,6 @@
 # home: status
 
-2026-12-03. Where the tree's code lags or departs from [home.md](home.md).
+2026-12-04. Where the tree's code lags or departs from [home.md](home.md).
 
 
 - **Design departs:** 1.1, *What left it*: the request of 2026-12-02 (draft-11) removes the words of "you last looked" with the rest; Home on All projects, which the same request leaves as it is, still says " · you last looked SPAN ago" in its kicker (`home-across-projects.md`, 1, *the kicker*), so that word stays, for that page alone.
@@ -14,3 +14,4 @@
 - **Not yet:** 1, *The cards* and *On a phone*: an approval's size [in flight: change 535].
 - **Not yet:** 1: *A deleted project*: Home and How work runs say "Project N is not one of yours." for a deleted project, reading nothing [in flight: change 636].
 - **Not yet:** 1, *The cards*: a held card's question is its title, which its from line names, not why it's held, and a person task's card draws its title as its question [in flight: change 7579].
+- **Not yet:** 1.1, *Its tiles*: Work's lines start under its number; Tasks' compact lines clip only sideways, with fixed web foot cells and per-phase linger on web and terminal [in flight: change 33102].
