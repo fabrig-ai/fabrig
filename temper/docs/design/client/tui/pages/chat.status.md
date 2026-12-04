@@ -2,6 +2,13 @@
 
 2026-12-04. Where the tree's code lags or departs from [chat.md](chat.md).
 
+- **Not yet:** 1, *The working row*: the row stands two rows above the
+  box on every conversation, its mark still, and it doesn't step aside
+  while the agent's words are being written [in flight: change 33864].
+- **Not yet:** 1, *a turn's time*: no run end leaves its time in the
+  conversation, and the working row says "Worked for TIME" once the
+  agent stops [in flight: change 33865].
+
 - **Design departs:** 1, *The working row*, *Where it stands*: the
   user's request of 2026-12-04 has the row sit, once the conversation
   fills the body, where it stood before, just above the box. It does
