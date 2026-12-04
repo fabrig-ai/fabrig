@@ -52,17 +52,29 @@ fn world() -> (World, engine::Assignment) {
     world_with(true, false, 4)
 }
 pub(super) fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, engine::Assignment) {
-    configured(closer_kind, prior, seeded_findings, false)
+    configured(closer_kind, prior, seeded_findings, false, Vec::new())
 }
 
 pub(super) fn with_questions() -> (World, engine::Assignment) {
-    configured(true, true, 5, true)
+    with_question_findings(Vec::new())
 }
 
-fn configured(closer_kind: bool, prior: bool, seeded_findings: u32, questions: bool) -> (World, engine::Assignment) {
+pub(super) fn with_question_findings(extra: Vec<forge::Finding>) -> (World, engine::Assignment) {
+    configured(true, true, 5, true, extra)
+}
+
+fn configured(
+    closer_kind: bool,
+    prior: bool,
+    seeded_findings: u32,
+    questions: bool,
+    extra: Vec<forge::Finding>,
+) -> (World, engine::Assignment) {
     let mut world = repair_world(1, questions, None, None);
-    seed_findings(&mut world, prior, seeded_findings, questions);
-    start_triager(world, 1, closer_kind, true, b"Triage the project's findings\n\nWays: goal, change\n")
+    // The passing baseline would clear the extra reds attributed to the configured tier.
+    let tier_baseline = extra.is_empty();
+    seed_findings_with(&mut world, prior, seeded_findings, questions, extra);
+    start_triager(world, 1, closer_kind, tier_baseline, b"Triage the project's findings\n\nWays: goal, change\n")
 }
 
 pub(super) fn project_two(
@@ -200,13 +212,22 @@ fn standing_triager(
     (world, triager)
 }
 fn seed_findings(world: &mut World, prior: bool, seeded_findings: u32, questions: bool) {
+    seed_findings_with(world, prior, seeded_findings, questions, Vec::new());
+}
+fn seed_findings_with(
+    world: &mut World,
+    prior: bool,
+    seeded_findings: u32,
+    questions: bool,
+    extra: Vec<forge::Finding>,
+) {
     let mut landing = landing();
     let repairs = landing.repairs.as_mut().expect("repair story fixture");
     if questions {
         repairs.goals = 1;
     }
     let mut rows = vec![landing_row(1, landing)];
-    rows.extend((1..=seeded_findings).map(|number| {
+    let findings = (1..=seeded_findings).map(|number| {
         let mut row = finding(number);
         if prior && number == 1 || questions && number == 4 {
             row.repair = Some(forge::FindingRepair {
@@ -220,8 +241,9 @@ fn seed_findings(world: &mut World, prior: bool, seeded_findings: u32, questions
                 judging: None,
             });
         }
-        Record::Forge { row: Box::new(forge::Stored::Finding(row)) }
-    }));
+        row
+    });
+    rows.extend(findings.chain(extra).map(|row| Record::Forge { row: Box::new(forge::Stored::Finding(row)) }));
     world.store.seed(rows.into(), Box::new([]));
 }
 fn landing_row(project: u32, landing: s::ProjectLanding) -> Record {

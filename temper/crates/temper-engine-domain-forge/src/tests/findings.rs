@@ -31,6 +31,10 @@ fn the_owner_chain_uses_standing_then_triager_then_project_owners() {
     assert_eq!(owner(None, &areas, Some(&AreaOwner::Role(9)), &[]), Holder::Role(9));
 }
 const EXPIRED_LANDING: skein_forge::api::Commit = [0xab; 32];
+const LOGGED_GOALS: [BlamedGoal; 2] = [
+    BlamedGoal { goal: 91, milestone: Some(81), person: Some(7) },
+    BlamedGoal { goal: 92, milestone: None, person: None },
+];
 
 fn move_fixture() -> (Domain, Finding) {
     let mut d = tiers::restoring(Some(b"release"));
@@ -157,16 +161,7 @@ fn blame_replaces_only_the_blame_in_every_state_with_logged_goals_in_member_orde
         let mut out = Queue::uncapped();
         d.commit_finding(&LIMITS, FindingWrite { row: expected.clone(), erase: None }, &mut out);
         for (by, commit, goals) in [
-            (
-                Filer::Task(40),
-                Some([0xab; 32]),
-                [
-                    BlamedGoal { goal: 91, milestone: Some(81), person: Some(7) },
-                    BlamedGoal { goal: 92, milestone: None, person: None },
-                ]
-                .as_slice()
-                .into(),
-            ),
+            (Filer::Task(40), Some(EXPIRED_LANDING), LOGGED_GOALS.as_slice().into()),
             (Filer::Party(7), Some([0xcd; 32]), Box::default()),
             (Filer::Task(41), None, Box::default()),
         ] {

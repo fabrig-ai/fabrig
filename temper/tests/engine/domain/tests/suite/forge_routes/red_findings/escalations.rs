@@ -214,11 +214,34 @@ fn mixed_or_unreachable_culprits_ask_the_triagers_person() {
 
 #[test]
 fn the_repair_choice_is_single_use_and_its_goal_takes_no_ordinary_slot() {
-    let (mut world, triager) = repairs::with_questions();
+    const RECONFIRMED: u32 = 6;
+    const REASSIGNED: u32 = 7;
+    const EXPIRED: skein_forge::api::Commit = [0xab; 32];
+    let landing = forge::BlamedLanding {
+        commit: EXPIRED,
+        goals: Box::new([forge::BlamedGoal { goal: 91, milestone: Some(81), person: Some(1) }]),
+    };
+    let extra = [RECONFIRMED, REASSIGNED]
+        .into_iter()
+        .map(|number| {
+            let mut row = repairs::finding(number);
+            row.signature.as_mut().expect("tier signature").source = b"slow".as_slice().into();
+            row.blame = Some(forge::FindingBlame {
+                strength: forge::BlameStrength::Owned,
+                landings: Box::new([landing.clone()]),
+                moved: None,
+            });
+            row
+        })
+        .collect();
+    let (mut world, triager) = repairs::with_question_findings(extra);
     let answer = finding_call(&mut world, &triager, 180, r#"{"act":"repair","numbers":[1],"words":"First repair"}"#);
     let Ok(forge::FindingDone::Repaired(first)) = reply(&answer).result else { panic!("{answer:?}") };
-    let (number, _) = question(&mut world, &triager, 181, CALL);
-    for number in [4, 5] {
+    let members = [4, 5, RECONFIRMED, REASSIGNED];
+    let mut group: serde_json::Value = serde_json::from_str(CALL).expect("escalation fixture");
+    group["numbers"] = serde_json::json!(members);
+    let (number, _) = question(&mut world, &triager, 181, &group.to_string());
+    for number in members {
         let holding = repairs::row(&world, number).holding.as_ref().expect("escalated finding is settled");
         assert_eq!((holding.holder, &holding.state, holding.due), (None, &forge::HoldingState::Settled, None));
     }
@@ -243,12 +266,12 @@ fn the_repair_choice_is_single_use_and_its_goal_takes_no_ordinary_slot() {
     }
     report(&mut world, number, b"A repair goal", 94);
     assert!(escalation(&world, number).expect("answered escalation").answered);
-    for number in [4, 5] {
+    for number in members {
         let holding = repairs::row(&world, number).holding.as_ref().expect("finding returned to its holder");
         assert_eq!((holding.holder, holding.generation), (Some(triager.task), 2));
     }
     let words = "Repair test four after the parser change\n\nThe owner chose to repair the parser.\nKeep the existing accepted inputs.";
-    let mut input = serde_json::json!({"act": "repair", "numbers": [4], "words": words});
+    let mut input = serde_json::json!({"act": "repair", "numbers": [4, RECONFIRMED], "words": words});
     let answer = finding_call(&mut world, &triager, 190, &input.to_string());
     assert_eq!(
         reply(&answer).result,
@@ -259,26 +282,80 @@ fn the_repair_choice_is_single_use_and_its_goal_takes_no_ordinary_slot() {
     assert_eq!(repairs::row(&world, 4).state, forge::FindingState::New);
     assert!(escalation(&world, number).expect("approval remains after refusals").answered);
 
+    reconfirm_answered_blame(&mut world, &triager, number, RECONFIRMED, REASSIGNED, landing);
+
     input["answered"] = number.into();
-    let answer = finding_call(&mut world, &triager, 193, &input.to_string());
+    let answer = finding_call(&mut world, &triager, 198, &input.to_string());
     let goal = repairs::made(&answer);
     assert!(task(&world, goal).spec.words.starts_with(format!("{words}\n\nRepository: ").as_bytes()));
-    let row = repairs::row(&world, 4);
-    assert_eq!((row.state, row.goal), (forge::FindingState::Routed, Some(goal)));
-    let repair = row.repair.as_ref().expect("approved repair");
-    assert!(repair.answered);
-    assert_eq!(repair.attempts, 3);
+    for (member, attempts) in [(4, 3), (RECONFIRMED, 1)] {
+        let row = repairs::row(&world, member);
+        assert_eq!((row.state, row.goal, row.escalation), (forge::FindingState::Routed, Some(goal), None));
+        let repair = row.repair.as_ref().expect("approved repair");
+        assert!(repair.answered);
+        assert_eq!(repair.attempts, attempts);
+    }
     assert!(escalation(&world, number).is_none());
     assert_eq!(repairs::row(&world, 5).escalation, None);
-    assert_unauthorized(&mut world, &triager, 194, number, 5);
-    let answer = finding_call(&mut world, &triager, 195, r#"{"act":"repair","numbers":[5],"words":"Fix test five"}"#);
+    assert_unauthorized(&mut world, &triager, 199, number, 5);
+    let answer = finding_call(&mut world, &triager, 200, r#"{"act":"repair","numbers":[5],"words":"Fix test five"}"#);
     assert_eq!(
         reply(&answer).result,
         Err(forge::FindingRefusal::Words(
             format!("project 1 has its 1 repairs live: task {first}").into_bytes().into()
         ))
     );
+    // Let the tier's baseline finish before the restart oracle compares the settled rows.
+    tiers::baseline(&mut world);
     world.close();
+}
+
+fn reconfirm_answered_blame(
+    world: &mut World,
+    triager: &engine::Assignment,
+    number: u64,
+    confirmed: u32,
+    reassigned: u32,
+    landing: forge::BlamedLanding,
+) {
+    for (name, why) in [(193, "No landing explains this"), (194, "A second check found no culprit")] {
+        let input = serde_json::json!({"act": "blame", "number": 4, "why": why});
+        let answer = finding_call(world, triager, name, &input.to_string());
+        assert_eq!(reply(&answer).result, Ok(forge::FindingDone::Blamed));
+        let blame = repairs::row(world, 4).blame.as_ref().expect("recorded move to no landing");
+        assert_eq!(blame.strength, forge::BlameStrength::Moved);
+        assert!(blame.landings.is_empty());
+        assert_eq!(
+            blame.moved.as_ref(),
+            Some(&forge::BlameMove { by: forge::Filer::Task(triager.task), why: why.as_bytes().into() })
+        );
+    }
+    assert_eq!(repairs::row(world, 4).escalation, Some(number));
+
+    let moved_off = serde_json::json!({"act": "blame", "number": reassigned, "why": "Unrelated to the landing"});
+    let answer = finding_call(world, triager, 195, &moved_off.to_string());
+    assert_eq!(reply(&answer).result, Ok(forge::FindingDone::Blamed));
+    assert_eq!(repairs::row(world, reassigned).escalation, None);
+    assert_unauthorized(world, triager, 196, number, reassigned);
+
+    let why = "The retained goal matches the test history";
+    let hex = String::from_utf8(forge::commit_text(&landing.commit).into_vec()).expect("commit text");
+    let confirm = serde_json::json!({"act": "blame", "number": confirmed, "commit": hex, "why": why});
+    let answer = finding_call(world, triager, 197, &confirm.to_string());
+    assert_eq!(reply(&answer).result, Ok(forge::FindingDone::Blamed));
+    let row = repairs::row(world, confirmed);
+    assert_eq!(
+        row.blame,
+        Some(forge::FindingBlame {
+            strength: forge::BlameStrength::Moved,
+            landings: Box::new([landing]),
+            moved: Some(forge::BlameMove { by: forge::Filer::Task(triager.task), why: why.as_bytes().into() }),
+        })
+    );
+    assert_eq!(row.escalation, Some(number));
+    let approval = escalation(world, number).expect("same approval");
+    assert!(approval.answered);
+    assert_eq!(&*approval.findings, &[4, 5, confirmed]);
 }
 
 fn assert_unauthorized(world: &mut World, triager: &engine::Assignment, call: u64, task: u64, finding: u32) {
