@@ -359,8 +359,12 @@ fn limit_items(figures: &serde_json::Value) -> Vec<serde_json::Value> {
                 .expect("figures")
                 .iter()
                 .filter(|item| {
-                    // The start derives these carriers from its agent, not the composition's document.
-                    item["name"] != "core.call_answer_bytes" && item["name"] != "forge.client.answer_bytes"
+                    // The start derives carriers over stock before applying overrides.
+                    // The composed output uses the fixture's smaller tasks.run_inbox.
+                    !matches!(
+                        item["name"].as_str(),
+                        Some("core.call_answer_bytes" | "forge.client.answer_bytes" | "io.output")
+                    )
                 })
                 .cloned()
                 .collect();
@@ -719,6 +723,10 @@ mod tests {
         let figures: serde_json::Value =
             serde_json::from_slice(&std::fs::read(scratch.path().join("fixture-limits.json")).expect("figures"))
                 .expect("JSON");
+        assert!(
+            figures["limits"].as_array().expect("jig figures").iter().any(|row| row["name"] == "io.output"),
+            "the fixture retains its composed output figure"
+        );
         for item in super::limit_items(&figures) {
             let overrides: Vec<_> = item["set"]
                 .as_array()
@@ -731,8 +739,9 @@ mod tests {
                 })
                 .collect();
             jig_domain_core::settings::check_overrides(&overrides).expect("limits form");
-            assert!(overrides.iter().all(|row| row.name.as_ref() != b"core.call_answer_bytes"
-                && row.name.as_ref() != b"forge.client.answer_bytes"));
+            for name in ["core.call_answer_bytes", "forge.client.answer_bytes", "io.output"] {
+                assert!(overrides.iter().all(|row| row.name.as_ref() != name.as_bytes()), "{name} is derived at start");
+            }
             for row in overrides {
                 assert!(
                     figures[item["setting"]["kind"].as_str().expect("kind")]
