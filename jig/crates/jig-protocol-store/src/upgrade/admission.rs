@@ -83,6 +83,7 @@ pub(crate) fn bounds(sets: &OwnerSets, prepared: &[Schema]) -> Result<List<Schem
     super::types::check(sets, prepared, current.as_slice())?;
     crate::jobs::admission::check(sets)?;
     check_frames(sets, prepared, current.as_slice())?;
+    check_output(sets, prepared, current.as_slice())?;
     holds(sets, prepared, current.as_slice())?;
     Ok(current)
 }
@@ -97,6 +98,7 @@ fn check_job_spec(sets: &OwnerSets, prepared: &[Schema], current: &[Schema]) -> 
                 || set.owner != Owner::Application
                 || !family.keys.is_empty()
                 || family.frames.is_some()
+                || family.output.is_some()
                 || !family.types.is_empty()
             {
                 return Err(refusal);
@@ -164,6 +166,46 @@ fn check_frames(sets: &OwnerSets, prepared: &[Schema], current: &[Schema]) -> Re
             }
             let root = binary.find(frames.root.as_bytes()).ok_or(refusal)?;
             check_frame_root(binary, root, set.owner, smith)?;
+        }
+    }
+    Ok(())
+}
+
+/// The jig set has one output slot, beside its transcript slot.
+fn check_output(sets: &OwnerSets, prepared: &[Schema], current: &[Schema]) -> Result<(), Owner> {
+    use skein_codec::schema::Shape;
+    let mut seen = false;
+    for set in sets.sets {
+        let refusal = set.owner;
+        for family in set.families {
+            let Some(output) = family.output else { continue };
+            if seen || set.owner != Owner::Jig || family.map != crate::KeptMap::Store {
+                return Err(refusal);
+            }
+            if let Some(frames) = family.frames
+                && frames.number == output.number
+            {
+                return Err(refusal);
+            }
+            for ty in family.types {
+                if ty.number == output.number {
+                    return Err(refusal);
+                }
+            }
+            for retired in family.retired {
+                if retired.number == output.number {
+                    return Err(refusal);
+                }
+            }
+            let binary = schemas::get(prepared, current, family.current.as_bytes()).ok_or(refusal)?;
+            if binary.spelled(binary.family()) != family.name.as_bytes() {
+                return Err(refusal);
+            }
+            let root = binary.find(output.root.as_bytes()).ok_or(refusal)?;
+            match binary.declaration(root).shape {
+                Shape::Record { versioned: true, .. } => seen = true,
+                Shape::Record { versioned: false, .. } | Shape::Enum { .. } => return Err(refusal),
+            }
         }
     }
     Ok(())

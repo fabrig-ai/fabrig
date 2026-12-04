@@ -63,11 +63,12 @@ struct Type {
     keeping: List<u16>,
     plans: Map<u16, Plan>,
 }
-/// Transcript records use two registry types with no map key ranges.
+/// Transcript bodies, their held turns and output records have no map key ranges.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Frame {
     Body,
     Turn,
+    Output,
 }
 impl Frame {
     pub(crate) fn owner(owner: Owner) -> Option<Self> {
@@ -88,18 +89,21 @@ enum Unkeyed {
 struct FrameTypes {
     body: Option<u32>,
     turn: Option<u32>,
+    output: Option<u32>,
 }
 impl FrameTypes {
     fn get(&self, frame: Frame) -> Option<u32> {
         match frame {
             Frame::Body => self.body,
             Frame::Turn => self.turn,
+            Frame::Output => self.output,
         }
     }
     fn set(&mut self, frame: Frame, index: u32) {
         match frame {
             Frame::Body => self.body = Some(index),
             Frame::Turn => self.turn = Some(index),
+            Frame::Output => self.output = Some(index),
         }
     }
 }
@@ -155,7 +159,7 @@ impl Layouts {
             active: false,
             types: List::uncapped(),
             introduced: List::uncapped(),
-            frame_types: FrameTypes { body: None, turn: None },
+            frame_types: FrameTypes { body: None, turn: None, output: None },
             job_spec_type: None,
             ranges: Map::uncapped(),
             rows: Map::uncapped(),

@@ -292,6 +292,7 @@ fn nonempty_store_without_registry_refuses_instead_of_seeding() {
         name: "fixture-layouts",
         map: crate::KeptMap::Store,
         frames: None,
+        output: None,
         job_spec: None,
         keys: &[crate::Keys { from: b"a", to: b"b", root: "Growing" }],
         retired: &[],

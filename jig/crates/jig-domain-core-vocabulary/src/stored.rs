@@ -489,6 +489,68 @@ pub struct TurnRecord {
     pub transcript: Box<[u8]>,
 }
 
+/// A record of a task's output log (protocol/store/output.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OutputRecord {
+    pub attempt: u64,
+    pub process: u32,
+    pub at: u64,
+    pub part: OutputPart,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum OutputPart {
+    Begin(OutputBegin),
+    Chunk(OutputChunk),
+    Gap(OutputGap),
+    End(OutputEnd),
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OutputBegin {
+    pub label: Box<[u8]>,
+    pub started: Wall,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OutputChunk {
+    pub bytes: Box<[u8]>,
+    pub runs: Box<[OutputRun]>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct OutputRun {
+    pub pipe: OutputPipe,
+    pub length: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum OutputPipe {
+    Stdout,
+    Stderr,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OutputGap {
+    pub bytes: u64,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OutputEnd {
+    pub ending: OutputEnding,
+    pub ended: Wall,
+    pub read: u64,
+    pub dropped: u64,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum OutputEnding {
+    Exited { code: u8 },
+    Signalled { signal: u8 },
+    Deadline,
+    Cancelled,
+}
+
 /// Root's accepted terminal identity (worker offer or root-translated
 /// unpriced terminal), saved atomically with task and
 /// financial writes before ACK; result bytes obey root admission (domain/engine/executors.md, 4).

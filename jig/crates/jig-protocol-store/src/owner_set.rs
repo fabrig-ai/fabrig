@@ -33,6 +33,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
             Keys { from: &[0, 2], to: &[0, 3], root: "Attempt" },
         ],
         frames: None,
+        output: None,
         job_spec: None,
     },
     KeptFamily {
@@ -43,6 +44,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
         map: KeptMap::Store,
         keys: &[Keys { from: &[0, 5], to: &[0, 6], root: "WorkerOpening" }],
         frames: None,
+        output: None,
         job_spec: None,
     },
     KeptFamily {
@@ -58,6 +60,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
             Keys { from: &[0, 14], to: &[0, 15], root: "Order" },
         ],
         frames: None,
+        output: None,
         job_spec: None,
     },
     {
@@ -128,6 +131,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
                 Keys { from: &[1, 0, 10], to: &[1, 0, 11], root: "Row" },
             ],
             frames: Some(crate::Frames { root: "TurnRecord", number: 9 }),
+            output: Some(crate::Frames { root: "OutputRecord", number: 10 }),
             job_spec: None,
         }
     },
@@ -277,6 +281,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
             Keys { from: &[1, 1, 11], to: &[1, 2], root: "Row" },
         ],
         frames: None,
+        output: None,
         job_spec: None,
     },
     KeptFamily {
@@ -360,6 +365,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
         map: KeptMap::Store,
         keys: &[Keys { from: &[1, 2], to: &[1, 3], root: "Row" }],
         frames: None,
+        output: None,
         job_spec: None,
     },
     KeptFamily {
@@ -383,6 +389,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
         map: KeptMap::Store,
         keys: &[Keys { from: &[1, 3], to: &[1, 4], root: "Row" }],
         frames: None,
+        output: None,
         job_spec: None,
     },
     KeptFamily {
@@ -427,6 +434,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
             Keys { from: &[1, 4, 4], to: &[1, 4, 6], root: "Row" },
         ],
         frames: None,
+        output: None,
         job_spec: None,
     },
     KeptFamily {
@@ -503,6 +511,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
             Keys { from: &[1, 0, 9], to: &[1, 0, 10], root: "Revision" },
         ],
         frames: None,
+        output: None,
         job_spec: None,
     },
     KeptFamily {
@@ -519,6 +528,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
             Keys { from: &[4, 0], to: &[4, 1], root: "Source" },
         ],
         frames: None,
+        output: None,
         job_spec: None,
     },
 ];

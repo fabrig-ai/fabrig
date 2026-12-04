@@ -65,6 +65,7 @@ fn old_sets() -> OwnerSets {
             _ => family.keys,
         },
         frames: None, // The earlier map-only registry.
+        output: None,
         job_spec: None,
         ..family
     });
@@ -466,7 +467,7 @@ fn dev_layouts_with_refusals_and_sharded_history_open_and_restore_twice() {
     read_back(&mut disk, &mut again, &calls, &activities);
 }
 
-fn first_frame_commit(disk: &mut Disk) -> Store {
+pub(super) fn first_frame_commit(disk: &mut Disk) -> Store {
     let mut store = store(disk, CURRENT);
     assert_eq!(opened(&disk.open(&mut store), false), 0);
     let events = disk.request(&mut store, fixtures::commit(1, Box::new([fixtures::header(1)])));
@@ -480,6 +481,7 @@ fn the_first_commit_registers_only_binary_frame_layouts() {
     let mut store = first_frame_commit(&mut disk);
     for (family, root, number, text) in [
         ("jig-store-core", "TurnRecord", 9, jig_protocol_store_core::SCHEMA),
+        ("jig-store-core", "OutputRecord", 10, jig_protocol_store_core::SCHEMA),
         ("smith-transcript", "Turn", 0, smith_transcript::SCHEMA),
     ] {
         let [text, row] = fixtures::frame_layout(family, root, number, text);

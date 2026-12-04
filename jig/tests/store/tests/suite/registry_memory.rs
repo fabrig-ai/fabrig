@@ -33,6 +33,7 @@ const SETS: OwnerSets = OwnerSets {
                 retired: &[],
                 map: KeptMap::Store,
                 frames: None,
+                output: None,
                 job_spec: None,
                 keys: &[Keys { from: b"a", to: b"b", root: "Growing" }],
                 types: &[ValueType {

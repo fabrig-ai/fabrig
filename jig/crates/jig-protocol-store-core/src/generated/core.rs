@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 6;
 pub const LAYOUT: [u8; 32] = [
-    0x93, 0x56, 0x29, 0x13, 0xca, 0x96, 0xe7, 0xea, 0xbb, 0xea, 0x3a, 0x71, 0xfc, 0x29, 0x9d, 0x68, 0xa7, 0xc1, 0xf7,
-    0x67, 0x56, 0x9b, 0xec, 0x90, 0xf8, 0x65, 0xa9, 0x7d, 0xf3, 0x48, 0xab, 0xe7,
+    0xbb, 0xa3, 0xd2, 0x2f, 0x64, 0xae, 0x5a, 0xa9, 0xd5, 0x8f, 0x8a, 0x74, 0x8d, 0x64, 0x5e, 0x91, 0xbe, 0x22, 0xcc,
+    0x27, 0xad, 0xef, 0x4a, 0x30, 0xab, 0x02, 0xfb, 0x30, 0x68, 0x62, 0x14, 0x17,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -47,6 +47,9 @@ pub struct Limits {
     pub run_proof_outstanding: u32,
     pub run_proof_holding_offers: u32,
     pub turn_record_transcript: u32,
+    pub output_begin_label: u32,
+    pub output_chunk_bytes: u32,
+    pub output_chunk_runs: u32,
 }
 
 pub const CEILINGS: Limits = Limits {
@@ -80,6 +83,9 @@ pub const CEILINGS: Limits = Limits {
     run_proof_outstanding: 128,
     run_proof_holding_offers: 128,
     turn_record_transcript: 33_554_432,
+    output_begin_label: 256,
+    output_chunk_bytes: 1_048_576,
+    output_chunk_runs: 65_536,
 };
 
 pub const LIMIT_NAMES: &[&str] = &[
@@ -113,6 +119,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "run_proof_outstanding",
     "run_proof_holding_offers",
     "turn_record_transcript",
+    "output_begin_label",
+    "output_chunk_bytes",
+    "output_chunk_runs",
 ];
 
 impl Limits {
@@ -149,6 +158,9 @@ impl Limits {
             self.run_proof_outstanding,
             self.run_proof_holding_offers,
             self.turn_record_transcript,
+            self.output_begin_label,
+            self.output_chunk_bytes,
+            self.output_chunk_runs,
         ].into())
     }
 
@@ -186,6 +198,9 @@ impl Limits {
             run_proof_outstanding: self.run_proof_outstanding.min(most),
             run_proof_holding_offers: self.run_proof_holding_offers.min(most),
             turn_record_transcript: self.turn_record_transcript.min(most),
+            output_begin_label: self.output_begin_label.min(most),
+            output_chunk_bytes: self.output_chunk_bytes.min(most),
+            output_chunk_runs: self.output_chunk_runs.min(most),
         }
     }
 
@@ -232,6 +247,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RUN_PROOF_OUTSTANDING,
     paths::RUN_PROOF_HOLDING_OFFERS,
     paths::TURN_RECORD_TRANSCRIPT,
+    paths::OUTPUT_BEGIN_LABEL,
+    paths::OUTPUT_CHUNK_BYTES,
+    paths::OUTPUT_CHUNK_RUNS,
 ];
 
 pub fn check_limits(limits: &Limits) -> Result<(), Problem> {
@@ -611,6 +629,35 @@ pub mod paths {
     pub const TURN_RECORD_TRANSCRIPT: Path = Path::new("TurnRecord.transcript");
     pub const TURN_RECORD_VERSION: Path = Path::new("TurnRecord (version)");
     pub const TURN_RECORD_TAIL: Path = Path::new("TurnRecord (tail)");
+    pub const OUTPUT_BEGIN_LABEL: Path = Path::new("OutputBegin.label");
+    pub const OUTPUT_BEGIN_STARTED: Path = Path::new("OutputBegin.started");
+    pub const OUTPUT_BEGIN_TAIL: Path = Path::new("OutputBegin (tail)");
+    pub const OUTPUT_PIPE_TAG: Path = Path::new("OutputPipe (tag)");
+    pub const OUTPUT_RUN_PIPE: Path = Path::new("OutputRun.pipe");
+    pub const OUTPUT_RUN_LENGTH: Path = Path::new("OutputRun.length");
+    pub const OUTPUT_RUN_TAIL: Path = Path::new("OutputRun (tail)");
+    pub const OUTPUT_CHUNK_BYTES: Path = Path::new("OutputChunk.bytes");
+    pub const OUTPUT_CHUNK_RUNS: Path = Path::new("OutputChunk.runs");
+    pub const OUTPUT_CHUNK_TAIL: Path = Path::new("OutputChunk (tail)");
+    pub const OUTPUT_GAP_BYTES: Path = Path::new("OutputGap.bytes");
+    pub const OUTPUT_GAP_TAIL: Path = Path::new("OutputGap (tail)");
+    pub const OUTPUT_EXITED_CODE: Path = Path::new("OutputExited.code");
+    pub const OUTPUT_EXITED_TAIL: Path = Path::new("OutputExited (tail)");
+    pub const OUTPUT_SIGNALLED_SIGNAL: Path = Path::new("OutputSignalled.signal");
+    pub const OUTPUT_SIGNALLED_TAIL: Path = Path::new("OutputSignalled (tail)");
+    pub const OUTPUT_ENDING_TAG: Path = Path::new("OutputEnding (tag)");
+    pub const OUTPUT_END_ENDING: Path = Path::new("OutputEnd.ending");
+    pub const OUTPUT_END_ENDED: Path = Path::new("OutputEnd.ended");
+    pub const OUTPUT_END_READ: Path = Path::new("OutputEnd.read");
+    pub const OUTPUT_END_DROPPED: Path = Path::new("OutputEnd.dropped");
+    pub const OUTPUT_END_TAIL: Path = Path::new("OutputEnd (tail)");
+    pub const OUTPUT_PART_TAG: Path = Path::new("OutputPart (tag)");
+    pub const OUTPUT_RECORD_ATTEMPT: Path = Path::new("OutputRecord.attempt");
+    pub const OUTPUT_RECORD_PROCESS: Path = Path::new("OutputRecord.process");
+    pub const OUTPUT_RECORD_AT: Path = Path::new("OutputRecord.at");
+    pub const OUTPUT_RECORD_PART: Path = Path::new("OutputRecord.part");
+    pub const OUTPUT_RECORD_VERSION: Path = Path::new("OutputRecord (version)");
+    pub const OUTPUT_RECORD_TAIL: Path = Path::new("OutputRecord (tail)");
     pub const CREATED_FIRST: Path = Path::new("Created.first");
     pub const CREATED_LAST: Path = Path::new("Created.last");
     pub const CREATED_TAIL: Path = Path::new("Created (tail)");
@@ -8494,6 +8541,632 @@ impl Record for TurnRecord {
     }
 }
 
+// Type: OutputBegin.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutputBegin {
+    pub label: Box<[u8]>,
+    pub started: u64,
+}
+
+// Record: OutputBegin.
+impl OutputBegin {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, output_begin_label) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for OutputBegin {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_BEGIN_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputBegin")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputBegin")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.output_begin_label.min(CEILINGS.output_begin_label) }, &self.label, limits, out, paths::OUTPUT_BEGIN_LABEL)?;
+        field::write(field::U64, &self.started, limits, out, paths::OUTPUT_BEGIN_STARTED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            label: field::read(field::Text { limit: limits.output_begin_label.min(CEILINGS.output_begin_label) }, limits, reader, paths::OUTPUT_BEGIN_LABEL)?,
+            started: field::read(field::U64, limits, reader, paths::OUTPUT_BEGIN_STARTED)?,
+        })
+    }
+}
+
+// Type: OutputPipe.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum OutputPipe {
+    Stdout,
+    Stderr,
+}
+
+// Record: OutputPipe.
+impl OutputPipe {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for OutputPipe {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_PIPE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputPipe")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputPipe")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Stdout => field::put(out, &[0], paths::OUTPUT_PIPE_TAG),
+            Self::Stderr => field::put(out, &[1], paths::OUTPUT_PIPE_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::OUTPUT_PIPE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Stdout),
+            1 => Ok(Self::Stderr),
+            2..=u8::MAX => Err(Problem { path: paths::OUTPUT_PIPE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: OutputRun.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutputRun {
+    pub pipe: OutputPipe,
+    pub length: u32,
+}
+
+// Record: OutputRun.
+impl OutputRun {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("OutputPipe"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for OutputRun {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_RUN_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputRun")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputRun")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.pipe, limits, out, paths::OUTPUT_RUN_PIPE)?;
+        field::write(field::U32, &self.length, limits, out, paths::OUTPUT_RUN_LENGTH)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            pipe: field::read(field::Nested, limits, reader, paths::OUTPUT_RUN_PIPE)?,
+            length: field::read(field::U32, limits, reader, paths::OUTPUT_RUN_LENGTH)?,
+        })
+    }
+}
+
+// Type: OutputChunk.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutputChunk {
+    pub bytes: Box<[u8]>,
+    pub runs: List<OutputRun>,
+}
+
+// Record: OutputChunk.
+impl OutputChunk {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, output_chunk_bytes) },
+        skein_codec::bounds::Node::Named("OutputRun"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, output_chunk_runs), item: 1, size: size_of::<OutputRun>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for OutputChunk {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_CHUNK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputChunk")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputChunk")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.output_chunk_bytes.min(CEILINGS.output_chunk_bytes) }, &self.bytes, limits, out, paths::OUTPUT_CHUNK_BYTES)?;
+        field::write(field::Sequence { limit: limits.output_chunk_runs.min(CEILINGS.output_chunk_runs), minimum: 5, item: field::Nested }, &self.runs, limits, out, paths::OUTPUT_CHUNK_RUNS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            bytes: field::read(field::Bytes { limit: limits.output_chunk_bytes.min(CEILINGS.output_chunk_bytes) }, limits, reader, paths::OUTPUT_CHUNK_BYTES)?,
+            runs: field::read(field::Sequence { limit: limits.output_chunk_runs.min(CEILINGS.output_chunk_runs), minimum: 5, item: field::Nested }, limits, reader, paths::OUTPUT_CHUNK_RUNS)?,
+        })
+    }
+}
+
+// Type: OutputGap.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutputGap {
+    pub bytes: u64,
+}
+
+// Record: OutputGap.
+impl OutputGap {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for OutputGap {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_GAP_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputGap")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputGap")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.bytes, limits, out, paths::OUTPUT_GAP_BYTES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            bytes: field::read(field::U64, limits, reader, paths::OUTPUT_GAP_BYTES)?,
+        })
+    }
+}
+
+// Type: OutputExited.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutputExited {
+    pub code: u8,
+}
+
+// Record: OutputExited.
+impl OutputExited {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for OutputExited {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_EXITED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputExited")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputExited")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U8, &self.code, limits, out, paths::OUTPUT_EXITED_CODE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            code: field::read(field::U8, limits, reader, paths::OUTPUT_EXITED_CODE)?,
+        })
+    }
+}
+
+// Type: OutputSignalled.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutputSignalled {
+    pub signal: u8,
+}
+
+// Record: OutputSignalled.
+impl OutputSignalled {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for OutputSignalled {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_SIGNALLED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputSignalled")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputSignalled")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U8, &self.signal, limits, out, paths::OUTPUT_SIGNALLED_SIGNAL)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            signal: field::read(field::U8, limits, reader, paths::OUTPUT_SIGNALLED_SIGNAL)?,
+        })
+    }
+}
+
+// Type: OutputEnding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum OutputEnding {
+    Exited(OutputExited),
+    Signalled(OutputSignalled),
+    Deadline,
+    Cancelled,
+}
+
+// Record: OutputEnding.
+impl OutputEnding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("OutputExited"),
+        skein_codec::bounds::Node::Named("OutputSignalled"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 2;
+}
+
+impl Record for OutputEnding {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_ENDING_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputEnding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputEnding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Exited(value) => { field::put(out, &[0], paths::OUTPUT_ENDING_TAG)?; value.write(limits, out) },
+            Self::Signalled(value) => { field::put(out, &[1], paths::OUTPUT_ENDING_TAG)?; value.write(limits, out) },
+            Self::Deadline => field::put(out, &[2], paths::OUTPUT_ENDING_TAG),
+            Self::Cancelled => field::put(out, &[3], paths::OUTPUT_ENDING_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::OUTPUT_ENDING_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Exited(OutputExited::read(limits, reader)?)),
+            1 => Ok(Self::Signalled(OutputSignalled::read(limits, reader)?)),
+            2 => Ok(Self::Deadline),
+            3 => Ok(Self::Cancelled),
+            4..=u8::MAX => Err(Problem { path: paths::OUTPUT_ENDING_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: OutputEnd.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutputEnd {
+    pub ending: OutputEnding,
+    pub ended: u64,
+    pub read: u64,
+    pub dropped: u64,
+}
+
+// Record: OutputEnd.
+impl OutputEnd {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("OutputEnding"),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 26;
+}
+
+impl Record for OutputEnd {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_END_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputEnd")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputEnd")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.ending, limits, out, paths::OUTPUT_END_ENDING)?;
+        field::write(field::U64, &self.ended, limits, out, paths::OUTPUT_END_ENDED)?;
+        field::write(field::U64, &self.read, limits, out, paths::OUTPUT_END_READ)?;
+        field::write(field::U64, &self.dropped, limits, out, paths::OUTPUT_END_DROPPED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            ending: field::read(field::Nested, limits, reader, paths::OUTPUT_END_ENDING)?,
+            ended: field::read(field::U64, limits, reader, paths::OUTPUT_END_ENDED)?,
+            read: field::read(field::U64, limits, reader, paths::OUTPUT_END_READ)?,
+            dropped: field::read(field::U64, limits, reader, paths::OUTPUT_END_DROPPED)?,
+        })
+    }
+}
+
+// Type: OutputPart.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum OutputPart {
+    Begin(OutputBegin),
+    Chunk(OutputChunk),
+    Gap(OutputGap),
+    End(OutputEnd),
+}
+
+// Record: OutputPart.
+impl OutputPart {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("OutputBegin"),
+        skein_codec::bounds::Node::Named("OutputChunk"),
+        skein_codec::bounds::Node::Named("OutputGap"),
+        skein_codec::bounds::Node::Named("OutputEnd"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 27;
+}
+
+impl Record for OutputPart {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_PART_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputPart")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputPart")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Begin(value) => { field::put(out, &[0], paths::OUTPUT_PART_TAG)?; value.write(limits, out) },
+            Self::Chunk(value) => { field::put(out, &[1], paths::OUTPUT_PART_TAG)?; value.write(limits, out) },
+            Self::Gap(value) => { field::put(out, &[2], paths::OUTPUT_PART_TAG)?; value.write(limits, out) },
+            Self::End(value) => { field::put(out, &[3], paths::OUTPUT_PART_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::OUTPUT_PART_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Begin(OutputBegin::read(limits, reader)?)),
+            1 => Ok(Self::Chunk(OutputChunk::read(limits, reader)?)),
+            2 => Ok(Self::Gap(OutputGap::read(limits, reader)?)),
+            3 => Ok(Self::End(OutputEnd::read(limits, reader)?)),
+            4..=u8::MAX => Err(Problem { path: paths::OUTPUT_PART_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: OutputRecord.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutputRecord {
+    pub attempt: u64,
+    pub process: u32,
+    pub at: u64,
+    pub part: OutputPart,
+}
+
+// Record: OutputRecord.
+impl OutputRecord {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("OutputPart"),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 49;
+}
+
+impl Record for OutputRecord {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_RECORD_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputRecord")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputRecord")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::put(out, &VERSION.to_be_bytes(), paths::OUTPUT_RECORD_VERSION)?;
+        field::write(field::U64, &self.attempt, limits, out, paths::OUTPUT_RECORD_ATTEMPT)?;
+        field::write(field::U32, &self.process, limits, out, paths::OUTPUT_RECORD_PROCESS)?;
+        field::write(field::U64, &self.at, limits, out, paths::OUTPUT_RECORD_AT)?;
+        field::write(field::Nested, &self.part, limits, out, paths::OUTPUT_RECORD_PART)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        field::version(reader, VERSION, paths::OUTPUT_RECORD_VERSION)?;
+        Ok(Self {
+            attempt: field::read(field::U64, limits, reader, paths::OUTPUT_RECORD_ATTEMPT)?,
+            process: field::read(field::U32, limits, reader, paths::OUTPUT_RECORD_PROCESS)?,
+            at: field::read(field::U64, limits, reader, paths::OUTPUT_RECORD_AT)?,
+            part: field::read(field::Nested, limits, reader, paths::OUTPUT_RECORD_PART)?,
+        })
+    }
+}
+
 // Type: Created.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Created {
@@ -8985,6 +9658,17 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Number", nodes: Number::SHAPE },
     skein_codec::bounds::Declaration { name: "OutboxOutcome", nodes: OutboxOutcome::SHAPE },
     skein_codec::bounds::Declaration { name: "OutboxOutcomeHeld", nodes: OutboxOutcomeHeld::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputBegin", nodes: OutputBegin::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputChunk", nodes: OutputChunk::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputEnd", nodes: OutputEnd::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputEnding", nodes: OutputEnding::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputExited", nodes: OutputExited::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputGap", nodes: OutputGap::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputPart", nodes: OutputPart::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputPipe", nodes: OutputPipe::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputRecord", nodes: OutputRecord::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputRun", nodes: OutputRun::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputSignalled", nodes: OutputSignalled::SHAPE },
     skein_codec::bounds::Declaration { name: "PartKey", nodes: PartKey::SHAPE },
     skein_codec::bounds::Declaration { name: "PartKind", nodes: PartKind::SHAPE },
     skein_codec::bounds::Declaration { name: "PartRecord", nodes: PartRecord::SHAPE },
@@ -9060,6 +9744,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.run_proof_outstanding,
     CEILINGS.run_proof_holding_offers,
     CEILINGS.turn_record_transcript,
+    CEILINGS.output_begin_label,
+    CEILINGS.output_chunk_bytes,
+    CEILINGS.output_chunk_runs,
 ];
 
 #[must_use]

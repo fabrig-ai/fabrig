@@ -867,7 +867,13 @@ const HISTORY_SETS: protocol::OwnerSets = protocol::OwnerSets {
         level: None,
         jobs: &[],
         families: &[
-            protocol::KeptFamily { retired: &[], types: &[], frames: None, ..protocol::STORE_FAMILIES[3] },
+            protocol::KeptFamily {
+                retired: &[],
+                types: &[],
+                frames: None,
+                output: None,
+                ..protocol::STORE_FAMILIES[3]
+            },
             protocol::KeptFamily { retired: &[], types: &[], ..protocol::STORE_FAMILIES[4] },
         ],
         ..protocol::JIG_STORE_SET

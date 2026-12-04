@@ -42,6 +42,9 @@ pub(super) fn limits(
         run_proof_outstanding: domain.tasks.run_inbox,
         run_proof_holding_offers: domain.tasks.inbox_messages,
         turn_record_transcript: wire::CEILINGS.turn_record_transcript,
+        output_begin_label: wire::CEILINGS.output_begin_label,
+        output_chunk_bytes: wire::CEILINGS.output_chunk_bytes,
+        output_chunk_runs: wire::CEILINGS.output_chunk_runs,
         wait_floors_entries: wire::CEILINGS.wait_floors_entries,
         part_record_body: wire::CEILINGS.part_record_body,
 
@@ -172,6 +175,26 @@ pub fn turn(value: &domain::TurnRecord, limits: &View) -> Result<Box<[u8]>, wire
 /// Decode a transcript frame's versioned core turn.
 pub fn read_turn(bytes: &[u8], limits: &View) -> Result<domain::TurnRecord, wire::Problem> {
     Ok(maps::turn_record_to_domain(wire::TurnRecord::decode(&limits.core, &mut Reader::new(bytes))?))
+}
+
+/// The versioned record stored in a task's output log (protocol/store/output.md, 2).
+pub fn output(value: &domain::OutputRecord, limits: &View) -> Result<Box<[u8]>, wire::Problem> {
+    maps::output_record_to_record(value)?.encode(&limits.core)
+}
+
+/// Decode an output log's versioned record.
+pub fn read_output(bytes: &[u8], limits: &View) -> Result<domain::OutputRecord, wire::Problem> {
+    maps::output_record_to_domain(wire::OutputRecord::decode(&limits.core, &mut Reader::new(bytes))?)
+}
+
+// Output records count wall milliseconds (protocol/store/output.md, 2).
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "the generated map passes record-side converters a borrow")]
+pub(crate) fn output_wall_to_record(wall: &Wall) -> u64 {
+    wall.as_nanos().div_euclid(1_000_000)
+}
+
+pub(crate) fn output_wall_to_domain(millis: u64) -> Result<Wall, skein_codec::Reason> {
+    Ok(Wall::from_nanos(millis.checked_mul(1_000_000).ok_or(skein_codec::Reason::Bound)?))
 }
 
 #[must_use]

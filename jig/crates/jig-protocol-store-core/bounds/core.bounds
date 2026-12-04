@@ -93,6 +93,17 @@ NoteRefusalPastEnd: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Number: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OutboxOutcome: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 OutboxOutcomeHeld: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+OutputBegin: ceilings encoded=268 decoded=256; at_most(3) encoded=15 decoded=3
+OutputChunk: ceilings encoded=1376264 decoded=1572864; at_most(3) encoded=26 decoded=27
+OutputEnd: ceilings encoded=26 decoded=0; at_most(3) encoded=26 decoded=0
+OutputEnding: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
+OutputExited: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+OutputGap: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+OutputPart: ceilings encoded=1376265 decoded=1572864; at_most(3) encoded=27 decoded=27
+OutputPipe: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+OutputRecord: ceilings encoded=1376287 decoded=1572864; at_most(3) encoded=49 decoded=27
+OutputRun: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
+OutputSignalled: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 PartKey: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 PartKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 PartRecord: ceilings encoded=33554469 decoded=33554432; at_most(3) encoded=40 decoded=3

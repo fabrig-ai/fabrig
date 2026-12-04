@@ -194,6 +194,14 @@ fn unkeyed_type(sets: &OwnerSets, name: &str, number: u16) -> Option<(Unkeyed, V
                     ValueType { number, root: frames.root, variant: None, keys: &[] },
                 ));
             }
+            if let Some(output) = family.output
+                && output.number == number
+            {
+                return Some((
+                    Unkeyed::Frame(Frame::Output),
+                    ValueType { number, root: output.root, variant: None, keys: &[] },
+                ));
+            }
             if let Some(spec) = family.job_spec
                 && spec.number == number
             {

@@ -18,6 +18,7 @@ impl World {
                         retired: &[],
                         types: &[],
                         frames: None,
+                        output: None,
                         job_spec: None,
                         ..jig_protocol_store::STORE_FAMILIES[3]
                     },

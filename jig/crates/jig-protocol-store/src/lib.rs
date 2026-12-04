@@ -41,6 +41,8 @@ pub use jobs::{
     Converts, Job, JobAnswer, JobCount, JobLayout, JobPage, JobRefusal, JobRoom, JobRow, JobWrite, KeyRange, Layouts,
 };
 mod open;
+#[cfg_attr(not(test), expect(dead_code, reason = "the output log's append and read will call these edges"))]
+mod output;
 mod owner_set;
 mod pages;
 mod upgrade;

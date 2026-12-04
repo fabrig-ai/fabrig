@@ -21,6 +21,7 @@ mod keys;
 mod lifecycle;
 mod live_parts;
 mod open;
+mod output;
 mod output_logs;
 mod owners;
 mod pages;

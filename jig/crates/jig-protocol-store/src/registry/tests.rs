@@ -14,6 +14,7 @@ const FAMILY: KeptFamily = KeptFamily {
     retired: &[],
     map: KeptMap::Store,
     frames: None,
+    output: None,
     job_spec: None,
     keys: &[Keys { from: b"a", to: b"b", root: "Growing" }],
     types: &[ValueType { number: 0, root: "Growing", variant: None, keys: &[KeyRange { from: b"a", to: b"b" }] }],

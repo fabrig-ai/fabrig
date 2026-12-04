@@ -494,6 +494,7 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                 Keys { from: &[131], to: &[132], root: "Row" },
             ],
             frames: None,
+            output: None,
             job_spec: None,
         },
         KeptFamily {
@@ -504,6 +505,7 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
             map: KeptMap::Secrets,
             keys: &[Keys { from: &[], to: &[0x80], root: "Stored" }],
             frames: None,
+            output: None,
             job_spec: None,
         },
         KeptFamily {
@@ -511,6 +513,7 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
             map: KeptMap::Store,
             keys: &[],
             frames: None,
+            output: None,
             job_spec: Some(JobSpecRoot { root: "JobSpec", number: 0 }),
             current: wire::TEXT,
             types: &[],
