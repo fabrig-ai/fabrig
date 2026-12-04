@@ -122,7 +122,12 @@ impl World {
     fn window(&mut self, watch: Token, project: u32, head: Range<u64>) -> Queue<Request> {
         self.deliver(
             watch,
-            c::Delivery::Tasks(Box::new(c::Tasks { rows: self.lines(project, head), more: true, ended_mark: 0 })),
+            c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
+                rows: self.lines(project, head),
+                more: true,
+                ended_mark: 0,
+            })),
         )
     }
 

@@ -45,6 +45,7 @@ pub struct Lines {
     pub lines: List<TaskLine>,
     pub next: Option<Cursor>,
     pub ended_mark: u64,
+    pub live_tail: Option<[u8; 32]>,
 }
 
 #[must_use]

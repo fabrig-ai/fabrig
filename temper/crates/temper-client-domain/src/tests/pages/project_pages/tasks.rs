@@ -92,7 +92,7 @@ impl World {
     }
 
     fn window(&mut self, watch: Token, rows: List<c::TaskLine>, more: bool) -> Queue<Request> {
-        self.deliver(watch, c::Delivery::Tasks(Box::new(c::Tasks { rows, more, ended_mark: 0 })))
+        self.deliver(watch, c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, rows, more, ended_mark: 0 })))
     }
 
     fn answer(&mut self, read: Token, answer: c::ReadResult) -> Queue<Request> {

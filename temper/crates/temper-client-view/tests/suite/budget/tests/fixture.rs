@@ -404,6 +404,7 @@ impl Project {
                         assert_eq!((&tasks.query.project), &Some(PROJECT), "the project's tasks");
                         let rows = self.rows(tasks.query.label, false);
                         w::DeliveryValue::Tasks(w::Tasks {
+                            live_tail: None,
                             rows: pieces(rows.iter().map(wire_line)),
                             more: false,
                             ended_mark: self.ended_mark_for(tasks.query.label),

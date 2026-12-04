@@ -531,6 +531,7 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
                         }))
                     }
                     c::Subject::Tasks { .. } => c::Delivery::Tasks(Box::new(c::Tasks {
+                        live_tail: None,
                         ended_mark: 0,
                         rows: List::with_capacity(0),
                         more: false,

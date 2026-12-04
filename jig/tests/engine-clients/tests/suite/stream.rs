@@ -204,6 +204,7 @@ fn a_query_sends_an_advanced_ended_mark_with_the_same_rows() {
                 lines: List::with_capacity(0),
                 next: None,
                 ended_mark,
+                live_tail: None,
             }),
         );
     }

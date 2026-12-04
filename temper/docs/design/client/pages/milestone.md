@@ -27,14 +27,15 @@ mockups' `../web/home-for-a-person/`.
   `TaskQuery { project, label: TEMPLATE's label as me serves it,
   tracked: Some(true), order: Priority, parts: [MILESTONE_PART] }`, as
   `temper ctl milestone list` reads (`../../domain/milestones.md`, section
-  7), less the part: its live group watched with the client's rows
-  window, and its ended group's first page read by when each ended, read
-  again only as its mark grows (`../forge/parts.md`, 6). With no
+  7), less the part: its live group watched and completed as in `work.md`,
+  1, *Complete live lists*; its ended group's first page read by when each
+  ended, read again only as its mark grows (`../forge/parts.md`, 6). With no
   template 8 in `me`, it reads nothing and lists none.
-- **Its drawn milestones:** each live milestone listed, and each ended
-  one whose `ended_at` is within the seven days before the wall, at most
-  16, `milestones::DRAWN`, the live first by last activity, then the
-  ended by newest end. For each, `pages::milestones::Milestone` holds,
+- **Its drawn milestones:** select from all live milestones and the
+  listed ended ones whose `ended_at` is within the seven days before the
+  wall, at most 16, `milestones::DRAWN`, the live first by last activity,
+  then the ended by newest end. The draw limit is applied after completing
+  the live list, not to the watch's priority-ordered window. For each, `pages::milestones::Milestone` holds,
   from its row alone, with no read of its own (`../forge/parts.md`, 3
   and 5):
   - *its facts,* what its card draws of them, from its line and its

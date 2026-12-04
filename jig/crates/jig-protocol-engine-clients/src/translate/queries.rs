@@ -118,5 +118,5 @@ fn encode_lines(
         rows.push(encoded).expect("same line count");
     }
     let rows = super::pieces(&rows, limits.tasks_rows, w::paths::TASKS_ROWS)?;
-    Ok(w::Tasks { ended_mark: value.ended_mark, rows, more: value.next.is_some() })
+    Ok(w::Tasks { ended_mark: value.ended_mark, rows, more: value.next.is_some(), live_tail: value.live_tail })
 }

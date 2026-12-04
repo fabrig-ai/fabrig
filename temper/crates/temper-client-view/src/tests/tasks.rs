@@ -45,7 +45,12 @@ impl World {
     fn window(&mut self, watch: Token, rows: &[c::TaskLine]) {
         self.deliver(
             watch,
-            c::Delivery::Tasks(Box::new(c::Tasks { rows: List::from_boxed(rows.into()), more: false, ended_mark: 0 })),
+            c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
+                rows: List::from_boxed(rows.into()),
+                more: false,
+                ended_mark: 0,
+            })),
         );
     }
 

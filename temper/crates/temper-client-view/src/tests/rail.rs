@@ -682,6 +682,7 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
                 } => jig_client::Up::Watched {
                     watch,
                     event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                        live_tail: None,
                         ended_mark: 0,
                         rows: List::with_capacity(0),
                         more: false,

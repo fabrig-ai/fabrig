@@ -66,7 +66,11 @@ fn conversations_keep_the_owners_order_without_reading_the_ended_group() {
     }
     let watch = watched.expect("live task query watched");
     let rows = list([line(FIRST, Wall::EPOCH), line(SECOND, LATER)]);
-    deliver(&mut domain, watch, Delivery::Tasks(Box::new(Tasks { ended_mark: 0, rows: rows.clone(), more: false })));
+    deliver(
+        &mut domain,
+        watch,
+        Delivery::Tasks(Box::new(Tasks { live_tail: None, ended_mark: 0, rows: rows.clone(), more: false })),
+    );
     assert_eq!(domain.conversation_rows().rows, rows);
 }
 #[test]
@@ -133,7 +137,7 @@ fn a_kept_conversation_names_its_dependencies_without_promising_that_words_resum
     deliver(
         &mut domain,
         watched.unwrap(),
-        Delivery::Tasks(Box::new(Tasks { ended_mark: 0, rows: list([kept]), more: false })),
+        Delivery::Tasks(Box::new(Tasks { live_tail: None, ended_mark: 0, rows: list([kept]), more: false })),
     );
     let (tree, _) = crate::tests::tree::pages::build(&domain, 1, crate::tests::tree::cards::words());
     goldens.check(&tree);

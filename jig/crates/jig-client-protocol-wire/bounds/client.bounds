@@ -1070,7 +1070,7 @@ TaskWaitSource: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 TaskWaitUntooled: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TaskWaitWhy: ceilings encoded=11 decoded=0; at_most(3) encoded=11 decoded=0
 TaskWaitWorker: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
-Tasks: ceilings encoded=16777229 decoded=16777216; at_most(3) encoded=16 decoded=3
+Tasks: ceilings encoded=16777262 decoded=16777216; at_most(3) encoded=49 decoded=3
 Template: ceilings encoded=17385627 decoded=17389856; at_most(3) encoded=328 decoded=438
 TemplateAmount: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 TemplateAsAllowed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0

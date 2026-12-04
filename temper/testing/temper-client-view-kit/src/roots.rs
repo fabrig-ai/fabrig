@@ -1981,6 +1981,7 @@ impl ReadPage {
         self.up(jig_client::Up::Watched {
             watch: self.chats.unwrap(),
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
                 ended_mark: 0,
                 rows: List::from_boxed(lines.into()),
                 more: false,
@@ -2076,6 +2077,7 @@ pub fn answer_empty_chats(root: &mut temper_client_domain::Domain) {
             } => jig_client::Up::Watched {
                 watch,
                 event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                    live_tail: None,
                     ended_mark: 0,
                     rows: List::with_capacity(0),
                     more: false,

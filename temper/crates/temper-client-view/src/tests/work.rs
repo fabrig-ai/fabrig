@@ -157,6 +157,7 @@ impl Fixture {
         self.up(Up::Watched {
             watch,
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
                 ended_mark: 0,
                 rows: list(rows),
                 more: false,

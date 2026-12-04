@@ -564,6 +564,7 @@ impl Page {
         self.up(jig_client::Up::Watched {
             watch: self.watch.expect("goals watch"),
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
                 ended_mark: self.ended_mark,
                 rows: List::from_boxed(lines.into()),
                 more,
@@ -619,6 +620,9 @@ impl Page {
         });
     }
     fn populated() -> Self {
+        Self::populated_with_ended_more(false)
+    }
+    fn populated_with_ended_more(more: bool) -> Self {
         let mut page = Self::new();
         page.live(&live_lines(), false);
         page.ended(
@@ -627,7 +631,7 @@ impl Page {
                 page_line(CLOSED_TASK, State::Closed),
                 page_line(FAILED_TASK, State::Failed),
             ],
-            false,
+            more,
         );
         page.deliver_needs(NEEDS_TASK, &[NEEDS_TASK, FUNDS_TASK]);
         page
@@ -801,15 +805,14 @@ fn the_headline_counts_every_row_in_every_form() {
             ([page_line(RUNNING_TASK, State::Running)].as_slice(), true, "More than 1 goal, 1 under way."),
         ] {
             let mut page = Page::new();
-            page.live(live, more);
-            page.ended(&[], false);
+            page.live(live, false);
+            page.ended(&[], more);
             page.needs_empty();
             let (tree, _) = page.tree(&words);
             assert_eq!(styled_text(&tree, look::GOALS_HEADLINE).as_ref(), expected.as_bytes());
         }
-        let mut page = Page::populated();
         for (more, expected) in [(false, "8 goals, 5 under way."), (true, "More than 8 goals, 5 under way.")] {
-            page.live(&live_lines(), more);
+            let mut page = Page::populated_with_ended_more(more);
             for filter in [GoalsFilter::All, GoalsFilter::Needs, GoalsFilter::Live, GoalsFilter::Ended] {
                 page.filter(filter);
                 assert_eq!(styled_text(&page.tree(&words).0, look::GOALS_HEADLINE).as_ref(), expected.as_bytes());

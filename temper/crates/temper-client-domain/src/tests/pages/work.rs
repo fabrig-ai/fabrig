@@ -545,6 +545,7 @@ impl Fixture {
         self.up(Up::Watched {
             watch,
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
                 ended_mark: 0,
                 rows: list(rows),
                 more: false,
@@ -1051,6 +1052,7 @@ fn busy_live_goals_use_the_same_milestone_as_goals_groups() {
                     up: Up::Watched {
                         watch,
                         event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                            live_tail: None,
                             ended_mark: 0,
                             rows: list(core::slice::from_ref(row)),
                             more: false,

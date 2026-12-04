@@ -68,7 +68,7 @@ pub fn part_page(parts: List<w::RowPart>) -> w::TaskPage {
 }
 
 pub fn part_delivery(name: u64, parts: List<w::RowPart>) -> Box<[u8]> {
-    let tasks = w::Tasks { rows: part_rows(parts), more: false, ended_mark: 61 };
+    let tasks = w::Tasks { live_tail: None, rows: part_rows(parts), more: false, ended_mark: 61 };
     let value = w::DeliveryValue::Tasks(tasks);
     let mut bytes = Writer::new(
         usize::try_from(value.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),

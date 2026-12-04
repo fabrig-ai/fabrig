@@ -315,7 +315,7 @@ fn placed_hold(chip: &c::Chip) -> bool {
 fn live_goal(root: &dyn Root, task: u64) -> Option<&c::TaskLine> {
     if let Some(goals) = root.pages().goals()
         && let Some(live) = goals.live(root.client())
-        && let Some(line) = goals::goal(live.rows.as_slice(), &[], task)
+        && let Some(line) = goals::goal(live.as_slice(), &[], task)
         && !chats::ended(&line.chip)
     {
         return Some(line);

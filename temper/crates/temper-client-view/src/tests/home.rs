@@ -965,7 +965,7 @@ fn chat_fixture(live: usize, ended: usize, more: bool, after: bool) -> ChatFixtu
         }
     }
     ChatFixture {
-        live: c::Tasks { rows: live_rows, more, ended_mark: 0 },
+        live: c::Tasks { live_tail: if more { Some([1; 32]) } else { None }, rows: live_rows, more, ended_mark: 0 },
         ended: c::TaskPage {
             ended_mark: 0,
             live: List::with_capacity(0),
@@ -1360,7 +1360,7 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
     deliver(
         &mut root,
         live.expect("Settings watches chats"),
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false })),
     );
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
         let mut links = List::uncapped();
@@ -2646,7 +2646,7 @@ fn progress_home(status: Option<w::ProjectStatus>, goals: &[c::TaskLine], change
         goals: true,
         shown: true,
         goal_rows: Some(ChatFixture {
-            live: c::Tasks { ended_mark: 0, rows: List::from_boxed(goals.into()), more: false },
+            live: c::Tasks { live_tail: None, ended_mark: 0, rows: List::from_boxed(goals.into()), more: false },
             ended: c::TaskPage {
                 ended_mark: 0,
                 live: List::with_capacity(0),
@@ -3450,12 +3450,8 @@ fn section_styles(tree: &skein_ui::Tree) -> Box<[skein_ui::Style]> {
 
 #[test]
 fn chats_keep_live_then_ended_status_age_names_and_events() {
-    for (more, after, name, label) in [
-        (false, false, "All 3 chats", "All 3"),
-        (true, false, "All 3+ chats", "All 3+"),
-        (false, true, "All 3+ chats", "All 3+"),
-    ] {
-        let root = home_chats(chat_fixture(2, 1, more, after));
+    for (after, name, label) in [(false, "All 3 chats", "All 3"), (true, "All 3+ chats", "All 3+")] {
+        let root = home_chats(chat_fixture(2, 1, false, after));
         for browser in [false, true] {
             let mut view = timed_view(&root, browser);
             let region = styled(view.tree(), crate::look::HOME_CHATS);
@@ -3503,6 +3499,20 @@ fn chats_keep_live_then_ended_status_age_names_and_events() {
                 contains(&print, "Repository · closed · 1 min");
             }
         }
+    }
+}
+
+#[test]
+fn home_does_not_count_an_unfinished_live_chat_window() {
+    let root = home_chats(chat_fixture(2, 0, true, false));
+    for browser in [false, true] {
+        let view = timed_view(&root, browser);
+        let tree = view.tree();
+        let region = styled(tree, crate::look::HOME_CHATS);
+        let parts = children(subtree(tree, region.id));
+        let heading = children(subtree(tree, parts[0].id));
+        assert_eq!(heading[0].role, Role::Heading { level: 2 });
+        assert_eq!(heading.len(), 1, "no All chats link while the first live read is unfinished");
     }
 }
 
@@ -3614,7 +3624,7 @@ fn work_tile_root(goals: &[c::TaskLine], objects: &[c::ObjectKey]) -> d::Domain 
         goals: true,
         shown: true,
         goal_rows: Some(ChatFixture {
-            live: c::Tasks { ended_mark: 0, rows: List::from_boxed(goals.into()), more: false },
+            live: c::Tasks { live_tail: None, ended_mark: 0, rows: List::from_boxed(goals.into()), more: false },
             ended: c::TaskPage {
                 ended_mark: 0,
                 live: List::with_capacity(0),

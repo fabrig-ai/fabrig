@@ -50,11 +50,11 @@ pub fn chats(root: &Domain, w: &Words) -> Box<[Choice]> {
         Some(chat) => Some(chat.task),
         None => None,
     };
-    let mut choices = List::with_capacity(live.rows.len());
+    let mut choices = List::with_capacity(live.len());
     let mut previous = None;
-    for _ in &live.rows {
+    for _ in live {
         let mut next: Option<&c::TaskLine> = None;
-        for row in &live.rows {
+        for row in live {
             let key = (row.last_activity, row.chip.task);
             if Some(row.chip.task) == current || chat_pages::ended(&row.chip) {
                 continue;
