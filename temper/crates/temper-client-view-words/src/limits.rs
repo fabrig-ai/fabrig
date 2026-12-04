@@ -19,6 +19,7 @@ impl Limits {
         let draw_bytes = domain.draw_document_bytes();
         let phrase = words.ordinary_capacity()?;
         let classes_phrase = words.classes_capacity()?;
+        let ways_pushed = words.ways_pushed_capacity()?;
         // A follow box has its title, composed words, status and optional stopped line;
         // the tiers box composes every verify stop (client/pages/settings.md, 2).
         let follows_phrase = words.follows_capacity()?;
@@ -267,7 +268,10 @@ impl Limits {
         let settings_text = follows_text.checked_add(classes_text)?.checked_add(
             receiving.rows.checked_mul(7)?.checked_add(4096)?.checked_add(file_nodes)?.checked_mul(text)?,
         )?;
-        let text_bytes = text_bytes.max(settings_text).checked_add(home_text)?;
+        // How work runs draws one standalone Save receipt, as the paragraph's
+        // name and its text leaf. Reserve both copies once, not at every node.
+        let text_bytes =
+            text_bytes.max(settings_text).checked_add(home_text)?.checked_add(ways_pushed.checked_mul(2)?)?;
         let nodes = choices
             .checked_add(structural)?
             .checked_add(request_nodes)?
@@ -279,6 +283,7 @@ impl Limits {
             nodes,
             depth: receiving.rows.checked_add(34)?,
             text_per_node: text
+                .max(ways_pushed)
                 .max(follows_phrase.checked_mul(6)?)
                 .max(classes_phrase.checked_mul(2)?)
                 .max(turn.checked_mul(2)?)
@@ -305,7 +310,7 @@ impl Limits {
             markdown_depth: 3,
         };
         let limits = Limits { tree };
-        // The three capacities above checked every vocabulary bound.
+        // The capacities above checked every vocabulary bound.
         valid_edges(&limits, domain, words).then_some(limits)
     }
 }

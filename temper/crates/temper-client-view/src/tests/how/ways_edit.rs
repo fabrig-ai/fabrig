@@ -185,6 +185,18 @@ fn push(branch: &[u8]) -> w::Outcome {
     w::Outcome::WaysPushed(w::WaysPushed { branch: branch.into(), commit: [1; 32] })
 }
 
+fn receipt(view: &crate::View, words: &[u8]) {
+    let tree = view.tree();
+    let id = f::find(tree, Role::Paragraph, words).expect("exact Save receipt as paragraph name");
+    let paragraph = tree.find(id).expect("receipt node");
+    let leaves = super::children(super::subtree(tree, paragraph));
+    assert_eq!(leaves.len(), 1);
+    let leaf = leaves.first().unwrap();
+    assert_eq!(leaf.role, Role::Text);
+    assert_eq!(leaf.text.len(), 1);
+    assert_eq!(leaf.text.get(0).unwrap().text.as_ref(), words);
+}
+
 fn no_success(view: &crate::View) {
     assert!(f::find(view.tree(), Role::Link, REVIEW).is_none());
     assert!(
@@ -236,16 +248,38 @@ fn a_pushed_save_names_its_branch_and_landing_instruction() {
     let mut world = World::open(Some(w::WrittenDefault { key: None }));
     let (attempt, key) = submit(&mut world, b"Move goal earlier");
     world.answer(attempt, push(BRANCH));
-    assert!(f::find(view(&world.root, true).tree(), Role::Paragraph, PUSHED).is_some());
+    receipt(&view(&world.root, true), PUSHED);
 
     let (attempt, next_key) = submit(&mut world, b"Move milestone earlier");
     assert_ne!(key, next_key);
     world.answer(attempt, push(NEXT_BRANCH));
     world.writing(VISIBLE_CHANGE);
     let view = view(&world.root, true);
-    assert!(f::find(view.tree(), Role::Paragraph, NEXT_PUSHED).is_some());
+    receipt(&view, NEXT_PUSHED);
     assert!(f::find(view.tree(), Role::Paragraph, PUSHED).is_none());
     assert!(f::find(view.tree(), Role::Link, REVIEW).is_none());
+}
+
+#[test]
+fn a_pushed_save_draws_the_whole_wire_branch_twice() {
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    let (attempt, _) = submit(&mut world, b"Move goal earlier");
+    let branch_bytes = usize::try_from(w::CEILINGS.ways_pushed_branch).unwrap();
+    let branch = vec![0xff; branch_bytes];
+    world.answer(attempt, push(&branch));
+
+    // The display replaces each invalid byte with one '?'; it drops none.
+    let shown = vec![b'?'; branch_bytes];
+    let words = skein_lib::bytes::concat(&[
+        b"Pushed to ",
+        &shown,
+        b". acme offers no way that lands code you hand in: land it with temper ctl work start --from ",
+        &shown,
+        b" --way NAME once one is offered, or on your forge",
+    ]);
+    for browser in [false, true] {
+        receipt(&view(&world.root, browser), &words);
+    }
 }
 
 #[test]

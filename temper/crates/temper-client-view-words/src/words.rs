@@ -7364,9 +7364,12 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if word == Word::PartTooLargeReason && kind == HoleKind::Name {
         return Ok(joined.max(256));
     }
-    // A branch is a byte name on the wire and may need UTF-8 replacement when drawn.
+    // The branch slots hold the full wire name after UTF-8 replacement. The
+    // same bound also covers the joined name room for the project slot.
     if word == Word::WaysPushed && kind == HoleKind::Name {
-        return Ok(joined.max(temper_client_protocol_wire::v1::CEILINGS.ways_pushed_branch.saturating_mul(3)));
+        let branch =
+            temper_client_protocol_wire::v1::CEILINGS.ways_pushed_branch.checked_mul(3).ok_or(Invalid::Overflow)?;
+        return Ok(joined.max(branch));
     }
     // The failed end's diagnostic has its own wire bound (jig/docs/design/protocol/client/wire.md, 1).
     if word == Word::RunEndedUnreadableWhy && kind == HoleKind::Name {
@@ -7996,7 +7999,16 @@ impl Words {
     }
     #[must_use]
     pub fn capacity(&self) -> Option<u32> {
-        Some(self.ordinary_capacity()?.max(self.classes_capacity()?).max(self.follows_capacity()?))
+        Some(
+            self.ordinary_capacity()?
+                .max(self.classes_capacity()?)
+                .max(self.follows_capacity()?)
+                .max(self.ways_pushed_capacity()?),
+        )
+    }
+    /// The standalone Save receipt appears once on How work runs.
+    pub(crate) fn ways_pushed_capacity(&self) -> Option<u32> {
+        self.book().capacity(Word::WaysPushed.id(self.connector))
     }
     /// Grouped classes occur only in Settings and a proposal's items (client/pages/settings.md, 2).
     pub(crate) fn classes_capacity(&self) -> Option<u32> {
@@ -8028,6 +8040,7 @@ impl Words {
         for word in ALL {
             if FOLLOW_WORDS.contains(&word)
                 || word == Word::OfferWaits
+                || word == Word::WaysPushed
                 || [Word::ClassesDecide, Word::ClassesAsk, Word::ClassesAskAway, Word::HowReachAwayBut].contains(&word)
             {
                 continue;
