@@ -203,31 +203,21 @@ fn open(world: &mut World, spend: u64) -> (u64, u64) {
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", SOURCE, b"file", b"fixed", 2)
         .expect("person pushed source");
     let before = world.root.deployment().tasks;
-    let answers = world.adopted.len();
-    temper_engine_domain_world::starting::send_application(
-        world,
-        92,
-        92,
-        engine::Application::OpenChange(forge_top::OpenChange {
-            project: 1,
-            repository: None,
-            branch: SOURCE.into(),
-            at: None,
-            into: None,
-            title: b"Opened fix".as_slice().into(),
-            body: None,
-            budget: forge_top::OpenBudget::Amount(spend),
-        }),
-    );
-    for _ in 0..STEPS {
-        world.tick();
-        if let Some(outcome) = world.adopted.get(answers) {
-            let forge_top::ApplicationOutcome::Opened { task } = outcome else { panic!("opened: {outcome:?}") };
-            assert_eq!(world.root.deployment().tasks, before + 1);
-            return (*task, head);
-        }
-    }
-    panic!("person's open did not answer: {:?}", world.web_replies)
+    // Resolve only after the adopted home's initial read, even when taking itself will stall.
+    wait_home(world);
+    let mut request = super::ways::start_request(spend, b"Opened fix");
+    request.from = Some(temper_client_protocol_wire::v1::WorkFrom { branch: SOURCE.into(), at: None });
+    let answer = work::start_source(world, 92, request);
+    let forge_top::WorkOutcome::Started { task, way, .. } = answer else { panic!("start: {answer:?}") };
+    assert_eq!(way.as_ref(), b"land");
+    assert_eq!(world.root.deployment().tasks, before + 1);
+    (task, head)
+}
+
+fn wait_home(world: &mut World) {
+    super::ways::until(world, "adopted home read", |world| {
+        world.root.project_temper_revision(1).filter(|row| row.number > 0).map(|_| ())
+    });
 }
 
 fn probe_forge(world: &mut World) {
@@ -242,6 +232,7 @@ fn probe_forge(world: &mut World) {
 // this exercises the idle task's news alarm as well as the forge's own stall.
 fn taking_retry(world: &mut World) -> u64 {
     use skein_forge::api::{Error, Op, Read};
+    wait_home(world);
     world.busy_reads = true;
     let (task, _) = open(world, 100);
     for _ in 0..STEPS {
@@ -298,6 +289,7 @@ fn an_opened_change_is_not_held_during_its_forges_outage() {
             turn: true,
             create_branches: true,
             forge_charter: Some(2),
+            follow_ways: true,
             stall: Some(stall),
             news: Some(news),
             ..StoryLimits::default()
@@ -406,6 +398,7 @@ fn trouble_world(red: bool) -> World {
             turn: true,
             create_branches: true,
             forge_charter: Some(2),
+            follow_ways: true,
             dispatch_tests: red.then_some(b"file"),
             ..StoryLimits::default()
         },

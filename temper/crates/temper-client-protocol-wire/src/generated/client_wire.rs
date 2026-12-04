@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x26, 0xf5, 0x4b, 0x37, 0xb9, 0x38, 0x13, 0xfb, 0x4a, 0xea, 0x28, 0xa7, 0x62, 0x8d, 0xfe, 0x91, 0x91, 0x0a, 0x2f,
-    0x8d, 0xd9, 0x8d, 0x6a, 0x27, 0x39, 0xeb, 0xb2, 0x31, 0xc2, 0x67, 0xe0, 0x04,
+    0x1c, 0x69, 0x80, 0x37, 0xb8, 0x13, 0xb3, 0x13, 0x44, 0x6a, 0x02, 0xf4, 0x66, 0x4d, 0x63, 0xc1, 0x4c, 0xbc, 0xa6,
+    0xa6, 0xd2, 0x23, 0x06, 0x93, 0x7f, 0x3d, 0x1b, 0x8f, 0xd6, 0x4c, 0x0d, 0x28,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -117,11 +117,6 @@ pub struct Limits {
     pub tier_hold_act_reason: u32,
     pub tier_act_request_tier: u32,
     pub tier_held_by_reason: u32,
-    pub open_change_branch: u32,
-    pub open_change_at_some: u32,
-    pub open_change_into_some: u32,
-    pub open_change_title: u32,
-    pub open_change_body_some: u32,
     pub several_repositories_repositories: u32,
     pub under_prefix_owner: u32,
     pub under_prefix_name: u32,
@@ -599,11 +594,6 @@ pub const CEILINGS: Limits = Limits {
     tier_hold_act_reason: 1_024,
     tier_act_request_tier: 32,
     tier_held_by_reason: 1_024,
-    open_change_branch: 1_024,
-    open_change_at_some: 64,
-    open_change_into_some: 1_024,
-    open_change_title: 256,
-    open_change_body_some: 16_384,
     several_repositories_repositories: 64,
     under_prefix_owner: 1_024,
     under_prefix_name: 1_024,
@@ -1081,11 +1071,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "tier_hold_act_reason",
     "tier_act_request_tier",
     "tier_held_by_reason",
-    "open_change_branch",
-    "open_change_at_some",
-    "open_change_into_some",
-    "open_change_title",
-    "open_change_body_some",
     "several_repositories_repositories",
     "under_prefix_owner",
     "under_prefix_name",
@@ -1567,11 +1552,6 @@ impl Limits {
             self.tier_hold_act_reason,
             self.tier_act_request_tier,
             self.tier_held_by_reason,
-            self.open_change_branch,
-            self.open_change_at_some,
-            self.open_change_into_some,
-            self.open_change_title,
-            self.open_change_body_some,
             self.several_repositories_repositories,
             self.under_prefix_owner,
             self.under_prefix_name,
@@ -2054,11 +2034,6 @@ impl Limits {
             tier_hold_act_reason: self.tier_hold_act_reason.min(most),
             tier_act_request_tier: self.tier_act_request_tier.min(most),
             tier_held_by_reason: self.tier_held_by_reason.min(most),
-            open_change_branch: self.open_change_branch.min(most),
-            open_change_at_some: self.open_change_at_some.min(most),
-            open_change_into_some: self.open_change_into_some.min(most),
-            open_change_title: self.open_change_title.min(most),
-            open_change_body_some: self.open_change_body_some.min(most),
             several_repositories_repositories: self.several_repositories_repositories.min(most),
             under_prefix_owner: self.under_prefix_owner.min(most),
             under_prefix_name: self.under_prefix_name.min(most),
@@ -2549,11 +2524,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TIER_HOLD_ACT_REASON,
     paths::TIER_ACT_REQUEST_TIER,
     paths::TIER_HELD_BY_REASON,
-    paths::OPEN_CHANGE_BRANCH,
-    paths::OPEN_CHANGE_AT,
-    paths::OPEN_CHANGE_INTO,
-    paths::OPEN_CHANGE_TITLE,
-    paths::OPEN_CHANGE_BODY,
     paths::SEVERAL_REPOSITORIES_REPOSITORIES,
     paths::UNDER_PREFIX_OWNER,
     paths::UNDER_PREFIX_NAME,
@@ -3409,15 +3379,6 @@ pub mod paths {
     pub const OPEN_AMOUNT_AMOUNT: Path = Path::new("OpenAmount.amount");
     pub const OPEN_AMOUNT_TAIL: Path = Path::new("OpenAmount (tail)");
     pub const OPEN_BUDGET_TAG: Path = Path::new("OpenBudget (tag)");
-    pub const OPEN_CHANGE_PROJECT: Path = Path::new("OpenChange.project");
-    pub const OPEN_CHANGE_REPOSITORY: Path = Path::new("OpenChange.repository");
-    pub const OPEN_CHANGE_BRANCH: Path = Path::new("OpenChange.branch");
-    pub const OPEN_CHANGE_AT: Path = Path::new("OpenChange.at");
-    pub const OPEN_CHANGE_INTO: Path = Path::new("OpenChange.into");
-    pub const OPEN_CHANGE_TITLE: Path = Path::new("OpenChange.title");
-    pub const OPEN_CHANGE_BODY: Path = Path::new("OpenChange.body");
-    pub const OPEN_CHANGE_BUDGET: Path = Path::new("OpenChange.budget");
-    pub const OPEN_CHANGE_TAIL: Path = Path::new("OpenChange (tail)");
     pub const OPENED_TASK: Path = Path::new("Opened.task");
     pub const OPENED_TAIL: Path = Path::new("Opened (tail)");
     pub const SEVERAL_REPOSITORIES_REPOSITORIES: Path = Path::new("SeveralRepositories.repositories");
@@ -14022,88 +13983,6 @@ impl Record for OpenBudget {
     }
 }
 
-// Type: OpenChange.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct OpenChange {
-    pub project: u32,
-    pub repository: Option<DraftRepository>,
-    pub branch: Box<[u8]>,
-    pub at: Option<Box<[u8]>>,
-    pub into: Option<Box<[u8]>>,
-    pub title: Box<[u8]>,
-    pub body: Option<Box<[u8]>>,
-    pub budget: OpenBudget,
-}
-
-// Record: OpenChange.
-impl OpenChange {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Named("DraftRepository"),
-        skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, open_change_branch) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, open_change_at_some) },
-        skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, open_change_into_some) },
-        skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, open_change_title) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, open_change_body_some) },
-        skein_codec::bounds::Node::Option { item: 9 },
-        skein_codec::bounds::Node::Named("OpenBudget"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 7, 8, 10, 11] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 45;
-}
-
-impl Record for OpenChange {
-    type Limits = Limits;
-    const TAIL: Path = paths::OPEN_CHANGE_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OpenChange")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OpenChange")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U32, &self.project, limits, out, paths::OPEN_CHANGE_PROJECT)?;
-        field::write(field::Optional { item: field::Nested }, &self.repository, limits, out, paths::OPEN_CHANGE_REPOSITORY)?;
-        field::write(field::Bytes { limit: limits.open_change_branch.min(CEILINGS.open_change_branch) }, &self.branch, limits, out, paths::OPEN_CHANGE_BRANCH)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.open_change_at_some.min(CEILINGS.open_change_at_some) } }, &self.at, limits, out, paths::OPEN_CHANGE_AT)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.open_change_into_some.min(CEILINGS.open_change_into_some) } }, &self.into, limits, out, paths::OPEN_CHANGE_INTO)?;
-        field::write(field::Bytes { limit: limits.open_change_title.min(CEILINGS.open_change_title) }, &self.title, limits, out, paths::OPEN_CHANGE_TITLE)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.open_change_body_some.min(CEILINGS.open_change_body_some) } }, &self.body, limits, out, paths::OPEN_CHANGE_BODY)?;
-        field::write(field::Nested, &self.budget, limits, out, paths::OPEN_CHANGE_BUDGET)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            project: field::read(field::U32, limits, reader, paths::OPEN_CHANGE_PROJECT)?,
-            repository: field::read(field::Optional { item: field::Nested }, limits, reader, paths::OPEN_CHANGE_REPOSITORY)?,
-            branch: field::read(field::Bytes { limit: limits.open_change_branch.min(CEILINGS.open_change_branch) }, limits, reader, paths::OPEN_CHANGE_BRANCH)?,
-            at: field::read(field::Optional { item: field::Bytes { limit: limits.open_change_at_some.min(CEILINGS.open_change_at_some) } }, limits, reader, paths::OPEN_CHANGE_AT)?,
-            into: field::read(field::Optional { item: field::Bytes { limit: limits.open_change_into_some.min(CEILINGS.open_change_into_some) } }, limits, reader, paths::OPEN_CHANGE_INTO)?,
-            title: field::read(field::Bytes { limit: limits.open_change_title.min(CEILINGS.open_change_title) }, limits, reader, paths::OPEN_CHANGE_TITLE)?,
-            body: field::read(field::Optional { item: field::Bytes { limit: limits.open_change_body_some.min(CEILINGS.open_change_body_some) } }, limits, reader, paths::OPEN_CHANGE_BODY)?,
-            budget: field::read(field::Nested, limits, reader, paths::OPEN_CHANGE_BUDGET)?,
-        })
-    }
-}
-
 // Type: Opened.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Opened {
@@ -16400,7 +16279,7 @@ pub enum Request {
     HandFinding(HandFinding),
     TriageFinding(TriageFinding),
     TierAct(TierActRequest),
-    OpenChange(OpenChange),
+    Reserved24,
     Checkpoint,
     StartWork(StartWork),
     MoveWork(MoveWork),
@@ -16439,7 +16318,7 @@ impl Request {
         skein_codec::bounds::Node::Named("HandFinding"),
         skein_codec::bounds::Node::Named("TriageFinding"),
         skein_codec::bounds::Node::Named("TierActRequest"),
-        skein_codec::bounds::Node::Named("OpenChange"),
+        skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("StartWork"),
         skein_codec::bounds::Node::Named("MoveWork"),
@@ -16503,7 +16382,7 @@ impl Record for Request {
             Self::HandFinding(value) => { field::put(out, &[21], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::TriageFinding(value) => { field::put(out, &[22], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::TierAct(value) => { field::put(out, &[23], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::OpenChange(value) => { field::put(out, &[24], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::Reserved24 => field::put(out, &[24], paths::REQUEST_TAG),
             Self::Checkpoint => field::put(out, &[25], paths::REQUEST_TAG),
             Self::StartWork(value) => { field::put(out, &[26], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::MoveWork(value) => { field::put(out, &[27], paths::REQUEST_TAG)?; value.write(limits, out) },
@@ -16543,7 +16422,7 @@ impl Record for Request {
             21 => Ok(Self::HandFinding(HandFinding::read(limits, reader)?)),
             22 => Ok(Self::TriageFinding(TriageFinding::read(limits, reader)?)),
             23 => Ok(Self::TierAct(TierActRequest::read(limits, reader)?)),
-            24 => Ok(Self::OpenChange(OpenChange::read(limits, reader)?)),
+            24 => Ok(Self::Reserved24),
             25 => Ok(Self::Checkpoint),
             26 => Ok(Self::StartWork(StartWork::read(limits, reader)?)),
             27 => Ok(Self::MoveWork(MoveWork::read(limits, reader)?)),
@@ -45273,7 +45152,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Offers", nodes: Offers::SHAPE },
     skein_codec::bounds::Declaration { name: "OpenAmount", nodes: OpenAmount::SHAPE },
     skein_codec::bounds::Declaration { name: "OpenBudget", nodes: OpenBudget::SHAPE },
-    skein_codec::bounds::Declaration { name: "OpenChange", nodes: OpenChange::SHAPE },
     skein_codec::bounds::Declaration { name: "OpenRefusal", nodes: OpenRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "OpenRefused", nodes: OpenRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "Opened", nodes: Opened::SHAPE },
@@ -45586,11 +45464,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.tier_hold_act_reason,
     CEILINGS.tier_act_request_tier,
     CEILINGS.tier_held_by_reason,
-    CEILINGS.open_change_branch,
-    CEILINGS.open_change_at_some,
-    CEILINGS.open_change_into_some,
-    CEILINGS.open_change_title,
-    CEILINGS.open_change_body_some,
     CEILINGS.several_repositories_repositories,
     CEILINGS.under_prefix_owner,
     CEILINGS.under_prefix_name,

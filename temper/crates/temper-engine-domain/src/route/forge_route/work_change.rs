@@ -8,7 +8,7 @@ use skein_lib::List;
 use temper_engine_domain_procedures::recipe_terms::{self, Binding, Setup};
 use temper_engine_domain_procedures::start_work;
 use temper_engine_domain_ways::work::branch;
-use temper_engine_domain_ways::work::offers::{StartExecutor, check_start, start_executor, start_recipe};
+use temper_engine_domain_ways::work::offers::{StartExecutor, check_words_start, start_executor, start_recipe};
 use temper_protocol_temper_dir as dir;
 
 const BAD_CHANGE: ChangeRefused = ChangeRefused::Refusal(tasks::Refusal::Spec);
@@ -51,7 +51,7 @@ pub(in crate::route) fn standing(
         let mut call = work::tool::creation(context.project, change.words.clone());
         work::tool::apply(&mut call, &change.work);
         let selected = work::tool::select(domain, caller, &call, grant.as_ref())?;
-        if let Err(why) = check_start(selected.way()) {
+        if let Err(why) = check_words_start(selected.way()) {
             return Err(temper_engine_domain_procedures::work_tools::role_refused(why));
         }
         let executor = start_executor(start_recipe(selected.way()));

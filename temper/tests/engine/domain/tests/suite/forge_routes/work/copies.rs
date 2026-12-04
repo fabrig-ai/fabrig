@@ -60,12 +60,7 @@ fn copy(world: &World, task: u64) -> &forge_top::CopyRecord {
     copy
 }
 
-pub(in crate::forge_routes) fn offer_for_test(
-    world: &mut World,
-    run: &engine::Assignment,
-    way: &[u8],
-    words: &[u8],
-) -> u32 {
+pub(crate) fn offer_for_test(world: &mut World, run: &engine::Assignment, way: &[u8], words: &[u8]) -> u32 {
     let number = copy(world, run.task).next_offer;
     multiple::deliver_exit_with_body(world, run, way, b"The requested work", words);
     number
@@ -1741,7 +1736,7 @@ fn change_copy_bounds(world: &mut World, key: u8, seconds: u32, copies: u16) {
     assert_eq!(kinds::revision(&world.store.rows), against + 1);
 }
 
-pub(super) fn chat_request() -> StartChat {
+pub(crate) fn chat_request() -> StartChat {
     StartChat {
         project: PROJECT,
         words: b"Fix a typo in the docs".as_slice().into(),

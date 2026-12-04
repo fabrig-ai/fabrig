@@ -98,6 +98,9 @@ pub fn to_root(
                 }
             };
             let request = match request {
+                w::Request::Reserved24 => {
+                    return Err(Box::new(kit::Event::Application(kit::FromApplication::Undecodable { to: reply_to })));
+                }
                 w::Request::StartWork(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -140,17 +143,6 @@ pub fn to_root(
                         digest,
                         carried,
                         request: root::Application::Checkpoint,
-                    }));
-                }
-                w::Request::OpenChange(value) => {
-                    return Ok(root::Event::Party(root::PartyInput::Application {
-                        scope,
-                        reply_to,
-                        sign_in,
-                        key,
-                        digest,
-                        carried,
-                        request: root::Application::OpenChange(maps::open_change_to_domain(value)),
                     }));
                 }
                 w::Request::WriteWays(value) => {
@@ -298,8 +290,8 @@ pub fn to_root(
                         w::Request::DismissMaking(_)
                         | w::Request::MakeRepository(_)
                         | w::Request::Reachable(_)
+                        | w::Request::Reserved24
                         | w::Request::FollowAct(_)
-                        | w::Request::OpenChange(_)
                         | w::Request::WriteWays(_)
                         | w::Request::AcceptOffer(_)
                         | w::Request::Attend(_)

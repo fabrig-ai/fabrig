@@ -241,7 +241,7 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 | w::Request::DismissMaking(_)
                 | w::Request::Looked(_)
                 | w::Request::SetAway(_)
-                | w::Request::OpenChange(_)
+                | w::Request::Reserved24
                 | w::Request::WriteWays(_)
                 | w::Request::Attend(_)
                 | w::Request::AcceptOffer(_)

@@ -985,18 +985,6 @@ pub struct DraftRepository {
     pub name: Box<[u8]>,
 }
 
-/// Opening a person's own change (temper/docs/design/domain/forge/change/opened.md, 2 and 3).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct OpenChange {
-    pub project: u32,
-    pub repository: Option<DraftRepository>,
-    pub branch: Box<[u8]>,
-    pub at: Option<Box<[u8]>>,
-    pub into: Option<Box<[u8]>>,
-    pub title: Box<[u8]>,
-    pub body: Option<Box<[u8]>>,
-    pub budget: OpenBudget,
-}
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum OpenBudget {
     Amount(u64),

@@ -354,6 +354,70 @@ fn starts_in_stock_ways_keep_their_root_recipes() {
 }
 
 #[test]
+fn handing_in_code_keeps_the_way_at_every_door_and_raw_creation_still_refuses() {
+    use crate::forge_routes::written;
+    use temper_engine_domain::ways::work::WorkFrom;
+    use temper_engine_domain_forge as forge;
+    use temper_engine_domain_world::starting::application;
+
+    // Three changes beside the person's and chat's refs.
+    let mut world = written::write_world(&[], Some(12));
+    name_project(&mut world);
+    let mut raw = leaf(&world);
+    raw.executor = people::TaskExecutor::Procedure { connector: FORGE, code: CHANGE_CODE };
+    let before = tasks_made(&world);
+    assert_eq!(
+        client_act(&mut world, 150, Op::Create { batch: Batch::People(Box::new([raw])) }),
+        people::Reply::Refused(people::Refusal::Recipe {
+            words: format!("task 1 would be a root of work, which starts in a way; acme offers {STARTS}")
+                .into_bytes()
+                .into_boxed_slice(),
+        }),
+    );
+    assert_eq!(tasks_made(&world), before);
+
+    let branch = b"docs/person";
+    let base = world.main_tip();
+    work::push_source(&mut world, branch, base);
+    let mut call = work::call(None);
+    call.from = Some(WorkFrom { branch: branch.as_slice().into(), at: None });
+    let (pushed, _, _) = work::started(work::start(&mut world, 151, call), b"land");
+
+    worker(&mut world);
+    let (chat, _, _) = work::started(work::begin_chat(&mut world, 152, work::copies::chat_request()), b"chat");
+    let run = assigned(&mut world, chat);
+    let offer = work::copies::offer_for_test(&mut world, &run, b"land", b"Fix the example");
+    let accepted = application(
+        &mut world,
+        153,
+        153,
+        engine::Application::AcceptOffer(forge::AcceptOffer {
+            project: PROJECT,
+            task: chat,
+            offer,
+            budget: forge::OpenBudget::Amount(SPEND),
+        }),
+    );
+    let engine::ApplicationAnswer::Adopt(forge::ApplicationOutcome::OfferLanding { task: accepted }) = accepted else {
+        panic!("chat offer: {accepted:?}");
+    };
+
+    let saved = written::open(&written::apply(&mut world, 154, &written::first()));
+    for (task, source_parameter) in [(pushed, 19), (accepted, 19), (saved, 24)] {
+        let recipes = test_access::core(world.root.test_engine()).work(task).expect("kept recipes");
+        let row = live_task(&world, task);
+        assert_eq!(recipes.name.as_ref(), b"land");
+        assert_eq!(row.work, task);
+        assert_eq!(row.recipe.as_deref(), Some(b"land".as_slice()));
+        assert!(recipes.named(b"land").is_some());
+        assert!(row.spec.parameters.iter().any(|value| matches!(value,
+            tasks::Parameter::Bytes { name, .. } if *name == source_parameter
+        )));
+    }
+    world.close();
+}
+
+#[test]
 fn a_project_without_a_startable_way_names_its_own_offers() {
     let mut world = work::method_world(
         work::unadopted_with(&defaults()),

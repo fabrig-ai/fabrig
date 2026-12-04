@@ -433,7 +433,6 @@ OfferedWay: ceilings encoded=4295 decoded=4396; at_most(3) encoded=88 decoded=12
 Offers: ceilings encoded=543431 decoded=545792; at_most(3) encoded=115 decoded=219
 OpenAmount: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OpenBudget: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-OpenChange: ceilings encoded=20845 decoded=20800; at_most(3) encoded=66 decoded=21
 OpenRefusal: ceilings encoded=131589 decoded=133120; at_most(3) encoded=47 decoded=114
 OpenRefused: ceilings encoded=131589 decoded=133120; at_most(3) encoded=47 decoded=114
 Opened: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0

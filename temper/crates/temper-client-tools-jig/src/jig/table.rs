@@ -265,6 +265,7 @@ pub const PLACEHOLDERS: &[&[u8]] = &[
     b"ORG",
     b"REPOSITORY",
     b"BRANCH",
+    b"BRANCH[@COMMIT]",
     b"COMMIT",
     b"FROM",
     b"TO",

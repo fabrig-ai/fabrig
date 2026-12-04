@@ -424,11 +424,7 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         return None;
     }
     match &record.request {
-        v1::Request::OpenChange(value) => {
-            if !valid_open_change(value) {
-                return None;
-            }
-        }
+        v1::Request::Reserved24 => return None,
         v1::Request::StartWork(work) => {
             if let Some(from) = &work.from
                 && !valid_work_from(from)
@@ -521,31 +517,6 @@ fn valid_work_from(from: &v1::WorkFrom) -> bool {
         return false;
     }
     if let Some(at) = &from.at {
-        if at.len() != 40 && at.len() != 64 {
-            return false;
-        }
-        for byte in at {
-            if !byte.is_ascii_digit() && !(b'a'..=b'f').contains(byte) {
-                return false;
-            }
-        }
-    }
-    true
-}
-
-// temper/docs/design/domain/forge/change/opened.md, 2: the client's act keeps these bounds.
-fn valid_open_change(value: &v1::OpenChange) -> bool {
-    if value.branch.is_empty() || value.title.is_empty() {
-        return false;
-    }
-    for field in [&value.into, &value.body] {
-        if let Some(value) = field
-            && value.is_empty()
-        {
-            return false;
-        }
-    }
-    if let Some(at) = &value.at {
         if at.len() != 40 && at.len() != 64 {
             return false;
         }

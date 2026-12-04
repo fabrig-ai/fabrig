@@ -140,7 +140,7 @@ pub fn check_direct_start(way: &Way, from: bool) -> Result<(), Refusal> {
     Err(Refusal::Words(bytes::concat(&[b"way `", &way.name, why])))
 }
 
-/// Select the offered start of a follow, excluding landing exits from the alternatives.
+/// Select the offered start of a follow, excluding ways that need a diff.
 /// # Errors
 /// The way is not offered or it does not start with a change.
 pub fn follow_change(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>) -> Result<Way, Refusal> {
@@ -155,13 +155,13 @@ pub fn follow_change(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>)
             b"; a follow's changes start a way whose start is a change",
         ])));
     }
-    check_start(&way)?;
+    check_words_start(&way)?;
     Ok(way)
 }
 
 fn select_follow(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>) -> Result<Way, Refusal> {
     let result = select(project, catalog, name);
-    // As with the default, landing exits are not alternatives for this start.
+    // A follow, like an ordinary default start, supplies no diff.
     if let Some(name) = name
         && let Err(Refusal::Words(_)) = &result
     {
@@ -183,7 +183,7 @@ fn follow_start_names(catalog: &Catalog<'_>) -> Result<Box<[u8]>, Refusal> {
     let offered = read_offered(catalog)?;
     let mut names: List<&[u8]> = List::uncapped();
     for way in &offered {
-        if !is_landing(way) {
+        if !takes_diff(way) {
             if !names.is_empty() {
                 names.push(b", ").expect("separator per offered way");
             }
@@ -208,12 +208,12 @@ pub fn named(project: &[u8], catalog: &Catalog<'_>, wanted: &[u8]) -> Result<Way
     Err(offer_refusal(&what, project, &names))
 }
 
-pub fn check_start(way: &Way) -> Result<(), Refusal> {
-    if is_landing(way) {
+pub fn check_words_start(way: &Way) -> Result<(), Refusal> {
+    if takes_diff(way) {
         return Err(Refusal::Words(bytes::concat(&[
             b"way `",
             &way.name,
-            b"` is a landing exit, which only an accept starts",
+            b"` takes a diff; this start supplies no code",
         ])));
     }
     check_conversation(way)
@@ -312,14 +312,14 @@ pub fn list_names(names: &[method::Name]) -> Box<[u8]> {
     bytes::concat(pieces.as_slice())
 }
 
-/// List ways for a direct start, or the whole offer if it only has exits.
+/// List ways for a words-only start, or the whole offer if all need a diff.
 #[must_use]
 pub fn start_names(catalog: &Catalog<'_>) -> Box<[u8]> {
     let offered = names(catalog);
     let mut starts = List::with_capacity(u32::try_from(offered.len()).expect("bounded catalogue"));
     for name in &offered {
         match read_way(catalog, name) {
-            Ok(way) if is_landing(&way) => {}
+            Ok(way) if takes_diff(&way) => {}
             Ok(_) | Err(_) => starts.push(name.clone()).expect("at most one start per offered name"),
         }
     }
@@ -573,10 +573,6 @@ pub fn names(catalog: &Catalog<'_>) -> Box<[Box<[u8]>]> {
             names.into_boxed()
         }
     }
-}
-
-fn is_landing(way: &Way) -> bool {
-    method::exit_kind(way) == Some(method::ExitKind::Landing)
 }
 
 #[must_use]

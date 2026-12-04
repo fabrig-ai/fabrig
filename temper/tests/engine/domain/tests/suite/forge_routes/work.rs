@@ -842,6 +842,7 @@ pub(crate) fn source_request(way: Option<&[u8]>, branch: &[u8], at: Option<Box<[
 }
 
 pub(crate) fn start_source(world: &mut World, key: u8, request: wire::StartWork) -> WorkOutcome {
+    world.work_answers.get_or_insert_with(Vec::new);
     super::ways::application(world, key, wire::Request::StartWork(request))
 }
 
@@ -1342,7 +1343,7 @@ pub(crate) mod use_tools;
 pub(super) use use_tools::milestone_goal_with_relay;
 
 #[path = "work/copies.rs"]
-mod copies;
+pub(crate) mod copies;
 pub(super) use copies::accepted_goal;
 pub(super) use copies::offer_for_test;
 pub(crate) use copies::{seeded_copy_accepts, seeded_multiple_exits};

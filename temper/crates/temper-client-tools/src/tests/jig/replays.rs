@@ -300,7 +300,6 @@ const DIRECT_CALLS: &[&[&str]] = &[
     super::role::START,
     f::CREATE_CHAT_CALL,
     f::ADOPTION,
-    f::OPEN_CHANGE,
     f::ACCEPT_OFFER,
     &["repository", "make", "--project", "1", "team/widget", "--key", "make-widget"],
     &["repository", "copy", "--project", "1", "source.invalid/team/widget", "--key", "copy-widget"],

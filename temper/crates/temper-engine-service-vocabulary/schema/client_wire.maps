@@ -151,7 +151,6 @@ record TierHeldBy
 enum TierRefusal = f::TierRefusal
 record OpenAmount stands for amount
 enum OpenBudget = f::OpenBudget to domain { amount tuple }
-record OpenChange = f::OpenChange to domain
 record SeveralRepositories stands for repositories slice
 record UnderPrefix
 record CopyRef

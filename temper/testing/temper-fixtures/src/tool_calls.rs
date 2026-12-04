@@ -40,20 +40,6 @@ pub const FOLLOW_MERGE: &[&str] = &[
 pub const TIER_HOLD: &[&str] =
     &["tier", "hold", "--project", "shop", "browser", "--reason", "maintenance", "--key", "tier-hold"];
 pub const TIER_RELEASE: &[&str] = &["tier", "release", "--project", "shop", "browser", "--key", "tier-release"];
-pub const OPEN_CHANGE: &[&str] = &[
-    "change",
-    "open",
-    "--project",
-    "shop",
-    "--branch",
-    "docs/x",
-    "--title",
-    "Fix the docs",
-    "--budget",
-    "5.00",
-    "--key",
-    "open-change",
-];
 pub const FINDING_REPAIR_CALL: &[&str] =
     &["finding", "repair", "1/3", "shop/5", "repair together", "--answered", "31", "--key", "repair"];
 pub const FINDING_ESCALATE_CALL: &[&str] = &[
@@ -300,7 +286,6 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     &["push", "add", "subscription.json"],
     &["push", "remove", "1"],
     &["deployment", "census"],
-    OPEN_CHANGE,
     ACCEPT_OFFER,
     &["worker", "list"],
     WORKER_ADD,

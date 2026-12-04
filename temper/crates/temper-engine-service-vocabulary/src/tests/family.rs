@@ -202,44 +202,17 @@ fn ways_wire_reports_the_start_executor_and_its_inputs() {
 }
 
 #[test]
-fn opening_wire_preserves_the_request_and_its_typed_outcomes() {
-    for (budget, expected_budget) in [
-        (w::OpenBudget::Amount(w::OpenAmount { amount: 500 }), forge::OpenBudget::Amount(500)),
-        (w::OpenBudget::AsAllowed, forge::OpenBudget::AsAllowed),
-    ] {
-        let input = w::OpenChange {
-            project: 7,
-            repository: Some(w::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() }),
-            branch: b"docs/x".as_slice().into(),
-            at: Some(Box::new([b'a'; 40])),
-            into: Some(b"release".as_slice().into()),
-            title: b"Fix the docs".as_slice().into(),
-            body: Some(b"Keep examples.".as_slice().into()),
-            budget,
-        };
-        let event = forge_request(&w::Requesting { request: w::Request::OpenChange(input) });
-        let root::Event::Party(root::PartyInput::Application { request, reply_to, sign_in, key, digest, .. }) = event
-        else {
-            panic!("opening")
-        };
-        assert_eq!((reply_to, sign_in, key, digest), (REPLY, 3, REQUEST_KEY, [7; 32]));
-        assert_eq!(
-            request,
-            root::Application::OpenChange(forge::OpenChange {
-                project: 7,
-                repository: Some(forge::DraftRepository {
-                    owner: b"org".as_slice().into(),
-                    name: b"repo".as_slice().into()
-                }),
-                branch: b"docs/x".as_slice().into(),
-                at: Some(Box::new([b'a'; 40])),
-                into: Some(b"release".as_slice().into()),
-                title: b"Fix the docs".as_slice().into(),
-                body: Some(b"Keep examples.".as_slice().into()),
-                budget: expected_budget,
-            })
-        );
-    }
+fn retired_opening_never_reaches_application_dispatch() {
+    let old = b"\x00\x2f\x18\x00\x00\x00\x01\0\x00\x00\x00\x06docs/x\0\0\x00\x00\x00\x03Fix\0\x01";
+    let refusal = forge_request_bytes(old.as_slice().into()).expect_err("no application for the retired request");
+    let kit::Event::Application(kit::FromApplication::Undecodable { to }) = *refusal else {
+        panic!("expected a wire refusal: {refusal:?}");
+    };
+    assert_eq!(to, REPLY);
+}
+
+#[test]
+fn opening_answers_remain_readable_for_saved_and_historical_outcomes() {
     assert_eq!(
         encoded(Some(forge::ApplicationOutcome::Opened { task: 81 })),
         w::Outcome::Opened(w::Opened { task: 81 })
@@ -1723,7 +1696,6 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         | root::Application::StartWork(_)
                         | root::Application::StartChat(_)
                         | root::Application::MoveWork { .. }
-                        | root::Application::OpenChange(_)
                         | root::Application::WriteWays(_)
                         | root::Application::Attend(_)
                         | root::Application::AcceptOffer(_)

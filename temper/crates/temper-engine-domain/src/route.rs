@@ -20,7 +20,6 @@ pub(crate) mod host_route;
 pub(crate) mod hosting;
 pub(crate) mod land_offer;
 mod making;
-mod opened;
 pub(crate) mod playground;
 pub(crate) mod publication;
 mod worker_asks;

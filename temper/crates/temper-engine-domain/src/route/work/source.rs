@@ -24,10 +24,7 @@ pub(super) fn resolve(
     from: &WorkFrom,
     takes: &[Take],
 ) -> Result<Selected, Refusal> {
-    let repository = match crate::route::opened::repository(domain, call.project, call.repository.as_ref()) {
-        Ok(repository) => repository,
-        Err(why) => return Err(repository_refusal(domain, call, why)),
-    };
+    let repository = repository(domain, call)?;
     let bound = env.limits.forge.name_bytes;
     if from.branch.len() > skein_lib::usize_of(bound) {
         return Err(Refusal::Words(bytes::concat(&[
@@ -58,38 +55,42 @@ pub(super) fn resolve(
     Ok(Selected { repository, input })
 }
 
-fn repository_refusal(domain: &Domain, call: &Start, why: forge::OpenRefusal) -> Refusal {
+fn repository(domain: &Domain, call: &Start) -> Result<forge::Repository, Refusal> {
+    let repositories = domain.forge.opening_repositories(call.project);
     let digits = Decimal::of(u64::from(call.project));
     let project = super::offers::project_name(domain, call.project, &digits);
-    let words = match why {
-        forge::OpenRefusal::NoRepository => {
-            bytes::concat(&[b"project ", project, b" has no repository a change lands into"])
-        }
-        forge::OpenRefusal::NotARepository => {
-            let named = call.repository.as_ref().expect("only a named repository can fail to match");
-            bytes::concat(&[&named.owner, b"/", &named.name, b" is not a repository of project ", project])
-        }
-        forge::OpenRefusal::Several(names) => {
-            let mut pieces: List<&[u8]> = List::uncapped();
-            for piece in [b"project ".as_slice(), project, b" has several repositories, "] {
-                pieces.push(piece).expect("refusal prefix");
+    if let Some(named) = &call.repository {
+        for repository in &repositories {
+            if repository.owner == named.owner && repository.name == named.name {
+                return Ok((*repository).clone());
             }
-            for (index, named) in names.iter().enumerate() {
-                if index != 0 {
-                    pieces.push(b", ").expect("separator per repository");
-                }
-                for piece in [named.owner.as_ref(), b"/", named.name.as_ref()] {
-                    pieces.push(piece).expect("repository name");
-                }
-            }
-            pieces.push(b": name one with --repository").expect("refusal suffix");
-            bytes::concat(pieces.as_slice())
         }
-        forge::OpenRefusal::UnderPrefix { .. }
-        | forge::OpenRefusal::NamePast { .. }
-        | forge::OpenRefusal::CopyRef { .. } => {
-            unreachable!("repository selection only refuses the choice of repository")
+        return Err(Refusal::Words(bytes::concat(&[
+            &named.owner,
+            b"/",
+            &named.name,
+            b" is not a repository of project ",
+            project,
+        ])));
+    }
+    if let [repository] = repositories.as_ref() {
+        return Ok((*repository).clone());
+    }
+    if repositories.is_empty() {
+        return Err(Refusal::Words(bytes::concat(&[b"project ", project, b" has no repository a change lands into"])));
+    }
+    let mut pieces: List<&[u8]> = List::uncapped();
+    for piece in [b"project ".as_slice(), project, b" has several repositories, "] {
+        pieces.push(piece).expect("refusal prefix");
+    }
+    for (index, repository) in repositories.iter().enumerate() {
+        if index != 0 {
+            pieces.push(b", ").expect("separator per repository");
         }
-    };
-    Refusal::Words(words)
+        for piece in [repository.owner.as_ref(), b"/", repository.name.as_ref()] {
+            pieces.push(piece).expect("repository name");
+        }
+    }
+    pieces.push(b": name one with --repository").expect("refusal suffix");
+    Err(Refusal::Words(bytes::concat(pieces.as_slice())))
 }

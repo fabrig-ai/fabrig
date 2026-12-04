@@ -364,7 +364,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 | w::Request::MoveWork(_)
                 | w::Request::TryAccount(_)
                 | w::Request::Dismiss(_)
-                | w::Request::OpenChange(_)
+                | w::Request::Reserved24
                 | w::Request::WriteWays(_)
                 | w::Request::Attend(_)
                 | w::Request::AcceptOffer(_)

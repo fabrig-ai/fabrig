@@ -1,5 +1,5 @@
 //! The forge's keyed standalone Save (temper/docs/design/domain/forge/change/written.md, 4).
-use super::{Decision, Delivery, Domain, Env, Limits, Work, forge, forge_route, opened, people, tasks, work};
+use super::{Decision, Delivery, Domain, Env, Limits, Work, forge, forge_route, people, tasks, work};
 use crate::wire::{Answer as WorkerAnswer, Asking};
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, procedures, requests};
@@ -45,22 +45,24 @@ pub(super) fn admitted(
     parameter: Box<[u8]>,
     facts: &requests::PartyFacts,
 ) {
+    let work::Admission { request, token, retention } = admission;
     let files = digest(&decode_written_parameter(&parameter).expect("judged Save parameter"));
+    let mut out = Queue::uncapped();
     let (repository, member) = match member(domain, env, project, parameter, facts.creating_offer.as_deref()) {
         Ok(value) => value,
         Err(why) => {
-            return opened::submit(
-                domain,
-                env,
-                decision,
-                admission,
-                project,
-                Err(forge::ApplicationOutcome::CoreRefused(why)),
+            domain.forge.opening(
+                &crate::translate::environment_forge(env),
+                request,
+                token,
+                retention,
+                Some(forge::ApplicationOutcome::CoreRefused(why)),
+                &mut out,
             );
+            forge_route::outputs(domain, env, decision, &mut out);
+            return;
         }
     };
-    let work::Admission { request, token, retention } = admission;
-    let mut out = Queue::uncapped();
     let ready = domain.forge.ways_opening(
         &crate::translate::environment_forge(env),
         request,

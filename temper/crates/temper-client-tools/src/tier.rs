@@ -148,7 +148,7 @@ fn restored(request: &Ask) -> bool {
     let Some(request) = wire::decode_requesting(&record.bytes, &w::CEILINGS) else { return false };
     match request.request {
         w::Request::TierAct(_) => true,
-        w::Request::OpenChange(_)
+        w::Request::Reserved24
         | w::Request::WriteWays(_)
         | w::Request::Attend(_)
         | w::Request::AcceptOffer(_)

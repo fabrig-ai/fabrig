@@ -47,11 +47,11 @@ fn installed<'a>(files: &'a [(&'static [u8], Box<[u8]>)]) -> Vec<(&'a [u8], &'a 
     installed
 }
 
-fn first() -> w::Requesting {
+pub(crate) fn first() -> w::Requesting {
     request(&[STOCK], Some(STOCK), &[])
 }
 
-fn apply(world: &mut World, key: u8, value: &w::Requesting) -> engine::ApplicationAnswer {
+pub(crate) fn apply(world: &mut World, key: u8, value: &w::Requesting) -> engine::ApplicationAnswer {
     let answers = world.work_answers.get_or_insert_with(Vec::new).len();
     let adopted = world.adopted.len();
     let tag = ways::send_application(world, key, people::ApplicationScope::Own, value);
@@ -70,7 +70,7 @@ fn apply(world: &mut World, key: u8, value: &w::Requesting) -> engine::Applicati
     panic!("the keyed write did not answer");
 }
 
-fn open(answer: &engine::ApplicationAnswer) -> u64 {
+pub(crate) fn open(answer: &engine::ApplicationAnswer) -> u64 {
     let engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::Opened { task }) = answer else {
         panic!("expected a change admission, got {answer:?}");
     };
@@ -635,19 +635,11 @@ fn own_ways_name_only_the_newest_written_change() {
     world.external(2, raw::Op::Git(raw::Git::Create { branch: SOURCE.into(), commit: 1 }));
     // One stock run's allowance clears the model-priced minimum for opening a change.
     let amount = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
-    let ordinary = w::Requesting {
-        request: w::Request::OpenChange(w::OpenChange {
-            project: PROJECT,
-            repository: None,
-            branch: SOURCE.into(),
-            at: None,
-            into: None,
-            title: b"Ordinary change".as_slice().into(),
-            body: None,
-            budget: w::OpenBudget::Amount(w::OpenAmount { amount }),
-        }),
-    };
-    let ordinary = open(&apply(&mut world, 104, &ordinary));
+    let mut start = ways::start_request(amount, b"Ordinary change");
+    start.from = Some(w::WorkFrom { branch: SOURCE.into(), at: None });
+    let answer = super::work::start_source(&mut world, 104, start);
+    let forge_top::WorkOutcome::Started { task: ordinary, way, .. } = answer else { panic!("start: {answer:?}") };
+    assert_eq!(way.as_ref(), b"land");
     let initial = ways::watch_ways(&mut world);
     let _ordinary_live = live_task(&world, ordinary);
     assert!(initial.own_ways);
@@ -783,6 +775,10 @@ const PRESERVED: &[(&[u8], &[u8])] = &[
 ];
 
 fn produce_world(files: &[(&[u8], &[u8])]) -> World {
+    write_world(files, Some(16))
+}
+
+pub(crate) fn write_world(files: &[(&[u8], &[u8])], forge_branches: Option<u32>) -> World {
     let mut world = World::configured_stock_limits_with(
         &goal_branch::stock_defaults(),
         &crate::stock::box_model(),
@@ -792,7 +788,7 @@ fn produce_world(files: &[(&[u8], &[u8])]) -> World {
             write_job: true,
             publish_job: true,
             create_branches: true,
-            forge_branches: Some(16),
+            forge_branches,
             landing_deployment: Some(Box::new([engine::LandingRule {
                 sets: Box::new([]),
                 connector: 0,

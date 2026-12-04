@@ -1622,10 +1622,6 @@ pub(super) fn change_batch(
     Ok(ChangePlan { batch: batch.into_boxed(), ignored: ignored.into_boxed() })
 }
 
-pub(super) fn task_refusal(refusal: ChangeBuildRefused) -> tasks::Refusal {
-    refusal.task_refusal()
-}
-
 /// Keep the decision's messages first, then fill its remaining room with inbox replies.
 pub(super) fn append_change_replies(
     domain: &mut Domain,

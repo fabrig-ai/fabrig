@@ -1,5 +1,5 @@
 //! Admit a change written from a judged batch (temper/docs/design/domain/forge/change/written.md, 2 and 4).
-use super::{Decision, Domain, Env, Limits, forge, forge_route, opened, people, tasks, work};
+use super::{Decision, Domain, Env, Limits, forge, forge_route, people, tasks, work};
 use crate::WaysBatchRead;
 use alloc::boxed::Box;
 use jig_domain_contract::requests::PartyFacts;
@@ -50,7 +50,7 @@ pub(super) fn admitted(
     let member = match make(domain, env, decision, project, &selection, facts.creating_offer.as_deref(), draft) {
         Ok(member) => member,
         Err(work::Refusal::Core(why)) => {
-            opened::submit(domain, env, decision, admission, project, Err(forge::ApplicationOutcome::CoreRefused(why)));
+            submit(domain, env, decision, admission, project, Err(forge::ApplicationOutcome::CoreRefused(why)));
             return;
         }
         Err(why) => return refuse(domain, env, decision, admission, way_fault(why)),
@@ -63,7 +63,38 @@ pub(super) fn admitted(
         Err(work::Refusal::Core(why)) => Err(forge::ApplicationOutcome::CoreRefused(why)),
         Err(why) => return refuse(domain, env, decision, admission, way_fault(why)),
     };
-    opened::submit(domain, env, decision, admission, project, member);
+    submit(domain, env, decision, admission, project, member);
+}
+
+fn submit(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    admission: work::Admission,
+    project: u32,
+    member: Result<people::Member, forge::ApplicationOutcome>,
+) {
+    let work::Admission { request, token, retention } = admission;
+    let outcome = match &member {
+        Ok(_) => None,
+        Err(outcome) => Some(outcome.clone()),
+    };
+    let mut out = Queue::uncapped();
+    let ready =
+        domain.forge.opening(&crate::translate::environment_forge(env), request, token, retention, outcome, &mut out);
+    forge_route::outputs(domain, env, decision, &mut out);
+    if ready {
+        let intent = jig_domain_contract::requests::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([member.expect("prepared opening")])),
+            },
+        );
+        super::forge_up(
+            domain,
+            jig_domain_contract::Up::Requests(jig_domain_contract::requests::Up::Part { request, intent }),
+        );
+    }
 }
 
 fn make(
