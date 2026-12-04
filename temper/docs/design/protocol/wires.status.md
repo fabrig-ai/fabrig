@@ -2,6 +2,8 @@
 
 2026-12-02. Where temper's code lags or departs from [wires.md](wires.md).
 
+- **Not yet:** 9, *A change's hold on either wire*: the two wire enums collapse distinct holds into `failed` [in flight: change 33309].
+
 
 
 

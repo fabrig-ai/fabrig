@@ -324,7 +324,14 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
   short span and its category's or cause's words as a held card and a
   change's panel say them; "A goal failed at 14:20.", by `../view.md`,
   6's *clock*, "A goal failed." with no `at`; "Repairing: CI failed at
-  its updated head.", the reason in its panel's words; "Two reds after
+  its updated head.", the reason in its panel's words; for a current close
+  refusal, "Repairing: the close check refused the branch: F1, F2 and N
+  more." The line holds 256 bytes; it takes a prefix of whole failure
+  names in refusal order, with `, ` between names and ` and N more`
+  where some are left out. Where none fit, use `N more` without `and`;
+  if the row has no failure facts (an older stored refusal), end after
+  `branch.`. For a release or a moved goal branch awaiting a check, the
+  line is "Repairing: preparing to check the branch again."; "Two reds after
   landing owed.", "One red after landing owed.", the number in words
   from two to nine, digits from ten; "Waits on you: one question.",
   "Waits on you: two questions." where every need it counts is a
