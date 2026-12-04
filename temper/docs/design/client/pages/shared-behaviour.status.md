@@ -2,6 +2,8 @@
 
 2026-12-04. Where the tree's code lags or departs from [shared-behaviour.md](shared-behaviour.md).
 
+- **Not yet:** 1, *A task's title on a line*: a job's page heading and bar, a plan's job rows and a held job's from line draw its empty words, not its kind's title [in flight: change 33737].
+
 
 - **Not yet:** 1, *A task's title on a line* and *A task's words after its
   title*: a goal's and a task's rows and the lineage bar draw titles

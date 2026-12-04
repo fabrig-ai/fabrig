@@ -1,6 +1,8 @@
 # task: status
 
-2026-12-02. Where the tree's code lags or departs from [task.md](task.md).
+2026-12-04. Where the tree's code lags or departs from [task.md](task.md).
+
+- **Not yet:** 1: a job's task's page draws no output after its header [in flight: change 33738].
 
 
 

@@ -2,6 +2,8 @@
 
 2026-12-04. Where the tree's code lags or departs from [needs-you.md](needs-you.md).
 
+- **Not yet:** 1.2: a held job's card has no link "Its output" [in flight: change 33737].
+
 
 
 
