@@ -437,22 +437,11 @@ impl Task {
         reason = "composer dispatch lists every page act, including Ask how and role talks"
     )]
     pub fn act(&mut self, env: &Env<Limits>, client: &Client, act: Act, serial: &mut u64, out: &mut Queue<Request>) {
-        if let Some(output) = &mut self.output {
-            let navigation = if act == Act::Older {
-                Some(Navigate::Older)
-            } else if act == Act::Newer {
-                Some(Navigate::Newer)
-            } else if act == Act::Latest {
-                Some(Navigate::Latest)
-            } else if let Act::ShowProcess { attempt, process } = act {
-                Some(Navigate::Show { attempt, process })
-            } else {
-                None
-            };
-            if let Some(navigation) = navigation {
-                output.navigate(navigation, out);
-                return;
-            }
+        if let Some(output) = &mut self.output
+            && let Some(navigation) = Navigate::for_act(&act)
+        {
+            output.navigate(navigation, out);
+            return;
         }
         if self.shape != Shape::Agent && self.shape != Shape::Tracked {
             return;
@@ -544,8 +533,6 @@ impl Task {
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
-            | Act::TasksStuck
-            | Act::TasksKind { .. }
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::Filter { .. }
@@ -703,8 +690,6 @@ impl Task {
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
-            | Act::TasksStuck
-            | Act::TasksKind { .. }
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::Filter { .. }

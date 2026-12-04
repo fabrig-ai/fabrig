@@ -1,10 +1,10 @@
 //! The job's output region, driven by delivered task documents and read answers (task-output.md, 2–5, 7).
 use super::fixtures::{self, task as f};
 use crate::look;
-use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, contract as c};
+use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{Env, List, Queue, Time, Token, Wall};
 use skein_ui::{Act as Press, LogEdge, Role, State, Tree};
-use temper_client_domain::{Action, Address, Domain, Event, Limits, Request, pages::Act};
+use temper_client_domain::{Action, Address, Domain, Event, Limits, Place, Request, pages::Act};
 
 const START_SECONDS: u64 = 45_240; // 12:34 UTC.
 const NANO: u64 = 1_000_000_000;
@@ -20,20 +20,52 @@ struct Page {
 
 impl Page {
     fn job(window_bytes: Option<u64>, frontier: Option<c::OutputFrontier>, ended: bool) -> Self {
+        Self::job_at(Address::Task { task: f::TASK }, window_bytes, frontier, ended)
+    }
+
+    fn job_at(address: Address, window_bytes: Option<u64>, frontier: Option<c::OutputFrontier>, ended: bool) -> Self {
         let mut limits = fixtures::domain_limits();
         limits.window_bytes = window_bytes;
-        let (root, _, watch, tree) = fixtures::root_at_with_tree(Address::Task { task: f::TASK }, &limits);
+        let full = address == (Address::Task { task: f::TASK });
+        let start =
+            if full { address.clone() } else { Address::Inbox { filter: temper_client_domain::address::Filter::ALL } };
+        let (root, _, watch, tree) = fixtures::root_at_with_tree(start, &limits);
         let mut page = Self { root, env: Env { limits, now: Time::ZERO, wall: fixtures::NOW }, out: Queue::uncapped() };
         let mut document = f::document();
         document.chip.task = f::TASK;
         document.chip.executor = JOB;
         document.output = frontier;
+        let watch = if full {
+            watch.expect("task watch")
+        } else {
+            document.project = fixtures::PROJECT;
+            document.chip.details.details.project = fixtures::PROJECT;
+            page.open_detail(address)
+        };
         if ended {
             f::phase(&mut document, c::ChipPhase::Ended);
         }
-        page.deliver(watch.expect("task watch"), c::Delivery::Task(Box::new(document)));
-        page.deliver(tree.expect("plan watch"), f::tree());
+        page.deliver(watch, c::Delivery::Task(Box::new(document)));
+        if full {
+            page.deliver(tree.expect("plan watch"), f::tree());
+        }
         page
+    }
+
+    fn open_detail(&mut self, address: Address) -> Token {
+        self.step(Event::Went { place: Place::Address(address) });
+        while let Some(request) = self.out.pop() {
+            if let Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: f::TASK }), .. },
+                    },
+            } = request
+            {
+                return watch;
+            }
+        }
+        panic!("no selected task watch");
     }
 
     fn step(&mut self, event: Event) {
@@ -247,6 +279,32 @@ fn the_shown_row_is_pressed_and_another_row_selects_its_process() {
             .contains(&State::Pressed)
     );
     assert!(fixtures::find(tree, Role::Log, b"Output of First").is_some());
+}
+
+#[test]
+fn tasks_detail_shows_output_of_the_selected_process() {
+    const LINE: &[u8] = b"merged cleanly";
+    let bytes = u64::try_from(LINE.len()).unwrap();
+    let address = Address::Tasks {
+        project: fixtures::PROJECT,
+        task: Some(f::TASK),
+        view: temper_client_domain::address::TasksView::all(),
+    };
+    let mut page = Page::job_at(address, None, None, false);
+    let first = place(ATTEMPT, PROCESS, b"Merge", bytes, None);
+    let last = place(ATTEMPT + 1, PROCESS, b"Check", 0, None);
+    page.list(&[first.clone(), last.clone()], None, None, false);
+    page.output(c::OutputFrom::End, last.clone(), &[begin(&last)], None, 1);
+    let mut view = fixtures::browser_page_view(&page.root);
+    let button = fixtures::find(view.tree(), Role::Button, "Merge · no end kept".as_bytes()).expect("output row");
+    let action = crate::act(&mut view, button, Press::Press).expect("bound process choice");
+    page.step(Event::Act { action });
+    page.output(c::OutputFrom::End, first.clone(), &[begin(&first), stdout(0, LINE)], None, 1);
+    let tree = fixtures::build(&mut view, &page.root);
+    let main = index(tree, |node| node.styles.as_slice().contains(&look::TASKS_DETAIL));
+    let log = named(tree, Role::Log, b"Output of Merge");
+    assert!(main < log && log < main + usize::try_from(tree.nodes()[main].size).unwrap());
+    assert_eq!(fixtures::node_text(tree, log).as_ref(), LINE);
 }
 
 #[test]

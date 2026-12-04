@@ -337,6 +337,12 @@ impl Tier {
         );
         tier.with_reading_scripts()
     }
+    /// The reading scripts and small pages, with the shipped Tasks stylesheet.
+    #[must_use]
+    pub fn tasks_transcript(name: &str) -> Self {
+        Self::demo(name).with_reading_scripts()
+    }
+
     /// Script the world's standalone model for the reading stories.
     #[must_use]
     fn with_reading_scripts(self) -> Self {

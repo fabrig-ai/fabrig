@@ -117,7 +117,7 @@ fn shown(
     } else {
         header(b, task, root.pages().me(root.client()), words, bindings, panel);
         if let Some(output) = &page.output {
-            super::task_output::main(b, task, output, words, bindings);
+            super::task_output::main(b, output, words, bindings);
         }
     }
     if let Some(change) = change {

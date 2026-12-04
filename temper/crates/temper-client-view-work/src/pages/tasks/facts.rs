@@ -1,4 +1,4 @@
-//! The same supplied row facts in the census and the task sheet (temper/docs/design/client/pages/tasks.md, 2–3).
+//! The same supplied row facts in the census and the task detail (temper/docs/design/client/pages/tasks.md, 2–3).
 use super::Census;
 use crate::{
     accounts::words::join,
@@ -11,15 +11,15 @@ use skein_lib::{Duration, Wall, bytes::copy_of};
 use skein_ui::{Style, phrases::Hole};
 use temper_client_domain::pages::tasks::Phase;
 
-pub(super) const fn section(phase: Phase) -> (Word, Word) {
+pub(super) const fn phase_label(phase: Phase) -> Word {
     match phase {
-        Phase::Running => (Word::TasksRunning, Word::TasksRunningByline),
-        Phase::Queued => (Word::TasksQueued, Word::TasksQueuedByline),
-        Phase::Idle => (Word::TasksIdle, Word::TasksIdleByline),
-        Phase::Waiting => (Word::TasksWaiting, Word::TasksWaitingByline),
-        Phase::Closing => (Word::TasksClosing, Word::TasksClosingByline),
-        Phase::Paused => (Word::TasksPaused, Word::TasksPausedByline),
-        Phase::Stuck => (Word::TasksStuck, Word::TasksStuckByline),
+        Phase::Running => Word::TasksRunning,
+        Phase::Queued => Word::TasksQueued,
+        Phase::Idle => Word::TasksIdle,
+        Phase::Waiting => Word::TasksWaiting,
+        Phase::Closing => Word::TasksClosing,
+        Phase::Paused => Word::TasksPaused,
+        Phase::Stuck => Word::TasksStuck,
     }
 }
 
@@ -34,15 +34,38 @@ impl Title {
     }
 }
 
-pub(super) fn title(chip: &c::Chip, w: &Words) -> Title {
-    let words = crate::common::chat::task_row_title(chip, w);
-    if let c::ChipExecutor::Job { .. } = chip.executor {
+pub(super) fn title(view: &Census<'_>, chip: &c::Chip) -> Title {
+    let w = view.words;
+    if let c::ChipExecutor::Job { .. } = chip.executor
+        && let Some((_, piece)) = view.tasks.job_piece(chip.task)
+        && let Some(words) = named_piece(piece)
+    {
         return Title { words, untitled: false };
     }
+    let words = crate::common::chat::task_row_title(chip, w);
     if words.is_empty() {
         Title { words: w.say(Word::TasksUntitled, &[Hole::Number(chip.task)]), untitled: true }
     } else {
         Title { words, untitled: false }
+    }
+}
+
+pub(super) fn named_piece(chip: &c::Chip) -> Option<Box<[u8]>> {
+    let title = crate::common::chat::row_title(chip.title.bytes());
+    (!title.is_empty()).then_some(title)
+}
+
+// The connector's job kinds (temper/docs/design/domain/worker/jobs.md, opening table).
+fn job_kind(kind: u32) -> Option<Word> {
+    match kind {
+        1 => Some(Word::TasksKindPrepare),
+        2 => Some(Word::TasksKindKey),
+        3 => Some(Word::TasksKindMerge),
+        4 => Some(Word::TasksKindClose),
+        5 => Some(Word::TasksKindFinish),
+        6 => Some(Word::TasksKindHead),
+        7 => Some(Word::TasksKindWrite),
+        0 | 8..=u32::MAX => None,
     }
 }
 
@@ -62,7 +85,36 @@ pub(super) struct Wait<'a> {
     pub(super) on: &'a c::WaitsOn,
 }
 
+pub(super) fn row_why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall, title: &[u8]) -> Box<[u8]> {
+    let w = view.words;
+    match chip.executor {
+        c::ChipExecutor::Job { kind } => match job_kind(kind) {
+            Some(name) => w.say(name, &[]),
+            None => w.say(Word::Job, &[Hole::Number(u64::from(kind))]),
+        },
+        c::ChipExecutor::Agent { .. } => {
+            let why = phase_why(view, chip, wait, wall, false);
+            let Some(piece) = view.piece_title(chip.task) else { return why };
+            if piece.as_ref() == title {
+                return why;
+            }
+            let within = w.say(Word::TasksIn, &[Hole::Name(piece)]);
+            if why.is_empty() {
+                return within;
+            }
+            join(&[&why, &w.say(Word::ToolSeparator, &[]), &within])
+        }
+        c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {
+            Box::default()
+        }
+    }
+}
+
 pub(super) fn why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall) -> Box<[u8]> {
+    phase_why(view, chip, wait, wall, true)
+}
+
+fn phase_why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall, show_generic_running: bool) -> Box<[u8]> {
     let w = view.words;
     match &chip.details.phase {
         c::ChipPhase::Active(c::RunStage::Idle) => idle(view, chip.task, wait),
@@ -72,7 +124,13 @@ pub(super) fn why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall)
         }
         c::ChipPhase::Active(
             run @ (c::RunStage::Preparing | c::RunStage::Claimed { .. } | c::RunStage::Running { .. }),
-        ) => observed(chip, w, *run),
+        ) => {
+            if show_generic_running {
+                observed(chip, w, *run)
+            } else {
+                observation(chip, w, *run).unwrap_or_default()
+            }
+        }
         c::ChipPhase::Waiting { dependencies, .. } => {
             if let Some(task) = dependencies.get(0) {
                 dependency(view, *task)
@@ -101,13 +159,20 @@ pub(super) fn why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall)
 }
 
 pub(super) fn observed(chip: &c::Chip, w: &Words, run: c::RunStage) -> Box<[u8]> {
+    match observation(chip, w, run) {
+        Some(words) => words,
+        None => w.say(Word::TasksWorking, &[]),
+    }
+}
+
+fn observation(chip: &c::Chip, w: &Words, run: c::RunStage) -> Option<Box<[u8]>> {
     let word = if let Some(observation) = &chip.details.details.observation {
         match &observation.work {
             c::ChipWork::Preparing => Word::TasksPreparing,
             c::ChipWork::Starting => Word::TasksStarting,
             c::ChipWork::Writing => Word::TasksWriting,
-            c::ChipWork::Tool { tool, .. } if !tool.is_empty() => return one_line(tool),
-            c::ChipWork::Active | c::ChipWork::Tool { .. } => Word::TasksWorking,
+            c::ChipWork::Tool { tool, .. } if !tool.is_empty() => return Some(one_line(tool)),
+            c::ChipWork::Active | c::ChipWork::Tool { .. } => return None,
             c::ChipWork::Waiting => Word::TasksWorkingWait,
             c::ChipWork::Ending => Word::TasksEnding,
         }
@@ -116,11 +181,11 @@ pub(super) fn observed(chip: &c::Chip, w: &Words, run: c::RunStage) -> Box<[u8]>
             c::RunStage::Preparing => Word::TasksPreparing,
             c::RunStage::Claimed { .. } => Word::TasksStarting,
             c::RunStage::Running { .. } | c::RunStage::Idle | c::RunStage::Due | c::RunStage::BackingOff { .. } => {
-                Word::TasksWorking
+                return None;
             }
         }
     };
-    w.say(word, &[])
+    Some(w.say(word, &[]))
 }
 
 fn retry(w: &Words, retry: Option<&c::RetryNotice>, until: Wall, wall: Wall) -> Box<[u8]> {
@@ -218,7 +283,7 @@ fn hold(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]>
         {
             let by = match placed.owner {
                 c::HoldOwner::Party { person } => person_name(view, person),
-                c::HoldOwner::Task { task } => task_name(view, task, None),
+                c::HoldOwner::Task { task } => task_name(view, task, None, None),
             };
             return w.say(Word::TasksPausedBy, &[Hole::Name(by), Hole::Name(w.turn_clock(placed.placed_at))]);
         }
@@ -243,18 +308,40 @@ fn hold(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]>
     why
 }
 
-pub(super) fn task_name(view: &Census<'_>, number: u64, also: Option<&c::Chip>) -> Box<[u8]> {
+pub(super) fn requester(
+    view: &Census<'_>,
+    task: &c::Task,
+    who: c::Requester,
+    heading: Option<&[u8]>,
+) -> Option<Box<[u8]>> {
+    match who {
+        c::Requester::Task(number) => {
+            let mut from = None;
+            for chip in &task.lineage_chips {
+                if chip.task == number {
+                    from = Some(chip);
+                    break;
+                }
+            }
+            Some(task_name(view, number, from, heading))
+        }
+        c::Requester::Person(number) => Some(person_name(view, number)),
+        c::Requester::Deployment { .. } => None,
+    }
+}
+
+fn task_name(view: &Census<'_>, number: u64, also: Option<&c::Chip>, heading: Option<&[u8]>) -> Box<[u8]> {
     let name = view.words.say(Word::Task, &[Hole::Number(number)]);
     if let Some(found) = view.tasks.related_task(number).or(also) {
         let title = crate::common::chat::row_title(found.title.bytes());
-        if !title.is_empty() {
+        if !title.is_empty() && heading != Some(title.as_ref()) {
             return join(&[&name, &view.words.say(Word::ToolSeparator, &[]), &title]);
         }
     }
     name
 }
 
-pub(super) fn person_name(view: &Census<'_>, number: u64) -> Box<[u8]> {
+fn person_name(view: &Census<'_>, number: u64) -> Box<[u8]> {
     if let Some(me) = view.me
         && me.party.number == number
     {

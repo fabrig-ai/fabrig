@@ -88,7 +88,11 @@ fn tasks_census_matches_the_project_summary_across_all_phases() {
     account_acts::event(
         &mut front,
         &mut root,
-        Temper::start(Address::Tasks { project: PROJECT, task: None }, Vec::new(), 0),
+        Temper::start(
+            Address::Tasks { project: PROJECT, task: None, view: client::address::TasksView::all() },
+            Vec::new(),
+            0,
+        ),
     );
     let driver = &front.engine;
     for task in retrying {

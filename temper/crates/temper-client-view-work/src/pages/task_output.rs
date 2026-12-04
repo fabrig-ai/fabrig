@@ -9,12 +9,12 @@ use jig_client::contract as c;
 use skein_lib::bytes::copy_of;
 use skein_ui::{Builder, Key, Role, Run, State, phrases::Hole};
 use temper_client_domain::pages::{
-    Act, chats,
+    Act,
     task_output::{Output, ReadState, Shown},
 };
 use temper_client_view_parts::output::{self, Line, LocatedLine};
 
-pub(super) fn main(b: &mut Builder, task: &c::Task, output: &Output, words: &Words, bindings: &mut Bindings) {
+pub(super) fn main(b: &mut Builder, output: &Output, words: &Words, bindings: &mut Bindings) {
     b.open(Role::Region);
     b.style(look::OUTPUT);
     let label = words.say(Word::Output, &[]);
@@ -27,12 +27,12 @@ pub(super) fn main(b: &mut Builder, task: &c::Task, output: &Output, words: &Wor
             let heading = words.say(Word::OutputAttempt, &[Hole::Number(place.attempt)]);
             text(b, Role::Heading { level: 3 }, &heading);
         }
-        row(b, place, output.shown(), task.output, words, bindings);
+        row(b, place, output.shown(), output.frontier(), words, bindings);
     }
     let status = match output.processes_state() {
         ReadState::Unanswered => Some(Word::OutputReading),
         ReadState::Ready if output.processes().is_empty() => {
-            if task.result.is_some() || chats::ended(&task.chip) {
+            if output.is_ended() {
                 Some(Word::OutputNotKept)
             } else {
                 Some(Word::OutputEmpty)

@@ -28,7 +28,19 @@ impl History {
         visible
     }
 
-    pub fn take_scroll(&mut self) -> Option<(f64, f64)> {
-        self.restore.take()
+    /// Save visible scroll only when it belongs to a laid-out entry.
+    #[must_use]
+    pub fn checkpoint(&self, visible: (f64, f64)) -> Option<(f64, f64)> {
+        if self.restore.is_some() { None } else { Some(visible) }
+    }
+
+    /// Canonicalizing a path keeps its entry; pushing a path leaves it.
+    #[must_use]
+    pub fn writing(&mut self, replace: bool, visible: (f64, f64)) -> (f64, f64) {
+        if replace { self.restore } else { self.restore.take() }.unwrap_or(visible)
+    }
+
+    pub fn take_scroll(&mut self, ready: bool) -> Option<(f64, f64)> {
+        if ready { self.restore.take() } else { None }
     }
 }

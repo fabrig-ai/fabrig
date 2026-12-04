@@ -78,6 +78,22 @@ pub(super) enum Navigate {
     Latest,
 }
 
+impl Navigate {
+    pub(super) fn for_act(act: &super::Act) -> Option<Self> {
+        if *act == super::Act::Older {
+            Some(Self::Older)
+        } else if *act == super::Act::Newer {
+            Some(Self::Newer)
+        } else if *act == super::Act::Latest {
+            Some(Self::Latest)
+        } else if let super::Act::ShowProcess { attempt, process } = act {
+            Some(Self::Show { attempt: *attempt, process: *process })
+        } else {
+            None
+        }
+    }
+}
+
 impl Shown {
     /// The process's latest read place, including its attempt and process numbers
     /// (temper/docs/design/client/pages/task-output.md, 2–3).
@@ -157,7 +173,19 @@ impl Output {
         self.log.asking.reading()
     }
 
+    /// The live frontier; an ended document or watch has none (temper/docs/design/client/pages/task-output.md, 4).
+    #[must_use]
+    pub const fn frontier(&self) -> Option<c::OutputFrontier> {
+        self.frontier
+    }
+
+    #[must_use]
+    pub fn is_ended(&self) -> bool {
+        self.phase != Phase::Live
+    }
+
     pub(super) fn new(task: &c::Task, list: Handle, output: Handle, bytes: u64, out: &mut Queue<Request>) -> Self {
+        let ended = ended(task);
         let mut this = Self {
             task: task.chip.task,
             list: Processes::new(list),
@@ -169,8 +197,8 @@ impl Output {
                 navigation: None,
                 bytes,
             },
-            frontier: task.output,
-            phase: if ended(task) { Phase::Ended } else { Phase::Live },
+            frontier: if ended { None } else { task.output },
+            phase: if ended { Phase::Ended } else { Phase::Live },
         };
         this.list.refresh = true;
         this.advance(out);
@@ -178,10 +206,19 @@ impl Output {
     }
 
     pub(super) fn changed(&mut self, task: &c::Task, out: &mut Queue<Request>) {
-        if self.phase == Phase::Live && ended(task) {
+        if self.phase == Phase::Live && !ended(task) {
+            self.frontier = task.output;
+            self.advance(out);
+        } else {
+            self.finish(out);
+        }
+    }
+
+    pub(super) fn finish(&mut self, out: &mut Queue<Request>) {
+        if self.phase == Phase::Live {
             self.phase = Phase::Finishing;
         }
-        self.frontier = if self.phase == Phase::Live { task.output } else { None };
+        self.frontier = None;
         self.advance(out);
     }
 
