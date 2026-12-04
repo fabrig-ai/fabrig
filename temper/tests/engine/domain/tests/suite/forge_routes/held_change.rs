@@ -201,6 +201,9 @@ fn a_chat_tells_its_person_why_its_change_holds_before_waiting() {
             goal_files: change_tool::CHANGE_FILES,
             task_holdings: Some(3),
             result_bytes: Some(tasks::HOLD_ACCOUNT_BYTES),
+            // The chat's live delegate and landing subscription keep inbox room;
+            // the hold's Words need ordinary inbox room beside both.
+            message_inbox_bytes: Some(3 * tasks::HOLD_ACCOUNT_BYTES),
             ..StoryLimits::default()
         },
     );

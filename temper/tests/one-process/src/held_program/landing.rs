@@ -17,8 +17,11 @@ const CHAT: usize = 12;
 const FIRST_REPLY: usize = 14;
 const DIGEST: usize = 15;
 const ACCEPTED: usize = 16;
-const LAST_REPLY: usize = 20;
-const ENDED: usize = 23;
+const LANDED_REPLY: usize = 20;
+const LANDED_IDLE: usize = 21;
+const FOLLOW_UP_REPLY: usize = 24;
+const ENDED: usize = 27;
+const FOLLOW_UP: &str = "The README edit passed CI and review.";
 
 thread_local! { static LANDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 pub(super) fn active() -> bool {
@@ -146,6 +149,15 @@ impl Judge {
                 command(caller, &["change", "show", &child, "--until", "landed"]);
                 command(caller, &["task", "show", &task, "--since", &digest, "--until", "replied"]);
                 command(caller, &["chat", "show", &task]);
+                command(caller, &["task", "show", &task, "--until", "phase:idle", "--json"]);
+            }
+            LANDED_IDLE => {
+                // A parked chat cancels without another turn. Exercise its second resume with a person's words.
+                let digest = digest(&caller.answers[LANDED_IDLE].output)?;
+                let task = task_number(&caller.answers[CHAT].output)?.to_owned();
+                command(caller, &["task", "message", &task, "What passed?", "--key", "program-follow-up"]);
+                command(caller, &["task", "show", &task, "--since", &digest, "--until", "replied"]);
+                command(caller, &["chat", "show", &task]);
                 command(caller, &["task", "show", &task, "--until", "phase:idle"]);
                 command(caller, &["task", "cancel", &task, "Change landed"]);
                 command(caller, &["task", "show", &task, "--until", "ended", "--json"]);
@@ -212,7 +224,8 @@ impl Judge {
 
 fn digest(output: &[u8]) -> Result<String, String> {
     let value: Value = serde_json::from_slice(output).map_err(|why| why.to_string())?;
-    value["digest"].as_str().map(str::to_owned).ok_or_else(|| format!("task digest: {value}"))
+    let task = value.get("task").filter(|task| task.is_object()).unwrap_or(&value);
+    task["digest"].as_str().map(str::to_owned).ok_or_else(|| format!("task digest: {value}"))
 }
 
 impl skein_world::Referee<Proc> for Judge {
@@ -324,11 +337,13 @@ fn check_chat(caller: &Caller) {
     assert!(caller.answers.iter().all(|answer| answer.exit == Exit::Code(0)), "including final chat end join");
     let first = std::str::from_utf8(&caller.answers[FIRST_REPLY].output).expect("first chat read");
     assert_eq!(first.matches(REQUESTED).count(), 1, "{first}");
-    let text = std::str::from_utf8(&caller.answers[LAST_REPLY].output).expect("final chat read");
+    let text = std::str::from_utf8(&caller.answers[LANDED_REPLY].output).expect("landing reply read");
     assert!(text.find(REQUESTED).expect("first reply") < text.find(LANDED).expect("last reply"), "{text}");
     for reply in [REQUESTED, LANDED] {
         assert_eq!(text.matches(reply).count(), 1, "{text}");
     }
+    let follow_up = std::str::from_utf8(&caller.answers[FOLLOW_UP_REPLY].output).expect("follow-up reply read");
+    assert!(follow_up.contains(FOLLOW_UP), "{follow_up}");
 }
 
 fn check_forge(forge: &mut skein_fake_peers::forge::Forge) {
@@ -405,6 +420,7 @@ fn program_story(readme: &[u8]) -> smith_fake_claude::Story {
                         ..Turn::default()
                     },
                     Turn { steps: vec![Step::Text(LANDED.into())], ..Turn::default() },
+                    Turn { steps: vec![Step::Text(FOLLOW_UP.into())], ..Turn::default() },
                 ],
             },
             Script {
