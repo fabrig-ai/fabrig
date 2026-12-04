@@ -67,6 +67,8 @@ pub(crate) fn operations(
     let mut ops = List::with_capacity(capacity);
     let mut frames = Queue::uncapped();
     let mut drops = Queue::uncapped();
+    let mut history_drops = Queue::uncapped();
+    let mut output = crate::output::write::Batch::new(store.limits.commits.writes);
     let mut bytes = u64::from(skein_kv::FRAME_BYTES);
     let mut deployment = None;
     let mut wires = false;
@@ -88,9 +90,7 @@ pub(crate) fn operations(
             }
             Write::DropHistory { task } => {
                 let log = crate::logs::history(task).ok_or(Refusal::Check(CommitCheck::Capacity))?;
-                if let Err(check) = crate::transcripts::drop::queue_output(store, task, number) {
-                    return Err(Refusal::Check(check));
-                }
+                history_drops.push(task);
                 ops.push(skein_kv::Op::Drop { log }).ok().ok_or(Refusal::Check(CommitCheck::Capacity))?;
                 let op = match operation(store, Write::DropHistory { task }) {
                     Ok(op) => op,
@@ -101,6 +101,9 @@ pub(crate) fn operations(
             Write::DropTranscript { task } => {
                 if store.rehearsal.is_some() || crate::upgrade::switch::pending(store) {
                     return Err(Refusal::Check(CommitCheck::Switching));
+                }
+                if let Err(check) = output.drop_log(task) {
+                    return Err(Refusal::Check(check));
                 }
                 if let Err(check) = crate::transcripts::drop::queue_transcript(store, task, number) {
                     return Err(Refusal::Check(check));
@@ -114,6 +117,13 @@ pub(crate) fn operations(
                     ops.push(skein_kv::Op::Drop { log }).or(Err(Refusal::Check(CommitCheck::Capacity)))?;
                 }
                 drops.push(task);
+            }
+            Write::Output { task, record } => {
+                let op = match output.append(store, task, record) {
+                    Ok(op) => op,
+                    Err(check) => return Err(Refusal::Check(check)),
+                };
+                ops.push(op).or(Err(Refusal::Check(CommitCheck::Capacity)))?;
             }
             Write::Save(Record::Core(CoreRecord::Turn(turn))) => {
                 if store.rehearsal.is_some() || crate::upgrade::switch::pending(store) {
@@ -183,6 +193,9 @@ pub(crate) fn operations(
             }
         }
     }
+    if let Err(check) = output.puts(store, &mut ops) {
+        return Err(Refusal::Check(check));
+    }
     if format_due {
         ops.push(skein_kv::Op::Put {
             key: keys::encode_own(&keys::Own::Floor, store.limits.store.key)
@@ -216,6 +229,14 @@ pub(crate) fn operations(
     let mut bounded = List::with_capacity(capacity);
     for op in unique(ops.into_boxed(), capacity).ok_or(Refusal::Check(CommitCheck::Capacity))? {
         if let Err(check) = append(&mut bounded, op, &mut bytes, store.limits.store.commit) {
+            return Err(Refusal::Check(check));
+        }
+    }
+    if let Err(check) = output.reserve(&mut store.transcripts.output, number) {
+        return Err(Refusal::Check(check));
+    }
+    for task in &history_drops {
+        if let Err(check) = crate::transcripts::drop::queue_output(store, *task, number) {
             return Err(Refusal::Check(check));
         }
     }
@@ -257,6 +278,7 @@ fn operation(store: &mut Store, write: Write) -> Result<skein_kv::Op, CommitChec
         Write::Remove { key } => {
             Ok(skein_kv::Op::Erase { key: keys::application(&key, limit).ok_or(CommitCheck::Encoding)? })
         }
+        Write::Output { .. } => unreachable!("output records are appended with their places"),
         Write::DropHistory { task } => Ok(skein_kv::Op::Erase {
             key: keys::encode_own(&keys::Own::History { task }, limit).ok_or(CommitCheck::Encoding)?,
         }),
@@ -299,7 +321,8 @@ fn header_id(write: &Write) -> Option<[u8; 16]> {
         | Write::Put { .. }
         | Write::Remove { .. }
         | Write::DropHistory { .. }
-        | Write::DropTranscript { .. } => None,
+        | Write::DropTranscript { .. }
+        | Write::Output { .. } => None,
     }
 }
 
@@ -353,8 +376,9 @@ fn operation_key(op: &skein_kv::Op) -> Box<[u8]> {
     }
 }
 
-/// A commit's most operations: an append and two places per turn, or a
-/// place erase and two log drops per transcript drop; the first commit's
+/// A commit's most operations: an append and two places per turn, an
+/// append and one place per output record, or a place erase and two log
+/// drops per transcript drop; the first commit's
 /// own rows (Format, Floor and the installation's identifier); and the
 /// orphans' erases it carries.
 pub(crate) fn most_ops(writes: u32, orphan_erases: u32) -> Option<u32> {

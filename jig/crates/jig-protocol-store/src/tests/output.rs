@@ -19,7 +19,7 @@ fn record(at: u64, part: OutputPart) -> OutputRecord {
     OutputRecord { attempt: 1, process: 2, at, part }
 }
 
-fn begin(at: u64, label: &[u8]) -> OutputRecord {
+pub(super) fn begin(at: u64, label: &[u8]) -> OutputRecord {
     record(
         at,
         OutputPart::Begin(OutputBegin { label: label.into(), started: Wall::from_nanos(1_764_806_400_000_000_000) }),
@@ -108,7 +108,10 @@ fn layout(id: u16, text: &str) -> [skein_kv::Op; 2] {
 }
 
 fn opened() -> Store {
-    let mut maps = fixtures::stores();
+    open_with_layouts(fixtures::stores())
+}
+
+pub(super) fn open_with_layouts(mut maps: crate::Stores) -> Store {
     let mut ops = Vec::from([
         fixtures::format_put(fixtures::DEPLOYMENT),
         fixtures::header_put(fixtures::DEPLOYMENT, 1),
@@ -142,7 +145,7 @@ fn opened() -> Store {
     store
 }
 
-fn begin_body(id: u16, at: &[u8], label: &[u8]) -> Vec<u8> {
+pub(super) fn begin_body(id: u16, at: &[u8], label: &[u8]) -> Vec<u8> {
     let mut bytes = id.to_be_bytes().to_vec();
     bytes.extend(1_u64.to_be_bytes());
     bytes.extend(2_u32.to_be_bytes());

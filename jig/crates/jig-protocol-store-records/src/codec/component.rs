@@ -5,6 +5,29 @@ use alloc::boxed::Box;
 use skein_lib::{List, Reader};
 pub use wire::{CheckpointFile, Count};
 
+/// A process's durable place (protocol/store/output.md, 1).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct OutputPlace {
+    pub first: u64,
+    pub end: u64,
+    pub length: u64,
+    pub gaps: u64,
+    pub label: Box<[u8]>,
+    pub started: u64,
+    pub ended: Option<jig_domain_core_vocabulary::OutputEnd>,
+}
+impl OutputPlace {
+    pub fn encode(&self) -> Result<Box<[u8]>, wire::Problem> {
+        let row = maps::output_place_to_record(self);
+        row.encode(&wire::CEILINGS)
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self, wire::Problem> {
+        let row = wire::OutputPlace::decode(&wire::CEILINGS, &mut Reader::new(bytes))?;
+        maps::output_place_to_domain(row)
+    }
+}
+
 /// Each owner's level (protocol/store/records.md, 3).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Levels {

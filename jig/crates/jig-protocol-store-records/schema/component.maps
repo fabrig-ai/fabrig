@@ -1,5 +1,8 @@
 records crate::component_v3
 use c = crate::codec::component
+use h = crate::codec::core
+use d = jig_domain_core_vocabulary
+refuses h::output_wall_to_domain
 
 record Levels = c::Levels
 record Wire by hand
@@ -16,3 +19,8 @@ record HistoryLog = c::HistoryLog
 record TurnLog = c::TurnLog
 record LogAttempt = c::LogAttempt
 record Floor by hand
+record OutputExited
+record OutputSignalled
+enum OutputEnding = d::OutputEnding
+record OutputEnd = d::OutputEnd { ended via h::output_wall }
+record OutputPlace = c::OutputPlace

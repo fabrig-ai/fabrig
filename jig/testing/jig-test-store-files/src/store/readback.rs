@@ -244,6 +244,9 @@ impl Store {
                             .map_err(|failure| inventory(key, format!("log attempt: {failure:?}")))?;
                         attempts.push((key, task, attempt, row.first, true));
                     }
+                    keys::Own::OutputPlace { .. } => {
+                        return Err(inventory(key, "output is not read back by this mirror"));
+                    }
                     keys::Own::Format => {
                         codec::component::Format::decode(value)
                             .map_err(|failure| inventory(key, format!("format row: {failure:?}")))?;

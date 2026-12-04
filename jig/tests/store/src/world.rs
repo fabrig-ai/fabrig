@@ -797,6 +797,7 @@ impl World {
                     | Event::Read { .. }
                     | Event::Got { .. }
                     | Event::Turns { .. }
+                    | Event::Output { .. }
                     | Event::WindowFailed { .. }
                     | Event::Unread { .. }
                     | Event::Kept { .. }

@@ -61,3 +61,20 @@ versioned record LogAttempt { first: u64 }
 
 # 00 0d: the store floor (protocol/store/records.md, 3).
 versioned record Floor { number: u32 build: text 64 }
+
+record OutputExited { code: u8 }
+record OutputSignalled { signal: u8 }
+enum OutputEnding { exited: OutputExited, signalled: OutputSignalled, deadline, cancelled }
+record OutputEnd { ending: OutputEnding ended: u64 read: u64 dropped: u64 }
+
+# A process's place in its task's output log (protocol/store/output.md, 1).
+versioned record OutputPlace {
+    first: u64
+    end: u64
+    length: u64
+    gaps: u64
+    label: text 256
+    started: u64
+    ended: option OutputEnd
+}
+

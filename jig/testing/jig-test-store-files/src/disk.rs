@@ -137,6 +137,7 @@ impl Disk {
             | Request::Read { .. }
             | Request::Get { .. }
             | Request::Transcript { .. }
+            | Request::Output { .. }
             | Request::Secrets { .. }
             | Request::Job { .. }) => self.host.down(store, env, request, above),
         }

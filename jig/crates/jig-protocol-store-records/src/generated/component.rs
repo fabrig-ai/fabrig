@@ -371,3 +371,97 @@ pub fn log_attempt_to_domain(record: crate::component_v3::LogAttempt) -> crate::
     }
 }
 
+#[must_use]
+pub fn output_ending_to_record(value: &jig_domain_core_vocabulary::OutputEnding) -> crate::component_v3::OutputEnding {
+    match value {
+        jig_domain_core_vocabulary::OutputEnding::Exited { code: field_000000 } => crate::component_v3::OutputEnding::Exited(crate::component_v3::OutputExited {
+            code: *field_000000
+        }),
+        jig_domain_core_vocabulary::OutputEnding::Signalled { signal: field_000000 } => crate::component_v3::OutputEnding::Signalled(crate::component_v3::OutputSignalled {
+            signal: *field_000000
+        }),
+        jig_domain_core_vocabulary::OutputEnding::Deadline => crate::component_v3::OutputEnding::Deadline,
+        jig_domain_core_vocabulary::OutputEnding::Cancelled => crate::component_v3::OutputEnding::Cancelled,
+    }
+}
+
+#[must_use]
+pub fn output_ending_to_domain(record: crate::component_v3::OutputEnding) -> jig_domain_core_vocabulary::OutputEnding {
+    match record {
+        crate::component_v3::OutputEnding::Exited(held) => {
+            let crate::component_v3::OutputExited { code: field_000000 } = held;
+            jig_domain_core_vocabulary::OutputEnding::Exited {
+                code: field_000000
+            }
+        },
+        crate::component_v3::OutputEnding::Signalled(held) => {
+            let crate::component_v3::OutputSignalled { signal: field_000000 } = held;
+            jig_domain_core_vocabulary::OutputEnding::Signalled {
+                signal: field_000000
+            }
+        },
+        crate::component_v3::OutputEnding::Deadline => jig_domain_core_vocabulary::OutputEnding::Deadline,
+        crate::component_v3::OutputEnding::Cancelled => jig_domain_core_vocabulary::OutputEnding::Cancelled,
+    }
+}
+
+#[must_use]
+pub fn output_end_to_record(value: &jig_domain_core_vocabulary::OutputEnd) -> crate::component_v3::OutputEnd {
+    let jig_domain_core_vocabulary::OutputEnd { ending: field_000000, ended: field_000001, read: field_000002, dropped: field_000003 } = value;
+    crate::component_v3::OutputEnd {
+        ending: output_ending_to_record(field_000000),
+        ended: crate::codec::core::output_wall_to_record(field_000001),
+        read: *field_000002,
+        dropped: *field_000003
+    }
+}
+
+pub fn output_end_to_domain(record: crate::component_v3::OutputEnd) -> Result<jig_domain_core_vocabulary::OutputEnd, crate::component_v3::Problem> {
+    let crate::component_v3::OutputEnd { ending: field_000000, ended: field_000001, read: field_000002, dropped: field_000003 } = record;
+    Ok(jig_domain_core_vocabulary::OutputEnd {
+        ending: output_ending_to_domain(field_000000),
+        ended: match crate::codec::core::output_wall_to_domain(field_000001) { Ok(value) => value, Err(reason) => return Err(crate::component_v3::paths::OUTPUT_END_ENDED.problem(reason)) },
+        read: field_000002,
+        dropped: field_000003
+    })
+}
+
+#[must_use]
+pub fn output_place_to_record(value: &crate::codec::component::OutputPlace) -> crate::component_v3::OutputPlace {
+    let crate::codec::component::OutputPlace { first: field_000000, end: field_000001, length: field_000002, gaps: field_000003, label: field_000004, started: field_000005, ended: field_000006 } = value;
+    crate::component_v3::OutputPlace {
+        first: *field_000000,
+        end: *field_000001,
+        length: *field_000002,
+        gaps: *field_000003,
+        label: field_000004.clone(),
+        started: *field_000005,
+        ended: match field_000006 {
+            Some(item) => {
+                let converted = output_end_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn output_place_to_domain(record: crate::component_v3::OutputPlace) -> Result<crate::codec::component::OutputPlace, crate::component_v3::Problem> {
+    let crate::component_v3::OutputPlace { first: field_000000, end: field_000001, length: field_000002, gaps: field_000003, label: field_000004, started: field_000005, ended: field_000006 } = record;
+    Ok(crate::codec::component::OutputPlace {
+        first: field_000000,
+        end: field_000001,
+        length: field_000002,
+        gaps: field_000003,
+        label: field_000004,
+        started: field_000005,
+        ended: match field_000006 {
+            Some(item) => {
+                let converted = output_end_to_domain(item)?;
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+

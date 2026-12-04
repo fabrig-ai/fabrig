@@ -1110,6 +1110,10 @@ pub(crate) fn events_up(
                     crate::transcripts::read::log_arrived(store, None, above, below);
                     continue;
                 }
+                if !secret && owner == crate::output::read::OWNER && crate::output::read::waiting(store) {
+                    crate::output::read::arrived(store, None, above);
+                    continue;
+                }
                 stopped(store);
                 if !secret {
                     crate::transcripts::failed(store, Some(owner.raw()), crate::CommitFailure::Refused(refusal), above);
@@ -1150,6 +1154,8 @@ fn log_read(
         crate::rehearsal::frames::log(store, records, above);
     } else if owner == crate::transcripts::read::LOG_OWNER {
         crate::transcripts::read::log_arrived(store, records, above, below);
+    } else if owner == crate::output::read::OWNER {
+        crate::output::read::arrived(store, records, above);
     } else if let Some(records) = records {
         crate::view::read(store, records, next, above);
     } else {

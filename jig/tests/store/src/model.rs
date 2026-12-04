@@ -31,6 +31,7 @@ impl Model {
         for write in writes {
             match write {
                 Write::DropHistory { .. } | Write::Wires | Write::Opening(_) => {}
+                Write::Output { .. } => unreachable!("this model does not exercise output writes"),
                 Write::Save(core::Record::Core(core::CoreRecord::Turn(turn))) => {
                     state.turns.entry(turn.task).or_default().push(turn.clone());
                 }

@@ -266,6 +266,28 @@ fn log_places_ids_extents_and_census_names_round_trip() {
     }
     let row = codec::component::LogAttempt { first: u64::MAX };
     assert_eq!(codec::component::LogAttempt::decode(&row.encode().unwrap()), Ok(row));
+    for ended in [
+        None,
+        Some(core::OutputEnd {
+            ending: core::OutputEnding::Signalled { signal: 9 },
+            ended: skein_lib::Wall::from_nanos(42_000_000),
+            read: 2048,
+            dropped: 1024,
+        }),
+    ] {
+        let row = codec::component::OutputPlace {
+            first: 3,
+            end: 777,
+            length: 2048,
+            gaps: 1024,
+            label: Box::from(b"hook".as_slice()),
+            started: 14,
+            ended,
+        };
+        let bytes = row.encode().unwrap();
+        assert_eq!(&bytes[..2], &3_u16.to_be_bytes());
+        assert_eq!(codec::component::OutputPlace::decode(&bytes), Ok(row));
+    }
     assert_eq!(logs::extent(&7_u64.to_be_bytes()), Some(7));
     assert_eq!(logs::extent_row(&logs::extent_key(2), &7_u64.to_be_bytes()), Some((2, 7)));
     assert_eq!(logs::extent_row(&[0, 10], &7_u64.to_be_bytes()), None);

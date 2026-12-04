@@ -31,6 +31,9 @@ impl Places {
     }
 
     fn task_range(self, task: u64) -> Range {
+        if self == Self::Output {
+            return crate::output::places(task);
+        }
         let [component, tag] = self.prefix();
         let mut writer = KeyWriter::new(10);
         writer.tag(component).tag(tag).u64(task);
@@ -107,15 +110,10 @@ fn queue_source(store: &mut Store, task: u64, through: u64, places: Places) -> R
             return Ok(());
         }
     }
-    let mut pending = false;
-    if places != Places::Output {
-        for ((found, _), _) in &store.transcripts.attempts {
-            if *found == task {
-                pending = true;
-                break;
-            }
-        }
-    }
+    let pending = match places {
+        Places::Output => store.transcripts.output.has_places(task),
+        Places::File | Places::Turns => store.transcripts.attempts.range((task, 0)..=(task, u64::MAX)).next().is_some(),
+    };
     let range = places.task_range(task);
     if !pending {
         let Some(key) = first_key(store, &range)? else { return Ok(()) };

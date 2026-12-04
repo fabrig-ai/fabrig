@@ -229,6 +229,7 @@ pub fn commit_writes(request: jig_protocol_store::Request) -> Box<[jig_protocol_
         | jig_protocol_store::Request::Get { .. }
         | jig_protocol_store::Request::Read { .. }
         | jig_protocol_store::Request::Transcript { .. }
+        | jig_protocol_store::Request::Output { .. }
         | jig_protocol_store::Request::Secrets { .. } => unreachable!("fixture requests a commit"),
     }
 }

@@ -146,6 +146,7 @@ pub(crate) fn observe(store: &mut Store, request: &Request) {
         | Request::Load { .. }
         | Request::Read { .. }
         | Request::Transcript { .. }
+        | Request::Output { .. }
         | Request::Secrets { .. }
         | Request::Switch { .. }
         | Request::Commit { .. } => true,
