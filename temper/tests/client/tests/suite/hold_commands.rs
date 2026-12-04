@@ -129,9 +129,7 @@ fn the_long_specs_amend_hint_and_forge_connect_hint_parse() {
 
 fn refused_change(open: bool) -> (ClientWorld, u64) {
     let mut front = Joint::with_change_landing(fixtures::SEED, &fixtures::domain_limits());
-    front.engine.forge =
-        Some(temper_engine_domain_world::forge_stand::ForgeStand::with_checks(fixtures::REPOSITORIES, &[b"build"]));
-    fixtures::adopt_change_repository(&mut front);
+    fixtures::adopt_copy_ways(&mut front, &[b"build"]);
     front.engine.forge.as_mut().expect("fake forge").push_branch(7, b"temper/refused");
     let task = if open {
         fixtures::goal_with_pushed_change_without_open_grant(&mut front, b"temper/refused")
@@ -243,9 +241,7 @@ fn tasks_hold() -> (ClientWorld, ClientId, u64) {
     tasks_hold_on(Joint::with_change_landing(fixtures::SEED, &fixtures::domain_limits()))
 }
 fn tasks_hold_on(mut front: Joint) -> (ClientWorld, ClientId, u64) {
-    front.engine.forge =
-        Some(temper_engine_domain_world::forge_stand::ForgeStand::with_checks(fixtures::REPOSITORIES, &[b"build"]));
-    fixtures::adopt_change_repository(&mut front);
+    fixtures::adopt_copy_ways(&mut front, &[b"build"]);
     front.engine.forge.as_mut().expect("fake forge").push_branch(7, b"temper/held");
     let task = fixtures::goal_with_pushed_change_with_tasks(&mut front, b"temper/held", 0);
     let mut world = World::<Temper, Joint>::new(

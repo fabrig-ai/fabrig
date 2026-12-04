@@ -1296,9 +1296,8 @@ impl Joint {
                 engine_limits.loads.read_bytes = 2_097_152;
             }
             if agree {
-                // The 306-byte agreed brief plus a quarter of headroom, rounded up.
-                engine_limits.tasks.spec_bytes = 384;
-                // The chat, its goal and the goal's possible delegate fit the tree.
+                // The copy's refs, the adopted work method and its accepted goal are all live.
+                engine_limits.tasks.holdings = 3;
                 engine_limits.tasks.tree_tasks = tasks;
             }
             engine_limits.tasks.inbox_bytes =
@@ -1311,6 +1310,11 @@ impl Joint {
             engine_limits.journal.writes = 4096;
             engine_limits.journal.deliveries = 64;
             engine_limits.journal.held = 192;
+            if agree {
+                fixtures::configure_copy_work(&mut config, &mut engine_limits);
+            } else {
+                fixtures::configure_work_ways(&mut config, &mut engine_limits);
+            }
             (config, engine_limits)
         });
         Self::with_engine(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 2)
@@ -1383,6 +1387,7 @@ impl Joint {
             engine_limits.journal.writes = 4096;
             engine_limits.journal.deliveries = 64;
             engine_limits.journal.held = 192;
+            fixtures::configure_work_ways(&mut config, &mut engine_limits);
             (config, engine_limits)
         });
         Self::with_engine(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 2)
@@ -1391,10 +1396,12 @@ impl Joint {
     #[must_use]
     pub(crate) fn with_procedures(seed: u64, limits: &client::Limits) -> Self {
         const SLOTS: u32 = 1;
-        // The unknown-panel fixture names its repository and a malformed role choice.
-        const PARAMETERS: u32 = 2;
+        // The change way records its repository, base, title and recipe.
+        const PARAMETERS: u32 = 4;
         let [(bootstrap, mut engine_limits), (config, _)] = std::array::from_fn(|_| Self::procedure_config(seed));
-        engine_limits.tasks.parameters = PARAMETERS;
+        // One change occupies the connector's room; the second remains a core task.
+        engine_limits.forge.changes = 1;
+        engine_limits.tasks.parameters = engine_limits.tasks.parameters.max(PARAMETERS);
         Self::with_engine(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, SLOTS)
     }
     fn procedure_config(seed: u64) -> (engine::Config, engine::Limits) {
@@ -1423,6 +1430,7 @@ impl Joint {
         config.core.defaults.rules = domain.rules().clone();
         let mut engine_limits = engine_limits();
         engine_limits.authority = authority_limits;
+        fixtures::configure_work_ways(&mut config, &mut engine_limits);
         (config, engine_limits)
     }
     /// The last attempt assigned to the joint's scripted worker, if any.
@@ -1541,8 +1549,12 @@ impl Joint {
             rules.ceiling.delegation.kinds =
                 Box::new([a::Executor::Charter(1), a::Executor::Charter(4), a::Executor::Procedure(2)]);
             // The requesting chat, its change and the review gate each consume a level.
-            rules.ceiling.delegation.depth = 3;
+            rules.ceiling.delegation.depth = if goal { 4 } else { 3 };
             rules.ceiling.delegation.tasks = tree_tasks;
+            if goal {
+                rules.ceiling.delegation.kinds =
+                    rules.ceiling.delegation.kinds.iter().copied().chain([a::Executor::Procedure(6)]).collect();
+            }
             // This pushed-branch path needs read, push, open, land and its goal's issue.
             let grant_kinds = if goal { &[1, 2, 3, 4, 8, 10, 11, 12, 17][..] } else { &[1, 2, 3, 4, 8][..] };
             let grants: Box<[a::Grant]> = grant_kinds
@@ -1572,7 +1584,7 @@ impl Joint {
             limits.authority.roles = 3;
             limits.authority.requirements = 8;
             limits.authority.facts = 8;
-            limits.authority.executors = 3;
+            limits.authority.executors = if goal { 4 } else { 3 };
             limits.authority.grants = if goal { 11 } else { 7 };
             limits.authority.segments = 8;
             limits.authority.segment_bytes = 64;
@@ -1583,18 +1595,34 @@ impl Joint {
             limits.tasks.tasks = if goal { 4 } else { 3 };
             limits.tasks.project_tasks = limits.tasks.tasks;
             limits.tasks.tree_tasks = tree_tasks;
-            limits.tasks.depth = 3;
+            limits.tasks.depth = rules.ceiling.delegation.depth;
             limits.tasks.parameters = 5;
+            if matches!(mode, LandingMode::Change | LandingMode::Goal) {
+                fixtures::configure_work_ways(&mut config, &mut limits);
+                limits.tasks.holdings = limits.tasks.holdings.max(3);
+                limits.authority.writes = limits.authority.writes.max(2);
+                limits.authority.grants += 1;
+                limits.documents.grants = limits.authority.grants;
+                // A handed offer takes its commit into the change's own branch.
+                let branch_grant =
+                    jig_domain_authority::Grant { kind: 9, ..policy.roles[0].authority.grants[0].clone() };
+                rules.ceiling.grants = rules.ceiling.grants.iter().cloned().chain([branch_grant.clone()]).collect();
+                policy.ceiling.grants.clone_from(&rules.ceiling.grants);
+                policy.roles[0].authority.grants =
+                    policy.roles[0].authority.grants.iter().cloned().chain([branch_grant]).collect();
+                limits.people.requests = 10; // Adoption, copy, accept, controls and hold commands.
+                limits.tasks.parameters = 6; // repository, base, title, source, chat and way
+            }
             // A gate names its pull and head and keeps the required change context.
             limits.tasks.spec_bytes = 1024;
             limits.tasks.contract_choices = 2;
-            limits.tasks.executor_kinds = 3;
+            limits.tasks.executor_kinds = limits.authority.executors;
             limits.tasks.charters = 4;
             Self::landing_reviewer(&mut config);
             if matches!(mode, LandingMode::CopyChat) {
                 fixtures::configure_copy_chat(&mut config, &mut limits);
             }
-            limits.tasks.authority_grants = if goal { 9 } else { 5 };
+            limits.tasks.authority_grants = if goal { 11 } else { 7 };
             limits.tasks.authority_segments = 9;
             limits.tasks.authority_bytes = if goal { 1024 } else { 512 };
             limits.tasks.inbox_bytes = 1024;
@@ -1681,6 +1709,7 @@ impl Joint {
     fn landing_reviewer(config: &mut engine::Config) {
         let mut reviewer = config.core.defaults.charters[0].clone();
         reviewer.number = 4;
+        reviewer.name = Some(b"reviewer".as_slice().into());
         reviewer.policy.modify = false;
         reviewer.policy.agents = false;
         config.core.defaults.charters = Box::new([config.core.defaults.charters[0].clone(), reviewer]);

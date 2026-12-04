@@ -214,9 +214,7 @@ fn a_panel_dropped_before_its_first_record_keeps_loading_until_jig_reopens_it() 
 
     let limits = fixtures::domain_limits();
     let mut front = Joint::with_change_landing(fixtures::SEED, &limits);
-    front.engine.forge =
-        Some(temper_engine_domain_world::forge_stand::ForgeStand::with_checks(fixtures::REPOSITORIES, &[b"build"]));
-    fixtures::adopt_change_repository(&mut front);
+    fixtures::adopt_copy_ways(&mut front, &[b"build"]);
     front.engine.forge.as_mut().expect("fake forge").push_branch(7, b"temper/qa");
     let task = fixtures::goal_with_pushed_change(&mut front, b"temper/qa");
     let mut world = World::<Temper, Joint>::new(

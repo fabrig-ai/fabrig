@@ -1,7 +1,7 @@
 //! Away and a goal's host call share the roots (temper/docs/design/testing/checks.md, 3).
 use super::{Joint, client, engine_limits, fixtures, walking};
 use jig_domain_people as people;
-use skein_lib::{Duration, ReplyTo, Token, Wall};
+use skein_lib::{Duration, Wall};
 use temper_engine_domain as engine;
 use temper_engine_domain_world::store::Store;
 
@@ -12,7 +12,7 @@ impl Joint {
         let mut bounds = engine_limits();
         bounds.people.sign_in_lifetime = Duration::from_secs(24 * 60 * 60);
         // The goal, membership, two Home entries and switch acts retain distinct replies.
-        bounds.people.requests = 16;
+        bounds.people.requests = 17;
         bounds.authority.roles = 2;
         bounds.documents.executors = 2;
         let configs = std::array::from_fn(|_| {
@@ -24,6 +24,7 @@ impl Joint {
             member.number = people::Role::Member.number();
             member.decides = jig_domain_authority::Proposals(0);
             policy.roles = Box::new([owner, member]);
+            fixtures::configure_work_ways(&mut config, &mut bounds);
             config
         });
         Self::with_engine(seed, &limits, Store::new(), configs, &bounds, 1)
@@ -32,40 +33,10 @@ impl Joint {
     /// A tracked goal requested by the signed-in person, with the control tools.
     pub fn begin_away_goal(&mut self) -> u64 {
         self.answer_runs = false;
-        self.engine.sign_in();
-        self.engine.settle();
-        let intent = self.engine.chat_ask(1, b"Make a small fix");
-        let project = intent.project();
-        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-            intent.ops.into_boxed().into_iter().next()
-        else {
-            panic!("goal template")
-        };
-        batch[0].tracked = Some(0);
-        batch[0].flags.conversation = false;
-        batch[0].authority.tools = 1 | 2 | 4 | 512;
-        let assigned_before = self.assignments.len();
-        self.engine.send(engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new(jig_domain_contract::ops::Act::one(
-                jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(2301)),
-                    sign_in: self.engine.session(),
-                    key: [83; 16],
-                },
-                jig_domain_contract::requests::ApplicationScope::Project(project),
-                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-            )),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }));
-        // Deliver the create outcome and watches, then take the worker assignment
-        // that may have arrived while routing those deliveries.
+        fixtures::adopt_away_goal_way(self);
+        let task = fixtures::start_report_work(self, 1, 83, b"Make a small fix", None);
         self.drain();
-        if self.assignments.len() == assigned_before {
-            self.drain();
-        }
-        let task = self.assignments.get(assigned_before).expect("goal assigned").task;
+        assert_eq!(self.assignments.last().expect("goal assigned").task, task);
         assert!(self.engine.task(task).expect("live goal").tracked.is_some());
         task
     }
@@ -105,12 +76,13 @@ impl Joint {
         bounds.tasks.depth = 3;
         bounds.tasks.tree_tasks = 3;
         bounds.fleet.slots = 2;
-        // The chat's goal call and the goal's decision, note and question calls coexist.
+        // The goal's decision, note and question calls coexist.
         bounds.call_records = 8;
         // Retained goal news, the overturn and the next question's answer credit coexist until its turn commits.
-        bounds.tasks.inbox_bytes = bounds.tasks.message_bytes.checked_mul(3).expect("news, message and answer fit");
+        bounds.tasks.inbox_bytes =
+            bounds.tasks.message_bytes.checked_mul(4).expect("offer notice, news, message and answer fit");
         // The chat retains both questions and their answer notices beside its goal's result credit.
-        bounds.tasks.inbox_messages = 6;
+        bounds.tasks.inbox_messages = 8;
         bounds.people.inbox_recipients = 2 * bounds.tasks.inbox_messages + bounds.authority.roles + 4;
         let [bootstrap, config, restart] = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
@@ -133,6 +105,7 @@ impl Joint {
             policy.ceiling.delegation.tasks = 3;
             policy.roles[0].authority.delegation.tasks = 3;
             config.core.defaults.templates[0].contract = jig_domain_tasks::Contract::Report { words: 128 };
+            fixtures::configure_copy_work(&mut config, &mut bounds);
             config
         });
         let forges = super::restored_forges(Store::new(), walking::config(seed), &config, &bounds);
@@ -175,6 +148,7 @@ impl Joint {
         ));
         front.engine.settle();
         assert_eq!(kinds::revision(&front.engine.store.rows), 2, "Away's project ways accepted");
+        fixtures::adopt_away_goal_exit(&mut front);
         front
     }
 }

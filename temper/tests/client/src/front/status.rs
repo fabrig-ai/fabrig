@@ -3,7 +3,7 @@ use super::{HostAnswer, Joint, LandingMode, client, engine, engine_limits, fixtu
 use jig_client_kit::harness::ClientId;
 use skein_lib::Duration;
 use temper_engine_domain::{Parts, Record};
-use temper_engine_domain_world::{forge_stand::ForgeStand, store::Store};
+use temper_engine_domain_world::store::Store;
 
 const SESSION: Duration = Duration::from_secs(2 * 60 * 60);
 const REPOSITORY: u32 = 7; // The shop in fixtures::REPOSITORIES.
@@ -45,11 +45,11 @@ impl Joint {
 
     fn status_landing(seed: u64, limits: client::Limits, mode: LandingMode) -> Self {
         let mut front = Self::change_landing(seed, &limits, Some(SESSION), mode, false, None, None);
-        // A project-owned plan lets the goal land its held branch as is.
-        let files: &[(u32, &[u8], &[u8])] =
-            if matches!(mode, LandingMode::Goal) { &[(REPOSITORY, b".goal/project.md", b"shared plan")] } else { &[] };
-        front.engine.forge = Some(ForgeStand::with_checks_and_files(fixtures::REPOSITORIES, &[b"build"], files));
-        fixtures::adopt_change_repository(&mut front);
+        if matches!(mode, LandingMode::Goal) {
+            fixtures::adopt_status_goal_way(&mut front);
+        } else {
+            fixtures::adopt_copy_ways(&mut front, &[b"build"]);
+        }
         front
     }
 
@@ -57,64 +57,12 @@ impl Joint {
     pub fn begin_status_landing(&mut self) -> u64 {
         const BRANCH: &[u8] = b"temper/status";
         self.engine.forge.as_mut().expect("fake forge").push_branch(REPOSITORY, BRANCH);
-        // The fixture reads its caller from a durable sign-in reply; Home has drained the adoption's.
-        self.engine.sign_in();
-        self.engine.settle();
         fixtures::goal_with_pushed_change(self, BRANCH)
     }
 
     /// Start a tracked goal holding its own branch (temper/docs/design/domain/forge/branches.md, 1).
     pub fn begin_status_goal(&mut self) -> u64 {
-        use jig_domain_contract::{
-            ops::{Act, Actor, Batch, Op},
-            requests::ApplicationScope,
-        };
-        use jig_domain_people as people;
-        self.engine.sign_in();
-        self.engine.settle();
-        let intent = self.engine.chat_ask(1, b"Land one piece of work");
-        let project = intent.project();
-        let Some(Op::Create { batch: Batch::People(mut batch) }) = intent.ops.into_boxed().into_iter().next() else {
-            panic!("goal batch")
-        };
-        let goal = &mut batch[0];
-        goal.tracked = Some(0);
-        goal.label = 2;
-        goal.flags = people::Flags { listed: true, ..people::Flags::PLAIN };
-        goal.contract = people::Contract::Report { words: 128 };
-        goal.symbols = Box::new([people::Symbol { connector: fixtures::FORGE, symbol: 1 }]);
-        self.engine.send(engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new(Act::one(
-                Actor::Party {
-                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(92)),
-                    sign_in: self.engine.session(),
-                    key: [92; 16],
-                },
-                ApplicationScope::Project(project),
-                Op::Create { batch: Batch::People(batch) },
-            )),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }));
-        self.settle();
-        let goal = self
-            .engine
-            .delivered
-            .iter()
-            .find_map(|delivery| {
-                if let engine::Delivery::WebReply {
-                    to,
-                    reply: people::Reply::Outcome(people::Outcome::Created { first, .. }),
-                } = delivery
-                    && *to == skein_lib::ReplyTo::new(skein_lib::Token::new(92))
-                {
-                    Some(*first)
-                } else {
-                    None
-                }
-            })
-            .unwrap_or_else(|| panic!("created goal: {:?}", self.engine.delivered));
+        let goal = fixtures::start_report_work(self, 1, 92, b"Land one piece of work", None);
         assert!(
             self.engine.delivered.iter().any(|delivery| {
                 matches!(delivery, engine::Delivery::Assigned { assignment, .. } if assignment.task == goal)
@@ -125,18 +73,112 @@ impl Joint {
         goal
     }
 
-    /// The goal delegates to its branch, then offers that branch whole (temper/docs/design/domain/agent/tools-change.md, 1).
-    pub fn status_goal_change(&mut self, goal: u64, whole: bool) -> u64 {
-        let mut change = engine::ChangeCall::words(b"Land the work".as_slice().into(), None);
-        if whole {
-            change.branch = Some(engine::ChangeBranch::Mine);
-        } else {
-            change.landing = Some(engine::ChangeLanding::Goal);
-        }
-        let call = if whole { 2 } else { 1 };
-        let answer = self.host_tool(goal, call, engine::Tool::Change { changes: Box::new([change]) });
+    /// The goal delegates a change into its own branch.
+    pub fn status_goal_change(&mut self, goal: u64) -> u64 {
+        let mut call = engine::ChangeCall::words(b"Land the work".as_slice().into(), None);
+        call.recipe = Some(b"update".as_slice().into());
+        let answer = self.host_tool(
+            goal,
+            1,
+            engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+        );
         let HostAnswer::Tool(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal change: {answer:?}") };
         made[0].task
+    }
+
+    /// Publish CI for the new head in the goal's branch, not the producer's head.
+    pub fn check_status_branch(&mut self, branch: &[u8]) {
+        use skein_forge::api::{Answer, Check, Op, Read, Repository, Write};
+        let repository = Repository { forge: 1, repository: REPOSITORY };
+        let stand = self.engine.forge.as_mut().expect("goal branch's forge");
+        let Answer::Commit(commit) = stand.read(repository, Read::Branch { branch: branch.into() }) else {
+            panic!("the goal holds a merged branch");
+        };
+        stand.call(
+            skein_lib::Token::new(8703),
+            repository,
+            Op::Write(Write::Status {
+                commit,
+                context: b"build".as_slice().into(),
+                check: Check::Passed,
+                description: Box::new([]),
+                link: Box::new([]),
+            }),
+            &self.engine.env.limits.forge.client,
+        );
+        assert_eq!(stand.replies().len(), 1);
+    }
+
+    /// When its report is ready the engine lands the goal's branch whole.
+    pub fn close_status_goal(&mut self, goal: u64) -> u64 {
+        use jig_domain_tasks as tasks;
+        let task = self.engine.task(goal).expect("goal waiting for its change");
+        let attempt = task.attempt;
+        let spent = task.run_spent();
+        let read = task.inbox.last().map(|message| message.number);
+        let turns = task.turn() + 1;
+        let words = b"Landed one piece of work";
+        self.engine.send(temper_engine_domain_world::protocol::turn(
+            fixtures::QUESTION_WORKER,
+            goal,
+            attempt,
+            turns,
+            spent,
+            read,
+            words,
+        ));
+        let mut end = self.engine.answer_event(
+            fixtures::QUESTION_WORKER,
+            goal,
+            attempt,
+            spent,
+            tasks::End::Finished {
+                result: tasks::TaskResult::Report { words: words.as_slice().into() },
+                cancel_delegates: false,
+            },
+            Parts::none(),
+        );
+        let engine::Event::Worker(engine::WorkerInput::Link {
+            link: engine::Link::Up { up: jig_domain_host::LinkUp::Answer { answer, .. }, .. },
+            ..
+        }) = &mut end
+        else {
+            unreachable!("worker answer")
+        };
+        answer.turns = turns;
+        answer.read = read.map(skein_lib::Token::new);
+        self.engine.send(end);
+        self.settle();
+        self.engine
+            .store
+            .rows
+            .values()
+            .find_map(|record| match record {
+                Record::Forge { row } if let temper_engine_domain_forge::Stored::ChangeHot(row) = row.as_ref() => self
+                    .engine
+                    .store
+                    .change(row.task)
+                    .filter(|change| change.goal == Some(goal) && change.base.as_ref() == b"main")
+                    .map(|change| change.task),
+                _ => None,
+            })
+            .unwrap_or_else(|| {
+                panic!(
+                    "whole goal landing: {:?}; goal row: {:?}",
+                    self.engine
+                        .store
+                        .rows
+                        .values()
+                        .filter_map(|record| match record {
+                            Record::Forge { row }
+                                if let temper_engine_domain_forge::Stored::ChangeHot(row) = row.as_ref() =>
+                                Some((row.task, row.change.state.clone())),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>(),
+                    self.engine.task(goal).map(|row| (&row.phase, row.closer, row.parked_result(), &row.inbox))
+                )
+            })
     }
 
     /// Supply the child producer's output to its real change procedure.
@@ -185,12 +227,12 @@ impl Joint {
                 && self.hosted_attempt(row.number) == Some(row.attempt)
                 && matches!(row.contract, tasks::Contract::Verdict { .. })
             {
-                Some((row.number, row.attempt))
+                Some((row.number, row.attempt, row.requester))
             } else {
                 None
             }
         });
-        if let Some((task, attempt)) = gate {
+        if let Some((task, attempt, requester)) = gate {
             self.engine.answer(
                 fixtures::QUESTION_WORKER,
                 task,
@@ -206,6 +248,21 @@ impl Joint {
                 },
                 Parts::none(),
             );
+            // The stand has published the merged goal head's CI. Reproduce the provider hint
+            // so the closer's whole change can read it without relying on the next poll.
+            if let tasks::Party::Task(change) = requester
+                && let Some(row) = self.engine.store.change(change)
+                && row.branch.as_ref() == format!("temper/{goal}/g{goal}").as_bytes()
+                && let temper_engine_domain_forge_change::State::Gating { head, .. } = row.change.state
+            {
+                self.engine.send(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint {
+                    hint: skein_forge::api::Hint {
+                        repository: row.repository,
+                        change: skein_forge::api::Change::Commit(head),
+                        key: None,
+                    },
+                })));
+            }
             self.engine.settle();
         }
     }
@@ -290,8 +347,12 @@ impl Joint {
                 }]),
                 approvals: Box::new([]),
             };
+            let scripted = config.core.defaults.charters[0].number;
             config.kinds_stock =
-                temper_engine_domain::landing_stock(&[landing], &skein_lib::Map::with_capacity(0), 1, 4);
+                temper_engine_domain::landing_stock(&[landing], &skein_lib::Map::with_capacity(0), scripted, 4);
+            fixtures::configure_copy_work(&mut config, &mut bounds);
+            config.core.defaults.charters.iter_mut().find(|row| row.number == 4).expect("reviewer").name =
+                Some(b"reviewer".as_slice().into());
             config
         });
         let bootstrap = temper_engine_domain_world::oracle::config::copy(&configs[0]);
@@ -312,7 +373,15 @@ impl Joint {
         let mut front = Self::with_engine(seed, &limits, store, configs, &bounds, 1);
         // The story answers assigned workers while their run deadlines remain armed.
         front.settles_with_a_deadline_armed = true;
-        front.engine.forge = Some(ForgeStand::with_checks(fixtures::REPOSITORIES, &[b"build"]));
+        let files = fixtures::landing_way_files();
+        let mut stand = temper_engine_domain_world::forge_stand::ForgeStand::with_checks_and_files(
+            fixtures::REPOSITORIES,
+            &[b"build"],
+            &files,
+        );
+        stand.grant(b"acme/shop", 2, skein_fake_forge_domain::api::Permission::None);
+        front.engine.forge = Some(stand);
+        fixtures::adopt_change_repository(&mut front);
         front
     }
 }

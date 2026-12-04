@@ -16,7 +16,6 @@ use temper_client_domain::forge::{
 use temper_client_protocol_wire::v1 as w;
 use temper_client_world::{app::Temper, fixtures, front::Joint};
 use temper_engine_domain as engine;
-use temper_engine_domain_world::forge_stand::ForgeStand;
 
 const REPOSITORY: api::Repository = api::Repository { forge: 1, repository: 7 };
 const BRANCH: &[u8] = b"temper/handed-change";
@@ -36,8 +35,9 @@ fn read(front: &mut Joint, what: api::Read) -> api::Answer {
     front.engine.forge.as_mut().expect("story's forge").read(REPOSITORY, what)
 }
 
-fn facts(front: &mut Joint) -> Facts {
-    let api::Answer::Pull(pull) = read(front, api::Read::PullFor { head: BRANCH.into(), base: BASE.into() }) else {
+fn facts(front: &mut Joint, task: u64) -> Facts {
+    let branch = front.engine.store.change(task).expect("change's branch").branch;
+    let api::Answer::Pull(pull) = read(front, api::Read::PullFor { head: branch, base: BASE.into() }) else {
         panic!("opened pull request")
     };
     let api::Answer::Pull(pull) = read(front, api::Read::Pull { number: pull.number, ci: true }) else {
@@ -93,7 +93,7 @@ fn keep_panel(world: &World<Temper, Joint>, person: ClientId, panels: &mut Vec<w
 // client/forge/README.md, 2.1, and client/forge/served.md, 2: the successful handed-branch path.
 fn order(step: &w::Step) -> u8 {
     match step {
-        w::Step::Producing => 0,
+        w::Step::Producing | w::Step::Taking => 0,
         w::Step::Opening => 1,
         w::Step::Checking => 2,
         w::Step::Gating => 3,
@@ -101,8 +101,7 @@ fn order(step: &w::Step) -> u8 {
         w::Step::First => 5,
         w::Step::Landing => 6,
         w::Step::Landed(_) | w::Step::Verifying(_) | w::Step::Red(_) | w::Step::Cleared(_) => 7,
-        w::Step::Taking
-        | w::Step::Ended
+        w::Step::Ended
         | w::Step::Ready(_)
         | w::Step::Preparing(_)
         | w::Step::Recreating
@@ -178,7 +177,7 @@ fn gate_page(
     let tag = format!("Change · Task {goal}");
     let pull_line = format!(
         "PR #{pull} · acme/shop · {} → {}",
-        std::str::from_utf8(BRANCH).expect("branch"),
+        std::str::from_utf8(&panel.branch).expect("branch"),
         std::str::from_utf8(BASE).expect("base")
     );
     let bounds = format!(
@@ -293,8 +292,7 @@ fn landed_page(world: &mut World<Temper, Joint>, person: ClientId, goal: u64, ga
 fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
     let mut world = fixtures::world(fixtures::SEED);
     *world.front() = Joint::with_change_approval(fixtures::SEED, &fixtures::domain_limits());
-    world.front().engine.forge = Some(ForgeStand::with_checks(fixtures::REPOSITORIES, &[BUILD]));
-    fixtures::adopt_change_repository(world.front());
+    fixtures::adopt_copy_ways(world.front(), &[BUILD]);
     let content = "A change ready for review.\nIts checks pass.\nIts owner approves.\n";
     world.front().engine.forge.as_mut().expect("story's forge").push_branch_with_file(
         REPOSITORY.repository,
@@ -321,10 +319,11 @@ fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
         step(&mut world, person, &mut panels);
     }
     assert!(pull_opened(world.front(), goal), "pull opened within the step budget");
-    let opened = facts(world.front());
+    let opened = facts(world.front(), goal);
     assert_ne!(opened.pull.number, 0);
     assert_eq!(opened.pull.state, api::State::Open);
-    assert_eq!(opened.pull.head.as_ref(), BRANCH);
+    let branch = format!("temper/{goal}/c{goal}").into_bytes();
+    assert_eq!(opened.pull.head.as_ref(), branch);
     assert_eq!(opened.pull.base.as_ref(), BASE);
     assert_eq!(opened.pull.commit, head);
     assert_eq!(opened.pull.merged, None);
@@ -336,7 +335,7 @@ fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
         step(&mut world, person, &mut panels);
     }
     let gate = gate_task(world.front(), goal).expect("gate assigned within the step budget");
-    let checked = facts(world.front());
+    let checked = facts(world.front(), goal);
     assert_eq!(checked.pull.number, opened.pull.number);
     assert_eq!(checked.pull.commit, head);
     assert_eq!(checked.pull.ci, api::Ci::Passed);
@@ -351,7 +350,7 @@ fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
     );
     assert_eq!(gate.requester, tasks::Party::Task(goal));
     assert!(matches!(gate.contract, tasks::Contract::Verdict { .. }));
-    assert!(gate.spec.parameters.contains(&tasks::Parameter::Bytes { name: 3, value: BRANCH.into() }));
+    assert!(gate.spec.parameters.contains(&tasks::Parameter::Bytes { name: 3, value: branch.into() }));
     let mut hexadecimal = String::with_capacity(40);
     for byte in &head[..20] {
         write!(&mut hexadecimal, "{byte:02x}").expect("hexadecimal head");
@@ -380,7 +379,7 @@ fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
         step(&mut world, person, &mut panels);
     }
     assert!(world.front().engine.task(goal).is_some(), "change waits for the person's review");
-    assert_eq!(facts(world.front()).pull.merged, None, "gate alone cannot admit the merge");
+    assert_eq!(facts(world.front(), goal).pull.merged, None, "gate alone cannot admit the merge");
     let waiting = panels.last().expect("approval wait panel");
     let [line] = waiting.approvals.as_slice() else { panic!("one deployment approval: {waiting:?}") };
     assert_eq!(line.role, 0);
@@ -441,7 +440,7 @@ fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
         panic!("gate's durable answer");
     };
     assert_eq!(answered.phase, tasks::Phase::Ended(tasks::Ending::Done(verdict)));
-    let landed = facts(world.front());
+    let landed = facts(world.front(), goal);
     assert_eq!(landed.pull.number, opened.pull.number);
     assert_eq!(landed.pull.commit, head);
     assert_eq!(landed.pull.state, api::State::Closed);
@@ -516,7 +515,7 @@ fn panels_landed(
     assert_eq!(last.forge, REPOSITORY.forge);
     assert_eq!(last.owner.as_ref(), b"acme");
     assert_eq!(last.name.as_ref(), b"shop");
-    assert_eq!(last.branch.as_ref(), BRANCH);
+    assert_eq!(&last.branch, &opened.pull.head);
     assert_eq!(last.landing.as_ref(), BASE);
     assert_eq!(&last.head, &Some(head));
     assert_eq!(last.pull.as_ref().expect("pull in panel").number, opened.pull.number);
@@ -604,13 +603,13 @@ fn a_forge_procedure_without_a_change_has_an_unknown_panel() {
     assert_eq!(panel.state, State::Unknown);
     assert!(panel.handle.is_none());
     assert!(!world.front().watching_change(person, task));
+    fixtures::close_unknown_change(world.front(), task);
 }
 
 fn playground_change_page(playground_forge: u16) {
     let mut world = fixtures::world(fixtures::SEED);
     *world.front() = Joint::with_change_landing(fixtures::SEED, &fixtures::domain_limits());
-    world.front().engine.forge = Some(ForgeStand::with_checks(fixtures::REPOSITORIES, &[BUILD]));
-    fixtures::adopt_change_repository(world.front());
+    fixtures::adopt_copy_ways(world.front(), &[BUILD]);
     world.front().engine.forge.as_mut().expect("story's forge").push_branch(REPOSITORY.repository, BRANCH);
     let goal = fixtures::goal_with_pushed_change(world.front(), BRANCH);
     let mut cues = skein_lib::List::with_capacity(1);
@@ -627,7 +626,8 @@ fn playground_change_page(playground_forge: u16) {
     let person = world.client(fixtures::PARTY, fixtures::task_page(goal));
     let on_playground = playground_forge == REPOSITORY.forge;
     let link = Find::exactly_named(Role::Link, "View on forge ↗".as_bytes());
-    let address = format!("http://forge.example/acme/shop/pulls/{}", facts_after_open(&mut world, true).pull.number);
+    let address =
+        format!("http://forge.example/acme/shop/pulls/{}", facts_after_open(&mut world, goal, true).pull.number);
     world.person(
         person,
         vec![
@@ -662,13 +662,13 @@ fn playground_change_page(playground_forge: u16) {
         assert_eq!(external[0].role, Role::Link);
     }
 }
-fn facts_after_open(world: &mut World<Temper, Joint>, wait_for_gate: bool) -> Facts {
+fn facts_after_open(world: &mut World<Temper, Joint>, goal: u64, wait_for_gate: bool) -> Facts {
     use skein_lib::Duration;
 
     for _ in 0..STEPS {
         if world.front().engine.store.rows.values().any(|record| matches!(record,
             engine::Record::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::ChangeHot(change) if change.pull.is_some() && (!wait_for_gate || matches!(change.change.state, temper_engine_domain_forge_change::State::Gating { .. }))))) {
-            return facts(world.front());
+            return facts(world.front(), goal);
         }
         let outcome = world.run(Until::Time(world.now().saturating_add(Duration::from_millis(10))));
         assert!(matches!(outcome.verdict, Verdict::Passed | Verdict::Open { .. }), "{outcome:?}");
@@ -684,87 +684,11 @@ fn another_forges_change_keeps_its_link() {
     playground_change_page(REPOSITORY.forge + 1);
 }
 
-fn silent_forge() -> ForgeStand {
-    use skein_fake_forge_domain::api as raw;
-    use skein_lib::Duration;
-    ForgeStand::with_setup(Box::new([raw::Setup {
-        workflows: Box::new([]),
-        id: REPOSITORY.repository,
-        name: b"acme/shop".as_slice().into(),
-        default: BASE.into(),
-        tree: Box::new([]),
-        labels: Box::new([]),
-        checks: raw::Checks {
-            cues: Box::new([]),
-            contexts: Box::new([BUILD.into()]),
-            latency_min: Duration::ZERO,
-            latency_max: Duration::ZERO,
-            silent: 1000,
-            passes: 1000,
-            reruns: 0,
-            cue: None,
-        },
-        protection: None,
-        hooked: false,
-    }]))
-}
-
 fn silent_ci_world() -> (World<Temper, Joint>, u64, u64) {
-    use temper_engine_domain_forge as forge;
-    const DELEGATE: u64 = 901;
     let mut world = fixtures::world(fixtures::SEED);
     *world.front() = Joint::with_change_grace(fixtures::SEED, &fixtures::domain_limits(), skein_lib::Duration::ZERO);
-    world.front().engine.forge = Some(silent_forge());
-    fixtures::adopt_change_repository(world.front());
-    world.front().engine.forge.as_mut().expect("silent forge").push_branch(REPOSITORY.repository, BRANCH);
-    let chat = fixtures::chat(world.front(), b"Follow the silent check");
-    let driver = &mut world.front().engine;
-    let owner = driver.task(chat).expect("requesting chat");
-    let attempt = owner.attempt;
-    let mut authority = owner.authority.clone();
-    authority.tools = tasks::Tools(0);
-    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    authority.budget.spend = 40;
-    driver.call(
-        WORKER,
-        chat,
-        attempt,
-        DELEGATE,
-        engine::Call {
-            completion: 1,
-            position: 1,
-            tool: engine::Tool::Delegate {
-                batch: Box::new([engine::Delegate {
-                    executor: tasks::Executor::Procedure { connector: 1, code: 2 },
-                    spec: tasks::Spec {
-                        job: None,
-                        asks: false,
-                        words: b"Wait for CI on the pushed change".as_slice().into(),
-                        parameters: Box::new([
-                            tasks::Parameter::Resource {
-                                name: 1,
-                                connector: 1,
-                                resource: forge::tag(REPOSITORY.forge, REPOSITORY.repository),
-                            },
-                            tasks::Parameter::Bytes { name: 3, value: BRANCH.into() },
-                        ]),
-                        inputs: Box::new([]),
-                    },
-                    contract: tasks::Contract::Change { connector: 1, kind: 1, words: 32, choices: Box::new([]) },
-                    authority,
-                    ..temper_engine_domain_world::fixtures::report_delegate(b"change", Box::new([]))
-                }]),
-            },
-        },
-    );
-    driver.settle();
-    let Some(engine::CallAnswer::Delegated(children)) = driver.answered(DELEGATE) else {
-        panic!("chat delegates its change: {:?}", driver.answered(DELEGATE));
-    };
-    let change = children[0].task;
-    driver.answer(WORKER, chat, attempt, 0, tasks::End::Parked, engine::Parts::none());
-    driver.settle();
-    (world, chat, change)
+    let (change, chat) = fixtures::produced_change(world.front(), true);
+    (world, chat.expect("the accepted delegate's requester"), change)
 }
 
 // temper/docs/design/domain/forge/change/repairs.md; temper/docs/design/client/forge/README.md, 2.4–2.5.
@@ -776,7 +700,7 @@ fn silent_ci_notifies_the_chat_and_shows_a_stall_with_a_release_action() {
     let person = world.client(fixtures::PARTY, fixtures::chat_page(chat));
     world.person(person, vec![Step::See { find: Find::named(Role::Status, b"Running"), within: fixtures::WITHIN }]);
     assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
-    let before = facts_after_open(&mut world, false);
+    let before = facts_after_open(&mut world, change, false);
     let observed = world.now().saturating_add(Duration::from_secs(1));
     assert_eq!(world.run(Until::Time(observed)).verdict, Verdict::Passed);
     let row = world
@@ -817,22 +741,13 @@ fn silent_ci_notifies_the_chat_and_shows_a_stall_with_a_release_action() {
         world.front().engine.task(change)
     );
     let front = world.front();
-    let requester = front.engine.task(chat).expect("live requesting chat");
-    assert!(
-        requester
-            .inbox
-            .iter()
-            .chain(
-                front
-                    .assignments
-                    .iter()
-                    .filter(|assignment| assignment.task == chat)
-                    .flat_map(|assignment| &assignment.messages)
-            )
-            .any(|message| matches!(message.kind, tasks::MessageKind::Escalation { task, .. } if task == change)),
-        "requester receives its delegate's hold notice: {:?}",
-        requester.inbox
-    );
+    assert_eq!(front.engine.task(change).expect("held change").requester, tasks::Party::Task(chat));
+    let key = engine::Key::Forge(forge::Key::Copy(chat));
+    let Some(engine::Record::Forge { row }) = front.engine.store.rows.get(&key) else {
+        panic!("the requesting chat's copy")
+    };
+    let forge::Stored::Copy(copy) = row.as_ref() else { unreachable!("copy key") };
+    assert_eq!(copy.offer(1).expect("accepted work").state, forge::CopyOfferState::Started { task: change });
     world.person(person, vec![Step::See { find: Find::named(Role::Status, b"Held"), within: fixtures::WITHIN }]);
     assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
     world.go(person, fixtures::task_page(change));
@@ -845,7 +760,7 @@ fn silent_ci_notifies_the_chat_and_shows_a_stall_with_a_release_action() {
     );
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
-    let held = facts(world.front());
+    let held = facts(world.front(), change);
     assert_eq!(held.pull.ci, api::Ci::Pending, "silent CI has no terminal report");
     assert_eq!(held.pull.merged, None, "a silent check never merges");
     assert_eq!(held.main, before.main, "main stays at its original head");

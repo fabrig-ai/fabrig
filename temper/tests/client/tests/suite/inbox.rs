@@ -117,7 +117,9 @@ fn a_delegates_question_answered_in_the_inbox_reaches_the_delegate() {
         let jig_domain_tasks::Party::Task(delegate) = question.from else { panic!("question from a task") };
         (question.number, delegate)
     };
-    assert!(world.front().engine.task(delegate).expect("agreed goal").spec.asks);
+    let goal = world.front().engine.task(delegate).expect("accepted goal");
+    assert_eq!(goal.requester, jig_domain_tasks::Party::Task(chat));
+    assert_eq!(goal.recipe.as_deref(), Some(b"goal".as_slice()));
     let person = world.client(fixtures::PARTY, fixtures::inbox());
     world.person(
         person,
