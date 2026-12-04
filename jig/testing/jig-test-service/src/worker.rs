@@ -204,6 +204,12 @@ impl Worker {
         self.workspace_directories = directories;
         self.workspace_delivery = delivery;
     }
+    /// Enable the test application's job capability before the first hello.
+    pub fn enable_scripted_jobs(&mut self) {
+        assert!(!self.started, "jobs configured before startup");
+        self.root.enable_scripted_jobs(&self.env.limits);
+    }
+
     /// Ask through the hosted attempt's application port.
     pub fn ask(&mut self, run: Token, attempt: Token, bytes: Box<[u8]>) {
         self.events.push(root::Event::Source(Box::new(jig_domain_host::Event::Ask { run, attempt, bytes })));

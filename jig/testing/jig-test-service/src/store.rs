@@ -13,6 +13,7 @@ pub(super) struct Store {
     pub(super) host: Hosted,
     routes: route::Routes,
     pub(super) routed: Queue<Up>,
+    pub(super) output: Option<(Token, protocol::OutputAnswer)>,
     pub(super) submitted: Queue<Submit>,
     pub(super) opened: bool,
     pub(super) pending: bool,
@@ -75,6 +76,7 @@ impl Store {
             host,
             routes,
             routed: Queue::uncapped(),
+            output: None,
             submitted: Queue::with_capacity(KERNEL_HANDOFF_ENTRIES),
             opened: false,
             pending: false,
@@ -83,6 +85,13 @@ impl Store {
             models: models.into(),
         }
     }
+    /// Register the output frame's value type for a fixture that runs jobs.
+    pub(super) fn register_output(&mut self) {
+        self.host.component.owner_sets(protocol::OwnerSets {
+            sets: &[protocol::SKEIN_SET, protocol::SMITH_SET, protocol::JIG_STORE_SET],
+        });
+    }
+
     pub(super) fn adopt(&mut self, fd: Fd, user: u32) -> Result<(), Fd> {
         self.host.adopt(fd, user, self.installation)
     }
@@ -222,6 +231,10 @@ pub(super) fn answer(engine: &mut crate::Engine) {
             protocol::Event::Corrupt { .. } => {
                 unreachable!("the service opens its store in start mode")
             }
+            protocol::Event::Output { owner, answer } => {
+                assert!(engine.store.output.is_none(), "one scripted output read at a time");
+                engine.store.output = Some((owner, answer));
+            }
             // This shell never hands owner sets; routing answers Site with NoSite.
             other @ (protocol::Event::Checkpointed { .. }
             | protocol::Event::CheckpointRefused { .. }
@@ -241,7 +254,6 @@ pub(super) fn answer(engine: &mut crate::Engine) {
             | protocol::Event::Read { .. }
             | protocol::Event::Got { .. }
             | protocol::Event::Turns { .. }
-            | protocol::Event::Output { .. }
             | protocol::Event::WindowFailed { .. }
             | protocol::Event::Unread { .. }) => route::up(&mut engine.store.routes, other, &mut engine.store.routed),
         }

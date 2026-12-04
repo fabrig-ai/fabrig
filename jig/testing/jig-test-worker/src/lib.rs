@@ -8,6 +8,7 @@ mod admission;
 pub mod boundary;
 mod domain;
 mod hand_out;
+mod jobs;
 mod limits;
 pub mod translate;
 mod workspace;
@@ -15,6 +16,7 @@ mod workspace;
 pub use admission::{Class, class};
 pub use boundary::{Encodable, Encoded, Event, Request};
 pub use domain::{Domain, fire, step};
+pub use jobs::BOUND as SCRIPTED_JOB;
 pub use limits::{Limits, WATERMARK, valid};
 pub use workspace::Content;
 

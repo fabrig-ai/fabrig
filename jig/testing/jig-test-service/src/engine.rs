@@ -21,6 +21,7 @@ pub struct Engine {
     pub(crate) env: Env<root::Limits>,
     pub(crate) store: crate::store::Store,
     pub(crate) scripted_inputs: Queue<root::Event>,
+    pub(crate) first_procedure: Option<jig_test_connector::Path>,
     workspace_plans: Queue<root::Event>,
     pub(crate) outputs: Queue<PartyOutput>,
     pub(crate) events: Queue<root::Event>,
@@ -49,7 +50,7 @@ impl Engine {
         systems: [System; 2],
         children: Children,
         values: crate::values::Values,
-        store: crate::store::Store,
+        mut store: crate::store::Store,
         charter_room: jig_protocol_charter::Room,
     ) -> Self {
         let Children { accounts, workers, clients } = children;
@@ -57,7 +58,11 @@ impl Engine {
         if accounts.is_some() || workers.is_some() {
             events.push(root::Event::Credential { number: 1, generation: 1, valid: Duration::from_nanos(u64::MAX) });
         }
+        if !config.core.jobs.is_empty() {
+            store.register_output();
+        }
         Self {
+            first_procedure: if config.first.procedures.is_empty() { None } else { Some(config.first.prefix.clone()) },
             domain: root::Domain::new(config, limits),
             accounts,
             workers,
@@ -89,6 +94,21 @@ impl Engine {
     pub const fn scripted_inputs(&mut self) -> &mut Queue<root::Event> {
         &mut self.scripted_inputs
     }
+    /// Read output from the engine's live store for a scripted test.
+    pub fn read_output(
+        &mut self,
+        owner: skein_lib::Token,
+        read: jig_protocol_store::OutputRead,
+        rows: u32,
+        bytes: u64,
+    ) {
+        self.store.host.ask(jig_protocol_store::Request::Output { owner, read, rows, bytes });
+    }
+
+    pub fn take_output(&mut self) -> Option<(skein_lib::Token, jig_protocol_store::OutputAnswer)> {
+        self.store.output.take()
+    }
+
     /// Offer an application input to the ready engine on the same admission lane.
     pub fn application_in(&mut self, input: application::In) {
         self.scripted_inputs.push(root::Event::Engine(core::Event::Application(input)));
