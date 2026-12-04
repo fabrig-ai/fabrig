@@ -4,16 +4,19 @@ Draft, 2026-12-03, from a chat with the user that day. The user: "What I'd like 
 
 It takes up [ways.md](ways.md), section 4 (a piece of work's way) and section 12's picking of a way, and [one-door.md](one-door.md), section 1's "Direct starts stay": they stay, through one start. It revises [ways.md](ways.md), [one-door.md](one-door.md), [surfaces.md](surfaces.md) (sections 5 and 12, Work's Drafts), [after-landing-repairs.md](after-landing-repairs.md) (section 8, repair goals) and [follows.md](follows.md) (a follow's producer) as section 7 says, and wins where they differ until its plans fold it in. It takes from [one-door.execution.md](one-door.execution.md), C5.2 and C6, the retirement of the old doors, leaving their drawing to the user. The same day the user settled: no support for work already running of no way ("No work is currently scheduled without a way, and I'll make sure no one will"); the web's and the TUI's old doors go now, since both start work through ways already ("no need to hold back"), with reasonable decisions where a page needs a tweak and the playground's examples ported cheaply ("I'll revise it separately"; "Once everything works and I can be confident ways are the only door left to start work, I'll revise the UX accordingly"); the stock gains a standalone goal; `ways.toml` stays at format 1; and the stock ways are named for what each makes, Hand it over becoming `change`, while "change" and "branch" stay temper's words for its forge mechanism; and one default, a role's the first way of its grant.
 
+Revised 2026-12-04, when goal 31925 asked how `temper ctl change open` and Save on the ways page start (its question 272129). Neither starts a way today, and no start but an offer's accept can hand a way code that already exists. The user: "Either our concept of 'way' is not generic enough to properly model 'land', or maybe we have to call 'land' (and anything whose starting point isn't in the list you made) something else, not a way. I think there's a modeling problem to solve, and if we find the solution everything else will follow naturally." The user settled section 4.5: a start takes what its way takes, from any door. With it the user settled that several ways may land code that exists ("a 'land' way that just land a branch […] and a 'ship' way that starts from a branch as well but requires an agent review"); that a `deliver` naming no way, and an offer whose way is gone, are refused rather than given a way found by its shape ("'the' landing way feels both magic and a smell"); that no offer of no way is kept ("there's no such case and I will make sure there will be not"); and that Save in a project offering no such way pushes its branch and stops ("And then it's on you to land it as you wish").
+
 ## 1. In one page
 
 - **Every piece of work starts in a declared way** (section 3): one of the project's ways, from its `.temper/`, or the stock's where it has none. No party, person, service, standing role, chat or code acting on a setting, makes work of no way, and no code runs one.
 - **The stock ways are `land`, `change`, `goal` and `milestone`** (3.2), each named for what it makes: Hand it over becomes `change`, and the stock gains `goal`, one agent building on its own branch, landing whole, as fabrig's own `goal` way.
-- **One start** (section 4): a way, and what the way's start takes: words, documents, a repository, the work it joins, its values and what it waits for. The way's `start` recipe says what is made. No start names a kind of work, and none is fitted to one.
+- **One start** (section 4): a way, and what the way's start takes: words, documents, code to build on or to land, a repository, the work it joins, its values and what it waits for. The way's `start` recipe says what is made. No start names a kind of work, and none is fitted to one.
+- **A start takes what its way takes, from any door** (4.5): `takes` names a way's inputs, not a chat's offer's alone, and `work start --from BRANCH` hands in code that exists. So `change open` folds into `work start`, and Save on the ways page starts a way too. "Landing exit" is no longer a category: a project may offer several ways that land code, a `deliver` names its way, and nothing finds a way by its shape.
 - **One default** (4.2): `ways.toml`'s `default`, a way's name, in place of `[default]`'s table keyed by `change`, `goal` and `milestone`.
 - **One tool for agents** (section 5): a standing role starts a way its grant names, and running work starts a recipe its recipe `delegates`, each with `start`, in place of `goal` and `change`. A role's brief lists the ways its grant names, each by its headline and line, as a chat's brief lists its exits, so a role chooses by the ways' own words.
 - **Code acting on a setting starts a way too** (5.5): a repair names a way, as a follow does for its changes, in place of their settings' own shapes.
 - **No built-in kinds** (section 6): no `Command` in the engine or on the wires; a piece of work carries its way's name, headline and recipes, and what a person reads of it comes from them. The executors a way's file names, an agent, a change, a gathering and a person, stay: they are what ways are built from, not what they are called.
-- **What retires** (section 7): `goal start`, `change start` and `milestone new` for `work start`; `--template` on a start of work; the engine's paths that make or run a goal or a change of no way; the settings' three stock presets and kind 7's `way`; the web's and the TUI's old doors: the chats of the old kinds, the design session, `/draft`, the start sheet, and landed drafts with Work's Drafts. The playground's script and the tiers' chat stories offer a way instead.
+- **What retires** (section 7): `goal start`, `change start`, `milestone new` and `change open` for `work start`; `--template` on a start of work; the engine's paths that make or run a goal or a change of no way; the settings' three stock presets and kind 7's `way`; the web's and the TUI's old doors: the chats of the old kinds, the design session, `/draft`, the start sheet, and landed drafts with Work's Drafts. The playground's script and the tiers' chat stories offer a way instead.
 - **What stays** (section 8): the way's file and its resolution, a chat and its offers, the floor, standing roles and Ask temper, each started at its own door, and jig's templates as the shapes recipes resolve to.
 
 ## 2. Today
@@ -57,11 +60,26 @@ Work's Drafts lists two things, "a goal starts from each" (`../client/pages/work
 
 Under ways, a draft is no kind of work. It is what a way's start takes, `documents` from a chat's offer or words citing a path, so neither part has a place left.
 
+### 2.6 Code that exists reaches a way through an offer alone
+
+- **`takes` is what a way reads from a chat's offer** (`../protocol/way-file.md`, 4.4): `words`, `documents`, `branch`, code its work builds on, and `diff`, code it lands as it is. Each door hands in a fixed part of them:
+
+  | Input | An accept | `work start` | `start` |
+  |---|---|---|---|
+  | words | the offer's title and body | TEXT | `words` |
+  | documents | the chat's | none | none |
+  | branch | the offered commit | none | none |
+  | diff | the offered commit | none | none |
+
+- **So a landing exit starts by an accept alone** (`../protocol/way-file.md`, 4.4), and neither `work start` (`../client/ctl/ways.md`, 1) nor a run's `start` (5.2, 5.3) hands in a branch.
+- **The two acts that hand in code make a change of no way:** `change open`, from a branch the person pushed (`OpenChange`, `../domain/forge/change/opened.md`, 2), and Save on the ways page, from the files its batch writes (`WriteWays`, `../domain/forge/change/written.md`, 2). Both build the person's own change with `build` in `temper/crates/temper-engine-domain/src/route/opened.rs`, as an accept of a landing exit does with its way's recipe carried in (`prepare` in `temper/crates/temper-engine-domain/src/route/land_offer.rs`).
+- **A project offers at most one landing exit** (`../protocol/way-file.md`, 4.4), so that three paths find it by its shape: a `deliver` naming no way (`../domain/copies/offers.md`, 2), an offer of the build before ways, which names none, and a stale offer whose way is gone, offered again in the landing exit (`check_exit` in `land_offer.rs`).
+
 ## 3. The rule
 
 ### 3.1 What a start is
 
-- **A start makes the root of a piece of work:** a task with no parent in the project's work, its recipes kept on it (`jig/docs/design/domain/tasks/recipes.md`, 3). Every such task is made by a start in a way, whoever asks: a person, a service, a standing role, an offer's accept, or code acting on a setting (5.5).
+- **A start makes the root of a piece of work:** a task with no parent in the project's work, its recipes kept on it (`jig/docs/design/domain/tasks/recipes.md`, 3). Every such task is made by a start in a way, whoever asks: a person, a service, a standing role, an offer's accept, or code acting on a setting (5.5), and whatever it starts from, words or code that exists (4.5).
 - **Inside a piece of work,** a task is made along its way's edges, from a recipe its recipe `delegates` or `gathers` (`jig/docs/design/domain/tasks/recipes.md`, 4), as today. That is no start; it is the way running.
 - **Not work:** a chat (`[chat]`, `../protocol/way-file.md`, 6.1), Ask temper, a standing role, a trial and the status agent. They make no code change of their own, and each keeps its own door (section 8).
 
@@ -80,14 +98,15 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 ### 4.1 The act
 
-- **`StartWork { project, way, words, repository, into, values, after }`** on the clients' wire, and its keyed request in the engine: the `command` member goes (`../client/ctl/ways.md`, 4).
+- **`StartWork { project, way, words, from, repository, into, values, after }`** on the clients' wire, and its keyed request in the engine: the `command` member goes (`../client/ctl/ways.md`, 4).
 - **The way's `start` recipe says what is made,** as resolution does today (`../domain/ways/README.md`, 4): an agent, a change, a gathering, or a person. Nothing is fitted to a command.
-- **Its inputs are refused where the start can't take them,** each named, in place of a command that doesn't fit: `repository` where the start holds no branch and makes no change; a `priority` where its start isn't tracked (`../domain/ways/README.md`, 2); `into` where the work named gathers no recipe. A landing exit is still refused, since only an accept starts one (`../protocol/way-file.md`, 4.4).
+- **Its inputs are refused where the start can't take them,** each named, in place of a command that doesn't fit: `repository` where the start holds no branch and makes no change; a `priority` where its start isn't tracked (`../domain/ways/README.md`, 2); `into` where the work named gathers no recipe; `from` where the way takes no code, and its absence where the way takes `diff` (4.5).
 - **A start whose way begins with a gathering** is still a person's own: a role's proposes it (`../domain/ways/README.md`, 10).
 
 ### 4.2 The default
 
-- **`default = NAME`** in `ways.toml`, a way `offer` names that isn't a landing exit. With none, the first such way `offer` names. The stock's default is `change`, its first way that isn't a landing exit.
+- **`default = NAME`** in `ways.toml`, a way `offer` names that doesn't take `diff`, since a start with no code must be able to start it. With none, the first such way `offer` names. The stock's default is `change`, its first way that doesn't take `diff`.
+- **A start handing in code with no way named** takes the first way `offer` names that takes `diff`, so `work start --from BRANCH` lands a branch as `change open` does today (4.5).
 - **A role's default** is the first way its grant names, never the project's (5.2), so its person orders its ways. No table keys defaults by party, which would bring keyed defaults back (the user, 2026-12-03).
 
 ### 4.3 Into running work
@@ -96,9 +115,27 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 ### 4.4 In `temper ctl`
 
-- **`work start --project PROJECT [--way NAME] [--into WORK] [--repository OWNER/NAME] (--budget AMOUNT | --as-allowed) [VALUES] TEXT`,** its values the flags `goal start` takes today (`../client/ctl/ways.md`, 1). `goal start`, `change start` and `milestone new` go, with no alias (section 7), since no path is kept that nothing needs (the user, 2026-12-03).
+- **`work start --project PROJECT [--way NAME] [--into WORK] [--from BRANCH[@COMMIT]] [--repository OWNER/NAME] (--budget AMOUNT | --as-allowed) [VALUES] TEXT`,** its values the flags `goal start` takes today (`../client/ctl/ways.md`, 1), `--from` 4.5's. `goal start`, `change start`, `milestone new` and `change open` go, with no alias (section 7), since no path is kept that nothing needs (the user, 2026-12-03).
 - **Its answer** prints the work's root, its way and source, its start recipe's name and what was ignored, as a start's does today.
-- **`way list`** prints each way with what its start takes, so a script knows which flags apply (`../client/ctl/ways.md`, 2).
+- **`way list`** prints each way with what its start takes, `takes` with the flags it reads, so a script knows which flags apply and that a way taking `diff` needs `--from` (`../client/ctl/ways.md`, 2). A way only an accept starts is no longer marked so.
+
+### 4.5 Code that exists
+
+- **`takes` names what a way's start reads beyond its words, from any door:** `documents`, `branch` and `diff`, with their meanings, how they combine and where each may stand as today (`../protocol/way-file.md`, 4.4). `words` keeps its meaning for an offer, and every other start gives its words as today. The chat's exits are still the ways with `takes`.
+- **Each door hands them in its own form:**
+  - an accept: its offer, as today (`../domain/copies/offers.md`, 3);
+  - `work start`: `--from BRANCH[@COMMIT]`, a branch of the repository (`--repository` where the project has several) and the commit meant, or its head when the change takes it, as `diff` where the way takes it, else as `branch`; TEXT its words, the first line the change's title; no documents;
+  - Save on the ways page: the files its batch writes, as `diff` (`../domain/forge/change/written.md`, 3);
+  - a run's `start`: words alone, since neither a role nor running work holds a branch to hand in (5.2, 5.3).
+- **A way that takes `diff` needs it:** a start handing in none is refused, ``way `land` lands code you hand in: give --from BRANCH``; and `--from` on a way taking neither `diff` nor `branch` is refused, ``way `milestone` takes no code: leave out --from``. None of the stock's ways takes `branch`; a project's way that does starts its work's branch at the commit handed in.
+- **`--from`'s refusals are `change open`'s,** each by its words (`../domain/forge/change/opened.md`, 2): no repository a change may land into, several with none named, one named that isn't among them, a branch past the forge's bound, and a chat's copy ref. What follows is `opened.md`'s, 4 to 6: the change takes the head once, and the branch stays the person's, never written, held or deleted. The change lands where its recipe's `into` says, `base` being the repository's landing branch (11).
+- **No category of landing exit:** a way whose start is a handed change taking `diff` is started by any door that hands in code. A project may offer several, `land` landing a branch as it is beside `ship`, the same with an agent's review (the user, 2026-12-04), so `../protocol/way-file.md`, 4.4's "at most one landing exit" and "no start command fits a landing exit" go. A role's default and its brief's ways leave out the ways taking `diff`, as they leave out landing exits today (4.2, 5.2), since a role hands in no code.
+- **Nothing finds a way by its shape** (the user, 2026-12-04):
+  - a `deliver` naming no way is refused, nothing pushed, naming the chat's exits: ``deliver: name a way: land, goal, milestone, change``;
+  - an offer whose way is no longer offered is refused at its accept, naming the ways offered now, and the chat delivers again; one whose way still stands but changed is offered again in that way, as today (`../domain/copies/offers.md`, 3); 3.2's carry-over of `hand-it-over` to `change` is the one way found from another's name, until dev.fabrig.ai has passed it;
+  - an offer of the build before ways names none, and none is stored (section 9).
+- **One live landing per chat:** a chat's copy holds one change at a time (`../domain/copies/offers.md`, 3). An accept in the way of its live change moves that change to the new offer's commit, as today; one in another way taking `diff` is refused until that change lands or ends, naming it.
+- **Save on the ways page** starts the first way `offer` names that takes `diff`, its change produced by the write job as today (`../domain/forge/change/written.md`, 5). Where the project offers none, the write job writes the branch alone, outside the repository's prefix, and stops; the page names the branch and how to land it: ``Pushed to ways-3. acme offers no way that lands code you hand in: land it with temper ctl work start --from ways-3 --way NAME once one is offered, or on your forge`` (the user, 2026-12-04). The branch is the person's, as a pushed branch is. One merged on the forge lands outside temper, with no check before landing and no owners' sign-off; the read after its landing still judges `.temper/`, and a fault keeps the last good revision (`../domain/forge/temper-dir.md`, 3).
 
 ## 5. The parties
 
@@ -123,7 +160,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 ### 5.4 A chat
 
-- **Its offers, unchanged** (`../domain/copies/offers.md`, 3): an accept is a start in the offer's way. The chats of the old kinds, and their `goal` and `change`, go with [one-door.md](one-door.md)'s C6.
+- **Its offers** (`../domain/copies/offers.md`, 3): an accept is a start in the offer's way, as today, but for 4.5's: a `deliver` names its way, an offer whose way is gone is refused, and a chat lands in one way at a time. The chats of the old kinds, and their `goal` and `change`, go with [one-door.md](one-door.md)'s C6.
 
 ### 5.5 Code acting on a setting
 
@@ -159,6 +196,9 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 | What | Where it is | Retired by |
 |---|---|---|
 | `goal start`, `change start`, `milestone new` | `../client/ctl/areas-goals.md`, 1; `../client/ctl/milestones.md`, 2; `../client/ctl/ways.md`, 1 | `work start` (4.4) |
+| `change open`, `OpenChange`, and the change of no way it makes | `../client/ctl/tools-acts.md`; `../client/ctl/areas-forges.md`; `../domain/forge/change/opened.md`, 1 to 3 | `work start --from` (4.5) |
+| Save's change of no way | `../domain/forge/change/written.md`, 1 and 4 | the first way taking `diff`, or the branch pushed alone (4.5) |
+| at most one landing exit, started by an accept alone; a `deliver` naming no way; a stale offer offered again in the landing exit; an offer of no way read as the landing exit's | `../protocol/way-file.md`, 4.4 and 9; `../domain/copies/offers.md`, 2 and 3; `check_exit` in `temper/crates/temper-engine-domain/src/route/land_offer.rs` | 4.5 |
 | `--template` on a start of work; template 4, `draft-goal` | `../client/ctl/areas-goals.md`, 1; `../protocol/configuration/stock-settings.md`, 1 | 3.3 |
 | the engine's goal and change of no way, made or run | `route/goal.rs`'s `member`, `change_member` (2.3), and every path that wakes, repairs or closes work of no way | 3.3 |
 | `[default]`'s table, `Command`, the fitting | `../protocol/temper-dir.md`, 3.1; `../domain/ways/README.md`, 2 | 4.2, 6.2 |
@@ -175,7 +215,8 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 ## 8. What doesn't change
 
 - **A way's file, its resolution, its record,** and running work keeping its way (`../protocol/way-file.md`; `../domain/ways/README.md`, 4, 6 and 9).
-- **The chat** and its offers, `[chat]`, `takes` and the accept (`../domain/copies/offers.md`).
+- **The chat** and its offers, `[chat]` and the accept (`../domain/copies/offers.md`), but for 4.5's; `takes` keeps its values and rules, read now by every door.
+- **A change from a pushed branch,** once started: taking its head, its source kept and served, the branch the person's (`../domain/forge/change/opened.md`, 4 to 6); and Save's judging and writing of its batch (`../domain/forge/change/written.md`, 2 to 5).
 - **The floor** and the work's own rule (`../domain/ways/README.md`, 3 and 7).
 - **Standing roles** start with `role start`, and a way still brings none (`../domain/ways/README.md`, 10). **Ask temper** keeps its door.
 - **jig's templates** stay the shapes recipes resolve to (`../domain/ways/README.md`, 4); only their use as a door goes.
@@ -186,6 +227,8 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 - **A stored setting retired** (kind 4's `repairs.goal`, kind 7's members, kind 10, kind 12's `producer`) keeps its tombstone in its family's text, and a landed draft's rows and a design session's document are dropped by a store job of their own, until dev.fabrig.ai has passed the layout (`AGENTS.md`, 2).
 - **`ways.toml`'s `[default]` table** is not read after `default` comes, and `format` stays 1, an upgrade in place (the user, 2026-12-03; `../protocol/temper-dir.md`, 7): fabrig's own `ways.toml` moves in the part that adds `default`, and a project of dev.fabrig.ai's with its own `[default]` is moved by the user before that build is deployed, so no reader keeps the old form.
 - **A client of the build before** sends `command`, which the engine ignores (6.3); its `goal start` and the like are gone with its build.
+- **No offer of no way is stored** when the build that ships 4.5 is deployed (the user, 2026-12-04), so that build reads none.
+- **A script calling `change open`,** the QA setup's and a journey's walk among them (`../testing/qa/setups.md`; `../client/journey-writer.md`), moves to `work start --from` in the part that retires it.
 
 ## 10. The parts and how to check each
 
@@ -198,10 +241,13 @@ Each part lands whole, with its own tests from the focused and fuzzy suites; wal
 | O3, code acting on a setting | a repair's way (5.5) and a follow's way; kind 4's `repairs.goal` and kind 12's `producer` retired, with tombstones | red-repairs' and follows' world tests, each starting its way, a repair in the stock `goal` on a project with no `.temper/`; a store upgrade test of the tombstoned members | O1 |
 | O4, the wires carry ways | each work root's way, headline and recipe names on the clients' wire and in `task show` (6.3) | wire codec tests; `task show` tests | O1 |
 | O5, the old doors go | from the web and the TUI: the chats of the old kinds, the design session, `/draft` and `/goal`, the start sheet and "Start goal…", landed drafts with Work's Drafts and `temper ctl draft`, each page tweaked only as far as it must be; the playground's script and the tiers' chat stories ported (section 7) | client and world tests of each page drawing without what went; the playground's check (`../protocol/setup/playground.md`, 11) passing with its port; the tiers' stories written and compiled, run after landing as `AGENTS.md`, 5 says | O1 |
-| O6, no work of no way | the engine's paths for work of no way gone, made or run (3.3); `--template` refused on a start of work, `chat start --template` kept for Ask temper alone; templates 4 and 6 and charters 1 and 12 retired; the settings' presets, kind 7 and kind 10 retired, with tombstones and the store job (section 9) | world tests that no path makes a root of no way and that each start's refusal names the ways; store upgrade tests | O2, O3, O5 |
+| O6, no work of no way | the engine's paths for work of no way gone, made or run (3.3); `--template` refused on a start of work, `chat start --template` kept for Ask temper alone; templates 4 and 6 and charters 1 and 12 retired; the settings' presets, kind 7 and kind 10 retired, with tombstones and the store job (section 9); `change open`'s and Save's changes of no way left as they are, for O7 | world tests that no path makes a root of no way and that each start's refusal names the ways; store upgrade tests | O2, O3, O5 |
 
-O1 to O4 are the engine's, the wires' and `temper ctl`'s; O5 takes the old doors out of the pages, which already start work through ways (5.1); O6 then removes what no client reaches any more.
+| O7, code that exists | `takes` read from every door (4.5); `StartWork`'s `from` and `work start --from`; `change open` and `OpenChange` gone; Save starting the first way taking `diff`, or pushing its branch alone; several ways taking `diff`; a `deliver` naming its way; a stale offer whose way is gone refused; one live landing per chat; the QA setup and the journey's walk moved to `work start --from` | world tests: `work start --from` in the stock `land` and in a project's second way taking `diff` with a review gate; each of `--from`'s refusals by its words; `--from` refused on a way taking no code, and a way taking `diff` refused without it; Save in a project offering such a way and in one offering none, its branch pushed and named; two such ways offered judged with no fault; a `deliver` naming no way refused; a stale offer of a removed way refused and of a changed way offered again; a second landing in another way refused while the chat's first is live; `temper ctl` tests of `--from`'s parsing and answer; no change of no way made by any path | O6 |
+
+O1 to O4 are the engine's, the wires' and `temper ctl`'s; O5 takes the old doors out of the pages, which already start work through ways (5.1); O6 then removes what no client reaches any more; O7 brings the starts from code that exists into ways. O7 is a goal of its own after O6, which leaves `change open` and Save as they are, the answer its question 272129 holds, so that O6's design doesn't restart (the user, 2026-12-04).
 
 ## 11. Open questions
 
-None.
+- **`change open`'s `--into BRANCH`,** landing into a branch other than the repository's landing branch (`../domain/forge/change/opened.md`, 2). A way's change lands into `base` or `parent` alone (`../protocol/way-file.md`, 4.1). Recommendation: it goes with `change open`; a repository adopted to land elsewhere names that branch as its landing branch (`../domain/forge/adoption.md`, 12), and no way lands into a branch of a start's choosing.
+- **The name of Save's pushed branch** where no way takes `diff` (4.5). Recommendation: `ways-N`, N one past the highest such branch the repository holds, so a second save never writes over the first.
