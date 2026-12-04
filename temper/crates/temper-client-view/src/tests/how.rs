@@ -45,7 +45,7 @@ struct Case {
 }
 #[expect(clippy::too_many_lines, reason = "one fixture delivers the project, budget and ways watch for each state")]
 fn fixture(case: &Case) -> (d::Domain, Token) {
-    let (mut root, me, _, _, _, _, _, _, _) = f::root_at_with_values(
+    let (mut root, me, _, _, _, _, _, _) = f::root_at_with_values(
         Address::Home { project: f::PROJECT },
         &f::domain_limits(),
         b"Shop",
@@ -975,4 +975,81 @@ pub(crate) fn named<'a>(nodes: &'a [Node], role: Role, name: &[u8]) -> &'a Node 
         .iter()
         .find(|n| n.role == role && n.name.as_deref() == Some(name))
         .unwrap_or_else(|| panic!("missing {role:?}: {}", String::from_utf8_lossy(name)))
+}
+
+pub(super) fn with_dial_watch() -> (d::Domain, Token) {
+    let (mut root, ..) = f::root_at_with_values(
+        Address::Home { project: f::PROJECT },
+        &f::domain_limits(),
+        b"vsr",
+        None,
+        None,
+        None,
+        Some(&[]),
+        false,
+    );
+    let out = event(&mut root, d::Event::Went { place: d::Place::Address(Address::Settings { project: f::PROJECT }) });
+    let subject = d::forge::dial::watch(&f::domain_limits().forge).unwrap();
+    let watch = out
+        .iter()
+        .find_map(|request| {
+            if let d::Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: opened, .. } },
+            } = request
+                && *opened == subject
+            {
+                Some(*watch)
+            } else {
+                None
+            }
+        })
+        .expect("Settings watches the dial");
+    up(&mut root, Up::Watched { watch, event: c::WatchEvent::Opened });
+    (root, watch)
+}
+
+pub(super) fn deliver_dial(root: &mut d::Domain, watch: Token, position: Option<w::ReachDial>) {
+    let mut rows = List::with_capacity(1);
+    if let Some(position) = position {
+        rows.push(w::DialRow { project: f::PROJECT, position }).unwrap();
+    }
+    up(
+        root,
+        Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::dials(&w::Dials { rows }),
+            },
+            digest: [0; 32],
+        },
+    );
+}
+
+#[test]
+fn how_work_runs_draws_the_dial_only_with_a_delivered_document() {
+    for refused in [true, false] {
+        let (mut root, watch) = with_dial_watch();
+        let visible =
+            |root: &d::Domain, browser| f::find(view(root, browser).tree(), Role::Select, b"Your dial").is_some();
+        for browser in [true, false] {
+            assert!(!visible(&root, browser), "no dial while the document is unread");
+        }
+        deliver_dial(&mut root, watch, None);
+        for browser in [true, false] {
+            assert!(visible(&root, browser));
+        }
+        let lost = if refused {
+            let refused = c::TooLarge { field: "Dials.rows", bound: 1 };
+            Up::Watched { watch, event: c::WatchEvent::TooLarge { refused, digest: Some([1; 32]) } }
+        } else {
+            Up::WatchEnded { watch, end: c::WatchEnd::SubjectEnded }
+        };
+        up(&mut root, lost);
+        assert_eq!(pages::how::dial_choice(&root, f::PROJECT), None);
+        for browser in [true, false] {
+            assert!(!visible(&root, browser), "the dial's watch no longer has a document");
+        }
+    }
 }

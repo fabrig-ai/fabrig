@@ -1469,7 +1469,8 @@ impl Chat {
             Act::Resume => self.send(env, client, Sending::Resume, None, serial, out),
             Act::Switcher(_)
             | Act::ChatName(_)
-            | Act::Away(_)
+            | Act::Decided(_)
+            | Act::SetDial { .. }
             | Act::Terminal(_)
             | Act::Told(_)
             | Act::Remembered(_)
@@ -1531,6 +1532,7 @@ impl Chat {
             | Act::StartOver
             | Act::DelegateFate { .. }
             | Act::LeaveTalk
+            | Act::ShowProcess { .. }
             | Act::Pause
             | Act::Amend
             | Act::AmendWords { .. }

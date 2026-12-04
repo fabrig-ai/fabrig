@@ -84,7 +84,6 @@ fn facts(projects: Vec<Project>) -> Facts {
         follows_too_large: Box::default(),
         decided: Box::default(),
         showing: 0,
-        away: None,
         follows: Box::default(),
     }
 }

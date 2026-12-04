@@ -1667,7 +1667,7 @@ fn why_matches_the_asking_task_and_time_and_waits_for_its_document() {
         under: 0,
         sets: 0,
         matched: 0,
-        away: false,
+        dial: temper_protocol_reaches::Dial::AsSet,
         words: None,
     };
     let other = Reach { kind: Kind::Tests, ..reach };

@@ -23,7 +23,7 @@ mod follow;
 mod forge;
 mod forges;
 mod goal;
-use temper_client_tools_attention::{attention, decided, inbox};
+use temper_client_tools_attention::{attention, decided, dial, inbox};
 pub use temper_client_tools_jig::jig;
 pub mod key;
 pub mod landing;

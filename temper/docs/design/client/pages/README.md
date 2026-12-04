@@ -48,7 +48,7 @@ few seconds; what they find unchanged moves nothing.
 ## 8. Documents
 
 - `address-contracts.md`: the pages' addresses, watches, reads and acts.
-- `shared-behaviour.md`: task titles, Away and terminal approval across pages.
+- `shared-behaviour.md`: task titles and terminal approval across pages.
 - `needs-you.md`: the browser's needs and Only you.
 - `needs-you-terminal.md`: the terminal inbox and its cards.
 - `needs-you-tell.md`: filing a person's words through Tell temper.
@@ -79,6 +79,7 @@ few seconds; what they find unchanged moves nothing.
 - `remembered.md`: what temper remembers about the person.
 - `talk.md`: talking with a standing role.
 - `task.md`: a task's page.
+- `task-output.md`: a job's output on its task page.
 - `tasks.md`: the project's live agents and jobs, opened from Home.
 - `team.md`: the project's team and roles.
 - `told.md`: telling the person and their devices.

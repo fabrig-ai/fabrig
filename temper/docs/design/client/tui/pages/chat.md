@@ -19,7 +19,6 @@ Illustrative (the request's 03, with the look request
   csv-export's last task waits on you: whether the file separates its
   values with a comma or a▌
 
-✦ Working · 23 s · Esc stops it
 ────────────────────────────────────────────── Hello / What landed… T2 on box ──
 ❯ Reply
 ────────────────────────────────────────────────────────────────────────────────
@@ -166,7 +165,9 @@ Illustrative (the request's 03, with the look request
     small block after its last word, a reversed space (`tui-end`), in
     the browser's "▍" place. A closed block is read again to the same
     nodes and stays as it was; the committed turn draws the same blocks
-    in the same place, and only the block goes;
+    in the same place, and only the block goes. While they are the
+    conversation's last line, the working row steps aside for them
+    (*The working row*, *It steps aside*, below);
   - *a card,* a paragraph each, after the conversation's lines in the
     order the page holds them, its title whole (the user's request of
     2026-11-18: "output is truncated, and perhaps we should not print
@@ -273,8 +274,45 @@ Illustrative (the request's 03, with the look request
       `ViewFailed`);
     - *nothing to press:* a printed view carries no act, and a stop's
       card stays the web's (`../../pages/ask-temper.md`, 1, Ask temper's page).
+  - *a turn's time* (the user's request of 2026-12-04, as Codex 0.169.0
+    leaves "Worked for 18s • 10:02 PM" and Claude Code 2.1.337 "✻
+    Churned for 24s · done 10:18 PM"): at each run end the conversation
+    holds (`c::Activity::RunEnded`), in its place in the thread's order,
+    so under the run's last words, a line "Worked for TIME · HH:MM" in
+    `tui-hint`, with no mark: the TUI's "Worked for TIME"
+    (`Word::WorkedFor`), " · " and the clock. One stands for each run
+    end, on a chat's conversation and a talk's alike, as long as the
+    thread holds it, so a chat reopened or read back keeps every one.
+    Illustrative:
+
+    ```
+    ✦ Three changes landed between 22:10 and 06:40.
+
+    Worked for 18 s · 22:18
+
+    ❯ Which one waits on me?
+    ```
+
+    - *TIME,* the run's length, from its start to its end's time, in
+      the run's words for a time ("18 s", "2 min"; *The working row*,
+      *Its time*). Its start is that of the working row's time, read
+      among the lines after the run end before it (or from the
+      window's start): the latest words line a person sent there, at
+      its line's time; else, before any, the chat's request at its
+      task's `made`, where the window holds the chat's start and no run
+      end comes before (not on a talk); else the run's beginning
+      (`c::Activity::RunBegan`) there, for a run that no words of the
+      person's started. A run end whose start the window doesn't hold
+      has no line.
+    - *HH:MM,* the run end's time on the view's clock, in the view's
+      zone (`TimeForm::Clock`), as a talk's head says its Now's time
+      (`talk.md`, section 1, *its Now*).
+    - *Why a line:* the working row no longer says "Worked for" once
+      the agent stops (*The working row*): the line says it where the
+      turn ended, and stays.
   - *not drawn,* as in the browser's terminal: the speakers' names, the
-    turns' times, a turn's opaque blocks, a run's beginning and end;
+    turns' times, a turn's opaque blocks, a run's beginning, and its
+    end but as its time (*a turn's time*, above);
     and, the TUI's, a document's write, since the pane shows the draft
     and marks what the turn wrote (`design-session.md`, section 1), and "Being
     sent" and "Sent", the conversation showing the words.
@@ -401,29 +439,74 @@ Illustrative (the request's 03, with the look request
   maybe in the bottom part of the screen so it doesn't move, like both
   claude and codex, with an indication of how much time is elapsing",
   and "leave a bit more blank between the last line of the agent and
-  the prompt input bar"): the region `tui-working`, two rows just above
-  the rule over the box, a blank one and under it the row. It stands on
-  every conversation the TUI draws, a chat's and a talk's, opened or not, whatever the chat's state, whether or not it
-  holds words, whatever list stands and whatever the pane shows, so
-  that the body keeps its rows and the conversation never moves for it;
-  its blank row keeps the conversation's last line off the box. The
-  launchpad and a place not yet started (`README.md`, section 2, *Not
-  yet started*) have none. It is the running line's place
+  the prompt input bar"; and of 2026-12-04, from Claude Code 2.1.337
+  and Codex 0.169.0 driven side by side): a blank row, then the row,
+  on every conversation the TUI draws, a chat's and a talk's, opened or
+  not. The launchpad and a place not yet started (`README.md`, section
+  2, *Not yet started*) have none. It is the running line's place
   (`README.md`, section 1), and says the first of these that holds:
+  - *Where it stands* (the user's word of 2026-12-04, in place of the
+    rule of 2026-12-01 that it stood on every conversation so that the
+    conversation never moved for it): it follows the conversation, as
+    Codex draws it in a terminal's normal screen. Its blank row and the
+    row are the body's last lines, unplaced, after the conversation,
+    its cards and its notes, so that while the conversation is shorter
+    than the body the row sits one blank row under its last line and
+    moves down as lines arrive, and once it fills the body, the body
+    following its end (*Reading back*, above), the row stands just
+    above the rule over the box, the blank row above it, where it stood
+    before. Where the row says nothing its blank row stands alone, so
+    that the conversation's last line never meets the box.
+    Illustrative, a short conversation:
+
+    ```
+    ❯ What landed overnight?
+
+    ▸ Listing changes, reading 3 changes…
+
+    ✦ Working · 6 s · Esc stops it
+
+
+
+
+    ──────────────────────────────────────────────── Hello / What landed… T2 on box ──
+    ❯ Reply
+    ```
+
+    - *Reading back,* the row is the conversation's end: paging up
+      leaves it under the window until the person pages down to it, as
+      a terminal's own scrollback does under Codex and Claude Code. Esc
+      stops the agent all the same.
+    - *Where the conversation isn't drawn,* an Ask temper chat's draft
+      at all (`design-session.md`, section 1, *The pane's states*), the
+      same blank row and row stand above the rule over the box, in the
+      region `tui-working` (`../theme.md`), as they stood before.
   - *While the agent works,* the chat active as Home's rows word it
     (its status Starting, Writing, Tool or Working, where the browser's
     running line says "Working" or "Using tool X", `shared::running`):
-    "✦" (`tui-running`'s mark, in the accent) and "Working" (the view's
+    its mark (*Its mark moves*, below), a space and "Working" (the view's
     `RunningWork`, `tui-running`), then " · " and its time, then " · Esc
     stops it" (`tui-hint`). Illustrative:
 
     ```
     ▸ Listing goals, reading 6 tasks…
 
-    ✦ Working · 23 s · Esc stops it
+    ✶ Working · 23 s · Esc stops it
     ──────────────────────────── fabrig / can you print a… T29827 on dev.fabrig.ai ──
     ❯ Reply, or ← to leave.
     ```
+
+    - *Its mark moves* (the user's request of 2026-12-04, as Claude
+      Code's spinner cycles "· ✢ * ✶ ✻ ✽"): it cycles through the
+      frames "✦ ✶ ✷ ✸ ✹ ✸ ✷ ✶", a star growing its points and shedding
+      them, a frame each 150 ms (`limits::TWINKLE`), 1.2 s a cycle, so
+      that the row looks alive between the seconds of its time. The
+      frame is the wall clock's: the frame numbered by whole periods of
+      150 ms since the epoch, modulo 8, as the blink's phase is the
+      wall clock's (*a run of calls*, *The blink*). Each glyph is one
+      column wide (`skein_ui_screen::width`), in the accent
+      (`tui-signal`), the row's first cell, its words after a space,
+      so they never move. The waiting row's "✦" stands still.
 
     - *Its time,* in the run's words for a time, from "0 s": whole
       seconds under a minute, then whole minutes ("23 s", "2 min", the
@@ -437,11 +520,29 @@ Illustrative (the request's 03, with the look request
       holds no line for yet, it runs from when this TUI first saw the
       agent working, which the TUI's state keeps for the conversation
       shown until the agent no longer works; nothing is stored.
-    - *Its tick:* while the row says "Working", the chat's view ticks
-      at the start of each whole second of its time, and at no other
-      time for it, so the time moves once a second; the blink keeps its
-      own ticks (*a run of calls*, *The blink*), the view ticking at the
-      earlier.
+    - *Its tick:* while the row is drawn saying "Working", the chat's
+      view ticks at the earlier of the next frame's start and the start
+      of the next whole second of its time, and at no other time for
+      it, so the mark moves each 150 ms and the time once a second;
+      while it steps aside, or says anything else, the view ticks for
+      none of it. The blink keeps its own ticks, 600 ms apart, unchanged
+      (*a run of calls*, *The blink*), the view ticking at the earliest.
+    - *It steps aside while the agent's words are being written* (the
+      user's request of 2026-12-04): while the conversation's last line
+      is the words being written (*the words being written*, above),
+      their end block drawn and no run's line after them, the row is
+      not drawn: its blank row stands, and the growing text, which is
+      itself the sign of life there, as in Claude Code and Codex, takes
+      the row's place. It comes back as soon as the text ends and the
+      agent goes on: a run's line drawn after the text, for a call under
+      way (*a run of calls*, *While it runs*), the text committed, or
+      the agent no longer working. Where the conversation isn't drawn
+      the row never steps aside. Esc stops the agent meanwhile, as it
+      always does (*Leaving and stopping*, below); its hint goes with
+      the row and stands nowhere else then: the row stood with it before
+      the first words and comes back at the next call, and the quiet
+      line keeps its right for Ctrl-t's hint (*Every call shown*,
+      above). The request left that place to the builder.
     - *Esc stops it* stands where Esc stops the agent's turn (*Leaving
       and stopping*, below): not on a talk, where `/pause` is not
       offered, and not while a list or a reply's choices stand, where
@@ -453,21 +554,19 @@ Illustrative (the request's 03, with the look request
     running line standing (`shared::running`): "✦" and its words,
     "waiting on 1 delegate", "Waiting for an account" (`tui-running`),
     as the running line said them, with no time and no hint.
-  - *Once the reply has ended,* the agent not working and the thread
-    holding a run end after the person's latest words: "Worked for 1
-    min" (`tui-hint`, no mark), the whole time from those words to the
-    latest run end after them, in the run's words for a time, until the
-    next send: a words line being sent ends it, the row standing empty
-    until the agent works. No "✻", which is Claude Code's, and "Worked",
-    not its "Cooked" (the user, 2026-12-01).
-  - *Otherwise* the row is empty.
+  - *Otherwise* the row says nothing, its blank row standing alone.
+    Once the agent stops, the row no longer says how long it worked: a
+    line of the conversation says it where the turn ended, and stays
+    (*a turn's time*, above). No "✻", which is Claude Code's, and
+    "Worked", not its "Cooked" or "Churned" (the user, 2026-12-01).
   - *Its words* are the view's where the view has them, "✦",
-    "Working", a time's, the waiting words, and the TUI's own phrases
-    otherwise, "Worked for TIME" and "Esc stops it". This row alone says
-    the agent works (the decision of 2026-12-01): the conversation has no
-    indicator of its own, not even before the first word or call of a
-    turn; the browser keeps its three dots there.
-- **The foot:** the working row, the box, "Reply, or ← to leave.", and the quiet line,
+    "Working", a time's, the waiting words, and the TUI's own phrase
+    otherwise, "Esc stops it". This row says the agent works (the
+    decision of 2026-12-01), and the words being written say it while
+    they grow: the conversation has no indicator of its own, not even
+    before the first word or call of a turn; the browser keeps its three
+    dots there.
+- **The foot:** the box, "Reply, or ← to leave.", and the quiet line,
   "paused · a message resumes it" on a chat the person paused. On a
   chat that has ended the box takes commands alone, its placeholder
   "/new starts another chat, or ← to leave.", and words that are

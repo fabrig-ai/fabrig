@@ -1749,7 +1749,7 @@ pub fn sheet_outcome(outcome: &temper_client_protocol_wire::v1::Outcome) -> Box<
         | Outcome::Dismissed
         | Outcome::MakeKept
         | Outcome::Looked
-        | Outcome::Away
+        | Outcome::Dial
         | Outcome::Overturned
         | Outcome::OverturnRefused(_)
         | Outcome::Tried

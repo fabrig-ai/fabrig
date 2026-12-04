@@ -1075,7 +1075,8 @@ fn an_unanswered_inbox_claims_no_empty_in_the_terminal() {
 fn a_terminal_inbox_question_has_a_reason_without_acts() {
     let view = fixtures::page_view(&fixtures::needs::asked_root());
     let tree = view.tree();
-    let reason = "Reached you because it is an implementation choice, which asks you unless you’re away.".as_bytes();
+    let reason =
+        "Reached you because it is an implementation choice, which asks you unless your dial is hands-off.".as_bytes();
     let id = fixtures::find(tree, Role::Paragraph, reason).expect("reason in the terminal inbox");
     let line = tree.find(id).unwrap();
     assert_eq!(line.styles.as_slice(), [look::WHY]);

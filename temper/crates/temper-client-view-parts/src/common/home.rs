@@ -85,49 +85,6 @@ pub fn brief_words(points: &[Box<[u8]>]) -> Option<Box<[u8]>> {
     if parts.is_empty() { None } else { Some(skein_lib::bytes::concat(parts.as_slice())) }
 }
 
-/// The one Away form used by both the top line and Brief's headline.
-#[must_use]
-pub fn away_intro(w: &Words, facts: &Facts, times: &mut Times) -> Option<AwayIntro> {
-    let spell = facts.spell.as_ref()?;
-    if let Some(end) = spell.end {
-        let expires = skein_lib::Wall::from_nanos(end.as_nanos().saturating_add(86_400_000_000_000));
-        times.next = [times.next, Some(expires)].into_iter().flatten().min();
-    }
-    let since = times.say(w, TimeForm::Clock, spell.since);
-    let end = match spell.end {
-        Some(end) => times.say(w, TimeForm::Clock, end),
-        None => w.say(Word::HomeAwayNow, &[]),
-    };
-    let top = w.say(Word::HomeAwaySpan, &[Hole::Name(since), Hole::Name(end)]);
-    let landed = match spell.landed {
-        None | Some(0) => Box::default(),
-        Some(1) => w.say(Word::HomeAwayLandedOne, &[]),
-        Some(count) => w.say(Word::HomeAwayLandedMany, &[Hole::Number(count)]),
-    };
-    let headline = if spell.landed.is_none() {
-        Box::default()
-    } else if let Some(shown) = &facts.decided {
-        times.next = [times.next, Some(shown.expires)].into_iter().flatten().min();
-        let decided = if shown.showing == 1 {
-            w.say(Word::HomeDecidedOne, &[])
-        } else {
-            w.say(Word::HomeDecidedMany, &[Hole::Name(count_word(w, u64::from(shown.showing)))])
-        };
-        if landed.is_empty() { decided } else { skein_lib::bytes::concat(&[&landed, b" ", &decided]) }
-    } else if landed.is_empty() {
-        landed_sentence(w, facts, times)
-    } else {
-        landed
-    };
-    Some(AwayIntro { top, headline })
-}
-
-#[derive(Debug)]
-pub struct AwayIntro {
-    pub top: Box<[u8]>,
-    pub headline: Box<[u8]>,
-}
-
 #[derive(Debug)]
 pub struct TopLine {
     pub words: Box<[u8]>,

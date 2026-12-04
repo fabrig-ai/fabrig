@@ -1,7 +1,7 @@
 //! The pages' access to the client root (temper/docs/design/client/domain-crates.md, 3.2).
 use super::{Event, Pages, Request, accounts};
 use crate::{Limits, forge};
-use skein_lib::{Env, Queue, Wall};
+use skein_lib::{Env, Queue};
 
 /// What a page reads of the client root (temper/docs/design/client/domain-crates.md, 3.2).
 pub trait Root {
@@ -20,12 +20,6 @@ pub trait Root {
     /// Minutes east of universal time.
     #[must_use]
     fn zone_minutes(&self) -> i32;
-    /// Whether the project's Away row is on at the wall.
-    #[must_use]
-    fn away_on(&self, project: u32, wall: Wall) -> bool;
-    /// Whether Away is shown for the project at the wall.
-    #[must_use]
-    fn away_shown(&self, project: u32, wall: Wall) -> bool;
 }
 /// What a page's act asks of the root's routes, at the point it asks
 /// (temper/docs/design/client/domain-crates.md, 3.2).

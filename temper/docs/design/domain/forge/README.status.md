@@ -14,9 +14,9 @@
 in what reaches a person, the whole story's milestone N1,
 by plan `ui-reaches`. The crate `temper-protocol-reaches` holds the
 kinds, the classes, a project's table and its check, the patterns, the
-stock tables, `judge` and `away_may_decide`, with a
-fuzz test over kinds, tables, sets, `under`, Away, `always` and paths
-(`the_judgement_keeps_its_rules`). `Away` holds no kinds; `decided` is
+stock tables and `judge`, with a
+fuzz test over kinds, tables, sets, `under`, the dial, `always` and paths
+(`the_judgement_keeps_its_rules`). The dial holds no kinds; `decided` is
 judged by the project's kind 8, or its stock, for any task whose question
 would reach a person, a served chat's person among them, every judged
 call writing a row, decided or asked, with its reach; rows are kept 7

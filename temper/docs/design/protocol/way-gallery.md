@@ -44,7 +44,7 @@ In this order, the stock four first:
 | `second-opinion` | a way | the stock review and a second, by a lens and a charter of its own | built |
 | `hotfix` | a way | straight into main, first in line, decided now and told after, CI still required | built |
 | `night-batch` | a way | many small goals on a cheaper model, at low priority, landing in turns of four | built |
-| `careful-newcomer` | a way | every decision waits for its requester, away or not | built |
+| `careful-newcomer` | a way | every decision waits for its requester, whatever the dial | built |
 | `standing-triage` | a grant | a standing triager starts `change`, and milestones only through its person | built |
 | `one-landing-milestone` | a way | a milestone on a branch of its own, caught up after each landing, landing whole on an owner's approval | built |
 
@@ -177,7 +177,7 @@ Focused, with fuzzy where it says.
     (`../domain/ways/README.md`, 7), and `safety` by its charter, its
     lens in its review's words.
   - `careful-newcomer`: a producer's decision of a kind the stock's
-    `change` decides reaching its requester, away, judged for them by the way's
+    `change` decides reaching its requester, hands-off, judged for them by the way's
     `[reaches]` (`../domain/forge/attention.md`, 5); the stock's in a
     project without `ways.toml` asked as before.
   - `milestone`: a goal's change into its branch, then the branch

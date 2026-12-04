@@ -400,14 +400,14 @@ pub(crate) fn headline(
     wall: Wall,
 ) -> (Box<[u8]>, Option<Wall>) {
     let count = facts.landed_since();
-    let (landed, tick) = if !facts.to_begin() && facts.spell.is_none() && count > 0 {
+    let (landed, tick) = if !facts.to_begin() && count > 0 {
         let mut times = Times::new(wall);
         let _line = top_line(words.view(), facts, &mut times, facts.mode);
         (since_looked(words, count), times.next)
     } else {
         shared::home_headline(words.view(), name, facts, wall)
     };
-    if facts.to_begin() || facts.spell.is_some() && (facts.decided.is_some() || landed.is_empty()) {
+    if facts.to_begin() {
         return (landed, tick);
     }
     let needs = needs_sentence(words.view(), needs, name);

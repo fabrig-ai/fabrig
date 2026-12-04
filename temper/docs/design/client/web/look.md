@@ -238,7 +238,7 @@
   Needs you, Work, Ask temper's page and an Ask temper chat; and any chat's
   bar and composer, which one layout gives every chat (`../pages/README.md`,
   *One layout for every chat*). A control the mockups draw smaller,
-  the Away chip's 36 px pill, the night switch's 30 px circle, a way's tab,
+  the night switch's 30 px circle, a way's tab,
   keeps its drawing and takes a 44 px target around it, by its padding or a
   transparent `::after` over it. A link inside a line of words is no target
   of its own. Every other control keeps what the mock draws.

@@ -131,20 +131,20 @@ fn decided_refuses_a_took_outside_its_options() {
 
 #[test]
 fn its_answers_read_as_the_design_says() {
-    use temper_protocol_reaches::{Class, Kind, Reach, Reason};
+    use temper_protocol_reaches::{Class, Dial, Kind, Reach, Reason};
     for (took, reach, reason) in [
         (Some(Box::from(b"A".as_slice())), None, ""),
         (None, None, "no person is asked through you"),
-        (None, Some((Kind::Money, Class::Wait, Reason::Kind, true)), "money always waits for your person"),
+        (None, Some((Kind::Money, Class::Wait, Reason::Kind, Dial::HandsOff)), "money always waits for your person"),
         (
             None,
-            Some((Kind::Implementation, Class::MustAsk, Reason::Kind, true)),
-            "implementation asks your person, even when away",
+            Some((Kind::Implementation, Class::MustAsk, Reason::Kind, Dial::HandsOff)),
+            "implementation asks your person, whatever their dial",
         ),
         (
             None,
-            Some((Kind::Implementation, Class::Ask, Reason::Kind, false)),
-            "implementation asks your person while they are here",
+            Some((Kind::Implementation, Class::Ask, Reason::Kind, Dial::AsSet)),
+            "implementation asks your person unless their dial is hands-off",
         ),
         (
             None,
@@ -155,30 +155,35 @@ fn its_answers_read_as_the_design_says() {
                     number: 2,
                     name: skein_lib::Name::new(b"schemas", skein_lib::Grammar::LowercaseDigitsHyphen),
                 },
-                true,
+                Dial::HandsOff,
             )),
-            "changes to schemas ask your person, even when away",
+            "changes to schemas ask your person, whatever their dial",
         ),
         (
             None,
-            Some((Kind::Wording, Class::Ask, Reason::Set { number: 1, name: None }, false)),
-            "changes to path set 1 ask your person while they are here",
+            Some((Kind::Wording, Class::Ask, Reason::Set { number: 1, name: None }, Dial::AsSet)),
+            "changes to path set 1 ask your person unless their dial is hands-off",
         ),
-        (None, Some((Kind::Wording, Class::MustAsk, Reason::Always, true)), "your words say Asks: always"),
         (
             None,
-            Some((Kind::Wording, Class::Decide, Reason::Kind, false)),
+            Some((Kind::Wording, Class::Decide, Reason::Kind, Dial::HandsOn)),
+            "wording asks your person: their dial is hands-on",
+        ),
+        (None, Some((Kind::Wording, Class::MustAsk, Reason::Always, Dial::HandsOff)), "your words say Asks: always"),
+        (
+            None,
+            Some((Kind::Wording, Class::Decide, Reason::Kind, Dial::AsSet)),
             "your person's decided list is full for today",
         ),
         (
             None,
-            Some((Kind::Implementation, Class::Ask, Reason::Kind, true)),
+            Some((Kind::Implementation, Class::Ask, Reason::Kind, Dial::HandsOff)),
             "your person's decided list is full for today",
         ),
     ] {
         let reach = match reach {
-            Some((kind, class, reason, away)) => {
-                Some(Reach { kind, class, reason, under: 0, sets: 0, matched: 0, away, words: None })
+            Some((kind, class, reason, dial)) => {
+                Some(Reach { kind, class, reason, under: 0, sets: 0, matched: 0, dial, words: None })
             }
             None => None,
         };

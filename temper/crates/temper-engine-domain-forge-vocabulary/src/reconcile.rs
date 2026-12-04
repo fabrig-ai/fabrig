@@ -44,7 +44,7 @@ pub enum RecordKind {
     Documents,
     PersonBrief,
     Looked,
-    Away,
+    Dial,
     Decided,
     Device,
     Finding,
@@ -102,7 +102,7 @@ impl RecordKind {
             | RecordKind::Red
             | RecordKind::RedPass
             | RecordKind::RedNumber
-            | RecordKind::Away
+            | RecordKind::Dial
             | RecordKind::Decided
             | RecordKind::Finding
             | RecordKind::Looked

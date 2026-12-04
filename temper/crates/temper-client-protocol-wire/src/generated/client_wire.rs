@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x51, 0xf2, 0x7f, 0x4e, 0xc0, 0x65, 0x20, 0x4a, 0x57, 0x93, 0xf0, 0xe4, 0xef, 0xb5, 0x2b, 0x6f, 0xc8, 0xe6, 0xa0,
-    0xbc, 0x5e, 0x2c, 0xf1, 0x44, 0x9a, 0xa1, 0x8a, 0x4e, 0xde, 0x56, 0xe9, 0xc5,
+    0x0f, 0x0e, 0xaf, 0xc3, 0x89, 0xb0, 0x07, 0xed, 0x61, 0x25, 0xa1, 0x78, 0x37, 0x5d, 0x5b, 0x50, 0x0f, 0xfd, 0x20,
+    0x7c, 0x38, 0x9e, 0x98, 0xa4, 0x4f, 0x40, 0x8d, 0xb5, 0xb5, 0x00, 0x8e, 0x5c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -56,7 +56,7 @@ pub struct Limits {
     pub reach_set_name: u32,
     pub dismissals_dismissed: u32,
     pub reach_words: u32,
-    pub aways_rows: u32,
+    pub dials_rows: u32,
     pub change_from_title: u32,
     pub decided_task_title: u32,
     pub answered_head_some: u32,
@@ -537,7 +537,7 @@ pub const CEILINGS: Limits = Limits {
     reach_set_name: 32,
     dismissals_dismissed: 8_192,
     reach_words: 120,
-    aways_rows: 1_024,
+    dials_rows: 1_024,
     change_from_title: 256,
     decided_task_title: 256,
     answered_head_some: 64,
@@ -1018,7 +1018,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "reach_set_name",
     "dismissals_dismissed",
     "reach_words",
-    "aways_rows",
+    "dials_rows",
     "change_from_title",
     "decided_task_title",
     "answered_head_some",
@@ -1503,7 +1503,7 @@ impl Limits {
             self.reach_set_name,
             self.dismissals_dismissed,
             self.reach_words,
-            self.aways_rows,
+            self.dials_rows,
             self.change_from_title,
             self.decided_task_title,
             self.answered_head_some,
@@ -1989,7 +1989,7 @@ impl Limits {
             reach_set_name: self.reach_set_name.min(most),
             dismissals_dismissed: self.dismissals_dismissed.min(most),
             reach_words: self.reach_words.min(most),
-            aways_rows: self.aways_rows.min(most),
+            dials_rows: self.dials_rows.min(most),
             change_from_title: self.change_from_title.min(most),
             decided_task_title: self.decided_task_title.min(most),
             answered_head_some: self.answered_head_some.min(most),
@@ -2483,7 +2483,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::REACH_SET_NAME,
     paths::DISMISSALS_DISMISSED,
     paths::REACH_WORDS,
-    paths::AWAYS_ROWS,
+    paths::DIALS_ROWS,
     paths::CHANGE_FROM_TITLE,
     paths::DECIDED_TASK_TITLE,
     paths::ANSWERED_HEAD,
@@ -3091,6 +3091,7 @@ pub mod paths {
     pub const LOOKED_TAIL: Path = Path::new("Looked (tail)");
     pub const REACH_KIND_TAG: Path = Path::new("ReachKind (tag)");
     pub const REACH_CLASS_TAG: Path = Path::new("ReachClass (tag)");
+    pub const REACH_DIAL_TAG: Path = Path::new("ReachDial (tag)");
     pub const REACH_SET_NUMBER: Path = Path::new("ReachSet.number");
     pub const REACH_SET_NAME: Path = Path::new("ReachSet.name");
     pub const REACH_SET_TAIL: Path = Path::new("ReachSet (tail)");
@@ -3123,26 +3124,21 @@ pub mod paths {
     pub const REACH_UNDER: Path = Path::new("Reach.under");
     pub const REACH_SETS: Path = Path::new("Reach.sets");
     pub const REACH_MATCHED: Path = Path::new("Reach.matched");
-    pub const REACH_AWAY: Path = Path::new("Reach.away");
     pub const REACH_WORDS: Path = Path::new("Reach.words");
+    pub const REACH_DIAL: Path = Path::new("Reach.dial");
     pub const REACH_TAIL: Path = Path::new("Reach (tail)");
-    pub const SET_AWAY_PROJECT: Path = Path::new("SetAway.project");
-    pub const SET_AWAY_ON: Path = Path::new("SetAway.on");
-    pub const SET_AWAY_UNTIL: Path = Path::new("SetAway.until");
-    pub const SET_AWAY_TAIL: Path = Path::new("SetAway (tail)");
+    pub const SET_DIAL_PROJECT: Path = Path::new("SetDial.project");
+    pub const SET_DIAL_POSITION: Path = Path::new("SetDial.position");
+    pub const SET_DIAL_TAIL: Path = Path::new("SetDial (tail)");
     pub const OVERTURN_PROJECT: Path = Path::new("Overturn.project");
     pub const OVERTURN_NUMBER: Path = Path::new("Overturn.number");
     pub const OVERTURN_TAIL: Path = Path::new("Overturn (tail)");
-    pub const AWAY_ROW_PROJECT: Path = Path::new("AwayRow.project");
-    pub const AWAY_ROW_SINCE: Path = Path::new("AwayRow.since");
-    pub const AWAY_ROW_UNTIL: Path = Path::new("AwayRow.until");
-    pub const AWAY_ROW_LANDED: Path = Path::new("AwayRow.landed");
-    pub const AWAY_ROW_OFF: Path = Path::new("AwayRow.off");
-    pub const AWAY_ROW_MAIN: Path = Path::new("AwayRow.main");
-    pub const AWAY_ROW_TAIL: Path = Path::new("AwayRow (tail)");
-    pub const AWAYS_ROWS: Path = Path::new("Aways.rows");
-    pub const AWAYS_VERSION: Path = Path::new("Aways (version)");
-    pub const AWAYS_TAIL: Path = Path::new("Aways (tail)");
+    pub const DIAL_ROW_PROJECT: Path = Path::new("DialRow.project");
+    pub const DIAL_ROW_POSITION: Path = Path::new("DialRow.position");
+    pub const DIAL_ROW_TAIL: Path = Path::new("DialRow (tail)");
+    pub const DIALS_ROWS: Path = Path::new("Dials.rows");
+    pub const DIALS_VERSION: Path = Path::new("Dials (version)");
+    pub const DIALS_TAIL: Path = Path::new("Dials (tail)");
     pub const CHANGE_FROM_TASK: Path = Path::new("ChangeFrom.task");
     pub const CHANGE_FROM_TITLE: Path = Path::new("ChangeFrom.title");
     pub const CHANGE_FROM_TAIL: Path = Path::new("ChangeFrom (tail)");
@@ -7955,6 +7951,67 @@ impl Record for ReachClass {
     }
 }
 
+// Type: ReachDial.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ReachDial {
+    HandsOn,
+    AsSet,
+    HandsOff,
+}
+
+// Record: ReachDial.
+impl ReachDial {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for ReachDial {
+    type Limits = Limits;
+    const TAIL: Path = paths::REACH_DIAL_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReachDial")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReachDial")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::HandsOn => field::put(out, &[0], paths::REACH_DIAL_TAG),
+            Self::AsSet => field::put(out, &[1], paths::REACH_DIAL_TAG),
+            Self::HandsOff => field::put(out, &[2], paths::REACH_DIAL_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::REACH_DIAL_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::HandsOn),
+            1 => Ok(Self::AsSet),
+            2 => Ok(Self::HandsOff),
+            3..=u8::MAX => Err(Problem { path: paths::REACH_DIAL_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: ReachSet.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ReachSet {
@@ -8574,8 +8631,8 @@ pub struct Reach {
     pub under: u8,
     pub sets: u8,
     pub matched: u8,
-    pub away: bool,
     pub words: Box<[u8]>,
+    pub dial: ReachDial,
 }
 
 // Record: Reach.
@@ -8587,8 +8644,8 @@ impl Reach {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, reach_words) },
+        skein_codec::bounds::Node::Named("ReachDial"),
         skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7] },
     ];
 
@@ -8624,8 +8681,8 @@ impl Record for Reach {
         field::write(field::U8, &self.under, limits, out, paths::REACH_UNDER)?;
         field::write(field::U8, &self.sets, limits, out, paths::REACH_SETS)?;
         field::write(field::U8, &self.matched, limits, out, paths::REACH_MATCHED)?;
-        field::write(field::Boolean, &self.away, limits, out, paths::REACH_AWAY)?;
         field::write(field::Bytes { limit: limits.reach_words.min(CEILINGS.reach_words) }, &self.words, limits, out, paths::REACH_WORDS)?;
+        field::write(field::Nested, &self.dial, limits, out, paths::REACH_DIAL)?;
         Ok(())
     }
 
@@ -8637,44 +8694,41 @@ impl Record for Reach {
             under: field::read(field::U8, limits, reader, paths::REACH_UNDER)?,
             sets: field::read(field::U8, limits, reader, paths::REACH_SETS)?,
             matched: field::read(field::U8, limits, reader, paths::REACH_MATCHED)?,
-            away: field::read(field::Boolean, limits, reader, paths::REACH_AWAY)?,
             words: field::read(field::Bytes { limit: limits.reach_words.min(CEILINGS.reach_words) }, limits, reader, paths::REACH_WORDS)?,
+            dial: field::read(field::Nested, limits, reader, paths::REACH_DIAL)?,
         })
     }
 }
 
-// Type: SetAway.
+// Type: SetDial.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct SetAway {
+pub struct SetDial {
     pub project: u32,
-    pub on: bool,
-    pub until: Option<u64>,
+    pub position: ReachDial,
 }
 
-// Record: SetAway.
-impl SetAway {
+// Record: SetDial.
+impl SetDial {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Named("ReachDial"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 14;
+    pub const ENCODED_AT_ZERO: u64 = 5;
 }
 
-impl Record for SetAway {
+impl Record for SetDial {
     type Limits = Limits;
-    const TAIL: Path = paths::SET_AWAY_TAIL;
+    const TAIL: Path = paths::SET_DIAL_TAIL;
 
     fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SetAway")?.encoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SetDial")?.encoded)
     }
 
     fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SetAway")?.decoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SetDial")?.decoded)
     }
 
     #[cfg(debug_assertions)]
@@ -8687,17 +8741,15 @@ impl Record for SetAway {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U32, &self.project, limits, out, paths::SET_AWAY_PROJECT)?;
-        field::write(field::Boolean, &self.on, limits, out, paths::SET_AWAY_ON)?;
-        field::write(field::Optional { item: field::U64 }, &self.until, limits, out, paths::SET_AWAY_UNTIL)?;
+        field::write(field::U32, &self.project, limits, out, paths::SET_DIAL_PROJECT)?;
+        field::write(field::Nested, &self.position, limits, out, paths::SET_DIAL_POSITION)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            project: field::read(field::U32, limits, reader, paths::SET_AWAY_PROJECT)?,
-            on: field::read(field::Boolean, limits, reader, paths::SET_AWAY_ON)?,
-            until: field::read(field::Optional { item: field::U64 }, limits, reader, paths::SET_AWAY_UNTIL)?,
+            project: field::read(field::U32, limits, reader, paths::SET_DIAL_PROJECT)?,
+            position: field::read(field::Nested, limits, reader, paths::SET_DIAL_POSITION)?,
         })
     }
 }
@@ -8756,45 +8808,35 @@ impl Record for Overturn {
     }
 }
 
-// Type: AwayRow.
+// Type: DialRow.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct AwayRow {
+pub struct DialRow {
     pub project: u32,
-    pub since: u64,
-    pub until: Option<u64>,
-    pub landed: u64,
-    pub off: Option<u64>,
-    pub main: u64,
+    pub position: ReachDial,
 }
 
-// Record: AwayRow.
-impl AwayRow {
+// Record: DialRow.
+impl DialRow {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 7] },
+        skein_codec::bounds::Node::Named("ReachDial"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 46;
+    pub const ENCODED_AT_ZERO: u64 = 5;
 }
 
-impl Record for AwayRow {
+impl Record for DialRow {
     type Limits = Limits;
-    const TAIL: Path = paths::AWAY_ROW_TAIL;
+    const TAIL: Path = paths::DIAL_ROW_TAIL;
 
     fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AwayRow")?.encoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DialRow")?.encoded)
     }
 
     fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AwayRow")?.decoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DialRow")?.decoded)
     }
 
     #[cfg(debug_assertions)]
@@ -8807,38 +8849,30 @@ impl Record for AwayRow {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U32, &self.project, limits, out, paths::AWAY_ROW_PROJECT)?;
-        field::write(field::U64, &self.since, limits, out, paths::AWAY_ROW_SINCE)?;
-        field::write(field::Optional { item: field::U64 }, &self.until, limits, out, paths::AWAY_ROW_UNTIL)?;
-        field::write(field::U64, &self.landed, limits, out, paths::AWAY_ROW_LANDED)?;
-        field::write(field::Optional { item: field::U64 }, &self.off, limits, out, paths::AWAY_ROW_OFF)?;
-        field::write(field::U64, &self.main, limits, out, paths::AWAY_ROW_MAIN)?;
+        field::write(field::U32, &self.project, limits, out, paths::DIAL_ROW_PROJECT)?;
+        field::write(field::Nested, &self.position, limits, out, paths::DIAL_ROW_POSITION)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            project: field::read(field::U32, limits, reader, paths::AWAY_ROW_PROJECT)?,
-            since: field::read(field::U64, limits, reader, paths::AWAY_ROW_SINCE)?,
-            until: field::read(field::Optional { item: field::U64 }, limits, reader, paths::AWAY_ROW_UNTIL)?,
-            landed: field::read(field::U64, limits, reader, paths::AWAY_ROW_LANDED)?,
-            off: field::read(field::Optional { item: field::U64 }, limits, reader, paths::AWAY_ROW_OFF)?,
-            main: field::read(field::U64, limits, reader, paths::AWAY_ROW_MAIN)?,
+            project: field::read(field::U32, limits, reader, paths::DIAL_ROW_PROJECT)?,
+            position: field::read(field::Nested, limits, reader, paths::DIAL_ROW_POSITION)?,
         })
     }
 }
 
-// Type: Aways.
+// Type: Dials.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Aways {
-    pub rows: List<AwayRow>,
+pub struct Dials {
+    pub rows: List<DialRow>,
 }
 
-// Record: Aways.
-impl Aways {
+// Record: Dials.
+impl Dials {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("AwayRow"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, aways_rows), item: 0, size: size_of::<AwayRow>() },
+        skein_codec::bounds::Node::Named("DialRow"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, dials_rows), item: 0, size: size_of::<DialRow>() },
         skein_codec::bounds::Node::Record { prefix: 2, fields: &[1] },
     ];
 
@@ -8846,16 +8880,16 @@ impl Aways {
     pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
-impl Record for Aways {
+impl Record for Dials {
     type Limits = Limits;
-    const TAIL: Path = paths::AWAYS_TAIL;
+    const TAIL: Path = paths::DIALS_TAIL;
 
     fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Aways")?.encoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Dials")?.encoded)
     }
 
     fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Aways")?.decoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Dials")?.decoded)
     }
 
     #[cfg(debug_assertions)]
@@ -8868,15 +8902,15 @@ impl Record for Aways {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::put(out, &VERSION.to_be_bytes(), paths::AWAYS_VERSION)?;
-        field::write(field::Sequence { limit: limits.aways_rows.min(CEILINGS.aways_rows), minimum: 30, item: field::Nested }, &self.rows, limits, out, paths::AWAYS_ROWS)?;
+        field::put(out, &VERSION.to_be_bytes(), paths::DIALS_VERSION)?;
+        field::write(field::Sequence { limit: limits.dials_rows.min(CEILINGS.dials_rows), minimum: 5, item: field::Nested }, &self.rows, limits, out, paths::DIALS_ROWS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        field::version(reader, VERSION, paths::AWAYS_VERSION)?;
+        field::version(reader, VERSION, paths::DIALS_VERSION)?;
         Ok(Self {
-            rows: field::read(field::Sequence { limit: limits.aways_rows.min(CEILINGS.aways_rows), minimum: 30, item: field::Nested }, limits, reader, paths::AWAYS_ROWS)?,
+            rows: field::read(field::Sequence { limit: limits.dials_rows.min(CEILINGS.dials_rows), minimum: 5, item: field::Nested }, limits, reader, paths::DIALS_ROWS)?,
         })
     }
 }
@@ -16309,7 +16343,7 @@ pub enum Request {
     MakeRepository(MakeRepository),
     DismissMaking(DismissMaking),
     Looked(Looked),
-    SetAway(SetAway),
+    SetDial(SetDial),
     Overturn(Overturn),
     TryAccount(TryAccount),
     FollowAct(FollowActRequest),
@@ -16348,7 +16382,7 @@ impl Request {
         skein_codec::bounds::Node::Named("MakeRepository"),
         skein_codec::bounds::Node::Named("DismissMaking"),
         skein_codec::bounds::Node::Named("Looked"),
-        skein_codec::bounds::Node::Named("SetAway"),
+        skein_codec::bounds::Node::Named("SetDial"),
         skein_codec::bounds::Node::Named("Overturn"),
         skein_codec::bounds::Node::Named("TryAccount"),
         skein_codec::bounds::Node::Named("FollowActRequest"),
@@ -16412,7 +16446,7 @@ impl Record for Request {
             Self::MakeRepository(value) => { field::put(out, &[11], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::DismissMaking(value) => { field::put(out, &[12], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::Looked(value) => { field::put(out, &[13], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::SetAway(value) => { field::put(out, &[14], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::SetDial(value) => { field::put(out, &[14], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::Overturn(value) => { field::put(out, &[15], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::TryAccount(value) => { field::put(out, &[16], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::FollowAct(value) => { field::put(out, &[17], paths::REQUEST_TAG)?; value.write(limits, out) },
@@ -16452,7 +16486,7 @@ impl Record for Request {
             11 => Ok(Self::MakeRepository(MakeRepository::read(limits, reader)?)),
             12 => Ok(Self::DismissMaking(DismissMaking::read(limits, reader)?)),
             13 => Ok(Self::Looked(Looked::read(limits, reader)?)),
-            14 => Ok(Self::SetAway(SetAway::read(limits, reader)?)),
+            14 => Ok(Self::SetDial(SetDial::read(limits, reader)?)),
             15 => Ok(Self::Overturn(Overturn::read(limits, reader)?)),
             16 => Ok(Self::TryAccount(TryAccount::read(limits, reader)?)),
             17 => Ok(Self::FollowAct(FollowActRequest::read(limits, reader)?)),
@@ -31966,7 +32000,7 @@ pub enum Watch {
     Dismissed,
     Changes(ChangesSubject),
     Status(StatusSubject),
-    Away,
+    Dial,
     Decided(DecidedSubject),
     Trials,
     Approvals,
@@ -32037,7 +32071,7 @@ impl Record for Watch {
             Self::Dismissed => field::put(out, &[4], paths::WATCH_TAG),
             Self::Changes(value) => { field::put(out, &[5], paths::WATCH_TAG)?; value.write(limits, out) },
             Self::Status(value) => { field::put(out, &[6], paths::WATCH_TAG)?; value.write(limits, out) },
-            Self::Away => field::put(out, &[7], paths::WATCH_TAG),
+            Self::Dial => field::put(out, &[7], paths::WATCH_TAG),
             Self::Decided(value) => { field::put(out, &[8], paths::WATCH_TAG)?; value.write(limits, out) },
             Self::Trials => field::put(out, &[9], paths::WATCH_TAG),
             Self::Approvals => field::put(out, &[10], paths::WATCH_TAG),
@@ -32061,7 +32095,7 @@ impl Record for Watch {
             4 => Ok(Self::Dismissed),
             5 => Ok(Self::Changes(ChangesSubject::read(limits, reader)?)),
             6 => Ok(Self::Status(StatusSubject::read(limits, reader)?)),
-            7 => Ok(Self::Away),
+            7 => Ok(Self::Dial),
             8 => Ok(Self::Decided(DecidedSubject::read(limits, reader)?)),
             9 => Ok(Self::Trials),
             10 => Ok(Self::Approvals),
@@ -40679,7 +40713,7 @@ pub enum Outcome {
     MakeKept,
     MakeRefused(MakeRefused),
     Looked,
-    Away,
+    Dial,
     Overturned,
     OverturnRefused(OverturnRefused),
     Tried,
@@ -40820,7 +40854,7 @@ impl Record for Outcome {
             Self::MakeKept => field::put(out, &[19], paths::OUTCOME_TAG),
             Self::MakeRefused(value) => { field::put(out, &[20], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::Looked => field::put(out, &[21], paths::OUTCOME_TAG),
-            Self::Away => field::put(out, &[22], paths::OUTCOME_TAG),
+            Self::Dial => field::put(out, &[22], paths::OUTCOME_TAG),
             Self::Overturned => field::put(out, &[23], paths::OUTCOME_TAG),
             Self::OverturnRefused(value) => { field::put(out, &[24], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::Tried => field::put(out, &[25], paths::OUTCOME_TAG),
@@ -40879,7 +40913,7 @@ impl Record for Outcome {
             19 => Ok(Self::MakeKept),
             20 => Ok(Self::MakeRefused(MakeRefused::read(limits, reader)?)),
             21 => Ok(Self::Looked),
-            22 => Ok(Self::Away),
+            22 => Ok(Self::Dial),
             23 => Ok(Self::Overturned),
             24 => Ok(Self::OverturnRefused(OverturnRefused::read(limits, reader)?)),
             25 => Ok(Self::Tried),
@@ -44936,8 +44970,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "AttentionReds", nodes: AttentionReds::SHAPE },
     skein_codec::bounds::Declaration { name: "AttentionRepairing", nodes: AttentionRepairing::SHAPE },
     skein_codec::bounds::Declaration { name: "AuthorityHold", nodes: AuthorityHold::SHAPE },
-    skein_codec::bounds::Declaration { name: "AwayRow", nodes: AwayRow::SHAPE },
-    skein_codec::bounds::Declaration { name: "Aways", nodes: Aways::SHAPE },
     skein_codec::bounds::Declaration { name: "BatchFile", nodes: BatchFile::SHAPE },
     skein_codec::bounds::Declaration { name: "BlameStrength", nodes: BlameStrength::SHAPE },
     skein_codec::bounds::Declaration { name: "BlamedGate", nodes: BlamedGate::SHAPE },
@@ -45027,6 +45059,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "DeviceRefused", nodes: DeviceRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "DeviceRow", nodes: DeviceRow::SHAPE },
     skein_codec::bounds::Declaration { name: "Devices", nodes: Devices::SHAPE },
+    skein_codec::bounds::Declaration { name: "DialRow", nodes: DialRow::SHAPE },
+    skein_codec::bounds::Declaration { name: "Dials", nodes: Dials::SHAPE },
     skein_codec::bounds::Declaration { name: "Dismiss", nodes: Dismiss::SHAPE },
     skein_codec::bounds::Declaration { name: "DismissMaking", nodes: DismissMaking::SHAPE },
     skein_codec::bounds::Declaration { name: "Dismissals", nodes: Dismissals::SHAPE },
@@ -45380,6 +45414,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Queued", nodes: Queued::SHAPE },
     skein_codec::bounds::Declaration { name: "Reach", nodes: Reach::SHAPE },
     skein_codec::bounds::Declaration { name: "ReachClass", nodes: ReachClass::SHAPE },
+    skein_codec::bounds::Declaration { name: "ReachDial", nodes: ReachDial::SHAPE },
     skein_codec::bounds::Declaration { name: "ReachKind", nodes: ReachKind::SHAPE },
     skein_codec::bounds::Declaration { name: "ReachKindOf", nodes: ReachKindOf::SHAPE },
     skein_codec::bounds::Declaration { name: "ReachReason", nodes: ReachReason::SHAPE },
@@ -45424,7 +45459,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "SearchPass", nodes: SearchPass::SHAPE },
     skein_codec::bounds::Declaration { name: "SearchSelection", nodes: SearchSelection::SHAPE },
     skein_codec::bounds::Declaration { name: "SearchTests", nodes: SearchTests::SHAPE },
-    skein_codec::bounds::Declaration { name: "SetAway", nodes: SetAway::SHAPE },
+    skein_codec::bounds::Declaration { name: "SetDial", nodes: SetDial::SHAPE },
     skein_codec::bounds::Declaration { name: "SetUp", nodes: SetUp::SHAPE },
     skein_codec::bounds::Declaration { name: "SetUpBinary", nodes: SetUpBinary::SHAPE },
     skein_codec::bounds::Declaration { name: "SetUpFailed", nodes: SetUpFailed::SHAPE },
@@ -45581,7 +45616,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.reach_set_name,
     CEILINGS.dismissals_dismissed,
     CEILINGS.reach_words,
-    CEILINGS.aways_rows,
+    CEILINGS.dials_rows,
     CEILINGS.change_from_title,
     CEILINGS.decided_task_title,
     CEILINGS.answered_head_some,

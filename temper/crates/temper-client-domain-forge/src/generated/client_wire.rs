@@ -326,31 +326,6 @@ pub fn person_fact_to_domain(record: temper_client_protocol_wire::v1::PersonFact
 }
 
 #[must_use]
-pub fn away_row_to_domain(record: temper_client_protocol_wire::v1::AwayRow) -> crate::forge::away::AwayRow {
-    let temper_client_protocol_wire::v1::AwayRow { project: field_000000, since: field_000001, until: field_000002, landed: field_000003, off: field_000004, main: field_000005 } = record;
-    crate::forge::away::AwayRow {
-        project: field_000000,
-        since: skein_codec::convert::wall_to_domain(field_000001),
-        until: match field_000002 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        landed: field_000003,
-        off: match field_000004 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        main: field_000005
-    }
-}
-
-#[must_use]
 pub fn device_row_to_domain(record: temper_client_protocol_wire::v1::DeviceRow) -> crate::forge::devices::Row {
     let temper_client_protocol_wire::v1::DeviceRow { number: field_000000, label: field_000001, at: field_000002, endpoint: field_000003 } = record;
     crate::forge::devices::Row {

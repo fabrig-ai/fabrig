@@ -1062,7 +1062,7 @@ fn tasks_job_detail_keeps_its_facts_when_the_row_leaves() {
         let mut task = document(true);
         task.budget.deadline = Some(Wall::from_nanos(900 * SECOND));
         let out = w.deliver(watch, c::Delivery::Task(Box::new(task.clone())));
-        assert!(out.is_empty(), "a job opens no activity or run read");
+        take_read(&out, &c::Read::Processes { task: 19, after: None });
         let mut view = f::view_of(f::browser_words());
         let tree = w.shown(&mut view);
         assert!(contains(tree, b"Once it ends: its result, or why it failed."));

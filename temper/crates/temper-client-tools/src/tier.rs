@@ -169,7 +169,7 @@ fn restored(request: &Ask) -> bool {
         | w::Request::MakeRepository(_)
         | w::Request::DismissMaking(_)
         | w::Request::Looked(_)
-        | w::Request::SetAway(_)
+        | w::Request::SetDial(_)
         | w::Request::Overturn(_)
         | w::Request::AddDevice(_)
         | w::Request::RemoveDevice(_)

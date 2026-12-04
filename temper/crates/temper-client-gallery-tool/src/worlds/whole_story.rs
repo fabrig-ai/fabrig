@@ -315,7 +315,7 @@ fn decision_row(task: u64, wall: Wall) -> w::Decision {
             under: 0,
             sets: 0,
             matched: 0,
-            away: false,
+            dial: w::ReachDial::AsSet,
             words: Box::default(),
         },
         facts: Some(w::DecidedTask { title: title.as_bytes().into(), milestone: None, ended: None }),
@@ -370,7 +370,7 @@ fn decisions(name: &str, project: u32) -> Box<[u8]> {
                     under: 0,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: w::ReachDial::AsSet,
                     words: Box::default(),
                 },
                 facts: Some(w::DecidedTask { title: b"coupons goal".as_slice().into(), milestone: None, ended: None }),
@@ -480,7 +480,6 @@ fn read_value(root: &mut Domain, name: &str, read: Token, value: c::ReadValue, o
 #[expect(clippy::too_many_lines, reason = "the world answers each public watch, read and look through the root")]
 pub(super) fn domain(name: &str, address: Address) -> Domain {
     let me = me(name);
-    let mut away_watch = None;
     let mut root = temper_client_domain::unlinked(&limits(), 11);
     let mut out = Queue::uncapped();
     step(&mut root, name, Event::Start { address, kept: List::with_capacity(0), with: None }, &mut out);
@@ -559,12 +558,9 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
                     w::Watch::Status(key) => wire::project_status(&status(name, key.project)),
                     w::Watch::Decided(key) => decisions(name, key.project),
                     w::Watch::Follows(key) => follows(name, key.project),
+                    w::Watch::Dial => wire::dials(&w::Dials { rows: List::with_capacity(0) }),
                     w::Watch::Approvals => approvals(name),
                     w::Watch::Dismissed => wire::dismissals(&w::Dismissals { dismissed: List::with_capacity(0) }),
-                    w::Watch::Away => {
-                        away_watch = Some(watch);
-                        wire::aways(&w::Aways { rows: away_rows(name) })
-                    }
                     _ => continue,
                 };
                 family(&mut root, name, watch, bytes, &mut out);
@@ -633,83 +629,5 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
         }
     }
     assert!(out.is_empty(), "whole-story deliveries settle");
-    if name == "all-home-away-on" {
-        toggle_all(&mut root, name, away_watch.expect("Away watch"));
-    }
     root
-}
-
-fn away_rows(name: &str) -> List<w::AwayRow> {
-    let mut rows = List::with_capacity(w::CEILINGS.aways_rows);
-    if across(name) && name != "all-home-nothing-new" {
-        rows.push(w::AwayRow {
-            project: 1,
-            since: since(name, 534).as_nanos(),
-            until: None,
-            landed: 12,
-            main: 12,
-            off: Some(since(name, 4).as_nanos()),
-        })
-        .expect("away spell");
-    }
-    if matches!(name, "all-home-away" | "all-home-away-on") {
-        for project in [2, 3] {
-            rows.push(w::AwayRow {
-                project,
-                since: since(name, 30).as_nanos(),
-                until: None,
-                landed: 0,
-                off: None,
-                main: 0,
-            })
-            .expect("away spell");
-        }
-    }
-    rows
-}
-fn toggle_all(root: &mut Domain, name: &str, watch: Token) {
-    let mut out = Queue::uncapped();
-    step(
-        root,
-        name,
-        Event::Act {
-            action: temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Away(
-                temper_client_domain::pages::away::Act::ToggleAll,
-            )),
-        },
-        &mut out,
-    );
-    let mut changed = Vec::new();
-    for _ in 0..512 {
-        let Some(request) = out.pop() else { break };
-        let Some(Down::Send { attempt, request: jig_client::Ask::Family { record, .. }, .. }) = down(request) else {
-            continue;
-        };
-        let w::Request::SetAway(value) =
-            wire::decode_requesting(&record.bytes, &w::CEILINGS).expect("Away request").request
-        else {
-            continue;
-        };
-        changed.push(value);
-        super::sample_forge_answer(root, attempt, w::Outcome::Away, &mut out);
-    }
-    assert!(out.is_empty(), "Away answers settle");
-    let mut rows = List::with_capacity(w::CEILINGS.aways_rows);
-    for row in away_rows(name).into_boxed() {
-        if !changed.iter().any(|request| request.project == row.project) {
-            rows.push(row).expect("away spell");
-        }
-    }
-    for request in changed {
-        rows.push(w::AwayRow {
-            project: request.project,
-            since: now(name).as_nanos(),
-            until: request.until,
-            landed: 0,
-            main: 0,
-            off: None,
-        })
-        .expect("away spell");
-    }
-    family(root, name, watch, wire::aways(&w::Aways { rows }), &mut out);
 }

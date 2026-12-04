@@ -153,3 +153,20 @@
 }
 
 .temper-plan-done > .temper-plan-row > :first-child > a { color: var(--temper-muted); }
+
+/* A job's output (client/pages/task-output.md, 2–5, 7). The log scrolls independently of the page. */
+.temper-output { position: relative; min-width: 0; }
+.temper-output h3 { margin: 12px 0 4px; }
+.temper-output .temper-output-process { display: block; max-width: 100%; margin: 4px 0; text-align: start; overflow-wrap: anywhere; }
+.temper-output .temper-output-process[aria-pressed=true] { border-color: var(--gf-control-hover-line); background: var(--gf-surface); font-weight: 600; }
+.temper-output .temper-output-log { position: relative; max-height: 70vh; box-sizing: border-box; margin-top: 12px; padding: 10px 12px; overflow: auto; font: 400 13px/1.5 var(--gf-mono); white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--gf-line-2); border-radius: 6px; }
+.temper-output .temper-output-log > div > p { min-height: 1lh; margin: 0; font: inherit; }
+.temper-output .temper-output-stderr { color: var(--temper-red); background: var(--temper-red-pale); text-decoration: underline dotted; }
+.temper-output .temper-output-gap, .temper-output .temper-output-end { color: var(--gf-muted); }
+.temper-output > div > .temper-latest { display: none; position: relative; z-index: 1; width: fit-content; min-height: 0; margin: calc(-1lh - 18px) auto 12px; padding: 5px 12px; border: 1px solid var(--gf-line-2); border-radius: 999px; background: var(--gf-surface); box-shadow: 0 2px 8px var(--gf-latest-shadow); color: var(--gf-ink-2); font: 400 13px/1.6 var(--gf-sans); }
+.temper-output > div:has(> .temper-output-log[data-log-away]) > .temper-latest { display: block; }
+.temper-output > div > .temper-latest::after { content: ' ↓' / ''; }
+.temper-output > div > .temper-latest:hover { color: var(--gf-ink); border-color: var(--gf-control-hover-line); }
+@media (max-width: 760px) {
+  .temper-output > div > .temper-latest { margin: 4px auto; }
+}

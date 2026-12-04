@@ -650,8 +650,8 @@ fn kinds_six_and_eight_are_named_until_their_values_are_read() {
             expected,
             b"What reaches you:",
             b"Agents decide, then tell you: wording choices, retries and splits, test-only changes",
-            b"Asks you; Away may decide: implementation choices, new dependencies, departures from a landed design, starting work on findings",
-            "Asks you, even when away: changes to vsr's protocol core, implementation choices under “inside the wasm crate”, changes to the tests".as_bytes(),
+            b"Asks you; a hands-off dial decides: implementation choices, new dependencies, departures from a landed design, starting work on findings",
+            "Asks you, whatever your dial: changes to vsr's protocol core, implementation choices under “inside the wasm crate”, changes to the tests".as_bytes(),
             b"vsr's protocol core: src/protocol/**, include/vsr.h",
             b"the tests: tests/**",
         ] {
