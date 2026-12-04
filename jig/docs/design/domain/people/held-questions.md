@@ -73,8 +73,10 @@ application judges, and gives the bound.
   (`README.md`, 5): admitted as for a question in the inbox, the answer
   settles it, and it never enters the inbox. The asker hears its
   requester's answer; the conversation hears no notice of its own.
-- **Its person's answer is refused,** as one naming a question not in
-  their inbox; the question stays held.
+- **Its person may still answer it** by its number, admitted as today
+  (`README.md`, 5): their answer settles it, and it never enters the
+  inbox. The hold keeps the question out of their inbox, not out of
+  their hands, so no refusal is added for a request that names it.
 - **Its asker** may cancel it, end, or be moved, as for any question:
   the question goes with it or moves with it, leaving no entry behind.
 - **The asker's wait** is as for a question at its person, from its
@@ -166,7 +168,8 @@ conversation's charter at a bound of 10 minutes:
   conversation in a turn makes one at the cancel, before the grace ends.
 - **What stands while held:** the run's own answer refused with
   `PersonAnswers`, a host-tool call naming the question handed to the
-  application with its asker, and the person's answer refused. A
+  application with its asker, and the person's answer by its number
+  settling it with no entry. A
   conversation under an unlisted charter puts its question in the inbox
   as it is asked.
 
