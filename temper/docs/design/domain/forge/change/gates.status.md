@@ -1,6 +1,8 @@
 # gates: status
 
-2026-12-01. Where the tree's code lags or departs from [gates.md](gates.md).
+2026-12-04. Where the tree's code lags or departs from [gates.md](gates.md).
+
+- **Not yet:** 2: a setting's rule's sets are matched against kind 8's, and the walk is made for them [in flight: change 33345].
 
 
 

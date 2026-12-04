@@ -1,6 +1,8 @@
 # ask-temper: status
 
-2026-11-30. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
+2026-12-04. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
+
+- **Not yet:** 1: `see settings project-classes` is served [in flight: change 33362].
 
 
 

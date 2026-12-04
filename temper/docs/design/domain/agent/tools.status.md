@@ -1,6 +1,8 @@
 # tools: status
 
-2026-12-03. Where the tree's code lags or departs from [tools.md](tools.md).
+2026-12-04. Where the tree's code lags or departs from [tools.md](tools.md).
+
+- **Not yet:** 7: `decided`'s `under` and its answer's words name the project's set items and a set by number [in flight: change 33345].
 
 - **Design departs:** 7, *decided*: the stock copy chat inherits a coder’s tools, so it is offered `decided` under Message, in its `answers` form alone, and not under the control family.
 

@@ -705,8 +705,6 @@ wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 4).
   set a `ReachSet { number, name }`, `name` at most 32 bytes and empty
   for none; and a table `ProjectClasses`
   (`../../protocol/configuration/settings-kinds.md`, 1).
-- **Away may decide** while the table holds an item of `Ask`
-  (`Classes::away_may_decide`).
 - **No narrowing from a need:** a class changes only by a change to
   `.temper/`, reviewed as code (`../../draft/autonomy-dial.md`, 6). A
   need offers no Stop asking and no Keep asking, and no person fact

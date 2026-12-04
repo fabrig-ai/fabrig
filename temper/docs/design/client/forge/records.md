@@ -662,6 +662,12 @@
     for a reader. A `WrittenDefault` holds `key`, option of text of at
     most 32 bytes, none where the catalogue names no default. No record
     means the choice is unknown, not that no default was named.
+  - `classes`, option, none when absent: the project's classes as
+    `.temper/` gives them, a `ProjectClasses`, the table the forge's
+    `decided` judges by (`../../domain/forge/attention.md`, 6, *The
+    project's classes*), which How work runs draws
+    (`../pages/settings-workflow.md`, 1, *What reaches you*); none only
+    in a document an older build made.
 
   Marked at each committed change of settings, as a change written from a
   batch of ways is made and as it ends, at each decision that saves

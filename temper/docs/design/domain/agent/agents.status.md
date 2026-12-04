@@ -1,6 +1,8 @@
 # agents: status
 
-2026-12-03. Where the tree's code lags or departs from [agents.md](agents.md).
+2026-12-04. Where the tree's code lags or departs from [agents.md](agents.md).
+
+- **Not yet:** 1: a settings file and a proposal name `project-classes` [in flight: change 33362].
 
 
 - **Not yet:** 3, *What a document draws*: `chat.txt` and `drafter.txt`

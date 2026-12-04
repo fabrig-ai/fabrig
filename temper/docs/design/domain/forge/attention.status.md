@@ -1,6 +1,10 @@
 # attention: status
 
-2026-12-03. Where the tree's code lags or departs from [attention.md](attention.md).
+2026-12-04. Where the tree's code lags or departs from [attention.md](attention.md).
+
+- **Not yet:** 6: the class is `AskAway`, `ask_away` on the wire and in the store [in flight: change 33343].
+- **Not yet:** 5, 6: the project's classes are kind 8's or the stock's, never `.temper/`'s, and a reach names its set by number alone [in flight: change 33345].
+- **Not yet:** 1, 6: Stop asking's `offers` and `narrowed` stand, and a `Dismiss` of `KeepAsking` is written [in flight: change 33364].
 
 
 
