@@ -32,11 +32,12 @@ way's work once that has landed, in one keyed act.
   (`../domain/copies/offers.md`, 3.2, *After the chat's own change*), so
   both can be delivered in one turn, but their person still accepts two
   offers.
-- **A goal: `branch`, from this draft's landing.** fabrig's `goal` way
+- **A goal: `branch`, until this is built.** fabrig's `goal` way
   takes `branch` (`.temper/ways/goal.toml`): the goal's branch starts at
   the offer's commit, the draft on it, checked by the `deliver` hook,
   and the draft lands with the goal (`../domain/copies/offers.md`, 3.2).
-  It reaches the base only as the goal lands.
+  It reaches the base only as the goal lands. Once this is built, the
+  `goal` way takes `diff` in its place (7).
 - **A milestone can't take `branch`:** fabrig's gathering holds no
   branch (`../protocol/way-file.md`, 4.4, *Where each may stand*).
   Pinning each goal's branch at the offer's commit instead would start
@@ -128,7 +129,13 @@ repeated*):
 - **Linked:** the copy's record names the change and the work; the
   answer names both, `started: task 812, once change 790 lands`, as 3.2,
   *Linked* words a wait.
-- **Funded** as the first open question says.
+- **Funded** (the user, 2026-12-04): `--budget` funds the work, as a
+  delegate exit's accept does today; the landing change takes the
+  landing exit's start budget where its recipe sets one, and none
+  otherwise, so the accept takes no second amount. The change itself
+  spends nothing; only its resolutions and repairs do, and past its
+  bounds it is held for the person (`../domain/forge/change/opened.md`,
+  3 and 5), which a draft's landing rarely meets.
 
 ## 6. While it lands, and after
 
@@ -149,8 +156,12 @@ repeated*):
 - **The way file:** `diff` beside `words` or `documents` is read from
   this build; the build before faults it, so a project landing one
   first keeps its last good revision, as `branch` did
-  (`../protocol/way-file.md`, 11). fabrig's `milestone.toml` takes it
-  once dev.fabrig.ai runs this build.
+  (`../protocol/way-file.md`, 11).
+- **fabrig's ways** (the user, 2026-12-04), once dev.fabrig.ai runs this
+  build: `milestone.toml` takes `["diff", "words", "documents"]`, and
+  `goal.toml` the same in place of `branch`, so that a goal and a
+  milestone start alike and the draft is on the base before either
+  runs, the goal waiting for the change's CI as a milestone's goals do.
 - **Stored:** the offer's record gains the landing exit's resolved
   recipe, and an accept's progress its landing change, each a field with
   a default (`AGENTS.md`, 2); an offer stored before reads with none,
@@ -171,26 +182,15 @@ Focused and fuzzy suites only; walk = false.
   a live landing change is updated, not doubled; a red holds the goal
   and reaches the chat; a milestone's goals wait on the change; a
   restart between steps resumes at the next; a refused work leaves the
-  change and the offer standing.
+  change and the offer standing; the change's budget is the landing
+  exit's start budget, or none, and `--budget` the work's alone.
 - **The prompt:** 4's words, with and without a commit to land.
 - **The defaults:** Save and `work start --from` with no way still take
   the landing exit.
 - **fabrig's own ways**
   (`temper/tests/engine/domain/tests/suite/forge_routes/fabrig_ways.rs`)
-  read `milestone.toml` taking `diff`.
+  read `milestone.toml` and `goal.toml` taking `diff`.
 
 ## 9. Open questions
 
-1. **How the landing change is funded.** Recommended: `--budget` funds
-   the work, as a delegate exit's accept does today, and the landing
-   change takes the landing exit's start budget where its recipe sets
-   one, none otherwise. The change itself spends nothing; only its
-   resolutions and repairs do, and past its bounds it is held for the
-   person (`../domain/forge/change/opened.md`, 3 and 5), which a draft's
-   landing rarely meets. The other choice: the accept takes a second
-   amount for the change.
-2. **Whether fabrig's `goal` way moves from `branch` to `diff`** once
-   this is built. Recommended: yes, so that a goal and a milestone start
-   the same way and the draft is on the base before the work runs; the
-   cost is waiting for the change's CI before the goal starts. The other
-   choice: keep `branch`, which starts the goal at once.
+None.
