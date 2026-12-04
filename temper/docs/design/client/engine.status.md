@@ -16,4 +16,3 @@
   the welcome role-scope gap remains `pages/welcome.status.md`, 1.
   the unfinished-forge name remains `forge/records.status.md` (Not yet). the restarted GitHub setup continuation remains `forge/records.status.md` (Not yet).
    the App-not-installed reason remains `forge/family.status.md`, 6.
-- **Not yet:** 3: the `SetAway` row stands in place of `SetDial`'s [in flight: change 33705].

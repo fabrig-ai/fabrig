@@ -109,5 +109,3 @@ the page's walk remain `../README.md`, section 5's after-landing work.
 - **Not yet:** the subject `approvals`: `ApprovalRow`'s `size` and `ApprovalSize` on the wire [in flight: change 533].
 - **Not yet:** the subject `approvals`: `size` filled from the change's approval evidence [in flight: change 534].
 - **Not yet:** the whole document: the first-usable-model real-box walk remains `../pages/accounts-words.status.md`, 1.
-- **Not yet:** 6: the subject `away` and its `Aways` stand in place of the subject `dial` and `Dials` [in flight: change 33705].
-- **Not yet:** 6: the client watches no `dial` while How work runs is open [in flight: change 33706].

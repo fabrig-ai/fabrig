@@ -16,4 +16,3 @@
   hold's facts raw under it: its specification's parameters, its
   reason's phrase, its account whole with the acts it names, and its
   revision [in flight: change 7579].
-- **Not yet:** 1, *Why it reached you*: its words say Away's, "unless you’re away" and "even when away", and none says that the dial moved a class [in flight: change 33700].

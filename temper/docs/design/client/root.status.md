@@ -32,4 +32,3 @@
   An agent's task's Close is drawn at each width by its gallery state, the walk of the
   request `ui-walk-3` of 2026-11-06 having tried the fake box for it first, and no walk
   on record presses it.
-- **Not yet:** 1: the forge side watches `away` once the link is live [in flight: change 33702].

@@ -41,4 +41,3 @@
     (`tests/client/tests/suite/status.rs`,
     `a_plans_project_has_its_brief_on_a_return_past_the_sitting`), past the sitting
     on the world's clock advanced by 31 minutes.
-- **Not yet:** 5: the stock classes' stories set Away, not the dial [in flight: change 33705].

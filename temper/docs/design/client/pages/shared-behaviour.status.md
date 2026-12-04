@@ -33,8 +33,6 @@
   - the whole document: a row whose task has ended says "landed…" or "ended…", overturned or not,
     its took still struck, where the request's list has "Overturned: it asks you
     again" first: a refused message leaves the row marked, and its task won't ask.
-- **Not yet:** 1: the pages still draw Away's switch, its phone chip, its toasts and its
-  All projects form, and watch the subject `away` [in flight: change 33702].
 
 - **Departs:** *Decided for you*, its *Overturn*: an `Overturn` whose outcome is no
   answer, unknown after a restart or its link lost, toasts "That was overturned

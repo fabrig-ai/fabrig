@@ -34,4 +34,3 @@
   button of a menu with "Accounts" and "Sign out", where the mock draws the
   person's name as plain text, and a browser over 760 px signs out there rather
   than on the `Accounts` tab. `web/greenfield/README.md` notes it.
-- **Not yet:** 1: the rail's foot and the phone's top bar draw Away's switch and chip [in flight: change 33702].

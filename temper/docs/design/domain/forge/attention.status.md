@@ -24,8 +24,6 @@
   `decided`, so its document lists them until the next mark
   (`temper-engine-domain-forge`, `decided`); no test holds
   that branch's sweep.
-- **Not yet:** 6: the judgement takes Away's bit, and a reach keeps
-  `away` in place of the dial's position [in flight: change 33700].
 
 `branches.md`, section 1 has no known implementation gap in whole-goal child isolation:
 words-only calls and batch members use the nearest held goal branch,
@@ -122,4 +120,3 @@ table holds the reference's two tiers described
   - 5: the caller's person is found through its chat, where the request has
     `domain.core.tasks.delegation`: a chat's goal has the chat as its requester, so
     the root takes jig's `served_chat`, then the chat's person.
-- **Not yet:** 4: Away's switch stands in the dial's place: its row with a spell, `SetAway` and the subject `away`, and `decided` reads the dial from Away's row [in flight: change 33705].
