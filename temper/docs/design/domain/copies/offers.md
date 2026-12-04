@@ -61,7 +61,7 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
   (`README.md`, 6). A project whose ways offer none gives its chat no
   exit.
 - **`deliver { title, body, way }`,** smith's, in the agent's turn,
-  `way` optional on smith's tool (`protocol/charter.md`, 2.1 there) but
+  `way` optional on the tool (smith's `protocol/charter.md`, 2.1) but
   required for a chat. Left out, ``deliver: name a way: land, goal,
   milestone, change``, the chat's exits in `offer` order. Refuse before
   publishing the copy, documents or offer; no number is reserved and no
@@ -217,8 +217,7 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
   budget.
 - **Headed by its way:** a client draws an offer under its way's
   headline, the `ChatExit` of the chat's exits naming its way, and its
-  title, then its prompt; an offer whose way no exit names now, or which
-  names none (8), is headed by its title alone. `temper ctl task show`
+  title, then its prompt; an offer whose way no exit names now is headed by its title alone. `temper ctl task show`
   heads each so (`README.md`, 6), and the terminal's and the browser's
   offers, when their frames come (`../../draft/one-door.md`, 8), draw the
   headline where a question stood.
@@ -673,8 +672,8 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
 - **After landing:** offers retired; the next turn replaying onto the
   tip, a squash's and a repair's work not coming back; a conflict
   keeping the old copy, told.
-- **Upgrades:** a copy record and a Pair work's record of the build
-  before read, offered and accepted as before.
+- **Upgrades:** a named offer survives restart, including the explicit
+  rename in 3.1; no offer is accepted by interpreting a missing name.
 - **Fuzzy:** deliveries, saves, accepts, repairs, revisions of the
   project's ways and closes in any order: one change in flight, never a
   landed offer's commit not the offer's, never an accept at a recipe the

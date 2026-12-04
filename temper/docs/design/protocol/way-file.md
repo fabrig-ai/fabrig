@@ -771,8 +771,10 @@ Focused, with fuzzy where it says, in the reader's crate.
   by name at its next judgement; a stored revision holding one fails
   to resolve the way it touches until the project lands a fix, which is
   judged as any revision is. fabrig's `.temper/` holds neither.
-- **Records:** a work's record and a copy's offers written by the build
-  that offered Pair keep reading (`../domain/copies/offers.md`, 8).
+- **Records:** old work keeps its recipes. No offer without a way is
+  stored when the new build is deployed (`../draft/ways-only.md`, 9);
+  a Pair record never supplies a way missing from a delivery or offer
+  (`../domain/copies/offers.md`, 8).
 - **`takes`' `words`, `documents` and `branch`** are format 1's too, read
   first by the build of C3 (`../draft/one-door.execution.md`); the build
   before refused each by name as a later build's, so a project landing

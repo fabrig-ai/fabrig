@@ -23,7 +23,8 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   edit the offer order without a full gallery editor. Show faults before
   Save; after Save, match the answer to the project and request key. For
   an admitted change, offer Review the change; for a confirmed branch,
-  name it and how to land it in `written.md`, 4's words. Do not infer a
+  name it and how to land it in `../../domain/forge/change/written.md`,
+  4's words. Do not infer a
   receipt from `writing` or show Pushed while a job is pending.
 
 - **The page,** `Settings { project }` (`settings.md`, 1), is How work runs,

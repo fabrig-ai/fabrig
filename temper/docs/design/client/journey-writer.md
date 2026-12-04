@@ -266,8 +266,8 @@ as the browser tiers' does.
 9. **Pushed** as above, where it pushes.
 10. **Opened,** with `--project`: `temper ctl work start --project
     PROJECT --from NAME@COMMIT TEXT` (`ctl/ways.md`, 1), TEXT one argument:
-    SUBJECT, a blank line and BODY. With
-    the budget given and `--key journey-pages-COMMIT`, COMMIT's whole
+    SUBJECT, a blank line and BODY. Give
+    the budget and `--key journey-pages-COMMIT`, COMMIT's whole
     hash: a retry of the same offer after a lost answer, the same
     commit, opens nothing twice, and a new offer at the same tip,
     another commit, opens anew.
