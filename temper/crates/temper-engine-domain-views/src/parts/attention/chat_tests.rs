@@ -185,6 +185,7 @@ fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
         hold_words: None,
         requester_name: None,
         requester_chain: List::with_capacity(0),
+        question: None,
         requester_numbers: Box::new([]),
         goal: None,
         milestone: None,

@@ -3,7 +3,9 @@
 use crate::{Core, Limits, documents, reads::Row};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
-use jig_domain_contract::parts::{Descendant, EndedCounts, HoldDecision, RelatedTask, TaskFacts, TaskHold};
+use jig_domain_contract::parts::{
+    Descendant, EndedCounts, HoldDecision, QuestionNeed, RelatedTask, TaskFacts, TaskHold,
+};
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Map, Queue};
 
@@ -59,18 +61,37 @@ fn related(limits: &Limits, row: &tasks::TaskRecord) -> RelatedTask {
     }
 }
 
-fn lineage(core: &Core, limits: &Limits, project: u32, mut requester: tasks::Party) -> List<RelatedTask> {
+fn lineage(core: &Core, limits: &Limits, project: u32, mut requester: tasks::Party, live: bool) -> List<RelatedTask> {
     let mut ancestors = List::with_capacity(limits.tasks.depth);
     for _ in 0..limits.tasks.depth {
         let tasks::Party::Task(parent) = requester else { break };
         let Some(parent) = core.tasks.task(parent) else { break };
-        if parent.project != project {
+        if parent.project != project || (live && parent.ended_at.is_some()) {
             break;
         }
         ancestors.push(related(limits, parent)).expect("bounded task depth");
         requester = parent.requester;
     }
     ancestors
+}
+
+pub(super) fn question(
+    core: &Core,
+    limits: &Limits,
+    line: &documents::TaskLine,
+    object: documents::InboxObject,
+) -> Option<Box<QuestionNeed>> {
+    let documents::InboxObject::Question { message } = object else { return None };
+    let ticket = core.tasks.question_ticket(line.chip.number, message)?;
+    let sender = core.tasks.task(ticket.asker)?;
+    if sender.project != line.project || sender.ended_at.is_some() {
+        return None;
+    }
+    Some(Box::new(QuestionNeed {
+        message,
+        sender: related(limits, sender),
+        requester_chain: lineage(core, limits, sender.project, sender.requester, true),
+    }))
 }
 
 fn chain_numbers(chain: &List<RelatedTask>) -> Box<[u64]> {
@@ -171,7 +192,7 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
     for (_, child) in &ordered {
         delegates.push(child.clone()).expect("bounded tree");
     }
-    let requester_chain = lineage(core, limits, row.project, row.requester);
+    let requester_chain = lineage(core, limits, row.project, row.requester, false);
     let (goal, milestone) = place(row.number, row.tracked, row.executor(), &requester_chain);
     let ended = row.ended_delegates;
     TaskFacts {
@@ -183,6 +204,7 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
         requester_name: name(core, row.project, row.requester),
         requester_numbers: chain_numbers(&requester_chain),
         requester_chain,
+        question: None,
         goal,
         milestone,
         concluded_at: match row.concluded() {
@@ -201,7 +223,7 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
 }
 
 fn summary(core: &Core, limits: &Limits, row: &tasks::TaskSummary) -> TaskFacts {
-    let requester_chain = lineage(core, limits, row.project, row.requester);
+    let requester_chain = lineage(core, limits, row.project, row.requester, false);
     let (goal, milestone) = place(row.number, row.tracked, row.executor, &requester_chain);
     let ended = &row.ended_delegates;
     TaskFacts {
@@ -213,6 +235,7 @@ fn summary(core: &Core, limits: &Limits, row: &tasks::TaskSummary) -> TaskFacts 
         requester_name: name(core, row.project, row.requester),
         requester_numbers: chain_numbers(&requester_chain),
         requester_chain,
+        question: None,
         goal,
         milestone,
         concluded_at: None,
@@ -301,7 +324,7 @@ fn kept_delegate(limits: &Limits, project: u32, task: u64, row: &Row) -> Option<
 /// A live row left the arena while its history page was in flight. Preserve
 /// the supplied line, but do not invent any of the missing owner facts.
 pub(super) fn from_line(core: &Core, limits: &Limits, line: &documents::TaskLine) -> TaskFacts {
-    let requester_chain = lineage(core, limits, line.project, line.requester);
+    let requester_chain = lineage(core, limits, line.project, line.requester, false);
     let executor = line.chip.details.executor;
     let (goal, milestone) = place(line.chip.number, line.tracked, executor, &requester_chain);
     TaskFacts {
@@ -316,6 +339,7 @@ pub(super) fn from_line(core: &Core, limits: &Limits, line: &documents::TaskLine
         requester_name: name(core, line.project, line.requester),
         requester_numbers: chain_numbers(&requester_chain),
         requester_chain,
+        question: None,
         goal,
         milestone,
         concluded_at: None,

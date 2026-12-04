@@ -174,6 +174,16 @@ pub struct EndedCounts {
 /// How many of a gathering's delegates a parts ask can show as task lines.
 pub const DELEGATE_LINES: usize = 16;
 
+/// A question need's sender, distinct from the task the need links to
+/// (jig/docs/design/domain/engine/views.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct QuestionNeed {
+    pub message: u64,
+    pub sender: RelatedTask,
+    /// Nearest requester first, stopping outside the project's live tasks.
+    pub requester_chain: List<RelatedTask>,
+}
+
 /// The in-process facts alongside a task line. They are not in the client line
 /// (jig/docs/design/domain/engine/peers.md, 5.2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -188,6 +198,8 @@ pub struct TaskFacts {
     pub requester_name: Option<Box<[u8]>>,
     /// Nearest requester first, within the visible project.
     pub requester_chain: List<RelatedTask>,
+    /// Set only for a question need with a live sender in the project.
+    pub question: Option<Box<QuestionNeed>>,
     /// Kept ancestry, even where retention left no words for an ancestor.
     pub requester_numbers: Box<[u64]>,
     pub goal: Option<u64>,

@@ -854,7 +854,7 @@ use super::super::super::decided;
 use temper_protocol_reaches::{Class, Kind, Reason};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Always {
+pub(crate) enum Always {
     Neither,
     Chat,
     Asker,
@@ -862,16 +862,16 @@ pub(super) enum Always {
 
 const IMPLEMENTATION_QUESTION: &[u8] = b"Which behaviour should we keep?";
 
-pub(super) struct AskingHandover {
-    pub(super) world: World,
-    pub(super) chat: engine::Assignment,
-    producer: engine::Assignment,
-    pub(super) change: u64,
-    pub(super) question: u64,
+pub(crate) struct AskingHandover {
+    pub(crate) world: World,
+    pub(crate) chat: engine::Assignment,
+    pub(crate) producer: engine::Assignment,
+    pub(crate) change: u64,
+    pub(crate) question: u64,
     head: Option<Box<[u8]>>,
 }
 
-pub(super) fn asking_handover(
+pub(crate) fn asking_handover(
     way_class: &str,
     project_class: Class,
     always: Always,
@@ -960,17 +960,14 @@ fn next_chat(world: &mut World, chat: u64, after: u64) -> engine::Assignment {
 
 fn open_question(world: &mut World, chat: u64, asker: u64) -> u64 {
     world.drain_cut();
-    let needs =
-        jig_domain_core::test_access::core(world.root.test_engine()).people.inbox_needs(1).expect("person's inbox");
-    let [question] = needs
+    let [question] = live_task(world, chat)
+        .question_lines
         .iter()
-        .filter_map(|entry| match entry.kind {
-            people::EntryKind::Question { message } if entry.task == chat => Some(message),
-            _ => None,
-        })
+        .filter(|line| line.answer.is_none())
+        .map(|line| line.message)
         .collect::<Vec<_>>()
         .try_into()
-        .expect("one open question in the person's inbox");
+        .expect("one open question at the chat");
     assert_eq!(
         jig_domain_core::test_access::core(world.root.test_engine())
             .tasks

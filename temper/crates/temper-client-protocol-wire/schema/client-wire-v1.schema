@@ -603,7 +603,9 @@ record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
 enum MilestoneLiveGoals { landing, waiting }
 versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none }
 versioned record ChangePart { attention: option Attention }
-versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom }
+enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
+record NeedNode { task: u64 kind: NeedNodeKind }
+versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] }
 
 # A project's changes panel uses the same Attention as the task row parts.
 record ChangesAttending { task: u64 title: bytes 256 since: u64 attention: Attention }

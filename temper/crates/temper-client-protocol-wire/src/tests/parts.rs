@@ -238,15 +238,48 @@ fn trial_row_keeps_run_wait_at_its_bound() {
 }
 
 #[test]
-fn need_part_round_trips_three_titles_at_their_bound() {
-    const REQUESTER: u64 = 43;
+fn need_part_keeps_four_nodes_and_three_titles_at_their_bounds() {
+    use v1::NeedNodeKind::{Build, Change, Chat, Goal};
+    const CHAT: u64 = 40;
     const MILESTONE: u64 = 41;
     const GOAL: u64 = 42;
+    const CHANGE: u64 = 43;
+    const BUILD: u64 = 44;
     let from = |task| Some(v1::ChangeFrom { task, title: bytes(PROVENANCE_TITLE_BYTES) });
-    let part = v1::NeedPart { requester: from(REQUESTER), milestone: from(MILESTONE), goal: from(GOAL) };
-    let encoded = part.encode(&v1::CEILINGS).expect("three titles at the schema bound");
+    let path = List::from_boxed(Box::new([
+        v1::NeedNode { task: BUILD, kind: Build },
+        v1::NeedNode { task: CHANGE, kind: Change },
+        v1::NeedNode { task: GOAL, kind: Goal },
+        v1::NeedNode { task: CHAT, kind: Chat },
+    ]));
+    let mut part = v1::NeedPart { requester: from(CHANGE), milestone: from(MILESTONE), goal: from(GOAL), path };
+    let limits = &v1::CEILINGS;
+    let encoded = part.encode(limits).expect("four nodes and three titles at the schema bound");
     assert!(encoded.len() <= usize::try_from(crate::NEED_PART_BYTES).expect("need kind bound"));
-    assert_eq!(crate::decode_need_part(&encoded, &fixtures::limits()), Some(part));
+    assert_eq!(crate::decode_need_part(&encoded, limits).as_ref(), Some(&part));
+
+    let mut five = List::with_capacity(part.path.len() + 1);
+    for node in &part.path {
+        five.push(node.clone()).expect("path node");
+    }
+    five.push(v1::NeedNode { task: MILESTONE, kind: v1::NeedNodeKind::Milestone }).expect("fifth node");
+    part.path = five;
+    assert_eq!(part.encode(limits).expect_err("five nodes"), bound(v1::paths::NEED_PART_PATH));
+}
+
+#[test]
+fn a_need_part_without_the_path_field_defaults_to_empty() {
+    let limits = &v1::CEILINGS;
+    let part = v1::NeedPart {
+        requester: Some(v1::ChangeFrom { task: 3, title: Box::from(b"Build it".as_slice()) }),
+        milestone: None,
+        goal: None,
+        path: List::with_capacity(0),
+    };
+    let encoded = part.encode(limits).expect("need part");
+    let legacy = encoded.strip_suffix(&0_u32.to_be_bytes()).expect("empty path count");
+    assert_eq!(crate::decode_need_part(legacy, limits), Some(part));
+    assert!(crate::decode_need_part(without_last_byte(&encoded, 0), limits).is_none());
 }
 
 #[test]

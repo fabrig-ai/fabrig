@@ -421,7 +421,9 @@ Mode: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 MoveWork: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 MovedHead: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 NamePast: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-NeedPart: ceilings encoded=809 decoded=768; at_most(3) encoded=50 decoded=9
+NeedNode: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+NeedNodeKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+NeedPart: ceilings encoded=849 decoded=832; at_most(3) encoded=81 decoded=57
 NewForge: ceilings encoded=8728 decoded=8702; at_most(3) encoded=41 decoded=15
 NotDrawn: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Offer: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
