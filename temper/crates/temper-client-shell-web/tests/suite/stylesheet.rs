@@ -438,10 +438,6 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
     assert_eq!(property_values(grid, "block-size"), ["100%"]);
     assert_eq!(property_values(".temper-home-area", "min-block-size"), ["205px", "302px"]);
     assert_eq!(property_values(grid, "grid-template-rows"), ["minmax(0, 1fr)", "repeat(2, minmax(0, 1fr))"]);
-    let running = ".temper-home-tile-running";
-    assert_eq!(property_values(running, "display"), ["flex"]);
-    assert_eq!(property_values(running, "flex-direction"), ["column"]);
-    assert!(property_values(running, "margin-block-start").is_empty(), "the names start under the number");
     assert_eq!(property_values(".temper-home-tile-foot", "margin-block-start"), ["auto"]);
     let wide_only = ".temper-home-tile-wide-only";
     let narrow_only = ".temper-home-tile-narrow-only";
@@ -532,6 +528,43 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
     assert_eq!(property_values(".temper-home-tile-hours", "block-size"), ["36px"]);
     assert_eq!(property_values(".temper-home-tile-hour", "color"), ["var(--gf-line-2)"]);
     assert_eq!(property_values(".temper-home-tile-after-read", "color"), ["var(--gf-good)"]);
+}
+
+#[test]
+fn tasks_fits_both_full_cuts_in_the_stock_tiles() {
+    // The grid, padding, border and headline fonts are held by dashboard_tiles_keep_their_grid_type_and_signals.
+    const LABEL_BLOCK: f64 = 12.5 * 1.5;
+    const TILE_INSETS: f64 = 14.0 + 12.0 + 2.0;
+    const WIDE_TILE: f64 = 205.0;
+    const NARROW_TILE: f64 = (302.0 - 8.0) / 2.0;
+    const ROW_FONT: f64 = 13.5;
+    const WIDE_HEADLINE: f64 = 34.0 * 1.2;
+    const NARROW_HEADLINE: f64 = 28.0 * 1.2;
+    let row_leading = |container: &str| {
+        let selector = format!("{container} > .temper-home-tile-line");
+        let values = property_values(&selector, "line-height");
+        let [leading] = values.as_slice() else { panic!("one Tasks line-height for {selector}") };
+        let leading: f64 = leading.strip_suffix("px").unwrap().parse().unwrap();
+        assert!(leading >= ROW_FONT, "the {container} rows must not clip their font");
+        leading
+    };
+    let running = ".temper-home-tile-running";
+    assert_eq!(property_values(running, "display"), ["flex"]);
+    assert_eq!(property_values(running, "flex-direction"), ["column"]);
+    assert!(property_values(running, "margin-block-start").is_empty(), "the names start under the number");
+    let name = row_leading(running);
+    let foot = row_leading(".temper-home-tile-tasks-foot");
+    let suffix = ".temper-home-tile-tasks-suffix";
+    assert_eq!(property_values(suffix, "font"), ["13.5px/1.2 var(--gf-sans)"]);
+    assert_eq!(property_values(suffix, "color"), ["var(--gf-muted)"]);
+    assert_eq!(property_values(suffix, "margin-inline-start"), ["6px"]);
+    assert!(property_values(suffix, "display").is_empty(), "the suffix stays inline with the number");
+    for (tile, headline, names, footer) in
+        [(WIDE_TILE, WIDE_HEADLINE, 5.0, 3.0), (NARROW_TILE, NARROW_HEADLINE, 3.0, 1.0)]
+    {
+        let used = TILE_INSETS + LABEL_BLOCK + headline + names * name + footer * foot;
+        assert!(used <= tile, "Tasks needs {used}px in the stock {tile}px tile");
+    }
 }
 
 #[test]

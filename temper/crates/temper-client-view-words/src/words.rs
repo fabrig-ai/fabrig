@@ -1169,14 +1169,25 @@ pub enum Word {
     HomeWriting,
     HomeWritingSeconds,
     HomeWritingMinutes,
-    HomeRunning,
+    HomeTasks,
     HomeLandingQueue,
     HomeLandedToday,
     HomeTileNamedCount,
     HomeTileOther,
     HomeTileQueued,
     HomeTileIdle,
-    HomeTileQueuedIdle,
+    HomeTilePhasePair,
+    HomeTileTaskWaiting,
+    HomeTileClosing,
+    HomeTilePaused,
+    HomeTileStuck,
+    HomeTileNotRunning,
+    HomeTileQueuedTitle,
+    HomeTileIdleTitle,
+    HomeTileWaitingTitle,
+    HomeTileClosingTitle,
+    HomeTilePausedTitle,
+    HomeTileStuckTitle,
     HomeTileMoved,
     HomeTileMovedNow,
     HomeTileBatchOne,
@@ -2500,7 +2511,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3074;
+// Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
+const PHRASES: u32 = 3085;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2533,10 +2545,11 @@ const PHRASES: u32 = 3074;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5817;
+// Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
+const SEGMENTS: u32 = 5838;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71030;
-const ALL: [Word; 2315] = [
+const ENGLISH_BYTES: u32 = 71556;
+const ALL: [Word; 2326] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3640,14 +3653,25 @@ const ALL: [Word; 2315] = [
     Word::HomeWriting,
     Word::HomeWritingSeconds,
     Word::HomeWritingMinutes,
-    Word::HomeRunning,
+    Word::HomeTasks,
     Word::HomeLandingQueue,
     Word::HomeLandedToday,
     Word::HomeTileNamedCount,
     Word::HomeTileOther,
     Word::HomeTileQueued,
     Word::HomeTileIdle,
-    Word::HomeTileQueuedIdle,
+    Word::HomeTilePhasePair,
+    Word::HomeTileTaskWaiting,
+    Word::HomeTileClosing,
+    Word::HomeTilePaused,
+    Word::HomeTileStuck,
+    Word::HomeTileNotRunning,
+    Word::HomeTileQueuedTitle,
+    Word::HomeTileIdleTitle,
+    Word::HomeTileWaitingTitle,
+    Word::HomeTileClosingTitle,
+    Word::HomeTilePausedTitle,
+    Word::HomeTileStuckTitle,
     Word::HomeTileMoved,
     Word::HomeTileMovedNow,
     Word::HomeTileBatchOne,
@@ -6008,14 +6032,25 @@ impl Word {
             Self::HomeWriting => 10211,
             Self::HomeWritingSeconds => 10261,
             Self::HomeWritingMinutes => 10262,
-            Self::HomeRunning => 10212,
+            Self::HomeTasks => 10338,
             Self::HomeLandingQueue => 10214,
             Self::HomeLandedToday => 10215,
             Self::HomeTileNamedCount => 10243,
             Self::HomeTileOther => 10244,
             Self::HomeTileQueued => 10251,
             Self::HomeTileIdle => 10252,
-            Self::HomeTileQueuedIdle => 10253,
+            Self::HomeTilePhasePair => 10339,
+            Self::HomeTileTaskWaiting => 10340,
+            Self::HomeTileClosing => 10341,
+            Self::HomeTilePaused => 10342,
+            Self::HomeTileStuck => 10343,
+            Self::HomeTileNotRunning => 10344,
+            Self::HomeTileQueuedTitle => 10345,
+            Self::HomeTileIdleTitle => 10346,
+            Self::HomeTileWaitingTitle => 10347,
+            Self::HomeTileClosingTitle => 10348,
+            Self::HomeTilePausedTitle => 10349,
+            Self::HomeTileStuckTitle => 10350,
             Self::HomeTileMoved => 10248,
             Self::HomeTileMovedNow => 10281,
             Self::HomeTileBatchOne => 10269,
@@ -7493,6 +7528,10 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
         return Ok(copies.chat_exit_headline.max(copies.chat_exit_name).saturating_mul(3));
     }
 
+    if word == Word::HomeTilePhasePair {
+        return Ok(18); // "waiting " and a u32 count.
+    }
+
     // The branch is a wire name; the activity and its short span are closed words (client/pages/home.md, 1.1).
     if word == Word::HomeTileMovedNow || word == Word::HomeTileMoved && !last {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.project_status_branch);
@@ -8789,14 +8828,25 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeWriting => (&[b"The status agent is writing your brief"], &[]),
         Word::HomeWritingSeconds => (&[b" \xc2\xb7 ", b" s"], &[Number]),
         Word::HomeWritingMinutes => (&[b" \xc2\xb7 ", b" min"], &[Number]),
-        Word::HomeRunning => (&[b"Running"], &[]),
+        Word::HomeTasks => (&[b"Tasks"], &[]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
         Word::HomeLandedToday => (&[b"Landed today"], &[]),
         Word::HomeTileNamedCount => (&[b"", b" ", b""], &[Name, Number]),
         Word::HomeTileOther => (&[b"other ", b""], &[Number]),
         Word::HomeTileQueued => (&[b"queued ", b""], &[Number]),
         Word::HomeTileIdle => (&[b"idle ", b""], &[Number]),
-        Word::HomeTileQueuedIdle => (&[b"queued ", b" \xc2\xb7 idle ", b""], &[Number, Number]),
+        Word::HomeTilePhasePair => (&[b"", b" \xc2\xb7 ", b""], &[Name, Name]),
+        Word::HomeTileTaskWaiting => (&[b"waiting ", b""], &[Number]),
+        Word::HomeTileClosing => (&[b"closing ", b""], &[Number]),
+        Word::HomeTilePaused => (&[b"paused ", b""], &[Number]),
+        Word::HomeTileStuck => (&[b"stuck ", b""], &[Number]),
+        Word::HomeTileNotRunning => (&[b"not running ", b""], &[Number]),
+        Word::HomeTileQueuedTitle => (&[b"wants a run, and waits for a worker, an account, or its retry after a failed attempt."], &[]),
+        Word::HomeTileIdleTitle => (&[b"an agent between turns, until a message, an answer or its sub-tasks wake it. No worker, no tokens."], &[]),
+        Word::HomeTileWaitingTitle => (&[b"not started yet: a task it depends on isn't done, or a resource it needs is taken."], &[]),
+        Word::HomeTileClosingTitle => (&[b"its work is over, and it is settling: its sub-tasks closing, its last effects going out."], &[]),
+        Word::HomeTilePausedTitle => (&[b"a person paused it."], &[]),
+        Word::HomeTileStuckTitle => (&[b"temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it."], &[]),
         Word::HomeTileMoved => (&[b"", b" moved ", b" ago"], &[Name, Name]),
         Word::HomeTileMovedNow => (&[b"", b" moved just now"], &[Name]),
         Word::HomeTileBatchOne => (&[b"batch of 1 change"], &[]),

@@ -145,6 +145,10 @@ pub struct Running {
     pub narrow_other: u64,
     pub queued: u32,
     pub idle: u32,
+    pub waiting: u32,
+    pub closing: u32,
+    pub paused: u32,
+    pub stuck: u32,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -322,7 +326,18 @@ fn running(summary: &c::ProjectSummary, reads: &Reads) -> Running {
             })
             .expect("ordered rows fit");
     }
-    Running { count, names, wide_other, narrow_other, queued: summary.queued, idle: summary.idle }
+    Running {
+        count,
+        names,
+        wide_other,
+        narrow_other,
+        queued: summary.queued,
+        idle: summary.idle,
+        waiting: summary.waiting,
+        closing: summary.closing,
+        paused: summary.paused,
+        stuck: summary.stuck,
+    }
 }
 
 fn name_slots(live: u32, rows: u32) -> u32 {

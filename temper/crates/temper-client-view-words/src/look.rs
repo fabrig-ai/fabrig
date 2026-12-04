@@ -1709,7 +1709,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-hour",
         b"temper-home-tile-after-read",
         b"temper-home-tile-running",
-        b"temper-home-tile-queued-idle",
+        b"temper-home-tile-tasks-foot",
         b"temper-home-pale",
         b"temper-home-pale-row",
         b"temper-home-writing",
@@ -1726,7 +1726,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-faded",
         b"temper-home-tile-branch-clip",
         b"temper-home-tile-landed-number",
-        b"temper-reserved-916",
+        b"temper-home-tile-tasks-suffix",
         b"temper-reserved-917",
         b"temper-reserved-918",
         b"temper-reserved-919",
@@ -2324,7 +2324,8 @@ pub const HOME_TILE_HOURS: Style = Style { owner: owner(), token: 895 };
 pub const HOME_TILE_HOUR: Style = Style { owner: owner(), token: 896 };
 pub const HOME_TILE_AFTER_READ: Style = Style { owner: owner(), token: 897 };
 pub const HOME_TILE_RUNNING: Style = Style { owner: owner(), token: 898 };
-pub const HOME_TILE_QUEUED_IDLE: Style = Style { owner: owner(), token: 899 };
+pub const HOME_TILE_TASKS_FOOT: Style = Style { owner: owner(), token: 899 };
+pub const HOME_TILE_TASKS_SUFFIX: Style = Style { owner: owner(), token: 916 };
 pub const HOME_TILE_WIDE_ONLY: Style = Style { owner: owner(), token: 905 };
 pub const HOME_TILE_NARROW_ONLY: Style = Style { owner: owner(), token: 906 };
 pub const HOME_TILE_KIND: Style = Style { owner: owner(), token: 907 };

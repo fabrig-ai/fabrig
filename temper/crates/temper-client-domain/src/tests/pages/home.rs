@@ -3728,18 +3728,22 @@ fn dashboard_running_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
 }
 
 #[test]
-fn dashboard_running_is_unchanged_by_nonrunning_phase_counts() {
+fn dashboard_keeps_the_running_total_separate_from_all_six_phases() {
     let mut f = enter_skipped();
-    let now = Wall::from_nanos(TILE_NOW);
-    let mut summary = running_summary(&[("job", 1, 0)], 2, 0);
-    deliver_summary(&mut f, summary.clone());
-    let before = tile_facts(&f, now);
-    assert_eq!(before.running.as_ref().unwrap().count, 1);
-
-    summary.waiting = 2;
-    summary.paused = 3;
+    let summary = c::ProjectSummary {
+        waiting: 3,
+        closing: 4,
+        paused: 5,
+        stuck: 6,
+        ..running_summary(&[("job", 7, 0), ("review", 2, 3)], 1, 2)
+    };
     deliver_summary(&mut f, summary);
-    assert_eq!(tile_facts(&f, now), before);
+    let running = tile_facts(&f, Wall::from_nanos(TILE_NOW)).running.unwrap();
+    assert_eq!(running.count, 9);
+    assert_eq!(
+        [running.queued, running.idle, running.waiting, running.closing, running.paused, running.stuck],
+        [1, 2, 3, 4, 5, 6]
+    );
 }
 
 #[test]

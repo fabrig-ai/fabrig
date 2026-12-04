@@ -1564,6 +1564,9 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-tile-line { white-space: nowrap; overflow: hidden; }
 .temper-home-tile-branch-clip { text-overflow: ellipsis; }
 .temper-home-tile-running { display: flex; flex-direction: column; }
+.temper-home-tile-running > .temper-home-tile-line,
+.temper-home-tile-tasks-foot > .temper-home-tile-line { line-height: 14.5px; }
+.temper-home-tile-tasks-suffix { margin-inline-start: 6px; color: var(--gf-muted); font: 13.5px/1.2 var(--gf-sans); }
 .temper-home-tile-narrow-only { display: none; }
 .temper-home-tile-kind::before { content: ""; display: inline-block; inline-size: 7px; block-size: 7px; margin-inline-end: 7px; border-radius: 50%; vertical-align: 1px; background: var(--temper-home-kind, var(--gf-line-2)); }
 .temper-home-tile-kind-1 { --temper-home-kind: var(--gf-kind-1); }
