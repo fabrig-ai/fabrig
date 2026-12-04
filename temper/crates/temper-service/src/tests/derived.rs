@@ -51,6 +51,10 @@ fn names(found: &[u8], figure: &[u8], source: &[u8]) {
 }
 #[test]
 fn stock_engine_link_cap_holds_the_fleet_ceiling() {
+    // The stock output room adds 32 * (1_048_576 / 64 + 1) * 28 = 14_680_960 bytes
+    // to the 1_180_630_612-byte cap without output.
+    // Both output notices carry task (8), attempt (8) and number (4), plus an 8-byte frame header.
+    const STOCK_ENGINE_CAP_BYTES: u32 = 1_195_311_572;
     let (jig, own) = limits::base(derived::LIVE_GOALS, derived::TOOL_PAYLOAD_FLOOR, STOCK).unwrap();
     let mut settings = fixtures::engine();
     settings.jig.limits = jig;
@@ -58,7 +62,7 @@ fn stock_engine_link_cap_holds_the_fleet_ceiling() {
     let limits = crate::workers::limits(&settings).expect("stock engine link");
     assert_eq!(limits.sizes.slots, 32);
     let cap = jig_protocol_worker_wire::sizes::engine_cap(&limits.sizes, limits.room).expect("fits the u32");
-    assert_eq!(cap.bytes, 1_180_630_612);
+    assert_eq!(cap.bytes, STOCK_ENGINE_CAP_BYTES);
     assert!(cap.bytes >= limits.room, "room for a fitted assignment and its notices");
 }
 
