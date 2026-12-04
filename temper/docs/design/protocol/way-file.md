@@ -21,7 +21,7 @@ and its exits are `../domain/copies/README.md`.
 
 - **A way's file** (2) is a heading, a `start` and at most 8 task
   recipes, `[tasks.NAME]`, with an optional `[reaches]` table (5), and
-  `takes`, what its start reads from a chat's offer (4.4): a way that
+  `takes`, what its start reads from whoever hands work in (4.4): a way that
   takes something is one of the chat's exits.
 - **A recipe** (3) says its executor and, by what that executor is, its
   contract, holdings, edges, wakes and figures, and for a change or a
@@ -53,7 +53,7 @@ TOML read by `skein-toml` (`skein/docs/design/data/toml.md`), within
 | `start` | the name of one of its `tasks` | a fault |
 | `tasks` | a table of 1 to 8 recipes, each key a name (`temper-dir.md`, 4) | a fault |
 | `reaches` | a classes table (5) | the defaults' (6) |
-| `takes` | what its start reads from a chat's offer (4.4): an array of `diff`, `branch`, `words` and `documents`, none twice | none: no chat offers it |
+| `takes` | what its start reads at any door (4.4): an array of `diff`, `branch`, `words` and `documents`, none twice | none: no chat offers it |
 
 - **The way's name** is its file's stem; its tasks' names are its own
   (`../draft/ways.md`, section 9), and name nothing outside it. `chat`
@@ -223,7 +223,7 @@ gathers; `build` is an agent``.
 | Member | Its value | Absent |
 |---|---|---|
 | `into` | `"parent"`, the branch its starter holds; `"base"`, the repository's landing branch | `"base"` |
-| `producer` | an agent recipe with `contract = "change"`; or `"handed"`, a head its requester hands in by accepting a chat's offer, the start of a landing exit (4.4; `../domain/copies/offers.md`, 3) | a fault |
+| `producer` | an agent recipe with `contract = "change"`; or `"handed"`, code handed in at the start of a way that takes `diff` (4.4) | a fault |
 | `gates` | an array of agent recipes with `contract = "verdict"`, none twice; `[]` none | the defaults' for its `into` (6) |
 | `landing` | 4.3 | the defaults' for its `into` |
 | `questions` | `"up"` or `"none"`, how its producer's questions travel | the defaults' |
@@ -269,26 +269,25 @@ of at most 4 tables `{ role, people, freshness }`:
   3); a `landing` table written whole still leaves the members it omits
   to the layer below.
 
-### 4.4 `takes`, and a landing exit
+### 4.4 What a way takes
 
-`takes` (2) says what a way's start reads from a chat's offer
-(`../draft/one-door.md`, 4.2); the chat's exits are the ways `offer`
-names that have it, in `offer`'s order (`temper-dir.md`, 3.1).
+`takes` (2) says what a way's start reads from any door
+(`../draft/ways-only.md`, 4.5). The chat's exits are the offered ways
+with nonempty `takes`, in `offer` order (`temper-dir.md`, 3.1).
 
 | Value | What the way's work gets |
 |---|---|
-| `diff` | the offered commit lands, as a change from the chat's offer ref |
+| `diff` | the code handed in lands under the change recipe: an offer's commit, a pushed branch's head or the files Save writes |
 | `documents` | the chat's documents at the offer's commit of them: an agent's or each gathered goal's own documents start there; a change's agents read them, read-only (`../domain/documents/README.md`, 2 and 5) |
-| `branch` | its branch starts at the offered commit (`../domain/copies/offers.md`, 3.2) |
+| `branch` | its work's branch starts at the commit handed in (`../domain/copies/offers.md`, 3.2) |
 | `words` | the offer's title and body, as its request; a way without `words` gets the title alone |
 
-- **An exit's kind is its recipe's, not its name's:** a way whose
-  `start` is a change with `producer = "handed"` and whose `takes` is
-  `["diff"]` is a **landing exit**, its accept the person's change
-  (`../domain/copies/offers.md`, 3); any other way with `takes` is a
-  **delegate exit**, its accept starting the way's work beneath the chat
-  (`../domain/copies/offers.md`, 3.2). `land` is only the stock's name
-  for a landing exit, reserved by nothing.
+- **Each door hands in what it holds.** Accept hands in the named offer
+  (`../domain/copies/offers.md`, 3); `work start --from` hands in a
+  repository branch as `diff` if taken, otherwise as `branch`. It gives
+  no documents. Save hands in the files its batch writes as `diff`. A
+  run gives words alone. Outside an accept, words are the request's,
+  whether or not `takes` names `words`.
 - **What combines:** `diff` alone; `branch` with `words` or `documents`,
   never with `diff`; `words` and `documents` with each other. A fault
   names both: ``.temper/ways/land.toml:6: `takes`: `diff` takes nothing
@@ -313,12 +312,10 @@ names that have it, in `offer`'s order (`temper-dir.md`, 3.1).
   only a change that writes the file is refused for it; anywhere else
   the way reads with no `takes`, the value every reader gives (7), so it
   is no exit, and a file that landed with it keeps reading (11).
-- **At most one landing exit** among the ways `offer` names, judged with
-  `ways.toml` (9): ``.temper/ways.toml:2: `offer` names two landing
-  exits, `land` and `ship`; a project offers one``.
-- **No start makes a landing exit's work** (9;
-  `../domain/ways/README.md`, 2): only an accept does. A way with
-  `takes` and another start is still started directly too.
+- **Several ways may take `diff`.** Each needs code to start. Save and
+  `work start --from` with no named way take the first in `offer` order;
+  no-code defaults, and the ways a standing role's brief lists for its
+  `start`, skip all of them. Neither delivery nor accept guesses a name.
 
 ### 4.5 `share`
 
@@ -592,7 +589,7 @@ each a whole line from its first byte:
   that `build`, an `implementer`, produces. `milestone` gathers such a
   goal, landing `into = "base"` with `gates = []`; its change lands
   `into = "parent"`.
-- **`land`,** the stock's landing exit, is `../draft/one-door.md`, 7's
+- **`land`,** the stock way taking `diff`, is `../draft/one-door.md`, 7's
   file whole: `headline = "Land what you and the agent made"`, `line =
   "The change you made together, checked by CI, lands in main."`,
   `start = "land"` and `takes = ["diff"]`; its one recipe, `land`, a
@@ -617,11 +614,9 @@ In `temper-dir.md`, 8's order, a file's lines in order:
 
 - **`ways.toml`:** `[defaults]`' and `[tasks]`' keys and values (6),
   `[chat]`'s members (6.1), then `default`: a way's name,
-  ``.temper/ways.toml:3: `default`: a way's name``, never a landing
-  exit, ``.temper/ways.toml:3: `default` names `land`, a landing exit,
-  which only an accept starts``; a table there is not read
-  (`temper-dir.md`, 3.1). Then at most one landing exit among the ways
-  `offer` names (4.4).
+  ``.temper/ways.toml:3: `default`: a way's name``, never one taking
+  `diff`, ``.temper/ways.toml:3: `default` names `land`, which needs
+  code handed in``; a table there is not read (`temper-dir.md`, 3.1).
 - **Each way's file:** its keys (2), `line`'s length among them where
   the tree it is laid on lacks the file, each recipe's members (3, 4), the
   recipes agreeing (3.2), its `takes` (4.4), on a person's start alike
@@ -676,9 +671,9 @@ Focused, with fuzzy where it says, in the reader's crate.
   `takes` on a person's start refused at its line where the file is
   laid on nothing or the tree it is laid on holds it otherwise, and read
   with no `takes`, no fault and no exit where that tree holds it byte
-  for byte or is itself; a handed change outside a landing exit refused; two landing
-  exits offered refused; a landing exit named as `default`
-  refused; the kind of each stock way and of a project's own.
+  for byte or is itself; a handed change without `diff` refused; two
+  ways taking `diff` offered with no fault; either named as `default`
+  refused; the inputs of each stock way and of a project's own.
 - **`[chat]`** (6.1): read as written and left out; each member's fault,
   `holds` and `conversation` missing among them; `holds = ["copy"]` and
   `offers` in a way's file refused with their lines; a `[default]`
