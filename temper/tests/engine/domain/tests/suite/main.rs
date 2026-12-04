@@ -77,6 +77,7 @@ mod fuzzy {
     mod roles;
     mod see;
     mod walking;
+    mod work_source;
     mod workload;
 }
 

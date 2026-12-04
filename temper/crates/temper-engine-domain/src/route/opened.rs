@@ -56,9 +56,13 @@ pub(super) fn submit(
     }
 }
 
-fn repository(domain: &Domain, call: &forge::OpenChange) -> Result<forge::Repository, forge::OpenRefusal> {
-    let repositories = domain.forge.opening_repositories(call.project);
-    if let Some(named) = &call.repository {
+pub(super) fn repository(
+    domain: &Domain,
+    project: u32,
+    wanted: Option<&forge::DraftRepository>,
+) -> Result<forge::Repository, forge::OpenRefusal> {
+    let repositories = domain.forge.opening_repositories(project);
+    if let Some(named) = wanted {
         for repository in &repositories {
             if repository.owner == named.owner && repository.name == named.name {
                 return Ok((*repository).clone());
@@ -88,7 +92,7 @@ fn member(
     call: forge::OpenChange,
     offer: Option<&super::work::CreatingOffer>,
 ) -> Result<people::Member, forge::ApplicationOutcome> {
-    let repository = match repository(domain, &call) {
+    let repository = match repository(domain, call.project, call.repository.as_ref()) {
         Ok(repository) => repository,
         Err(why) => return Err(forge::ApplicationOutcome::OpenRefused(why)),
     };

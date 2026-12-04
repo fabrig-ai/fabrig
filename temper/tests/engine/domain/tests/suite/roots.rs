@@ -366,7 +366,7 @@ fn a_project_without_a_startable_way_names_its_own_offers() {
     for (key, way, why) in [
         (151, None, "no default way in acme; it offers land"),
         (152, Some(b"fast".as_slice()), "way `fast` isn't offered in acme; it offers land"),
-        (153, Some(b"land".as_slice()), "way `land` is a landing exit, which only an accept starts; acme offers land"),
+        (153, Some(b"land".as_slice()), "way `land` lands code you hand in: give --from BRANCH"),
     ] {
         work::exact_refusal(work::start(&mut world, key, work::call(way)), why);
     }

@@ -4,6 +4,7 @@ pub(super) mod following;
 pub(super) mod members;
 pub(super) mod offers;
 pub(super) mod repair;
+mod source;
 pub(super) mod tool;
 
 use super::{Decision, Domain, Env, Limits, Work, core, forge, forge_route, people, tasks};
@@ -164,8 +165,7 @@ fn start(
             description,
         });
     }
-    let way = offers::select(domain, project, &catalog, call.way.as_deref())?;
-    offers::check_party_start(domain, project, &catalog, &way)?;
+    let way = offers::select_direct(domain, project, &catalog, call.way.as_deref(), call.from.is_some())?;
     let start = StartRecipe::Way(way);
     let selection = Selection { person, start, origin: catalog.origin(), grant: None, roster: facts.roster.as_ref() };
     root_start(domain, env, decision, values, selection)
@@ -233,18 +233,30 @@ fn root_member(
 ) -> Result<Member, Refusal> {
     let person = selection.person;
     let call = values.call;
-    if let StartRecipe::Way(way) = &selection.start {
-        temper_engine_domain_ways::work::offers::check_start(way)?;
-    }
+    let from = if let StartRecipe::Way(way) = &selection.start {
+        temper_engine_domain_ways::work::offers::check_direct_start(way, call.from.is_some())?;
+        match &call.from {
+            Some(from) => Some(source::resolve(domain, env, call, from, &way.takes)?),
+            None => None,
+        }
+    } else {
+        None
+    };
     let resolved = resolution(domain, env, decision, call.project, &selection, &call.values)?;
+    let handed = match from {
+        Some(source::Selected { repository, input: Some(input) }) => Some(members::HandedChange { repository, input }),
+        Some(source::Selected { input: None, .. }) => {
+            // Do not admit a start that would hold a branch at a different commit than requested.
+            return Err(words(b"starting a held branch from --from needs a pinned source"));
+        }
+        None => None,
+    };
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
     check_inputs(domain.config.forge_connector, &resolved.recipes.name, recipe, call)?;
     if copies::holds_copy(domain, recipe) {
         copies::admit(domain, call.project, person)?;
     }
-    let mut member = members::fill(domain, env.wall, values, None, &resolved.recipes, recipe)?;
-    member.delegate.recipes = Some(Box::new(resolved.recipes));
-    Ok(member)
+    members::resolved_root(domain, env, values, resolved, handed)
 }
 
 fn description(recipes: &tasks::Recipes, ignored: Box<[Box<[u8]>]>) -> forge::WorkDescription {

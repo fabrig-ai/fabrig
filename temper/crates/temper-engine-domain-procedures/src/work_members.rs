@@ -100,6 +100,9 @@ pub fn gather(inputs: Inputs<'_>, wall: Wall, row: &tasks::RunContext, values: M
         ])));
     };
     let recipe = recipes.named(gathers).expect("the gathered recipe is kept");
+    if values.call.from.is_some() {
+        return Err(words(b"--into adds gathered work: leave out --from"));
+    }
     check_inputs(inputs.connector, &recipes.name, recipe, values.call)?;
     fill(inputs, wall, values, Some(row), recipes, recipe)
 }
@@ -141,6 +144,19 @@ pub fn fill(
     recipes: &Recipes,
     recipe: &Recipe,
 ) -> Result<Member, Refusal> {
+    fill_with_parameters(inputs, wall, values, parent, recipes, recipe, None)
+}
+
+/// A handed change supplies its already resolved repository, destination and source parameters.
+pub fn fill_with_parameters(
+    inputs: Inputs<'_>,
+    wall: Wall,
+    values: Making<'_>,
+    parent: Option<&tasks::RunContext>,
+    recipes: &Recipes,
+    recipe: &Recipe,
+    prepared: Option<Box<[tasks::Parameter]>>,
+) -> Result<Member, Refusal> {
     let Making { call, requester, .. } = values;
     if holds_copy(inputs.connector, recipe)
         && let Err(reason) = temper_engine_domain_translate::copy_home(inputs.forge, call.project)
@@ -167,7 +183,10 @@ pub fn fill(
     } else {
         models::choice(charter_settings, catalogue, executor, call.llm.as_ref(), None)
     };
-    let parameters = parameters(inputs, recipe, call)?;
+    let parameters = match prepared {
+        Some(parameters) => parameters,
+        None => parameters(inputs, recipe, call)?,
+    };
     let member = work::fill(
         recipe,
         MemberValues { call, charter, executor, authority, budget, llm, ignored, parameters, first: parent.is_none() },

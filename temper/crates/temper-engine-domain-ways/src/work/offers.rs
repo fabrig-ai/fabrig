@@ -106,14 +106,38 @@ pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> R
     }
 }
 
-/// Name the offered ways when a party names an exit that cannot start directly.
-pub fn check_party_start(project: &[u8], catalog: &Catalog<'_>, way: &Way) -> Result<(), Refusal> {
-    if is_landing(way)
-        && let Err(Refusal::Words(why)) = check_start(way)
-    {
-        return Err(Refusal::Words(bytes::concat(&[&why, b"; ", project, b" offers ", &list_names(&names(catalog))])));
+/// The first offered way taking a diff, for an unnamed source start or a Save.
+pub fn first_diff(catalog: &Catalog<'_>) -> Result<Option<Way>, Refusal> {
+    for name in names(catalog) {
+        let way = read_way(catalog, &name)?;
+        if takes_diff(&way) {
+            return Ok(Some(way));
+        }
     }
-    Ok(())
+    Ok(None)
+}
+
+pub fn select_direct(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>, from: bool) -> Result<Way, Refusal> {
+    if wanted.is_none() && from {
+        return match first_diff(catalog)? {
+            Some(way) => Ok(way),
+            None => Err(Refusal::Words(bytes::concat(&[project, b" offers no way that lands code you hand in"]))),
+        };
+    }
+    select(project, catalog, wanted)
+}
+
+/// Check a direct start's code input against the selected way, not its executor.
+pub fn check_direct_start(way: &Way, from: bool) -> Result<(), Refusal> {
+    let diff = takes_diff(way);
+    let why: &[u8] = if diff && !from {
+        b"` lands code you hand in: give --from BRANCH"
+    } else if from && !diff && !way.takes.contains(&method::Take::Branch) {
+        b"` takes no code: leave out --from"
+    } else {
+        return check_conversation(way);
+    };
+    Err(Refusal::Words(bytes::concat(&[b"way `", &way.name, why])))
 }
 
 /// Select the offered start of a follow, excluding landing exits from the alternatives.
@@ -192,6 +216,10 @@ pub fn check_start(way: &Way) -> Result<(), Refusal> {
             b"` is a landing exit, which only an accept starts",
         ])));
     }
+    check_conversation(way)
+}
+
+fn check_conversation(way: &Way) -> Result<(), Refusal> {
     let recipe = start_recipe(way);
     if let method::Executor::Agent { .. } = recipe.executor
         && recipe.conversation == Some(true)
