@@ -1,9 +1,26 @@
 //! Scripted records, without an engine domain (protocol/store/testing.md, 1).
 use jig_domain_core as core;
+use jig_domain_core_vocabulary::{
+    OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputGap, OutputPart, OutputPipe, OutputRecord, OutputRun,
+};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_protocol_store::{Limits, Write, sizes};
 use skein_lib::{Duration, Wall};
+/// Register only the output value type; history and turns still use their component logs.
+pub const OUTPUT_SET: jig_protocol_store::OwnerSet = jig_protocol_store::OwnerSet {
+    families: &[jig_protocol_store::KeptFamily {
+        keys: &[],
+        types: &[],
+        frames: None,
+        ..jig_protocol_store::STORE_FAMILIES[3]
+    }],
+    jobs: &[],
+    level: None,
+    ..jig_protocol_store::JIG_STORE_SET
+};
+pub const OUTPUT_SETS: jig_protocol_store::OwnerSets = jig_protocol_store::OwnerSets { sets: &[OUTPUT_SET] };
+
 pub const LIVE: u64 = 21;
 pub const LINKED_PERSON: u64 = 2;
 pub const DEPLOYMENT: [u8; 16] = [18; 16];
@@ -494,21 +511,81 @@ pub fn plain_commit(number: u64) -> Box<[Write]> {
     Box::new([Write::Save(header(number)), Write::Save(live_task(LIVE + 1))])
 }
 
+/// One attempt precedes its process output (protocol/store/output.md, 5).
+#[must_use]
+pub fn attempt(task: u64, number: u64) -> Write {
+    Write::Save(core::Record::Tasks(tasks::Stored::Attempt(tasks::AttemptRow {
+        sources: None,
+        task,
+        attempt: 1,
+        claimed: Some(Wall::from_nanos(number)),
+        started: Some(Wall::from_nanos(number)),
+        ended: None,
+        end: None,
+        phases: None,
+    })))
+}
+
+/// One output commit interleaves records of both processes in the task's log.
+#[must_use]
+pub fn output_commit(number: u64, batch: u64, ends: bool) -> Box<[Write]> {
+    const GAP: u64 = 5;
+    const WIDTH: u64 = 2;
+    let mut writes = vec![Write::Save(header(number))];
+    let mut record = |process, at, part| {
+        writes.push(Write::Output { task: LIVE, record: OutputRecord { attempt: 1, process, at, part } });
+    };
+    let at = batch * (WIDTH + GAP);
+    for (process, label) in [(1, b"build".as_slice()), (2, b"test".as_slice())] {
+        if batch == 0 {
+            record(
+                process,
+                0,
+                OutputPart::Begin(OutputBegin {
+                    label: label.into(),
+                    started: Wall::from_nanos(u64::from(process) * 1_000_000),
+                }),
+            );
+        } else {
+            record(process, at - GAP, OutputPart::Gap(OutputGap { bytes: GAP }));
+        }
+    }
+    for (process, pipe) in [(1, OutputPipe::Stdout), (2, OutputPipe::Stderr)] {
+        record(
+            process,
+            at,
+            OutputPart::Chunk(OutputChunk {
+                bytes: Box::new([
+                    u8::try_from(number).expect("short output story"),
+                    u8::try_from(process).expect("two processes"),
+                ]),
+                runs: Box::new([OutputRun { pipe, length: 2 }]),
+            }),
+        );
+    }
+    if ends {
+        for process in [1, 2] {
+            record(
+                process,
+                at + WIDTH,
+                OutputPart::End(OutputEnd {
+                    ending: OutputEnding::Exited { code: 0 },
+                    ended: Wall::from_nanos(10_000_000),
+                    read: at + WIDTH,
+                    dropped: batch * GAP,
+                }),
+            );
+        }
+    }
+    writes.into_boxed_slice()
+}
+
 /// Several tasks' history shares one atomic commit (protocol/store/logs.md, 10).
 #[must_use]
 pub fn history_commit(number: u64) -> Box<[Write]> {
     let mut writes = vec![Write::Save(header(number))];
     for task in [LIVE, LIVE + 1, LIVE + 2] {
-        writes.push(Write::Save(core::Record::Tasks(tasks::Stored::Attempt(tasks::AttemptRow {
-            sources: None,
-            task,
-            attempt: 1,
-            claimed: Some(Wall::from_nanos(number)),
-            started: Some(Wall::from_nanos(number)),
-            ended: None,
-            end: None,
-            phases: None,
-        }))));
+        writes.push(attempt(task, number));
         writes.push(Write::Save(core::Record::Tasks(tasks::Stored::Hold(tasks::HoldRow {
             task,
             position: number,

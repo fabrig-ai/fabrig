@@ -156,7 +156,8 @@ impl Hosted {
             | crate::Request::Load { .. }
             | crate::Request::Read { .. }
             | crate::Request::Get { .. }
-            | crate::Request::Transcript { .. }) => {
+            | crate::Request::Transcript { .. }
+            | crate::Request::Output { .. }) => {
                 self.drivers.down(&mut self.component, &self.env, request, &mut self.above);
             }
         }
@@ -750,6 +751,7 @@ impl Drivers {
             | crate::Event::Read { .. }
             | crate::Event::Got { .. }
             | crate::Event::Turns { .. }
+            | crate::Event::Output { .. }
             | crate::Event::WindowFailed { .. }
             | crate::Event::Unread { .. }
             | crate::Event::SecretsNotReady { .. }

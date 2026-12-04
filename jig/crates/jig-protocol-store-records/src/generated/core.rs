@@ -2128,6 +2128,201 @@ pub fn turn_record_to_domain(record: crate::core_v6::TurnRecord) -> jig_domain_c
 }
 
 #[must_use]
+pub fn output_begin_to_record(value: &jig_domain_core_vocabulary::OutputBegin) -> crate::core_v6::OutputBegin {
+    let jig_domain_core_vocabulary::OutputBegin { label: field_000000, started: field_000001 } = value;
+    crate::core_v6::OutputBegin {
+        label: field_000000.clone(),
+        started: crate::codec::core::output_wall_to_record(field_000001)
+    }
+}
+
+pub fn output_begin_to_domain(record: crate::core_v6::OutputBegin) -> Result<jig_domain_core_vocabulary::OutputBegin, crate::core_v6::Problem> {
+    let crate::core_v6::OutputBegin { label: field_000000, started: field_000001 } = record;
+    Ok(jig_domain_core_vocabulary::OutputBegin {
+        label: field_000000,
+        started: match crate::codec::core::output_wall_to_domain(field_000001) { Ok(value) => value, Err(reason) => return Err(crate::core_v6::paths::OUTPUT_BEGIN_STARTED.problem(reason)) }
+    })
+}
+
+#[must_use]
+pub fn output_pipe_to_record(value: &jig_domain_core_vocabulary::OutputPipe) -> crate::core_v6::OutputPipe {
+    match value {
+        jig_domain_core_vocabulary::OutputPipe::Stdout => crate::core_v6::OutputPipe::Stdout,
+        jig_domain_core_vocabulary::OutputPipe::Stderr => crate::core_v6::OutputPipe::Stderr,
+    }
+}
+
+#[must_use]
+pub fn output_pipe_to_domain(record: crate::core_v6::OutputPipe) -> jig_domain_core_vocabulary::OutputPipe {
+    match record {
+        crate::core_v6::OutputPipe::Stdout => jig_domain_core_vocabulary::OutputPipe::Stdout,
+        crate::core_v6::OutputPipe::Stderr => jig_domain_core_vocabulary::OutputPipe::Stderr,
+    }
+}
+
+#[must_use]
+pub fn output_run_to_record(value: &jig_domain_core_vocabulary::OutputRun) -> crate::core_v6::OutputRun {
+    let jig_domain_core_vocabulary::OutputRun { pipe: field_000000, length: field_000001 } = value;
+    crate::core_v6::OutputRun {
+        pipe: output_pipe_to_record(field_000000),
+        length: *field_000001
+    }
+}
+
+#[must_use]
+pub fn output_run_to_domain(record: crate::core_v6::OutputRun) -> jig_domain_core_vocabulary::OutputRun {
+    let crate::core_v6::OutputRun { pipe: field_000000, length: field_000001 } = record;
+    jig_domain_core_vocabulary::OutputRun {
+        pipe: output_pipe_to_domain(field_000000),
+        length: field_000001
+    }
+}
+
+pub fn output_chunk_to_record(value: &jig_domain_core_vocabulary::OutputChunk) -> Result<crate::core_v6::OutputChunk, crate::core_v6::Problem> {
+    let jig_domain_core_vocabulary::OutputChunk { bytes: field_000000, runs: field_000001 } = value;
+    Ok(crate::core_v6::OutputChunk {
+        bytes: field_000000.clone(),
+        runs: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::core_v6::paths::OUTPUT_CHUNK_RUNS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = output_run_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+#[must_use]
+pub fn output_chunk_to_domain(record: crate::core_v6::OutputChunk) -> jig_domain_core_vocabulary::OutputChunk {
+    let crate::core_v6::OutputChunk { bytes: field_000000, runs: field_000001 } = record;
+    jig_domain_core_vocabulary::OutputChunk {
+        bytes: field_000000,
+        runs: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = output_run_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+#[must_use]
+pub fn output_gap_to_record(value: &jig_domain_core_vocabulary::OutputGap) -> crate::core_v6::OutputGap {
+    let jig_domain_core_vocabulary::OutputGap { bytes: field_000000 } = value;
+    crate::core_v6::OutputGap {
+        bytes: *field_000000
+    }
+}
+
+#[must_use]
+pub fn output_gap_to_domain(record: crate::core_v6::OutputGap) -> jig_domain_core_vocabulary::OutputGap {
+    let crate::core_v6::OutputGap { bytes: field_000000 } = record;
+    jig_domain_core_vocabulary::OutputGap {
+        bytes: field_000000
+    }
+}
+
+#[must_use]
+pub fn output_ending_to_record(value: &jig_domain_core_vocabulary::OutputEnding) -> crate::core_v6::OutputEnding {
+    match value {
+        jig_domain_core_vocabulary::OutputEnding::Exited { code: field_000000 } => crate::core_v6::OutputEnding::Exited(crate::core_v6::OutputExited {
+            code: *field_000000
+        }),
+        jig_domain_core_vocabulary::OutputEnding::Signalled { signal: field_000000 } => crate::core_v6::OutputEnding::Signalled(crate::core_v6::OutputSignalled {
+            signal: *field_000000
+        }),
+        jig_domain_core_vocabulary::OutputEnding::Deadline => crate::core_v6::OutputEnding::Deadline,
+        jig_domain_core_vocabulary::OutputEnding::Cancelled => crate::core_v6::OutputEnding::Cancelled,
+    }
+}
+
+#[must_use]
+pub fn output_ending_to_domain(record: crate::core_v6::OutputEnding) -> jig_domain_core_vocabulary::OutputEnding {
+    match record {
+        crate::core_v6::OutputEnding::Exited(held) => {
+            let crate::core_v6::OutputExited { code: field_000000 } = held;
+            jig_domain_core_vocabulary::OutputEnding::Exited {
+                code: field_000000
+            }
+        },
+        crate::core_v6::OutputEnding::Signalled(held) => {
+            let crate::core_v6::OutputSignalled { signal: field_000000 } = held;
+            jig_domain_core_vocabulary::OutputEnding::Signalled {
+                signal: field_000000
+            }
+        },
+        crate::core_v6::OutputEnding::Deadline => jig_domain_core_vocabulary::OutputEnding::Deadline,
+        crate::core_v6::OutputEnding::Cancelled => jig_domain_core_vocabulary::OutputEnding::Cancelled,
+    }
+}
+
+#[must_use]
+pub fn output_end_to_record(value: &jig_domain_core_vocabulary::OutputEnd) -> crate::core_v6::OutputEnd {
+    let jig_domain_core_vocabulary::OutputEnd { ending: field_000000, ended: field_000001, read: field_000002, dropped: field_000003 } = value;
+    crate::core_v6::OutputEnd {
+        ending: output_ending_to_record(field_000000),
+        ended: crate::codec::core::output_wall_to_record(field_000001),
+        read: *field_000002,
+        dropped: *field_000003
+    }
+}
+
+pub fn output_end_to_domain(record: crate::core_v6::OutputEnd) -> Result<jig_domain_core_vocabulary::OutputEnd, crate::core_v6::Problem> {
+    let crate::core_v6::OutputEnd { ending: field_000000, ended: field_000001, read: field_000002, dropped: field_000003 } = record;
+    Ok(jig_domain_core_vocabulary::OutputEnd {
+        ending: output_ending_to_domain(field_000000),
+        ended: match crate::codec::core::output_wall_to_domain(field_000001) { Ok(value) => value, Err(reason) => return Err(crate::core_v6::paths::OUTPUT_END_ENDED.problem(reason)) },
+        read: field_000002,
+        dropped: field_000003
+    })
+}
+
+pub fn output_part_to_record(value: &jig_domain_core_vocabulary::OutputPart) -> Result<crate::core_v6::OutputPart, crate::core_v6::Problem> {
+    Ok(match value {
+        jig_domain_core_vocabulary::OutputPart::Begin(held) => crate::core_v6::OutputPart::Begin(output_begin_to_record(held)),
+        jig_domain_core_vocabulary::OutputPart::Chunk(held) => crate::core_v6::OutputPart::Chunk(output_chunk_to_record(held)?),
+        jig_domain_core_vocabulary::OutputPart::Gap(held) => crate::core_v6::OutputPart::Gap(output_gap_to_record(held)),
+        jig_domain_core_vocabulary::OutputPart::End(held) => crate::core_v6::OutputPart::End(output_end_to_record(held)),
+    })
+}
+
+pub fn output_part_to_domain(record: crate::core_v6::OutputPart) -> Result<jig_domain_core_vocabulary::OutputPart, crate::core_v6::Problem> {
+    Ok(match record {
+        crate::core_v6::OutputPart::Begin(held) => jig_domain_core_vocabulary::OutputPart::Begin(output_begin_to_domain(held)?),
+        crate::core_v6::OutputPart::Chunk(held) => jig_domain_core_vocabulary::OutputPart::Chunk(output_chunk_to_domain(held)),
+        crate::core_v6::OutputPart::Gap(held) => jig_domain_core_vocabulary::OutputPart::Gap(output_gap_to_domain(held)),
+        crate::core_v6::OutputPart::End(held) => jig_domain_core_vocabulary::OutputPart::End(output_end_to_domain(held)?),
+    })
+}
+
+pub fn output_record_to_record(value: &jig_domain_core_vocabulary::OutputRecord) -> Result<crate::core_v6::OutputRecord, crate::core_v6::Problem> {
+    let jig_domain_core_vocabulary::OutputRecord { attempt: field_000000, process: field_000001, at: field_000002, part: field_000003 } = value;
+    Ok(crate::core_v6::OutputRecord {
+        attempt: *field_000000,
+        process: *field_000001,
+        at: *field_000002,
+        part: output_part_to_record(field_000003)?
+    })
+}
+
+pub fn output_record_to_domain(record: crate::core_v6::OutputRecord) -> Result<jig_domain_core_vocabulary::OutputRecord, crate::core_v6::Problem> {
+    let crate::core_v6::OutputRecord { attempt: field_000000, process: field_000001, at: field_000002, part: field_000003 } = record;
+    Ok(jig_domain_core_vocabulary::OutputRecord {
+        attempt: field_000000,
+        process: field_000001,
+        at: field_000002,
+        part: output_part_to_domain(field_000003)?
+    })
+}
+
+#[must_use]
 pub fn proposal_decision_record_to_record(value: &jig_domain_core_vocabulary::ProposalDecisionRecord) -> crate::core_v6::ProposalDecisionRecord {
     let jig_domain_core_vocabulary::ProposalDecisionRecord { project: field_000000, proposer: field_000001, proposal: field_000002, kind: field_000003, by: field_000004, at: field_000005, choice: field_000006, created: field_000007 } = value;
     crate::core_v6::ProposalDecisionRecord {

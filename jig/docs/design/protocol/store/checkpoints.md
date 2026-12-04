@@ -233,6 +233,7 @@ Each source is taken so:
 | a turns log, `2 × task + 1`, whose task has no run proof at C | linked: nothing appends a turn to an ended task's log, and a task never claimed has none |
 | every other turns log | copied up to its extent |
 | every history log, `2 × task` | copied up to its extent: retention's walks and a forgetting append erase rows to an ended task's history log before its drop (`logs.md`, 3 and 9) |
+| every output log, `2^63 + task` | copied up to its extent: a live job may append to it, and nothing at C says which jobs have ended (`output.md`, 6) |
 | a transcript whose task has no run proof at C | linked: an ended task's file is not touched again (`transcripts.md`, 4) |
 | a transcript whose task has one | copied up to its committed length, the whole prefix, older windows included |
 | a transcript whose file is missing | left out, its record's entry `missing`: a drop a crash cut short leaves its places without the file, and reads answer it as dropped (`transcripts.md`, 5) |

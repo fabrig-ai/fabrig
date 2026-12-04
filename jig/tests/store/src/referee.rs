@@ -1,5 +1,5 @@
-//! Whole-prefix, header, page and transcript promises (protocol/store/testing.md, 1).
-use crate::{Restored, model::Model, root};
+//! Whole-prefix, header, transcript and output promises (protocol/store/testing.md, 1).
+use crate::{Restored, model::Model, root, world::OutputPages};
 use jig_domain_core as core;
 
 #[derive(Debug)]
@@ -49,6 +49,36 @@ impl Referee {
         for (task, turns) in &restored.transcripts {
             if turns.as_slice() != expected.turns.get(task).map_or(&[][..], Vec::as_slice) {
                 return Err(Violation("no readable turn past its commit"));
+            }
+        }
+        if expected.output.keys().any(|task| !restored.output.contains_key(task)) {
+            return Err(Violation("every staged output task was probed"));
+        }
+        for (task, found) in &restored.output {
+            let output = expected.output.get(task);
+            let gone = output.is_some_and(|output| output.gone);
+            let places: Vec<_> = output
+                .into_iter()
+                .flat_map(|output| output.processes.iter().map(|(key, process)| process.place(*key)))
+                .collect();
+            if found.places != places || found.gone != (gone && !places.is_empty()) {
+                return Err(Violation("output places equal one whole model prefix"));
+            }
+            for (key, [forward, backward]) in &found.pages {
+                let process = output.and_then(|output| output.processes.get(key));
+                let whole = if gone || output.is_none() {
+                    *forward == OutputPages::Gone && *backward == OutputPages::Gone
+                } else if let Some(process) = process {
+                    let (OutputPages::Records(forward), OutputPages::Records(backward)) = (forward, backward) else {
+                        return Err(Violation("committed output is readable"));
+                    };
+                    *forward == process.records && backward.iter().eq(process.records.iter().rev())
+                } else {
+                    *forward == OutputPages::Missing && *backward == OutputPages::Missing
+                };
+                if !whole {
+                    return Err(Violation("output pages in both directions equal one whole model prefix"));
+                }
             }
         }
         if restored.last > 0 {

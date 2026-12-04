@@ -140,6 +140,13 @@ fn outside(build: &str, old: &Schema, old_held: &[&Schema], new: &Schema, new_he
     failures
 }
 
+fn deployed_root(old: &Schema, new: &Schema, binary_root: &str) -> Option<DeclIx> {
+    old.find(binary_root.as_bytes()).or_else(|| {
+        let current = new.find(binary_root.as_bytes())?;
+        new.was(schema::Named::Declaration(current)).iter().find_map(|former| old.find(new.spelled(*former)))
+    })
+}
+
 fn unkeyed_layout(
     build: &str,
     sets: &OwnerSets,
@@ -150,13 +157,7 @@ fn unkeyed_layout(
     declaration: (&str, u16),
 ) -> Vec<String> {
     let (binary_root, number) = declaration;
-    let root = old.find(binary_root.as_bytes()).or_else(|| {
-        let current = new.find(binary_root.as_bytes())?;
-        new.was(skein_codec::schema::Named::Declaration(current))
-            .iter()
-            .find_map(|former| old.find(new.spelled(*former)))
-    });
-    let root = match root {
+    let root = match deployed_root(old, new, binary_root) {
         Some(root) => std::str::from_utf8(old.spelled(old.declaration(root).name)).expect("schema name"),
         None => binary_root,
     };
@@ -186,9 +187,15 @@ fn guard(build: &str, sets: &OwnerSets, texts: &BTreeMap<String, Schema>, source
         if let Some(frames) = family.frames {
             failures.extend(unkeyed_layout(build, sets, family.name, old, new, "frame", (frames.root, frames.number)));
         }
+        // A deployed text without this root (including its former names) never held this type.
+        if let Some(output) = family.output
+            && deployed_root(old, new, output.root).is_some()
+        {
+            failures.extend(unkeyed_layout(build, sets, family.name, old, new, "output", (output.root, output.number)));
+        }
         if let Some(spec) = family.job_spec {
             failures.extend(unkeyed_layout(build, sets, family.name, old, new, "job spec", (spec.root, spec.number)));
-        } else if family.types.is_empty() && family.frames.is_none() {
+        } else if family.types.is_empty() && family.frames.is_none() && family.output.is_none() {
             failures.extend(outside(build, old, &held(texts, family.name), new, &held(&current, family.name)));
         } else {
             failures.extend(registered(build, sets, family, texts));
@@ -367,6 +374,7 @@ const FAMILY: KeptFamily = KeptFamily {
     map: store::KeptMap::Store,
     keys: &[],
     frames: None,
+    output: None,
     job_spec: None,
     types: &[store::ValueType { number: 7, root: "Value", variant: None, keys: &[] }],
     retired: &[],
@@ -538,6 +546,7 @@ fn frame_body_and_turn_must_each_derive_independently() {
         current: BODY,
         types: &[],
         frames: Some(store::Frames { root: "Frame", number: 0 }),
+        output: None,
         job_spec: None,
         ..FAMILY
     };
@@ -546,6 +555,7 @@ fn frame_body_and_turn_must_each_derive_independently() {
         current: NEXT,
         types: &[],
         frames: Some(store::Frames { root: "Turn", number: 0 }),
+        output: None,
         job_spec: None,
         ..FAMILY
     };

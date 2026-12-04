@@ -1073,6 +1073,7 @@ impl Store {
             | Event::Page { .. }
             | Event::Loaded { .. }
             | Event::Turns { .. }
+            | Event::Output { .. }
             | Event::Got { .. })
                 if self.page_delay != 0 =>
             {
@@ -1097,6 +1098,7 @@ impl Store {
             | Event::Read { .. }
             | Event::Got { .. }
             | Event::Turns { .. }
+            | Event::Output { .. }
             | Event::WindowFailed { .. }
             | Event::Unread { .. }
             | Event::Kept { .. }

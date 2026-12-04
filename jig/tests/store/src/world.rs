@@ -2,12 +2,15 @@
 use crate::{model::Model, root};
 use jig_domain_core::engine::store as engine_store;
 mod checkpoint;
+mod output;
 mod restoring;
 use jig_domain_core as core;
+use jig_protocol_store::keys::{Own, decode_own};
 use jig_protocol_store::{
     Arrived, Below, Event, Get, Io, Load, OpenRefusal, Owner, OwnerSets, Request, Restore, Root, Row, Secrets, Store,
     TranscriptRead, Write,
 };
+pub use output::{OutputPages, ReadOutput};
 use skein_fake_machine::{Machine, serve};
 use skein_io::{
     file,
@@ -26,6 +29,7 @@ pub struct Restored {
     pub rows: BTreeMap<core::Key, core::Record>,
     pub application: BTreeMap<Box<[u8]>, Box<[u8]>>,
     pub transcripts: BTreeMap<u64, Vec<core::TurnRecord>>,
+    pub output: BTreeMap<u64, ReadOutput>,
 }
 
 impl Restored {
@@ -443,6 +447,7 @@ impl World {
             rows: BTreeMap::new(),
             application: self.application(false),
             transcripts: BTreeMap::new(),
+            output: BTreeMap::new(),
         };
         let mut after = None;
         loop {
@@ -464,55 +469,17 @@ impl World {
             }
         }
         // Places, not the referee's expected rows, discover task history.
+        let mut output = self.output_probes();
         for (key, _) in self.retained() {
-            let Some(jig_protocol_store::keys::Own::History { task }) = jig_protocol_store::keys::decode_own(&key)
-            else {
-                continue;
+            let task = match decode_own(&key) {
+                Some(Own::History { task }) => task,
+                Some(Own::OutputPlace { task, attempt, process }) => {
+                    output.entry(task).or_default().insert((attempt, process));
+                    continue;
+                }
+                _ => continue,
             };
-            let mut after = None;
-            loop {
-                let events = self.request(Request::Read {
-                    owner: OWNER,
-                    range: core::reads::Range {
-                        party: 0,
-                        scope: core::reads::Scope::TaskOwnRows { task },
-                        after: after.take(),
-                        backwards: false,
-                        rows: self.env.limits.store.page.rows,
-                        bytes: u64::from(self.env.limits.store.page.bytes),
-                    },
-                });
-                let [
-                    Event::Read {
-                        result: engine_store::Answer::Rows(engine_store::Rows::Read { rows, next, .. }), ..
-                    },
-                ] = events.as_slice()
-                else {
-                    panic!("history page: {events:?}")
-                };
-                for row in rows {
-                    let key = jig_protocol_store::keys::encode(&row.value.key(), self.env.limits.store.key)
-                        .expect("history key");
-                    if jig_protocol_store::keys::logged(&key) == Some(task) {
-                        assert!(
-                            restored.rows.insert(row.value.key(), row.value.clone()).is_none(),
-                            "unique history row"
-                        );
-                    }
-                }
-                after.clone_from(next);
-                if after.is_none() {
-                    break;
-                }
-            }
-            let events = self.request(Request::Get {
-                owner: OWNER,
-                key: Get::Jig(core::Key::Tasks(jig_domain_tasks::Key::Ended(task))),
-            });
-            let [Event::Got { row, .. }] = events.as_slice() else { panic!("ended get: {events:?}") };
-            if let Some(Row::Jig(row)) = row {
-                assert!(restored.rows.insert(row.key(), row.clone()).is_none(), "unique ended row");
-            }
+            self.restore_history(task, &mut restored.rows);
         }
         for record in restored.rows.values() {
             if let core::Record::Core(core::CoreRecord::RunProof(proof)) = record {
@@ -529,7 +496,51 @@ impl World {
                 restored.transcripts.insert(proof.task, turns);
             }
         }
+        for (task, processes) in output {
+            restored.output.insert(task, self.read_output(task, processes));
+        }
         restored
+    }
+
+    fn restore_history(&mut self, task: u64, found: &mut BTreeMap<core::Key, core::Record>) {
+        let mut after = None;
+        loop {
+            let events = self.request(Request::Read {
+                owner: OWNER,
+                range: core::reads::Range {
+                    party: 0,
+                    scope: core::reads::Scope::TaskOwnRows { task },
+                    after: after.take(),
+                    backwards: false,
+                    rows: self.env.limits.store.page.rows,
+                    bytes: u64::from(self.env.limits.store.page.bytes),
+                },
+            });
+            let [Event::Read { result: engine_store::Answer::Rows(engine_store::Rows::Read { rows, next, .. }), .. }] =
+                events.as_slice()
+            else {
+                panic!("history page: {events:?}")
+            };
+            for row in rows {
+                let key =
+                    jig_protocol_store::keys::encode(&row.value.key(), self.env.limits.store.key).expect("history key");
+                if jig_protocol_store::keys::logged(&key) == Some(task) {
+                    assert!(found.insert(row.value.key(), row.value.clone()).is_none(), "unique history row");
+                }
+            }
+            after.clone_from(next);
+            if after.is_none() {
+                break;
+            }
+        }
+        let events = self.request(Request::Get {
+            owner: OWNER,
+            key: Get::Jig(core::Key::Tasks(jig_domain_tasks::Key::Ended(task))),
+        });
+        let [Event::Got { row, .. }] = events.as_slice() else { panic!("ended get: {events:?}") };
+        if let Some(Row::Jig(row)) = row {
+            assert!(found.insert(row.key(), row.clone()).is_none(), "unique ended row");
+        }
     }
 
     pub fn accept_recovery(&mut self, last: u64) {
@@ -797,6 +808,7 @@ impl World {
                     | Event::Read { .. }
                     | Event::Got { .. }
                     | Event::Turns { .. }
+                    | Event::Output { .. }
                     | Event::WindowFailed { .. }
                     | Event::Unread { .. }
                     | Event::Kept { .. }

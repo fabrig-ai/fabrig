@@ -154,6 +154,7 @@ pub use crate::upgrade_fixtures::fixture_turn as turn;
 // At most six file operations cover one small fixture frame.
 const STEPS: u32 = 8;
 
+#[expect(clippy::too_many_lines, reason = "the fixture lists the store and file terminals exhaustively")]
 pub fn decode(component: &mut store::Store, env: &Env<store::Limits>, raw: &[u8]) -> Option<Box<[u8]>> {
     let mut above = Queue::uncapped();
     let mut below = store::Below {
@@ -199,6 +200,7 @@ pub fn decode(component: &mut store::Store, env: &Env<store::Limits>, raw: &[u8]
                 | Event::Loaded { .. }
                 | Event::Read { .. }
                 | Event::Got { .. }
+                | Event::Output { .. }
                 | Event::Kept { .. }
                 | Event::Carried { .. }
                 | Event::Stale { .. }

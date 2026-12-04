@@ -35,6 +35,8 @@ pub struct KeptFamily {
     pub keys: &'static [Keys],
     /// The frames' family's registry value type (protocol/store/transcripts.md, 6).
     pub frames: Option<Frames>,
+    /// The output log's registry value type (protocol/store/output.md, 7).
+    pub output: Option<Frames>,
     /// The application's job spec value type (protocol/store/job-specs.md, 2).
     pub job_spec: Option<JobSpecRoot>,
     /// The binary's schema text.
@@ -131,6 +133,7 @@ pub const JIG: OwnerSet = OwnerSet {
         name: "jig-store-secrets",
         map: KeptMap::Secrets,
         frames: None,
+        output: None,
         job_spec: None,
         keys: &[
             Keys { from: &[1, 0], to: &[1, 2], root: "Digest" },

@@ -39,7 +39,7 @@ retention bounds both the map and the logs.
 | What | Owner | Kept | Erased by |
 |---|---|---|---|
 | live tasks, claims, holds, slots, pools | tasks child | while live | the decisions that end them, as today |
-| an ended task's turns (its transcript's file and places) | component, for the tasks child | `retention.turns_ms` after it ends (14 days) | the turns stage (6.1) |
+| an ended task's turns (its transcript's file and places) and its jobs' output (its output log, `output.md`) | component, for the tasks child | `retention.turns_ms` after it ends (14 days) | the turns stage (6.1) |
 | an ended task's full record, history, milestones, activity, terminals, decisions on its own proposals and escalations, its result's index row, its read positions, and its updates | tasks child, core, people child | `retention.records_ms` after it ends (30 days), and while live work names it or its requester has not read it | the record stage (6.2) |
 | an ended task's summary and its rows in the ended indexes (by requester, by project, ended delegates) | tasks child | `retention.summaries_ms` after it ends (a year) | the summary stage (6.3) |
 | a task forgotten once read: what its forget leaves | tasks child | until the next pass | the forgotten stage (6.4) |
@@ -167,8 +167,9 @@ fields and nothing more.
 - **Deferred** while live work names the task (the tasks child keeps its
   stub, `Key::Stub`): the row is erased and put again with `since` now.
 - **Otherwise,** in one decision: `Write::DropTranscript { task }`
-  (`transcripts.md`, 5), which drops its turns log and any transcript
-  file (`logs.md`, 5), the row erased, and `Record` put with the same
+  (`transcripts.md`, 5), which drops its turns log, any transcript
+  file and its output log (`logs.md`, 5; `output.md`, 5), the row
+  erased, and `Record` put with the same
   `since`. Several tasks' rows may go in one decision, within its bound.
   It reads no record: dropping a missing transcript is harmless.
 

@@ -326,6 +326,7 @@ fn bounded_sets(families: usize, name_bytes: usize) -> OwnerSets {
             current: text,
             types: &[],
             frames: None,
+            output: None,
             job_spec: None,
             name,
             map: jig_protocol_store::KeptMap::Store,

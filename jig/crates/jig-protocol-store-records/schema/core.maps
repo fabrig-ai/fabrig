@@ -13,6 +13,7 @@ use h = crate::codec::core
 by hand h
 context mut crate::codec::core::Context<'_>
 refuses h::call_part_delegated_to_record
+refuses h::output_wall_to_domain
 refuses h::change_bytes_to_domain
 refuses h::change_bytes_to_record
 refuses h::end_bytes_to_domain
@@ -180,6 +181,17 @@ record Credential stands for value
 record AccountBinding = a::AccountBinding
 record RunProof = d::RunProof { accounts slice, placement via s::token, credentials slice, outstanding slice, terminal boxed, holding_offers slice }
 record TurnRecord = d::TurnRecord { at via s::wall }
+record OutputBegin = d::OutputBegin { started via h::output_wall }
+enum OutputPipe = d::OutputPipe
+record OutputRun = d::OutputRun
+record OutputChunk = d::OutputChunk { runs slice }
+record OutputGap = d::OutputGap
+record OutputExited
+record OutputSignalled
+enum OutputEnding = d::OutputEnding
+record OutputEnd = d::OutputEnd { ended via h::output_wall }
+enum OutputPart = d::OutputPart { begin tuple, chunk tuple, gap tuple, end tuple }
+record OutputRecord = d::OutputRecord
 record Created by hand
 record ProposalDecisionRecord = d::ProposalDecisionRecord { at via s::wall }
 record EscalationDecisionRecord = d::EscalationDecisionRecord { at via s::wall }

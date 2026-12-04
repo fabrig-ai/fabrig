@@ -57,6 +57,8 @@ pub enum Request {
     Get { owner: Token, key: Get },
     /// A transcript's turns (protocol/store/transcripts.md 3).
     Transcript { owner: Token, read: TranscriptRead, rows: u32, bytes: u64 },
+    /// A task's output log (protocol/store/output.md, 4).
+    Output { owner: Token, read: OutputRead, rows: u32, bytes: u64 },
     /// The secrets' store (protocol/store/secrets.md).
     Secrets { owner: Token, request: Secrets },
 }
@@ -94,6 +96,8 @@ pub enum Write {
     DropTranscript { task: u64 },
     /// Drop a task history log whole (jig/docs/design/protocol/store/logs.md, 3 and 9).
     DropHistory { task: u64 },
+    /// A record of a task's output log (protocol/store/output.md, 3).
+    Output { task: u64, record: core::OutputRecord },
     /// The application's put: its key's bytes (without the tag) and its value's.
     Put { key: Box<[u8]>, value: Box<[u8]> },
     /// The application's erase.
@@ -140,6 +144,48 @@ pub enum TranscriptRead {
     /// A page of a task's turns from either end; a fresh run's tail is
     /// `backwards: true, after: None`.
     Page { task: u64, backwards: bool, after: Option<u64> },
+}
+
+/// A task's output log (protocol/store/output.md, 4).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum OutputRead {
+    /// A task's processes, by attempt then process, past `after`.
+    Processes { task: u64, after: Option<(u64, u32)> },
+    /// One process's records, from its begin, end, or a cursor the component gave.
+    Page { task: u64, attempt: u64, process: u32, backwards: bool, after: Option<u64> },
+}
+
+/// The terminal of an output read (protocol/store/output.md, 4).
+#[derive(Debug)]
+pub enum OutputAnswer {
+    /// `gone`: the task's output log was dropped, its places kept.
+    Processes {
+        processes: Box<[OutputProcess]>,
+        next: Option<(u64, u32)>,
+        gone: bool,
+    },
+    Records {
+        records: Box<[core::OutputRecord]>,
+        next: Option<u64>,
+    },
+    /// The task has no output log: none was written, or it was dropped.
+    Gone,
+    /// The task has an output log, and no such process.
+    Missing,
+    /// The read could not give a whole, current record.
+    Unread,
+}
+
+/// A process listed without reading its output log (protocol/store/output.md, 4).
+#[derive(Debug, PartialEq, Eq)]
+pub struct OutputProcess {
+    pub attempt: u64,
+    pub process: u32,
+    pub label: Box<str>,
+    pub started: u64,
+    pub length: u64,
+    pub gaps: u64,
+    pub end: Option<core::OutputEnd>,
 }
 
 /// Additional decoded page bounds for an engine window (jig/docs/design/protocol/store/README.md, 3).
@@ -680,7 +726,7 @@ pub enum CommitCheck {
     Queue,
     /// More writes than the root's bound, `Commits::writes`.
     Writes,
-    /// Wires, a dropped transcript or a turn while an upgrade's switch is pending.
+    /// Wires, a dropped transcript, turn or output record while an upgrade's switch is pending.
     Switching,
     /// A key, record, turn frame or first commit's own rows past codec limits.
     Encoding,
@@ -692,6 +738,8 @@ pub enum CommitCheck {
     Capacity,
     /// Operations past the store's commit bytes, `Limits::commit`.
     Bytes,
+    /// An output record out of its process's order (protocol/store/output.md, 3).
+    Output,
 }
 
 /// What the component answers.
@@ -826,6 +874,11 @@ pub enum Event {
         /// `turns` holds that turn alone, its fields read and its `transcript`
         /// empty, and this is its transcript's length.
         cut: Option<u32>,
+    },
+    /// A task's output log (protocol/store/output.md, 4).
+    Output {
+        owner: Token,
+        answer: OutputAnswer,
     },
     /// A transcript read failed: a frame's checksum, a window at another
     /// turn, a dropped transcript, or no complete turn fitting the direct

@@ -27,6 +27,7 @@ fn largest_roots_stay_within_decoded_bounds() {
         jig_protocol_store::STORE_FAMILIES.get(3).expect("store family").current,
         jig_protocol_store::core_v6,
         roots [
+            OutputRecord,
             Row,
         ]
     );
@@ -55,6 +56,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             TurnLog,
             LogAttempt,
             Floor,
+            OutputPlace,
         ]
     );
     family!(

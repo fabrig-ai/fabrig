@@ -110,7 +110,13 @@ fn snapshot_rows(world: &mut World) -> Restored {
         })
         .collect();
 
-    Restored { last: DURABLE, rows, application: world.application(false), transcripts: BTreeMap::new() }
+    Restored {
+        last: DURABLE,
+        rows,
+        application: world.application(false),
+        transcripts: BTreeMap::new(),
+        output: BTreeMap::new(),
+    }
 }
 
 fn snapshot(world: &mut World, room: u32) -> Restored {

@@ -25,6 +25,7 @@ pub const JIG_SET: OwnerSet = {
                 map: KeptMap::Secrets,
                 keys: &[],
                 frames: None,
+                output: None,
                 job_spec: None,
             },
         ],

@@ -254,8 +254,9 @@ pub fn up(routes: &mut Routes, event: Event, into: &mut Queue<Up>) {
         Event::OpenRefused { .. } => stop(routes, into),
         Event::Switched { owner } => switched(routes, owner, into),
         Event::Census { census } => into.push(Up::Root(root::Event::Store(engine_store::In::Census(census)))),
-        // The shell driving open owns progress; this root route prints no lines.
-        Event::Checkpointed { .. }
+        // Output has no root asker. The shell driving open owns progress.
+        Event::Output { .. }
+        | Event::Checkpointed { .. }
         | Event::CheckpointRefused { .. }
         | Event::Restored { .. }
         | Event::RestoreRefused { .. }

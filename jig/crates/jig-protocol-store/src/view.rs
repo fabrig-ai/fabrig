@@ -1,7 +1,7 @@
 //! One held, rerunnable read over map rows and fetched history (protocol/store/logs.md, 4).
 mod fetch;
 mod rows;
-use crate::{Below, Cursor, Event, Get, Limits, Load, Phase, Restore, Store, Write};
+use crate::{Below, Cursor, Event, Get, Limits, Load, OutputAnswer, Phase, Restore, Store, Write, output};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::engine::store as engine_store;
 use jig_domain_core_vocabulary::reads;
@@ -15,6 +15,7 @@ pub(crate) enum Ask {
     Get { owner: Token, key: Get },
     Load { owner: Token, range: Load, after: Option<Cursor>, rows: u32, bytes: u64 },
     Restore { owner: Token, range: Restore, after: Option<Cursor>, rows: u32, bytes: u64 },
+    Output { owner: Token, page: output::read::Page, rows: u32, bytes: u64 },
 }
 impl Ask {
     fn owner(&self) -> Token {
@@ -22,7 +23,8 @@ impl Ask {
             Self::Read { owner, .. }
             | Self::Get { owner, .. }
             | Self::Load { owner, .. }
-            | Self::Restore { owner, .. } => *owner,
+            | Self::Restore { owner, .. }
+            | Self::Output { owner, .. } => *owner,
         }
     }
 }
@@ -69,10 +71,11 @@ pub(crate) struct State {
     queue: Queue<Work>,
     gets: Queue<Ask>,
     fetch: Option<Fetch>,
+    pub(crate) output: Option<output::read::Read>,
 }
 impl State {
     pub(crate) fn new() -> Self {
-        Self { active: None, queue: Queue::uncapped(), gets: Queue::uncapped(), fetch: None }
+        Self { active: None, queue: Queue::uncapped(), gets: Queue::uncapped(), fetch: None, output: None }
     }
 }
 pub(crate) fn held(store: &Store) -> bool {
@@ -131,7 +134,10 @@ pub(crate) fn ask(store: &mut Store, ask: Ask, above: &mut Queue<Event>) {
         Ask::Read { owner, .. } if count(store) >= store.limits.reads => {
             above.push(Event::Read { owner, result: engine_store::Answer::Failed(engine_store::Failure::Busy) });
         }
-        Ask::Read { .. } | Ask::Get { .. } | Ask::Load { .. } | Ask::Restore { .. } => {
+        Ask::Output { owner, .. } if count(store) >= store.limits.reads => {
+            above.push(Event::Output { owner, answer: OutputAnswer::Unread });
+        }
+        Ask::Read { .. } | Ask::Get { .. } | Ask::Load { .. } | Ask::Restore { .. } | Ask::Output { .. } => {
             store.view.queue.push(Work::Read(ask));
         }
     }
@@ -167,6 +173,7 @@ pub(crate) fn events(store: &mut Store, events: &mut Queue<Event>, above: &mut Q
             | Event::PageRefused { owner, .. }
             | Event::Corrupt { owner }
             | Event::Turns { owner, .. }
+            | Event::Output { owner, .. }
             | Event::WindowFailed { owner }
             | Event::Unread { owner } => Some(*owner),
             Event::Restored { .. }
@@ -225,17 +232,7 @@ pub(crate) fn fire(store: &mut Store, env: &Env<Limits>, above: &mut Queue<Event
     {
         return;
     }
-    // Each fetch advances a frame, each rerun adds interval coverage. Extent
-    // rows bound the tasks and joins/tree rows bound discovered intervals.
-    // Memory logs finish here; file logs yield on their first pending page.
-    let frames = store.limits.store.log.checked_div(17).expect("nonzero KV frame overhead").saturating_add(4);
-    let intervals =
-        u64::from(store.limits.joins).saturating_add(u64::from(store.limits.core.tasks.tree_tasks)).saturating_add(16);
-    let tasks = u64::from(store.stores.store.len()).saturating_add(1);
-    let work =
-        u64::from(store.view.queue.len()).saturating_add(u64::from(store.transcripts.reads.len())).saturating_add(1);
-    let steps = frames.saturating_mul(intervals).saturating_mul(tasks).saturating_mul(work);
-    for _ in 0..steps {
+    for _ in 0..steps(store) {
         if store.view.active.is_none() {
             if let Some(ask) = store.view.gets.pop() {
                 store.view.active = Some(Active {
@@ -298,6 +295,12 @@ pub(crate) fn fire(store: &mut Store, env: &Env<Limits>, above: &mut Queue<Event
                 }
             }
         }
+        if store.view.output.is_some() {
+            if !advance_output(store, above, below) {
+                return;
+            }
+            continue;
+        }
         if store.view.fetch.is_some() {
             if !fetch::advance(store, above, below) {
                 return;
@@ -321,10 +324,34 @@ pub(crate) fn fire(store: &mut Store, env: &Env<Limits>, above: &mut Queue<Event
         events(store, &mut output, above);
     }
 }
+fn advance_output(store: &mut Store, above: &mut Queue<Event>, below: &mut Below) -> bool {
+    let mut terminals = Queue::uncapped();
+    let ready = output::read::advance(store, &mut terminals, below);
+    events(store, &mut terminals, above);
+    ready
+}
+
+// Each fetch advances a frame, each rerun adds interval coverage. Extent
+// rows bound the tasks and joins/tree rows bound discovered intervals.
+// Memory logs finish here; file logs yield on their first pending page.
+fn steps(store: &Store) -> u64 {
+    let frames = store.limits.store.log.checked_div(17).expect("nonzero KV frame overhead").saturating_add(4);
+    let intervals =
+        u64::from(store.limits.joins).saturating_add(u64::from(store.limits.core.tasks.tree_tasks)).saturating_add(16);
+    let tasks = u64::from(store.stores.store.len()).saturating_add(1);
+    let work =
+        u64::from(store.view.queue.len()).saturating_add(u64::from(store.transcripts.reads.len())).saturating_add(1);
+    frames.saturating_mul(intervals).saturating_mul(tasks).saturating_mul(work)
+}
+
 fn run(store: &mut Store, env: &Env<Limits>, ask: Ask, above: &mut Queue<Event>, below: &mut Below) {
     match ask {
         Ask::Read { owner, range } => crate::reads::read(store, owner, range, above, below),
         Ask::Get { owner, key } => crate::gets::get(store, owner, key, above),
+        Ask::Output { owner, page, rows, bytes } => {
+            let bytes = bytes.min(u64::from(store.limits.store.page.bytes));
+            store.view.output = Some(output::read::Read::new(owner, page, rows, bytes));
+        }
         Ask::Load { owner, range, after, rows, bytes } => {
             crate::loads::load(store, owner, range, after, rows, bytes, above);
         }
@@ -361,6 +388,7 @@ fn fail(store: &mut Store, failure: Failure, above: &mut Queue<Event>) {
                 above.push(Event::PageRefused { owner, failure });
             }
             Ask::Get { .. } | Ask::Load { .. } => crate::loads::corrupt(store, owner, above),
+            Ask::Output { .. } => unreachable!("output does not fetch history"),
         },
         Failure::History { task, failure } => match active.ask {
             Ask::Restore { .. } => {
@@ -378,6 +406,7 @@ fn fail(store: &mut Store, failure: Failure, above: &mut Queue<Event>) {
             Ask::Read { .. } | Ask::Get { .. } | Ask::Load { .. } => {
                 crate::loads::corrupt(store, owner, above);
             }
+            Ask::Output { .. } => unreachable!("output does not fetch history"),
         },
     }
 }

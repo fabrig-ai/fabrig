@@ -72,7 +72,14 @@ pub(super) fn opaque_sets(source: OwnerSets) -> OwnerSets {
             };
             let keys =
                 keys.iter().map(|key| crate::Keys { from: key.from, to: key.to, root: "Row" }).collect::<Box<[_]>>();
-            Some(crate::KeptFamily { keys: Box::leak(keys), types, frames: None, retired: &[], ..*family })
+            Some(crate::KeptFamily {
+                keys: Box::leak(keys),
+                types,
+                frames: None,
+                output: None,
+                retired: &[],
+                ..*family
+            })
         })
         .collect::<Box<[_]>>();
     OwnerSets {

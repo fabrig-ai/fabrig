@@ -38,6 +38,23 @@ pub const FRAME_TURN_NEXT: &str =
     "family fixture-turn 2\nversioned record Turn { said: text 64 tokens: u32 = 0 extra: u32 = 7 }\n";
 pub const FRAME_TURN_RETYPED: &str = "family fixture-turn 2\nversioned record Turn { said: u64 tokens: u32 = 0 }\n";
 
+// The output fixtures exercise only Begin, whose tag and binary shape match the store's.
+pub const OUTPUT_KEPT: &str = "family fixture-output 6
+record OutputBegin { label: text 256 started: u64 }
+enum OutputPart { begin: OutputBegin }
+versioned record OutputRecord { attempt: u64 process: u32 at: u32 part: OutputPart }
+";
+pub const OUTPUT_CURRENT: &str = "family fixture-output 6
+record OutputBegin { label: text 256 started: u64 }
+enum OutputPart { begin: OutputBegin }
+versioned record OutputRecord { attempt: u64 process: u32 at: u64 part: OutputPart }
+";
+pub const OUTPUT_LATER: &str = "family fixture-output 6
+record OutputBegin { label: text 257 started: u64 }
+enum OutputPart { begin: OutputBegin }
+versioned record OutputRecord { attempt: u64 process: u32 at: u64 part: OutputPart }
+";
+
 // A job spec's layout id is kept beside these unversioned values.
 pub const JOB_SPEC_FIRST: &str = "family jig-test-job-spec 2\nrecord Spec { command: bytes 64 }";
 pub const JOB_SPEC_DROPPABLE: &str =

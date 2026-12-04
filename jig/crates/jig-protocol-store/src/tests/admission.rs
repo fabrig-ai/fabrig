@@ -94,6 +94,90 @@ fn prepare_binary_sets_keeps_each_text_once_including_core() {
     assert!(texts.contains(core_text.expect("core frames family")));
 }
 
+#[test]
+#[expect(clippy::disallowed_methods, reason = "owner-set fixtures hand the store static configurations")]
+fn bad_output_sets_are_refused_before_any_write() {
+    use super::fixtures;
+    use crate::{Event, Frames, OpenRefusal, Purpose, Request};
+    use skein_lib::Token;
+
+    const ROOT: Frames = Frames { root: "OutputRecord", number: 10 };
+    const FAMILY: KeptFamily =
+        KeptFamily { name: "fixture-output", current: layouts::OUTPUT_CURRENT, output: Some(ROOT), ..MANIFEST_FAMILY };
+    const SECOND: KeptFamily = KeptFamily {
+        name: "fixture-second-output",
+        current: "family fixture-second-output 6\nversioned record OutputRecord { at: u64 }",
+        ..FAMILY
+    };
+    const RANGES: &[crate::KeyRange] = &[crate::KeyRange { from: &[42], to: &[43] }];
+    const KEYED: KeptFamily =
+        KeptFamily { keys: &[crate::Keys { from: &[42], to: &[43], root: "OutputRecord" }], ..FAMILY };
+    const CORE: KeptFamily = crate::STORE_FAMILIES[3];
+    const JIG: OwnerSet = OwnerSet { owner: Owner::Jig, name: jig_test_layouts::FIXTURE_JIG_OWNER, ..MANIFEST_SET };
+    const CASES: &[(&str, OwnerSet)] = &[
+        ("wrong owner", OwnerSet { owner: Owner::Application, families: &[FAMILY], ..JIG }),
+        ("two output families", OwnerSet { families: &[FAMILY, SECOND], ..JIG }),
+        (
+            "missing root",
+            OwnerSet { families: &[KeptFamily { output: Some(Frames { root: "Missing", ..ROOT }), ..FAMILY }], ..JIG },
+        ),
+        (
+            "unversioned root",
+            OwnerSet {
+                families: &[KeptFamily { output: Some(Frames { root: "OutputBegin", ..ROOT }), ..FAMILY }],
+                ..JIG
+            },
+        ),
+        (
+            "enum root",
+            OwnerSet {
+                families: &[KeptFamily { output: Some(Frames { root: "OutputPart", ..ROOT }), ..FAMILY }],
+                ..JIG
+            },
+        ),
+        (
+            "value type number",
+            OwnerSet {
+                families: &[KeptFamily {
+                    types: &[crate::ValueType { number: ROOT.number, root: ROOT.root, variant: None, keys: RANGES }],
+                    ..KEYED
+                }],
+                ..JIG
+            },
+        ),
+        (
+            "retired number",
+            OwnerSet {
+                families: &[KeptFamily { retired: &[crate::Retired { number: ROOT.number, keys: RANGES }], ..KEYED }],
+                ..JIG
+            },
+        ),
+        (
+            "frames number",
+            OwnerSet { families: &[KeptFamily { output: Some(Frames { number: 9, ..ROOT }), ..CORE }], ..JIG },
+        ),
+    ];
+    for &(case, set) in CASES {
+        let owner = set.owner;
+        let mut store = fixtures::over(fixtures::stores());
+        store.owner_sets(OwnerSets { sets: Box::leak(Box::new([set, SMITH_SET])) });
+        let events = fixtures::run(
+            &mut store,
+            Request::Open {
+                purpose: Purpose::Serve,
+                owner: Token::new(1),
+                root: fixtures::ROOT,
+                installation: fixtures::INSTALLATION,
+            },
+        );
+        let [Event::OpenRefused { why: OpenRefusal::Set { owner: found }, .. }] = &*events else {
+            panic!("{case}: set refusal {events:?}");
+        };
+        assert_eq!(*found, owner, "{case}");
+        assert_eq!(store.stores.store.last(), 0, "{case}");
+    }
+}
+
 // `jig/crates/jig-protocol-store-families/schema/component-v3.schema` bounds: 64 counts, each family at most 64 bytes.
 const MANIFEST_FAMILIES: usize = 64;
 const MANIFEST_NAME: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ab";
@@ -104,6 +188,7 @@ versioned record Row { n: u8 }
 ",
     types: &[],
     frames: None,
+    output: None,
     job_spec: None,
     name: MANIFEST_NAME,
     map: KeptMap::Store,
@@ -159,6 +244,7 @@ fn two_families_holding_each_other_refuse_admission() {
                     current: A,
                     types: &[],
                     frames: None,
+                    output: None,
                     job_spec: None,
                     map: KeptMap::Store,
                     name: "cycle-a",
@@ -169,6 +255,7 @@ fn two_families_holding_each_other_refuse_admission() {
                     current: B,
                     types: &[],
                     frames: None,
+                    output: None,
                     job_spec: None,
                     map: KeptMap::Store,
                     name: "cycle-b",

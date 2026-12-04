@@ -25,6 +25,7 @@ pub(super) const SETS: OwnerSets = OwnerSets {
                 map: KeptMap::Store,
                 keys: &[],
                 frames: Some(crate::Frames { root: frames::BODY_ROOT, number: 0 }),
+                output: None,
                 job_spec: None,
             }],
         },
@@ -41,6 +42,7 @@ pub(super) const SETS: OwnerSets = OwnerSets {
                 map: KeptMap::Store,
                 keys: &[],
                 frames: Some(crate::Frames { root: frames::TURN_ROOT, number: 0 }),
+                output: None,
                 job_spec: None,
             }],
         },
@@ -239,6 +241,7 @@ fn a_kept_part_uses_its_live_key_and_converts_its_held_turn_on_read() {
         keys: &[crate::KeyRange { from: &[1, 0, 10], to: &[1, 0, 11] }],
     }];
     core.frames = None;
+    core.output = None;
     // Only this variant's layout is needed; verify the small text against the
     // binary's layout instead of raising the fixture's first-commit budget.
     let actual = schema::parse(core.current.as_bytes()).unwrap();
@@ -482,6 +485,7 @@ fn serving_opens_refuse_bad_frames_sets_without_io() {
                 families: &[KeptFamily {
                     current: OTHER,
                     frames: Some(crate::Frames { number: 0, root: "TurnRecord" }),
+                    output: None,
                     job_spec: None,
                     name: "other-frame",
                     ..SETS.sets[0].families[0]

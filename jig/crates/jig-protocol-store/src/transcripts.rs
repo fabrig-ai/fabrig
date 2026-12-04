@@ -62,6 +62,7 @@ pub(crate) struct State {
     pub places: Map<u64, Place>,
     pub logs: Map<u64, LogPlace>,
     pub attempts: Map<(u64, u64), u64>,
+    pub output: crate::output::write::State,
     pub files: Map<u64, File>,
     pub stage: Stage,
     pub directory: Option<crate::Root>,
@@ -81,6 +82,7 @@ impl State {
             places: Map::with_capacity(count),
             logs: Map::with_capacity(count),
             attempts: Map::with_capacity(count),
+            output: crate::output::write::State::new(count),
             files: Map::with_capacity(limits.files),
             stage: Stage::Idle,
             directory: None,
@@ -134,6 +136,7 @@ pub(crate) fn place(
 }
 pub(crate) fn committed(store: &mut Store, number: u64) {
     log::committed(store, number);
+    store.transcripts.output.committed(number);
     let mut tasks = List::with_capacity(store.transcripts.places.len());
     for (task, place) in &store.transcripts.places {
         if place.number <= number {

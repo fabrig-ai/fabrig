@@ -17,6 +17,7 @@ const JOB_FAMILY: KeptFamily = KeptFamily {
     map: KeptMap::Store,
     keys: &[],
     frames: None,
+    output: None,
     job_spec: Some(ROOT),
     types: &[],
     retired: &[],

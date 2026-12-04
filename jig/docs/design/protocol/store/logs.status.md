@@ -1,5 +1,5 @@
 # logs: status
 
-2026-11-24. Where the tree's code lags or departs from [logs.md](logs.md).
+2026-12-04. Where the tree's code lags or departs from [logs.md](logs.md).
 
 No gap.

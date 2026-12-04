@@ -103,6 +103,7 @@ pub(super) fn refuse(request: Request, above: &mut Queue<Event>) {
         | Request::Read { .. }
         | Request::Get { .. }
         | Request::Secrets { .. }
-        | Request::Transcript { .. } => {}
+        | Request::Transcript { .. }
+        | Request::Output { .. } => {}
     }
 }

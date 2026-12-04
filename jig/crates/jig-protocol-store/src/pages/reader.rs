@@ -141,8 +141,13 @@ fn walk_values(
 
 /// One page of stored map rows, without a view overlay or layout conversion.
 pub(crate) fn load_stored(store: &mut Store, range: Range) -> Result<pages::Page, Failure> {
+    let rows = store.limits.store.page.rows;
+    load_stored_rows(store, range, rows)
+}
+
+pub(crate) fn load_stored_rows(store: &mut Store, range: Range, rows: u32) -> Result<pages::Page, Failure> {
     let limits = store.limits.store;
-    load_rows(store, KeptMap::Store, limits, range, limits.page.rows, false)
+    load_rows(store, KeptMap::Store, limits, range, rows, false)
 }
 
 pub(crate) fn load_map(store: &mut Store, map: KeptMap, range: Range) -> Result<pages::Page, Failure> {

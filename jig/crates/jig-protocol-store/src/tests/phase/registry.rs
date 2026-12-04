@@ -23,6 +23,7 @@ const FAMILY: KeptFamily = KeptFamily {
     current: CURRENT,
     map: KeptMap::Store,
     frames: None,
+    output: None,
     job_spec: None,
     keys: &[Keys { from: b"a", to: b"b", root: "Growing" }, Keys { from: b"c", to: b"d", root: "Stable" }],
     types: &[
@@ -192,6 +193,7 @@ const HOLDER_FAMILY: KeptFamily = KeptFamily {
     current: HOLDER,
     map: KeptMap::Store,
     frames: None,
+    output: None,
     job_spec: None,
     keys: &[Keys { from: b"h", to: b"i", root: "Row" }, Keys { from: b"j", to: b"k", root: "Row" }],
     types: &[

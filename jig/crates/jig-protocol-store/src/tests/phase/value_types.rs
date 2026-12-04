@@ -32,6 +32,7 @@ pub(super) fn family(owner: Owner) -> KeptFamily {
         keys: Box::leak(Box::new([keys])),
         map: KeptMap::Store,
         frames: None,
+        output: None,
         job_spec: None,
     }
 }
@@ -54,6 +55,7 @@ fn declared(set: OwnerSet) -> OwnerSets {
         current: TEXT,
         retired: &[],
         frames: None,
+        output: None,
         job_spec: None,
         map: KeptMap::Store,
         keys: Box::leak(Box::new([Keys { from, to, root: "Anchor" }])),

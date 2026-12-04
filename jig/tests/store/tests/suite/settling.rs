@@ -12,6 +12,7 @@ const FAMILY: KeptFamily = KeptFamily {
     types: &[ValueType { number: 0, root: "Growing", variant: None, keys: &[KeyRange { from: b"a", to: b"b" }] }],
     retired: &[],
     frames: None,
+    output: None,
     job_spec: None,
 };
 const SOURCE: OwnerSet =

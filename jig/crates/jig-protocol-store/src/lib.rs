@@ -41,6 +41,7 @@ pub use jobs::{
     Converts, Job, JobAnswer, JobCount, JobLayout, JobPage, JobRefusal, JobRoom, JobRow, JobWrite, KeyRange, Layouts,
 };
 mod open;
+mod output;
 mod owner_set;
 mod pages;
 mod upgrade;
@@ -645,6 +646,7 @@ fn down_inner(store: &mut Store, env: &Env<Limits>, request: Request, above: &mu
         Request::Transcript { owner, read, rows, bytes } => {
             transcripts::read::transcript(store, owner, read, rows, bytes, above, below);
         }
+        Request::Output { owner, read, rows, bytes } => output::read::ask(store, owner, read, rows, bytes, above),
     }
 }
 
@@ -745,9 +747,9 @@ mod openings;
 pub use boundary::{
     Arrived, BackRefusal, Below, CARRIED, CarriedKind, Check, CheckpointRefusal, Checkpointed, CommitCheck,
     CommitFailure, Cursor, Event, Family, Generations, Get, HELD, Io, KeptOpening, KeptWire, KeptWorker, Load, Older,
-    OpenRefusal, OpenedTerm, OpenedWire, Purpose, Reach, Refusals, Request, Restore, RestoreRefusal, Restored, Root,
-    Row, SecretOwner, SecretRow, SecretValue, Secrets, TranscriptRead, Undecoded, Unplanned, Unready, WindowPage,
-    WorkerOpening, Write,
+    OpenRefusal, OpenedTerm, OpenedWire, OutputAnswer, OutputProcess, OutputRead, Purpose, Reach, Refusals, Request,
+    Restore, RestoreRefusal, Restored, Root, Row, SecretOwner, SecretRow, SecretValue, Secrets, TranscriptRead,
+    Undecoded, Unplanned, Unready, WindowPage, WorkerOpening, Write,
 };
 
 #[cfg(test)]

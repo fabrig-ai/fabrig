@@ -834,6 +834,7 @@ impl Component {
             | store::Event::Read { .. }
             | store::Event::Got { .. }
             | store::Event::Turns { .. }
+            | store::Event::Output { .. }
             | store::Event::WindowFailed { .. }
             | store::Event::Unread { .. }
             | store::Event::Carried { .. }
@@ -1109,6 +1110,7 @@ impl Component {
                 | store::Event::Read { .. }
                 | store::Event::Got { .. }
                 | store::Event::Turns { .. }
+                | store::Event::Output { .. }
                 | store::Event::WindowFailed { .. }
                 | store::Event::Unread { .. }
                 | store::Event::SecretsNotReady { .. }

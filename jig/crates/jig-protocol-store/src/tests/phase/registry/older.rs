@@ -155,6 +155,7 @@ fn frame_set(current: &'static str) -> OwnerSet {
     let family = KeptFamily {
         current,
         frames: Some(crate::Frames { root: "Growing", number: 0 }),
+        output: None,
         job_spec: None,
         keys: &[],
         types: &[],
