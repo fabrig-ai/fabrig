@@ -424,6 +424,7 @@ fn add_holds(name: &top::Name, rows: &mut List<(&'static str, top::Stored)>) {
             top::Stored::Hold(top::Hold {
                 beside: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal: top::DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name: name.clone(),

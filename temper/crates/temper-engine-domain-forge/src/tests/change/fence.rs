@@ -102,6 +102,7 @@ fn held_pull() -> (Domain, Name) {
                 writer: None,
                 beside: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: Some(Drift { at: env().wall, change: DriftChange::PullClosed { number: 1 } }),

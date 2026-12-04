@@ -607,6 +607,7 @@ fn restored_goal(d: &mut Domain) {
             writer: None,
             beside: None,
             caught_up: None,
+            start_head: None,
             dot_goal: DotGoal::Unrecorded,
             design_writers: Box::new([]),
             drift: None,

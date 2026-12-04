@@ -217,6 +217,7 @@ fn a_prepared_changes_repair_and_resolution_write_under_the_source_hold() {
                 beside: None,
                 drift: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal: DotGoal::Goal,
             }),
         },

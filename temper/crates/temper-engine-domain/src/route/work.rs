@@ -23,7 +23,8 @@ use temper_engine_domain_ways::{Resolved, WorkValues};
 use temper_protocol_temper_dir::{self as method, Way};
 
 use temper_engine_domain_procedures::work_members::{check_inputs, takes_repository};
-use temper_engine_domain_ways::work::accept::{DelegateExit, offered_branch, pin_branch};
+use temper_engine_domain_ways::work::accept::DelegateExit;
+use temper_engine_domain_ways::work::branch;
 use temper_engine_domain_ways::work::offers::{Origin, StartExecutor, recipe_executor};
 pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
 use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
@@ -242,14 +243,15 @@ fn root_member(
     } else {
         None
     };
-    let resolved = resolution(domain, env, decision, call.project, &selection, &call.values)?;
+    let mut resolved = resolution(domain, env, decision, call.project, &selection, &call.values)?;
     let handed = match from {
-        Some(source::Selected { repository, input: Some(input) }) => {
+        Some(source::Selected { repository, input: source::Input::Diff(input) }) => {
             Some(members::HandedChange { repository, input, title: None })
         }
-        Some(source::Selected { input: None, .. }) => {
-            // Do not admit a start that would hold a branch at a different commit than requested.
-            return Err(words(b"starting a held branch from --from needs a pinned source"));
+        Some(source::Selected { repository, input: source::Input::Branch(source) }) => {
+            keep_branch_repository(&mut resolved.recipes, &repository);
+            branch::keep_source(&mut resolved.recipes, &source);
+            None
         }
         None => None,
     };
@@ -332,15 +334,18 @@ pub(super) fn delegate_exit_member(
     offered: skein_forge::api::Commit,
 ) -> Result<Member, Refusal> {
     let DelegateExit { mut resolved, takes } = exit;
-    if takes.contains(&method::Take::Branch) {
-        pin_branch(&mut resolved.recipes, offered);
+    let takes_branch = takes.contains(&method::Take::Branch);
+    if takes_branch {
+        keep_branch_repository(&mut resolved.recipes, repository);
+        branch::pin_branch(&mut resolved.recipes, offered);
     }
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
     // A gathering's task spec has no parameters. Its held branch uses the
     // commit pinned in the work record rather than a task repository parameter.
     let mut call = call.clone();
     let connector = domain.config.forge_connector;
-    if takes_repository(connector, recipe)
+    if !takes_branch
+        && takes_repository(connector, recipe)
         && recipe_executor(recipe, connector, temper_engine_domain_translate::CHANGE_CODE) != StartExecutor::Gathering
     {
         call.repository =
@@ -350,6 +355,11 @@ pub(super) fn delegate_exit_member(
     let mut member = members::fill(domain, wall, values, None, &resolved.recipes, recipe)?;
     member.delegate.recipes = Some(Box::new(resolved.recipes));
     Ok(member)
+}
+
+fn keep_branch_repository(recipes: &mut tasks::Recipes, repository: &forge::Repository) {
+    let provider = repository.provider;
+    branch::keep_repository(recipes, forge::tag(provider.forge, provider.repository));
 }
 
 pub(super) fn resolution(
@@ -442,10 +452,7 @@ fn moving(
     let origin = catalog.origin();
     let selection = Selection { person, start: StartRecipe::Way(way), origin, grant: None, roster: roster.as_ref() };
     let mut resolved = resolution(domain, env, decision, project, &selection, &values)?;
-    let pin = offered_branch(row);
-    if let Some(commit) = pin {
-        pin_branch(&mut resolved.recipes, commit);
-    }
+    branch::carry(held, &mut resolved.recipes);
     Ok(Box::new(resolved.recipes))
 }
 

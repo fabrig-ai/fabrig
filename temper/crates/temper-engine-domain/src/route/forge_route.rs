@@ -45,7 +45,6 @@ pub(crate) use forge::routing::{
     saved_tags, topic_name, tree_branch, write_holding,
 };
 
-#[cfg(test)]
 pub(crate) use temper_engine_domain_translate::GOAL_BRANCH_SYMBOL;
 use temper_engine_domain_translate::Holdings;
 #[cfg(test)]
@@ -630,7 +629,7 @@ pub(crate) fn task_holdings(
             }
         }
     }
-    task_holdings_in(domain, env, project, root, number, executor, spec, lineage.as_slice(), tracked, symbols)
+    task_holdings_in(domain, env, project, root, number, executor, spec, lineage.as_slice(), tracked, symbols, &[])
 }
 
 #[expect(clippy::too_many_arguments, reason = "the batch ask supplies the member's lineage alongside its spec")]
@@ -645,14 +644,39 @@ pub(crate) fn task_holdings_in(
     parent_lineage: &[u64],
     tracked: bool,
     symbols: &[u16],
+    work_numbers: &[tasks::Parameter],
 ) -> Result<Box<[tasks::Holding]>, Option<jig_domain_core::HoldingsRefusal>> {
     let mut names = List::with_capacity(env.limits.tasks.holdings);
     let scope = holdings_scope(domain, env);
-    let holdings = scope.prepare(project, root, number, executor, spec, parent_lineage, tracked, symbols, &mut names);
+    let goal_repository = if symbols.contains(&GOAL_BRANCH_SYMBOL) {
+        match temper_engine_domain_ways::work::branch::repository(work_numbers) {
+            Some(tag) => Some(tag),
+            None => parent_branch_repository(domain, parent_lineage),
+        }
+    } else {
+        None
+    };
+    let holdings = scope.prepare(
+        project,
+        root,
+        number,
+        executor,
+        spec,
+        parent_lineage,
+        tracked,
+        symbols,
+        goal_repository,
+        &mut names,
+    );
     for name in &names {
         report_resource(domain, env, project, name);
     }
     holdings
+}
+
+fn parent_branch_repository(domain: &Domain, parent_lineage: &[u64]) -> Option<u64> {
+    let parent = domain.forge.task_context(*parent_lineage.first()?)?;
+    temper_engine_domain_ways::work::branch::repository(&parent.recipes.as_ref()?.parameters)
 }
 
 /// The connector cannot read the task's way; resolve its start and base with the hold.

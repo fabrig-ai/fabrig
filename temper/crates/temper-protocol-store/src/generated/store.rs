@@ -375,7 +375,7 @@ pub fn dot_goal_to_domain(record: crate::v25::DotGoal) -> temper_engine_domain_f
 }
 
 pub fn hold_to_record(value: &temper_engine_domain_forge_vocabulary::Hold) -> Result<crate::v25::Hold, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005, caught_up: field_000006, dot_goal: field_000007 } = value;
+    let temper_engine_domain_forge_vocabulary::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005, caught_up: field_000006, dot_goal: field_000007, start_head: field_000008 } = value;
     Ok(crate::v25::Hold {
         beside: match field_000000 {
             Some(item) => {
@@ -417,12 +417,19 @@ pub fn hold_to_record(value: &temper_engine_domain_forge_vocabulary::Hold) -> Re
             }
             None => None,
         },
-        dot_goal: dot_goal_to_record(field_000007)
+        dot_goal: dot_goal_to_record(field_000007),
+        start_head: match field_000008 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 
 pub fn hold_to_domain(record: crate::v25::Hold, context: &crate::records::Context) -> Result<temper_engine_domain_forge_vocabulary::Hold, crate::v25::Problem> {
-    let crate::v25::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005, caught_up: field_000006, dot_goal: field_000007 } = record;
+    let crate::v25::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005, caught_up: field_000006, dot_goal: field_000007, start_head: field_000008 } = record;
     Ok(temper_engine_domain_forge_vocabulary::Hold {
         beside: match field_000000 {
             Some(item) => {
@@ -464,7 +471,14 @@ pub fn hold_to_domain(record: crate::v25::Hold, context: &crate::records::Contex
             }
             None => None,
         },
-        dot_goal: dot_goal_to_domain(field_000007)
+        dot_goal: dot_goal_to_domain(field_000007),
+        start_head: match field_000008 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 

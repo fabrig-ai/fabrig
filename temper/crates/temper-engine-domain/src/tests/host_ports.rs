@@ -319,6 +319,7 @@ fn a_restored_change_attempt_names_its_pushed_resource() {
         writer: Some(forge::Writer::Run { task: TASK, attempt: ATTEMPT }),
         beside: None,
         caught_up: None,
+        start_head: None,
         dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([]),
         drift: None,

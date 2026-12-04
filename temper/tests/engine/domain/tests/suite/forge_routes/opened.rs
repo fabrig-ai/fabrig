@@ -95,7 +95,7 @@ fn a_pushed_work_with_a_missing_or_moved_source_fails_after_the_start_answer() {
     world.close();
 }
 
-fn adopt_extra(world: &mut World, number: u32, name: &[u8], role: forge_top::Role, key: u8) {
+pub(super) fn adopt_extra(world: &mut World, number: u32, name: &[u8], role: forge_top::Role, key: u8) {
     let remote = [b"org/".as_slice(), name].concat();
     fake::repository(
         &mut world.fake,

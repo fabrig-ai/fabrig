@@ -3728,6 +3728,7 @@ fn saved_work(d: &mut Domain, env: &Env<Limits>, task: u64, branches: &[Name], o
         let row = Hold {
             beside: None,
             caught_up: None,
+            start_head: None,
             dot_goal: crate::DotGoal::Unrecorded,
             design_writers: Box::new([]),
             name: name.clone(),
@@ -3981,6 +3982,7 @@ fn hold(
         Some(row) => {
             if row.task != task {
                 row.caught_up = None;
+                row.start_head = None;
             }
             row.task = task;
             row.writer = writer;
@@ -3995,6 +3997,7 @@ fn hold(
             beside: None,
             drift,
             caught_up: None,
+            start_head: None,
             dot_goal: crate::DotGoal::Unrecorded,
         },
     };

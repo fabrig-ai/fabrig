@@ -2,13 +2,19 @@
 //! (temper/docs/design/domain/forge/change/opened.md, 2 and 3.1).
 use super::{Domain, Env, Limits, Refusal, Start, forge};
 use crate::route::forge_route::OpenedInput;
+use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_ways::work::WorkFrom;
 use temper_protocol_temper_dir::Take;
 
 pub(super) struct Selected {
     pub repository: forge::Repository,
-    pub input: Option<OpenedInput>,
+    pub input: Input,
+}
+
+pub(super) enum Input {
+    Diff(OpenedInput),
+    Branch(Box<[u8]>),
 }
 
 pub(super) fn resolve(
@@ -44,7 +50,11 @@ pub(super) fn resolve(
     if from.branch.contains(&b':') || forge::routing::change_source(&parameter, bound).is_none() {
         return Err(super::words(b"--from: give BRANCH[@COMMIT]"));
     }
-    let input = if takes.contains(&Take::Diff) { Some(OpenedInput::Pushed { parameter, handed: None }) } else { None };
+    let input = if takes.contains(&Take::Diff) {
+        Input::Diff(OpenedInput::Pushed { parameter, handed: None })
+    } else {
+        Input::Branch(parameter)
+    };
     Ok(Selected { repository, input })
 }
 

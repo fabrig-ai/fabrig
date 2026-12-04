@@ -94,6 +94,7 @@ fn retired_run_and_lost_writers_open_writerless_and_read_before_claiming() {
             writer: Some(writer),
             beside: None,
             caught_up: None,
+            start_head: None,
             dot_goal: DotGoal::Unrecorded,
             design_writers: Box::new([]),
             drift: None,
@@ -214,6 +215,7 @@ fn an_ending_writer_waits_for_its_foreign_hold_to_let_go() {
                     task: HOLDER,
                     writer: if design { None } else { Some(Writer::Run { task: WRITER, attempt: ATTEMPT }) },
                     caught_up: None,
+                    start_head: None,
                     dot_goal: DotGoal::Unrecorded,
                     design_writers: if design {
                         Box::new([DesignWriter { task: WRITER, attempt: ATTEMPT, rereading: false }])
@@ -304,6 +306,7 @@ fn a_release_waiting_for_its_writer_reread_rides_the_outage() {
                 drift: None,
                 beside: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
             }),

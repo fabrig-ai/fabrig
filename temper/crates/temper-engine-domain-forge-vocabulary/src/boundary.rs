@@ -1075,6 +1075,8 @@ pub struct Hold {
     pub drift: Option<Drift>,
     /// The base commit read at making, or most recently tried by a catch-up by way.
     pub caught_up: Option<skein_forge::api::Commit>,
+    /// A pushed source's head, kept before making this hold's branch.
+    pub start_head: Option<skein_forge::api::Commit>,
 }
 
 /// Heads ordered by containment before a late write is recorded (domain/forge/branches.md, 3).
@@ -2852,6 +2854,12 @@ pub enum GoalBase {
     Offered(skein_forge::api::Commit),
     Parent(Name),
     Refused(Box<[u8]>),
+    /// Read a pushed branch in the held branch's repository; keep its landing branch as the base.
+    Source {
+        project: u32,
+        branch: Box<[u8]>,
+        at: Option<skein_forge::api::Commit>,
+    },
 }
 
 /// A parent or child input to the connector top.

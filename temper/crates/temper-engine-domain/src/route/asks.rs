@@ -361,6 +361,7 @@ pub(super) fn connector_ask(
             number,
             executor,
             spec,
+            work_numbers,
             tracked,
             symbols,
             parent_lineage,
@@ -377,6 +378,7 @@ pub(super) fn connector_ask(
                     &parent_lineage,
                     tracked,
                     &symbols,
+                    &work_numbers,
                 ) {
                     Ok(holdings) => (Some(holdings), None),
                     Err(refused) => (None, refused),
@@ -859,6 +861,7 @@ fn batch_holdings(
             &member.parent_lineage,
             member.tracked,
             &member.symbols,
+            &[],
         ) {
             Ok(holdings) => collected.push(holdings).expect("one per member"),
             Err(refused) => return (None, refused),

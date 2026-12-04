@@ -39,6 +39,7 @@ fn take(world: &mut World) {
             &[],
             false,
             &[COPY_SYMBOL],
+            None,
             &mut names,
         )
         .expect("resolve the copy symbol");

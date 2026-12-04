@@ -27,6 +27,7 @@ fn hold(domain: &mut Domain, env: &Env<Limits>, task: u64, branch: &[u8]) {
             writer: None,
             beside: None,
             caught_up: None,
+            start_head: None,
             dot_goal: forge::DotGoal::Unrecorded,
             design_writers: Box::new([]),
             drift: None,

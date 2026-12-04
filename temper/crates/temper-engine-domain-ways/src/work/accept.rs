@@ -6,7 +6,7 @@ use super::{
 use crate::{RECIPE_CHANGE, Resolved, WorkValues};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::{Decimal, List, bytes};
+use skein_lib::{Decimal, bytes};
 use temper_engine_domain_forge_vocabulary as forge;
 use temper_protocol_temper_dir::Take;
 
@@ -215,37 +215,7 @@ pub fn delegate_start(call: forge::AcceptOffer, words: Box<[u8]>, after: Option<
     }
 }
 
-// Only acceptance adds this work parameter. The start's task spec stays unchanged,
-// including the empty task parameters required of a gathering.
-const WORK_START_COMMIT: u32 = 3;
-
-pub fn pin_branch(recipes: &mut tasks::Recipes, commit: [u8; 32]) {
-    let mut parameters = List::uncapped();
-    for parameter in ::core::mem::replace(&mut recipes.parameters, Box::new([])) {
-        parameters.push(parameter).expect("the resolved work parameters");
-    }
-    parameters
-        .push(tasks::Parameter::Bytes { name: WORK_START_COMMIT, value: forge::commit_text(&commit) })
-        .expect("one offered start commit");
-    recipes.parameters = parameters.into_boxed();
-}
-
-/// The pin comes from the application's work record, never from a task spec.
-#[must_use]
-pub fn offered_branch(row: &tasks::RunContext) -> Option<[u8; 32]> {
-    if row.work_root != Some(row.task) {
-        return None;
-    }
-    let work = row.recipes.as_ref()?;
-    // Only the work's bound start task can carry its accepted commit.
-    work.named(row.recipe.as_deref()?)?;
-    for parameter in &work.parameters {
-        if let tasks::Parameter::Bytes { name: WORK_START_COMMIT, value } = parameter {
-            return forge::routing::catch_up_commit(value);
-        }
-    }
-    None
-}
+pub use super::branch::{offered_branch, pin_branch};
 
 #[cfg(test)]
 mod tests;

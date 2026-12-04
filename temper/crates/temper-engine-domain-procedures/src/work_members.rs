@@ -185,7 +185,7 @@ pub fn fill_with_parameters(
     };
     let parameters = match prepared {
         Some(parameters) => parameters,
-        None => parameters(inputs, recipe, call)?,
+        None => parameters(inputs, recipes, recipe, call)?,
     };
     let member = work::fill(
         recipe,
@@ -354,12 +354,29 @@ fn parent_authority(context: &tasks::RunContext) -> tasks::Authority {
     authority
 }
 
-fn parameters(inputs: Inputs<'_>, recipe: &Recipe, call: &Start) -> Result<Box<[tasks::Parameter]>, Refusal> {
-    if recipe_executor(recipe, inputs.connector, temper_engine_domain_translate::CHANGE_CODE) == StartExecutor::Change {
+fn parameters(
+    inputs: Inputs<'_>,
+    recipes: &Recipes,
+    recipe: &Recipe,
+    call: &Start,
+) -> Result<Box<[tasks::Parameter]>, Refusal> {
+    let executor = recipe_executor(recipe, inputs.connector, temper_engine_domain_translate::CHANGE_CODE);
+    if executor == StartExecutor::Change {
         let repository = change_repository(inputs, call)?;
         let [repository, base] =
             forge::routing::change_parameters(inputs.connector, repository.provider, repository.landing.clone());
         return Ok(change_parameters([repository, base], &call.words, recipe));
+    }
+    if let Some(tag) = work::branch::repository(&recipes.parameters)
+        && takes_repository(inputs.connector, recipe)
+    {
+        // A gathering's spec has no parameters. The holdings ask carries the work's choice.
+        if executor == StartExecutor::Gathering {
+            return Ok(Box::new([]));
+        }
+        let repository =
+            inputs.forge.repository_tag(call.project, tag).ok_or(words(b"the work's repository is not adopted"))?;
+        return Ok(Box::new([repository_parameter(inputs, repository.provider)]));
     }
     if let Some(named) = &call.repository {
         for repository in inputs.forge.readable_repositories(call.project) {
