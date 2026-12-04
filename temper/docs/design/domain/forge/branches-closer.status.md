@@ -2,7 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [branches-closer.md](branches-closer.md).
 
-- **Not yet:** 1, *New work waits for, and reopens, the steps*: Work does not yet show the close repair through the wait and into the next close admission [in flight: change 33319].
 
 - **Not yet:** 1, *Room and admission*: the relay's message room is
   `tasks.batch`. With a batch of one, both relays require two places to

@@ -2,7 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [peers.md](peers.md).
 
-- **Not yet:** 5.2: descendant parts carry the hold but not where its escalation stands [in flight: change 33317].
 
 
 
