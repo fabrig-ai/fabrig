@@ -91,6 +91,8 @@ the foot and the commands (`../box.md`).
 - `refused.md`: the screen for a build the engine refuses.
 - `launchpad.md`: the launchpad, its rows and walking what needs you.
 - `chat.md`: a chat's conversation and its question.
+- `paste.md`: a paste into the box, its placeholder and the message it
+  stands in.
 - `copy.md`: a chat in its own copy: its start, first line, offers,
   attending and close.
 - `design-session.md`: Ask temper's document pane and reply choices; the design session is retired.
@@ -188,7 +190,8 @@ chat and a talk, the working row above them.
     place not yet started's with its command. Leaving a screen, by Left,
     `/new`, `/chats`, `/talk`, a row of the launchpad's list, a place's
     start or end or a `Show` followed (`../host.md`, 1, *Its pages*),
-    keeps the box's words for the screen left, unless they are empty;
+    keeps the box's words for the screen left, with their pastes
+    (`paste.md`, 1), unless they are empty;
     coming back to it puts them in the box, `Act::ChatWords` on the
     launchpad and `Act::MessageWords` on a chat or a talk once its page
     stands, the caret at their end, and the TUI keeps them no longer.
@@ -211,6 +214,9 @@ chat and a talk, the working row above them.
     `tui-refused`, in the view's words.
   - *No new line:* a terminal reads Shift+Enter as Enter, so the box
     takes one paragraph; words wrap as the box's lines (`../../README.md`, section 5).
+  - *A paste* is taken whole, up to what one message holds. One of
+    several lines, or a long one, stands as one placeholder, `[Pasted
+    text #N +L lines]`, and is sent as its text (`paste.md`, 1).
 - **Typed before the sign-in lands,** the user's request of 2026-11-09,
   after a key typed on the welcome while the TUI signed in was drawn
   nowhere and then thrown away:
@@ -314,7 +320,8 @@ chat and a talk, the working row above them.
     sign-in lands*); the theme taken's (section 2, *`/theme`*); a talk left's
     (`talk.md`, section 1, *Leaving*); a chat closed's, "Closed TN · TITLE"
     (`chat.md`, section 1, *Closing*); a role not found's and a word filed's
-    (section 2, *`/talk`* and *`/tell`*); in front, a box's group
+    (section 2, *`/talk`* and *`/tell`*); a paste refused and a send
+    past what one message holds (`paste.md`, 1); in front, a box's group
     started, "Forgejo started" (`../box.md`, *The box's state*). Its words are
     the TUI's own (`tui-signal`).
   - *Where:* the quiet line's right half, alone: the box's start, its
