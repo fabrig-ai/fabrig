@@ -3,6 +3,8 @@
 2026-12-03. Where the tree's code lags or departs from [address-contracts.md](address-contracts.md).
 
 
+- **Not yet:** 1: the Tasks address and census reads [in flight: change 33141].
+- **Not yet:** 1: Tasks' open task sheet and acts [in flight: change 33150].
 - **Departs:** *A chat's terminal*: the quiet line says "N spent · of B",
   because `temper-client-view`'s `pages/terminal.rs`, `under`, reuses
   `Word::ChatbarSpend`, including the budget, rather than own spend alone.

@@ -3,6 +3,8 @@
 2026-11-30. Where skein's code lags or departs from [README.md](README.md).
 
 
+- **Not yet:** 7: an in-place history move can checkpoint the visible scroll instead of restoring the saved one [in flight: change 33149].
+
 `elements.md` and `patches.md`, section 1 have no known gap in a field's options: listbox and
 option mapping, retained active selection, arrows, Enter without a
 paired Submit, prefix completion on Tab and pointer presses retaining
