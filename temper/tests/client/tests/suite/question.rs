@@ -250,7 +250,17 @@ fn a_passed_up_plan_counts_once_in_needs_and_work() {
             see(Find::exactly_named(Role::Button, b"Skip")),
             Step::Press { find: Find::exactly_named(Role::Button, b"Skip") },
             see(Find::exactly_named(Role::Link, b"Needs you 1")),
-            see(Find::exactly_named(Role::Link, b"Running")),
+        ],
+    );
+    let tile = super::dashboard::work_tile(world.tree(client));
+    let words: Vec<u8> =
+        tile.iter().flat_map(|node| node.text.iter()).flat_map(|run| run.text.iter().copied()).collect();
+    assert_eq!(String::from_utf8_lossy(&words), "Work 1 · needs you 1");
+
+    follow(
+        &mut world,
+        client,
+        vec![
             Step::Go {
                 address: Address::Inbox {
                     filter: temper_client_domain::address::Filter { project: Some(project), kind: None, goal: None },
