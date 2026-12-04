@@ -336,6 +336,8 @@ pub struct GoalQuestionRoom {
 pub struct StoryLimits {
     /// The workload's independent scheduling stream, before the fake forge is seeded.
     pub scheduling_seed: Option<u64>,
+    /// Deliver the home forge's branch webhooks instead of leaving news to the script.
+    pub branch_hooks: bool,
     /// Gather startup edits before constructing either the store or the root.
     pub second_project: bool,
     pub forge_entries: Option<u32>,
@@ -1958,11 +1960,12 @@ impl World {
                 cue: None,
             },
             protection: None,
-            hooked: false,
+            hooked: timing.branch_hooks,
         };
         fake::repository(&mut fake, &fake_config, setup.clone());
         if across {
             let mut setup = setup;
+            setup.hooked = false;
             if let Some(latency) = library_gate_latency {
                 for workflow in &mut setup.workflows {
                     workflow.latency_min = latency;
@@ -4398,6 +4401,18 @@ impl World {
                     } else {
                         self.events.push_back(event);
                     }
+                }
+                fake::Request::Hook {
+                    repository, change: raw::Change::Push, branch: Some(branch), commit, by, ..
+                } if repository.as_ref() == b"org/repo" => {
+                    let change = match (commit, by) {
+                        (Some(commit), Some(actor)) => {
+                            skein_forge::api::Change::BranchMoved { branch, head: translate::commit(commit), actor }
+                        }
+                        _ => skein_forge::api::Change::Branch(branch),
+                    };
+                    let hint = skein_forge::api::Hint { repository: forge_world::REPO, change, key: None };
+                    self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Hint { hint })));
                 }
                 fake::Request::Hook { .. } => {}
             }

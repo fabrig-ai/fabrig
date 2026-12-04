@@ -742,7 +742,7 @@ fn a_change_by_the_goal_into_its_own_branch_lands_there_taking_its_writer_slot()
     world.close();
 }
 
-fn seeded_goal() -> (World, engine::Assignment, Box<[u8]>) {
+fn seeded_goal(branch_hooks: bool) -> (World, engine::Assignment, Box<[u8]>) {
     let world = World::configured_limits(
         true,
         true,
@@ -751,6 +751,7 @@ fn seeded_goal() -> (World, engine::Assignment, Box<[u8]>) {
         Gate::default(),
         None,
         with_goals(StoryLimits {
+            branch_hooks,
             slots: Some(3),
             result_bytes: Some(tasks::HOLD_ACCOUNT_BYTES),
             stall: Some(Duration::from_secs(300)),
@@ -786,7 +787,11 @@ fn seeded_goal() -> (World, engine::Assignment, Box<[u8]>) {
 }
 
 fn merging_siblings() -> (World, engine::Assignment, Box<[u8]>, u64) {
-    let (mut world, goal, branch) = seeded_goal();
+    merging_siblings_with_branch_hooks(false)
+}
+
+fn merging_siblings_with_branch_hooks(branch_hooks: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
+    let (mut world, goal, branch) = seeded_goal(branch_hooks);
     let first_answer = change_tool::change_landing(
         &mut world,
         &goal,
@@ -1167,9 +1172,10 @@ fn a_goal_merge_confirmed_while_its_observation_is_being_compared_is_not_drift()
 
 #[test]
 fn a_design_answer_before_a_late_merge_record_keeps_the_goals_newer_tip() {
-    let (mut world, goal, branch, sibling) = merging_siblings();
-    let merged = branch_tip(&mut world, &branch);
-    let design = super::early_start::push(&mut world, &goal, merged, b"after-merge.md");
+    const FORGE_WRITER: u64 = 1; // The home forge's configured writer.
+    // Both ref moves send branch news independently of the held merge answer.
+    let (mut world, goal, branch, sibling) = merging_siblings_with_branch_hooks(true);
+    let design = world.run_push_edit(&goal, &branch, b"after-merge.md", b"added", FORGE_WRITER);
     super::park_chat(&mut world, &goal);
     for _ in 0..STEPS {
         world.tick();
