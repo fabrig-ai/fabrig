@@ -51,23 +51,18 @@ fn goal_reads(world: &World) -> Vec<skein_forge::api::Commit> {
         .collect()
 }
 
-fn whole_landing(world: &mut World, goal: &engine::Assignment, branch: &[u8], project_plan: bool) -> u64 {
-    let answer = if project_plan {
-        goal_landing::mine(world, goal, 93, br#"{"words":"Land the goal whole","branch":"mine"}"#)
-            .expect("project's held branch")
-    } else {
-        // The check covers held-branch landings admitted before the route
-        // made every new branch:mine landing of a goal-owned plan prepared.
-        let mut delegate = prepared::head_delegate(world, goal, branch);
-        let mut parameters = delegate.spec.parameters.into_vec();
-        parameters.retain(|parameter| {
-            !matches!(parameter, tasks::Parameter::Bytes { name: forge_top::routing::PREPARED_SOURCE, .. })
-        });
-        parameters.push(tasks::Parameter::Bytes { name: 3, value: branch.into() });
-        parameters.push(tasks::Parameter::Number { name: 11, value: 1 });
-        delegate.spec.parameters = parameters.into_boxed_slice();
-        world.scripted_call(goal, 93, engine::Tool::Delegate { batch: Box::new([delegate]) })
-    };
+fn whole_landing(world: &mut World, goal: &engine::Assignment, branch: &[u8]) -> u64 {
+    // Exercise the held-branch procedure's plan check directly; ways do
+    // not admit an agent's `change {branch: "mine"}` call.
+    let mut delegate = prepared::head_delegate(world, goal, branch);
+    let mut parameters = delegate.spec.parameters.into_vec();
+    parameters.retain(|parameter| {
+        !matches!(parameter, tasks::Parameter::Bytes { name: forge_top::routing::PREPARED_SOURCE, .. })
+    });
+    parameters.push(tasks::Parameter::Bytes { name: 3, value: branch.into() });
+    parameters.push(tasks::Parameter::Number { name: 11, value: 1 });
+    delegate.spec.parameters = parameters.into_boxed_slice();
+    let answer = world.scripted_call(goal, 93, engine::Tool::Delegate { batch: Box::new([delegate]) });
     let engine::CallAnswer::Delegated(tasks) = answer else { panic!("whole landing refused: {answer:?}") };
     tasks[0].task
 }
@@ -90,7 +85,7 @@ fn a_goal_owned_plan_ends_a_whole_landing_but_a_project_plan_lands() {
         let base = branch_tip(&mut world, b"main");
         let tip = world.run_push_edit(&goal, &branch, PRIVATE, b"proposed plan", 1);
         world.forge_reads = Some(Vec::new());
-        let task = whole_landing(&mut world, &goal, &branch, project_plan);
+        let task = whole_landing(&mut world, &goal, &branch);
         if project_plan {
             landed(&mut world, task);
             let main = branch_tip(&mut world, b"main");
@@ -142,7 +137,11 @@ fn head_with_plan(
     shared: &[u8],
 ) -> u64 {
     assert_eq!(job.kind.0, temper_engine_domain_forge::HEAD_KIND);
-    let files = Box::new([raw::File { path: SHARED.into(), content: shared.into() }]);
+    let files = world
+        .files_with(before, &[(SHARED, shared)])
+        .into_iter()
+        .filter(|file| file.path.as_ref() != PRIVATE)
+        .collect();
     let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(before), merging, files, b"prepared")
         .expect("prepared tree");
     world.job_push(Token::new(7), job, own, head, 1);
