@@ -429,6 +429,13 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
                 return None;
             }
         }
+        v1::Request::StartWork(work) => {
+            if let Some(from) = &work.from
+                && !valid_work_from(from)
+            {
+                return None;
+            }
+        }
         v1::Request::Connect(connect) => {
             if !valid_making(&connect.forge) {
                 return None;
@@ -498,7 +505,6 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         | v1::Request::RemoveForge(_)
         | v1::Request::StartPlayground
         | v1::Request::Checkpoint
-        | v1::Request::StartWork(_)
         | v1::Request::StartChat(_)
         | v1::Request::MoveWork(_)
         | v1::Request::Attend(_)
@@ -507,6 +513,24 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         | v1::Request::EndPlayground => {}
     }
     Some(record)
+}
+
+// temper/docs/design/client/ctl/ways.md, 1 and 4: a wire source uses lowercase hex.
+fn valid_work_from(from: &v1::WorkFrom) -> bool {
+    if from.branch.is_empty() {
+        return false;
+    }
+    if let Some(at) = &from.at {
+        if at.len() != 40 && at.len() != 64 {
+            return false;
+        }
+        for byte in at {
+            if !byte.is_ascii_digit() && !(b'a'..=b'f').contains(byte) {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 // temper/docs/design/domain/forge/change/opened.md, 2: the client's act keeps these bounds.

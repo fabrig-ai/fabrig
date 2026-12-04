@@ -831,7 +831,18 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
         assert_eq!(available.offered[index].name.as_ref(), offered.name);
         let request = start(&mut world, key, call(Some(offered.name)));
         if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
-            assert_eq!(available.offered[index].start, None);
+            let row = &available.offered[index];
+            assert_eq!(row.start.as_deref(), Some(b"change".as_slice()));
+            assert_eq!(row.takes.as_ref(), &[forge_top::CopyExitTake::Diff]);
+            assert_eq!(
+                row.inputs.as_ref(),
+                &[
+                    Box::from(b"repository".as_slice()),
+                    Box::from(b"priority".as_slice()),
+                    Box::from(b"from".as_slice())
+                ]
+            );
+            assert!(!row.default);
             let name = std::str::from_utf8(offered.name).unwrap();
             exact_refusal(
                 request,

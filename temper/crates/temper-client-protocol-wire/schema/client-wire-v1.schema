@@ -194,7 +194,8 @@ enum WorkDeadline { named, span: WorkDeadlineSpan, at: WorkDeadlineAt, none }
 record WorkLlm { model: option text 4096 = none effort: option text 32 = none speed: option text 32 = none }
 enum WorkFreshness { exact, clean }
 record WorkApproval { role: u32 = 0 people: u32 = 0 freshness: WorkFreshness = clean }
-record StartWork { project: u32 = 0 way: option text 32 = none words: text 16384 = "" repository: option DraftRepository = none into was milestone: option u64 = none budget: option WorkBudget = none deadline: option WorkDeadline = none priority: option u32 = none llm: option WorkLlm = none ci: option bool = none up_to_date: option bool = none approvals: option list 4 WorkApproval = none after: list 32 u64 = [] }
+record WorkFrom { branch: bytes 1024 at: option bytes 64 }
+record StartWork { project: u32 = 0 way: option text 32 = none words: text 16384 = "" repository: option DraftRepository = none into was milestone: option u64 = none budget: option WorkBudget = none deadline: option WorkDeadline = none priority: option u32 = none llm: option WorkLlm = none ci: option bool = none up_to_date: option bool = none approvals: option list 4 WorkApproval = none after: list 32 u64 = [] from: option WorkFrom = none }
 record MoveWork { task: u64 = 0 }
 record StartChat { project: u32 = 0 words: text 16384 = "" budget: option WorkBudget = none deadline: option WorkDeadline = none llm: option WorkLlm = none after: list 32 u64 = [] }
 record Started { task: u64 = 0 way: text 32 = "" source: text 256 = "" ignored: list 3 text 4608 = [] }
@@ -422,7 +423,7 @@ versioned record LimitHoldsAnswer { rows: list 32 LimitHold next: option u64 }
 record WaysRead { project: u32 = 0 }
 record OwnWays { revision: u64 = 0 source: text 256 = "" }
 enum WaysState { unread, stock, own: OwnWays }
-record OfferedWay { name: text 32 = "" start: option text 16 = none inputs: list 2 text 16 = [] headline: text 120 = "" line: option text 160 = none default: bool = false ignored: list 8 text 480 = [] }
+record OfferedWay { name: text 32 = "" start: option text 16 = none inputs: list 3 text 16 = [] headline: text 120 = "" line: option text 160 = none default: bool = false ignored: list 8 text 480 = [] takes: list 4 ExitTake = [] }
 versioned record Ways { state: WaysState = unread refused: option text 1024 = none offered: list 64 OfferedWay = [] ignored: list 8 text 480 = [] }
 
 record CopyRead { task: u64 }

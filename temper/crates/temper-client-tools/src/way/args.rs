@@ -40,6 +40,13 @@ pub(crate) const START: Tool = Tool {
             Occurs::Optional,
             b"Add to this work using its gathering's recipe; no --way",
         ),
+        flag(
+            b"from",
+            b"BRANCH[@COMMIT]",
+            Kind::Literal,
+            Occurs::Optional,
+            b"A pushed branch, 1 to 1024 bytes; take its head or give a 40- or 64-digit hexadecimal commit",
+        ),
         rows::WORK_BUDGET,
         crate::jig::table::Argument {
             line: b"Take all you may give from your pool, or all the gathering has left with --into",
@@ -64,7 +71,7 @@ pub(crate) const START: Tool = Tool {
     ]],
     keyed: Keyed::Optional,
     area: 6,
-    notes: b"Give --budget AMOUNT or --as-allowed. With neither --way nor --into, the project chooses its default.
+    notes: b"Give --budget AMOUNT or --as-allowed. With neither --way nor --into, the project chooses its default: the first offered way taking diff with --from, the default way otherwise.
 Use way list to see the project's ways and the inputs each takes.
 --effort and --speed need --model.\n",
 };
@@ -171,6 +178,36 @@ fn repository(name: &[u8]) -> Option<w::DraftRepository> {
     }
     Some(w::DraftRepository { owner: owner.into(), name: name.into() })
 }
+fn source(text: &[u8]) -> Option<(&[u8], Option<&[u8]>)> {
+    let mut at = None;
+    for (index, byte) in text.iter().enumerate().rev() {
+        if *byte == b'@' {
+            at = Some(index);
+            break;
+        }
+    }
+    let (branch, at) = match at {
+        Some(separator) => {
+            let (branch, tail) = text.split_at_checked(separator)?;
+            let commit = tail.get(1..)?;
+            if commit.len() != 40 && commit.len() != 64 {
+                return None;
+            }
+            for byte in commit {
+                if !byte.is_ascii_hexdigit() {
+                    return None;
+                }
+            }
+            (branch, Some(commit))
+        }
+        None => (text, None),
+    };
+    if branch.is_empty() || branch.len() > usize::try_from(w::CEILINGS.work_from_branch).expect("branch bound") {
+        return None;
+    }
+    Some((branch, at))
+}
+
 fn approval(text: &[u8]) -> Option<w::WorkApproval> {
     let (role, tail) = text.split_at_checked(bytes::find(text, b":")?)?;
     let role = if role == b"owner" { 0 } else { u32::try_from(bytes::decimal(role)?).ok()? };
@@ -263,6 +300,11 @@ pub(crate) fn check(call: &Call) -> Result<(), Usage> {
     if start == Start::Work && !has(call, b"budget") && !has(call, b"as-allowed") {
         return Err(require(call, b"budget"));
     }
+    if let Some(input) = text(call, b"from")
+        && source(input).is_none()
+    {
+        return Err(invalid(call, b"from"));
+    }
     if let Some(name) = text(call, b"repository") {
         use w::Record;
         let repo = repository(name).ok_or(invalid(call, b"repository"))?;
@@ -319,6 +361,21 @@ pub(super) fn request(call: &Call, start: Start, project: u32) -> Result<w::Requ
     if start == Start::Chat {
         return Ok(w::Request::StartChat(w::StartChat { project, words, budget, deadline, llm, after }));
     }
+    let from = match text(call, b"from") {
+        Some(input) => {
+            let (branch, at) = source(input).ok_or(invalid(call, b"from"))?;
+            let at = match at {
+                Some(commit) => {
+                    let mut lower = Box::<[u8]>::from(commit);
+                    lower.make_ascii_lowercase();
+                    Some(lower)
+                }
+                None => None,
+            };
+            Some(w::WorkFrom { branch: branch.into(), at })
+        }
+        None => None,
+    };
     Ok(w::Request::StartWork(w::StartWork {
         project,
         way: owned(call, b"way"),
@@ -328,6 +385,7 @@ pub(super) fn request(call: &Call, start: Start, project: u32) -> Result<w::Requ
             None => None,
         },
         into: number(call, b"into"),
+        from,
         budget,
         deadline,
         priority: match number(call, b"priority") {

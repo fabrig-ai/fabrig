@@ -205,6 +205,7 @@ pub fn delegate_start(call: forge::AcceptOffer, words: Box<[u8]>, after: Option<
         words,
         repository: None,
         into: None,
+        from: None,
         after: match after {
             Some(task) => Box::new([task]),
             None => Box::new([]),

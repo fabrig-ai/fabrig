@@ -41,6 +41,7 @@ pub(super) fn work(way: &[u8], words: &[u8], budget: u64) -> engine::Application
         words: words.into(),
         repository: None,
         into: None,
+        from: None,
         after: Box::default(),
         values: engine::ways::WorkValues {
             budget: Some(tasks::TemplateBudget::Amount(budget)),

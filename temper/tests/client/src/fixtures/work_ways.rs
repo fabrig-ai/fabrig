@@ -234,6 +234,7 @@ pub(super) fn start_request(project: u32, way: &[u8], words: &[u8]) -> engine::S
         words: words.into(),
         repository: None,
         into: None,
+        from: None,
         after: Box::new([]),
         values: engine::ways::WorkValues::EMPTY,
         llm: None,

@@ -115,15 +115,22 @@ fn text(content: &Content<'_>, out: &mut Text) {
             for way in &ways.offered {
                 out.put(&way.name);
                 out.put(b"  ");
-                out.put(way.start.as_deref().unwrap_or(b"landing exit"));
+                out.put(way.start.as_deref().unwrap_or(b"-"));
                 out.put(b"  ");
                 out.put(&way.headline);
                 out.put(b"\n");
-                for (index, input) in way.inputs.iter().enumerate() {
-                    out.put(if index == 0 { b"  takes " } else { b", " });
-                    out.put(input);
+                let mut separator = b"  takes ".as_slice();
+                for take in &way.takes {
+                    out.put(separator);
+                    out.put(take_name(take));
+                    separator = b", ";
                 }
-                if !way.inputs.is_empty() {
+                for input in &way.inputs {
+                    out.put(separator);
+                    out.put(input);
+                    separator = b", ";
+                }
+                if !way.takes.is_empty() || !way.inputs.is_empty() {
                     out.put(b"\n");
                 }
                 if way.default {
@@ -205,6 +212,12 @@ fn catalog_json(ways: &w::Ways, out: &mut Encoder) {
         out.string(&way.name);
         out.key(b"start");
         optional(way.start.as_deref(), out);
+        out.key(b"takes");
+        out.array_start();
+        for take in &way.takes {
+            out.string(take_name(take));
+        }
+        out.array_end();
         out.key(b"inputs");
         out.array_start();
         for input in &way.inputs {
@@ -221,6 +234,14 @@ fn catalog_json(ways: &w::Ways, out: &mut Encoder) {
         out.object_end();
     }
     out.array_end();
+}
+fn take_name(take: &w::ExitTake) -> &'static [u8] {
+    match take {
+        w::ExitTake::Diff => b"diff",
+        w::ExitTake::Branch => b"branch",
+        w::ExitTake::Words => b"words",
+        w::ExitTake::Documents => b"documents",
+    }
 }
 fn ignored_json(lines: &[Box<[u8]>], out: &mut Encoder) {
     out.key(b"ignored");

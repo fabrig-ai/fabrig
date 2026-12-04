@@ -137,6 +137,7 @@ pub fn call(way: Option<&[u8]>) -> StartWork {
         words: b"Fix a typo in the docs".as_slice().into(),
         repository: None,
         into: None,
+        from: None,
         after: Box::new([]),
         llm: None,
         values: WorkValues { budget: Some(tasks::TemplateBudget::Amount(100)), ..WorkValues::EMPTY },

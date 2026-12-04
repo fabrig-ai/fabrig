@@ -486,6 +486,7 @@ pub(super) fn start_request(budget: u64, words: &[u8]) -> w::StartWork {
         words: words.into(),
         repository: None,
         into: None,
+        from: None,
         budget: Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: budget })),
         deadline: None,
         priority: None,
