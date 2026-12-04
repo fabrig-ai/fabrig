@@ -389,6 +389,7 @@ fn landing_comparison_roundtrips_and_read_only_access_strips_it() {
             }
             temper_worker_domain::wire::Access::ReadOnly => assert!(!writable),
             temper_worker_domain::wire::Access::Prefixes { .. } => panic!("this run has one writable branch"),
+            temper_worker_domain::wire::Access::CreateOnly { .. } => panic!("this run is not a publication job"),
         }
     }
 }

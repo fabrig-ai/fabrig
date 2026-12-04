@@ -574,6 +574,9 @@ work's states, and whether it is attended, are `following.md`, 6 and
   (2.1) ride on the push's ask with a default, none read, and a chat's
   assignment of this build carries what a worker of the build before
   can't keep, so a chat's runs wait for a worker that reads the goals file.
+  New copy turns require a worker that checks the way before pushes (2).
+  Already placed copy turns on older workers must drain at upgrade:
+  their early pushes cannot carry that check.
 - **Clients:** `AcceptOffer`, `LandOffer` renamed, its answer and
   refusals, and the copy's record with the chat's exits and offers are
   on the client's wire, its version frozen: a client of another layout

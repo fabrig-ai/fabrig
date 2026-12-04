@@ -9,6 +9,7 @@ use crate::boundary::Read;
 use alloc::boxed::Box;
 use jig_domain_contract::ops::DueReason;
 use jig_domain_core as core;
+use temper_engine_domain_procedures::delegates::recovered_result;
 
 /// A repair can end after the current step's inbox was fenced. Its verdict
 /// changes the forge facts for that step without widening the inbox prefix.
@@ -30,7 +31,7 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     }
     let repository = row.repository;
     let base = row.base.clone();
-    super::super::forge_event(domain, env, decision, result_event(task, child, kind, ending, ended.ended_at));
+    super::super::forge_event(domain, env, decision, recovered_result(task, child, kind, ending, ended.ended_at));
     // The earlier gather may have read a live repair, or no gather may remain.
     // Read current standing under the same step fence in either case.
     if !entry_numbers::reserve(
@@ -229,129 +230,10 @@ pub(crate) fn loaded(
         (at, None) => at,
         (None, Some(_)) => None,
     };
-    super::super::forge_event(domain, env, decision, result_event(task, child, &kind, ending, ended_at));
+    super::super::forge_event(domain, env, decision, recovered_result(task, child, &kind, ending, ended_at));
     if let Some(context) = domain.forge.procedure_context(task).cloned()
         && !super::start_recovered_change(domain, env, &context, Some((child, ended_at)))
     {
         super::start_refused(domain, task);
-    }
-}
-
-fn result_event(
-    task: u64,
-    child: u64,
-    kind: &forge_change::Delegate,
-    ending: &tasks::Ending,
-    ended_at: Option<skein_lib::Wall>,
-) -> forge::Event {
-    let (status, no_change, flake, no_test, failed, cancelled, words) = terminal(ending, kind);
-    forge::Event::DelegateResult {
-        task,
-        child,
-        ended_at,
-        status,
-        no_change,
-        flake,
-        no_test,
-        failed,
-        lost: false,
-        cancelled,
-        words,
-    }
-}
-
-fn terminal(
-    ending: &tasks::Ending,
-    kind: &forge_change::Delegate,
-) -> (forge_change::Status, bool, bool, bool, bool, bool, Box<[u8]>) {
-    use forge_change::Status::{Failed, Passed};
-    match ending {
-        tasks::Ending::Done(result) => match result {
-            tasks::TaskResult::Change { words, .. } | tasks::TaskResult::Report { words } => {
-                (Passed, false, false, false, false, false, words.clone())
-            }
-            tasks::TaskResult::Verdict { code: 1, words, .. } => {
-                (Passed, false, super::repair_verdict(kind, forge::REPAIR_FLAKE), false, false, false, words.clone())
-            }
-            tasks::TaskResult::Verdict { code: forge::REPAIR_NO_TEST, words, .. }
-                if super::repair_verdict(kind, forge::REPAIR_NO_TEST) =>
-            {
-                (Passed, false, false, true, false, false, words.clone())
-            }
-            tasks::TaskResult::Verdict { words, .. } => (Failed, false, false, false, false, false, words.clone()),
-            tasks::TaskResult::NoChange { words } => (Passed, true, false, false, false, false, words.clone()),
-            tasks::TaskResult::Failure { reason } => (Failed, false, false, false, true, false, reason.clone()),
-            tasks::TaskResult::Job { bytes } => (Passed, false, false, false, false, false, bytes.clone()),
-            tasks::TaskResult::Approved { words, .. } => {
-                (Failed, false, false, false, false, false, words.clone().unwrap_or_default())
-            }
-        },
-        tasks::Ending::Failed { reason } => (Failed, false, false, false, true, false, reason.clone()),
-        tasks::Ending::Cancelled { reason, .. } => (Failed, false, false, false, false, true, reason.clone()),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_recovered_repair_flake_keeps_its_words_and_is_not_a_failure() {
-        let ending = tasks::Ending::Done(tasks::TaskResult::Verdict {
-            code: forge::REPAIR_FLAKE,
-            fields: Box::new([]),
-            words: b"test a::t x passed again".as_slice().into(),
-        });
-        assert_eq!(
-            terminal(&ending, &forge_change::Delegate::Repair(forge_change::Repair::Landing { gate: 0 })),
-            (
-                forge_change::Status::Passed,
-                false,
-                true,
-                false,
-                false,
-                false,
-                b"test a::t x passed again".as_slice().into()
-            )
-        );
-        assert!(!terminal(&ending, &forge_change::Delegate::Gate { number: 1, head: [0; 32] }).2);
-    }
-
-    #[test]
-    fn a_recovered_repair_no_test_keeps_its_words_and_is_not_a_failure() {
-        let ending = tasks::Ending::Done(tasks::TaskResult::Verdict {
-            code: forge::REPAIR_NO_TEST,
-            fields: Box::new([]),
-            words: b"the build failed before tests".as_slice().into(),
-        });
-        assert_eq!(
-            terminal(&ending, &forge_change::Delegate::Repair(forge_change::Repair::Landing { gate: 0 })),
-            (
-                forge_change::Status::Passed,
-                false,
-                false,
-                true,
-                false,
-                false,
-                b"the build failed before tests".as_slice().into()
-            )
-        );
-        assert_eq!(
-            terminal(&ending, &forge_change::Delegate::Repair(forge_change::Repair::Ci)).0,
-            forge_change::Status::Failed
-        );
-    }
-
-    #[test]
-    fn a_recovered_negative_verdict_is_still_negative() {
-        let ending = tasks::Ending::Done(tasks::TaskResult::Verdict {
-            code: 2,
-            fields: Box::new([]),
-            words: b"Needs a repair".as_slice().into(),
-        });
-        assert_eq!(
-            terminal(&ending, &forge_change::Delegate::Gate { number: 1, head: [0; 32] }),
-            (forge_change::Status::Failed, false, false, false, false, false, b"Needs a repair".as_slice().into())
-        );
     }
 }
