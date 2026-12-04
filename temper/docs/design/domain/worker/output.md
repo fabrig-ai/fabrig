@@ -128,6 +128,17 @@ holds them while the link is slow are temper's, and this document's.
   `protocol/channel/output.md`, 4). A process cut off as its worker
   aborts has no end: its attempt's answer says how it ended
   (`../../draft/hook-output.md`, 3.1).
+- **The preparation settles after its output too:** the processes a
+  job's workspace preparation runs (a merge job's `pre-merge`, a
+  prepare's members' hooks, 2) are told while it prepares, the hub
+  taking them then (jig's `protocol/channel/output.md`, 3), and the
+  worker says the workspace prepared, or that it would not prepare,
+  only once their last end is told. A preparation that fails, or is
+  cancelled, goes straight to the job's answer, and its records go up
+  before it; one that prepares lets the job run after them, in order
+  (2026-12-04, on the sending change's question: buffering them until
+  `ToJob::Run` would lose every one of a failed preparation's records,
+  the ones most wanted).
 
 ## 6. Beside the failure's detail
 

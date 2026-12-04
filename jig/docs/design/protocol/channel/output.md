@@ -131,10 +131,17 @@ pub enum ToJob { /* as before */ OutputTaken { owner: Token } }
   into its next record and, past its own bounds, leaving it out as a gap
   (temper's `draft/hook-output.md`, 3.2): a process never waits on its
   output's way up.
-- **From its run until it is gone:** the hub takes a job's records from
-  `ToJob::Run` until the capability says `Gone`, and drops any other,
-  answering none. A root with no job capability tells none, and is told
-  `OutputTaken` never.
+- **From its preparation until it is gone:** the hub takes a job's
+  records from the start of its workspace's preparation, cancelled or
+  not, until the capability says `Gone`, and drops any other, answering
+  none: an application's preparation may run the job's first processes
+  (temper's merge job runs its `pre-merge` hook there, temper's
+  `domain/worker/output.md`, 2), and they are the job's as much as
+  those it runs after `ToJob::Run`. A preparation that settles, prepared
+  or not, settles once its records are told, so a preparation that
+  fails or is cancelled loses none of them as the job concludes
+  (temper's `domain/worker/output.md`, 5). A root with no job capability
+  tells none, and is told `OutputTaken` never.
 - **Within the wire's bounds:** a chunk of at most 1,048,576 bytes in at
   most 65,536 runs, a label of at most 256 bytes. The hub drops a record
   past them, since no link carries it, and answers it taken. A record
