@@ -788,6 +788,50 @@ fn agent_headings_keep_their_words_and_paint_while_growing() {
     }
 }
 
+const INLINE_MARKDOWN: &[u8] = b"**Who's asking:** still *active*.";
+const INLINE_FRAME: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 24 };
+
+fn inline_theme(scheme: Scheme) -> skein_ui_screen::Theme {
+    use skein_ui_screen::Paint;
+    let mut theme = crate::theme(scheme, None);
+    // Give the runs colours to inherit; the shipped themes leave both to the terminal.
+    let [(_, back), (_, fore), ..] = crate::theme::palette(scheme);
+    theme.base = Paint { fore: Some(fore), back: Some(back), ..Paint::NONE };
+    theme
+}
+
+fn assert_inline_paint(frame: &skein_ui_screen::Frame, row: u16, mut column: usize, base: skein_ui_screen::Paint) {
+    use skein_ui_screen::Paint;
+    for (words, paint) in [
+        ("Who's asking:", Paint { bold: true, ..base }),
+        (" still ", base),
+        ("active", Paint { italic: true, ..base }),
+        (".", base),
+    ] {
+        assert_paint(frame, row, column, words, paint);
+        column = column.checked_add(words.len()).unwrap();
+    }
+}
+
+#[test]
+fn agent_inline_markdown_keeps_its_paint_while_growing() {
+    use skein_ui_screen::{Focus, Frame, Paint, render};
+    let size = INLINE_FRAME;
+    for growing in [false, true] {
+        let view = draw(data(Box::new([Entry::Agent { words: INLINE_MARKDOWN.into(), growing }])), None, size.columns);
+        for scheme in [Scheme::Dark, Scheme::Light] {
+            let theme = inline_theme(scheme);
+            let mut frame = Frame::new(size);
+            render(view.tree(), &theme, size, &mut Focus::default(), &mut frame);
+            let printed = frame.text();
+            let (row, line) = frame_row(&printed, "Who's asking");
+            assert_eq!(line, "✦ Who's asking: still active.");
+            assert_inline_paint(&frame, row, 2, theme.base);
+            assert_paint(&frame, row, line.chars().count(), " ", Paint { reverse: growing, ..theme.base });
+        }
+    }
+}
+
 fn assert_paint(frame: &skein_ui_screen::Frame, row: u16, column: usize, words: &str, paint: skein_ui_screen::Paint) {
     let cells = frame.row(row).unwrap().get(column..).unwrap();
     assert!(cells.len() >= words.len(), "{words}");
@@ -1204,6 +1248,28 @@ fn pane_headings_keep_their_bold_paint_under_the_new_mark() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn document_inline_markdown_keeps_its_paint_in_the_pane() {
+    use d::pages::chat::document::Mode;
+    use skein_ui_screen::{Focus, Frame, render};
+    let size = INLINE_FRAME;
+    let mut root = root(&Input { asking: true, draft: true, body: Some(INLINE_MARKDOWN), ..Input::empty() });
+    chat_event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::Mode { mode: Mode::Draft }) });
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: size.columns });
+    let mut view = view();
+    crate::build(&mut view, &tui, &root, f::NOW, &mut Queue::uncapped());
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        let theme = inline_theme(scheme);
+        let mut frame = Frame::new(size);
+        render(view.tree(), &theme, size, &mut Focus::default(), &mut frame);
+        let printed = frame.text();
+        let (row, line) = frame_row(&printed, "Who's asking");
+        assert_eq!(line, "Who's asking: still active.");
+        assert_inline_paint(&frame, row, 0, theme.base);
     }
 }
 
