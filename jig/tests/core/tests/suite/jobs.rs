@@ -1,4 +1,6 @@
 //! Procedure-only job admission (jig/docs/design/domain/engine/executors.md, 5).
+use jig_core_kit::jobs::delegate_step;
+pub(super) use jig_core_kit::jobs::{bound, finished, hello_hosting_on};
 use jig_core_world::{
     fixtures::{delegate, job_world, live_row, member},
     reads,
@@ -10,8 +12,7 @@ use jig_domain_contract::ops;
 use jig_domain_core::{self as core, documents, engine};
 use jig_domain_fleet as fleet;
 use jig_domain_host as host;
-use jig_domain_link::{Hello, Hosting, Phase};
-use jig_domain_link::{JobBound, JobKind};
+use jig_domain_link::JobKind;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -19,25 +20,6 @@ use skein_lib::{Duration, Queue, ReplyTo, Token};
 
 fn job(world: &World, kind: u32, bytes: usize, seconds: u64) -> core::Delegate {
     jig_core_world::fixtures::job(world, kind, vec![0; bytes].into_boxed_slice(), Duration::from_secs(seconds))
-}
-
-fn step(world: &World, task: u64, child: core::Delegate) -> core::Event {
-    let (step, connector, code, context) = world.procedure_inputs.last().expect("procedure input");
-    assert_eq!(context.task, task);
-    core::Event::Connector(
-        jig::Connector(*connector),
-        jig::Up::Procedures(jig::procedures::Up::Step {
-            task,
-            step: *step,
-            code: u32::from(*code),
-            decision: core::ProcedureStep {
-                ops: Box::new([jig_domain_contract::ops::Op::Create {
-                    batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
-                }]),
-                ..core::ProcedureStep::new(core::StepEnd::Wait)
-            },
-        }),
-    )
 }
 
 fn no_child(world: &World, task: u64) {
@@ -57,7 +39,7 @@ fn no_child(world: &World, task: u64) {
 // Inspect the core's refusal before the root translates its diagnostics into the
 // connector's refusal vocabulary, then deliver the same refused step through the root.
 fn decide(world: &mut World, task: u64, child: core::Delegate) -> jig_domain_contract::ops::Refused {
-    let event = step(world, task, child.clone());
+    let event = delegate_step(world, task, child.clone());
     let env = world.env().with(world.env().limits.engine);
     let mut requests = Queue::uncapped();
     engine::step(world.domain.engine_mut(), &env, event, &mut requests);
@@ -70,7 +52,7 @@ fn decide(world: &mut World, task: u64, child: core::Delegate) -> jig_domain_con
     };
     assert_eq!(named, task);
     assert!(requests.is_empty());
-    let event = step(world, task, child);
+    let event = delegate_step(world, task, child);
     world.send(root::Event::Engine(event));
     no_child(world, task);
     why
@@ -199,8 +181,7 @@ fn an_agents_delegate_naming_a_job_is_refused() {
 fn a_connector_procedure_programmed_with_an_undeclared_job_hears_its_step_refused() {
     let seed = 906;
     let (mut configuration, limits) = jig_core_world::faults::plan_fixture(seed);
-    configuration.core.jobs =
-        Box::new([JobBound { kind: JobKind(7), spec: 64, result: 32, deadline: Duration::from_secs(60) }]);
+    configuration.core.jobs = Box::new([bound(7)]);
     configuration.first.procedures[0].actions = Box::new([
         connector::ProcedureAction::Job { kind: 9, spec: Box::new([0; 64]), deadline: Duration::from_secs(60) },
         connector::ProcedureAction::Finish { result: connector::ProcedureResult::Succeeded },
@@ -237,18 +218,14 @@ fn a_connector_procedure_programmed_with_an_undeclared_job_hears_its_step_refuse
     );
 }
 
-pub(super) fn bound(kind: u32) -> JobBound {
-    JobBound { kind: JobKind(kind), spec: 64, result: 32, deadline: Duration::from_secs(60) }
-}
-
 pub(super) fn start(seed: u64) -> (World, u64, u64) {
-    start_with_store(seed, jig_protocol_store::OwnerSets::NONE)
+    start_with_store(seed, jig_protocol_store::OwnerSets::NONE, None)
 }
 
-pub(super) fn start_with_store(seed: u64, sets: jig_protocol_store::OwnerSets) -> (World, u64, u64) {
-    let (mut world, procedure) = jig_core_world::fixtures::job_world_with_store(seed, true, sets);
+pub(super) fn start_with_store(seed: u64, sets: jig_protocol_store::OwnerSets, rows: Option<u32>) -> (World, u64, u64) {
+    let (mut world, procedure) = jig_core_world::fixtures::job_world_with_store(seed, true, sets, rows);
     let child = job(&world, 7, 64, 60);
-    let event = step(&world, procedure, child);
+    let event = delegate_step(&world, procedure, child);
     world.send(root::Event::Engine(event));
     let task = live_row(&world, procedure).delegates[0];
     (world, procedure, task)
@@ -281,10 +258,6 @@ pub(super) fn ended(world: &World, task: u64) -> &tasks::TaskRecord {
 pub(super) fn answer(world: &mut World, ending: host::JobEnding) {
     let (channel, job) = world.jobs.last().expect("job assignment");
     world.answer_job(*channel, job.run, job.attempt, ending);
-}
-
-pub(super) fn finished() -> host::JobEnding {
-    host::JobEnding::Finished { result: b"result".as_slice().into(), work: host::Work { left: None, saved: None } }
 }
 
 pub(super) fn failed(failure: host::JobFailure) -> host::JobEnding {
@@ -452,58 +425,12 @@ fn cancelling_the_requesters_subtree_ends_a_running_job_at_once() {
     assert!(matches!(ended(&world, procedure).phase, tasks::Phase::Ended(tasks::Ending::Cancelled { .. })));
 }
 
-pub(super) fn restart(world: &mut World, seed: u64) {
-    let (mut config, _) = jig_core_world::faults::plan_fixture(seed);
-    config.core.defaults.workers = [
-        Box::<[u8]>::from(b"caller".as_slice()),
-        Box::<[u8]>::from(b"first-job-worker".as_slice()),
-        Box::<[u8]>::from(b"second-job-worker".as_slice()),
-    ]
-    .into_iter()
-    .enumerate()
-    .map(|(index, name)| jig_domain_core::settings::WorkerSetting {
-        number: u32::try_from(index + 1).expect("fixture worker count"),
-        name,
-        places: 1,
-        digest: Some([7; 32]),
-        withdrawn: false,
-    })
-    .collect();
-    config.core.jobs = Box::new([bound(7)]);
-    let kinds: Box<[authority::Executor]> =
-        Box::new([authority::Executor::Charter(1), authority::Executor::Procedure(1), authority::Executor::Job(7)]);
-    config.core.defaults.rules.ceiling.delegation.kinds.clone_from(&kinds);
-    config.core.seed_projects[0].policy.policy.ceiling.delegation.kinds.clone_from(&kinds);
-    config.core.seed_projects[0].policy.policy.roles[0].authority.delegation.kinds = kinds;
-    world.restart_with(config);
+pub(super) fn restart(world: &mut World) {
+    world.restart_with(jig_core_kit::clone_configuration(world.configuration()));
 }
 
 fn hello_hosting(world: &mut World, task: u64, attempt: u64) {
     hello_hosting_on(world, Token::new(9), task, attempt);
-}
-
-pub(super) fn hello_hosting_on(world: &mut World, channel: Token, task: u64, attempt: u64) {
-    world.send(root::Event::Engine(jig_domain_core::Event::Host(
-        jig_domain_core::engine::host::Channel(channel),
-        jig_domain_core::engine::host::In::Hello {
-            worker: 1,
-            hello: Hello {
-                fresh: false,
-                reads_usage: true,
-                models: false,
-                jobs: Box::new([bound(7)]),
-                bounds: jig_test_profile::fixtures::bounds(),
-                stop_bound: Duration::from_millis(100),
-                slots: 1,
-                workstreams: Box::new([]),
-                hosting: Box::new([Hosting {
-                    run: Token::new(task),
-                    attempt: Token::new(attempt),
-                    phase: Phase::Active,
-                }]),
-            },
-        },
-    )));
 }
 
 /// A listed claimed job survives a cold restart and its answer finishes it
@@ -513,7 +440,7 @@ fn a_restart_adopts_a_claimed_job_its_worker_still_lists() {
     let (mut world, procedure, task) = start(911);
     world.job_hello(Token::new(8), 1, Box::new([bound(7)]));
     let attempt = world.jobs[0].1.attempt.raw();
-    restart(&mut world, 911);
+    restart(&mut world);
     hello_hosting(&mut world, task, attempt);
     assert_eq!(world.cancellations.len(), 0);
     assert_eq!(proof(&world, task).attempt, attempt);
@@ -529,7 +456,7 @@ fn a_claimed_job_no_worker_lists_after_a_restart_is_lost_and_tried_again() {
     let (mut world, procedure, task) = start(912);
     world.job_hello(Token::new(8), 1, Box::new([bound(7)]));
     let attempt = world.jobs[0].1.attempt;
-    restart(&mut world, 912);
+    restart(&mut world);
     let grace = world.env().limits.engine.fleet.grace;
     world.advance(Duration::from_nanos(grace.as_nanos() - 1));
     assert_eq!(live_row(&world, task).tries().lost, 0);

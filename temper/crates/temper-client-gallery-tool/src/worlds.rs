@@ -2046,6 +2046,8 @@ fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Opti
         | c::Read::Spend { .. }
         | c::Read::Project { .. }
         | c::Read::Waits { .. }
+        | c::Read::Processes { .. }
+        | c::Read::Output { .. }
         | c::Read::Deployment => None,
     }
 }
@@ -4373,6 +4375,7 @@ fn base_task(number: u64, title: &str) -> c::Task {
         wait_count: 0,
         received: List::with_capacity(0),
         received_count: 0,
+        output: None,
         goal: None,
         priority: None,
         lineage_chips: List::with_capacity(0),

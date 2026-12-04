@@ -91,7 +91,7 @@ pub(super) fn lines_loaded(
     } else {
         match result {
             store::Answer::Failed(why) => Failure::Load(why),
-            answer @ (store::Answer::Rows(_) | store::Answer::Cut { .. }) => {
+            answer @ (store::Answer::Rows(_) | store::Answer::Cut { .. } | store::Answer::Output(_)) => {
                 if let Some(event) = super::page(owner, answer, &env.limits.notes) {
                     return route_notes(core, env, work, event);
                 }
@@ -166,7 +166,7 @@ fn ended(answer: store::Answer, task: u64) -> Result<Option<Box<tasks::TaskRecor
                 Some(_) => Err(Failure::InvalidPage),
             }
         }
-        store::Answer::Rows(_) | store::Answer::Cut { .. } => Err(Failure::InvalidPage),
+        store::Answer::Rows(_) | store::Answer::Cut { .. } | store::Answer::Output(_) => Err(Failure::InvalidPage),
     }
 }
 

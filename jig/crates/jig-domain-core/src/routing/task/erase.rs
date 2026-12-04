@@ -128,7 +128,10 @@ pub(crate) fn loaded(core: &mut Core, env: &Env<Limits>, load: Token, result: en
     let mut out = Queue::uncapped();
     let (rows, next) = match result {
         engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }) => (rows, next),
-        engine_store::Answer::Rows(_) | engine_store::Answer::Cut { .. } | engine_store::Answer::Failed(_) => {
+        engine_store::Answer::Rows(_)
+        | engine_store::Answer::Cut { .. }
+        | engine_store::Answer::Output(_)
+        | engine_store::Answer::Failed(_) => {
             reads::erase_load(core, range, &mut out);
             return out;
         }

@@ -301,6 +301,8 @@ pub fn person_in_words(card: &Card) -> Option<&jig_client::contract::PersonTask>
         | ReadValue::Revisions(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Project(_)
         | ReadValue::Ended(_)
         | ReadValue::Me(_)

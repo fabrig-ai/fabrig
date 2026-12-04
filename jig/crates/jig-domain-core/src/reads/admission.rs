@@ -83,7 +83,11 @@ pub(super) fn wait_for(
         Destination::Settings { to, key }
         | Destination::Proposal { to, key }
         | Destination::RunTask { to, key, .. } => (Reader::Run { to, key, standing: Standing::Itself }, read),
-        Destination::Watch(_) | Destination::Erase | Destination::Restore | Destination::Done => {
+        Destination::Output { .. }
+        | Destination::Watch(_)
+        | Destination::Erase
+        | Destination::Restore
+        | Destination::Done => {
             unreachable!("only a reader waits for a slot")
         }
     };

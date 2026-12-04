@@ -250,6 +250,8 @@ pub(super) fn turn(task: u64, attempt: u64, turn: u32, answer: &Answer, lines: &
         | Answer::Revisions(_)
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::Processes(_)
+        | Answer::Output(_)
         | Answer::RunText(_)
         | Answer::RelatedTaskText(_)
         | Answer::Models(_)

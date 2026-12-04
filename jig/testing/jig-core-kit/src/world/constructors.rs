@@ -66,6 +66,7 @@ impl World {
             owner_sets,
             disk_store,
             keep_reads,
+            store_page_rows,
             mut peers,
             cut,
             sweep,
@@ -82,7 +83,7 @@ impl World {
         }
         let rows = rows
             .unwrap_or_else(|| jig_test_profile::fixtures::account_rows(&configuration.core.settings.llm_providers));
-        let mut world = Self::empty(seed, configuration, &limits, owner_sets, disk_store, keep_reads);
+        let mut world = Self::empty(seed, configuration, &limits, owner_sets, disk_store, keep_reads, store_page_rows);
         if observe_public {
             world.public_referee.observe();
         }
@@ -224,6 +225,7 @@ impl World {
         sets: jig_protocol_store::OwnerSets,
         disk: bool,
         keep_reads: bool,
+        store_page_rows: Option<u32>,
     ) -> World {
         // These nominal fixture workers offer the scenario's full fleet capacity.
         // Stories that change places do so through settings after the start.
@@ -239,7 +241,13 @@ impl World {
             assert!(sets.sets.is_empty(), "disk crash scenarios use the current format");
             Store::on_disk(limits, &configuration.core.settings.models)
         } else {
-            Store::starting_with_read_reuse(limits, &configuration.core.settings.models, sets, keep_reads)
+            Store::starting_with_read_reuse(
+                limits,
+                &configuration.core.settings.models,
+                sets,
+                keep_reads,
+                store_page_rows,
+            )
         };
         let move_provider = configuration.core.settings.llm_providers.providers.first().map(|provider| provider.number);
         World {

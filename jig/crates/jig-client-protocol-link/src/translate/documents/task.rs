@@ -217,6 +217,10 @@ pub(crate) fn task_from_record(value: w::Task, limits: &Limits) -> Result<c::Tas
         wait_count: value.wait_count,
         received: crate::translate::waits::list(value.received, limits)?,
         received_count: value.received_count,
+        output: match value.output {
+            Some(output) => Some(client::output_frontier_to_domain(output)),
+            None => None,
+        },
         chip: chip_fields(&value.chip, limits)?,
         goal: opt0,
         priority: opt1,

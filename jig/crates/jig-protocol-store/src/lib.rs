@@ -747,9 +747,9 @@ mod openings;
 pub use boundary::{
     Arrived, BackRefusal, Below, CARRIED, CarriedKind, Check, CheckpointRefusal, Checkpointed, CommitCheck,
     CommitFailure, Cursor, Event, Family, Generations, Get, HELD, Io, KeptOpening, KeptWire, KeptWorker, Load, Older,
-    OpenRefusal, OpenedTerm, OpenedWire, OutputAnswer, OutputProcess, OutputRead, Purpose, Reach, Refusals, Request,
-    Restore, RestoreRefusal, Restored, Root, Row, SecretOwner, SecretRow, SecretValue, Secrets, TranscriptRead,
-    Undecoded, Unplanned, Unready, WindowPage, WorkerOpening, Write,
+    OpenRefusal, OpenedTerm, OpenedWire, OutputAnswer, OutputRead, Purpose, Reach, Refusals, Request, Restore,
+    RestoreRefusal, Restored, Root, Row, SecretOwner, SecretRow, SecretValue, Secrets, TranscriptRead, Undecoded,
+    Unplanned, Unready, WindowPage, WorkerOpening, Write,
 };
 
 #[cfg(test)]
@@ -759,4 +759,5 @@ pub use jig_protocol_store_families::component_v3;
 pub use jig_protocol_store_families::secrets_v1;
 pub use jig_protocol_store_settings::settings_v3;
 
+pub use jig_domain_core_vocabulary::OutputProcess;
 pub use jig_protocol_store_families::{openings_v3, registry_v1};

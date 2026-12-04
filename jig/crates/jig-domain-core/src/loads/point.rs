@@ -69,7 +69,9 @@ pub(super) fn loaded(
         store::Answer::Rows(store::Rows::Records { records, more: false }) if records.len() <= 1 => {
             (checked_row(&point.range(), records.into_iter().next()), false)
         }
-        store::Answer::Failed(_) | store::Answer::Cut { .. } | store::Answer::Rows(_) => (None, true),
+        store::Answer::Failed(_) | store::Answer::Cut { .. } | store::Answer::Output(_) | store::Answer::Rows(_) => {
+            (None, true)
+        }
     };
     match point {
         Point::Result { request, .. } => results::loaded(core, env, work, request, ended_task(row), busy),
@@ -126,7 +128,11 @@ fn checked_row(range: &store::Range, row: Option<Record>) -> Option<Record> {
             }
             None
         }
-        store::Range::Read(_) | store::Range::Window { .. } | store::Range::Notes(_) | store::Range::Start { .. } => {
+        store::Range::Read(_)
+        | store::Range::Output { .. }
+        | store::Range::Window { .. }
+        | store::Range::Notes(_)
+        | store::Range::Start { .. } => {
             unreachable!("point load range")
         }
     }

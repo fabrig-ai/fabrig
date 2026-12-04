@@ -113,6 +113,9 @@ impl Component {
                 core::reads::Answer::None(why) => {
                     self.respond(exchange, routes::read_none(*why));
                 }
+                core::reads::Answer::Processes(_) | core::reads::Answer::Output(_) => {
+                    self.respond(exchange, routes::read_none(core::reads::Why::Unknown));
+                }
                 core::reads::Answer::Setting(_)
                 | core::reads::Answer::Revision(_)
                 | core::reads::Answer::Revisions(_)

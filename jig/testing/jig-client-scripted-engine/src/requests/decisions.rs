@@ -59,6 +59,8 @@ pub(super) fn decided(
         | ReadValue::Revisions(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Project(_)
         | ReadValue::Ended(_)
         | ReadValue::Me(_)

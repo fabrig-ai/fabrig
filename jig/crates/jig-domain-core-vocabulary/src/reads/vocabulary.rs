@@ -1,7 +1,7 @@
 //! Read pages and the owner-keyed store transport (`client/domain/contract/reads.md`, section 1).
 //! Cursors name a query and an owner key. The client only echoes them.
 use crate::{
-    CoreRecord, Key, Record,
+    CoreRecord, Key, OutputProcess, OutputRecord, Record,
     documents::{self, Document, Proposer},
     waits::{AtBound, Bound, Wait, WaitKind},
 };
@@ -140,6 +140,10 @@ pub enum Cursor {
     Store { scope: Scope, after: Option<Position> },
     /// Exclusive position in one live waits read, with its original time and filters.
     Waits { query: WaitQuery, now: Wall, after: WaitPosition },
+    /// Past this process, by attempt then process.
+    Processes { task: u64, attempt: u64, process: u32 },
+    /// An offset in the task's output log, within this process's records.
+    Output { task: u64, attempt: u64, process: u32, at: u64 },
 }
 /// Which side of an activity line to read (client/domain/contract/reads.md, section 1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -342,7 +346,29 @@ pub enum Read {
     },
     /// Deployment state.
     Deployment,
+    /// A task's processes (client/domain/contract/output.md, 3).
+    Processes {
+        task: u64,
+        after: Option<Cursor>,
+    },
+    /// A page of one process's output (client/domain/contract/output.md, 4).
+    Output {
+        task: u64,
+        attempt: u64,
+        process: u32,
+        from: OutputFrom,
+    },
 }
+
+/// Where a page of output starts (client/domain/contract/output.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum OutputFrom {
+    Start,
+    End,
+    After(Cursor),
+    Before(Cursor),
+}
+
 /// One store request. The transport selects the owner's range, never a cache.
 /// `after` is exclusive in the stated order. Ended rows carry their owner
 /// and bounded durable requester ancestry for visibility and subtree checks.
@@ -494,6 +520,25 @@ pub struct Page {
     /// Complete original membership contexts for Inbox rows only, when supplied.
     pub inbox_selection: Option<List<documents::InboxSelection>>,
 }
+/// A task's processes in attempt and process order (client/domain/contract/output.md, 3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ProcessPage {
+    pub processes: List<OutputProcess>,
+    pub after: Option<Cursor>,
+    pub gone: bool,
+}
+
+/// One process's records (client/domain/contract/output.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OutputPage {
+    pub process: OutputProcess,
+    /// In stream order, whichever way the page was read.
+    pub records: List<OutputRecord>,
+    /// None where `records` holds the process's begin.
+    pub before: Option<Cursor>,
+    pub after: Cursor,
+}
+
 /// One task query's two independently continued groups (domain/engine/views.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TaskPage {
@@ -593,6 +638,8 @@ pub enum Answer {
     Ended(Box<Ended>),
     /// A bounded list page.
     Page(Box<Page>),
+    Processes(Box<ProcessPage>),
+    Output(Box<OutputPage>),
     /// No value is available.
     None(Why),
 }

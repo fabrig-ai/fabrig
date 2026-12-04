@@ -80,6 +80,8 @@ impl Check {
                 ReadValue::Me(_)
                 | ReadValue::Tasks(_)
                 | ReadValue::Waits(_)
+                | ReadValue::Processes(_)
+                | ReadValue::Output(_)
                 | ReadValue::Ended(_)
                 | ReadValue::Proposal(_)
                 | ReadValue::Words(_)

@@ -198,6 +198,8 @@ pub(crate) fn read_result(
                 ReadValue::Result(document) => put(domain, env, key, Body::Result(document), out, lent, true),
                 ReadValue::Tasks(_)
                 | ReadValue::Waits(_)
+                | ReadValue::Processes(_)
+                | ReadValue::Output(_)
                 | ReadValue::Me(_)
                 | ReadValue::History(_)
                 | ReadValue::Activity(_)
@@ -231,6 +233,8 @@ fn key(what: &Read) -> Option<ObjectKey> {
         Read::Result { task } => Some(ObjectKey::Result(*task)),
         Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Me
         | Read::Ended { .. }
         | Read::History { .. }

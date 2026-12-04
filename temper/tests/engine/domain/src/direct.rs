@@ -318,7 +318,7 @@ impl Driver {
                         other => other,
                     };
                     match &range {
-                        engine_store::Range::Read(_) => {}
+                        engine_store::Range::Read(_) | engine_store::Range::Output { .. } => {}
                         engine_store::Range::Notes(range) => self.note_loads.push((load, range.clone())),
                         engine_store::Range::Start { .. } => {
                             unreachable!("start requests use the bounded page and switch adapter")

@@ -3,6 +3,7 @@ use jig_client_protocol_wire::Record as _;
 use jig_domain_core::test_access;
 mod accounts;
 mod facts;
+mod job;
 mod operations;
 mod shapes;
 mod thread;
@@ -12,6 +13,7 @@ use jig_client::{self as client, Ask, Event, Handle, Key, Latest, Link, Outcome,
 use jig_client_kit::{ClientId, harness::Observed};
 use jig_client_protocol_wire as w;
 use jig_client_shell_native::{Conn, Connections};
+pub use job::Job;
 use skein_lib::Reader;
 use skein_lib::{Duration, List, Queue, Time, stream::Down};
 use std::collections::BTreeMap;
@@ -393,10 +395,14 @@ impl Story {
         peers: jig_core_kit::peers::Peers,
         client: jig_client_domain::Limits,
     ) -> Self {
+        Self::with_engine(seed, client, Engine::with_peers(seed, limits, config, peers))
+    }
+
+    fn with_engine(seed: u64, client: jig_client_domain::Limits, engine: Engine) -> Self {
         let mut story = Self {
             front: Front::with_limits(seed, client),
             second: None,
-            engine: Engine::with_peers(seed, limits, config, peers),
+            engine,
             net: Net::new(seed),
             now: Time::ZERO,
             seen: Vec::new(),
@@ -539,9 +545,13 @@ impl Story {
         self.front = front;
     }
     pub fn restart_engine(&mut self, offline: Duration) {
+        self.restart_engine_with(offline, jig_test_profile::config(self.engine.seed));
+    }
+
+    fn restart_engine_with(&mut self, offline: Duration, configuration: jig_test_domain::Config) {
         self.net.cut_all();
         self.advance();
-        self.engine.driver.restart(jig_test_profile::config(self.engine.seed), self.now, fixtures::wall(self.now));
+        self.engine.driver.restart(configuration, self.now, fixtures::wall(self.now));
         self.net.offline(self.now.saturating_add(offline));
         while self.engine.out.pop().is_some() {}
         self.engine.component = jig_protocol_engine_clients::Component::new(

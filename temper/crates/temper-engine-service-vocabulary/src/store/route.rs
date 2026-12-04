@@ -314,6 +314,10 @@ pub fn down(routes: &mut Routes, request: engine::StoreRequest) -> Result<store:
         engine::StoreRequest::Engine(engine_store::Out::Load { load, range }) => match range {
             engine_store::Range::Start { .. } => unreachable!("startup pages use the root's page adapter"),
             engine_store::Range::Read(range) => read(routes, load, LoadKind::Read, *range),
+            engine_store::Range::Output { read, rows, bytes } => {
+                let owner = keep_read(routes, LoadName { kind: LoadKind::Read, load, task: Some(read.task()) })?;
+                Ok(store::Request::Output { owner, read, rows, bytes })
+            }
             engine_store::Range::Record(ref key) => {
                 let name = LoadName { kind: LoadKind::Record, load, task: super::task::key(key) };
                 point(routes, name, range)
@@ -379,16 +383,21 @@ fn read(
     range: core::reads::Range,
 ) -> Result<store::Request, Refusal> {
     let name = LoadName { kind, load, task: super::task::read(&range.scope) };
+    let owner = keep_read(routes, name)?;
+    Ok(store::Request::Read { owner, range })
+}
+
+fn keep_read(routes: &mut Routes, name: LoadName) -> Result<Token, Refusal> {
     let owner = name.token(routes)?;
-    let parts = kind == LoadKind::PartRead;
-    if routes.reads.insert(owner, (load, parts)).is_err() {
+    let parts = name.kind == LoadKind::PartRead;
+    if routes.reads.insert(owner, (name.load, parts)).is_err() {
         return Err(name.refuse(LoadWhy::Full {
             table: LoadTable::Read,
             held: routes.reads.len(),
             room: routes.reads.capacity(),
         }));
     }
-    Ok(store::Request::Read { owner, range })
+    Ok(owner)
 }
 
 fn point(routes: &mut Routes, name: LoadName, range: engine_store::Range) -> Result<store::Request, Refusal> {
@@ -521,9 +530,13 @@ pub fn up(routes: &mut Routes, event: store::Event, into: &mut Queue<Up>) {
         store::Event::Switched { .. } => root(into, engine::StoreInput::Switched),
         store::Event::OpenRefused { .. } => stop(routes, RouteStop::Open, into),
         store::Event::SecretsNotReady { .. } => stop(routes, RouteStop::Secrets, into),
-        // Output pages have no root asker yet.
-        store::Event::Output { .. }
-        | store::Event::Decoded { .. }
+        store::Event::Output { owner, answer } => {
+            if let Some((load, parts)) = routes.reads.remove(&owner) {
+                let result = engine_store::Answer::Output(Box::new(answer));
+                read_answer(into, load, parts, result);
+            }
+        }
+        store::Event::Decoded { .. }
         | store::Event::Restored { .. }
         | store::Event::RestoreRefused { .. }
         | store::Event::CheckpointHeld { .. }
@@ -578,7 +591,7 @@ fn window_loaded(
     let result = window::answer(turns, cut, next.is_some(), &routes.limits);
     let continues = match &result {
         engine_store::Answer::Rows(_) | engine_store::Answer::Cut { .. } => true,
-        engine_store::Answer::Failed(_) => false,
+        engine_store::Answer::Failed(_) | engine_store::Answer::Output(_) => false,
     };
     engine_answer(into, window.load, result);
     if continues && let Some(after) = next {
