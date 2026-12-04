@@ -120,6 +120,9 @@ pub(crate) fn typed_documents(
     value.jig_over("hub.run_calls", agent["profile"]["declared"]["calls_per_response"].as_u64().expect("agent calls"));
     value.jig_over("hub.inbox", agent["profile"]["policy"]["inbox"].as_u64().expect("agent inbox"));
     value.use_stock_carriers();
+    // Settings admission derives the output floor before the fixture lowers tasks.run_inbox.
+    let stock = temper_playground::documents::Configuration::stock(serde_json::Value::Null);
+    value.jig.io.output = value.jig.io.output.max(stock.jig.io.output);
     turn_bounds::apply(&mut value, turn_bounds::turn_body(&agent));
     absolute_paths(&mut value, directory);
     (serde_json::to_vec(&agent).expect("agent JSON").into_boxed_slice(), value)

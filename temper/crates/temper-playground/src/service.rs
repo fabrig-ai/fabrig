@@ -49,6 +49,10 @@ pub trait Observe: Sized {
 }
 impl Observe for () {
     fn started(_root: Fd, _inherited: &Inherited) -> Self {}
+    fn drain(&mut self, service: &mut temper_service::Service, _now: Time) {
+        // The modeled shell has no operator diagnostics stream, but still takes its notes.
+        while service.notes().pop().is_some() {}
+    }
 }
 
 /// Service state available to the harness through `ServiceHost`'s dereference.
