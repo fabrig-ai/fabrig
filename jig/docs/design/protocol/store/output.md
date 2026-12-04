@@ -266,7 +266,9 @@ pub struct OutputProcess {
   component's orphan rows, these among them, as a turns log's attempts'
   rows go (`transcripts.md`, 5), and the open queues again each task
   whose `00 0f` rows outlive its history place row (`00 0a <task>`,
-  `logs.md`, 1).
+  `logs.md`, 1). A task with output always has that row: its attempt
+  is a history row (`logs.md`, 2) put before any process of the attempt
+  runs.
 - **A read after the drop:** a page answers `Gone`, and the task's
   processes are listed with `gone` (4).
 
