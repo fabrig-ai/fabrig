@@ -40,6 +40,8 @@ pub fn page(
         }
         reads::Read::Tasks { .. }
         | reads::Read::Waits { .. }
+        | reads::Read::Processes { .. }
+        | reads::Read::Output { .. }
         | reads::Read::Application { .. }
         | reads::Read::Frame
         | reads::Read::RunText { .. }
@@ -90,6 +92,8 @@ fn check_edges(read: &reads::Read, page: &reads::Page) -> Result<(), w::Problem>
                     }
                     reads::Read::Application { .. }
                     | reads::Read::Waits { .. }
+                    | reads::Read::Processes { .. }
+                    | reads::Read::Output { .. }
                     | reads::Read::Frame
                     | reads::Read::RunText { .. }
                     | reads::Read::RelatedTaskText { .. }
@@ -116,7 +120,7 @@ fn check_edges(read: &reads::Read, page: &reads::Page) -> Result<(), w::Problem>
                 };
                 *scope == expected
             }
-            reads::Cursor::Waits { .. } => false,
+            reads::Cursor::Waits { .. } | reads::Cursor::Processes { .. } | reads::Cursor::Output { .. } => false,
         };
         if !matches {
             return Err(invalid);

@@ -333,6 +333,8 @@ fn read_subject(read: &core::reads::Read) -> Option<Subject> {
         | core::reads::Read::Inbox { .. }
         | core::reads::Read::Tasks { .. }
         | core::reads::Read::Waits { .. }
+        | core::reads::Read::Processes { .. }
+        | core::reads::Read::Output { .. }
         | core::reads::Read::Notes { .. }
         | core::reads::Read::ScopedNotes { .. }
         | core::reads::Read::Settings

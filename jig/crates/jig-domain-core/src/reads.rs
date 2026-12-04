@@ -209,6 +209,8 @@ pub(crate) fn scope(read: &Read) -> Option<Scope> {
         | Read::Recall { .. }
         | Read::Frame
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Project { .. }
         | Read::Settings
         | Read::Setting { .. }
@@ -233,6 +235,8 @@ fn cursor(read: &Read) -> Option<&Cursor> {
         Read::Activity { before, .. } => before.as_ref(),
         Read::ActivityBeside { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Frame
         | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
@@ -281,6 +285,8 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Setting { .. }
         | Read::Revision { .. }
         | Read::RevisionMetadata { .. }
@@ -368,6 +374,8 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
         | Read::Inbox { .. }
         | Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Notes { .. }
         | Read::ScopedNotes { .. }
         | Read::Spend { .. }
@@ -514,6 +522,8 @@ fn start_run(
             }
             Read::Tasks { .. }
             | Read::Waits { .. }
+            | Read::Processes { .. }
+            | Read::Output { .. }
             | Read::Application { .. }
             | Read::Frame
             | Read::RunText { .. }
@@ -648,6 +658,8 @@ fn start_for_party(
         read @ (Read::Settings
         | Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Frame
         | Read::TaskText { .. }
         | Read::Task { .. }
@@ -703,6 +715,8 @@ fn bounded_query(read: &Read, limits: &Limits) -> bool {
         | Read::Inbox { .. }
         | Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Project { .. }
         | Read::Notes { .. }
         | Read::Spend { .. }
@@ -727,7 +741,9 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
     if let Read::Tasks { ended: Some(cursor), .. } = read {
         match cursor {
             Cursor::Store { .. } => {}
-            Cursor::Live { .. } | Cursor::Waits { .. } => return None,
+            Cursor::Live { .. } | Cursor::Waits { .. } | Cursor::Processes { .. } | Cursor::Output { .. } => {
+                return None;
+            }
         }
     }
     let target = scope(read);
@@ -760,6 +776,8 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
         | Read::Inbox { .. }
         | Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Project { .. }
         | Read::Notes { .. }
         | Read::ScopedNotes { .. }
@@ -797,7 +815,7 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
             }
             after_store.clone_from(after);
         }
-        Some(Cursor::Waits { .. }) => return None,
+        Some(Cursor::Waits { .. } | Cursor::Processes { .. } | Cursor::Output { .. }) => return None,
         None => {}
     }
     Some(ReadStart { after_live, after_store, stored })
@@ -818,6 +836,9 @@ fn start_jig(
     }
     if let Read::Waits { query, after } = read {
         return answer(destination, waits::read(core, env, party, query, after.as_ref()));
+    }
+    if let Read::Processes { .. } | Read::Output { .. } = &read {
+        return answer(destination, Answer::None(Why::Unknown));
     }
     if let Read::Project { project } = &read
         && core.people.deleted(*project)
@@ -931,6 +952,8 @@ fn start_jig(
             | Read::Inbox { .. }
             | Read::Tasks { .. }
             | Read::Waits { .. }
+            | Read::Processes { .. }
+            | Read::Output { .. }
             | Read::Project { .. }
             | Read::Notes { .. }
             | Read::ScopedNotes { .. }

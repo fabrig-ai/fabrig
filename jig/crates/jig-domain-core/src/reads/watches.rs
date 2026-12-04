@@ -543,6 +543,8 @@ fn from_store(
         | Answer::TaskText(_)
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::Processes(_)
+        | Answer::Output(_)
         | Answer::Document(_)
         | Answer::Page(_)
         | Answer::None(_) => Err(views::End::Gone),

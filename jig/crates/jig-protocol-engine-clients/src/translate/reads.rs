@@ -135,6 +135,7 @@ pub(crate) fn answer(
             return Err(super::problem(skein_codec::Reason::Tag));
         }
         reads::Answer::None(why) => return Ok(none(*why)),
+        reads::Answer::Processes(_) | reads::Answer::Output(_) => return Ok(none(reads::Why::Unknown)),
         reads::Answer::Setting(value) => {
             w::ReadValue::Setting(super::settings::setting_document(value, models, limits)?)
         }

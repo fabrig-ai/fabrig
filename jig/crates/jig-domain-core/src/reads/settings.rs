@@ -105,6 +105,8 @@ fn proposal_answer(to: ReplyTo, key: crate::CallKey, value: Answer) -> Queue<Out
         | Answer::Recalled { .. }
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::Processes(_)
+        | Answer::Output(_)
         | Answer::Page(_) => unreachable!("proposal read answer"),
     };
     run_answer(to, key, RunReadKind::Proposal, value)
@@ -192,6 +194,8 @@ pub(super) fn run(
         | Read::Recall { .. }
         | Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Application { .. }
         | Read::Frame
         | Read::TaskText { .. }
@@ -346,6 +350,8 @@ pub(super) fn answer(core: &Core, destination: super::Destination, value: Answer
         | Answer::Recalled { .. }
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::Processes(_)
+        | Answer::Output(_)
         | Answer::Ended(_)
         | Answer::Page(_) => unreachable!("settings reads answer settings documents"),
     };
@@ -1504,6 +1510,8 @@ mod tests {
                 | Answer::TaskText(_)
                 | Answer::Tasks(_)
                 | Answer::Waits(_)
+                | Answer::Processes(_)
+                | Answer::Output(_)
                 | Answer::Ended(_)
                 | Answer::Page(_)
                 | Answer::None(_)) => panic!("project-scoped proposal answer: {other:?}"),

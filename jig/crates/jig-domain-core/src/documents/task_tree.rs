@@ -475,6 +475,7 @@ fn task_with_lineage(
         hold: hold_for(core, limits, party, row)?,
         proposals,
         cut,
+        output: None,
     })
 }
 

@@ -53,6 +53,8 @@ pub(crate) fn admitted(read: &Read, project: u32) -> Admission {
         | Read::Recall { .. }
         | Read::Frame
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Deployment
         | Read::Settings
         | Read::Setting { .. }

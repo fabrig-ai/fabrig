@@ -692,6 +692,17 @@ pub fn cursor_to_record(value: &jig_domain_core_vocabulary::reads::Cursor) -> Re
             now: skein_codec::convert::wall_to_record(field_000001),
             after: wait_position_to_record(field_000002)
         }),
+        jig_domain_core_vocabulary::reads::Cursor::Processes { task: field_000000, attempt: field_000001, process: field_000002 } => crate::cursor_v2::Cursor::Processes(crate::cursor_v2::ProcessesCursor {
+            task: *field_000000,
+            attempt: *field_000001,
+            process: *field_000002
+        }),
+        jig_domain_core_vocabulary::reads::Cursor::Output { task: field_000000, attempt: field_000001, process: field_000002, at: field_000003 } => crate::cursor_v2::Cursor::Output(crate::cursor_v2::OutputCursor {
+            task: *field_000000,
+            attempt: *field_000001,
+            process: *field_000002,
+            at: *field_000003
+        }),
     })
 }
 
@@ -730,6 +741,23 @@ pub fn cursor_to_domain(record: crate::cursor_v2::Cursor) -> Result<jig_domain_c
                 query: wait_query_to_domain(field_000000),
                 now: skein_codec::convert::wall_to_domain(field_000001),
                 after: wait_position_to_domain(field_000002)
+            }
+        },
+        crate::cursor_v2::Cursor::Processes(held) => {
+            let crate::cursor_v2::ProcessesCursor { task: field_000000, attempt: field_000001, process: field_000002 } = held;
+            jig_domain_core_vocabulary::reads::Cursor::Processes {
+                task: field_000000,
+                attempt: field_000001,
+                process: field_000002
+            }
+        },
+        crate::cursor_v2::Cursor::Output(held) => {
+            let crate::cursor_v2::OutputCursor { task: field_000000, attempt: field_000001, process: field_000002, at: field_000003 } = held;
+            jig_domain_core_vocabulary::reads::Cursor::Output {
+                task: field_000000,
+                attempt: field_000001,
+                process: field_000002,
+                at: field_000003
             }
         },
     })

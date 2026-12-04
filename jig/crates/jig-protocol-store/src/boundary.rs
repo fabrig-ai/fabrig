@@ -160,7 +160,7 @@ pub enum OutputRead {
 pub enum OutputAnswer {
     /// `gone`: the task's output log was dropped, its places kept.
     Processes {
-        processes: Box<[OutputProcess]>,
+        processes: Box<[core::OutputProcess]>,
         next: Option<(u64, u32)>,
         gone: bool,
     },
@@ -174,18 +174,6 @@ pub enum OutputAnswer {
     Missing,
     /// The read could not give a whole, current record.
     Unread,
-}
-
-/// A process listed without reading its output log (protocol/store/output.md, 4).
-#[derive(Debug, PartialEq, Eq)]
-pub struct OutputProcess {
-    pub attempt: u64,
-    pub process: u32,
-    pub label: Box<str>,
-    pub started: u64,
-    pub length: u64,
-    pub gaps: u64,
-    pub end: Option<core::OutputEnd>,
 }
 
 /// Additional decoded page bounds for an engine window (jig/docs/design/protocol/store/README.md, 3).

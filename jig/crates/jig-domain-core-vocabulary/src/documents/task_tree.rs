@@ -224,6 +224,16 @@ pub struct Task {
     pub proposals: List<ProposalRef>,
     /// At least one list omitted rows; individual text values state their cuts.
     pub cut: bool,
+    pub output: Option<OutputFrontier>,
+}
+
+/// The latest process and committed output of a task's run (client/domain/contract/output.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct OutputFrontier {
+    pub attempt: u64,
+    pub process: u32,
+    pub length: u64,
+    pub ended: bool,
 }
 
 /// A visible live descendant and its immediate requester relationship.
