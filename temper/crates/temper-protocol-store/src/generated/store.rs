@@ -12332,6 +12332,41 @@ pub fn close_outdated_to_domain(record: crate::v25::CloseOutdated) -> temper_eng
     }
 }
 
+pub fn close_failures_to_record(value: &temper_engine_domain_forge_vocabulary::CloseFailures) -> Result<crate::v25::CloseFailures, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::CloseFailures { names: field_000000, more: field_000001 } = value;
+    Ok(crate::v25::CloseFailures {
+        names: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::CLOSE_FAILURES_NAMES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        more: *field_000001
+    })
+}
+
+#[must_use]
+pub fn close_failures_to_domain(record: crate::v25::CloseFailures) -> temper_engine_domain_forge_vocabulary::CloseFailures {
+    let crate::v25::CloseFailures { names: field_000000, more: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::CloseFailures {
+        names: {
+            let source = field_000000;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        more: field_000001
+    }
+}
+
 #[must_use]
 pub fn close_at_to_record(value: &temper_engine_domain_forge_change::CloseAt) -> crate::v25::CloseAt {
     let temper_engine_domain_forge_change::CloseAt { branch: field_000000, landing: field_000001, asked: field_000002, refused: field_000003, outdated: field_000004 } = value;

@@ -9,6 +9,7 @@ use temper_engine_domain_forge as top;
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_issues as issues;
 use temper_engine_protocol_forge_world::{fixtures, protocol::Protocol};
+#[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 fn change_row() -> top::ChangeRow {
     top::ChangeRow {
         settling: false,
@@ -103,6 +104,7 @@ fn change_row() -> top::ChangeRow {
         owner_words: None,
         runner_ci: None,
         close_at: None,
+        close_failures: None,
         report: Box::new([]),
         repairs: None,
         follows: None,

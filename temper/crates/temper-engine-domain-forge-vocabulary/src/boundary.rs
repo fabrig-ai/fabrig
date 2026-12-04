@@ -1485,6 +1485,7 @@ pub struct ChangeRow {
     pub owner_words: Option<Box<[u8]>>,
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
+    pub close_failures: Option<CloseFailures>,
     /// Its producing task's last successful result words (domain/forge/change/README.md, 2 step 7)
     pub report: Box<[u8]>,
     /// Its agents' questions and their relay (domain/forge/change/questions.md, 1).
@@ -1501,6 +1502,12 @@ pub struct ChangeRow {
     pub merge_result: Option<Box<[u8]>>,
     /// Open intervals and the last event (landing-history.md, 3.2).
     pub history: Option<crate::history::ChangeHistory>,
+}
+/// A typed close refusal's whole-name prefix and omitted count (temper/docs/design/domain/forge/change/repairs-releases.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CloseFailures {
+    pub names: Box<[Box<[u8]>]>,
+    pub more: u64,
 }
 /// A change's runner hold and its renewed allowance (domain/forge/change/README.md, 2, step 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -1615,6 +1622,7 @@ pub struct ChangeHot {
     pub owner_words: Option<Box<[u8]>>,
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
+    pub close_failures: Option<CloseFailures>,
     pub questions: change::Questions,
     pub follow_check: Option<FollowCheck>,
     pub merge_result: Option<Box<[u8]>>,
@@ -1705,6 +1713,7 @@ impl ChangeRow {
             owner_words,
             runner_ci,
             close_at,
+            close_failures,
             report,
             questions,
             repairs,
@@ -1792,6 +1801,7 @@ impl ChangeRow {
                 owner_words,
                 runner_ci,
                 close_at,
+                close_failures,
                 questions,
                 follow_check,
                 merge_result,
@@ -1879,6 +1889,7 @@ impl ChangeRow {
             owner_words,
             runner_ci,
             close_at,
+            close_failures,
             questions,
             follow_check,
             merge_result,
@@ -1953,6 +1964,7 @@ impl ChangeRow {
             owner_words,
             runner_ci,
             close_at,
+            close_failures,
             report,
             questions,
             repairs,

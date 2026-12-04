@@ -426,6 +426,7 @@ pub fn start(
                 temper_dir_fault: None,
                 runner_ci: None,
                 close_at: None,
+                close_failures: None,
                 report: Box::new([]),
                 repairs,
                 follows,

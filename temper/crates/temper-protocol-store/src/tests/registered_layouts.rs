@@ -288,14 +288,14 @@ fn a_change_cold_without_gate_models_defaults_them_to_none() {
     use super::fixtures;
     use temper_engine_domain_forge_change::State;
 
-    let current = way_layout();
+    let current = store_layout();
     let before = current.replacen("record WayGate { llm: option LlmChoice = none ", "record WayGate { ", 1);
     assert_ne!(before, current);
     let mut row = fixtures::change_row(State::Ended);
     row.way_policy = Some(Box::new(fixtures::recorded_way_policy()));
     let stored = fixtures::change_cold(row.clone());
     row.way_policy.as_mut().unwrap().gates[0].llm = None;
-    assert_eq!(read_earlier_way_layout(&before, &stored), fixtures::change_cold(row));
+    assert_eq!(read_earlier_change_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
 }
 
 #[test]
@@ -303,7 +303,7 @@ fn a_change_cold_at_the_previous_way_layout_keeps_the_old_gate_and_path_rules() 
     use super::fixtures;
     use temper_engine_domain_forge_change::{Freshness, State};
 
-    let current = way_layout();
+    let current = store_layout();
     let mut before = current.to_owned();
     for (record, added) in [("record WayGate {", " blocking:"), ("record WayPathRule {", " unless_only:")] {
         let line = current.lines().find(|line| line.starts_with(record)).unwrap();
@@ -318,7 +318,7 @@ fn a_change_cold_at_the_previous_way_layout_keeps_the_old_gate_and_path_rules() 
     way.gates[0].freshness = Freshness::Exact;
     way.gates[0].lens = None;
     way.rules[0].unless_only = false;
-    assert_eq!(read_earlier_way_layout(&before, &stored), fixtures::change_cold(row));
+    assert_eq!(read_earlier_change_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
 }
 
 #[test]
@@ -326,7 +326,7 @@ fn a_change_cold_at_the_layout_before_shares_defaults_all_three_way_fields_to_no
     use super::fixtures;
     use temper_engine_domain_forge_change::State;
 
-    let current = way_layout();
+    let current = store_layout();
     let share = current.lines().find(|line| line.starts_with("record ChangeShare {")).unwrap();
     let line = current.lines().find(|line| line.starts_with("record ChangeWay {")).unwrap();
     let (fields, _) = line.split_once(" way: option").unwrap();
@@ -338,15 +338,16 @@ fn a_change_cold_at_the_layout_before_shares_defaults_all_three_way_fields_to_no
     way.way = None;
     way.priority = None;
     way.share = None;
-    assert_eq!(read_earlier_way_layout(&before, &stored), fixtures::change_cold(row));
+    assert_eq!(read_earlier_change_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
 }
 
-fn way_layout() -> &'static str {
+fn store_layout() -> &'static str {
     crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current
 }
 
-fn read_earlier_way_layout(
+fn read_earlier_change_layout(
     before: &str,
+    part: &[u8],
     stored: &temper_engine_domain_forge::Stored,
 ) -> temper_engine_domain_forge::Stored {
     use super::fixtures;
@@ -356,9 +357,9 @@ fn read_earlier_way_layout(
     };
 
     let old = schema::parse(before.as_bytes()).unwrap();
-    let new = schema::parse(way_layout().as_bytes()).unwrap();
-    let old_root = old.root(b"Row", Some(b"change_cold")).unwrap();
-    let new_root = new.root(b"Row", Some(b"change_cold")).unwrap();
+    let new = schema::parse(store_layout().as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(part)).unwrap();
+    let new_root = new.root(b"Row", Some(part)).unwrap();
     let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
     let mut work = Workspace::new();
     assert!(work.fit(&write_old));
@@ -466,6 +467,18 @@ fn earlier_close_attempts_default_to_not_outdated() {
             outdated: None,
         }
     );
+}
+
+#[test]
+fn an_earlier_close_refusal_has_no_retained_names() {
+    use super::fixtures;
+    use temper_engine_domain_forge_vocabulary::CloseFailures;
+    let before = store_layout().replacen(" close_failures: option CloseFailures = none", "", 1);
+    let mut row = fixtures::refused_close_row();
+    row.close_failures = Some(CloseFailures { names: Box::new([b"check::failed".as_slice().into()]), more: 0 });
+    let stored = fixtures::change_hot(row);
+    let expected = fixtures::change_hot(fixtures::refused_close_row());
+    assert_eq!(read_earlier_change_layout(&before, b"change_hot", &stored), expected);
 }
 
 #[test]

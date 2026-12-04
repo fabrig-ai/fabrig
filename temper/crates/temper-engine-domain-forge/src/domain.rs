@@ -4703,6 +4703,7 @@ fn delegated(
     row.delegate = Some((child, kind.clone()));
     if let Some(at) = close_at {
         row.close_at = Some(at);
+        row.close_failures = None;
         row.report = Box::new([]);
     }
     if let change::Delegate::Head { .. } = kind {
