@@ -148,7 +148,7 @@ impl Domain {
     }
     fn panel_step(&self, row: &ChangeRow, now: Wall, limits: &Limits) -> (PanelStep, Option<change::Cause>) {
         let (state, hold) = if let change::State::Held { was, hold } = &row.change.state {
-            (was.as_ref(), Some(hold.cause))
+            (was.as_ref(), if crate::close::stale_hold(row) { None } else { Some(hold.cause) })
         } else {
             (&row.change.state, None)
         };

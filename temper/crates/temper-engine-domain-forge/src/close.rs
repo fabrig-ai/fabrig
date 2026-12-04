@@ -1,12 +1,15 @@
 //! Classify a close job at the branch read after it ends (temper/docs/design/protocol/tooling.md, 4.2;
 //! temper/docs/design/domain/forge/change/repairs-releases.md, 1; temper/docs/design/client/forge/parts.md, 5).
-use crate::{ChangeRow, CloseFailures};
+use crate::{ChangeRow, CloseFailures, CloseRefresh, CloserRow, Domain, Name, Request};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_json::{Kind, document::Document};
-use skein_lib::{Decimal, List, bytes};
+use skein_lib::{Decimal, List, Queue, Wall, bytes};
 use temper_engine_domain_forge_change as change;
-use temper_engine_domain_forge_closer::relay::{CLOSE_FAILURES, CLOSE_REFUSED_AT as PREFIX};
+use temper_engine_domain_forge_closer::{
+    Running, Step,
+    relay::{CLOSE_FAILURES, CLOSE_REFUSED_AT as PREFIX},
+};
 use temper_engine_domain_forge_landing::{Fault, Judgement, Shown, judge};
 
 const BASE: &[u8] = b", against main at ";
@@ -19,6 +22,164 @@ const RESULT_PREFIX_BYTES: usize = 64;
 const HOLD_BYTES: u32 = jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES;
 // The Work line reserves its prefix and period.
 const WORK_NAMES_BYTES: usize = 256_usize.saturating_sub(b"Repairing: the close check refused the branch: .".len());
+
+/// A close refusal can remain in the row after it stops being the current hold.
+fn refusal_held(row: &ChangeRow) -> Option<Wall> {
+    let change::State::Held { was, hold } = &row.change.state else { return None };
+    if row.close.is_some()
+        && **was == (change::State::Producing { requested: true })
+        && hold.cause == change::Cause::CloseRefused
+    {
+        Some(hold.since)
+    } else {
+        None
+    }
+}
+
+pub(crate) fn released(row: &mut ChangeRow) {
+    if let Some(since) = refusal_held(row)
+        && !matches_preparing(row.close_refresh)
+    {
+        row.close_refresh = Some(CloseRefresh::Preparing { since });
+    }
+}
+
+const fn matches_preparing(refresh: Option<CloseRefresh>) -> bool {
+    match refresh {
+        Some(CloseRefresh::Preparing { .. }) => true,
+        Some(CloseRefresh::Moved) | None => false,
+    }
+}
+
+pub(crate) fn stale_hold(row: &ChangeRow) -> bool {
+    refusal_held(row).is_some()
+        && (row.close_refresh.is_some() || row.change.released == Some(change::Cause::CloseRefused))
+}
+
+/// Record only qualified moves, not an absent, old, unresolved or merely hinted tip.
+/// The close checks its base (the goal branch), never its own scratch branch.
+pub(crate) fn moved(d: &mut Domain, name: &Name, commit: Commit, out: &mut Queue<Request>) {
+    if !d.holds.contains_key(name) {
+        return;
+    }
+    let mut tasks = List::uncapped();
+    for (task, row) in d.changes() {
+        if row.close.is_some()
+            && !row.frozen()
+            && row.close_refresh.is_none()
+            && row.repository.forge == name.forge
+            && row.repository.repository == name.repository
+            && crate::items::branch_matches(name, &row.base)
+            && let Some(at) = row.close_at
+            && at.branch != commit
+        {
+            tasks.push(*task).expect("bounded close changes");
+        }
+    }
+    for task in tasks.into_boxed() {
+        let row = d.changes.get_mut(&task).expect("selected close change");
+        row.close_refresh = match refusal_held(row) {
+            Some(since) => Some(CloseRefresh::Preparing { since }),
+            None => Some(CloseRefresh::Moved),
+        };
+        let saved = row.clone();
+        crate::domain::save_change(d, out, saved);
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct CloseRepair {
+    pub goal: u64,
+    pub closer: u64,
+    /// Replace only this task's close hold, not an independent hold.
+    pub task: u64,
+    pub since: Wall,
+    /// The retained row that dates the refusal; also the repository for the project fence.
+    pub source: u64,
+    pub current: bool,
+}
+
+impl Domain {
+    /// The closer's current repair, before joining the live goal's task holds.
+    #[must_use]
+    pub fn close_repair(&self, closer: u64) -> Option<CloseRepair> {
+        repair(self, self.closer(closer)?)
+    }
+}
+
+/// The change document's fact, without task or goal context.
+#[must_use]
+pub fn change_attention(row: &ChangeRow) -> Option<crate::parts::ChangeFact> {
+    if stale_hold(row) { None } else { crate::parts::fact(&row.change) }
+}
+
+fn repair(d: &Domain, closer: &CloserRow) -> Option<CloseRepair> {
+    if closer.done {
+        return None;
+    }
+    let (latest, earlier) = closer.close_changes.split_last()?;
+    let running = match closer.closer.running {
+        Some(Running { step: Step::Close, change }) => Some(change),
+        Some(Running { step: Step::Land | Step::CatchUp, .. }) => return None,
+        None => None,
+    };
+    let row = d.change(*latest);
+    let mut repair = CloseRepair {
+        goal: closer.goal,
+        closer: closer.task,
+        task: *latest,
+        source: *latest,
+        since: Wall::EPOCH,
+        current: false,
+    };
+    if closer.superseded.contains(latest) {
+        // Cancellation can be admitted before there is room for the replacement.
+        repair.since = refused_since(row?)?;
+    } else if running == Some(*latest) {
+        if let Some(row) = row {
+            if row.frozen() {
+                return None;
+            }
+            if let Some(since) = refusal_held(row) {
+                repair.since = since;
+                repair.current = !stale_hold(row);
+                return Some(repair);
+            }
+            if let Some(CloseRefresh::Preparing { since }) = row.close_refresh {
+                repair.since = since;
+                return Some(repair);
+            }
+            // Once the job is admitted this is ordinary closing, even before a result.
+            if row.close_at.is_some() || row.delegate.is_some() {
+                return None;
+            }
+        }
+        let prior = earlier.last()?;
+        if !closer.superseded.contains(prior) {
+            return None;
+        }
+        repair.source = *prior;
+        repair.since = refused_since(d.change(*prior)?)?;
+    } else {
+        return None;
+    }
+    Some(repair)
+}
+
+fn refused_since(row: &ChangeRow) -> Option<Wall> {
+    match row.close_refresh {
+        Some(CloseRefresh::Preparing { since }) => Some(since),
+        Some(CloseRefresh::Moved) | None => {
+            if let Some(since) = refusal_held(row) {
+                Some(since)
+            } else if row.close_at?.refused.is_some() {
+                Some(row.change.since)
+            } else {
+                None
+            }
+        }
+    }
+}
 
 pub(crate) fn judged(row: &mut ChangeRow, pushed: bool) -> Option<Box<[u8]>> {
     let (_, kind) = row.delegate.as_ref()?;

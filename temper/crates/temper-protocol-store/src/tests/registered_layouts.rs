@@ -482,6 +482,18 @@ fn an_earlier_close_refusal_has_no_retained_names() {
 }
 
 #[test]
+fn an_earlier_close_refusal_has_no_projection_fence() {
+    use super::fixtures;
+    use temper_engine_domain_forge_vocabulary::CloseRefresh;
+    let before = store_layout().replacen(" close_refresh: option CloseRefresh = none", "", 1);
+    let mut row = fixtures::refused_close_row();
+    row.close_refresh = Some(CloseRefresh::Preparing { since: skein_lib::Wall::EPOCH });
+    let stored = fixtures::change_hot(row);
+    let expected = fixtures::change_hot(fixtures::refused_close_row());
+    assert_eq!(read_earlier_change_layout(&before, b"change_hot", &stored), expected);
+}
+
+#[test]
 fn a_change_layout_without_regate_defaults_it_to_none() {
     let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
     let before = family.current.replacen("regate: option Regate = none ", "", 1);

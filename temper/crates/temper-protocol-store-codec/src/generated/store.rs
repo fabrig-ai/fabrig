@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x57, 0xe0, 0xad, 0x2c, 0x0f, 0x6b, 0xc1, 0xbe, 0xf6, 0x47, 0x62, 0xdf, 0x9f, 0x84, 0xe1, 0xa3, 0x18, 0xf5, 0x48,
-    0xfd, 0xcf, 0x98, 0xae, 0x76, 0xa8, 0xc7, 0x0d, 0xc9, 0xe7, 0x19, 0x52, 0x6a,
+    0xa9, 0xb9, 0x75, 0x8d, 0xed, 0xd2, 0x57, 0x77, 0x09, 0x26, 0xde, 0x67, 0x44, 0x44, 0x5a, 0x29, 0xec, 0xad, 0xd2,
+    0x07, 0x1d, 0x13, 0x9d, 0xaf, 0x2b, 0x58, 0x3e, 0x43, 0xd8, 0x91, 0x14, 0x37,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5174,6 +5174,9 @@ pub mod paths {
     pub const CLOSE_FAILURES_NAMES: Path = Path::new("CloseFailures.names");
     pub const CLOSE_FAILURES_MORE: Path = Path::new("CloseFailures.more");
     pub const CLOSE_FAILURES_TAIL: Path = Path::new("CloseFailures (tail)");
+    pub const CLOSE_PREPARING_SINCE: Path = Path::new("ClosePreparing.since");
+    pub const CLOSE_PREPARING_TAIL: Path = Path::new("ClosePreparing (tail)");
+    pub const CLOSE_REFRESH_TAG: Path = Path::new("CloseRefresh (tag)");
     pub const CLOSE_AT_BRANCH: Path = Path::new("CloseAt.branch");
     pub const CLOSE_AT_LANDING: Path = Path::new("CloseAt.landing");
     pub const CLOSE_AT_ASKED: Path = Path::new("CloseAt.asked");
@@ -5258,6 +5261,7 @@ pub mod paths {
     pub const CHANGE_HOT_OWNER_ASK: Path = Path::new("ChangeHot.owner_ask");
     pub const CHANGE_HOT_OWNER_SIGNED: Path = Path::new("ChangeHot.owner_signed");
     pub const CHANGE_HOT_OWNER_WORDS: Path = Path::new("ChangeHot.owner_words");
+    pub const CHANGE_HOT_CLOSE_REFRESH: Path = Path::new("ChangeHot.close_refresh");
     pub const CHANGE_HOT_TAIL: Path = Path::new("ChangeHot (tail)");
     pub const SUBSCRIBER_TASK: Path = Path::new("Subscriber.task");
     pub const SUBSCRIBER_NUMBER: Path = Path::new("Subscriber.number");
@@ -43882,6 +43886,113 @@ impl Record for CloseFailures {
     }
 }
 
+// Type: ClosePreparing.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ClosePreparing {
+    pub since: u64,
+}
+
+// Record: ClosePreparing.
+impl ClosePreparing {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for ClosePreparing {
+    type Limits = Limits;
+    const TAIL: Path = paths::CLOSE_PREPARING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClosePreparing")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClosePreparing")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.since, limits, out, paths::CLOSE_PREPARING_SINCE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            since: field::read(field::U64, limits, reader, paths::CLOSE_PREPARING_SINCE)?,
+        })
+    }
+}
+
+// Type: CloseRefresh.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CloseRefresh {
+    Moved,
+    Preparing(ClosePreparing),
+}
+
+// Record: CloseRefresh.
+impl CloseRefresh {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("ClosePreparing"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for CloseRefresh {
+    type Limits = Limits;
+    const TAIL: Path = paths::CLOSE_REFRESH_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CloseRefresh")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CloseRefresh")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Moved => field::put(out, &[0], paths::CLOSE_REFRESH_TAG),
+            Self::Preparing(value) => { field::put(out, &[1], paths::CLOSE_REFRESH_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::CLOSE_REFRESH_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Moved),
+            1 => Ok(Self::Preparing(ClosePreparing::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::CLOSE_REFRESH_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: CloseAt.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CloseAt {
@@ -44488,6 +44599,7 @@ pub struct ChangeHot {
     pub owner_ask: Option<OwnerAsk>,
     pub owner_signed: Option<SignOff>,
     pub owner_words: Option<Box<[u8]>>,
+    pub close_refresh: Option<CloseRefresh>,
 }
 
 // Record: ChangeHot.
@@ -44582,11 +44694,13 @@ impl ChangeHot {
         skein_codec::bounds::Node::Option { item: 85 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_hot_owner_words_some) },
         skein_codec::bounds::Node::Option { item: 87 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88] },
+        skein_codec::bounds::Node::Named("CloseRefresh"),
+        skein_codec::bounds::Node::Option { item: 89 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88, 90] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2090;
+    pub const ENCODED_AT_ZERO: u64 = 2100;
 }
 
 impl Record for ChangeHot {
@@ -44663,6 +44777,7 @@ impl Record for ChangeHot {
         field::write(field::Optional { item: field::Nested }, &self.owner_ask, limits, out, paths::CHANGE_HOT_OWNER_ASK)?;
         field::write(field::Optional { item: field::Nested }, &self.owner_signed, limits, out, paths::CHANGE_HOT_OWNER_SIGNED)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.change_hot_owner_words_some.min(CEILINGS.change_hot_owner_words_some) } }, &self.owner_words, limits, out, paths::CHANGE_HOT_OWNER_WORDS)?;
+        field::write(field::Optional { item: field::Nested }, &self.close_refresh, limits, out, paths::CHANGE_HOT_CLOSE_REFRESH)?;
         Ok(())
     }
 
@@ -44720,6 +44835,7 @@ impl Record for ChangeHot {
             owner_ask: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_OWNER_ASK)?,
             owner_signed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_OWNER_SIGNED)?,
             owner_words: field::read(field::Optional { item: field::Bytes { limit: limits.change_hot_owner_words_some.min(CEILINGS.change_hot_owner_words_some) } }, limits, reader, paths::CHANGE_HOT_OWNER_WORDS)?,
+            close_refresh: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_CLOSE_REFRESH)?,
         })
     }
 }
@@ -51074,7 +51190,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2091;
+    pub const ENCODED_AT_ZERO: u64 = 2101;
 }
 
 impl Record for Value {
@@ -51247,7 +51363,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2093;
+    pub const ENCODED_AT_ZERO: u64 = 2103;
 }
 
 impl Record for Row {
@@ -51373,6 +51489,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CloseAt", nodes: CloseAt::SHAPE },
     skein_codec::bounds::Declaration { name: "CloseFailures", nodes: CloseFailures::SHAPE },
     skein_codec::bounds::Declaration { name: "CloseOutdated", nodes: CloseOutdated::SHAPE },
+    skein_codec::bounds::Declaration { name: "ClosePreparing", nodes: ClosePreparing::SHAPE },
+    skein_codec::bounds::Declaration { name: "CloseRefresh", nodes: CloseRefresh::SHAPE },
     skein_codec::bounds::Declaration { name: "CloseRefused", nodes: CloseRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "Closer", nodes: Closer::SHAPE },
     skein_codec::bounds::Declaration { name: "ClosingAsked", nodes: ClosingAsked::SHAPE },

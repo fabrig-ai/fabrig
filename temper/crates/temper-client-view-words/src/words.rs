@@ -47,6 +47,9 @@ pub fn shown(name: &[u8], w: &Words) -> Box<[u8]> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Word {
     AttentionHeld,
+    AttentionCloseAgain,
+    AttentionCloseRefused,
+    AttentionCloseNames,
     AttentionFailedAt,
     AttentionFailed,
     AttentionOneRed,
@@ -2612,7 +2615,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3190;
+// Close-check attention adds three phrases.
+const PHRASES: u32 = 3193;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2646,11 +2650,15 @@ const PHRASES: u32 = 3190;
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
-const SEGMENTS: u32 = 5989;
+// Close-check attention adds five literal and hole segments.
+const SEGMENTS: u32 = 5994;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73889;
-const ALL: [Word; 2426] = [
+const ENGLISH_BYTES: u32 = 74030;
+const ALL: [Word; 2429] = [
     Word::AttentionHeld,
+    Word::AttentionCloseAgain,
+    Word::AttentionCloseRefused,
+    Word::AttentionCloseNames,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
     Word::AttentionOneRed,
@@ -5909,6 +5917,9 @@ impl Word {
             Self::GoalsMore => 3284,
             Self::Goals => 3252,
             Self::AttentionHeld => 9767,
+            Self::AttentionCloseAgain => 11101,
+            Self::AttentionCloseRefused => 11102,
+            Self::AttentionCloseNames => 11103,
             Self::AttentionFailedAt => 9768,
             Self::AttentionFailed => 9769,
             Self::AttentionOneRed => 9770,
@@ -8718,6 +8729,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaitInDescendant => (&[b"T", b": "], &[Number]),
         Word::MsBandGoal => (&[b"", b": "], &[Name]),
         Word::AttentionHeld => (&[b"Held ", b": ", b"."], &[Name, Name]),
+        Word::AttentionCloseAgain => (&[b"Repairing: preparing to check the branch again."], &[]),
+        Word::AttentionCloseRefused => (&[b"Repairing: the close check refused the branch."], &[]),
+        Word::AttentionCloseNames => (&[b"Repairing: the close check refused the branch: ", b"."], &[Name]),
         Word::AttentionFailedAt => (&[b"A goal failed at ", b"."], &[Name]),
         Word::AttentionFailed => (&[b"A goal failed."], &[]),
         Word::AttentionOneRed => (&[b"One red after landing owed."], &[]),

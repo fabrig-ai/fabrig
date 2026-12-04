@@ -249,7 +249,7 @@ fn classify(root: &dyn Root, facts: &work::Facts, card: &work::Card) -> WorkStat
             }
             w::Attention::ForgeHeld(_) => return WorkState::Stuck,
             w::Attention::Failed(_) => return WorkState::Failed,
-            w::Attention::Repairing(_) => return WorkState::Repairing,
+            w::Attention::Repairing(_) | w::Attention::CloseRepairing(_) => return WorkState::Repairing,
             w::Attention::Reds(_) => return WorkState::RedOnMain,
         },
         None => {}

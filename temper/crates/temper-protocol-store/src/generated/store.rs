@@ -12368,6 +12368,29 @@ pub fn close_failures_to_domain(record: crate::v25::CloseFailures) -> temper_eng
 }
 
 #[must_use]
+pub fn close_refresh_to_record(value: &temper_engine_domain_forge_vocabulary::CloseRefresh) -> crate::v25::CloseRefresh {
+    match value {
+        temper_engine_domain_forge_vocabulary::CloseRefresh::Moved => crate::v25::CloseRefresh::Moved,
+        temper_engine_domain_forge_vocabulary::CloseRefresh::Preparing { since: field_000000 } => crate::v25::CloseRefresh::Preparing(crate::v25::ClosePreparing {
+            since: skein_codec::convert::wall_to_record(field_000000)
+        }),
+    }
+}
+
+#[must_use]
+pub fn close_refresh_to_domain(record: crate::v25::CloseRefresh) -> temper_engine_domain_forge_vocabulary::CloseRefresh {
+    match record {
+        crate::v25::CloseRefresh::Moved => temper_engine_domain_forge_vocabulary::CloseRefresh::Moved,
+        crate::v25::CloseRefresh::Preparing(held) => {
+            let crate::v25::ClosePreparing { since: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::CloseRefresh::Preparing {
+                since: skein_codec::convert::wall_to_domain(field_000000)
+            }
+        },
+    }
+}
+
+#[must_use]
 pub fn close_at_to_record(value: &temper_engine_domain_forge_change::CloseAt) -> crate::v25::CloseAt {
     let temper_engine_domain_forge_change::CloseAt { branch: field_000000, landing: field_000001, asked: field_000002, refused: field_000003, outdated: field_000004 } = value;
     crate::v25::CloseAt {

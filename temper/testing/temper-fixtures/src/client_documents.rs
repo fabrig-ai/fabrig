@@ -164,3 +164,13 @@ pub fn chat_part(document: Option<&[u8]>) -> c::RowPart {
     part.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("encoded chat part");
     c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: writer.finish() })
 }
+
+/// The same close-check fact for the Home and Work fixtures.
+pub fn close_attention(current: bool) -> temper_client_protocol_wire::v1::Attention {
+    use temper_client_protocol_wire::v1 as w;
+    let refusal = current.then(|| w::CloseFailures {
+        names: List::from_boxed(Box::new([b"F1".as_slice().into(), b"F2".as_slice().into()])),
+        more: 3,
+    });
+    w::Attention::CloseRepairing(Box::new(w::AttentionClose { refusal }))
+}

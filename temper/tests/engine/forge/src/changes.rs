@@ -110,6 +110,7 @@ pub fn change_row() -> top::ChangeRow {
         runner_ci: None,
         close_at: None,
         close_failures: None,
+        close_refresh: None,
         report: Box::new([]),
         repairs: None,
         follows: None,

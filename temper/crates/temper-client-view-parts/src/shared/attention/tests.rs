@@ -150,3 +150,26 @@ fn waits_word_one_or_many_questions_or_needs() {
         terminal: expected,
     }));
 }
+
+#[test]
+fn close_repair_words_distinguish_a_refusal_from_preparation() {
+    use skein_lib::List;
+    let names = List::from_boxed(Box::new([b"F1".as_slice().into(), b"F2".as_slice().into()]));
+    for (refusal, expected) in [
+        (
+            Some(w::CloseFailures { names, more: 3 }),
+            b"Repairing: the close check refused the branch: F1, F2 and 3 more.".as_slice(),
+        ),
+        (
+            Some(w::CloseFailures { names: List::with_capacity(0), more: 3 }),
+            b"Repairing: the close check refused the branch: 3 more.",
+        ),
+        (
+            Some(w::CloseFailures { names: List::with_capacity(0), more: 0 }),
+            b"Repairing: the close check refused the branch.",
+        ),
+        (None, b"Repairing: preparing to check the branch again."),
+    ] {
+        check(&[both(w::Attention::CloseRepairing(Box::new(w::AttentionClose { refusal })), expected)]);
+    }
+}

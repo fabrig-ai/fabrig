@@ -14,7 +14,7 @@ use temper_engine_step_kit::{
     project_charters::owned_repository,
 };
 
-const PROJECT: u32 = 1;
+pub(super) const PROJECT: u32 = 1;
 const PARTY: u64 = 1;
 const CHAT: u64 = 1;
 const FIRST: u64 = 2;
@@ -96,7 +96,7 @@ fn chat() -> (Core, Limits) {
     (core, limits)
 }
 
-fn changes(project: u32, first: change::State, second: change::State) -> forge::Domain {
+pub(super) fn changes(project: u32, first: change::State, second: change::State) -> forge::Domain {
     let limits = temper_engine_step_kit::start::limits().forge;
     let env = Env { now: Time::ZERO, wall: NOW, limits };
     let mut forge = forge::Domain::new(
@@ -127,7 +127,7 @@ fn changes(project: u32, first: change::State, second: change::State) -> forge::
     forge
 }
 
-const PRODUCING: change::State = change::State::Producing { requested: false };
+pub(super) const PRODUCING: change::State = change::State::Producing { requested: false };
 const REPAIRING: change::State = change::State::Repairing { why: change::Repair::Ci, requested: true };
 
 fn held(cause: change::Cause, since: Wall) -> change::State {
@@ -302,4 +302,76 @@ fn a_goals_change_part_does_not_carry_its_failure_or_reds() {
         Some(w::Attention::Failed(w::AttentionFailed { at: Some(NOW.as_nanos()) }))
     );
     assert_eq!(read(&core, &forge, row).attention, None);
+}
+
+fn refused_close() -> (forge::Domain, TaskLine, TaskFacts) {
+    use temper_engine_domain_forge_closer as c;
+    let (core, limits) = chat();
+    let row = chat_line(&core, &limits);
+    let mut facts = facts(&core, &row);
+    let child = facts.descendants.get_mut(2).expect("close change under its closer");
+    assert_eq!(child.task, DELEGATE);
+    child.hold = Some(TaskHold { why: tasks::Hold::EffectFailed, since: OLDEST });
+    child.decision = Some(HoldDecision::Task(CHAT));
+    let mut forge = changes(PROJECT, PRODUCING, PRODUCING);
+    let env = Env { now: Time::ZERO, wall: NOW, limits: temper_engine_step_kit::start::limits().forge };
+    let mut out = Queue::uncapped();
+    let mut close = change_row(None);
+    close.task = DELEGATE;
+    close.change.task = DELEGATE;
+    close.repository = owned_repository(1).provider;
+    close.goal = Some(CHAT);
+    close.close = Some(b"close request".as_slice().into());
+    close.change.state = change::State::Held {
+        was: Box::new(change::State::Producing { requested: true }),
+        hold: change::Hold::new(change::Cause::CloseRefused, OLDEST),
+    };
+    forge::step(&mut forge, &env, forge::Event::Restore { record: forge::Stored::Change(Box::new(close)) }, &mut out);
+    let closer = forge::CloserRow {
+        task: FIRST,
+        goal: CHAT,
+        closer: c::Closer { running: Some(c::Running { step: c::Step::Close, change: DELEGATE }), ..c::Closer::new() },
+        making: None,
+        close_changes: Box::new([DELEGATE]),
+        catch_up_changes: Box::new([]),
+        superseded: Box::new([]),
+        landing_changes: Box::new([]),
+        done: false,
+        relay: c::relay::Relay::new(),
+    };
+    forge::step(&mut forge, &env, forge::Event::Restore { record: forge::Stored::Closer(closer) }, &mut out);
+    (forge, row, facts)
+}
+
+#[test]
+fn a_close_waiting_outside_its_goal_or_rejected_stays_held() {
+    const OUTSIDE_GOAL: u64 = 29;
+    let (forge, row, mut facts) = refused_close();
+    let held =
+        Some(w::Attention::ForgeHeld(w::AttentionForgeHeld { hold: w::Hold::CloseRefused, since: OLDEST.as_nanos() }));
+    for decision in [HoldDecision::Task(OUTSIDE_GOAL), HoldDecision::OutsideProject, HoldDecision::Rejected] {
+        facts.descendants.get_mut(2).unwrap().decision = Some(decision);
+        assert_eq!(goal(&forge, &row, &facts), held, "{decision:?}");
+    }
+}
+
+#[test]
+fn the_goals_own_hold_outranks_its_close_repair() {
+    let (forge, row, mut facts) = refused_close();
+    facts.hold = Some(TaskHold { why: tasks::Hold::EffectFailed, since: NOW });
+    facts.descendants.get_mut(2).unwrap().decision = Some(HoldDecision::OutsideProject);
+    let Some(w::Attention::Held(held)) = goal(&forge, &row, &facts) else { unreachable!("goal hold") };
+    assert_eq!(held.task, CHAT);
+}
+
+#[test]
+fn an_ended_goal_does_not_inherit_a_close_repair() {
+    let (forge, mut row, mut facts) = refused_close();
+    row.chip.phase = PhaseLine::Ended;
+    let held =
+        Some(w::Attention::ForgeHeld(w::AttentionForgeHeld { hold: w::Hold::CloseRefused, since: OLDEST.as_nanos() }));
+    // The part can be answered at the end edge, before the connector forgets its closer.
+    assert_eq!(goal(&forge, &row, &facts), held);
+    facts.descendants.clear();
+    assert_eq!(goal(&forge, &row, &facts), held);
 }

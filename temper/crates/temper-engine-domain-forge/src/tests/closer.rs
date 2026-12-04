@@ -694,3 +694,29 @@ fn only_the_base_holding_a_plan_still_prepares() {
     let expected = LandingCheck::Prepared { files: Box::new([]), others: 0 };
     assert_eq!(d.closer_checked(CLOSER, STEP), Some(&Ok(expected)));
 }
+
+#[test]
+fn an_unadmitted_replacement_keeps_and_marks_the_close_repair() {
+    use temper_engine_domain_forge_closer::{Running, Step};
+    const FIRST: u64 = fixtures::CHANGE;
+    const NEXT: u64 = 20;
+    let mut d = domain();
+    let mut first = fixtures::opening_row();
+    first.close = Some(b"close".as_slice().into());
+    first.change.state = temper_engine_domain_forge_change::State::Ended;
+    first.close_refresh = Some(CloseRefresh::Preparing { since: env().wall });
+    outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(first)) });
+    let mut row = closer(CLOSER, GOAL, false);
+    row.close_changes = Box::new([FIRST]);
+    row.superseded = Box::new([FIRST]);
+    outputs(&mut d, Event::Closer { row: row.clone() });
+
+    row.close_changes = Box::new([FIRST, NEXT]);
+    row.closer.running = Some(Running { step: Step::Close, change: NEXT });
+    let out = outputs(&mut d, Event::Closer { row });
+    assert!(out.contains(&Request::PartMarked { task: GOAL }), "the close step moved without changing GoalClosing");
+    assert_eq!(
+        d.close_repair(CLOSER),
+        Some(CloseRepair { goal: GOAL, closer: CLOSER, task: NEXT, source: FIRST, since: env().wall, current: false })
+    );
+}

@@ -530,3 +530,37 @@ fn busy_parts_keep_each_cards_last_decoded_attention() {
         assert!(fixture.out.is_empty(), "no reads to fill in unavailable parts: {:?}", fixture.out);
     }
 }
+
+#[test]
+fn decoded_close_attention_has_the_repairing_rank() {
+    const GOAL: u64 = 74;
+    let mut fixture = Fixture::open(false);
+    fixture.lists();
+    fixture.panel();
+    for current in [true, false] {
+        let close = temper_fixtures::client_documents::close_attention(current);
+        fixture.live(
+            fixture.goals,
+            &[
+                goal_row(RED_GOAL, Some(reds(1))),
+                goal_row(GOAL, Some(close.clone())),
+                goal_row(HELD_GOAL, Some(held(HELD_GOAL, FIRST))),
+            ],
+        );
+        let work = placed(&fixture);
+        let mut goals = List::with_capacity(3);
+        for card in &work.in_flight {
+            if let Item::Goal(task) = card.item {
+                goals.push((task, card.attention.clone())).unwrap();
+            }
+        }
+        assert_eq!(
+            goals.as_slice(),
+            [
+                (HELD_GOAL, Some(Attention::Part(held(HELD_GOAL, FIRST)))),
+                (GOAL, Some(Attention::Part(close))),
+                (RED_GOAL, Some(Attention::Part(reds(1)))),
+            ]
+        );
+    }
+}

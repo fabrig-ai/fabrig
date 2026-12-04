@@ -4701,6 +4701,9 @@ fn delegated(
         | change::Delegate::Gate { .. } => {}
     }
     row.delegate = Some((child, kind.clone()));
+    if kind == change::Delegate::Close {
+        row.close_refresh = None;
+    }
     if let Some(at) = close_at {
         row.close_at = Some(at);
         row.close_failures = None;
@@ -7740,7 +7743,15 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
         } else {
             None
         };
+        if released == Some(change::Cause::CloseRefused) {
+            // A restored release can predate the presentation fence.
+            crate::close::released(&mut row);
+        }
         row.change = stepped.change;
+        if let change::Decision::ReplayJudgement(change::Replay::CloseRefused { .. }) = &stepped.decision {
+            // A new hold checked both pins, even though no new job was needed.
+            row.close_refresh = None;
+        }
         if facts.temper_dir == change::TemperDir::Inherited
             && stepped.decision == change::Decision::Hold(change::Cause::Failed)
             && let change::State::Held { hold, .. } = &mut row.change.state
@@ -9422,6 +9433,7 @@ fn release_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<
     if held_cause(&row.change.state) == Some(change::Cause::GoalBase) {
         row.goal_base_released = true;
     }
+    crate::close::released(&mut row);
     let trigger = change::ReleaseTrigger::Task { owes_readback, close: row.close.is_some() };
     let stepped = change::release(&row.change, trigger, None, None, env.wall).expect("task release is admitted");
     let prior = core::mem::replace(&mut row.change, stepped.change);
@@ -12825,7 +12837,7 @@ fn retain_terminal_ci(d: &mut Domain, row: &mut ChangeRow) {
 impl Domain {
     pub(crate) fn remember_change_step(&mut self, row: &ChangeRow) -> bool {
         crate::waits::relay_answer::remember_change(self, row);
-        let step = crate::parts::change_step(&row.change);
+        let step = if crate::close::stale_hold(row) { None } else { crate::parts::change_step(&row.change) };
         if self.change_steps.get(&row.task) == step.as_ref() {
             return false;
         }

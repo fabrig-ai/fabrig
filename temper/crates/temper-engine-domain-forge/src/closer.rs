@@ -284,6 +284,7 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
     let goal = row.goal;
     let closing = d.goal_closing(goal);
     let prior = d.closer(task);
+    let repair_before = close_repair_key(d, task);
     if row.done {
         ended(d, task);
     } else if prior != Some(&row) {
@@ -299,7 +300,7 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
     }
     d.closing.rows.insert(task, row.clone()).expect("closer is bounded by tasks");
     out.push(Request::Save { record: Stored::Closer(row), release: None, read_afresh: None });
-    if d.goal_closing(goal) != closing {
+    if d.goal_closing(goal) != closing || close_repair_key(d, task) != repair_before {
         out.push(Request::PartMarked { task: goal });
         // The closer's requester lineage comes from jig while the tasks are live.
         if let Some(context) = d.procedure_context(task)
@@ -312,6 +313,11 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
         }
     }
     crate::waits::changed(d, task);
+}
+
+fn close_repair_key(d: &Domain, task: u64) -> Option<(u64, Wall)> {
+    let repair = d.close_repair(task)?;
+    Some((repair.task, repair.since))
 }
 
 pub(crate) fn restored(d: &mut Domain, since: Wall, row: &CloserRow) {

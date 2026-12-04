@@ -1486,6 +1486,7 @@ pub struct ChangeRow {
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
     pub close_failures: Option<CloseFailures>,
+    pub close_refresh: Option<CloseRefresh>,
     /// Its producing task's last successful result words (domain/forge/change/README.md, 2 step 7)
     pub report: Box<[u8]>,
     /// Its agents' questions and their relay (domain/forge/change/questions.md, 1).
@@ -1508,6 +1509,15 @@ pub struct ChangeRow {
 pub struct CloseFailures {
     pub names: Box<[Box<[u8]>]>,
     pub more: u64,
+}
+
+/// The current close attempt's presentation fence, independent of its stored judgement.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CloseRefresh {
+    /// A confirmed move after job admission, before it produced a refusal.
+    Moved,
+    /// A refusal being repaired; its original hold still dates the repair.
+    Preparing { since: skein_lib::Wall },
 }
 /// A change's runner hold and its renewed allowance (domain/forge/change/README.md, 2, step 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -1623,6 +1633,7 @@ pub struct ChangeHot {
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
     pub close_failures: Option<CloseFailures>,
+    pub close_refresh: Option<CloseRefresh>,
     pub questions: change::Questions,
     pub follow_check: Option<FollowCheck>,
     pub merge_result: Option<Box<[u8]>>,
@@ -1714,6 +1725,7 @@ impl ChangeRow {
             runner_ci,
             close_at,
             close_failures,
+            close_refresh,
             report,
             questions,
             repairs,
@@ -1802,6 +1814,7 @@ impl ChangeRow {
                 runner_ci,
                 close_at,
                 close_failures,
+                close_refresh,
                 questions,
                 follow_check,
                 merge_result,
@@ -1890,6 +1903,7 @@ impl ChangeRow {
             runner_ci,
             close_at,
             close_failures,
+            close_refresh,
             questions,
             follow_check,
             merge_result,
@@ -1965,6 +1979,7 @@ impl ChangeRow {
             runner_ci,
             close_at,
             close_failures,
+            close_refresh,
             report,
             questions,
             repairs,

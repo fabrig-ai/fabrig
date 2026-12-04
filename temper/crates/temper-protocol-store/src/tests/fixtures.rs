@@ -1051,6 +1051,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         runner_ci: None,
         close_at: None,
         close_failures: None,
+        close_refresh: None,
         report: Box::new([]),
         repairs: Some([28; 32]),
         follows: None,

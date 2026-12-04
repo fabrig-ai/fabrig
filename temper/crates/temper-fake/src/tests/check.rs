@@ -282,6 +282,7 @@ fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u
         runner_ci: None,
         close_at: None,
         close_failures: None,
+        close_refresh: None,
         report: Box::new([]),
         repairs: None,
         follows: None,

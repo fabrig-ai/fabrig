@@ -5542,3 +5542,12 @@ fn a_repository_revision_refuses_a_byte_over_its_body_limit() {
     });
     assert_eq!(records::decode(&records::encode(&row), &bounds).err(), Some(crate::Undecodable::Malformed));
 }
+
+#[test]
+fn close_projection_fences_round_trip_in_the_hot_part() {
+    for refresh in [forge::CloseRefresh::Moved, forge::CloseRefresh::Preparing { since: Wall::from_nanos(31) }] {
+        let mut row = fixtures::refused_close_row();
+        row.close_refresh = Some(refresh);
+        close_attempt_round_trips(row);
+    }
+}

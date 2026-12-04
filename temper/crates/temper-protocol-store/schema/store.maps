@@ -661,6 +661,8 @@ record Regate = d::Regate
 record CloseRefused = c::CloseRefused
 enum CloseOutdated = c::CloseOutdated
 record CloseFailures = d::CloseFailures { names slice }
+record ClosePreparing { since via s::wall }
+enum CloseRefresh = d::CloseRefresh
 record CloseAt = c::CloseAt
 enum BehindRead = d::BehindRead
 record ReadBehind = d::ReadBehind
