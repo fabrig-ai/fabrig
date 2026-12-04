@@ -11,7 +11,7 @@ use skein_lib::{Duration, List, Map, Queue, Time, Wall, bytes::copy_of, earliest
 use temper_client_protocol_wire::v1::{ChangesPanel, LandingStep, ProjectStatus, Way};
 
 const LINGER: Duration = Duration::from_secs(60);
-const WIDE_ROWS: u32 = 5;
+const WIDE_ROWS: u32 = 4;
 const NARROW_ROWS: u32 = 3;
 const PHASES: usize = 6;
 
