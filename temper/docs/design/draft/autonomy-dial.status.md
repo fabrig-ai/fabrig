@@ -14,7 +14,8 @@
     bit.
   - 5.2: a chat's work's question enters its person's inbox as it is
     asked (`../domain/copies/following.md`, 5; `../domain/agent/agents.md`,
-    2; jig's `domain/people/README.md`, 5), and nothing refuses a chat's
+    2): temper lists no charter for jig's hold (jig's
+    `domain/people/held-questions.md`, 2), and nothing refuses a chat's
     own question to its person while one is open.
   - 6: `../client/pages/settings-workflow.md` and
     `../client/pages/home-decisions.md`, 1 draw Away, and Stop asking and
