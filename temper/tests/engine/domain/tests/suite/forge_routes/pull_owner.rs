@@ -2,7 +2,8 @@
 //! (temper/docs/design/domain/forge/change/README.md, 2; forge/keeping-up.md, 3;
 //! temper/docs/design/domain/landing-history.md, 2.2).
 use super::goal_branch::{branch_tip, forge_hold, running_goal};
-use super::goal_landing::{ended, land_into_goal, mine, row, status};
+use super::goal_closer::{next_landing, start_landing, wake_goal};
+use super::goal_landing::{ended, finish_goal_change, land_into_goal, producing_into_goal, row, status};
 use super::*;
 use forge_top::history as h;
 use skein_forge::api::{Read, Write};
@@ -72,12 +73,6 @@ fn an_admitted_goal_push_survives_restart_before_it_reaches_the_forge() {
         Some(&forge_top::writes::Written { state: WriteState::Confirmed, ..written })
     );
     world.close();
-}
-
-fn landing(world: &mut World, goal: &engine::Assignment, call: u64) -> u64 {
-    let answer = mine(world, goal, call, br#"{"words":"Land the goal","branch":"mine"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("landing admitted: {answer:?}") };
-    made[0].task
 }
 
 fn opened(world: &mut World, task: u64) -> u64 {
@@ -239,12 +234,27 @@ impl Remade {
     reason = "one story follows a remade landing through predecessor news, stop, release, restart and push"
 )]
 fn a_remade_goal_landing_ignores_its_ended_predecessors_news() {
-    let (mut world, goal, branch) = super::goal_landing::running_project_goal();
+    use super::goal_branch;
+    let world = World::configured_limits(
+        true,
+        true,
+        false,
+        STEPS,
+        Gate::default(),
+        None,
+        goal_branch::with_goals(StoryLimits { party_requests: Some(12), ..StoryLimits::default() }),
+    )
+    .with_sign_in_lifetime(Duration::from_secs(3600));
+    let mut world = goal_branch::method(world);
+    super::goal_landing::project_plan(&mut world);
+    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
+    let (mut world, goal, branch) = goal_branch::running_goal_in(world);
     let head = land_into_goal(&mut world, &goal, &branch, 94, b"plan");
     status(&mut world, head, raw::Check::Pending);
     quiet(&mut world);
     let before = opens(&world);
-    let first = landing(&mut world, &goal, 95);
+    let first = start_landing(&mut world, &goal);
+    let closer = live_task(&world, goal.task).closer.expect("linked closer");
     let p = opened(&mut world, first);
     assert_eq!(opens(&world), before + 1);
     assert_pull(&mut world, p, raw::State::Open, &branch, head);
@@ -271,7 +281,8 @@ fn a_remade_goal_landing_ignores_its_ended_predecessors_news() {
     let frozen = history(&world, first);
     assert_eq!(frozen.last().expect("A's ended event").what, h::What::Ended { ending: h::Ending::Cancelled });
     assert_eq!(branch_tip(&mut world, &branch), head);
-    let second = landing(&mut world, &goal, 96);
+    let second = next_landing(&mut world, closer, 2);
+    let goal = wake_goal(&mut world, goal.task, 95);
     let q = opened(&mut world, second);
     assert_ne!(q, p, "a closed predecessor is not the new landing's pull");
     assert_eq!(opens(&world), before + 2, "one opening per landing");
@@ -359,6 +370,8 @@ fn a_remade_goal_landing_ignores_its_ended_predecessors_news() {
     read_pull(&mut world, q, 0);
     remade.unheld(&world);
 
+    // A fresh run after restart takes a writer for the still-held branch.
+    super::goal_closes::park_goal(&mut world, &goal);
     world.forge_reads = Some(Vec::new());
     world.restart_same();
     quiet(&mut world);
@@ -371,17 +384,30 @@ fn a_remade_goal_landing_ignores_its_ended_predecessors_news() {
     read_pull(&mut world, p, reads);
     remade.unheld(&world);
 
-    world.forge_reads = Some(Vec::new());
-    let next = world.run_push_edit(&goal, &branch, b"design", b"goal's push", 1);
+    let goal = wake_goal(&mut world, goal.task, 101);
+    // A resumed coordinator moves its branch through its change recipe.
+    let (child, producer) = producing_into_goal(&mut world, &goal, &branch, 102, b"design");
+    let child_branch = row(&world, child).branch;
+    finish_goal_change(&mut world, child, &producer);
+    let next = branch_tip(&mut world, &branch);
     assert_ne!(next, head);
-    // Finish the fake's zero-latency run before placing this head's CI in waiting.
-    world.external(1, raw::Op::Read(raw::Read::Pull { number: q }));
-    let mut out = Queue::uncapped();
-    if world.fake.is_due(world.fake_env.now) {
-        fake::fire(&mut world.fake, &world.fake_env, &mut out);
-    }
-    assert!(out.is_empty(), "no engine calls remain outstanding at the push");
     status(&mut world, next, raw::Check::Pending);
+    let child_pull = row(&world, child).pull.expect("child's own pull");
+    let writes = writes_without_projection(&world, goal.task);
+    assert_eq!(&writes[..remade.writes.len()], remade.writes.as_slice());
+    for write in &writes[remade.writes.len()..] {
+        assert!(
+            match write {
+                Write::OpenPull { head, base, .. } => head == &child_branch && base == &branch,
+                Write::Merge { number, .. } => *number == child_pull,
+                Write::DeleteBranch { branch } => branch == &child_branch,
+                _ => false,
+            },
+            "only the new child may write: {write:?}"
+        );
+    }
+    remade.writes = writes;
+    world.forge_reads = Some(Vec::new());
     hint(
         &mut world,
         skein_forge::api::Change::BranchMoved { branch: branch.clone(), head: translate::commit(next), actor: 1 },
@@ -389,7 +415,7 @@ fn a_remade_goal_landing_ignores_its_ended_predecessors_news() {
     read_pull(&mut world, q, 0);
     remade.unheld(&world);
     assert_eq!(row(&world, second).change.last_head, Some(translate::commit(next)), "B follows the goal's new head");
-    assert_eq!(opens(&world), before + 2);
+    assert_eq!(opens(&world), before + 3, "A, B and one new child pull");
     assert_pull(&mut world, q, raw::State::Open, &branch, next);
     world.close();
 }

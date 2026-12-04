@@ -1,5 +1,5 @@
 //! Goal trains through the root and worker requests (temper/docs/design/domain/landing-prepare.md, 1.2, temper/docs/design/domain/landing-turn.md, 2, temper/docs/design/domain/landing.md, 15).
-use super::super::{goal_branch, goal_landing};
+use super::super::{goal_branch, goal_closer, goal_landing};
 use super::*;
 
 fn goal_world() -> (World, engine::Assignment, Box<[u8]>) {
@@ -20,7 +20,8 @@ fn goal_world_with_files(
     files: &[(&[u8], &[u8])],
 ) -> (World, engine::Assignment, Box<[u8]>) {
     let mut world =
-        World::configured_limits(true, true, false, 1000, gate, None, goal_branch::with_goals(limits.clone()));
+        World::configured_limits(true, true, false, 1000, gate, None, goal_branch::with_goals(limits.clone()))
+            .with_sign_in_lifetime(Duration::from_secs(3600));
     if gate.agent {
         world.env.limits.brief.budgets.task = 512;
         let client = world.env.limits.forge.client;
@@ -55,7 +56,14 @@ fn a_delivered_review_repair_is_reviewed_again_after_a_goal_train_advances_its_b
             batch: Some(4),
             landing_members: Some(4),
             slots: Some(4),
-            tasks: Some(12),
+            // The closer must leave room for the review, repair and renewed review
+            // on this attempt as well as the child change on the goal train.
+            landing_attempts: Some(1),
+            goal_question_room: Some(temper_engine_domain_world::forge_routes::GoalQuestionRoom {
+                tasks: 16,
+                inbox_bytes: 4096,
+                dependencies: None,
+            }),
             spec_bytes: Some(2048),
             inbox_messages: Some(16),
             stall: Some(Duration::from_secs(3600)),
@@ -66,19 +74,30 @@ fn a_delivered_review_repair_is_reviewed_again_after_a_goal_train_advances_its_b
     let (first, producer) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 101, b"first");
     finish_child(&mut world, &producer, b"First goal change");
     await_change(&mut world, first);
-    let (child, producer) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 102, b"another-file");
-    let assigned = world.assigned.len();
-    let answer =
-        goal_landing::mine(&mut world, &goal, 103, br#"{"words":"Land the goal","branch":"mine","questions":"up"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("main change: {answer:?}") };
-    let whole = made[0].task;
-    let reviewer = reviews::next_assignment(&mut world, assigned);
+    let whole = goal_closer::start_landing(&mut world, &goal);
+    let reviewer = goal_closer::producer_for(&mut world, whole);
+    assert!(
+        matches!(goal_landing::row(&world, whole).delegate, Some((task, Delegate::Gate { .. })) if task == reviewer.task)
+    );
     reviews::finish_review(
         &mut world,
         &reviewer,
         tasks::TaskResult::Verdict { code: 2, fields: Box::new([]), words: b"keep both lines".as_slice().into() },
     );
-    let repair = reviews::next_assignment(&mut world, assigned + 1);
+    for _ in 0..PAIR_TICKS {
+        world.tick();
+        if matches!(goal_landing::row(&world, whole).delegate, Some((_, Delegate::Repair(_)))) {
+            break;
+        }
+    }
+    let after_review = goal_landing::row(&world, whole);
+    assert!(
+        matches!(after_review.delegate, Some((_, Delegate::Repair(_)))),
+        "review did not start a repair: {after_review:?}"
+    );
+    let repair = goal_closer::producer_for(&mut world, whole);
+    let goal = goal_closer::wake_goal(&mut world, goal.task, 103);
+    let (child, producer) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 102, b"another-file");
     let delivered = world.run_push_edit(&repair, &branch, b"first", b"repaired", 1);
     finish_child(&mut world, &repair, b"Repair the review");
     finish_child(&mut world, &producer, b"Advance the goal train");
@@ -393,7 +412,7 @@ fn reviewed_change(world: &mut World, change: u64) {
     clippy::too_many_lines,
     reason = "one owner act and its running stock goal are checked together through both trains"
 )]
-fn drill_15_an_owner_widens_its_own_project_roles_for_template_four_goal_trains() {
+fn drill_15_an_owner_widens_its_own_project_roles_for_stock_goal_trains() {
     use jig_domain_core::settings as s;
     let broad = goal_branch::stock_defaults();
     let mut defaults = goal_branch::stock_defaults();
@@ -494,12 +513,11 @@ fn drill_15_an_owner_widens_its_own_project_roles_for_template_four_goal_trains(
             100 + number,
             format!("file{number}").as_bytes(),
         );
-        finish_child(&mut world, &producer, b"Template goal change");
+        finish_child(&mut world, &producer, b"Stock goal change");
         reviewed_change(&mut world, change);
     }
-    let answer = goal_landing::mine(&mut world, &goal, 110, br#"{"words":"Land the template goal","branch":"mine"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("whole goal: {answer:?}") };
-    reviewed_change(&mut world, made[0].task);
+    let whole = goal_closer::start_landing(&mut world, &goal);
+    reviewed_change(&mut world, whole);
     for _ in 0..PAIR_TICKS {
         if landing_rows(&world).iter().all(|row| row.landing.phase == forge_top::LandingPhase::Landed) {
             break;
@@ -533,8 +551,15 @@ fn drill_12_three_squashes_into_a_goal_then_its_gated_merge_into_main() {
     for number in 1..=3 {
         let title = format!("Goal change {number}");
         let file = format!("file{number}");
-        let (change, producer) =
-            goal_landing::producing_into_goal(&mut world, &goal, &branch, 100 + number, file.as_bytes());
+        let (change, producer) = goal_landing::start_goal_child(
+            &mut world,
+            &goal,
+            &branch,
+            100 + number,
+            title.as_bytes(),
+            file.as_bytes(),
+            b"",
+        );
         finish_child(&mut world, &producer, title.as_bytes());
         await_change(&mut world, change);
         let commit = goal_branch::branch_tip(&mut world, &branch);
@@ -561,9 +586,8 @@ fn drill_12_three_squashes_into_a_goal_then_its_gated_merge_into_main() {
     }
     assert_eq!(landed.len(), 3);
     assert!(!world.writes.iter().any(|write| matches!(write, api::Write::Dispatch { .. })));
-    let answer = goal_landing::mine(&mut world, &goal, 110, br#"{"words":"Land the goal whole","branch":"mine"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal landing: {answer:?}") };
-    let whole = made[0].task;
+    let whole = goal_closer::start_landing(&mut world, &goal);
+    let goal = goal_closer::wake_goal(&mut world, goal.task, 110);
     await_change(&mut world, whole);
     let main = goal_branch::branch_tip(&mut world, b"main");
     assert_eq!(world.fake.object(main).expect("main merge").merge_parent, Some(below));
@@ -593,14 +617,8 @@ fn a_goal_train_moving_the_head_ends_an_unstarted_landing_repair_and_lands_afres
     finish_child(&mut world, &producer, b"Break the landing gate");
     await_change(&mut world, first);
     let old = goal_branch::branch_tip(&mut world, &branch);
-    // The child is ready to land while the main landing proves.
-    let (child, producer) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 102, b"failures");
-    let child_branch = goal_landing::row(&world, child).branch.clone();
-    world.run_push_edit(&producer, &child_branch, b"failures", b"", 1);
     world.interrupt_repair_briefs = true;
-    let answer = goal_landing::mine(&mut world, &goal, 103, br#"{"words":"Land the goal","branch":"mine"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("main change: {answer:?}") };
-    let whole = made[0].task;
+    let whole = goal_closer::start_landing(&mut world, &goal);
     for _ in 0..PAIR_TICKS {
         world.tick();
         if matches!(goal_landing::row(&world, whole).delegate, Some((_, Delegate::Repair(Repair::LandingAt { .. })))) {
@@ -624,6 +642,10 @@ fn a_goal_train_moving_the_head_ends_an_unstarted_landing_repair_and_lands_afres
     assert_eq!(row.change.last_head, Some(translate::commit(old)));
     assert_eq!(live_task(&world, repair).attempt, 0, "repair has not started");
     assert!(!world.assigned.iter().any(|run| run.task == repair));
+    let goal = goal_closer::wake_goal(&mut world, goal.task, 103);
+    let (child, producer) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 102, b"failures");
+    let child_branch = goal_landing::row(&world, child).branch.clone();
+    world.run_push_edit(&producer, &child_branch, b"failures", b"", 1);
     finish_child(&mut world, &producer, b"Repair the gate through the goal train");
     await_change(&mut world, child);
     let head = goal_branch::branch_tip(&mut world, &branch);
@@ -675,6 +697,7 @@ fn a_goal_train_moving_the_head_ends_an_unstarted_landing_repair_and_lands_afres
     ));
     let main = goal_branch::branch_tip(&mut world, b"main");
     assert_eq!(world.fake.object(main).expect("main merge").merge_parent, Some(head));
-    goal_landing::finish_goal(&mut world, &goal);
+    super::super::goal_closes::acknowledge_goal_close(&mut world, goal.task);
+    goal_landing::wait_finished_goal(&mut world, goal.task);
     world.close();
 }

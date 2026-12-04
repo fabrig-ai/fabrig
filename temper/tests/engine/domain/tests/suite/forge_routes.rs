@@ -77,8 +77,13 @@ fn request_cancel(world: &mut World, task: u64, key: u8) {
 }
 
 fn cancel_task_with_key(world: &mut World, task: u64, key: u8) {
+    let run = landing::task_row(world, task).and_then(|row| {
+        // A hold can already be stopping this attempt when the party cancels.
+        row.run()?;
+        world.assigned.iter().rev().find(|run| run.task == task && run.attempt == row.attempt).cloned()
+    });
     request_cancel(world, task, key);
-    if let Some(run) = world.assigned.iter().find(|run| run.task == task).cloned() {
+    if let Some(run) = run {
         // The scripted worker drains its cancelled run and returns its racing result.
         goal_landing::finish_run(world, &run, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
     }

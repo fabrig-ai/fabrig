@@ -481,40 +481,8 @@ fn joined_batch_with_tests(by_test: bool) -> (World, engine::Assignment, Vec<u64
 }
 
 fn ready_goal_change_with_failure(world: &mut World, goal: &engine::Assignment, call: u64, red: bool) -> u64 {
-    let mut authority = live_task(world, goal.task).authority.clone();
-    authority.delegation.tasks = if red { 2 } else { 1 };
-    authority.delegation.depth = 1;
-    authority.budget.spend = 20;
-    let delegate = engine::Delegate {
-        executor: tasks::Executor::Procedure { connector: 0, code: 2 },
-        spec: tasks::Spec {
-            job: None,
-            asks: false,
-            words: b"Small fix".as_slice().into(),
-            parameters: Box::new([
-                tasks::Parameter::Resource {
-                    name: 1,
-                    connector: 0,
-                    resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-                },
-                tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-            ]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Change {
-            connector: 0,
-            kind: 1,
-            words: world.env.limits.tasks.result_bytes,
-            choices: Box::new([]),
-        },
-        authority,
-        ..temper_engine_domain_world::fixtures::report_delegate(b"fix", Box::new([]))
-    };
-    let engine::CallAnswer::Delegated(made) =
-        world.scripted_call(goal, call, engine::Tool::Delegate { batch: Box::new([delegate]) })
-    else {
-        panic!("change")
-    };
+    let answer = change_tool::change(world, goal, call, None, b"Small fix");
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("start change: {answer:?}") };
     let change = made[0].task;
     for _ in 0..600 {
         if world

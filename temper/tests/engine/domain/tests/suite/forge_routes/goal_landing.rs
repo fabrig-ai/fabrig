@@ -154,7 +154,7 @@ fn a_whole_goals_words_only_child_lands_into_its_goal_branch() {
     let main = branch_tip(&mut world, b"main");
     // Reconstructed brief: the retained walk has no verbatim tool transcript.
     let answer = mine(&mut world, &goal, LANDING_CALL,
-        br#"{"words":"Commit the source draft and the product document. Land this change into the goal branch; the whole goal lands into main after all tasks and checks complete."}"#);
+        br#"{"words":"Commit the source draft and product document to the goal branch. Land the whole goal after its checks."}"#);
     let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("child change admitted: {answer:?}") };
     let child = made[0].task;
     world.until(Until::Ready);
@@ -258,7 +258,17 @@ fn a_goals_landing_lands_its_branch_into_main_whole_leaving_it_held_by_the_goal(
     assert_eq!(pull.base.as_ref(), b"main");
     assert_eq!(pull.commit, head);
     let goal = super::goal_closer::wake_goal(&mut world, goal.task, 104);
-    let before = news_count(&world, closer);
+    let answer = world.scripted_call(
+        &goal,
+        105,
+        engine::Tool::SubscribeForge {
+            topic: forge_top::Topic::Landings { repository: forge_world::REPO, branch: b"main".as_slice().into() },
+            own_change: None,
+            paths: Box::new([]),
+        },
+    );
+    assert!(matches!(answer, engine::CallAnswer::Subscribed { .. }), "{answer:?}");
+    let before = news_count(&world, goal.task);
     world.external(
         1,
         raw::Op::Write(raw::Write::Status {
@@ -299,7 +309,7 @@ fn a_goals_landing_lands_its_branch_into_main_whole_leaving_it_held_by_the_goal(
             key: None,
         },
     })));
-    await_new_forge_news(&mut world, closer, before);
+    await_new_forge_news(&mut world, goal.task, before);
     finish_goal(&mut world, &goal);
     assert!(!world.store.rows.keys().any(|key| matches!(key, Key::Forge(forge_top::Key::KeptDocuments { .. }))));
     world.close();
@@ -540,9 +550,22 @@ pub(super) fn producing_into_goal_with_message(
     file: &[u8],
     message: &[u8],
 ) -> (u64, engine::Assignment) {
+    start_goal_child(world, goal, branch, call, b"Add to the goal", file, message)
+}
+
+/// Start the change recipe with a named first line for prepare-message stories.
+pub(super) fn start_goal_child(
+    world: &mut World,
+    goal: &engine::Assignment,
+    branch: &[u8],
+    call: u64,
+    words: &[u8],
+    file: &[u8],
+    message: &[u8],
+) -> (u64, engine::Assignment) {
     let assigned = world.assigned.len();
-    let answer = mine(world, goal, call, br#"{"words":"Add to the goal","landing":"goal"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal change admitted: {answer:?}") };
+    let answer = change_tool::change_landing(world, goal, call, None, words, Some(engine::ChangeLanding::Goal));
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("goal change admitted: {answer:?}") };
     let change = made[0].task;
     let producer = reviews::next_assignment(world, assigned);
     push_goal_child(world, &producer, branch, file, message);
@@ -708,7 +731,7 @@ pub(super) fn wait_finished_goal(world: &mut World, goal: u64) {
             "goal {goal} did not end: {:?}; closer {closer:?}; landing {:?}; approvals {approvals:?}",
             task.phase,
             landing.map(|row| (
-                live_task(world, row.task).phase.clone(),
+                ended(world, row.task).unwrap_or_else(|| live_task(world, row.task)).phase.clone(),
                 row.change.state,
                 row.delegate,
                 row.change.gates,
@@ -918,8 +941,14 @@ fn a_goal_closing_after_its_landing_deletes_its_branch() {
         ended(&world, landing).expect("landing result given").phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Change { .. }))
     ));
-    assert!(live_task(&world, goal.task).inbox.iter().any(|message| message.from == tasks::Party::Task(landing)
-        && matches!(message.kind, tasks::MessageKind::Result(tasks::ResultKind::Change { .. }))));
+    let closer = live_task(&world, goal.task).closer.expect("the landing's requester");
+    assert!(
+        world.store.rows.values().any(|record| matches!(record,
+        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Activity(activity))) if activity.task == closer
+        && matches!(&activity.line, tasks::Line::Heard(message) if message.from == tasks::Party::Task(landing)
+            && matches!(message.kind, tasks::MessageKind::Result(tasks::ResultKind::Change { .. }))))),
+        "the closer hears its landing's result"
+    );
     assert_goal_holds(&world, goal.task, &branch);
     assert!(!branch_deleted(&world, &branch), "L leaves g to G's release");
     finish_goal(&mut world, &goal);
@@ -940,7 +969,9 @@ fn a_goal_closing_after_cancelling_its_landing_keeps_its_branch() {
     assert_eq!(world.merges, PLAN_MERGES, "L was cancelled before its merge");
     assert_goal_holds(&world, goal.task, &branch);
     assert!(!branch_deleted(&world, &branch), "L's cancel deletes no goal branch");
-    finish_goal(&mut world, &goal);
+    // Cancelling an attempt alone leaves the closer responsible for landing.
+    // End the goal without landing by cancelling the work, including its closer.
+    cancel_task_with_key(&mut world, goal.task, 97);
     assert!(forge_hold(&world, &branch).is_none(), "G releases its hold");
     assert!(!branch_deleted(&world, &branch), "G keeps its unlanded branch");
     assert_eq!(branch_tip(&mut world, &branch), head);

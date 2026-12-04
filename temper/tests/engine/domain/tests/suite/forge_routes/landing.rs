@@ -27,7 +27,8 @@ fn a_parked_producers_existing_change_waits_for_its_resumed_terminal_to_commit()
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else {
         panic!("producer belongs to its change")
     };
-    let pushed = world.worker_commit(1, b"file", b"existing edit");
+    let base = world.fake.branch(b"org/repo", b"main").expect("current main after installing the way");
+    let pushed = world.worker_commit(base, b"file", b"existing edit");
     world.run_push(&producer, &branch, pushed, 1);
     let tag = forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository);
     let saved_branch = format!("temper/{}/s{}", live_task(&world, producer.task).root, producer.task).into_bytes();
@@ -135,6 +136,7 @@ fn a_parked_producers_existing_change_waits_for_its_resumed_terminal_to_commit()
             preparation: None,
         },
     );
+    goal_landing::status(&mut world, pushed, raw::Check::Passed);
     world.send(terminal);
     for _ in 0..200 {
         world.tick();
@@ -143,10 +145,11 @@ fn a_parked_producers_existing_change_waits_for_its_resumed_terminal_to_commit()
         }
     }
     assert!(world.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(producer.task)))));
-    assert!(matches!(
-        task_row(&world, change).expect("landed change").phase,
-        tasks::Phase::Ended(tasks::Ending::Done(_))
-    ));
+    assert!(
+        matches!(task_row(&world, change).expect("landed change").phase, tasks::Phase::Ended(tasks::Ending::Done(_))),
+        "change {:?}",
+        world.store.change(change)
+    );
     assert_eq!(world.merges, 1);
     let main = world.fake.branch(b"org/repo", b"main").expect("landed main");
     assert_eq!(
@@ -202,9 +205,8 @@ pub(super) fn produced_with_worker_and_files(
     world.send(hello);
     let owner =
         start_change_owner(&mut world, 92, b"Make a change", tasks::TemplateBudget::AsAllowed { cap: owner_budget });
-    let engine::CallAnswer::Delegated(made) =
-        change_tool::change(&mut world, &owner, 93, None, b"Small fix. Keep the full detail.")
-    else {
+    let title = b"Small fix. Keep the full detail.".as_slice();
+    let engine::CallAnswer::Delegated(made) = change_tool::change(&mut world, &owner, 93, None, title) else {
         panic!("change delegated")
     };
     let change = made[0].task;
@@ -224,7 +226,7 @@ pub(super) fn produced_with_worker_and_files(
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
-                title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
+                title: jig_domain_tasks::ChangeTitle::new(title.into()),
                 connector: 0,
                 kind: 2,
                 resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
@@ -337,7 +339,7 @@ pub(crate) fn fill_live_room(world: &mut World) -> Vec<u64> {
 
 #[test]
 fn a_refused_landing_forms_nothing_and_retries_after_room_returns() {
-    let (mut world, change) = produced_with_hold(
+    let world = turn_world(
         &StoryLimits {
             turn: true,
             tasks: Some(LIVE_ROOM),
@@ -347,6 +349,8 @@ fn a_refused_landing_forms_nothing_and_retries_after_room_returns() {
         },
         true,
     );
+    // Leave the person enough unreserved funds for the tasks filling live room.
+    let (mut world, change) = produced_with_worker_and_files(world, hello_prepare(2), &[], Some(250));
     world.oracle_settle();
     assert!(batch_waiting(&world, &[change]));
     let ready_since = world.store.change(change).expect("ready change").change.ready_since;
@@ -536,7 +540,7 @@ fn a_receipt_from_before_the_switch_reads_at_the_current_layout() {
 }
 
 #[test]
-fn a_chats_change_lands_by_turn() {
+fn a_coordinators_change_lands_by_turn() {
     let (mut world, change) = produced_turn_change(None);
     let mut landing = None;
     for _ in 0..600 {
@@ -564,7 +568,7 @@ fn a_chats_change_lands_by_turn() {
     let row = task_row(&world, landing).expect("landing task");
     assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 0, code: 3 });
     assert_eq!(row.requester, tasks::Party::Deployment { project: 1 });
-    assert_eq!(row.spec.words.as_ref(), b"Land Small fix");
+    assert_eq!(row.spec.words.as_ref(), b"Land Small fix. Keep the full detail.");
     assert!(row.dependencies.is_empty());
     for kind in [3, 4, 6, 9, 12, 15, 16, 17] {
         assert!(row.authority.grants.iter().any(|grant| grant.kind == kind), "landing granted kind {kind}");
@@ -1313,47 +1317,18 @@ fn a_change_created_with_a_dependency_does_not_join_a_formed_landing() {
             break;
         }
     }
-    let mut change = temper_engine_domain_world::fixtures::report_delegate(
-        b"Small fix",
-        Box::new([engine::Dependency::Existing(a)]),
-    );
-    change.executor = tasks::Executor::Procedure { connector: 0, code: 2 };
-    change.spec.parameters = Box::new([
-        tasks::Parameter::Resource {
-            name: 1,
-            connector: 0,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-        },
-        tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-    ]);
-    change.contract = tasks::Contract::Change {
-        connector: 0,
-        kind: 1,
-        words: world.env.limits.tasks.result_bytes,
-        choices: Box::new([]),
+    let change = engine::ChangeCall {
+        recipe: Some(b"change".as_slice().into()),
+        after: Box::new([engine::ChangeAfter::Task(a)]),
+        after_present: true,
+        ..engine::ChangeCall::words(b"Small fix".as_slice().into(), Some(b"org/repo".as_slice().into()))
     };
-    change.authority = live_task(&world, chat.task).authority.clone();
-    change.authority.delegation.depth = change.authority.delegation.depth.saturating_sub(1);
-    change.authority.delegation.tasks = 6;
-    change.authority.budget.spend = 50;
-    let before = world.answers.len();
-    let event = world.protocol.call(
-        Token::new(7),
-        chat.task,
-        chat.attempt,
+    let answer = world.scripted_call(
+        &chat,
         96,
-        engine::Call { completion: 96, position: 1, tool: engine::Tool::Delegate { batch: Box::new([change]) } },
+        engine::Tool::Start { batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]) },
     );
-    world.send(event);
-    for _ in 0..PAIR_TICKS {
-        world.prepare_tick();
-        if world.answers.len() > before {
-            break;
-        }
-    }
-    let engine::CallAnswer::Delegated(made) = &world.answers[before] else {
-        panic!("change created with dependency: {:?}", world.answers[before]);
-    };
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("change created with dependency: {answer:?}") };
     let b = made[0].task;
     for _ in 0..PAIR_TICKS {
         world.prepare_tick();
@@ -1589,7 +1564,7 @@ fn a_refused_prepare_holds_the_landing_with_authority_findings() {
 }
 
 fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -1598,7 +1573,7 @@ fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
         None,
         StoryLimits { turn: true, batch: Some(2), slots: Some(4), ..StoryLimits::default() },
     );
-    world = change_tool::coordinated(world);
+    let mut world = change_tool::coordinated(world);
     let mut event = hello_prepare(4);
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
@@ -1611,19 +1586,15 @@ fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
     let (b, producer_b) = make_change(&mut world, &coordinator, 96, b"org/repo");
     push_change(&mut world, &producer_a, b"org/repo");
     push_change(&mut world, &producer_b, b"org/repo");
-    let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Release together", Box::new([]));
-    let work = test_access::core(world.root.test_engine()).work(coordinator.task).expect("coordinator recipes");
-    let report = work.named(b"report").expect("latch report recipe");
-    delegate.recipe = Some(report.name.clone());
-    delegate.charter = report.charter_ref(&work.name);
-    delegate.contract = report.template.contract.clone();
-    delegate.flags = report.template.flags;
-    delegate.label = report.template.label;
-    delegate.wake = report.template.wake;
-    delegate.authority = live_task(&world, coordinator.task).authority.clone();
-    delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    delegate.authority.budget.spend = 10;
-    let answer = world.scripted_call(&coordinator, 98, engine::Tool::Delegate { batch: Box::new([delegate]) });
+    let call = engine::ChangeCall {
+        recipe: Some(b"report".as_slice().into()),
+        ..engine::ChangeCall::words(b"Release together".as_slice().into(), None)
+    };
+    let answer = world.scripted_call(
+        &coordinator,
+        98,
+        engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+    );
     let engine::CallAnswer::Delegated(made) = answer else { panic!("latch delegated: {answer:?}") };
     let latch = made[0].task;
     for _ in 0..PAIR_TICKS {
