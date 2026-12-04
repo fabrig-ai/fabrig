@@ -400,10 +400,14 @@ fn a_whole_goals_batched_omissions_stay_on_its_goal_branch() {
                 .parameters
                 .contains(&tasks::Parameter::Bytes { name: 2, value: branch.clone() })
         );
-        push_goal_child(&mut world, producer, &branch, &child.task.to_be_bytes(), b"");
+        // Each child adds a distinct path that a Git tree can represent.
+        let file = format!("child-{}.md", child.task);
+        push_goal_child(&mut world, producer, &branch, file.as_bytes(), b"");
         finish_goal_change(&mut world, child.task, producer);
     }
+    assert_eq!(world.merges, TWO_CHANGE_MERGES);
     finish_goal(&mut world, &goal);
+    assert_eq!(world.merges, GOAL_MERGES);
     world.close();
 }
 
