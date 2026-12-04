@@ -43,6 +43,16 @@ fn figures_apply_named_limits_and_skip_unknown_names_once() {
     );
 }
 #[test]
+fn the_workers_start_takes_the_engines_tail_bound() {
+    // An override distinct from both profiles' output.tail_bytes (domain/worker/output.md, 7).
+    const TAIL_BYTES: u32 = 8_192;
+    let mut part = fixtures::part(&fixtures::worker_alone_document());
+    let figures = record(part.worker.jig.slots, &[("output.tail_bytes", u64::from(TAIL_BYTES))]);
+    figures::apply(&mut part, figures).unwrap();
+    assert_eq!(part.limits.output.tail_bytes, TAIL_BYTES);
+}
+
+#[test]
 fn figures_places_replace_document_slots_and_size_worker_capacity() {
     for (slots, places) in [(1_u32, 6), (12, 3)] {
         let input =

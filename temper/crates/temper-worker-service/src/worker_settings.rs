@@ -312,13 +312,19 @@ impl Agent {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Limits {
     pub checkout: limits::Checkout,
+    pub output: limits::Output,
     pub git_component: limits::GitComponent,
     pub peer: limits::Peer,
 }
 impl Limits {
     #[must_use]
     pub fn shared(shared: limits::Shared) -> Self {
-        Self { checkout: shared.checkout, git_component: shared.git_component, peer: shared.peer }
+        Self {
+            checkout: shared.checkout,
+            output: shared.output,
+            git_component: shared.git_component,
+            peer: shared.peer,
+        }
     }
     #[must_use]
     pub fn bounds(&self) -> payload::Bounds {
