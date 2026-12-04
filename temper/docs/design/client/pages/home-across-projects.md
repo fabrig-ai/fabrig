@@ -97,8 +97,7 @@ This document holds home on All projects, split from [`home.md`](home.md).
     has the same reason line, it is said once, under the cards and the
     *More* line, in its plural form (`needs-you.md`, 1, *Why it reached
     you*, *In the plural*),
-    with its Stop asking by the first card's object, and no card draws its
-    own; otherwise each card says its own.
+    and no card draws its own; otherwise each card says its own.
   - *Its cards,* each drawn whole, as Needs you draws its card, a
     `temper-need-card` (the whole story's `home.html`, `.card.need`), in
     Needs you's order (`needs-you.md`, 1, *What the client keeps*: a card
@@ -126,8 +125,7 @@ This document holds home on All projects, split from [`home.md`](home.md).
       *Needs you* (`../forge/README.md`, 4.1, *Its size*), as
       `pair/home.html` draws it; none without one;
     - *its reason line,* under the question, as *Needs you*'s on the
-      signal ground, ending in "Stop asking" alone (`needs-you.md`, 1,
-      *Why it reached you* and *Stop asking*), but where it is said
+      signal ground (`needs-you.md`, 1, *Why it reached you*), but where it is said
       once for every card drawn (*Needs you, across projects*, above);
     - *its acts* in a row, min-height 40, the recommended one first and
       primary, the others quiet: a question's choices, the recommended

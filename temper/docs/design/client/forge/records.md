@@ -284,10 +284,11 @@
   order, at most `DISMISSED` (8,192), each a `PersonFact`: `ToBegin {
   project }`; `GoalFrom { project, chat, goal, at }`, that the person started
   goal `goal` from chat `chat`'s document at the client's clock's `at`;
-  `KeepAsking { project, subject, at }`, Keep asking pressed on a need of
-  that project for the item of `subject`, a `ClassSubject`, at the client's
-  clock's `at`; or `Ways { project }`, Keep these with no edits on that
-  project's ways (`../../domain/forge/attention.md`, 1). A start whose
+  or `Ways { project }`, Keep these with no edits on that
+  project's ways (`../../domain/forge/attention.md`, 1); and a
+  `KeepAsking { project, subject, at }` stored before Keep asking went,
+  which no client writes, a `Dismiss` naming it refused, and no client
+  reads. A start whose
   `forge.judge_projects` is past an eighth of that bound is refused, a party
   holding at most one `ToBegin` and one `Ways` a project (`../../protocol/configuration/limits.md`
   ). A party's rows are bounded by `DISMISSED` too, and all rows by

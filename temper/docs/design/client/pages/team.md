@@ -331,8 +331,7 @@
       sends it as `Ask::ChangeSettings` against that revision, running
       work staying, its toast "Handed to TITLE, as revision N."; anyone
       else as a proposal of settings, its reason "Hand NAME to TITLE",
-      its toast "Proposed: it applies once an owner accepts it.", as Needs
-      you's Stop asking sends either (`needs-you.md`, 1). A `stale`
+      its toast "Proposed: it applies once an owner accepts it.". A `stale`
       refusal is sent once more against the revision it names, as How
       work runs' controls are (`settings.md`, 2, *Its acts*). For a role
       from the stock, once the change is saved or proposed, the role is
