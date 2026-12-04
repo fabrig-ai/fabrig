@@ -64,9 +64,15 @@ pub(super) fn start(
             return;
         }
     };
-    let plan = plan(person, caller, call, &offer.offer, after, documents);
-    let opening =
-        forge::MilestoneOpening { holder: call.task, offer: call.offer, plan: Some(Box::new(plan)), landing: None };
+    let mut plan = plan(person, caller, call, &offer.offer, after, documents);
+    plan.goals = offer.offer.goals;
+    let opening = forge::MilestoneOpening {
+        holder: call.task,
+        offer: call.offer,
+        plan: Some(Box::new(plan)),
+        landing: None,
+        work: None,
+    };
     if domain.forge.milestone_opening(&judge, request, token, retention, opening, out) {
         part(domain, request, call.project, Op::Delegate { task: call.task, batch: Box::new([member]) });
     }
@@ -125,11 +131,10 @@ fn plan(
         way: offer.way.clone().expect("a delegate exit names its way"),
         after,
         documents,
-        goals: offer.goals.clone(),
+        goals: Box::default(),
         made: Box::default(),
         refusal: None,
         landing: None,
-        work: None,
     }
 }
 
@@ -159,7 +164,7 @@ pub(super) fn resume_admitted(
     let mut out = Queue::uncapped();
     assert!(same_request(holder, start, caller.digest, call), "a pending key conflicted before admission");
     let mut start = start.clone();
-    let opening = forge::MilestoneOpening { holder, offer: start.offer, plan: None, landing: None };
+    let opening = forge::MilestoneOpening { holder, offer: start.offer, plan: None, landing: None, work: None };
     let ready = domain.forge.milestone_opening(&judge, request, token, retention, opening, &mut out);
     forge_route::outputs(domain, env, decision, &mut out);
     if ready {
@@ -211,7 +216,7 @@ pub(crate) fn next(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         again(domain, env, decision, request, people::Again::Busy);
         return;
     }
-    let named: Box<[u64]> = if start.work.is_some() { Box::default() } else { Box::new([start.milestone]) };
+    let named: Box<[u64]> = if start.awaiting_work() { Box::default() } else { Box::new([start.milestone]) };
     super::super::forge_up(domain, Up::Requests(requests::Up::Continue { request, named }));
 }
 
@@ -234,7 +239,7 @@ pub(crate) fn continued(
         again(domain, env, decision, request, people::Again::Busy);
         return;
     };
-    if start.work.is_some() {
+    if start.awaiting_work() {
         preliminary::start_work(domain, env, decision, request, holder, start, facts.creating_offer.as_deref());
         return;
     }
@@ -321,6 +326,7 @@ pub(crate) fn answered(
 ) -> bool {
     let Some(opening) = domain.forge.opening_milestone(request) else { return false };
     let (holder, offer) = (opening.holder, opening.offer);
+    let work = opening.work.take();
     if let Some(mut start) = opening.plan.take() {
         let landing = opening.landing.take();
         if let people::Outcome::Created { first, .. } = outcome {
@@ -355,8 +361,8 @@ pub(crate) fn answered(
         finish(domain, env, decision, request, (holder, offer), answer, None);
         return true;
     };
-    if start.work.is_some() {
-        preliminary::work_answered(domain, env, decision, request, holder, start, outcome);
+    if start.awaiting_work() {
+        preliminary::work_answered(domain, env, decision, request, holder, start, work, outcome);
     } else if start.refusal.is_some() {
         let cancelled = if let people::Outcome::Cancelled { .. } = outcome { true } else { closed };
         if cancelled {

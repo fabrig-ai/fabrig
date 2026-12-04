@@ -70,7 +70,7 @@ If omitted: Not a chat exit.
 
 ### `diff`
 
-Land code handed in by Accept, `work start --from` or Save. On a delegate exit, land it through the first landing exit in `offer` order before starting the work.
+Land code from Accept, Save or `work start --from`. A delegate exit uses the first landing exit in `offer` order before its work starts.
 
 Form: Alone on a way starting with a handed change into `base`; otherwise with `words`, `documents` or both, and `offer` must name a landing exit.
 If omitted: Do not land the handed-in code.

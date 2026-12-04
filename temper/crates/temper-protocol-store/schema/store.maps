@@ -26,8 +26,6 @@ refuses hnd::landing_follows_to_record
 refuses hnd::landing_state_to_domain
 refuses hnd::logged_landing_to_domain
 refuses hnd::logged_verdict_to_domain
-refuses hnd::offered_start_to_domain
-refuses hnd::offered_start_to_record
 refuses hnd::pending_release_to_domain
 refuses hnd::protection_to_domain
 refuses hnd::reach_to_domain
@@ -117,8 +115,7 @@ record CopyChange = d::CopyChange
 record CopyReplay
 enum CopyDue = d::CopyDue
 record CopyTurn = d::CopyTurn
-record OfferedStart by hand
-record MilestoneStart = d::MilestoneStart { goals slice, made slice, work boxed }
+record MilestoneStart = d::MilestoneStart { goals slice, made slice }
 record CopyRecord = d::CopyRecord { conflicts slice, asks slice, offers slice, older_offers slice, milestones slice }
 record LimitHold = d::LimitHold { at via s::wall }
 record LandingsTopic

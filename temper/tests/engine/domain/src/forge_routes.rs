@@ -268,6 +268,8 @@ pub struct World {
     pub repair_checks_delay: Option<Duration>,
     gate: paths::Gate,
     pub held_reads: Option<Vec<engine::Request>>,
+    /// Pause a preliminary accept after its landing checkpoint is durable.
+    pub held_milestone_starts: Option<Vec<engine::Event>>,
     pub hold_reads_at_any_step: bool,
     /// Hold one admitted forge read belonging to this change's step.
     pub hold_read_for: Option<u64>,
@@ -2167,6 +2169,7 @@ impl World {
             repair_checks_delay: None,
             gate,
             held_reads: None,
+            held_milestone_starts: None,
             hold_reads_at_any_step: false,
             hold_read_for: None,
             busy_reads: false,
@@ -3166,7 +3169,17 @@ impl World {
                 Err(request) => *request,
             };
             match request {
-                engine::Request::ToChild(released) => self.events.push_back(engine::Event::Released(released)),
+                engine::Request::ToChild(released) => {
+                    if matches!(
+                        temper_engine_domain_boundary::released_delivery(&released),
+                        engine::Delivery::MilestoneNext { place: 0, .. }
+                    ) && let Some(held) = &mut self.held_milestone_starts
+                    {
+                        held.push(engine::Event::Released(released));
+                    } else {
+                        self.events.push_back(engine::Event::Released(released));
+                    }
+                }
                 engine::Request::Store(engine::StoreRequest::Catalogue { names }) => self.store.catalogue(names),
                 engine::Request::Store(engine::StoreRequest::Switch) => {
                     let answer = self.store.switch();

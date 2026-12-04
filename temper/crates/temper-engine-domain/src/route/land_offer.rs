@@ -4,25 +4,23 @@ pub(crate) mod milestone;
 
 use super::{
     Decision, Domain, Limits, core, forge, forge_route, people, tasks,
-    work::{self, Admission, CapturedStart, LandingExit},
+    work::{self, Admission, CapturedStart, ExitCheck, LandingExit, StaleExit, check_exit},
 };
 use alloc::boxed::Box;
 use jig_domain_contract::{
     ops::{Batch, Op},
     requests::ApplicationScope,
 };
-use skein_lib::{Env, Id, List, Queue, Token, bytes};
+use skein_lib::{Env, Id, Queue, Token, bytes};
 use temper_engine_domain_settings::work::resolution::{Selection, StartRecipe};
 use temper_engine_domain_ways::{
     RECIPE_CHANGE, WorkValues,
     work::{
         accept::{Holder, LandingStep, Selected, gathering, landing_words, offer_start, refused, select},
         change::change_text,
-        offers::{exits, select_exit},
         party, tool_refusal_words,
     },
 };
-use temper_protocol_temper_dir::{ExitKind, exit_kind};
 
 #[derive(Hash, Debug)]
 pub(crate) struct ReadHolder {
@@ -81,7 +79,18 @@ pub(super) fn admitted(
         ExitCheck::Ready(CapturedStart::Delegate(exit)) => {
             if let Some(step) = landing {
                 milestone::land_first(
-                    domain, env, decision, admission, person, caller, call, offer, step, *exit, holder, creating,
+                    domain,
+                    env,
+                    decision,
+                    admission,
+                    person,
+                    caller,
+                    call,
+                    offer,
+                    step,
+                    gathering(&exit),
+                    holder,
+                    creating,
                 );
                 return;
             }
@@ -278,7 +287,7 @@ fn prepare(
     {
         return Err(core_error);
     }
-    let handed = work::members::HandedChange {
+    let handed = temper_engine_domain_procedures::work_members::HandedChange {
         repository,
         input: forge_route::OpenedInput::Pushed { parameter: bytes::concat(&[&branch, b":", &commit]) },
         title: Some(offer.offer.title.clone()),
@@ -286,7 +295,13 @@ fn prepare(
     };
     let values =
         work::Making { call: &start, requester: work::Requester::Person(person), offer: creating, caller: None };
-    let member = match work::members::resolved_root(domain, env, values, resolved, Some(handed)) {
+    let member = match temper_engine_domain_procedures::work_members::resolved_root(
+        work::members::inputs(domain),
+        env,
+        values,
+        resolved,
+        Some(handed),
+    ) {
         Ok(member) => member,
         Err(why) => return Err(landing_refusal(call, why)),
     };
@@ -314,98 +329,6 @@ pub(super) fn awaiting_landing(domain: &Domain, row: &tasks::RunContext) -> bool
         tasks::Party::Task(holder) => domain.forge.copy(holder).is_some(),
         tasks::Party::Person(_) | tasks::Party::Deployment { .. } => false,
     }
-}
-
-enum ExitCheck {
-    Ready(CapturedStart),
-    Unread,
-    Stale(Box<StaleExit>),
-}
-
-struct StaleExit {
-    reason: forge::LandRefusal,
-    replacement: Option<forge::OfferExit>,
-}
-
-fn check_exit(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    project: u32,
-    person: u64,
-    offer: &forge::CopyOffer,
-) -> ExitCheck {
-    let Some(way) = &offer.way else { return ExitCheck::Unread };
-    let Ok(catalog) = work::catalog(domain, project) else { return ExitCheck::Unread };
-    let Ok(offered) = exits(&catalog) else { return ExitCheck::Unread };
-    let at_base = offer.commit == offer.base;
-    for exit in &offered {
-        if &exit.name == way {
-            let Ok(selected) = select_exit(&catalog, way) else { return ExitCheck::Unread };
-            let origin = catalog.origin();
-            let revision = origin.revision;
-            let Ok(current) = work::capture_exit(
-                domain,
-                env,
-                decision,
-                project,
-                person,
-                origin,
-                selected,
-                offer.goals.clone(),
-                at_base,
-            ) else {
-                return ExitCheck::Unread;
-            };
-            let same_work = current.offer.recipe == offer.recipe
-                && current.offer.recipe_digest == offer.recipe_digest
-                && current.offer.spend == offer.spend;
-            if same_work && current.offer.landing == offer.landing {
-                return ExitCheck::Ready(current.start);
-            }
-            let mut changed_way = way;
-            if same_work && let Some(landing) = current.offer.landing.as_ref().or(offer.landing.as_ref()) {
-                changed_way = &landing.way;
-            }
-            let reason = forge::LandRefusal::RecipeChanged {
-                way: changed_way.clone(),
-                offered_revision: offer.revision,
-                current_revision: revision,
-                again: None,
-            };
-            return ExitCheck::Stale(Box::new(StaleExit { reason, replacement: Some(current.offer) }));
-        }
-    }
-    let mut names = List::with_capacity(u32::try_from(offered.len()).expect("bounded exits"));
-    for exit in offered {
-        names.push(exit.name).expect("one name per exit");
-    }
-    let current = if let Some(name) = offer.renamed_delegate() {
-        match select_exit(&catalog, name) {
-            Ok(current) if exit_kind(&current) == Some(ExitKind::Delegate) => Some(current),
-            Ok(_) | Err(_) => None,
-        }
-    } else {
-        None
-    };
-    let reason = forge::LandRefusal::WayNotExit { way: way.clone(), exits: names.into_boxed(), again: None };
-    let replacement = if let Some(current) = current
-        && let Ok(current) = work::capture_exit(
-            domain,
-            env,
-            decision,
-            project,
-            person,
-            catalog.origin(),
-            current,
-            offer.goals.clone(),
-            at_base,
-        ) {
-        Some(current.offer)
-    } else {
-        None
-    };
-    ExitCheck::Stale(Box::new(StaleExit { reason, replacement }))
 }
 
 // The synchronous Create part establishes provenance before a due procedure can take the source.

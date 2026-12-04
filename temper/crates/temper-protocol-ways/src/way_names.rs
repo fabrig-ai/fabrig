@@ -261,7 +261,7 @@ const TAKES: &[Row] = &[
         Take::Diff.name(),
         b"Alone on a way starting with a handed change into `base`; otherwise with `words`, `documents` or both, and `offer` must name a landing exit",
         b"Do not land the handed-in code",
-        b"Land code handed in by Accept, `work start --from` or Save. On a delegate exit, land it through the first landing exit in `offer` order before starting the work.",
+        b"Land code from Accept, Save or `work start --from`. A delegate exit uses the first landing exit in `offer` order before its work starts.",
     ),
     row(
         Take::Branch.name(),

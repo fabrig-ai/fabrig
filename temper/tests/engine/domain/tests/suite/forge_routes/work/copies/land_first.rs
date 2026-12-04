@@ -118,6 +118,40 @@ fn a_changed_preliminary_landing_reoffers_the_same_goal_commit() {
     world.close();
 }
 
+#[test]
+fn a_removed_exit_after_the_landing_refuses_the_work_and_leaves_the_offer_standing() {
+    let mut world = goal_world(unadopted_milestone(), land_with_ci().as_bytes());
+    let (holder, run) = chat(&mut world);
+    deliver_exit(&mut world, &run, GOAL_WAY, b"Checked edit");
+    let call = goal_call(holder, 1);
+    let change = world.root.deployment().tasks + 1;
+    world.held_milestone_starts = Some(Vec::new());
+    send_application(&mut world, ACCEPT, u64::from(ACCEPT), Application::AcceptOffer(call));
+    assert_eq!(wait_link(&mut world, holder, 1), change);
+    let linked = copy(&world, holder).change;
+    observe_revision(&mut world, &[(WAY_FILE, b"offer = ['land']\n")]);
+    assert_eq!(world.root.deployment().tasks, change, "no work before the continuation");
+    let held = world.held_milestone_starts.take().expect("holding the delegate's start");
+    assert_eq!(held.len(), 1);
+    for event in held {
+        world.send(event);
+    }
+    let refusal = ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
+        task: holder,
+        offer: 1,
+        reason: LandRefusal::WayNotExit { way: GOAL_WAY.into(), exits: Box::new([LAND.into()]), again: None },
+    });
+    assert_eq!(accept(&mut world, ACCEPT, call), refusal);
+    assert_eq!(world.root.deployment().tasks, change, "only the change was created");
+    let row = copy(&world, holder);
+    assert_eq!(row.change, linked);
+    assert_eq!(row.offer(1).unwrap().state, State::Standing);
+    assert!(row.milestone_start(1).is_none());
+    assert_eq!(application(&mut world, ACCEPT, u64::from(ACCEPT) + 1, Application::AcceptOffer(call)), refusal);
+    super::super::super::cancel_task_with_key(&mut world, change, 188);
+    world.close();
+}
+
 fn goal_call(holder: u64, offer: u32) -> forge_top::AcceptOffer {
     forge_top::AcceptOffer { budget: forge_top::OpenBudget::Amount(GOAL_BUDGET), ..accept_request(holder, offer) }
 }
@@ -142,7 +176,7 @@ fn wait_link(world: &mut World, holder: u64, offer: u32) -> u64 {
     for _ in 0..BOUND {
         if let Some(start) = copy(world, holder).milestone_start(offer) {
             assert_eq!(start.milestone, 0, "cut at the saved landing, before starting the work");
-            assert!(start.work.is_some());
+            assert!(start.awaiting_work());
             let change = start.landing.expect("the committed landing is the first checkpoint");
             let copy = copy(world, holder);
             assert_eq!(copy.change.expect("linked landing").task, change);
@@ -377,7 +411,7 @@ fn a_milestone_resumes_after_the_landing_and_keeps_each_goals_waits() {
             && let [first] = progress.made.as_ref()
         {
             assert_eq!(progress.landing, Some(change));
-            assert!(progress.work.is_none());
+            assert!(!progress.awaiting_work());
             milestone = Some((progress.milestone, *first));
             break;
         }

@@ -542,11 +542,15 @@ pub struct MilestoneStart {
     pub refusal: Option<Box<[u8]>>,
     /// A landing selected by this accept, distinct from an incidental wait in `after`.
     pub landing: Option<u64>,
-    /// The work's checked inputs until its root exists; no party authority is kept here.
-    pub work: Option<Box<OfferedStart>>,
 }
 
 impl MilestoneStart {
+    /// A preliminary landing has been linked, but the delegate root has not been made.
+    #[must_use]
+    pub const fn awaiting_work(&self) -> bool {
+        self.landing.is_some() && self.milestone == 0
+    }
+
     #[must_use]
     pub const fn starting_task(&self) -> u64 {
         if self.milestone != 0 {
@@ -562,16 +566,6 @@ impl MilestoneStart {
     pub const fn dependency(&self) -> Option<u64> {
         if self.landing.is_some() { self.landing } else { self.after }
     }
-}
-
-/// The checked delegate or gathering start, kept while its landing is committed separately.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct OfferedStart {
-    pub repository: u64,
-    pub commit: Commit,
-    pub words: Box<[u8]>,
-    pub start: Box<[u8]>,
-    pub recipes: jig_domain_core_vocabulary::tasks::Recipes,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

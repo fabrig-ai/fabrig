@@ -73,8 +73,7 @@ record CopyReplay { from: fixed 32 onto: fixed 32 }
 enum CopyDue { replay: CopyReplay, repair: CopyRepair }
 record CopyTurn { attempt: u64 start: option CopyDue }
 # At most eight recipes with two task spec parameters apiece and two work parameters.
-record OfferedStart { repository: u64 commit: fixed 32 words: bytes 16642 start: bytes 32 recipes: bytes 4194304 holds jig-store-tasks Recipes }
-record MilestoneStart { offer: u32 project: u32 person: u64 sign_in: u64 key: fixed 16 digest: fixed 32 budget: option u64 milestone: u64 way: bytes 32 after: option u64 documents: option fixed 32 goals: list 16 OfferGoal made: list 16 u64 refusal: option bytes 1024 = none landing: option u64 = none work: option OfferedStart = none }
+record MilestoneStart { offer: u32 project: u32 person: u64 sign_in: u64 key: fixed 16 digest: fixed 32 budget: option u64 milestone: u64 way: bytes 32 after: option u64 documents: option fixed 32 goals: list 16 OfferGoal made: list 16 u64 refusal: option bytes 1024 = none landing: option u64 = none }
 record CopyRecord { task: u64 repository: u64 base: fixed 32 copy_head: fixed 32 offer_head: fixed 32 saved: option CopySave = none next_offer: u32 = 1 offer: option CopyOffer = none change: option CopyChange = none due: option CopyDue = none conflicts: list 64 bytes 4096 = [] asks: list 4 u64 = [] saves_after: u32 = 0 turn: option CopyTurn = none offers: list 16 CopyExitOffer = [] older_offers: list 256 OlderOffer = [] tracked_from: u32 = 0 milestones: list 16 MilestoneStart = [] work_lines: u64 = 0 repair_holding: option CopyHolding = none turn_from: option fixed 32 = none }
 record LimitHold { task: u64 member: bytes 128 configured: u64 needed: u64 revision: u64 at: u64 room: u64 set: LimitSet order: u64 = 0 }
 # 04.2: family 5, Subscription (forge::Subscriber).

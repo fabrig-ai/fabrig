@@ -114,13 +114,19 @@ fn make(
     let home = domain.forge.home(project).expect("composed over this project's home");
     let values =
         work::Making { call: &call, requester: work::Requester::Person(selection.person), offer, caller: None };
-    let source = work::members::HandedChange {
+    let source = temper_engine_domain_procedures::work_members::HandedChange {
         repository: home.clone(),
         input: draft.source.input,
         title: Some(draft.source.title),
         holder: None,
     };
-    let mut member = work::members::resolved_root(domain, env, values, resolved, Some(source))?;
+    let mut member = temper_engine_domain_procedures::work_members::resolved_root(
+        work::members::inputs(domain),
+        env,
+        values,
+        resolved,
+        Some(source),
+    )?;
     let terms = &mut member.delegate.authority;
     if !terms.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::WRITE_KIND)) {
         return Err(lacking(people::Lack::TaskKind { executor: None }));

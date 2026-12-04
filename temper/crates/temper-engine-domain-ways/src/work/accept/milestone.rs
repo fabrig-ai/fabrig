@@ -21,7 +21,7 @@ pub fn place(start: &forge::MilestoneStart) -> u8 {
     if start.refusal.is_some() {
         return u8::MAX;
     }
-    if start.work.is_some() {
+    if start.awaiting_work() {
         return 0;
     }
     // The work's root occupies place zero; following a gathering are its goals and the Conclude.

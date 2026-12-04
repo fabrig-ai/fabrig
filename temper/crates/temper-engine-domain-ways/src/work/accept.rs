@@ -141,7 +141,8 @@ fn matches_ended(phase: &tasks::Phase) -> bool {
     }
 }
 
-fn missing_offer(copy: &forge::CopyRecord, number: u32) -> forge::LandRefusal {
+#[must_use]
+pub fn missing_offer(copy: &forge::CopyRecord, number: u32) -> forge::LandRefusal {
     use forge::LandRefusal as No;
     if number == 0 {
         return No::NoOffer;

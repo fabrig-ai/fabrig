@@ -34,6 +34,14 @@ pub struct MilestoneOpening {
     pub offer: u32,
     pub plan: Option<Box<crate::MilestoneStart>>,
     pub landing: Option<Box<crate::HandedOffer>>,
+    pub work: Option<MilestoneWork>,
+}
+
+/// The fresh delegate's document input until its creation answers in this decision.
+#[derive(Hash, Debug)]
+pub enum MilestoneWork {
+    Gathering { documents: Option<api::Commit> },
+    Delegate { documents: Option<api::Commit> },
 }
 
 #[derive(Hash, Debug)]
