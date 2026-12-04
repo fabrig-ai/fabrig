@@ -1,18 +1,8 @@
 # stock: status
 
-2026-12-03. Where the tree's code lags or departs from [stock.md](stock.md).
+2026-12-04. Where the tree's code lags or departs from [stock.md](stock.md).
 
-
-
-
-
-
-
-
-
-
-
-
+- **Not yet:** 5, *Budgets off at first*: temper gives the core budgets on for a fresh store [in flight: change 33388].
 
 - **Not yet:** charter 13 and template 7, a standing role's, its host families and wake policy, and the stock models' prompt cache's life, `cache_life_ms` 300,000 but the scripted model's (`../../domain/agent/standing.md`, sections 2 and 4).
 

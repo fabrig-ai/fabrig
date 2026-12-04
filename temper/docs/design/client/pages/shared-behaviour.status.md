@@ -2,6 +2,10 @@
 
 2026-12-04. Where the tree's code lags or departs from [shared-behaviour.md](shared-behaviour.md).
 
+- **Not yet:** 1, *Budgets off*: Needs you, the inbox, Home, the shared view parts (cards, holds' words, proposals' and acceptances' funds facts, reach, needs' marks, attention, the public board's rows) and the TUI's launchpad still show what budgets say while off [in flight: change 33379].
+- **Not yet:** 1, *Budgets off*: Work, the goals list, milestones, the tasks census, a goal's, a task's and an agent's pages, the chats, a chat's and the terminal's bars and the waits' run words still show spend while off [in flight: change 33381].
+- **Not yet:** 1, *Budgets off*: Team, Settings' How it runs and the TUI's talk still show budgets and spend while off, and no test holds that no UI word names a budget's help page [in flight: change 33384].
+
 - **Not yet:** 1, *A task's title on a line* and *A task's words after its
   title*: a goal's and a task's rows and the lineage bar draw titles
   whole, and an agent's task's brief repeats one-line words [in flight:

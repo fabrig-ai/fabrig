@@ -1,7 +1,8 @@
 # tools-reads: status
 
-2026-12-03. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+2026-12-04. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
+- **Not yet:** `me`'s `budgets` line, and `deployment budgets` [in flight: change 33372].
 
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the
   charter's text with its number and name, but does not say whether the text
