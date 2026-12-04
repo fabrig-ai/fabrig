@@ -15,8 +15,8 @@
   `../forge/pages.md`, *Changes*), and Chats is reached from it (`chats.md`, 1).
   Choosing a filter is a move.
   - **Its reads** are the three lists it joins, each as its
-    own page reads it: the goals' (*Goals*: the goals' query, its live group
-    watched and its ended group read, each row with its goal part, and the
+    own page reads it: the goals' (*Goals*: the goals' query, the whole live
+    group and the ended group read, each row with its goal part, and the
     project's needs);
     the changes' (*Changes*: the subject `changes`, each row naming where it
     came from and who signed it, `../forge/records.md`, *A project's
@@ -27,6 +27,17 @@
     move of Goals' filter keeps its reads; leaving them for any other page
     closes them. With the goals' read, the project's milestones open and
     close, each row with its milestone part (`milestone.md`, 1).
+  - **Complete live lists.** Goals, the person's chats and the project's
+    milestones each use the complete live task reader (`tasks.md`, 1.1).
+    Follow cursors only when that list's watch is cut, at its own pace.
+    Placement, the headings and the filters count from the complete live
+    lists, not the watch windows; Home's Work tile counts the same cards
+    (`home.md`, 1, *Its tiles*). A cut first delivery is not an answered
+    live list for those counts or placement. On refresh the previous
+    complete live rows stand until replaced; a failed traversal is not a
+    replacement. Ended reads and their marks stay independent, and do
+    not set up a live traversal on their own. When there is both a live
+    and an ended copy of a task, count it only once, as live.
   - **Its budget** (`../../draft/archive/page-round-trips.md`, section 2): a cold
     open of Work, a reload among them, under each of its filters (All,
     Goals' four, Changes), is drawn whole in two waves and two
@@ -40,9 +51,10 @@
       each exchange, a batch one.
     - *Drawn whole* is every row of the page's windows, with everything
       its card draws, and the frame's rail and bar.
-    - *Outside it:* a person's acts ("More goals", opening a goal,
-      choosing a filter); values the stream brings later; a lost
-      connection's retries; answers busy; and, on a reload, the keyed
+    - *Outside it:* the cursor reads of a cut live list (*Complete live
+      lists*), after its watch says it is cut; a person's acts ("More
+      goals", opening a goal, choosing a filter); values the stream brings
+      later; a lost connection's retries; answers busy; and, on a reload, the keyed
       requests the small store kept, which leave on their own routes
       beside the batch, with their keys, and hold nothing of the page.
     - *One constant beside the page:* `temper_client_domain::pages::work::BUDGET`,
@@ -52,8 +64,9 @@
     - *What holds it.* Nothing leaves before the hello but the stream
       (`../root.md`, 1.4); a reload's kept keyed requests leave once
       the hello's `me` confirms their party (jig's
-      `client/domain/client/small-store.md`, 1), beside the batch. Nothing waits for
-      another answer: no read per row (`../forge/parts.md`, 5); no ended
+      `client/domain/client/small-store.md`, 1), beside the batch. Within
+      the budget nothing waits for another answer: no read per row
+      (`../forge/parts.md`, 5); no ended
       group, needs or setting read again on opening (`../forge/parts.md`,
       6; *Goals*, below; `settings.md`, 1); and nothing the page doesn't
       draw: no `Subject::Chips` watch of the chats' goals, which the
@@ -85,14 +98,16 @@
       a reload with kept keyed requests, the page within `BUDGET` and the
       kept requests on their own routes beside it.
     - *While open* (`../../draft/steady-pages.md`, sections 4 and 7): a
-      delivery starts no read but what its own document asks, an ended
-      group's mark moving (`../forge/parts.md`, 6), a card left off
+      delivery starts no read but what its own document asks, a cut live
+      list's window moving (*Complete live lists*), an ended group's mark
+      moving (`../forge/parts.md`, 6), a card left off
       (`needs-you-state.md`, 1, *The needs' rows*), or a row the person
       opens; and what one settling starts goes in one exchange
       (`../../draft/archive/page-round-trips.md`, section 3). So Work under each
       filter, and Home (`home.md`, 1, *Its budget*), send no request
-      across a run of deliveries that change nothing they draw, and at
-      most one exchange for a change in a list or a new need. Its tests
+      across a run of deliveries that move neither what they draw nor a
+      live tail, and at most one exchange for a change in a whole list or
+      a new need. Cursor reads use the cut live list's own pace. Its tests
       are focused, beside the budget's, on a small project and one at the
       client's bounds, on Home, Work, Goals and Changes, each opened whole
       and then delivered to: equal values of every watch it holds, the
@@ -100,6 +115,12 @@
       a need added, each drawn after at most one exchange; and a need
       replaced past the rail's window, drawn from the project's needs
       watch with none.
+    - *Beyond the window:* in a focused joined client and engine world,
+      start nine equal-priority live goals in a project with an eight-row
+      window, open Home's Dashboard, then start a tenth goal on its own.
+      The watch's head stays put. Home's Work tile goes from nine to ten;
+      Work's In flight places the new planning goal on its own card and
+      Goals' Under way lists it.
     - *Shown again* (`../../draft/steady-pages.md`, sections 6 and 7): a
       tab shown draws what it holds in that turn, with no "Offline" and
       no "Behind" for a stream it let go. Kept, hidden, its deliveries are
@@ -159,9 +180,9 @@
     its own lists and those of every section above it have answered, so
     that nothing the person is reading moves when a later list arrives,
     and no section waits for a list below it or for the frame's reads.
-    In flight's lists are the goals' (their live watch and ended read, and
-    the project's needs watch, which words a goal's wait and state), the
-    milestones' and the chats' (each a live watch and an ended read) and
+    In flight's lists are the goals' (their complete live and ended reads,
+    and the project's needs watch, which words a goal's wait and state),
+    the milestones' and the chats' (each a complete live and an ended read) and
     the changes'; Landed this
     week's the changes' and the milestones'. A list answered refused,
     ended or failed counts as answered with none. **A row is whole when first drawn:** what its card draws comes
@@ -388,10 +409,10 @@
     level 2: "5 goals, 3 under way.", the first number
     every row and the second those live and those needing the person; "1 goal,
     1 under way." in the singular; "No goals yet." with none; "More than N
-    goals, M under way." while rows remain unread. The heading and the
-    rows draw once the goals' live watch and ended read, the milestones'
-    list and the project's needs watch have answered, each refused or failed
-    counting as answered with none, so that a row's state, its wait's
+    goals, M under way." only while ended rows remain unread. The heading
+    and rows draw once the complete live goals and the ended read, the
+    milestones' list and the project's needs watch have answered, so that
+    a row's state, its wait's
     words and its milestone's group are whole when first drawn
     (`../../draft/archive/page-round-trips.md`, section 6); before, the
     heading's line is held as Work's is (*Its head*). Then "A goal turns a request
@@ -427,9 +448,9 @@
 
   What it reads: the query `TaskQuery { project, label: the template's,
   tracked, by priority, parts: [GOAL_PART] }`, the label template `shapes::GOAL`'s, its live group
-  watched and its ended group read by when each ended, as `Chats`, and read
-  again only as its mark grows (`../forge/parts.md`, 6); `listed`
-  puts goals in the project's index. The rail's facts that the project
+  watched and completed as in *Complete live lists*, and its ended group
+  read by when each ended, as `Chats`, and read again only as its mark grows
+  (`../forge/parts.md`, 6); `listed` puts goals in the project's index. The rail's facts that the project
   has goals or milestones take this watch and read, and the milestones'
   list's, while the page holds them, with no narrower twin beside them
   (`milestone.md`, 1, *`Domain::has_goals`*). Each row's goal part carries its

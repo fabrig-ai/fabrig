@@ -23,7 +23,8 @@
     `CHAT_PART`, so each row comes with its document's description, and a
     note written later comes with its row's next delivery
     (`../forge/parts.md`, 5); the page reads no notes, and watches the
-    person's facts. Its ended group is read again only as its mark grows
+    person's facts. Read every live row as in `work.md`, 1, *Complete live
+    lists*. Its ended group is read again only as its mark grows
     (`../forge/parts.md`, 6).
   - *Its rows,* `.goal-rows` and `.goal-row`: the live group's lines by last
     activity and the ended page's by when each ended, merged newest first,

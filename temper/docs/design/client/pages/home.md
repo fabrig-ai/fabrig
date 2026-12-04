@@ -55,7 +55,8 @@
     which Progress finds its pieces and Chats is chosen, no narrower twin
     beside them (`milestone.md`, 1, *`Domain::has_goals`*); the changes'
     watch, which Progress, Latest, Work and Landing queue read
-    (`work.md`, 1, *Its reads*);
+    (`work.md`, 1, *Its reads*); cursor reads for cut live lists follow the
+    batch, as on Work;
     and the project's `summary` (jig's `client/domain/contract/watches.md`,
     1.1), which the Tasks tile counts (*Its tiles*). The Work tile uses
     the same lists as Progress and the project's needs watch. A move
@@ -242,7 +243,9 @@
     - *Work,* to `Work { project, filter: All }`: the same pieces, once
       per In flight card, as `work::place` counts in Work's "In flight"
       (`work.md`, 1, *What goes where*). Its number is that N, not the
-      number of nested goals or changes. A piece takes the first state
+      number of nested goals or changes, and waits for the same complete
+      live lists as In flight (`work.md`, 1, *Complete live lists*).
+      A piece takes the first state
       that holds:
       1. *needs you:* an open need of the reader's names it (*What needs
          attention, joined*, `../forge/parts.md`, 5).
