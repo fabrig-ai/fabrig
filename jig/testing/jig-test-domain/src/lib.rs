@@ -753,6 +753,7 @@ impl Domain {
                 | application::In::StartRecurring { .. }
                 | application::In::PersonTask { .. }
                 | application::In::Period { .. }
+                | application::In::ReleaseQuestion { .. }
                 | application::In::Index { .. }
                 | application::In::Recall { .. }
                 | application::In::EraseCharterNotes { .. }

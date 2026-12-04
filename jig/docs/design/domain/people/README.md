@@ -380,7 +380,8 @@ entry naming the task or proposal it is and its project:
   the same commit barrier. Restart restores committed positions or their
   committed absence; new completed marks leave no retained answers.
   A question waits for the person until it is answered, not until its
-  task has read it. The asked task keeps each question it heard and its
+  task has read it, and a held one from its release
+  (`held-questions.md`). The asked task keeps each question it heard and its
   first answer (`../../protocol/store/README.md`, 10.7). The person's inbox, a question's
   live document and an answer's admission read those lines, so a task's run
   reading a question leaves it open for its person. No task answers it

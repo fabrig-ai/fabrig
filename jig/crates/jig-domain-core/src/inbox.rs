@@ -302,6 +302,23 @@ impl Core {
             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
         }
     }
+    /// The person who answers at this task, whether the question is listed or held for judgement.
+    pub(crate) fn question_person(&self, task: u64, question: u64) -> Option<u64> {
+        if let Some(person) = self.people.question_person(task, question) {
+            return Some(person);
+        }
+        let row = self.tasks.task(task)?;
+        let person = self.conversation_requester(row)?;
+        if questions_live(&row.phase) {
+            for line in &row.question_lines {
+                if line.message == question && line.answer.is_none() && line.held_until.is_some() {
+                    return Some(person);
+                }
+            }
+        }
+        None
+    }
+
     /// A procedure's requester needs direct answers enabled unless a question passed to them.
     pub(crate) fn procedure_answers_off(&self, row: &tasks::TaskRecord, ticket: Option<tasks::QuestionTicket>) -> bool {
         match row.executor() {
@@ -419,7 +436,7 @@ impl Core {
         match row.requester {
             tasks::Party::Person(person) => {
                 for line in &row.question_lines {
-                    if line.answer.is_some() {
+                    if line.answer.is_some() || line.held_until.is_some() {
                         continue;
                     }
                     let ticket = self.tasks.question_ticket(row.number, line.message);
