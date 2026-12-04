@@ -116,6 +116,9 @@ fn shown(
         refused_document(b, page, words, refused);
     } else {
         header(b, task, root.pages().me(root.client()), words, bindings, panel);
+        if let Some(output) = &page.output {
+            super::task_output::main(b, task, output, words, bindings);
+        }
     }
     if let Some(change) = change {
         // Word capacity prices the full pull address and label; Limits::of

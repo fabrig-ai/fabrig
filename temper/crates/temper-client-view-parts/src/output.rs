@@ -24,9 +24,28 @@ pub struct Run {
     pub text: Box<[u8]>,
 }
 
+/// A decoded line and its stream offset, for keeping the reader's place as pages move.
+#[derive(Debug, PartialEq, Eq)]
+pub struct LocatedLine {
+    pub at: u64,
+    pub line: Line,
+}
+
 /// Decode one process's window of committed records in stream order.
 #[must_use]
 pub fn lines(records: &[c::OutputRecord]) -> Box<[Line]> {
+    let located = located_lines(records);
+    let count = u32::try_from(located.len()).expect("the decoded line count fits a u32");
+    let mut lines = List::with_capacity(count);
+    for LocatedLine { line, .. } in located {
+        lines.push(line).expect("one line for each located line");
+    }
+    lines.into_boxed()
+}
+
+/// Decode with line identities, independent of the window's first page (task-output.md, 4–5).
+#[must_use]
+pub fn located_lines(records: &[c::OutputRecord]) -> Box<[LocatedLine]> {
     let mut window = Window {
         stdout: Prefix::empty(),
         stderr: Prefix::empty(),
@@ -36,14 +55,15 @@ pub fn lines(records: &[c::OutputRecord]) -> Box<[Line]> {
     for record in records {
         match &record.part {
             c::OutputPart::Begin(_) => (),
-            c::OutputPart::Chunk(chunk) => window.chunk(chunk),
+            c::OutputPart::Chunk(chunk) => window.chunk(record.at, chunk),
             c::OutputPart::Gap(gap) => {
                 window.boundary();
-                window.text.add(Line::Gap { bytes: gap.bytes });
+                window.text.add(record.at, Line::Gap { bytes: gap.bytes });
+                window.text.start = record.at.saturating_add(gap.bytes);
             }
             c::OutputPart::End(end) => {
                 window.boundary();
-                window.text.add(Line::End(*end));
+                window.text.add(record.at, Line::End(*end));
                 return window.text.lines.into_boxed();
             }
         }
@@ -60,7 +80,7 @@ struct Window {
 }
 
 impl Window {
-    fn chunk(&mut self, chunk: &c::OutputChunk) {
+    fn chunk(&mut self, mut at: u64, chunk: &c::OutputChunk) {
         let mut bytes = chunk.bytes.as_ref();
         for run in chunk.runs.as_slice() {
             let Some((part, rest)) = bytes.split_at_checked(skein_lib::length::usize_of(run.length)) else { break };
@@ -69,12 +89,13 @@ impl Window {
                 self.last_pipe = run.pipe;
             }
             for &byte in part {
-                self.byte(run.pipe, byte);
+                self.byte(at, run.pipe, byte);
+                at = at.saturating_add(1);
             }
         }
     }
 
-    fn byte(&mut self, pipe: c::OutputPipe, byte: u8) {
+    fn byte(&mut self, at: u64, pipe: c::OutputPipe, byte: u8) {
         let prefix = match pipe {
             c::OutputPipe::Stdout => &mut self.stdout,
             c::OutputPipe::Stderr => &mut self.stderr,
@@ -92,6 +113,9 @@ impl Window {
         };
         if let Some(character) = character {
             self.text.character(pipe, character);
+            if character == '\n' {
+                self.text.start = at.saturating_add(1);
+            }
         }
     }
 
@@ -178,7 +202,8 @@ impl Prefix {
 }
 
 struct Text {
-    lines: List<Line>,
+    lines: List<LocatedLine>,
+    start: u64,
     runs: List<Run>,
     run: List<u8>,
     pipe: c::OutputPipe,
@@ -201,6 +226,10 @@ impl Text {
         // uses one record. The largest escape costs six bytes (e.g. \\u{7f}).
         Self {
             lines: List::with_capacity(bytes.saturating_add(count)),
+            start: match records.first() {
+                Some(record) => record.at,
+                None => 0,
+            },
             runs: List::with_capacity(bytes),
             run: List::with_capacity(bytes.saturating_mul(6)),
             pipe: c::OutputPipe::Stdout,
@@ -245,11 +274,11 @@ impl Text {
         if line_feed.is_some() || !self.runs.is_empty() {
             let next = List::with_capacity(self.runs.capacity());
             let runs = mem::replace(&mut self.runs, next).into_boxed();
-            self.add(Line::Text { runs, line_feed });
+            self.add(self.start, Line::Text { runs, line_feed });
         }
     }
 
-    fn add(&mut self, line: Line) {
-        self.lines.push(line).expect("each line uses at least one source byte or one record");
+    fn add(&mut self, at: u64, line: Line) {
+        self.lines.push(LocatedLine { at, line }).expect("each line uses at least one source byte or one record");
     }
 }

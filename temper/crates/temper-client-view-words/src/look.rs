@@ -1770,6 +1770,12 @@ pub const NAMES: Names<'static> = Names {
         b"temper-tasks-title",
         b"temper-tasks-result",
         b"temper-tasks-log-slot",
+        b"temper-output",
+        b"temper-output-process",
+        b"temper-output-log",
+        b"temper-output-stderr",
+        b"temper-output-gap",
+        b"temper-output-end",
     ],
     regions: &[b"temper-link"],
 };
@@ -2444,6 +2450,14 @@ pub const TASKS_CALL_ACTS: Style = Style { owner: owner(), token: 956 };
 pub const TASKS_TITLE: Style = Style { owner: owner(), token: 957 };
 pub const TASKS_RESULT: Style = Style { owner: owner(), token: 958 };
 pub const TASKS_LOG_SLOT: Style = Style { owner: owner(), token: 959 };
+
+// Job output (temper/docs/design/client/pages/task-output.md, 7).
+pub const OUTPUT: Style = Style { owner: owner(), token: 960 };
+pub const OUTPUT_PROCESS: Style = Style { owner: owner(), token: 961 };
+pub const OUTPUT_LOG: Style = Style { owner: owner(), token: 962 };
+pub const OUTPUT_STDERR: Style = Style { owner: owner(), token: 963 };
+pub const OUTPUT_GAP: Style = Style { owner: owner(), token: 964 };
+pub const OUTPUT_END: Style = Style { owner: owner(), token: 965 };
 
 #[cfg(test)]
 mod tests {

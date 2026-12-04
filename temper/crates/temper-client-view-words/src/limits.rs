@@ -272,11 +272,11 @@ impl Limits {
         // name and its text leaf. Reserve both copies once, not at every node.
         let text_bytes =
             text_bytes.max(settings_text).checked_add(home_text)?.checked_add(ways_pushed.checked_mul(2)?)?;
+        let (output_nodes, output_text) = job_output(bytes, u32::try_from(receiving.document_bytes).ok()?, phrase)?;
         let nodes = choices
             .checked_add(structural)?
             .checked_add(request_nodes)?
-            .checked_add(window_nodes)?
-            .checked_add(live_nodes)?
+            .checked_add(window_nodes.checked_add(live_nodes)?.max(output_nodes))?
             .checked_add(document)?
             .checked_add(home_nodes)?;
         let tree = skein_ui::Limits {
@@ -296,7 +296,7 @@ impl Limits {
                         .checked_add(1)?,
                 ),
             // Whole builder names are held once per document row.
-            text_bytes: text_bytes.checked_add(receiving.rows.checked_mul(builder_name)?)?,
+            text_bytes: text_bytes.checked_add(receiving.rows.checked_mul(builder_name)?)?.checked_add(output_text)?,
             // Room for a flow and a 32-stop path (client/pages/chat/conversation.md, 3).
             drawing_bytes: 2048_u32.max(crate::paths::DATA),
             scene_marks: skein_ui::flow::marks(24)?.max(crate::paths::MARKS),
@@ -314,6 +314,26 @@ impl Limits {
         valid_edges(&limits, domain, words).then_some(limits)
     }
 }
+// A job's output replaces the conversation, but can stand over a task plan
+// (temper/docs/design/client/pages/task-output.md, 1–3, 5). A whole page can
+// exceed the window and has at most the receiving owned record's bytes.
+fn job_output(window: u32, page: u32, phrase: u32) -> Option<(u32, u32)> {
+    // A heading with its text and a keyed button slot with its button and
+    // text, for up to 256 processes. The log, status and acts share 16 nodes.
+    let rows = 256_u32;
+    let nodes = rows.checked_mul(5)?.checked_add(16)?;
+    let labels = rows.checked_mul(3)?.checked_add(10)?.checked_mul(phrase)?;
+    // A line has a keyed slot and paragraph, and each span uses a source
+    // byte. The blank line and gap each have three nodes. Begin and end
+    // spend no stream bytes.
+    let nodes = nodes.checked_add(window.max(page).checked_mul(3)?)?.checked_add(3)?;
+    // Six bytes for an escape. A gap uses at most 22 times its missing byte
+    // count. A single oversized page instead pays for gap text from its 32
+    // possible records (jig/docs/design/client/domain/contract/output.md, 4).
+    let text = window.checked_mul(22)?.max(page.checked_mul(6)?.checked_add(32 * 48)?);
+    Some((nodes, labels.checked_add(text)?))
+}
+
 fn card_nodes(receiving: &jig_client::DomainLimits, markdown: u32) -> Option<u32> {
     // Each grant and note scope has a bounded sequence of pattern segments.
     let pattern = receiving.segments.checked_add(2)?.checked_mul(2)?;

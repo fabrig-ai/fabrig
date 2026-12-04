@@ -44,6 +44,7 @@ mod rail;
 mod remembered;
 mod settings;
 mod task;
+mod task_output;
 mod tasks;
 mod tell;
 mod times;
