@@ -98,8 +98,9 @@ record OutputBusy { task: u64 attempt: u64 number: u32 }
   job's capability puts in one chunk (temper's `draft/hook-output.md`,
   3.2) and the most the link carries, one figure for both. The stock's
   and small's are 65,536 bytes, that draft's section 10 recommendation,
-  until its section 8, part 1 measures fabrig's hooks. The store keeps
-  the ceilings (`../store/output.md`, 2).
+  which the figures of fabrig's hooks bear out (temper's
+  `domain/worker/output.md`, 7). The store keeps the ceilings
+  (`../store/output.md`, 2).
 
 ## 3. What a job tells
 
@@ -167,8 +168,9 @@ pub enum ToJob { /* as before */ OutputTaken { owner: Token } }
   overridden by its name as every limit is (`../limits.md`, 2 and 4),
   read by the hub at its start (`NextStart`). The stock's is 1,048,576
   bytes and small's 65,536: temper's `draft/hook-output.md`, section 10's
-  recommendation, until that draft's section 8, part 1 measures what
-  fabrig's hooks print. The other `output.` names are the application's
+  recommendation, kept by the figures of what fabrig's hooks print, with
+  its one cost (temper's `domain/worker/output.md`, 7). The other
+  `output.` names are the application's
   worker's bounds (that draft's 3.2), each read by its owner, but
   `output.chunk_bytes`, jig's too since the link carries it (2).
 - **Within the channel's caps:** a record the hub sends is never refused

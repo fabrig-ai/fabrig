@@ -71,6 +71,10 @@ what they write, and how they end. temper runs them as jobs on a worker
   gives nothing (4.3).
 - **Its network** is the worker's containment's (`../domain/worker/README.md`,
   section 8), and a command needs none.
+- **Its output:** the worker reads its stdout and stderr to their end.
+  Both go to its task's output log, bounded (`../domain/worker/output.md`);
+  the end of its stderr is a failure's detail (6), and nothing it prints
+  is read as a result.
 - **Only what its checkout holds.** A hook uses only what its checkout
   holds, and a need for more is fixed or relaxed, never fetched (the
   user, 2026-11-27). A command's checkout is its directory: its
