@@ -45,6 +45,25 @@ This document holds across pages, split from [`README.md`](README.md).
     let the screen wrap it (`../tui/pages/chat.md`, 1, *a card*): the
     shared lines keep the cut for the browser's terminal, and
     `shared::proposal_title` gives a proposal's whole.
+- **Budgets off:** while `me` says the deployment's budgets are off
+  (jig's `client/domain/contract/documents.md`, 1; jig's
+  `domain/authority-budgets.md`, 2), no page shows what budgets say:
+  no budget, spend, pool, what is left of one, fund act or hold's
+  budget words. So Home's tiles leave out funds and a spent budget;
+  Work's, a goal's, a milestone's and a task's rows and headers their
+  "S of B spent" and "N spent"; a chat's and a talk's bars their
+  spend; a proposal's and an acceptance's cards their budget and
+  funds facts; Needs you no funds card or funds reason; Team its
+  roles' and sessions' spend and the hand's budget field; How it runs
+  its Budgets and its "money past a budget" line; the TUI's launchpad
+  its money mark. A hold for its budget draws as a hold, without its
+  budget words. The layout closes over what it leaves out: a line, a
+  cell, a column or a section left empty is not drawn, nor the
+  separator beside it, and a form's budget field left out sends what it
+  sends untouched. It holds in the browser, the terminal and the TUI,
+  and moves live with `me`; with no `me` yet, none shows. On, each page
+  is as its document says. No page names a help page about budgets,
+  on or off.
 - **A task's words after its title:** a card or page that draws a
   task's title and then its words leaves the words out when they are
   only the title: whole, not cut, with nothing past their first line

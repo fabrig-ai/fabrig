@@ -142,7 +142,9 @@
   resource it relies on (../connectors.md, section 11), an effect it asked
   for fails for good (a procedure's task hears it and steps instead,
   ../connectors-effects.md, 1.2), an effect it asked for is uncertain and of a kind
-  that cannot be recovered (../connectors-effects.md, 1.3), its budget or its
+  that cannot be recovered (../connectors-effects.md, 1.3), its budget
+  runs out while budgets are on (../authority-budgets.md, sections 1
+  and 2: turning them off releases every task so held, in its commit), or its
   deadline runs out (../authority-budgets.md, section 1; the deadline moved
   later by the time the task spent suspended, ../engine/executors.md,
   6.3; for an agent task, its
