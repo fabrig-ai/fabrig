@@ -587,6 +587,191 @@ fn delegate_notes_mark_the_requester_and_delegate_lines_touch_its_row() {
     close(&mut w, 601);
 }
 
+mod gathering {
+    use super::*;
+    use jig_core_world::fixtures::{CONNECTOR, PROJECT, ask};
+    use jig_domain_authority as authority;
+    use jig_domain_people as people;
+    use jig_test_profile::fixtures::people_member;
+
+    const PREVIEW: u32 = 16; // The gathering's bounded delegate line prefix.
+    const PAST_PREVIEW: u32 = PREVIEW + 1;
+    const DEPENDENCY_PAIR: u32 = 2; // The prerequisite and its dependent.
+    const EXECUTOR_KINDS: u32 = 3; // Agent, application procedure and gathering.
+    const BATCH: u32 = 8; // The party store's batch ceiling.
+    const DELEGATE_BUDGET: u64 = 10; // Room for the fixture agent to run.
+    const PROCEDURE: u32 = 1;
+    const GATHERING_LABEL: u32 = 73;
+    const WATCH: u64 = 600;
+    const READ: u64 = 500;
+    const CREATE: u8 = 40;
+    const DELEGATE: u8 = 41;
+    const PART: u32 = 1; // The fixture kind that observes delegate changes.
+
+    fn make(world: &mut World, key: u8, op: jig::ops::Op) -> (u64, u64) {
+        ask(world, key, people::PartyIntent::one(jig::requests::ApplicationScope::Project(PROJECT), op));
+        let Some(people::Reply::Outcome(people::Outcome::Created { first, last, .. })) = world.people_answers.last()
+        else {
+            panic!("the party's tasks were not made: {:?}", world.people_answers.last());
+        };
+        (*first, *last)
+    }
+
+    fn scenario(seed: u64, count: u32) -> (World, u64, u64, u64) {
+        let (mut config, mut limits) = fixture(seed, false);
+        config.core.parts = root::parts::kinds();
+        let engine = &mut limits.engine;
+        let delegate_room = count.max(DEPENDENCY_PAIR);
+        let tree_tasks = delegate_room + 1; // The gathering also lives in its tree.
+        engine.tasks.tasks = tree_tasks + 1; // The initial chat is a separate root.
+        engine.tasks.project_tasks = engine.tasks.tasks;
+        engine.tasks.tree_tasks = tree_tasks;
+        engine.tasks.delegates = delegate_room;
+        engine.tasks.batch = BATCH.min(count);
+        engine.tasks.inbox_messages = engine.tasks.tasks;
+        engine.tasks.inbox_bytes = engine.tasks.inbox_messages * engine.tasks.result_bytes;
+        engine.people.batch = engine.tasks.batch;
+        engine.authority.batch = engine.tasks.batch;
+        engine.authority.executors = EXECUTOR_KINDS;
+        engine.tasks.executor_kinds = EXECUTOR_KINDS;
+        engine.documents.executors = EXECUTOR_KINDS;
+        jig_core_world::peers::journal(&mut limits);
+
+        let delegation = authority::Delegation {
+            kinds: Box::new([
+                authority::Executor::Charter(1),
+                authority::Executor::Procedure(PROCEDURE),
+                authority::Executor::Procedure(core::GATHERING),
+            ]),
+            tasks: tree_tasks,
+            depth: 2, // The party creates a gathering which can delegate once.
+        };
+        config.core.defaults.rules.ceiling.delegation.clone_from(&delegation);
+        let policy = &mut config.core.seed_projects[0].policy.policy;
+        policy.ceiling.delegation.clone_from(&delegation);
+        policy.roles[0].authority.delegation = delegation;
+        let mut world = World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() });
+        fixtures::finish_chat(&mut world, 0, b"free the worker for the prerequisite");
+
+        // Fund the ordinary delegates and leave room for application work.
+        let budget = u64::from(delegate_room + 1) * DELEGATE_BUDGET;
+        let mut parent = people_member(b"gather goals", budget);
+        parent.executor = people::TaskExecutor::Procedure { connector: core::RECURRING, code: core::GATHERING };
+        parent.flags.ended_by = people::EndedBy::Requester;
+        parent.label = GATHERING_LABEL;
+        parent.authority.delegation = people::Delegation {
+            kinds: Box::new([people::Executor::Charter(1), people::Executor::Procedure(PROCEDURE)]),
+            tasks: delegate_room,
+            depth: 1,
+        };
+        let (task, _) =
+            make(&mut world, CREATE, jig::ops::Op::Create { batch: jig::ops::Batch::People(Box::new([parent])) });
+        let batch = Box::new([people_member(b"prerequisite", DELEGATE_BUDGET)]);
+        let (first, _) = make(&mut world, DELEGATE, jig::ops::Op::Delegate { task, batch });
+        let mut dependent = people_member(b"dependent", DELEGATE_BUDGET);
+        dependent.dependencies = Box::new([people::Dependency::Existing(first)]);
+        let mut last = first;
+        let mut key = DELEGATE;
+        let mut remaining = count - 1;
+        while remaining != 0 {
+            key += 1;
+            let size = remaining.min(BATCH);
+            let batch = vec![dependent.clone(); skein_lib::usize_of(size)].into_boxed_slice();
+            (_, last) = make(&mut world, key, jig::ops::Op::Delegate { task, batch });
+            remaining -= size;
+        }
+        (world, task, first, last)
+    }
+
+    fn gathering_query() -> d::TaskQuery {
+        d::TaskQuery { label: Some(GATHERING_LABEL), ..query(&[PART], true) }
+    }
+
+    fn read_ask(world: &mut World) -> core::PartsAsk {
+        world.domain.script_parts();
+        read(world, READ, gathering_query());
+        let (connector, ask) = world.domain.take_parts().expect("gathering parts ask");
+        answer(world, connector, &ask);
+        ask
+    }
+
+    fn row_facts(ask: &core::PartsAsk, gathering: u64) -> &jig::parts::TaskFacts {
+        ask.facts.iter().find(|facts| facts.task == gathering).expect("the gathering's facts")
+    }
+
+    fn delegate_facts(facts: &jig::parts::TaskFacts, task: u64) -> &jig::parts::RelatedTask {
+        facts.delegates.iter().find(|delegate| delegate.number == task).expect("delegate facts")
+    }
+
+    #[test]
+    fn gathering_parts_report_waiting_past_the_line_preview() {
+        let (mut world, gathering, active, outside_preview) = scenario(1239, PAST_PREVIEW);
+        let ask = read_ask(&mut world);
+        let facts = row_facts(&ask, gathering);
+        assert_eq!(facts.delegate_lines.len(), PREVIEW);
+        assert!(!facts.delegate_lines.iter().any(|line| line.chip.number == outside_preview));
+        assert!(delegate_facts(facts, outside_preview).waiting);
+        assert!(!delegate_facts(facts, active).waiting);
+    }
+
+    #[test]
+    fn a_dependency_result_clears_waiting_on_the_next_parts_ask() {
+        let (mut world, gathering, _, dependent) = scenario(1238, DEPENDENCY_PAIR);
+        world.client_peer = Some(ClientPeer::default());
+        world.domain.script_parts();
+        open(&mut world, WATCH, gathering_query());
+        let (connector, before) = world.domain.take_parts().expect("initial watch ask");
+        answer(&mut world, connector, &before);
+        ack(&mut world, WATCH);
+        fixtures::finish_chat(&mut world, 0, b"done");
+        let (connector, after) = world.domain.take_parts().expect("refreshed watch ask");
+        assert_eq!(
+            [&before, &after].map(|ask| delegate_facts(row_facts(ask, gathering), dependent).waiting),
+            [true, false]
+        );
+        answer(&mut world, connector, &after);
+        close(&mut world, WATCH);
+    }
+
+    fn application_delegate(world: &mut World, gathering: u64) -> u64 {
+        let env = world.env();
+        let seed = jig_core_world::test_support::request_seed(
+            world.domain.engine_mut(),
+            &env.with(env.limits.engine),
+            CONNECTOR,
+            jig::procedures::SeedAsk::Repair { project: PROJECT },
+        )
+        .expect("a funded procedure seed");
+        let number = seed.number();
+        let context = world.domain.core().tasks.delegation(gathering).expect("gathering delegation");
+        let child = fixtures::member(
+            world,
+            tasks::Executor::Procedure { connector: CONNECTOR, code: PROCEDURE },
+            b"application work",
+        );
+        let mut make = seed
+            .delegate(gathering, &context, CONNECTOR, PROCEDURE, child.spec, child.contract)
+            .expect("application delegate");
+        let jig::procedures::Up::MakeApplicationDelegate { reply, .. } = &mut make else { panic!("a seeded delegate") };
+        *reply = None;
+        world.hold_procedures = true;
+        world.send(root::Event::connector_up(CONNECTOR, jig::Up::Procedures(make)));
+        number
+    }
+
+    #[test]
+    fn gathering_parts_distinguish_application_delegates_without_counting_them() {
+        const PARTY_DELEGATES: u32 = 1; // Only the prerequisite, no dependent.
+        let (mut world, gathering, ordinary, _) = scenario(1240, PARTY_DELEGATES);
+        let application = application_delegate(&mut world, gathering);
+        let ask = read_ask(&mut world);
+        let facts = row_facts(&ask, gathering);
+        assert!(!delegate_facts(facts, ordinary).application_delegate);
+        assert!(delegate_facts(facts, application).application_delegate);
+        assert_eq!(facts.live_delegates, PARTY_DELEGATES);
+    }
+}
+
 #[test]
 fn a_read_keeps_the_mark_from_before_an_ending_its_store_snapshot_missed() {
     let mut w = world(1226);

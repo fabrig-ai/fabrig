@@ -152,6 +152,11 @@ pub struct RelatedTask {
     pub title: Text,
     pub executor: ops::Executor,
     pub tracked: Option<u32>,
+    /// Whether the task is in the Waiting phase.
+    pub waiting: bool,
+    /// Whether this was made as an application delegate. False for summaries,
+    /// which do not retain the flag.
+    pub application_delegate: bool,
     pub hold: Option<TaskHold>,
     pub ended_at: Option<Wall>,
     pub status: Option<ops::Status>,
