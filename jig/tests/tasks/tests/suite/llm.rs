@@ -260,7 +260,7 @@ fn a_choice_checked_alone_uses_the_newest_charter_including_its_removal() {
         number: 1,
         revision: 2,
         models: Some(Box::new([1])),
-        efforts: Box::new([Box::default()]),
+        efforts: Box::new([tasks::EffortLevels::empty()]),
         speeds: Box::default(),
     });
     charters.push(CharterModels {

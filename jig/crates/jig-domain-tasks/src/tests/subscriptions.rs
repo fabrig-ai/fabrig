@@ -283,7 +283,7 @@ fn topics_still_reserve_an_inbox_slot() {
 fn read_rows(h: &Harness, limits: &Limits) -> Harness {
     let mut cold = Harness::new();
     cold.env.limits = *limits;
-    cold.domain = Domain::new(limits, super::KEPT, 91, 1, super::charters(), Box::new([Box::default()]));
+    cold.domain = Domain::new(limits, super::KEPT, 91, 1, super::charters(), crate::tests::efforts());
     for row in h.stored.values().filter(|row| row.key().live()) {
         cold.send(Event::Restore { record: row.clone() });
     }

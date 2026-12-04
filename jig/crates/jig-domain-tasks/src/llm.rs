@@ -17,7 +17,8 @@ pub use jig_domain_contract::ops::{AccountWhy, LlmFault};
 use alloc::boxed::Box;
 pub use jig_domain_contract::ops::{LlmChoice, LlmLater, ModelEffort, STANDARD_SPEED};
 
-use skein_lib::{List, Name};
+use jig_domain_contract::settings::{EFFORT_BYTES, EFFORTS};
+use skein_lib::{List, Name, Reader, Writer, usize_of};
 
 use crate::domain::Domain;
 use crate::{Authority, Executor, Models, Refusal, SAVED_EFFORTS, SavedEffort};
@@ -25,6 +26,68 @@ use crate::{Authority, Executor, Models, Refusal, SAVED_EFFORTS, SavedEffort};
 /// Most catalogue rows, the bits of `Models` (`../../../docs/design/protocol/configuration-engine.md`, section 1). A
 /// choice's sub-agents name at most this many.
 pub const MODELS: u32 = 64;
+
+/// One model's declared effort names in order (domain/tasks/README.md, 3).
+/// Each name takes its length byte and spelling, without padding to the longest allowed name.
+/// The catalogue and each charter version own their own lists.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct EffortLevels(Box<[u8]>);
+
+impl EffortLevels {
+    /// Pack checked names from the model record. Both the count and each name must fit.
+    #[must_use]
+    pub fn new(names: &[Box<[u8]>]) -> Self {
+        assert!(names.len() <= usize_of(EFFORTS), "effort count fits");
+        let mut length = 0_usize;
+        for name in names {
+            assert!(name.len() <= usize_of(EFFORT_BYTES), "effort name fits");
+            let item = name.len().checked_add(1).expect("bounded effort name");
+            length = length.checked_add(item).expect("bounded effort bytes");
+        }
+        let mut out = Writer::new(length);
+        for name in names {
+            out.put(&[u8::try_from(name.len()).expect("bounded effort name")]).expect("sized effort list");
+            out.put(name).expect("sized effort list");
+        }
+        Self(out.finish())
+    }
+
+    #[must_use]
+    pub fn empty() -> Self {
+        Self(Box::default())
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Read the name at a declared position, without allocating.
+    #[must_use]
+    pub fn get(&self, position: u8) -> Option<Name<32>> {
+        if u32::from(position) >= EFFORTS {
+            return None;
+        }
+        let mut reader = Reader::new(&self.0);
+        for _ in 0..position {
+            let length = reader.u8()?;
+            reader.skip(u32::from(length)).expect("packed effort name");
+        }
+        let length = reader.u8()?;
+        let name = reader.bytes(u32::from(length)).expect("packed effort name");
+        Some(Name::from_checked(name).expect("bounded effort name"))
+    }
+
+    fn contains(&self, name: Name<32>) -> bool {
+        let mut reader = Reader::new(&self.0);
+        for _ in 0..EFFORTS {
+            let Some(length) = reader.u8() else { return false };
+            if reader.bytes(u32::from(length)).expect("packed effort name") == name.as_bytes() {
+                return true;
+            }
+        }
+        false
+    }
+}
 
 /// One charter version's models, in charter order; a removal offers none
 /// (domain/engine/settings.md, 3).
@@ -38,7 +101,7 @@ pub struct CharterModels {
     /// Its configured model indices, at most `MODELS`; none marks a removal.
     pub models: Option<Box<[u8]>>,
     /// Each offered model's declared effort names in order, by position in `models`.
-    pub efforts: Box<[Box<[Name<32>]>]>,
+    pub efforts: Box<[EffortLevels]>,
     /// The declared speed names for those models, without aliases.
     pub speeds: Box<[DeclaredSpeed]>,
 }
@@ -51,7 +114,7 @@ pub struct DeclaredSpeed {
 }
 
 impl CharterModels {
-    pub(crate) fn efforts_for(&self, model: u8) -> Option<&[Name<32>]> {
+    pub(crate) fn efforts_for(&self, model: u8) -> Option<&EffortLevels> {
         for (index, offered) in self.models.as_deref()?.iter().enumerate() {
             if *offered == model {
                 return Some(self.efforts.get(index).expect("aligned charter efforts"));
@@ -90,7 +153,7 @@ pub(crate) fn version(charters: &[CharterModels], charter: u32, revision: u32) -
 /// Whether `choice` has the shape a task keeps: its sub-agents at most `MODELS`.
 #[must_use]
 pub(crate) fn valid_shape(choice: &LlmChoice) -> bool {
-    let bound = skein_lib::length::usize_of(MODELS);
+    let bound = usize_of(MODELS);
     choice.subagents.len() <= bound
         && match &choice.later {
             Some(later) => later.subagents.len() <= bound,
@@ -225,16 +288,16 @@ fn fits(
     Ok(())
 }
 
-pub(crate) fn catalogue_efforts(domain: &Domain, model: u8) -> Option<&[Name<32>]> {
-    Some(domain.efforts.get(usize::from(model))?)
+pub(crate) fn catalogue_efforts(domain: &Domain, model: u8) -> Option<&EffortLevels> {
+    domain.efforts.get(usize::from(model))
 }
 
-fn fresh_effort(catalogue: &[Name<32>], chosen: ModelEffort) -> Result<Option<SavedEffort>, LlmFault> {
+fn fresh_effort(catalogue: &EffortLevels, chosen: ModelEffort) -> Result<Option<SavedEffort>, LlmFault> {
     match chosen.effort {
         Some(position) => Ok(Some(SavedEffort {
             model: chosen.model,
             position: Some(position),
-            name: Some(*catalogue.get(usize::from(position)).ok_or(LlmFault::Effort)?),
+            name: Some(catalogue.get(position).ok_or(LlmFault::Effort)?),
             held_default: false,
         })),
         None if catalogue.is_empty() => Ok(None),
@@ -243,16 +306,16 @@ fn fresh_effort(catalogue: &[Name<32>], chosen: ModelEffort) -> Result<Option<Sa
 }
 
 /// The selected name or absence fits the held declaration, or that record's own effort may be used.
-pub(crate) fn takes_effort(held: &[Name<32>], saved: Option<SavedEffort>) -> bool {
+pub(crate) fn takes_effort(held: &EffortLevels, saved: Option<SavedEffort>) -> bool {
     match saved {
         Some(saved) => saved.held_default || takes_name(held, saved.name),
         None => held.is_empty(),
     }
 }
 
-pub(crate) fn takes_name(held: &[Name<32>], name: Option<Name<32>>) -> bool {
+pub(crate) fn takes_name(held: &EffortLevels, name: Option<Name<32>>) -> bool {
     match name {
-        Some(name) => held.contains(&name),
+        Some(name) => held.contains(name),
         None => held.is_empty(),
     }
 }
@@ -329,7 +392,7 @@ pub(crate) fn any_allowed(models: &[u8], allowed: Models) -> bool {
 }
 
 fn first_effort(domain: &Domain, model: u8) -> Option<u8> {
-    let efforts = domain.efforts.get(usize::from(model))?;
+    let efforts = catalogue_efforts(domain, model)?;
     if efforts.is_empty() { None } else { Some(0) }
 }
 

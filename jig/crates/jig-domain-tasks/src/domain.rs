@@ -129,7 +129,7 @@ pub struct Domain {
     pub(crate) kept_starts: Box<[crate::KeptStart]>,
     procedure_takes: Box<[crate::ProcedureTakes]>,
     /// Each catalogue model's declared effort names in order, by catalogue position.
-    pub(crate) efforts: Box<[Box<[skein_lib::Name<32>]>]>,
+    pub(crate) efforts: Box<[crate::EffortLevels]>,
     pub(crate) rng: Rng,
     facts: Queue<Fact>,
     lost: u64,
@@ -305,7 +305,7 @@ impl Domain {
         seed: u64,
         newest: u32,
         charters: Box<[crate::CharterModels]>,
-        efforts: Box<[Box<[skein_lib::Name<32>]>]>,
+        efforts: Box<[crate::EffortLevels]>,
     ) -> Domain {
         assert!(crate::valid(limits, kept), "task limits are valid");
         validate_charters(limits, kept, &charters, &efforts);
@@ -2298,7 +2298,7 @@ fn validate_charters(
     limits: &Limits,
     kept: crate::Kept,
     charters: &[crate::CharterModels],
-    efforts: &[Box<[skein_lib::Name<32>]>],
+    efforts: &[crate::EffortLevels],
 ) {
     assert!(
         charters.len()
@@ -2307,7 +2307,6 @@ fn validate_charters(
     );
     let models = skein_lib::length::usize_of(crate::MODELS);
     assert!(efforts.len() <= models, "configured models fit");
-    validate_efforts(efforts);
     for (at, charter) in charters.iter().enumerate() {
         for earlier in charters.iter().take(at) {
             assert!(
@@ -2318,20 +2317,12 @@ fn validate_charters(
         let configured = charter.models.as_deref().unwrap_or(&[]);
         assert!(configured.len() <= models, "a charter's models fit");
         assert!(configured.len() == charter.efforts.len(), "effort declarations align with offered models");
-        validate_efforts(&charter.efforts);
         for (index, model) in configured.iter().enumerate() {
             assert!(usize::from(*model) < efforts.len(), "a charter's models are configured");
             for earlier in configured.iter().take(index) {
                 assert!(earlier != model, "a charter lists each model once");
             }
         }
-    }
-}
-
-fn validate_efforts(efforts: &[Box<[skein_lib::Name<32>]>]) {
-    let bound = skein_lib::length::usize_of(jig_domain_contract::settings::EFFORTS);
-    for levels in efforts {
-        assert!(levels.len() <= bound, "effort count fits");
     }
 }
 

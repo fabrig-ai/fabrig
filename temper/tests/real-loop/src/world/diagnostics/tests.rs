@@ -99,7 +99,7 @@ fn review_tree() -> (tasks_domain::Domain, Env<tasks_domain::Limits>) {
         resumes: false,
         revision: 1,
         models: Some(Box::new([0])),
-        efforts: Box::new([Box::default()]),
+        efforts: Box::new([EffortLevels::empty()]),
         speeds: Box::default(),
     });
     let mut tree = Domain::new(
@@ -108,7 +108,7 @@ fn review_tree() -> (tasks_domain::Domain, Env<tasks_domain::Limits>) {
         91,
         1,
         Box::new(charters),
-        Box::new([Box::default()]),
+        Box::new([EffortLevels::empty()]),
     );
     let reply_to = || ReplyTo::new(Token::new(1));
     let mut out = Queue::uncapped();

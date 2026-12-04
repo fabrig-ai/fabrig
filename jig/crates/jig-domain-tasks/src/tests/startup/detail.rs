@@ -6,7 +6,7 @@ use skein_lib::length::{len_u64, usize_of};
 fn empty(limits: &crate::Limits) -> Harness {
     let mut cold = Harness::new();
     cold.env.limits = *limits;
-    cold.domain = Domain::new(limits, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([Box::default()]));
+    cold.domain = Domain::new(limits, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
     cold.stored.clear();
     assert_eq!(cold.domain.restore_failure(), None);
     cold
@@ -256,7 +256,7 @@ fn placed_aggregate_names_the_inspected_hold_and_applies_party_cases() {
 
 #[test]
 fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
-    use crate::tests::effort_names;
+    use crate::tests::effort_levels;
     const LEVELS: [&[u8]; 2] = [b"low", b"high"];
     for (chosen, why, efforts, models) in [
         (crate::ModelEffort { model: 7, effort: Some(3), speed: None }, Why::Unconfigured, vec![0], vec![0]),
@@ -295,7 +295,7 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
                 choice.subagents = Box::new([]);
             }
             let mut cold = empty(&LIMITS);
-            let efforts: Box<[_]> = efforts.iter().map(|count| effort_names(&LEVELS[..*count])).collect();
+            let efforts: Box<[_]> = efforts.iter().map(|count| effort_levels(&LEVELS[..*count])).collect();
             cold.send(Event::Charters {
                 newest: 1,
                 charters: Box::new([crate::CharterModels {
@@ -322,7 +322,7 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
 
 #[test]
 fn a_subagent_without_effort_restores_after_the_catalogue_adds_efforts() {
-    use crate::tests::effort_names;
+    use crate::tests::effort_levels;
     const BASE: u32 = 1;
     const NEWEST: u32 = 2;
     const MAIN: u8 = 0;
@@ -341,10 +341,10 @@ fn a_subagent_without_effort_restores_after_the_catalogue_adds_efforts() {
         resumes: false,
         revision: BASE,
         models: Some(Box::new([MAIN, SUBAGENT])),
-        efforts: Box::new([effort_names(&[b"low"]), Box::default()]),
+        efforts: Box::new([effort_levels(&[b"low"]), crate::EffortLevels::empty()]),
         speeds: Box::default(),
     };
-    let efforts = Box::new([effort_names(&[b"low"]), effort_names(&[b"low", b"high"])]);
+    let efforts = Box::new([effort_levels(&[b"low"]), effort_levels(&[b"low", b"high"])]);
     let newest = crate::CharterModels { revision: NEWEST, efforts: efforts.clone(), ..held.clone() };
     let mut restored = cold(&source);
     restored.send(Event::Charters { newest: NEWEST, charters: Box::new([held, newest]), efforts });
@@ -374,7 +374,7 @@ fn a_retained_speed_restores_under_its_held_charter() {
         resumes: false,
         revision: HELD,
         models: Some(Box::new([MODEL])),
-        efforts: Box::new([Box::default()]),
+        efforts: crate::tests::efforts(),
         speeds: Box::new([crate::DeclaredSpeed { model: MODEL, name: speed }]),
     };
     let newest = crate::CharterModels { revision: NEWEST, speeds: Box::default(), ..held.clone() };
@@ -382,7 +382,7 @@ fn a_retained_speed_restores_under_its_held_charter() {
     restored.send(Event::Charters {
         newest: NEWEST,
         charters: Box::new([held, newest]),
-        efforts: Box::new([Box::default()]),
+        efforts: crate::tests::efforts(),
     });
     let checked = restored.send(Event::Check);
     let [Request::Save { record: Stored::Live(row) }] = checked.as_slice() else { panic!("{checked:?}") };
@@ -660,7 +660,7 @@ fn a_bound_vocabulary_must_be_complete_ordered_and_fit_the_held_version() {
             account: None,
         });
         agent.effort_names = Some(names.into_boxed_slice());
-        let held = super::super::effort_names(&[b"low", b"high"]);
+        let held = super::super::effort_levels(&[b"low", b"high"]);
         let mut restored = cold(&source);
         // A bound choice checks its saved names against the held declaration, not the catalogue order.
         restored.send(Event::Charters {
@@ -673,7 +673,7 @@ fn a_bound_vocabulary_must_be_complete_ordered_and_fit_the_held_version() {
                 efforts: Box::new([held]),
                 speeds: Box::default(),
             }]),
-            efforts: Box::new([Box::default()]),
+            efforts: crate::tests::efforts(),
         });
         let checked = restored.send(Event::Check);
         if refused {
@@ -705,10 +705,10 @@ fn an_unbound_choice_with_no_effort_can_keep_the_held_default() {
             revision: 1,
             resumes: false,
             models: Some(Box::new([0])),
-            efforts: Box::new([super::super::effort_names(&[b"low"])]),
+            efforts: Box::new([super::super::effort_levels(&[b"low"])]),
             speeds: Box::default(),
         }]),
-        efforts: Box::new([Box::default()]),
+        efforts: crate::tests::efforts(),
     });
     let [Request::Save { record: Stored::Live(row) }] = &*restored.send(Event::Check) else { panic!("one hot save") };
     assert_eq!(row.effort_names(), Some(&[saved(0, None, None, true)][..]));

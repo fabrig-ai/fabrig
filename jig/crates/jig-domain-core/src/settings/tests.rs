@@ -1738,10 +1738,15 @@ fn a_model_edit_projects_each_charter_versions_own_effort_order() {
     let replacement: Box<[Name<32>]> = Box::new([Name::from_checked(b"new").expect("new level")]);
     for (revision, names) in [(HELD, names.into_boxed()), (NEWEST, replacement)] {
         let mut found = false;
-        let expected = [names, Box::default()];
         for version in core.tasks.charters() {
             if version.number == CHARTER && version.revision == revision {
-                assert_eq!((version.models.as_deref(), version.efforts.as_ref()), (Some(ORDER), &expected[..]));
+                assert_eq!(version.models.as_deref(), Some(ORDER));
+                let [main, alternate] = version.efforts.as_ref() else { panic!("two declarations") };
+                for (position, &name) in names.iter().enumerate() {
+                    assert_eq!(main.get(u8::try_from(position).expect("bounded position")), Some(name));
+                }
+                assert_eq!(main.get(u8::try_from(names.len()).expect("bounded count")), None);
+                assert_eq!(alternate.get(0), None);
                 found = true;
                 break;
             }

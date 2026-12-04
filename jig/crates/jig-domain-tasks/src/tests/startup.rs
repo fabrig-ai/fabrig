@@ -32,7 +32,7 @@ fn cold(source: &Harness) -> Harness {
         91,
         source.domain.newest(),
         super::charters(),
-        Box::new([Box::default()]),
+        crate::tests::efforts(),
     );
     cold.stored.clear();
     for (key, hold) in &source.domain.hold_kinds {

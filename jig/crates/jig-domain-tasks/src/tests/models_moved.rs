@@ -5,7 +5,7 @@
     clippy::disallowed_macros,
     reason = "the step harness retains and checks its boundary sequences in ordinary Rust"
 )]
-use super::effort_names;
+use super::effort_levels;
 use super::revisions::{Harness, amendment, task, to};
 use crate::{
     CharterModels, DeclaredSpeed, Event, Key, LlmChoice, LlmLater, ModelEffort, Models, New, Party, PersonAction,
@@ -58,7 +58,7 @@ fn charter(revision: u32, model: u8, levels: &[&[u8]], speed: Option<Name<32>>) 
         revision,
         resumes: false,
         models: Some(Box::new([OTHER, model])),
-        efforts: Box::new([effort_names(OTHER_LEVELS), effort_names(levels)]),
+        efforts: Box::new([effort_levels(OTHER_LEVELS), effort_levels(levels)]),
         speeds,
     }
 }
@@ -68,7 +68,12 @@ fn home() -> Harness {
     h.send(Event::Charters {
         newest: OLD,
         charters: Box::new([charter(OLD, OWN, OWN_LEVELS, Some(fast()))]),
-        efforts: Box::new([effort_names(OTHER_LEVELS), Box::default(), Box::default(), effort_names(OWN_LEVELS)]),
+        efforts: Box::new([
+            effort_levels(OTHER_LEVELS),
+            crate::EffortLevels::empty(),
+            crate::EffortLevels::empty(),
+            effort_levels(OWN_LEVELS),
+        ]),
     });
     h
 }
@@ -81,7 +86,7 @@ fn return_in_order(h: &mut Harness, mapping: [Option<u8>; 2]) -> Vec<Request> {
     h.send(Event::Charters {
         newest: NEWEST,
         charters: Box::new([charter(OLD, STOCK, OWN_LEVELS, None), charter(NEWEST, STOCK, STOCK_LEVELS, Some(fast()))]),
-        efforts: Box::new([effort_names(OTHER_LEVELS), effort_names(STOCK_LEVELS)]),
+        efforts: Box::new([effort_levels(OTHER_LEVELS), effort_levels(STOCK_LEVELS)]),
     });
     h.send(Event::ModelsMoved {
         moves: Box::new(ModelMoves {
@@ -90,7 +95,7 @@ fn return_in_order(h: &mut Harness, mapping: [Option<u8>; 2]) -> Vec<Request> {
                 to: STOCK,
                 efforts: Box::new(mapping),
                 unset: Some(FALLBACK),
-                stock_efforts: effort_names(STOCK_LEVELS),
+                stock_efforts: STOCK_LEVELS.iter().map(|name| Name::from_checked(name).unwrap()).collect(),
                 speeds: Box::new([fast()]),
             }]),
         }),
@@ -137,7 +142,12 @@ fn a_return_saves_live_choices_that_their_version_takes() {
             charter(OLD, OWN, OWN_LEVELS, Some(fast())),
             charter(REORDERED, OWN, reordered, Some(fast())),
         ]),
-        efforts: Box::new([effort_names(OTHER_LEVELS), Box::default(), Box::default(), effort_names(reordered)]),
+        efforts: Box::new([
+            effort_levels(OTHER_LEVELS),
+            crate::EffortLevels::empty(),
+            crate::EffortLevels::empty(),
+            effort_levels(reordered),
+        ]),
     });
 
     let out = return_in_order(&mut h, [Some(FALLBACK), Some(SAME_NAME_AT_STOCK)]);
@@ -193,7 +203,7 @@ fn a_same_number_return_to_no_levels_predicts_and_commits_the_same_holders() {
     });
     h.make(vec![member(MOVING, OWN, OWN_ONLY, BEFORE)]);
     let mut stock = charter(NEWEST, OWN, &[], None);
-    stock.efforts[0] = Box::default(); // The later subagent's low no longer fits.
+    stock.efforts[0] = crate::EffortLevels::empty(); // The later subagent's low no longer fits.
     let versions = Box::new([h.domain.charters()[0].clone(), stock]);
     let moves = Box::new(ModelMoves {
         moves: Box::new([ModelMove {
@@ -211,7 +221,12 @@ fn a_same_number_return_to_no_levels_predicts_and_commits_the_same_holders() {
     h.send(Event::Charters {
         newest: NEWEST,
         charters: versions,
-        efforts: Box::new([Box::default(), Box::default(), Box::default(), Box::default()]),
+        efforts: Box::new([
+            crate::EffortLevels::empty(),
+            crate::EffortLevels::empty(),
+            crate::EffortLevels::empty(),
+            crate::EffortLevels::empty(),
+        ]),
     });
     let out = h.send(Event::ModelsMoved { moves, moving: true });
     assert!(out.contains(&Request::MovedToNewest { moved: 1, stayed: 1 }));

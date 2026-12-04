@@ -128,14 +128,14 @@ fn selected_starts_keep_drawn_choices_and_name_the_first_removed_effort() -> Res
 
         for keep_held in [true, false] {
             let mut efforts = efforts();
-            efforts[0] = Box::default();
+            efforts[0] = tasks::EffortLevels::empty();
             let mut versions = charters().into_vec();
             let mut revised = versions[0].clone();
             revised.revision = AFTER_REMOVAL;
-            revised.efforts[0] = Box::default();
+            revised.efforts[0] = tasks::EffortLevels::empty();
             versions.push(revised);
             if !keep_held {
-                versions[0].efforts[0] = Box::default();
+                versions[0].efforts[0] = tasks::EffortLevels::empty();
             }
             let mut restored = Domain::new(
                 &LIMITS,

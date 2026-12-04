@@ -71,7 +71,7 @@ fn requester_ending_restores_without_rejudging_earlier_authority() {
         broken.requester = requester;
         let mut cold = Harness::new();
         cold.domain =
-            Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([Box::default()]));
+            Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
 
         let out = cold.send(Event::Restore { record: Stored::Live(Box::new(broken)) });
         assert_eq!(out.len(), 0);

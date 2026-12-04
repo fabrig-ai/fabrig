@@ -691,19 +691,24 @@ pub(crate) fn choice(domain: &Domain, value: &TaskRecord) -> Result<Option<Box<[
 /// Read the effort position in the stored catalogue first. The held declaration
 /// supplies a name only if the stored catalogue has no name at that position.
 fn bind_unbound_effort(
-    catalogue: Option<&[skein_lib::Name<32>]>,
-    held: &[skein_lib::Name<32>],
+    catalogue: Option<&crate::EffortLevels>,
+    held: &crate::EffortLevels,
     chosen: crate::ModelEffort,
 ) -> Result<Option<crate::SavedEffort>, RestoreCause> {
     let fault = RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Effort };
     let name = match chosen.effort {
         Some(position) => {
-            let index = usize::from(position);
-            Some(*catalogue.unwrap_or_default().get(index).or(held.get(index)).ok_or(fault)?)
+            let declared = match catalogue {
+                Some(levels) => levels.get(position),
+                None => None,
+            };
+            Some(declared.or(held.get(position)).ok_or(fault)?)
         }
         None if held.is_empty() => return Ok(None),
-        None if catalogue == Some(&[]) => None,
-        None => return Err(fault),
+        None => match catalogue {
+            Some(levels) if levels.is_empty() => None,
+            Some(_) | None => return Err(fault),
+        },
     };
     Ok(Some(crate::SavedEffort {
         model: chosen.model,

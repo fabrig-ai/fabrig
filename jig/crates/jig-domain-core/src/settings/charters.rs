@@ -207,14 +207,14 @@ pub(crate) fn one_models_rows(charter: &Charter, revision: u32, rows: &[crate::M
         List::with_capacity(count.checked_mul(super::catalogue::SPEEDS).expect("bounded declared speed count"));
     if let Some(main) = position(rows, &charter.policy.model) {
         models.push(main).expect("charter model count");
-        efforts.push(declared_efforts(&charter.policy.model)).expect("charter model count");
+        efforts.push(tasks::EffortLevels::new(&charter.policy.model.efforts)).expect("charter model count");
         declared_speeds(main, &charter.policy.model, &mut speeds);
     }
     for model in &charter.policy.alternatives {
         let Some(index) = position(rows, model) else { continue };
         if !models.as_slice().contains(&index) {
             models.push(index).expect("charter model count");
-            efforts.push(declared_efforts(model)).expect("charter model count");
+            efforts.push(tasks::EffortLevels::new(&model.efforts)).expect("charter model count");
             declared_speeds(index, model, &mut speeds);
         }
     }
@@ -235,19 +235,11 @@ fn declared_speeds(index: u8, model: &crate::Model, out: &mut List<tasks::Declar
     }
 }
 
-fn declared_efforts(model: &crate::Model) -> Box<[Name<32>]> {
-    let mut efforts = List::with_capacity(u32::try_from(model.efforts.len()).expect("bounded effort count"));
-    for effort in &model.efforts {
-        efforts.push(Name::from_checked(effort).expect("checked effort name")).expect("bounded effort count");
-    }
-    efforts.into_boxed()
-}
-
 /// The effort names each catalogue row declares, by number (domain/tasks/README.md, 3).
-pub(crate) fn efforts(settings: &Settings) -> Box<[Box<[Name<32>]>]> {
+pub(crate) fn efforts(settings: &Settings) -> Box<[tasks::EffortLevels]> {
     let mut efforts = List::with_capacity(u32::try_from(settings.models.len()).expect("model count"));
     for model in &settings.models {
-        efforts.push(declared_efforts(model)).expect("model count");
+        efforts.push(tasks::EffortLevels::new(&model.efforts)).expect("model count");
     }
     efforts.into_boxed()
 }
