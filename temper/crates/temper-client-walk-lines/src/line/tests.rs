@@ -17,6 +17,7 @@ fn shell_editing_key_words_parse_in_walks() {
         ("control-right", Key::ControlRight),
         ("alt-left", Key::AltLeft),
         ("alt-right", Key::AltRight),
+        ("paste-too-long", Key::PasteTooLong),
     ] {
         let source = format!("tui key {word}");
         let line = Line::parse(source.as_bytes()).expect("editing key");

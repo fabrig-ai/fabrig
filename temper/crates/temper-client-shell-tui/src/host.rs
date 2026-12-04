@@ -2086,6 +2086,7 @@ impl Host {
             Key::Enter | Key::Right => tui::Arrow::Open,
             Key::Char(_)
             | Key::Paste(_)
+            | Key::PasteTooLong
             | Key::Backspace
             | Key::AltBackspace
             | Key::Delete
