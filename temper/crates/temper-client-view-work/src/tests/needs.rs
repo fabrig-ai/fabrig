@@ -10,7 +10,7 @@ use super::fixtures as f;
 use temper_client_domain::{self as d};
 
 pub(super) use super::fixtures::needs::{
-    approval_row, approvals, check_size, fixture, kinds, person, proposal, size_cases, stop_root,
+    approval_row, approvals, check_size, fixture, kinds, person, proposal, size_cases,
 };
 
 fn approval_people(people: &[(u64, &str)]) -> Box<[d::forge::approvals::ApprovalPerson]> {

@@ -100,6 +100,7 @@ fn panel(project: u32) -> w::WaysPanel {
         writing: None,
         own_ways: false,
         written_default: None,
+        classes: None,
     }
 }
 fn show(f: &mut Fixture, panel: &w::WaysPanel) -> Queue<Request> {

@@ -1,0 +1,11 @@
+format = 1
+offer = ["change", "milestone"]
+
+[[defaults.sets]]
+name = "auth"
+patterns = ["auth/**", ".temper/hooks/**"]
+reaches = "must-ask"
+
+[[defaults.rules]]
+sets = ["auth"]
+approvals = [{ role = "owner", people = 2 }]

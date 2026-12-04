@@ -1476,7 +1476,6 @@ impl Chat {
             | Act::Builders(_)
             | Act::Models(_)
             | Act::HandArea(_)
-            | Act::StopAsking(_)
             | Act::LimitSettings(_)
             | Act::Needs(_)
             | Act::Finding(_)

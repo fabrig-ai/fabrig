@@ -125,7 +125,7 @@ fn a_copy_watch_follows_a_milestones_goals_made_and_landed() {
 #[test]
 fn a_copy_watch_follows_its_chats_answer_and_suggestion() {
     use crate::forge_routes::decided;
-    for (class, answered) in [("decide", true), ("ask-away", false)] {
+    for (class, answered) in [("decide", true), ("must-ask", false)] {
         let delegate::AskingHandover { mut world, chat, question, .. } =
             delegate::asking_handover(class, Class::Decide, delegate::Always::Neither, false, 8);
         watch_copy(&mut world, chat.task);

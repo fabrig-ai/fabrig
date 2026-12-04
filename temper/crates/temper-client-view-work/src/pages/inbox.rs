@@ -397,14 +397,14 @@ fn entry(
             return;
         }
         if crate::cards::proposal::settings(b, root, card, words, bindings, false) {
-            super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+            super::needs::why_line(b, root, words, needs::Need::Card(card));
             b.close();
             return;
         }
         let budgets = crate::shared::budgets(root);
         body(b, page, words, budgets);
         crate::cards::proposal_reason(b, page);
-        super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+        super::needs::why_line(b, root, words, needs::Need::Card(card));
         if has_facts(page, budgets) {
             let proposal = crate::cards::proposal_has_rows(page);
             if !proposal {
@@ -426,7 +426,7 @@ fn entry(
         }
     } else if !update {
         crate::confirm::card_controls(b, root, card, words, bindings);
-        super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+        super::needs::why_line(b, root, words, needs::Need::Card(card));
     } else if update && let Some(task) = source_task(card.object) {
         b.open(Role::Heading { level: 3 });
         b.style(look::TITLE);
@@ -527,7 +527,7 @@ fn row_entry(
     }
     b.close();
     if let Some(card) = card {
-        super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+        super::needs::why_line(b, root, words, needs::Need::Card(card));
     }
     control(
         b,

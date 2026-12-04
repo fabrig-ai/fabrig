@@ -669,7 +669,7 @@ fn a_goals_questions_push_counts_to_each_device_but_away_decisions_push_nothing(
             .starts_with("Message ")
     );
     let last = story.decisions().pop().expect("dependency judgement");
-    assert_eq!((last.reach.class, last.reach.away), (Class::AskAway, true));
+    assert_eq!((last.reach.class, last.reach.away), (Class::MustAsk, true));
     assert_eq!(story.front.engine.pushes.len(), 4);
     for (push, device) in story.front.engine.pushes[2..].iter().zip(devices.iter()) {
         assert_eq!((push.party, push.device), (fixtures::PARTY, device.number));
@@ -792,13 +792,11 @@ fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one story follows classes, Away, money and Stop asking through both roots")]
-fn what_reaches_a_person_follows_the_classes_away_and_stop_asking() {
-    use forge::settings::{Edit, SettingKey, SettingSlot, Value};
-    use temper_protocol_reaches::{Class, Kind, Reason, Subject};
+#[expect(clippy::too_many_lines, reason = "one story follows classes, Away and money through both roots")]
+fn what_reaches_a_person_follows_the_classes_and_away() {
+    use temper_protocol_reaches::{Class, Kind, Reason};
 
     let mut story = Story::sequence_with_settings(true, true);
-    let classes_key = SettingKey { kind: 8, scope: PROJECT, number: 1, slot: SettingSlot::Change };
     assert!(
         !story.front.engine.store.rows.values().any(|record| {
             matches!(record, Record::Forge { row } if matches!(row.as_ref(),
@@ -808,6 +806,7 @@ fn what_reaches_a_person_follows_the_classes_away_and_stop_asking() {
     );
     story.visit_home();
     story.sees(b"Away");
+    assert!(story.probes[CLIENT.0].root.person().away_shown(PROJECT, story.env.wall));
     assert!(!story.probes[CLIENT.0].root.person().away_on(PROJECT, story.env.wall));
     let run = story.begin_goal();
     assert_eq!(story.call(&run, 1, b"decided", LOCAL_DECISION).split_whitespace().next(), Some("Ask:"));
@@ -826,7 +825,8 @@ fn what_reaches_a_person_follows_the_classes_away_and_stop_asking() {
     story.sees(b"Which local implementation?");
     story.sees(b"Use Small");
     story.sees("Reached you because it is an implementation choice, which asks you unless you’re away.".as_bytes());
-    story.sees(b"Stop asking");
+    story.does_not_see(b"Stop asking");
+    story.does_not_see(b"Keep asking");
 
     story.visit_how();
     let away_note = "While you’re away, they are decided with the recommended choice and listed.";
@@ -908,45 +908,10 @@ fn what_reaches_a_person_follows_the_classes_away_and_stop_asking() {
     story.open_need(b"Which local implementation?");
     story.sees(b"Which local implementation?");
     story.sees(b"Use Small");
-    story.press(Role::Button, b"Stop asking: let agents decide implementation choices");
-    story.sees(b"Let agents decide implementation choices, then tell you.");
-    story.press(Role::Button, b"Apply");
-    let setting = story.front.engine.store.rows.get(&StoreKey::Forge(forge::Key::Setting(classes_key)));
-    let Some(Record::Forge { row }) = setting else { panic!("project classes saved: {setting:?}") };
-    let forge::Stored::Setting(forge::settings::SettingRow { edit: Edit::Set(value), .. }) = row.as_ref() else {
-        panic!("classes set: {row:?}")
-    };
-    let Value::Classes(classes) = &value.value else { panic!("classes value: {value:?}") };
-    assert_eq!(classes.class_of(Subject::Kind(Kind::Implementation)), Class::Decide);
-    story.sees(b"Applied: the next one is decided and listed. This one still waits for you.");
-    story.visit_how();
-    assert_eq!(
-        story.reaches_lines(b"Agents decide, then tell you"),
-        [
-            "wording and names inside a spec",
-            "retrying or splitting a task",
-            "implementation choices a spec leaves open",
-            "test-only changes",
-            "starting work on findings: a goal for them, the backlog or a hand-off under “routine repairs after landing”",
-            "Listed in Decided for you for 24 hours, to overturn.",
-        ]
-    );
-    assert_eq!(
-        story.reaches_lines(b"Asks you"),
-        [
-            "a new dependency",
-            "a departure from a landed design",
-            "starting work on findings: a goal for them, the backlog or a hand-off",
-            away_note
-        ]
-    );
-    story.needs();
-    story.sees(b"Which local implementation?");
-    story.sees(b"Use Small");
-    assert_eq!(story.decisions(), rows, "Apply leaves the asked rows waiting");
-
+    story.does_not_see(b"Stop asking");
+    story.does_not_see(b"Keep asking");
+    assert_eq!(story.decisions(), rows, "turning Away off leaves the asked rows waiting");
     story.after(Duration::from_nanos(1));
-    // Stop asking changed the project's kinds. This running goal still keeps its way's Ask class.
     assert_eq!(story.call(&run, 6, b"decided", LOCAL_DECISION).split_whitespace().next(), Some("Ask:"));
     asked_after(&rows, &story.decisions());
     story.needs();

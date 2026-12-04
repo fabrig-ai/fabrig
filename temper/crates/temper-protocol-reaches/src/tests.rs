@@ -3,6 +3,7 @@
 #![expect(clippy::disallowed_types, reason = "ordinary table fixtures collect named rows")]
 #![expect(clippy::disallowed_macros, reason = "ordinary table fixtures use bounded vectors")]
 mod drift;
+use super::record::set_name;
 use super::*;
 use alloc::{vec, vec::Vec};
 use temper_client_protocol_wire::v1::Record;
@@ -172,14 +173,22 @@ fn stocks_and_away_follow_the_way() {
     }
     for (reason, good) in [
         (Reason::Kind, true),
-        (Reason::Set(1), true),
-        (Reason::Set(6), true),
+        (Reason::Set { number: 1, name: None }, true),
+        (Reason::Set { number: 6, name: None }, true),
         (Reason::Always, true),
-        (Reason::Set(0), false),
-        (Reason::Set(7), false),
+        (Reason::Set { number: 0, name: None }, false),
+        (Reason::Set { number: 7, name: None }, false),
     ] {
-        let reach =
-            Reach { kind: Kind::Findings, class: Class::AskAway, reason, under: 20, sets: 63, matched: 33, away: true };
+        let reach = Reach {
+            kind: Kind::Findings,
+            class: Class::MustAsk,
+            reason,
+            under: 20,
+            sets: 63,
+            matched: 33,
+            away: true,
+            words: None,
+        };
         assert_eq!(reach_from(&reach_record(&reach)), good.then_some(reach));
     }
 
@@ -199,7 +208,6 @@ fn stocks_and_away_follow_the_way() {
     let classes = Classes::stock();
     assert_eq!(classes.items.as_ref(), expected.as_slice());
     assert!(classes.sets.is_empty());
-    assert!(classes.away_may_decide());
     let names: [&[u8]; 11] = [
         b"wording",
         b"retry",
@@ -221,7 +229,7 @@ fn stocks_and_away_follow_the_way() {
         assert_eq!(Kind::named(name), Some(kind));
     }
     assert_eq!(Kind::named(b"unknown"), None);
-    assert_eq!([Class::Decide, Class::Ask, Class::AskAway, Class::Wait].map(Class::strictness), [0, 1, 2, 3]);
+    assert_eq!([Class::Decide, Class::Ask, Class::MustAsk, Class::Wait].map(Class::strictness), [0, 1, 2, 3]);
 }
 
 #[test]
@@ -232,14 +240,20 @@ fn routine_repairs_decide_only_under_the_stock_item() {
     assert_eq!(repair.class, wording.class);
     assert!(repair.decided());
     assert_eq!(repair.under, 8);
-    let other = judge(&classes, &Ask { kind: Kind::Findings, ..ask(&[]) });
-    assert_eq!(other.class, Class::Ask);
-    assert!(!other.decided());
-    assert_eq!(other.under, 0);
+    assert_eq!(repair.words.as_ref().map(skein_lib::Name::as_bytes), Some(b"routine repairs after landing".as_slice()));
+    for under in [0, 7] {
+        // Item 7 has no words.
+        let other = judge(&classes, &Ask { kind: Kind::Findings, under, ..ask(&[]) });
+        assert_eq!(other.class, Class::Ask);
+        assert!(!other.decided());
+        assert_eq!(other.under, 0);
+        assert_eq!(other.words, None);
+    }
     let approve = judge(&Classes::default(), &Ask { kind: Kind::Findings, under: 8, ..ask(&[]) });
-    assert_eq!(approve.class, Class::AskAway);
+    assert_eq!(approve.class, Class::MustAsk);
     assert!(!approve.decided());
     assert_eq!(approve.under, 0);
+    assert_eq!(approve.words, None);
 }
 
 #[test]
@@ -278,16 +292,46 @@ fn check_names_wrong_subject_and_duplicate_act() {
 }
 
 #[test]
-fn stop_asking_about_findings_keeps_the_routine_repair_act() {
-    let classes = Classes::stock();
-    let subject = Subject::Kind(Kind::Findings);
-    let request = Ask { kind: Kind::Findings, ..ask(&[]) };
-    let offered = offers(&classes, &judge(&classes, &request));
-    assert_eq!(offered.as_ref(), &[Offer::Decide(subject)]);
-    let proposed = narrowed(&classes, &judge(&classes, &request), offered[0], b"").expect("checked proposal");
-    assert!(judge(&proposed, &request).decided());
-    assert_eq!(proposed.items[7].act, Some(Act::Repair));
-    assert!(proposed.items[..7].iter().all(|item| item.act.is_none()));
+fn a_reach_records_all_the_bytes_a_worded_item_admits() {
+    let words = [u8::MAX; WORDS_BYTES]; // Words have a byte bound, not a name grammar.
+    let classes = table(&[item(Subject::Kind(Kind::Wording), &words, Class::Decide)], &[]);
+    assert_eq!(classes.check(), Ok(()));
+    let reach = judge(&classes, &Ask { under: 1, ..ask(&[]) });
+    assert_eq!(reach.words.as_ref().map(skein_lib::Name::as_bytes), Some(words.as_slice()));
+    let mut record = reach_record(&reach);
+    assert_eq!(record.words.as_ref(), words);
+    assert_eq!(reach_from(&record), Some(reach));
+    record.words = Box::default();
+    assert_eq!(reach_from(&record), Some(Reach { words: None, ..reach }));
+}
+
+#[test]
+fn a_reach_round_trips_its_set_name_or_defaults_to_none() {
+    use temper_client_protocol_wire::v1;
+    for (spelling, name) in [
+        (b"schemas".as_slice(), skein_lib::Name::new(b"schemas", skein_lib::Grammar::LowercaseDigitsHyphen)),
+        (b"".as_slice(), None),
+        (b"9-schemas".as_slice(), None),
+        (b"Bad name".as_slice(), None),
+    ] {
+        let reach = Reach {
+            kind: Kind::Tests,
+            class: Class::MustAsk,
+            reason: Reason::Set { number: 2, name },
+            under: 0,
+            sets: 2,
+            matched: 1,
+            away: true,
+            words: None,
+        };
+        let mut record = reach_record(&reach);
+        assert_eq!(reach_from(&record), Some(reach));
+        record.reason = v1::ReachReason::Set(v1::ReachSet { number: 2, name: spelling.into() });
+        let mut writer = skein_lib::Writer::new(usize::try_from(record.measure(&v1::CEILINGS).unwrap()).unwrap());
+        record.write(&v1::CEILINGS, &mut writer).unwrap();
+        let decoded = v1::Reach::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&writer.finish())).unwrap();
+        assert_eq!(reach_from(&decoded), Some(reach), "{spelling:?}");
+    }
 }
 
 #[test]
@@ -298,7 +342,7 @@ fn judgement_uses_the_strictest_subject() {
     let kinds = table(&[own(Kind::Wording, Class::Decide)], &[]);
     let mut rows = Vec::new();
     // Expected: class, reason, under, touched sets, matched patterns, decided.
-    for class in [Class::Decide, Class::Ask, Class::AskAway] {
+    for class in [Class::Decide, Class::Ask, Class::MustAsk] {
         for away in [false, true] {
             rows.push((
                 "kind class and away",
@@ -327,22 +371,32 @@ fn judgement_uses_the_strictest_subject() {
         ));
     }
     rows.extend([
-        ("missing kind", Classes::default(), base, (Class::AskAway, Reason::Kind, 0, 0, 0, false)),
-        ("set stricter", table(&kinds.items, &sets[..1]), base, (Class::AskAway, Reason::Set(4), 0, 8, 1, false)),
+        ("missing kind", Classes::default(), base, (Class::MustAsk, Reason::Kind, 0, 0, 0, false)),
+        (
+            "set stricter",
+            table(&kinds.items, &sets[..1]),
+            base,
+            (Class::MustAsk, Reason::Set { number: 4, name: set_name(b"core") }, 0, 8, 1, false),
+        ),
         (
             "several matched patterns",
             table(&kinds.items, &[set(4, &[b"other/**", b"src/**", b"src/*"])]),
             base,
-            (Class::AskAway, Reason::Set(4), 0, 8, 6, false),
+            (Class::MustAsk, Reason::Set { number: 4, name: set_name(b"core") }, 0, 8, 6, false),
         ),
         (
             "worded set asks",
             table(&[own(Kind::Wording, Class::Decide), item(Subject::Set(4), b"safe", Class::Ask)], &sets[..1]),
             Ask { under: 2, ..base },
-            (Class::Ask, Reason::Set(4), 2, 8, 1, false),
+            (Class::Ask, Reason::Set { number: 4, name: set_name(b"core") }, 2, 8, 1, false),
         ),
-        ("set tie lowest number", table(&kinds.items, &sets), base, (Class::AskAway, Reason::Set(2), 0, 10, 1, false)),
-        ("kind wins tie", table(&[], &sets), base, (Class::AskAway, Reason::Kind, 0, 10, 0, false)),
+        (
+            "set tie lowest number",
+            table(&kinds.items, &sets),
+            base,
+            (Class::MustAsk, Reason::Set { number: 2, name: set_name(b"core") }, 0, 10, 1, false),
+        ),
+        ("kind wins tie", table(&[], &sets), base, (Class::MustAsk, Reason::Kind, 0, 10, 0, false)),
         (
             "set less strict",
             table(&[own(Kind::Wording, Class::Ask), item(Subject::Set(4), b"", Class::Decide)], &sets[..1]),
@@ -352,7 +406,7 @@ fn judgement_uses_the_strictest_subject() {
         (
             "worded kind",
             table(
-                &[own(Kind::Wording, Class::AskAway), item(Subject::Kind(Kind::Wording), b"safe", Class::Decide)],
+                &[own(Kind::Wording, Class::MustAsk), item(Subject::Kind(Kind::Wording), b"safe", Class::Decide)],
                 &[],
             ),
             Ask { under: 2, ..base },
@@ -367,7 +421,7 @@ fn judgement_uses_the_strictest_subject() {
         ("under own ignored", kinds.clone(), Ask { under: 1, ..base }, (Class::Decide, Reason::Kind, 0, 0, 0, true)),
         (
             "under other kind ignored",
-            table(&[own(Kind::Wording, Class::Decide), item(Subject::Kind(Kind::Retry), b"safe", Class::AskAway)], &[]),
+            table(&[own(Kind::Wording, Class::Decide), item(Subject::Kind(Kind::Retry), b"safe", Class::MustAsk)], &[]),
             Ask { under: 2, ..base },
             (Class::Decide, Reason::Kind, 0, 0, 0, true),
         ),
@@ -390,13 +444,13 @@ fn judgement_uses_the_strictest_subject() {
             "always lifts decide",
             kinds.clone(),
             Ask { always: true, ..base },
-            (Class::AskAway, Reason::Always, 0, 0, 0, false),
+            (Class::MustAsk, Reason::Always, 0, 0, 0, false),
         ),
         (
             "always lifts ask",
             table(&[own(Kind::Wording, Class::Ask)], &[]),
             Ask { always: true, away: true, ..base },
-            (Class::AskAway, Reason::Always, 0, 0, 0, false),
+            (Class::MustAsk, Reason::Always, 0, 0, 0, false),
         ),
         (
             "always fixed",
@@ -408,7 +462,7 @@ fn judgement_uses_the_strictest_subject() {
             "always existing set",
             table(&kinds.items, &sets[..1]),
             Ask { always: true, ..base },
-            (Class::AskAway, Reason::Set(4), 0, 8, 1, false),
+            (Class::MustAsk, Reason::Set { number: 4, name: set_name(b"core") }, 0, 8, 1, false),
         ),
         (
             "first own item on unchecked table",
@@ -419,164 +473,12 @@ fn judgement_uses_the_strictest_subject() {
     ]);
     for (name, classes, ask, (class, reason, under, sets, matched, decided)) in rows {
         let reach = judge(&classes, &ask);
-        assert_eq!(reach, Reach { kind: ask.kind, class, reason, under, sets, matched, away: ask.away }, "{name}");
+        let words = if under == 0 { None } else { skein_lib::Name::from_checked(b"safe") };
+        assert_eq!(
+            reach,
+            Reach { kind: ask.kind, class, reason, under, sets, matched, away: ask.away, words },
+            "{name}"
+        );
         assert_eq!(reach.decided(), decided, "{name}: decision");
-    }
-}
-
-#[test]
-fn stop_asking_makes_the_narrowest_table() {
-    let paths: Box<[Box<[u8]>]> = [Box::from(b"src/a".as_slice())].into();
-    let base = ask(&paths);
-    let own_ask = table(&[own(Kind::Wording, Class::Ask)], &[]);
-    let worded =
-        table(&[own(Kind::Wording, Class::AskAway), item(Subject::Kind(Kind::Wording), b"safe", Class::Ask)], &[]);
-    let core = set(4, &[b"src/**", b"include/**"]);
-    let with_set = table(
-        &[own(Kind::Wording, Class::Decide), item(Subject::Set(4), b"", Class::AskAway)],
-        core::slice::from_ref(&core),
-    );
-    let mut full = with_set.clone();
-    full.items = (0..ITEMS).map(|_| item(Subject::Kind(Kind::Retry), b"words", Class::Ask)).collect();
-    let mut full_kind = own_ask.clone();
-    full_kind.items = core::iter::once(own(Kind::Wording, Class::Ask))
-        .chain((1..ITEMS).map(|_| item(Subject::Kind(Kind::Retry), b"words", Class::Ask)))
-        .collect();
-    for (name, classes, ask, expected) in [
-        (
-            "findings stock",
-            Classes::stock(),
-            Ask { kind: Kind::Findings, paths: &[], ..base },
-            vec![Offer::Decide(Subject::Kind(Kind::Findings))],
-        ),
-        (
-            "findings missing",
-            Classes::default(),
-            Ask { kind: Kind::Findings, paths: &[], ..base },
-            vec![Offer::Decide(Subject::Kind(Kind::Findings))],
-        ),
-        ("kind", own_ask.clone(), base, vec![Offer::Decide(Subject::Kind(Kind::Wording))]),
-        ("worded kind", worded.clone(), Ask { under: 2, ..base }, vec![Offer::Decide(Subject::Kind(Kind::Wording))]),
-        ("missing kind", Classes::default(), base, vec![Offer::Decide(Subject::Kind(Kind::Wording))]),
-        ("partial set", with_set.clone(), base, vec![Offer::Words(4), Offer::Split(4)]),
-        (
-            "one pattern",
-            table(&[own(Kind::Wording, Class::Decide)], &[set(4, &[b"src/**"])]),
-            base,
-            vec![Offer::Words(4)],
-        ),
-        (
-            "all matched",
-            table(&[own(Kind::Wording, Class::Decide)], &[set(4, &[b"src/**", b"src/*"])]),
-            base,
-            vec![Offer::Words(4)],
-        ),
-        ("full items", full.clone(), base, vec![]),
-        ("full missing kind", full.clone(), Ask { kind: Kind::Tests, paths: &[], ..base }, vec![]),
-        ("full existing kind", full_kind, base, vec![Offer::Decide(Subject::Kind(Kind::Wording))]),
-        (
-            "full sets",
-            table(&with_set.items, &(1..=6).map(|n| set(n, &[b"src/**", b"include/**"])).collect::<Vec<_>>()),
-            base,
-            vec![Offer::Words(1)],
-        ),
-        ("fixed", own_ask.clone(), Ask { kind: Kind::Money, ..base }, vec![]),
-        ("always", own_ask.clone(), Ask { always: true, ..base }, vec![]),
-        ("decided", own_ask.clone(), Ask { away: true, ..base }, vec![]),
-    ] {
-        let reach = judge(&classes, &ask);
-        assert_eq!(offers(&classes, &reach).as_ref(), expected, "{name}: offers");
-        for offer in expected {
-            let narrowed = narrowed(&classes, &reach, offer, b"safe fixes").expect("offered table");
-            assert_eq!(narrowed.check(), Ok(()), "{name}: check");
-            let mut next = ask;
-            if let Offer::Words(_) = offer {
-                next.under = u8::try_from(narrowed.items.len()).expect("item number");
-            }
-            if name != "full sets" {
-                assert!(judge(&narrowed, &next).decided(), "{name}: decides");
-            }
-            match offer {
-                Offer::Decide(_) => {
-                    if name == "worded kind" {
-                        assert_eq!(narrowed.items.first(), classes.items.first(), "own item retained");
-                    }
-                    if name == "findings stock" || name == "findings missing" {
-                        assert_eq!(
-                            narrowed
-                                .items
-                                .iter()
-                                .find(|item| item.subject == Subject::Kind(Kind::Findings) && item.words.is_empty()),
-                            Some(&own(Kind::Findings, Class::Decide))
-                        );
-                    }
-                    if name == "missing kind" || name == "findings missing" {
-                        assert_eq!(narrowed.items.len(), 1, "appended");
-                    }
-                }
-                Offer::Words(_) => {
-                    assert_eq!(narrowed.items.last().expect("new item").words.as_ref(), b"safe fixes");
-                }
-                Offer::Split(_) => {
-                    assert_eq!(narrowed.set(1).expect("lowest free").name.as_ref(), b"core, in part");
-                    assert_eq!(narrowed.set(4).expect("kept").patterns.as_ref(), [Box::from(b"include/**".as_slice())]);
-                    assert_eq!(
-                        narrowed.items.get(..classes.items.len()),
-                        Some(classes.items.as_ref()),
-                        "set items retained"
-                    );
-                }
-            }
-        }
-    }
-    let reach = judge(&with_set, &base);
-    for (name, words) in [("empty words", b"".as_slice()), ("long words", &[b'a'; WORDS_BYTES + 1])] {
-        assert_eq!(narrowed(&with_set, &reach, Offer::Words(4), words), Err(Refusal::Words { item: 3 }), "{name}");
-    }
-    // A lower class may still ask, and a Words offer replaces the call's
-    // single under. These are remaining blockers after narrowing one subject.
-    for (name, classes, ask, offer) in [
-        (
-            "lower Ask remains",
-            table(&[own(Kind::Wording, Class::Ask)], core::slice::from_ref(&core)),
-            base,
-            Offer::Words(4),
-        ),
-        ("always remains", table(&[], &[]), Ask { always: true, ..base }, Offer::Decide(Subject::Kind(Kind::Wording))),
-        (
-            "Words replaces kind under",
-            table(
-                &[own(Kind::Wording, Class::AskAway), item(Subject::Kind(Kind::Wording), b"safe", Class::Decide)],
-                core::slice::from_ref(&core),
-            ),
-            Ask { under: 2, ..base },
-            Offer::Words(4),
-        ),
-    ] {
-        let reach = judge(&classes, &ask);
-        assert!(offers(&classes, &reach).contains(&offer), "{name}: offered");
-        let next = narrowed(&classes, &reach, offer, b"safe fixes").expect("narrowing");
-        let under =
-            if let Offer::Words(_) = offer { u8::try_from(next.items.len()).expect("new item") } else { ask.under };
-        assert!(!judge(&next, &Ask { under, ..ask }).decided(), "{name}: other blocker retained");
-    }
-    let mut occupied = with_set.clone();
-    occupied.sets = vec![core.clone(), set(1, &[b"elsewhere/**"])].into_boxed_slice();
-    let reach = judge(&occupied, &base);
-    let split = narrowed(&occupied, &reach, Offer::Split(4), b"").expect("split with occupied number");
-    assert_eq!(split.sets.last().expect("appended set").number, 2, "lowest unoccupied number");
-    for (name, original, expected) in [
-        (
-            "suffix cut after character",
-            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
-            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé,",
-        ),
-        ("complete character", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé"),
-    ] {
-        let mut classes = with_set.clone();
-        classes.sets.first_mut().expect("set").name = original.as_bytes().into();
-        let reach = judge(&classes, &base);
-        let result = narrowed(&classes, &reach, Offer::Split(4), b"").expect("split");
-        assert_eq!(result.set(1).expect("new set").name.as_ref(), expected.as_bytes(), "{name}");
     }
 }

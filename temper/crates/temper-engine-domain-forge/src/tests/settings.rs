@@ -106,20 +106,6 @@ fn judge_accepts_rules_within_their_bounds() {
     let rows = [
         ("deployment first", base.clone(), Ok(())),
         (
-            "project sets without classes",
-            Item { kind: 2, scope: PROJECT, ..with_rule(LandingRule { sets: Box::new([1, 3]), ..main_rule() }) },
-            Ok(()),
-        ),
-        (
-            "project all sets in supplied order",
-            Item {
-                kind: 2,
-                scope: PROJECT,
-                ..with_rule(LandingRule { sets: Box::new([6, 5, 4, 3, 2, 1]), ..main_rule() })
-            },
-            Ok(()),
-        ),
-        (
             "project branch exact",
             Item {
                 kind: 2,
@@ -192,25 +178,26 @@ fn judge_refuses_each_fault_by_name() {
     extra_segments.push(Box::from(b"extra".as_slice())).expect("one past bound fits fixture");
     let rows = [
         ("unknown kind", Item { kind: u32::MAX, ..base.clone() }, Err(Refusal::Kind)),
+        ("deployment set", with_rule(LandingRule { sets: Box::new([1]), ..valid.clone() }), Err(Refusal::RuleSets)),
         (
-            "deployment set",
-            with_rule(LandingRule { sets: Box::new([1]), ..valid.clone() }),
-            Err(Refusal::DeploymentSets),
+            "project set",
+            Item { kind: 2, scope: PROJECT, ..with_rule(LandingRule { sets: Box::new([1]), ..valid.clone() }) },
+            Err(Refusal::RuleSets),
         ),
         (
             "project set twice",
             Item { kind: 2, scope: PROJECT, ..with_rule(LandingRule { sets: Box::new([2, 2]), ..valid.clone() }) },
-            Err(Refusal::SetTwice),
+            Err(Refusal::RuleSets),
         ),
         (
             "project set zero",
             Item { kind: 2, scope: PROJECT, ..with_rule(LandingRule { sets: Box::new([0]), ..valid.clone() }) },
-            Err(Refusal::SetNumber),
+            Err(Refusal::RuleSets),
         ),
         (
             "project set seven",
             Item { kind: 2, scope: PROJECT, ..with_rule(LandingRule { sets: Box::new([7]), ..valid.clone() }) },
-            Err(Refusal::SetNumber),
+            Err(Refusal::RuleSets),
         ),
         (
             "project sets past bound",
@@ -219,7 +206,7 @@ fn judge_refuses_each_fault_by_name() {
                 scope: PROJECT,
                 ..with_rule(LandingRule { sets: Box::new([1, 2, 3, 4, 5, 6, 1]), ..valid.clone() })
             },
-            Err(Refusal::Sets),
+            Err(Refusal::RuleSets),
         ),
         (
             "deployment branch exact",
@@ -402,10 +389,7 @@ fn refusal_words_are_distinct() {
         Refusal::Pattern,
         Refusal::Gates,
         Refusal::Approvals,
-        Refusal::Sets,
-        Refusal::SetNumber,
-        Refusal::SetTwice,
-        Refusal::DeploymentSets,
+        Refusal::RuleSets,
         Refusal::Charter,
         Refusal::Value,
         Refusal::Words,
@@ -481,25 +465,8 @@ fn requires_reads_rules_that_do_not_enforce() {
 #[test]
 fn a_projects_kinds_are_judged() {
     use temper_engine_domain_forge_change::Route;
-    use temper_protocol_reaches::{self as reaches, Classes};
-    for (kind, expected) in [(6, Value::Questions(Route::None)), (8, Value::Classes(Classes::stock()))] {
-        assert_eq!(crate::settings::project_stock(kind).unwrap().value, expected, "stock {kind}");
-    }
-    let invalid = Classes {
-        items: Box::new([reaches::Item {
-            subject: reaches::Subject::Kind(reaches::Kind::Money),
-            words: Box::new([]),
-            class: reaches::Class::Ask,
-            act: None,
-        }]),
-        sets: Box::new([]),
-    };
-    let values = [
-        (6, Value::Questions(Route::None), Ok(())),
-        (6, Value::Questions(Route::Up), Ok(())),
-        (8, Value::Classes(Classes::stock()), Ok(())),
-        (8, Value::Classes(invalid), Err(Refusal::Classes(reaches::Refusal::Fixed { item: 1 }))),
-    ];
+    assert_eq!(crate::settings::project_stock(6).unwrap().value, Value::Questions(Route::None));
+    let values = [(6, Value::Questions(Route::None), Ok(())), (6, Value::Questions(Route::Up), Ok(()))];
     for (kind, value, set_result) in values {
         assert_eq!(Kind::of(kind).unwrap().number(), kind);
         let base = Item { kind, scope: PROJECT, number: 1, value: Some(value) };
@@ -986,6 +953,12 @@ fn retired_project_settings_refuse_new_values_and_accept_clears() {
             7,
             Value::Ways,
             b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files".as_slice(),
+        ),
+        (
+            8,
+            Value::Classes(temper_protocol_reaches::Classes::stock()),
+            b"kind 8, a project's classes, is retired: what reaches a person is written in .temper/ways.toml"
+                .as_slice(),
         ),
         (10, Value::ProjectWords, b"kind 10, a project's words, is retired".as_slice()),
     ] {

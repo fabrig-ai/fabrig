@@ -67,7 +67,6 @@ contract = "verdict"
 struct Room {
     shapes: [Template; 3],
     deployment: [(Name, u32); 4],
-    classes: Classes,
 }
 
 impl Room {
@@ -114,7 +113,6 @@ impl Room {
                 (name(b"goal"), GOAL),
                 (name(b"chat"), CHAT),
             ],
-            classes: Classes::stock(),
         }
     }
 
@@ -126,7 +124,6 @@ impl Room {
             source: name(b"stock at temper-engine VERSION"),
             revision: 0,
             questions: Questions::Up,
-            classes: &self.classes,
             values,
             charters: &[],
             composed: &[],
@@ -395,7 +392,7 @@ freshness = "clean"
         assert_eq!(recipe(&work, agent).template.executor, RecipeExecutor::Agent(RecipeCharter::Deployment(number)));
         assert!(recipe(&work, agent).parameters.is_empty());
     }
-    assert_eq!(text(&work.recipes.parameters, WORK_CLASSES), write_classes(&room.classes).as_ref());
+    assert_eq!(text(&work.recipes.parameters, WORK_CLASSES), write_classes(&Classes::stock()).as_ref());
     assert_eq!(text(&work.recipes.parameters, WORK_LANDING), b"[landing]\nci = true\napprovals = []\n");
 
     let milestone = stock(b"milestone");
@@ -579,7 +576,7 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
     let empty = Classes { items: Box::default(), sets: Box::default() };
     assert_eq!(classes, write_classes(&empty).as_ref());
     assert!(
-        read_classes(classes).unwrap().items.iter().all(|item| item.class == Class::AskAway && item.words.is_empty())
+        read_classes(classes).unwrap().items.iter().all(|item| item.class == Class::MustAsk && item.words.is_empty())
     );
     let copy = recipe(&work, b"chat");
     assert_eq!(copy.template.executor, RecipeExecutor::Agent(RecipeCharter::Deployment(CHAT)));
@@ -738,23 +735,25 @@ fn change_text_keeps_the_producer_and_gate_recipes_models_by_name() {
 }
 
 #[test]
-fn classes_follow_way_then_defaults_then_kind_eight_without_the_floor() {
-    use temper_protocol_reaches::{Item, PathSet};
+fn classes_follow_way_then_defaults_then_stock_without_the_floor() {
     let room = Room::new();
-    let input_classes = Classes {
-        items: Box::new([
-            Item { subject: Subject::Kind(Kind::Wording), words: name(b""), class: Class::Decide, act: None },
-            Item { subject: Subject::Set(1), words: name(b"docs / conventions"), class: Class::Ask, act: None },
-        ]),
-        sets: Box::new([PathSet { number: 1, name: name(b"docs"), patterns: Box::new([name(b"docs/**")]) }]),
-    };
-    let defaults = read_ways_toml(b"offer = [\"release\"]\n[defaults.reaches]\nwording = \"ask\"\n").unwrap();
+    let defaults = read_ways_toml(
+        b"offer = ['release']
+[defaults.reaches]
+wording = 'ask'
+[[defaults.sets]]
+name = 'docs'
+patterns = ['docs/**']
+reaches = 'must-ask'
+",
+    )
+    .unwrap();
     let charter_names = project_charters();
     let composed_keys = composed();
     for (way_classes, use_defaults, expected) in [
         ("", false, Class::Decide),
         ("", true, Class::Ask),
-        ("[reaches]\n", true, Class::AskAway),
+        ("[reaches]\n", true, Class::MustAsk),
         ("[reaches]\nwording = \"decide\"\n", true, Class::Decide),
     ] {
         let way = read_way(b"release", [PROJECT, way_classes].concat().as_bytes()).unwrap();
@@ -762,7 +761,6 @@ fn classes_follow_way_then_defaults_then_kind_eight_without_the_floor() {
             &Resolving {
                 ways: use_defaults.then_some(&defaults),
                 stock: false,
-                classes: &input_classes,
                 charters: &charter_names,
                 composed: &composed_keys,
                 ..room.input(&way.name, &WorkValues::EMPTY)
@@ -773,17 +771,13 @@ fn classes_follow_way_then_defaults_then_kind_eight_without_the_floor() {
         let classes = read_classes(text(&work.recipes.parameters, WORK_CLASSES)).unwrap();
         assert_eq!(classes.class_of(Subject::Kind(Kind::Wording)), expected, "{way_classes:?}, {use_defaults}");
         assert!(classes.sets.is_empty());
-        assert_eq!(classes.items.len(), 7);
+        assert_eq!(classes.items.len(), if use_defaults { 7 } else { Classes::stock().items.len() });
     }
 }
 
 #[test]
-fn sparse_kind_eight_preserves_twenty_narrows_only_in_work_records() {
+fn work_records_keep_twenty_narrows_from_older_starts() {
     use temper_protocol_reaches::{ITEMS, Item};
-    let room = Room::new();
-    let way = read_way(b"release", PROJECT.as_bytes()).unwrap();
-    let charters = project_charters();
-    let keys = composed();
     let classes = Classes {
         items: (0..ITEMS)
             .map(|index| Item {
@@ -795,21 +789,11 @@ fn sparse_kind_eight_preserves_twenty_narrows_only_in_work_records() {
             .collect(),
         sets: Box::default(),
     };
-    let work = resolve(
-        &Resolving {
-            stock: false,
-            classes: &classes,
-            charters: &charters,
-            composed: &keys,
-            ..room.input(&way.name, &WorkValues::EMPTY)
-        },
-        &way,
-    )
-    .unwrap();
-    let text = text(&work.recipes.parameters, WORK_CLASSES);
+    let bytes = write_classes(&classes);
+    let text = bytes.as_ref();
     let resolved = read_classes(text).unwrap();
     let (kinds, narrows) = resolved.items.split_at(7);
-    assert!(kinds.iter().all(|kind| kind.words.is_empty() && kind.class == Class::AskAway));
+    assert!(kinds.iter().all(|kind| kind.words.is_empty() && kind.class == Class::MustAsk));
     assert_eq!(narrows, classes.items.as_ref());
     assert_eq!(write_classes(&resolved).as_ref(), text);
 

@@ -1,5 +1,5 @@
 //! Ways' classes and the canonical work text (temper/docs/design/protocol/way-file.md, 5 and 7.1).
-use crate::way_names::{Name, Place};
+use crate::way_names::{CLASS_FORM, Name, Place};
 use crate::way_toml::{File, line};
 use crate::{Fault, way_record};
 use alloc::boxed::Box;
@@ -24,8 +24,8 @@ fn classes(file: &mut File, value: Value, narrows: u32, bound: &[u8]) -> Option<
             continue;
         }
         let class = match file.value(table, kind.name()) {
-            Some(raw) => class(file, raw, kind.name()).unwrap_or(Class::AskAway),
-            None => Class::AskAway,
+            Some(raw) => class(file, raw, kind.name()).unwrap_or(Class::MustAsk),
+            None => Class::MustAsk,
         };
         items
             .push(Item { subject: Subject::Kind(kind), words: Box::default(), class, act: None })
@@ -72,13 +72,13 @@ fn read_kind(file: &mut File, table: Table, at: u32) -> Option<Kind> {
     None
 }
 
-fn class(file: &mut File, value: Value, key: &[u8]) -> Option<Class> {
+pub(crate) fn class(file: &mut File, value: Value, key: &[u8]) -> Option<Class> {
     match file.string(value) {
         Some(b"decide") => Some(Class::Decide),
         Some(b"ask") => Some(Class::Ask),
-        Some(b"ask-away") => Some(Class::AskAway),
+        Some(b"must-ask" | b"ask-away") => Some(Class::MustAsk),
         Some(_) | None => {
-            file.bad(value, key, b"`decide`, `ask` or `ask-away`");
+            file.bad(value, key, CLASS_FORM);
             None
         }
     }
@@ -116,7 +116,7 @@ fn class_name(class: Class) -> &'static [u8] {
     match class {
         Class::Decide => b"decide",
         Class::Ask => b"ask",
-        Class::AskAway => b"ask-away",
+        Class::MustAsk => b"must-ask",
         Class::Wait => unreachable!("only movable classes belong in way text"),
     }
 }

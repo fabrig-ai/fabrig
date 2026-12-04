@@ -360,26 +360,6 @@ pub fn build(view: &mut crate::View, tui: &crate::Tui, root: &Domain) -> Queue<s
     out
 }
 
-pub fn classes_setting() -> Box<[u8]> {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    wire::setting_answer(&w::SettingAnswer {
-        areas_from: None,
-        combine_from: None,
-        files: List::with_capacity(0),
-        revision: None,
-        value: None,
-    })
-}
-
-pub fn classes_read(record: &[u8]) -> bool {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    if let w::Read::Setting(setting) = &wire::decode_reading(record, &w::CEILINGS).unwrap().read {
-        setting.kind == 8
-    } else {
-        false
-    }
-}
-
 #[derive(Clone, Copy)]
 #[expect(clippy::struct_excessive_bools, reason = "independent gates of the goal command and sheet")]
 pub struct GoalCase {
@@ -542,12 +522,6 @@ impl GoalCase {
                         watch,
                         record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
                         digest: [0; 32],
-                    }
-                }
-                Down::Read { read, what: Readable::Family { record, .. } } if classes_read(&record.bytes) => {
-                    Up::ReadDone {
-                        read,
-                        result: jig_client::Readout::Family { family: wire::FORGE, record: Some(classes_setting()) },
                     }
                 }
                 Down::Read { read, what: Readable::Jig(c::Read::Notes { scope, .. }) } => {

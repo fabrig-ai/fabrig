@@ -36,9 +36,7 @@ pub(super) fn document(
                     humans.insert(member.number).expect("subset of the roster");
                 }
             }
-            if let Some(mut row) =
-                approvals::row(&domain.forge, &wait, party, facts.members.as_slice(), &humans, signers)
-            {
+            if let Some(mut row) = approvals::row(&wait, party, facts.members.as_slice(), &humans, signers) {
                 row.bound = sign_off_bound(domain, row.task);
                 if let Some(context) = domain.forge.procedure_context(row.task)
                     && let Some(goal) = &context.goal

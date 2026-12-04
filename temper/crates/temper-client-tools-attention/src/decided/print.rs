@@ -255,7 +255,7 @@ fn class_word(class: &w::ReachClass) -> &'static [u8] {
     match class {
         w::ReachClass::Decide => b"decide",
         w::ReachClass::Ask => b"ask",
-        w::ReachClass::AskAway => b"ask-away",
+        w::ReachClass::MustAsk => b"must-ask",
         w::ReachClass::Wait => b"wait",
     }
 }

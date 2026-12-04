@@ -820,7 +820,7 @@ fn batches_restart_preparing_proving_turn_recording_and_ended_without_repeating_
     }
 }
 #[test]
-fn a_path_in_the_lower_member_governs_the_turn_for_every_members_evidence() {
+fn a_legacy_set_rule_governs_every_members_turn_evidence() {
     use top::settings;
     let mut world = landings::turn_in(World::batch_turn(11, None));
     world.batch(3);
@@ -853,48 +853,30 @@ fn a_path_in_the_lower_member_governs_the_turn_for_every_members_evidence() {
     Trains::default().judge(&mut world);
     world.keep_settings(
         1,
-        &[
-            settings::Asked {
-                kind: 8,
-                scope: 5,
-                number: 1,
-                edit: settings::Edit::Set(settings::SizedValue {
-                    size: 128,
-                    value: settings::Value::Classes(temper_protocol_reaches::Classes {
-                        items: Box::new([]),
-                        sets: Box::new([temper_protocol_reaches::PathSet {
-                            number: 1,
-                            name: b"protocol".as_slice().into(),
-                            patterns: Box::new([b"protocol".as_slice().into()]),
-                        }]),
-                    }),
+        &[settings::Asked {
+            kind: 2,
+            scope: 5,
+            number: 1,
+            edit: settings::Edit::Set(settings::SizedValue {
+                size: 128,
+                value: settings::Value::Rule(settings::LandingRule {
+                    sets: Box::new([1]),
+                    pattern: top::GatePattern {
+                        segments: Box::new([b"branch".as_slice().into()]),
+                        last: top::GateLast::Exact(b"main".as_slice().into()),
+                    },
+                    enforce: true,
+                    ci: true,
+                    up_to_date: true,
+                    gates: Box::new([settings::RuleGate {
+                        number: 9,
+                        blocking: true,
+                        freshness: top::JudgeFreshness::Clean,
+                    }]),
+                    approvals: Box::new([]),
                 }),
-            },
-            settings::Asked {
-                kind: 2,
-                scope: 5,
-                number: 1,
-                edit: settings::Edit::Set(settings::SizedValue {
-                    size: 128,
-                    value: settings::Value::Rule(settings::LandingRule {
-                        sets: Box::new([1]),
-                        pattern: top::GatePattern {
-                            segments: Box::new([b"branch".as_slice().into()]),
-                            last: top::GateLast::Exact(b"main".as_slice().into()),
-                        },
-                        enforce: true,
-                        ci: true,
-                        up_to_date: true,
-                        gates: Box::new([settings::RuleGate {
-                            number: 9,
-                            blocking: true,
-                            freshness: top::JudgeFreshness::Clean,
-                        }]),
-                        approvals: Box::new([]),
-                    }),
-                }),
-            },
-        ],
+            }),
+        }],
     );
     let before = world.branch(b"main");
     let mut report: &[u8] = b"";

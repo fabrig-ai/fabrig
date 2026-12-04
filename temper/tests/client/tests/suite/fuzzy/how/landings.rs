@@ -150,6 +150,7 @@ impl Drawing {
                         writing: None,
                         own_ways: false,
                         written_default: None,
+                        classes: None,
                     })
                 }),
             ),

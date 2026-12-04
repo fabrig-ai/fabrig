@@ -92,14 +92,12 @@ This document holds across pages, split from [`README.md`](README.md).
   classes let Away decide, each listed under *Decided for you* (`home.md`, 1). The
   classes are the project's, the switch each person's. It is the rail's and
   Settings'.
-  - *Shown* while either holds, one function's answer (`Domain::away_shown`),
-    so the rail and Settings agree: the project's classes, kind 8 as `settings.md`, 2
-    reads it, hold an item Away may decide (`Classes::away_may_decide`,
-    `../../domain/forge/attention.md`, 6), or the party's row there is on, so that a
-    switch left on can be turned off. A project with no class that Away may decide has no switch. One
-    with no value of kind 8 has the stock classes and so
-    has one. Until kind 8 is read, or after a lasting refusal, only an on row
-    shows it.
+  - *Shown* in every project, one function's answer (`Domain::away_shown`),
+    so the rail and Settings agree: no page reads the project's classes
+    outside How work runs (`settings-workflow.md`, 1), and the stock's
+    hold items Away may decide (`../../domain/forge/attention.md`, 6), so
+    the switch stands until the person's dial replaces it
+    (`../../draft/autonomy-dial.md`, 4 and 6).
   - *The control,* in the rail's foot above Settings, a button, `State::Pressed` while on,
     in `temper-away`, the mock's `.away`: 8 below it, full
     width, 8 10 padding, 1px `--gf-line`, radius 8, `--gf-surface`, 13.5 px

@@ -132,7 +132,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 434;
+pub const N: usize = 432;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -938,18 +938,6 @@ pub fn samples() -> [Sample; N] {
             then: Shown,
         },
         Sample { name: "needs-proposal", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
-        Sample {
-            name: "needs-stop-asking",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-stop-asking-set",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
         Sample {
             name: "needs-why",
             world: Solo,
@@ -3074,10 +3062,6 @@ fn home_domain(name: &str) -> Domain {
             }
             Down::Read { read, what: jig_client::Readable::Family { record, .. } } => {
                 let value = match &wire::decode_reading(&record.bytes, &w::CEILINGS).expect("Home read").read {
-                    w::Read::Setting(setting) if setting.kind == 8 => {
-                        crate::worlds::project_classes(&mut root, read, &mut out);
-                        continue;
-                    }
                     w::Read::Deployment => Some(wire::deployment_answer(&w::DeploymentAnswer {
                         push: None,
                         welcome: true,

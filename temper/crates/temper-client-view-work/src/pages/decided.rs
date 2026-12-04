@@ -57,21 +57,30 @@ pub(crate) fn main(
         } else {
             None
         };
-        decision(b, Some(root), w, bindings, row, times, name.as_deref(), root.pages().overturn_busy());
+        decision(
+            b,
+            w,
+            bindings,
+            row,
+            times,
+            name.as_deref(),
+            root.pages().overturn_busy(),
+            crate::shared::budgets(root),
+        );
     }
     b.close();
     b.close();
 }
-#[expect(clippy::too_many_arguments, reason = "shared rows carry optional live facts and a project label")]
+#[expect(clippy::too_many_arguments, reason = "a decision row keeps its view context and budget visibility")]
 pub(crate) fn decision(
     b: &mut Builder,
-    root: Option<&Domain>,
     w: &Words,
     bindings: &mut Bindings,
     row: &DecisionLine,
     times: &mut Times,
     name: Option<&[u8]>,
     busy: bool,
+    budgets: jig_client::contract::Budgets,
 ) {
     b.open(Role::Slot);
     b.style(look::DECISION);
@@ -112,9 +121,7 @@ pub(crate) fn decision(
         text(b, Role::Text, &label, None);
     }
     if let Some(reach) = &row.reach
-        && let Some(root) = root
-        && let Some(allowed) =
-            crate::shared::allowed(w, reach, root.forge().classes(row.project), crate::shared::budgets(root))
+        && let Some(allowed) = crate::shared::allowed(w, reach, budgets)
     {
         if w.shell == Shell::Terminal {
             b.text(Run::Plain, b" ");

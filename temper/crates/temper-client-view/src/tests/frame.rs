@@ -1846,10 +1846,11 @@ fn assert_rail(view: &crate::View, project: &[u8]) {
 #[expect(clippy::too_many_lines, reason = "one project switch checks its frame and Work's reads in both shells")]
 fn goals_opens_in_its_projects_frame() {
     use temper_client_domain::{Address, Event, GoalsFilter, Place, Request};
-    // Work's changes and project needs, the rail's people and standing roles,
-    // and the project's classes open without a goal template.
-    // temper/docs/design/client/pages/work.md, 1, Its budget; needs-you-state.md, 1, The project's needs.
-    const PROJECT_READS: u32 = 5;
+    // Work's changes and project needs and the rail's people and standing roles
+    // open without a goal template. The reach's reason needs no classes read.
+    // temper/docs/design/client/pages/work.md, 1, Its budget;
+    // temper/docs/design/domain/forge/attention.md, 6, The judgement.
+    const PROJECT_READS: u32 = 4;
     for filter in [GoalsFilter::All, GoalsFilter::Needs, GoalsFilter::Live, GoalsFilter::Ended] {
         for words in [fixtures::words(), fixtures::browser_words()] {
             let address = Address::Goals { project: fixtures::SECOND_PROJECT, filter };
@@ -1913,7 +1914,7 @@ fn goals_opens_in_its_projects_frame() {
             assert_eq!(
                 out.len(),
                 PROJECT_READS,
-                "changes, needs, people, standing roles and the new project's classes: {out:?}"
+                "only changes, needs, people and standing roles for the new project: {out:?}"
             );
             let Some(Request::Unlinked {
                 request:
@@ -1975,29 +1976,6 @@ fn goals_opens_in_its_projects_frame() {
                 Some(subject),
                 temper_client_domain::forge::changes::watch(fixtures::PROJECT, &env.limits.forge)
             );
-            let mut kinds = skein_lib::List::with_capacity(2);
-            while let Some(request) = out.pop() {
-                let Request::Unlinked {
-                    request:
-                        jig_client::UnlinkedRequest::Down {
-                            down: jig_client::Down::Read { what: jig_client::Readable::Family { record, .. }, .. },
-                        },
-                } = request
-                else {
-                    panic!("project settings read")
-                };
-                let reading = temper_client_protocol_wire::decode_reading(
-                    &record.bytes,
-                    &temper_client_protocol_wire::v1::CEILINGS,
-                )
-                .unwrap();
-                let temper_client_protocol_wire::v1::Read::Setting(setting) = &reading.read else {
-                    panic!("project setting")
-                };
-                assert_eq!((setting.scope, setting.number), (fixtures::PROJECT, 1));
-                kinds.push(setting.kind).unwrap();
-            }
-            assert_eq!(kinds.as_slice(), &[8]);
             assert_eq!(root.pages().address(), &address);
             assert_eq!(root.pages().project(), Some(fixtures::PROJECT));
             fixtures::build(&mut view, &root);

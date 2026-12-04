@@ -125,16 +125,18 @@ fn assert_no_repository_path(name: &str, text: &str) {
 }
 
 fn repository_path(text: &str) -> Option<&str> {
-    for path in [".goal/", "docs/", "skein/", "smith/", "jig/", "temper/", "hearth/", "tools/", "examples/", ".config/"]
-    {
-        if text.contains(path) {
-            return Some(path);
-        }
-    }
     for word in text.split(|ch: char| !ch.is_alphanumeric() && !"._-/".contains(ch)) {
         let path = word.trim_end_matches('.');
-        if path == "contracts.md" || path == "AGENTS.md" {
+        // The way file's protocol path is the same in every project's home.
+        if path == "contracts.md" || path == "AGENTS.md" || path == ".temper/ways.toml" {
             continue;
+        }
+        for forbidden in
+            [".goal/", "docs/", "skein/", "smith/", "jig/", "temper/", "hearth/", "tools/", "examples/", ".config/"]
+        {
+            if path.contains(forbidden) {
+                return Some(forbidden);
+            }
         }
         for file in path.split('/') {
             let file = file.trim_end_matches('.');
@@ -151,6 +153,9 @@ fn repository_path(text: &str) -> Option<&str> {
 fn stock_paths_allow_bare_contracts_but_not_the_plans_directory() {
     assert_eq!(repository_path("the plan's `contracts.md`"), None);
     assert_eq!(repository_path("Read `AGENTS.md`."), None);
+    assert_eq!(repository_path("Read `.temper/ways.toml`."), None);
+    assert_eq!(repository_path("Read `temper/ways.toml`."), Some("temper/"));
+    assert_eq!(repository_path("Read `some/.temper/ways.toml`."), Some("temper/"));
     assert_eq!(repository_path("Keep it in `.goal/`."), Some(".goal/"));
     assert_eq!(repository_path("Read `.goal/contracts.md`."), Some(".goal/"));
     assert_eq!(repository_path("Read `docs/design/x.md`."), Some("docs/"));

@@ -126,6 +126,10 @@ pub struct Joint {
 }
 /// Typed replies observed by a scripted run (temper/docs/design/testing/checks.md, 3).
 #[derive(Debug)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "the fake host returns the owned call answer, including any inline reach words"
+)]
 pub enum HostAnswer {
     See(Box<engine::SeeAnswer>),
     Tool(engine::CallAnswer),

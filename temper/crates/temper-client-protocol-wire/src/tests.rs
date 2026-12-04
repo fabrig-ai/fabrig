@@ -302,12 +302,13 @@ fn limits_take_each_bound_from_its_source_field() {
     }
     let reach = v1::Reach {
         kind: v1::ReachKind::Implementation,
-        class: v1::ReachClass::AskAway,
-        reason: v1::ReachReason::Set(v1::ReachSet { number: SETS }),
+        class: v1::ReachClass::MustAsk,
+        reason: v1::ReachReason::Set(v1::ReachSet { number: SETS, name: Box::default() }),
         under: u8::try_from(ITEMS).expect("item number"),
         sets: 0b11_1111,
         matched: 0b10_0101,
         away: true,
+        words: Box::default(),
     };
     let mut writer = skein_lib::Writer::new(
         usize::try_from(reach.measure(&v1::CEILINGS).expect("within ceilings")).expect("measured reach"),
@@ -1433,6 +1434,26 @@ fn a_ways_panel_distinguishes_a_missing_field_from_no_key() {
     }
 }
 
+#[test]
+fn a_ways_panel_round_trips_classes_and_defaults_an_earlier_layout() {
+    let limits = v1::CEILINGS;
+    let mut panel = crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits).unwrap();
+    panel.classes = Some(v1::ProjectClasses {
+        items: List::from_boxed(Box::new([v1::ClassItem {
+            subject: v1::ClassSubject::Kind(v1::ReachKindOf { kind: v1::ReachKind::Dependency }),
+            words: Box::default(),
+            class: v1::ReachClass::Decide,
+            act: None,
+        }])),
+        sets: List::with_capacity(0),
+    });
+    let bytes = crate::ways_panel(&panel);
+    assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
+    let decoded = through_earlier_layout(b"WaysPanel", &bytes, " classes: option ProjectClasses = none");
+    panel.classes = None;
+    assert_eq!(crate::decode_ways_panel(&decoded, &limits), Some(panel));
+}
+
 fn through_earlier_layout(declaration: &[u8], bytes: &[u8], removed: &str) -> Box<[u8]> {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
@@ -2092,7 +2113,7 @@ fn dismiss_and_dismissals_round_trip() {
     for what in [
         v1::PersonFact::KeepAsking(v1::KeepAsking {
             project: u32::MAX,
-            subject: v1::ClassSubject::Set(v1::ReachSet { number: u8::MAX }),
+            subject: v1::ClassSubject::Set(v1::ReachSet { number: u8::MAX, name: Box::default() }),
             at: u64::MAX,
         }),
         v1::PersonFact::ToBegin(v1::ToBegin { project: u32::MAX }),
@@ -2309,14 +2330,26 @@ fn decision_at_bounds() -> v1::Decision {
             kind: v1::ReachKind::Wording,
             class: v1::ReachClass::Decide,
             reason: v1::ReachReason::Kind,
-            under: 0,
+            under: 2,
             sets: 0,
             matched: 0,
             away: false,
+            words: filled(120),
         },
         facts: None,
         answered: None,
     }
+}
+
+#[test]
+fn a_reach_round_trips_words_and_defaults_at_the_previous_layout() {
+    let mut reach = decision_at_bounds().reach;
+    let bytes = reach.encode(&v1::CEILINGS).unwrap();
+    assert_eq!(v1::Reach::decode(&v1::CEILINGS, &mut Reader::new(&bytes)), Ok(reach.clone()));
+
+    let decoded = through_earlier_layout(b"Reach", &bytes, " words: bytes 120");
+    reach.words = Box::default();
+    assert_eq!(v1::Reach::decode(&v1::CEILINGS, &mut Reader::new(&decoded)), Ok(reach));
 }
 
 #[test]

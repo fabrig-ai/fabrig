@@ -23,7 +23,7 @@ const FORMS: &[(&str, &str)] = &[
     ("inbox", "task N · me"),
     (
         "settings",
-        "settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-questions · settings project-classes · settings limits · settings temper-limits · revisions · help settings",
+        "settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-questions · settings limits · settings temper-limits · revisions · help settings",
     ),
     ("settings charter N", "settings · revisions · help settings-fields"),
     ("settings template N", "settings · revisions · help settings-fields"),
@@ -35,7 +35,6 @@ const FORMS: &[(&str, &str)] = &[
     ("settings landing-rule N", "settings landing · settings · help landing-rule"),
     ("settings landing-rule N project", "settings landing · settings · help landing-rule"),
     ("settings project-questions", "settings · revisions · help settings-fields"),
-    ("settings project-classes", "settings · revisions · help settings-fields"),
     ("settings charter-words N", "settings · revisions · help settings-fields"),
     (
         "settings landing",

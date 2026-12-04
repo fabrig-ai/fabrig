@@ -10,7 +10,7 @@ use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::templates::Template;
 use jig_domain_core_vocabulary::tasks::{LlmChoice, Parameter, PersonAddress, Recipes, TemplateBudget};
 use skein_lib::{Duration, List, Wall, usize_of};
-use temper_protocol_reaches::{Classes, Subject};
+use temper_protocol_reaches::Classes;
 use temper_protocol_temper_dir::{
     Approval, Executor, Holding, Landing, Name, Questions, Recipe, Way, WaysToml, stock_defaults, write_change,
     write_classes, write_landing, write_llm,
@@ -30,8 +30,6 @@ pub struct Resolving<'a> {
     pub source: Box<[u8]>,
     pub revision: u64,
     pub questions: Questions,
-    /// The effective kind 8; the caller supplies Agents review when the project has no kind 8.
-    pub classes: &'a Classes,
     pub values: &'a WorkValues,
     pub charters: &'a [Name],
     pub composed: &'a [(Name, Name)],
@@ -112,7 +110,7 @@ pub fn resolve(input: &Resolving<'_>, way: &Way) -> Result<Resolved, Unresolved>
         Landing { ci: input.values.ci, up_to_date: input.values.up_to_date, approvals: input.values.approvals.clone() };
     check_approvals(landing.approvals.as_deref().unwrap_or_default())?;
     let parameters = Box::new([
-        text(input, WORK_CLASSES, classes(input, way)?)?,
+        text(input, WORK_CLASSES, classes(input, way))?,
         text(input, WORK_LANDING, write_landing(&landing))?,
     ]);
     let mut recipes = List::with_capacity(8);
@@ -197,33 +195,16 @@ pub fn resolve_chat(input: &Resolving<'_>, chat: &Recipe) -> Result<Resolved, Un
     })
 }
 
-fn classes(input: &Resolving<'_>, way: &Way) -> Result<Box<[u8]>, Unresolved> {
+fn classes(input: &Resolving<'_>, way: &Way) -> Box<[u8]> {
     if let Some(classes) = &way.reaches {
-        return Ok(write_classes(classes));
+        return write_classes(classes);
     }
     if let Some(ways) = input.ways
         && let Some(classes) = &ways.defaults.reaches
     {
-        return Ok(write_classes(classes));
+        return write_classes(classes);
     }
-    // Path-set classes are part of the floor, never of this work's classes.
-    let mut items = List::with_capacity(20);
-    for item in &input.classes.items {
-        match item.subject {
-            Subject::Kind(_) => {
-                if items.push(item.clone()).is_err() {
-                    return Err(Unresolved::TooLarge);
-                }
-            }
-            Subject::Set(_) => {}
-        }
-    }
-    let value = write_classes(&Classes { items: items.into_boxed(), sets: Box::default() });
-    // A sparse kind 8 can have more narrow items than a whole work table can keep.
-    if temper_protocol_temper_dir::read_classes(&value).is_err() {
-        return Err(Unresolved::TooLarge);
-    }
-    Ok(value)
+    write_classes(&Classes::stock())
 }
 
 fn text(input: &Resolving<'_>, name: u32, value: Box<[u8]>) -> Result<Parameter, Unresolved> {

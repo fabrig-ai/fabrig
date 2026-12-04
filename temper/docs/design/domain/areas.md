@@ -280,9 +280,10 @@ project its areas' names and words, kind 14 their owners by name.
   group, `because` `decision`, the call having written its row. So
   every group's need reads "Reached you because it starts work on
   findings, which asks you unless you’re away." on the stock's tables,
-  Home says it once for them all, and its Stop asking lets the triager
-  start that work, then tell its person (`../client/pages/needs-you.md`,
-  1, *Why it reached you*). It carries the answer out one act a finding
+  Home says it once for them all (`../client/pages/needs-you.md`, 1,
+  *Why it reached you*); to let the triager start that work, the project
+  writes `findings` at `"decide"` in `.temper/ways.toml`
+  (`forge/attention.md`, 6). The triager carries the answer out one act a finding
   (`findings.md`, section 6), with its `finding` tool and the goals it
   starts, and a reply in words as its person's direction. A finding
   alone, which no other shares an act with, is a group of one, its noun

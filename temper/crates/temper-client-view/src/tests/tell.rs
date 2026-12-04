@@ -149,6 +149,7 @@ fn fill(root: &mut d::Domain, mut out: Queue<Request>) {
                                 sets: 0,
                                 matched: 0,
                                 away: false,
+                                words: None,
                             }),
                             facts: None,
                             answered: None,

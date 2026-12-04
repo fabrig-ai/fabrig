@@ -175,51 +175,12 @@ pub fn reach_kind_to_record(value: &temper_protocol_reaches::Kind) -> temper_cli
 }
 
 #[must_use]
-pub fn reach_kind_to_domain(record: temper_client_protocol_wire::v1::ReachKind) -> temper_protocol_reaches::Kind {
-    match record {
-        temper_client_protocol_wire::v1::ReachKind::Wording => temper_protocol_reaches::Kind::Wording,
-        temper_client_protocol_wire::v1::ReachKind::Retry => temper_protocol_reaches::Kind::Retry,
-        temper_client_protocol_wire::v1::ReachKind::Implementation => temper_protocol_reaches::Kind::Implementation,
-        temper_client_protocol_wire::v1::ReachKind::Tests => temper_protocol_reaches::Kind::Tests,
-        temper_client_protocol_wire::v1::ReachKind::Dependency => temper_protocol_reaches::Kind::Dependency,
-        temper_client_protocol_wire::v1::ReachKind::Departure => temper_protocol_reaches::Kind::Departure,
-        temper_client_protocol_wire::v1::ReachKind::Money => temper_protocol_reaches::Kind::Money,
-        temper_client_protocol_wire::v1::ReachKind::Irreversible => temper_protocol_reaches::Kind::Irreversible,
-        temper_client_protocol_wire::v1::ReachKind::Rules => temper_protocol_reaches::Kind::Rules,
-        temper_client_protocol_wire::v1::ReachKind::Other => temper_protocol_reaches::Kind::Other,
-        temper_client_protocol_wire::v1::ReachKind::Findings => temper_protocol_reaches::Kind::Findings,
-    }
-}
-
-#[must_use]
 pub fn reach_class_to_record(value: &temper_protocol_reaches::Class) -> temper_client_protocol_wire::v1::ReachClass {
     match value {
         temper_protocol_reaches::Class::Decide => temper_client_protocol_wire::v1::ReachClass::Decide,
         temper_protocol_reaches::Class::Ask => temper_client_protocol_wire::v1::ReachClass::Ask,
-        temper_protocol_reaches::Class::AskAway => temper_client_protocol_wire::v1::ReachClass::AskAway,
+        temper_protocol_reaches::Class::MustAsk => temper_client_protocol_wire::v1::ReachClass::MustAsk,
         temper_protocol_reaches::Class::Wait => temper_client_protocol_wire::v1::ReachClass::Wait,
-    }
-}
-
-#[must_use]
-pub fn class_subject_to_record(value: &temper_protocol_reaches::Subject) -> temper_client_protocol_wire::v1::ClassSubject {
-    match value {
-        temper_protocol_reaches::Subject::Kind(held) => temper_client_protocol_wire::v1::ClassSubject::Kind(temper_client_protocol_wire::v1::ReachKindOf { kind: reach_kind_to_record(held) }),
-        temper_protocol_reaches::Subject::Set(held) => temper_client_protocol_wire::v1::ClassSubject::Set(temper_client_protocol_wire::v1::ReachSet { number: *held }),
-    }
-}
-
-#[must_use]
-pub fn class_subject_to_domain(record: temper_client_protocol_wire::v1::ClassSubject) -> temper_protocol_reaches::Subject {
-    match record {
-        temper_client_protocol_wire::v1::ClassSubject::Kind(held) => temper_protocol_reaches::Subject::Kind({
-            let temper_client_protocol_wire::v1::ReachKindOf { kind: held } = held;
-            reach_kind_to_domain(held)
-        }),
-        temper_client_protocol_wire::v1::ClassSubject::Set(held) => temper_protocol_reaches::Subject::Set({
-            let temper_client_protocol_wire::v1::ReachSet { number: held } = held;
-            held
-        }),
     }
 }
 
@@ -237,7 +198,7 @@ pub fn person_fact_to_record(value: &temper_engine_domain_forge::PersonFact) -> 
         }),
         temper_engine_domain_forge::PersonFact::KeepAsking { project: field_000000, subject: field_000001, at: field_000002 } => temper_client_protocol_wire::v1::PersonFact::KeepAsking(temper_client_protocol_wire::v1::KeepAsking {
             project: *field_000000,
-            subject: class_subject_to_record(field_000001),
+            subject: crate::family::class_subject_to_record(field_000001),
             at: *field_000002
         }),
         temper_engine_domain_forge::PersonFact::Ways { project: field_000000 } => temper_client_protocol_wire::v1::PersonFact::Ways(temper_client_protocol_wire::v1::WaysKept {
@@ -268,7 +229,7 @@ pub fn person_fact_to_domain(record: temper_client_protocol_wire::v1::PersonFact
             let temper_client_protocol_wire::v1::KeepAsking { project: field_000000, subject: field_000001, at: field_000002 } = held;
             temper_engine_domain_forge::PersonFact::KeepAsking {
                 project: field_000000,
-                subject: class_subject_to_domain(field_000001),
+                subject: crate::family::class_subject_to_domain(field_000001),
                 at: field_000002
             }
         },
@@ -285,14 +246,17 @@ pub fn person_fact_to_domain(record: temper_client_protocol_wire::v1::PersonFact
 pub fn reach_reason_to_record(value: &temper_protocol_reaches::Reason) -> temper_client_protocol_wire::v1::ReachReason {
     match value {
         temper_protocol_reaches::Reason::Kind => temper_client_protocol_wire::v1::ReachReason::Kind,
-        temper_protocol_reaches::Reason::Set(held) => temper_client_protocol_wire::v1::ReachReason::Set(temper_client_protocol_wire::v1::ReachSet { number: *held }),
+        temper_protocol_reaches::Reason::Set { number: field_000000, name: field_000001 } => temper_client_protocol_wire::v1::ReachReason::Set(temper_client_protocol_wire::v1::ReachSet {
+            number: *field_000000,
+            name: temper_protocol_reaches::set_name_to_record(field_000001)
+        }),
         temper_protocol_reaches::Reason::Always => temper_client_protocol_wire::v1::ReachReason::Always,
     }
 }
 
 #[must_use]
 pub fn reach_to_record(value: &temper_protocol_reaches::Reach) -> temper_client_protocol_wire::v1::Reach {
-    let temper_protocol_reaches::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, away: field_000006 } = value;
+    let temper_protocol_reaches::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, away: field_000006, words: field_000007 } = value;
     temper_client_protocol_wire::v1::Reach {
         kind: reach_kind_to_record(field_000000),
         class: reach_class_to_record(field_000001),
@@ -300,7 +264,8 @@ pub fn reach_to_record(value: &temper_protocol_reaches::Reach) -> temper_client_
         under: *field_000003,
         sets: *field_000004,
         matched: *field_000005,
-        away: *field_000006
+        away: *field_000006,
+        words: temper_protocol_reaches::reach_words_to_record(field_000007)
     }
 }
 
@@ -1922,8 +1887,76 @@ pub fn written_default_to_record(value: &temper_engine_domain::ways::WrittenDefa
     }
 }
 
+#[must_use]
+pub fn class_act_to_record(value: &temper_protocol_reaches::Act) -> temper_client_protocol_wire::v1::ClassAct {
+    match value {
+        temper_protocol_reaches::Act::Repair => temper_client_protocol_wire::v1::ClassAct::Repair,
+    }
+}
+
+#[must_use]
+pub fn class_item_to_record(value: &temper_protocol_reaches::Item) -> temper_client_protocol_wire::v1::ClassItem {
+    let temper_protocol_reaches::Item { subject: field_000000, words: field_000001, class: field_000002, act: field_000003 } = value;
+    temper_client_protocol_wire::v1::ClassItem {
+        subject: crate::family::class_subject_to_record(field_000000),
+        words: field_000001.clone(),
+        class: reach_class_to_record(field_000002),
+        act: match field_000003 {
+            Some(item) => {
+                let converted = class_act_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn path_set_to_record(value: &temper_protocol_reaches::PathSet) -> Result<temper_client_protocol_wire::v1::PathSet, temper_client_protocol_wire::v1::Problem> {
+    let temper_protocol_reaches::PathSet { number: field_000000, name: field_000001, patterns: field_000002 } = value;
+    Ok(temper_client_protocol_wire::v1::PathSet {
+        number: *field_000000,
+        name: field_000001.clone(),
+        patterns: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::PATH_SET_PATTERNS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+pub fn project_classes_to_record(value: &temper_protocol_reaches::Classes) -> Result<temper_client_protocol_wire::v1::ProjectClasses, temper_client_protocol_wire::v1::Problem> {
+    let temper_protocol_reaches::Classes { items: field_000000, sets: field_000001 } = value;
+    Ok(temper_client_protocol_wire::v1::ProjectClasses {
+        items: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::PROJECT_CLASSES_ITEMS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = class_item_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        sets: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::PROJECT_CLASSES_SETS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = path_set_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008, written_default: field_000009 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008, written_default: field_000009, classes: field_000010 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
         own: branch_path_to_record(field_000001)?,
@@ -1970,6 +2003,13 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
         written_default: match field_000009 {
             Some(item) => {
                 let converted = written_default_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        classes: match field_000010 {
+            Some(item) => {
+                let converted = project_classes_to_record(item)?;
                 Some(converted)
             }
             None => None,

@@ -1500,7 +1500,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-how-row",
         b"temper-decision-allowed",
         b"temper-why",
-        b"temper-why-offers",
+        b"temper-reserved-690",
         b"temper-need-row",
         b"temper-need-tell",
         b"temper-needs-head",
@@ -1775,8 +1775,6 @@ pub const NAMES: Names<'static> = Names {
 };
 
 pub const WHY: Style = Style { owner: owner(), token: 689 };
-/// Stop asking offers (temper/docs/design/client/pages/README.md).
-pub const WHY_OFFERS: Style = Style { owner: owner(), token: 690 };
 
 /// Needs you (temper/docs/design/client/pages/README.md).
 pub const NEEDS: Style = Style { owner: owner(), token: 301 };

@@ -35,7 +35,7 @@ fn deployment() -> settings::LandingRule {
     }
 }
 
-fn values() -> [(u32, settings::Value); 19] {
+fn values() -> [(u32, settings::Value); 18] {
     let mut project = deployment();
     project.pattern.last = GateLast::Open(Box::from(b"topic/".as_slice()));
     project.enforce = false;
@@ -49,7 +49,6 @@ fn values() -> [(u32, settings::Value); 19] {
         (3, settings::Value::Charter(23)),
         (6, settings::Value::Questions(temper_engine_domain_forge_change::Route::None)),
         (6, settings::Value::Questions(temper_engine_domain_forge_change::Route::Up)),
-        (8, settings::Value::Classes(temper_protocol_reaches::Classes::stock())),
         (
             14,
             settings::Value::ProjectAreas(settings::ProjectAreas {

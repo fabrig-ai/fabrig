@@ -413,112 +413,114 @@ temper ctl DIR settings propose FILE REASON --against REVISION --key KEY
 
 ## sensitive-paths
 
-Kind: the floor's settings.
+Kind: a default of ways.toml.
 
-Require two owners' approvals for changes touching these paths, whatever the way.
+Ask even when away and require two owners' approvals for changes touching these paths, whatever the way.
 
-### `settings.json`
-
-```
-{
-  "items": [
-    {
-      "setting": {
-        "kind": "project-classes",
-        "project": 1
-      },
-      "set": {
-        "items": [
-          {
-            "kind": "wording",
-            "class": "decide"
-          },
-          {
-            "kind": "retry",
-            "class": "decide"
-          },
-          {
-            "kind": "tests",
-            "class": "decide"
-          },
-          {
-            "kind": "implementation",
-            "class": "ask"
-          },
-          {
-            "kind": "dependency",
-            "class": "ask"
-          },
-          {
-            "kind": "departure",
-            "class": "ask"
-          },
-          {
-            "kind": "findings",
-            "class": "ask"
-          },
-          {
-            "kind": "findings",
-            "words": "routine repairs after landing",
-            "class": "decide",
-            "act": "repair"
-          }
-        ],
-        "sets": [
-          {
-            "number": 2,
-            "name": "auth",
-            "patterns": [
-              "auth/**",
-              ".temper/hooks/**"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "setting": {
-        "kind": "landing-rule",
-        "project": 1,
-        "number": 2
-      },
-      "set": {
-        "pattern": {
-          "segments": [
-            "6272616e6368"
-          ],
-          "last": {
-            "open": ""
-          }
-        },
-        "enforce": true,
-        "ci": false,
-        "up_to_date": false,
-        "gates": [],
-        "approvals": [
-          {
-            "role": 0,
-            "people": 2,
-            "freshness": "clean"
-          }
-        ],
-        "sets": [
-          2
-        ]
-      }
-    }
-  ]
-}
-```
-
-Keep these settings outside the project files.
-A project that accepts that a landing may change this requirement can instead write a `[[defaults.rules]]` rule with `sets` in `.temper/ways.toml`.
-
-Replace project number 1 in the settings file with your project's number and propose the settings to its owners. The reason is optional.
+### `.temper/ways.toml`
 
 ```
-temper ctl DIR settings propose FILE REASON --against REVISION --key KEY
+format = 1
+offer = ["change", "milestone"]
+
+[[defaults.sets]]
+name = "auth"
+patterns = ["auth/**", ".temper/hooks/**"]
+reaches = "must-ask"
+
+[[defaults.rules]]
+sets = ["auth"]
+approvals = [{ role = "owner", people = 2 }]
 ```
+
+### `.temper/ways/change.toml`
+
+```
+headline = "Change"
+line = "Describe a change. One agent writes it, another reviews it, and temper lands it."
+start = "change"
+takes = ["words", "documents"]
+
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+gates = ["review"]
+landing = { ci = true, up_to_date = true }
+
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+
+[tasks.review]
+executor = { agent = "reviewer" }
+contract = "verdict"
+
+[reaches]
+wording = "decide"
+retry = "decide"
+implementation = "ask"
+tests = "decide"
+dependency = "ask"
+departure = "ask"
+findings = "ask"
+
+[[reaches.narrow]]
+kind = "findings"
+words = "routine repairs after landing"
+class = "decide"
+```
+
+### `.temper/ways/milestone.toml`
+
+```
+headline = "Milestone"
+line = "Design first. Each goal is built on its own branch and lands when done."
+start = "milestone"
+takes = ["words", "documents"]
+
+[tasks.milestone]
+executor = "gathering"
+gathers = "goal"
+
+[tasks.goal]
+executor = { agent = "goal" }
+contract = "report"
+holds = ["branch"]
+lands = "whole"
+into = "base"
+gates = []
+landing = { ci = true, up_to_date = true }
+delegates = { change = {} }
+
+[tasks.change]
+executor = "change"
+into = "parent"
+producer = "build"
+landing = { ci = false, up_to_date = false }
+
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+
+[reaches]
+wording = "decide"
+retry = "decide"
+implementation = "ask"
+tests = "decide"
+dependency = "ask"
+departure = "ask"
+findings = "ask"
+
+[[reaches.narrow]]
+kind = "findings"
+words = "routine repairs after landing"
+class = "decide"
+```
+
+Write these defaults in `.temper/ways.toml` in the project's home and land them with the two way files above.
+Copy any missing stock charters from your deployment (temper help ctl-charter).
+The floor must stop requiring CI for the default to take effect.
 
 ## second-opinion
 
@@ -690,13 +692,13 @@ executor = { agent = "reviewer" }
 contract = "verdict"
 
 [reaches]
-wording = "ask-away"
-retry = "ask-away"
-tests = "ask-away"
-implementation = "ask-away"
-dependency = "ask-away"
-departure = "ask-away"
-findings = "ask-away"
+wording = "must-ask"
+retry = "must-ask"
+tests = "must-ask"
+implementation = "must-ask"
+dependency = "must-ask"
+departure = "must-ask"
+findings = "must-ask"
 ```
 
 Copy the way into the project's home repository and land the files.

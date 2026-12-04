@@ -220,7 +220,6 @@ impl Loading {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 enum LoadRead {
     Other,
-    Ways,
     Chats,
     Goals,
     Inbox,
@@ -266,7 +265,6 @@ fn load_read(down: &Down) -> LoadRead {
         Down::Read { what: Readable::Jig(c::Read::Project { .. }), .. } => LoadRead::Project,
         Down::Read { what: Readable::Jig(c::Read::Notes { .. }), .. } => LoadRead::Now,
         Down::Read { what: Readable::Jig(c::Read::Task { .. }), .. } => LoadRead::Asking,
-        Down::Read { what: Readable::Family { record, .. }, .. } if f::classes_read(&record.bytes) => LoadRead::Ways,
         Down::Save { .. }
         | Down::Erase { .. }
         | Down::Send { .. }
@@ -481,12 +479,6 @@ fn read_home(
                             cues: List::with_capacity(0),
                         })),
                     },
-                }
-            }
-            Down::Read { read, what: Readable::Family { record, .. } } if f::classes_read(&record.bytes) => {
-                Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Family { family: wire::FORGE, record: Some(f::classes_setting()) },
                 }
             }
             Down::Read { read, what: Readable::Jig(c::Read::Task { task }) } if loading.is_some() => {

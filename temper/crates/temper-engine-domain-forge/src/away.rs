@@ -160,37 +160,18 @@ fn decided_slot(
 }
 
 /// Use the work's kinds and the project's sets (temper/docs/design/domain/ways/README.md, 8).
-fn judge_work(mut work: Classes, project: Classes, mut ask: Ask<'_>) -> Reach {
-    if project.sets.is_empty() {
-        return judge(&work, &ask);
-    }
-    let named = usize::from(ask.under).checked_sub(1);
+fn judge_work(mut work: Classes, project: Classes, ask: Ask<'_>) -> Reach {
     let mut items = List::from_boxed(work.items);
-    let capacity = items.len().saturating_add(u32::try_from(project.items.len()).expect("bounded project classes"));
-    items.raise(capacity);
-    let mut set_under = None;
-    for (index, item) in project.items.into_iter().enumerate() {
+    let sets = u32::try_from(project.sets.len()).expect("bounded project sets");
+    items.raise(items.len().saturating_add(sets));
+    for item in project.items {
         if let Subject::Set(_) = item.subject {
-            if item.words.is_empty() {
-                items.push(item).expect("project items fit");
-            } else if named == Some(index) {
-                // A project set's worded item owns this number, even if its paths do not match.
-                items.push(item).expect("project items fit");
-                set_under = Some(u8::try_from(items.len()).expect("bounded work and project classes"));
-            }
+            items.push(item).expect("one item per project set");
         }
     }
     work.items = items.into_boxed();
     work.sets = project.sets;
-    let under = ask.under;
-    if let Some(number) = set_under {
-        ask.under = number;
-    }
-    let mut reach = judge(&work, &ask);
-    if reach.under != 0 {
-        reach.under = under;
-    }
-    reach
+    judge(&work, &ask)
 }
 
 pub(crate) fn overturn(

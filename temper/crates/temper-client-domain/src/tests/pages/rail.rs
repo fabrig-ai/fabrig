@@ -10,7 +10,7 @@ use crate::{
 };
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
 use skein_lib::List;
-use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_client_protocol_wire as wire;
 
 const OTHER: u32 = 2;
 // The fixture lists the open project and OTHER.
@@ -151,28 +151,6 @@ fn project_domain(second: Option<c::PartyKind>) -> Domain {
             let inbox = crate::tests::documents::inbox(rows, NEEDS, c::Count { value: 0, limited: false }, 0, true);
             deliver(&mut root, *watch, c::Delivery::Inbox(Box::new(inbox)));
         }
-        if let Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
-        } = request
-            && let w::Read::Setting(setting) = &wire::decode_reading(&record.bytes, &w::CEILINGS).expect("reading").read
-            && setting.kind == 8
-        {
-            let answer = w::SettingAnswer {
-                areas_from: None,
-                combine_from: None,
-                files: List::with_capacity(0),
-                revision: None,
-                value: None,
-            };
-            up(
-                &mut root,
-                Up::ReadDone {
-                    read: *read,
-                    result: Readout::Family { family: wire::FORGE, record: Some(wire::setting_answer(&answer)) },
-                },
-            );
-        }
     }
     let out = event(&mut root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
     if let Some(kind) = second {
@@ -249,7 +227,7 @@ fn facts_gather_the_open_projects_domain_values() {
                 ..BASE
             },
         ),
-        ("other project", &project_root, OTHER, Facts { projects: PROJECTS, needs_cut: true, ..BASE }),
+        ("other project", &project_root, OTHER, Facts { projects: PROJECTS, needs_cut: true, away: true, ..BASE }),
         (
             "across",
             &across_root,

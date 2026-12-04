@@ -14,7 +14,7 @@ use temper_client_domain::{
     Address, ChatsFilter, Domain,
     forge::{
         self, listed,
-        ways::{self, Asked, Control, Route},
+        ways::{self, Route},
     },
     pages::{Act, away::Act as Away},
 };
@@ -98,8 +98,8 @@ fn row_line(b: &mut Builder, label: &[u8], small: &[u8]) {
     }
     b.close();
 }
-fn refused(b: &mut Builder, root: &Domain, w: &Words, control: Control) {
-    if let Some(refusal) = root.forge().ways_refused(control) {
+fn refused(b: &mut Builder, root: &Domain, w: &Words) {
+    if let Some(refusal) = root.forge().ways_refused() {
         b.open(Role::Slot);
         b.style(look::SETTINGS_REFUSAL);
         crate::cards::refusal(b, w, refusal);
@@ -108,28 +108,26 @@ fn refused(b: &mut Builder, root: &Domain, w: &Words, control: Control) {
 }
 pub(super) fn questions(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut ForgeBindings, project: u32) {
     let stored = root.forge().questions(project);
-    let shown = match root.forge().ways_asked(Control::Questions) {
-        Some(Asked::Questions(route)) => *route,
-        Some(Asked::Classes(_)) | None => stored.unwrap_or(Route::None),
-    };
+    let asked = root.forge().ways_asked();
+    let shown = asked.or(stored).unwrap_or(Route::None);
     let label = w.say(Word::SettingsQuestions, &[]);
     row(b, w, &label, None);
     b.open(Role::Select);
     b.name(&label);
-    if stored.is_none() || root.forge().ways_asked(Control::Questions).is_some() {
+    if stored.is_none() || asked.is_some() {
         b.state(State::Disabled);
     }
     for (route, word) in [(Route::Up, Word::SettingsUp), (Route::None, Word::SettingsAlone)] {
         b.open(Role::Option);
         b.name(&w.say(word, &[]));
-        b.bind(bindings.insert(Meaning::Ways(ways::Act::Set { project, asked: Asked::Questions(route) })));
+        b.bind(bindings.insert(Meaning::Ways(ways::Act::Set { project, route })));
         if shown == route {
             b.state(State::Selected);
         }
         b.close();
     }
     b.close();
-    refused(b, root, w, Control::Questions);
+    refused(b, root, w);
     b.close();
 }
 /// The duration stays editable while Away is off (client/pages/settings.md, 2, *Its rows*).

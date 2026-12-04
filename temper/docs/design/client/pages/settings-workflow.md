@@ -53,13 +53,15 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
     legend. The open stop is the page's state. Until the read
     answers the section holds its title alone; once its watch has ended,
     "The ways can't be read now.", muted.
-  - *What reaches you,* the project's classes, kind 8, in words
-    (`../../draft/surfaces.md`, section 7; `../../draft/what-reaches-you.md`,
-    sections 2 and 3; `../../domain/forge/attention.md`, 6), the section "Limits"
+  - *What reaches you,* the project's classes as `.temper/` gives them,
+    the `ways` document's `classes` (`../forge/records.md`), in words
+    (`../../draft/surfaces.md`, section 7; `../../draft/autonomy-dial.md`,
+    6; `../../domain/forge/attention.md`, 6), read only, the section "Limits"
     focuses (`shared-behaviour.md`, 1, *Away*): a section "What reaches you", at its head's
     right, small and muted, "on PROJECT", or "on PROJECT; each project has
     its own" while `me` lists two projects or more. Under its head, once
-    kind 8 is read, its columns side by side, a box each, in this order;
+    the `ways` document gives the classes, its columns side by side, a
+    box each, in this order;
     each opens with its chip, its words and who acts' mark as the path
     draws it (`chat/conversation.md`, 3), then a line a subject, then a small muted line:
     - "Agents decide, then tell you", an agent's star: the subjects at
@@ -70,8 +72,8 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
       Away may decide every one, "They ask even while you’re away." where
       it decides none, and otherwise "While you’re away, all but OBJECTS
       are decided with the recommended choice and listed.", OBJECTS those
-      that ask even when away, each as Stop asking names it (`needs-you.md`, 1),
-      joined by ", ";
+      that ask even when away, each its object (`needs-you.md`, 1, *A
+      subject's object*), joined by ", ";
     - "Always waits for you", a person's ring: the fixed kinds, in the
       kit's order (`Kind::ALL`); "Away or not."
 
@@ -93,13 +95,15 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
     order; then each set with no item of its own, which asks even when
     away. So each subject has one line, in one column, and a column with
     no line isn't drawn; with no Decide class, there is no "Agents decide,
-    then tell you" column. Until kind 8 is read, and after a lasting refusal, the
-    section holds its head and its rows alone. Then its rows (*Its rows,*
-    below): "Questions a goal can answer from its plan", kind 6, and
-    "Away until", while the switch is shown (`shared-behaviour.md`, 1, *Away*). The section has
-    no control of kind 8: a class changes by proposal, Ask temper's from
-    "Ask temper to change this", or a need's Stop asking, which an owner
-    may apply (`needs-you.md`, 1).
+    then tell you" column. Under the columns, small and muted, "Written in
+    .temper/ways.toml; a change there changes it.", naming the file to
+    change. Until the `ways` document is delivered with its classes, and
+    after its watch is refused or ended, the section holds its head and
+    its rows alone. Then its rows (*Its rows,* below): "Questions a goal
+    can answer from its plan", kind 6, and "Away until", while the switch
+    is shown (`shared-behaviour.md`, 1, *Away*). The section has no
+    control of the classes: they change by a change to `.temper/`,
+    reviewed as code, as Ask temper makes one (`ask-temper.md`, 1).
   - *Rules by path,* while the `ways` read gives a row of them
     (`../../draft/surfaces.md`, section 7; `../../draft/what-reaches-you.md`,
     section 7): a section "Rules by path", at its head's right "+ A rule",
@@ -232,7 +236,7 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   mechanism not built has no row until it is.
 - **Its parts** are one pure function, `pages::how::parts`, of the facts
   `pages::how::facts` gathers (Ask temper's template in `me`, the `ways`
-  read's state and rules by path, kind 8 read, `me` listing two projects or more, the project's
+  read's state, rules by path and classes, `me` listing two projects or more, the project's
   open period from its document, and its live standing roles), which the
   web and the terminal share (`../../draft/surfaces.md`, section 12): the
   heading's way, "Ask temper to change this", the path section's state,
@@ -256,20 +260,18 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
       They work while off: the row keeps them. With no row it reads 08:00.
 - **What the client holds:** jig's `settings` watch, for the session, as the
   `dismissed` and `forges` watches are held, Home reading the same one. It reads
-  kind 8 of the open project as the project opens, and also of the
-  card *Needs you* shows where that card's project is another, and kind 6 on
-  the tab, through the forge's reads in that project's scope (`../forge/served.md`
+  kind 6 on the tab, through the forge's reads in that project's scope (`../forge/served.md`
   ). Each read answers with the revision it read, none at the default
   (`../../protocol/configuration/settings-kinds.md`, 1, *Read from the
   forge*), and the setting is read again only when the document's line
   names a newer one (`last`), or none where the read named one, whichever
-  of the two came first; and when the link comes back from offline. Kind 8 decodes to the kit's table
-  (`temper-protocol-reaches`, `classes_from`); one `Classes::check` refuses
-  reads as a lasting refusal. A transient read failure (busy, unreachable, local
+  of the two came first; and when the link comes back from offline. The
+  `ways` document's `classes` decode to the kit's table
+  (`temper-protocol-reaches`, `classes_from`), which `Classes::check`
+  refuses as a lasting refusal. A transient read failure (busy, unreachable, local
   read capacity, or sign-in still settling) retries after one second, doubling
-  to at most 30 seconds; a successful answer resets the wait. Kinds 7 and 8
-  retry while their project is open or its card shown, kind 6 while the tab is
-  open; leaving that scope drops its retry. Until first read, or after a lasting refusal, Goals and Changes
+  to at most 30 seconds; a successful answer resets the wait. Kind 6
+  retries while the tab is open; leaving it drops its retry. Until first read, or after a lasting refusal, Goals and Changes
   hide none of Work's filters (`work.md`, 1, *Its filters*).
   The tab's live controls draw the stock, disabled; a value of none reads as
   the stock (`../../protocol/configuration/stock.md`).
@@ -285,8 +287,7 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   delivery; How work runs reads no other copy of it.
 - **Its acts:** each live control sends at once jig's `ChangeSettings` with one
   item, running work staying, against the newest revision the person has, the
-  one exception to the pages sending proposals alone, beside Stop asking's
-  "Apply" (`needs-you.md`, 1), which sends kind 8, one table, the same way. The
+  one exception to the pages sending proposals alone. The
   control is disabled while it is out; the value asked shows meanwhile. A refusal is said under its row in jig's
   words, `full` and a person who is no owner too, the control back at its
   value. A `stale` refusal is sent once more against the revision it names.
@@ -299,12 +300,10 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   words, its lines and its small line; What follows a landing's boxes one
   after another, each its title, its words, its lines and its chips'
   words; it all prints.
-- **What the settings change:** kind 8 changes the Away switch, a reason's
-  set names, Stop
-  asking's offers (`shared-behaviour.md`, 1, *Away*; `needs-you.md`, 1) and What reaches you's columns;
-  and nothing else;
-  and these open the tab, `Address` having no anchors: Home's "Show goals",
-  "See the settings" and "Limits".
+- **What `.temper/` changes:** its classes change What reaches you's
+  columns, through the `ways` document, and nothing else on this page.
+  Home's "Show goals", "See the settings" and "Limits" open the tab,
+  `Address` having no anchors.
 
 ## 2. Open questions
 
@@ -322,9 +321,9 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   `../web/gallery.md`, 2's `how-reaches`, `night-how-reaches`, `how` and
   `how-approve`, at 1440, 1000 and 390 px, by day and by night, the
   agent's star and the person's ring on the chips; and walks on a box a
-  need's Stop asking applied by an owner, its subject moving from "Asks
-  you" to "Agents decide, then tell you", and "Limits" bringing the
-  section into view. Owner: temper/ui. Default: each difference a
+  landing that changes `.temper/ways.toml`'s classes, its subject moving
+  from "Asks you" to "Agents decide, then tell you", and "Limits"
+  bringing the section into view. Owner: temper/ui. Default: each difference a
   finding filed back as a repair.
 - **What follows a landing and Budgets after landing** (`settings.md`, 2, *What follows a
   landing* and *Budgets*): temper/ui compares main with those sections of

@@ -595,6 +595,7 @@ fn parties_driver() -> (Driver, [(u64, u64); 2]) {
                     sets: 0,
                     matched: 0,
                     away: false,
+                    words: None,
                 },
                 answered: None,
                 suggestion: None,
@@ -719,7 +720,8 @@ fn decided_is_the_asking_partys_own() {
                         under: 0,
                         sets: 0,
                         matched: 0,
-                        away: false
+                        away: false,
+                        words: None,
                     },
                     facts: None,
                     answered: None,

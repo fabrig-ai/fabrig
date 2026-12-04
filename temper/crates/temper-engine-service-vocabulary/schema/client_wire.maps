@@ -59,19 +59,18 @@ record ApprovalRow by hand
 record FollowNeed by hand
 record Approvals by hand
 enum LookAct = f::LookAct to domain
-enum ReachKind = reach::Kind both ways
+enum ReachKind = reach::Kind to record
 enum ReachClass = reach::Class
-record ReachSet stands for number
-record ReachKindOf stands for kind
-enum ClassSubject = reach::Subject both ways { kind tuple, set tuple }
+record ReachSet { name via reach::set_name }
+enum ClassSubject by hand
 record ToBegin
 record GoalFrom
 record KeepAsking
 record WaysKept
 enum PersonFact = f::PersonFact both ways
 
-enum ReachReason = reach::Reason { set tuple }
-record Reach = reach::Reach
+enum ReachReason = reach::Reason
+record Reach = reach::Reach { words via reach::reach_words }
 record AwayRow by hand
 record Aways = f::AwaysView { rows slice }
 record ChangeFrom = f::ChangeFrom
@@ -238,6 +237,10 @@ enum GalleryKind = ways::GalleryKind
 record GalleryRow = ways::GalleryRow { files slice }
 record WaysWriting = ways::WaysWriting
 record WrittenDefault = ways::WrittenDefault
+enum ClassAct = reach::Act
+record ClassItem = reach::Item
+record PathSet = reach::PathSet { patterns slice }
+record ProjectClasses = reach::Classes { items slice, sets slice }
 record WaysPanel = ways::WaysDocument { files slice, offered slice, gallery slice }
 enum View by hand
 

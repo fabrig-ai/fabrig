@@ -74,8 +74,7 @@ agent must name.
   for project P's, `{"kind": "forge-charter", "number": N}`, N 1
   the change's charter and 2 its reviews', `{"kind": "charter-words",
   "number": N}`, N a charter's number,
-  `{"kind": "project-questions", "project": P}`,
-  `{"kind": "project-classes", "project": P}`, or `{"kind":
+  `{"kind": "project-questions", "project": P}`, or `{"kind":
   "project-policy", "project": P}`, project P's own policy (jig's
   `domain/engine/settings.md`, 2), set alone and at most once in a file; VALUE is exactly the
   `value` member `settings show … --json` prints: for a landing rule, `README.md`, section 3
@@ -83,16 +82,10 @@ agent must name.
   `landing-pattern` form, its segments as hex
   (`../../protocol/configuration/settings-kinds.md`, 1), its `sets` a list of
   path sets' numbers, `[1]`, optional, `[]` left out, and printed only
-  where it names one, so a rule by none reads as it always has
-  (`../../protocol/configuration/engine.md`), for the forge's charter a charter's
+  where a stored rule names one, a file naming one refused by the
+  forge (`../../protocol/configuration/settings-kinds.md`, 1), for the forge's charter a charter's
   number, for a project's ways `{"drafts": BOOL, "goals": BOOL, "changes": BOOL,
   "way": N}`, for a project's questions `"none"` or `"up"`,
-  for a project's classes `{"items": [ITEM, ...], "sets": [SET, ...]}`,
-  each ITEM `{"kind": KIND, "words": TEXT, "class": CLASS}` or `{"set": N,
-  "words": TEXT, "class": CLASS}`, `words` optional and empty by default,
-  KIND one of the ten kinds' names and CLASS `"decide"`, `"ask"` or
-  `"ask-away"`, each SET `{"number": N, "name": TEXT, "patterns": [TEXT,
-  ...]}` (`../../domain/forge/attention.md`, 6), refused as `Classes::check` refuses,
   for a charter's words its line as a string, for a project's words
   `{"headline": STRING, "lede": STRING}`,
   and for a project's policy a policy in the form `settings show

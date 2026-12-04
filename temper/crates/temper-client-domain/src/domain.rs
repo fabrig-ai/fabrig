@@ -105,14 +105,10 @@ impl Domain {
             None => false,
         }
     }
-    /// Classes with an item Away may decide, or an on row, show Away (temper/docs/design/client/pages/README.md).
+    /// The switch shows in every project until the dial replaces it (client/pages/shared-behaviour.md, 1).
     #[must_use]
-    pub fn away_shown(&self, project: u32, wall: skein_lib::Wall) -> bool {
-        self.away_on(project, wall)
-            || match self.forge.classes(project) {
-                Some(classes) => classes.away_may_decide(),
-                None => false,
-            }
+    pub const fn away_shown(&self, _project: u32, _wall: skein_lib::Wall) -> bool {
+        true
     }
     /// The open project's live or ended goals or milestones (temper/docs/design/client/pages/milestone.md, 1).
     #[must_use]

@@ -4,12 +4,12 @@
 #![expect(clippy::disallowed_macros, reason = "ordinary random fixtures use bounded vectors")]
 use skein_lib::Rng;
 use temper_protocol_reaches::{
-    Ask, Class, Classes, ITEMS, Item, Kind, NAME_BYTES, Offer, PATHS, PATTERNS, PathSet, Reach, Reason, Refusal, SETS,
-    Subject, WORDS_BYTES, judge, narrowed, offers,
+    Ask, Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATHS, PATTERNS, PathSet, Reach, Reason, Refusal, SETS,
+    Subject, WORDS_BYTES, judge,
 };
 
 fn pick_class(rng: &mut Rng) -> Class {
-    [Class::Decide, Class::Ask, Class::AskAway]
+    [Class::Decide, Class::Ask, Class::MustAsk]
         .get(usize::try_from(rng.below(3)).expect("small draw"))
         .copied()
         .expect("class draw")
@@ -137,12 +137,11 @@ fn subject_class(classes: &Classes, subject: Subject, under: u8) -> Class {
         .items
         .iter()
         .find(|item| item.subject == subject && item.words.is_empty())
-        .map_or(Class::AskAway, |item| item.class)
+        .map_or(Class::MustAsk, |item| item.class)
 }
 fn decides(class: Class, away: bool) -> bool {
     class == Class::Decide || (class == Class::Ask && away)
 }
-#[expect(clippy::too_many_lines, reason = "one reach checks the independent judgement and narrowing rules")]
 fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
     let mut subjects = vec![(Subject::Kind(ask.kind), subject_class(classes, Subject::Kind(ask.kind), ask.under))];
     let mut touched = 0;
@@ -168,7 +167,7 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
     }
     let mut strictest = subjects.iter().map(|(_, class)| class.strictness()).max().expect("kind subject");
     if ask.always {
-        strictest = strictest.max(Class::AskAway.strictness());
+        strictest = strictest.max(Class::MustAsk.strictness());
     }
     assert_eq!(reach.class.strictness(), strictest, "seed {seed}: no spurious lift");
     assert_eq!(reach.decided(), decides(reach.class, ask.away), "seed {seed}: decision");
@@ -193,7 +192,7 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
             assert_eq!(reach.matched, 0, "seed {seed}: kind matched");
             Some(Subject::Kind(ask.kind))
         }
-        Reason::Set(number) => {
+        Reason::Set { number, .. } => {
             assert_ne!(reach.sets & (1 << number.saturating_sub(1)), 0, "seed {seed}: reason touched");
             assert_eq!(
                 reach.matched,
@@ -204,7 +203,7 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
         }
         Reason::Always => {
             assert!(
-                ask.always && subjects.iter().all(|(_, class)| class.strictness() < Class::AskAway.strictness()),
+                ask.always && subjects.iter().all(|(_, class)| class.strictness() < Class::MustAsk.strictness()),
                 "seed {seed}: only lift"
             );
             assert_eq!(reach.matched, 0, "seed {seed}: always matched");
@@ -227,7 +226,7 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
         };
         assert_eq!(subject, expected, "seed {seed}: tie order");
     }
-    if !classes.away_may_decide() {
+    if !classes.items.iter().any(|item| item.class == Class::Ask) {
         assert_eq!(
             judge(classes, &Ask { away: true, ..*ask }).decided(),
             judge(classes, &Ask { away: false, ..*ask }).decided(),
@@ -235,23 +234,6 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
         );
     }
     assert!(!judge(&Classes::default(), ask).decided(), "seed {seed}: no rule decides");
-    for offer in offers(classes, &reach) {
-        let next = narrowed(classes, &reach, offer, b"safe fixes").expect("offered table");
-        assert_eq!(next.check(), Ok(()), "seed {seed}: offer checks");
-        let under =
-            if let Offer::Words(_) = offer { u8::try_from(next.items.len()).expect("new item") } else { ask.under };
-        // Narrowing decides when all other subjects permit it under the next
-        // call's override, and the caller has not chosen Asks: always.
-        let others_decide = subjects
-            .iter()
-            .all(|(subject, _)| Some(*subject) == reason || decides(subject_class(&next, *subject, under), ask.away));
-        if !ask.always && others_decide {
-            assert!(
-                judge(&next, &Ask { under, ..*ask }).decided(),
-                "seed {seed}: sole blocking subject narrowed ({offer:?})"
-            );
-        }
-    }
 }
 #[test]
 fn the_judgement_keeps_its_rules() {

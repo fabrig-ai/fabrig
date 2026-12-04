@@ -253,7 +253,7 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     &["settings", "show", "rules"],
     &["settings", "show", "landing-rule", "1", "--project", "shop"],
     &["settings", "show", "forge-charter", "1"],
-    &["settings", "show", "project-classes", "shop"],
+    &["settings", "show", "project-questions", "shop"],
     &["settings", "show", "template-goal", "draft-goal"],
     &["settings", "show", "follow", "1", "--project", "shop"],
     &["settings", "show", "welcome"],

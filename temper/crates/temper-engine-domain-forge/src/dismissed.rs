@@ -12,34 +12,9 @@ pub(crate) fn dismiss(
     what: PersonFact,
     out: &mut Queue<Request>,
 ) {
-    let replaced = match what {
-        PersonFact::KeepAsking { project, subject, .. } => {
-            let first = PersonFact::KeepAsking { project, subject, at: 0 };
-            match d.dismissed.range((party, first)..).next() {
-                Some(((owner, held), ())) => match *held {
-                    PersonFact::KeepAsking { project: held_project, subject: held_subject, .. }
-                        if *owner == party && held_project == project && held_subject == subject =>
-                    {
-                        Some(*held)
-                    }
-                    PersonFact::ToBegin { .. }
-                    | PersonFact::GoalFrom { .. }
-                    | PersonFact::KeepAsking { .. }
-                    | PersonFact::Ways { .. } => None,
-                },
-                None => None,
-            }
-        }
-        PersonFact::ToBegin { .. } | PersonFact::GoalFrom { .. } | PersonFact::Ways { .. } => None,
-    };
-    let answer = if d.dismissed.contains_key(&(party, what)) {
-        DismissAnswer::Dismissed
-    } else if let Some(previous) = replaced {
-        d.dismissed.remove(&(party, previous));
-        out.push(Request::Erase { key: Key::Dismissed { party, what: previous } });
-        d.dismissed.insert((party, what), ()).expect("replacement has room");
-        out.push(Request::Save { record: Stored::Dismissed { party, what }, release: None, read_afresh: None });
-        out.push(Request::Marked { tasks: Box::new([DISMISSED_SUBJECT]) });
+    let answer = if let PersonFact::KeepAsking { .. } = what {
+        DismissAnswer::Refused
+    } else if d.dismissed.contains_key(&(party, what)) {
         DismissAnswer::Dismissed
     } else if d.dismissed.len() == d.dismissed.capacity() || party_full(d, party) {
         DismissAnswer::TooLarge

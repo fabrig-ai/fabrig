@@ -11,6 +11,7 @@ use temper_engine_domain as root;
 use temper_engine_domain_forge as forge;
 pub use temper_engine_domain_forge::parts;
 use temper_engine_domain_forge_change as change;
+pub(crate) use temper_protocol_reaches::{class_subject_to_domain, class_subject_to_record};
 mod checkpoints;
 mod findings;
 mod history;
@@ -1026,6 +1027,9 @@ pub fn answer(
         Some(root::ApplicationAnswer::Try(root::TryAnswer::Tried)) => w::Outcome::Tried,
         Some(root::ApplicationAnswer::Try(root::TryAnswer::NotTheirs)) => w::Outcome::NotTheirs,
         Some(root::ApplicationAnswer::Dismiss(forge::DismissAnswer::Dismissed)) => w::Outcome::Dismissed,
+        Some(root::ApplicationAnswer::Dismiss(forge::DismissAnswer::Refused)) => {
+            w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::Refused })
+        }
         Some(root::ApplicationAnswer::Attend(forge::AttendAnswer::Attended)) => w::Outcome::Attended,
         Some(root::ApplicationAnswer::Looked(forge::LookedAnswer::Looked)) => w::Outcome::Looked,
         Some(root::ApplicationAnswer::Device(answer)) => match answer {

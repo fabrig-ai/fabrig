@@ -57,8 +57,10 @@ pub fn decode(kind: u32, bytes: &[u8], bounds: &Bounds) -> Option<settings::Size
         // A set of this kind reaches the forge's refusal without interpreting the payload.
         7 => return Some(settings::SizedValue { value: settings::Value::Ways, size }),
         8 => {
-            let record = v1::ProjectClasses::decode(&v1::CEILINGS, &mut reader).ok()?;
-            settings::Value::Classes(temper_protocol_reaches::classes_from(&record))
+            return Some(settings::SizedValue {
+                value: settings::Value::Classes(temper_protocol_reaches::Classes::default()),
+                size,
+            });
         }
         9 => {
             let record = v1::CharterWords::decode(&v1::CEILINGS, &mut reader).ok()?;

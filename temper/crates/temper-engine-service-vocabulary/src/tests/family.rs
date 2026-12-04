@@ -3537,6 +3537,7 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         writing: None,
         own_ways: false,
         written_default: None,
+        classes: None,
     }
 }
 
@@ -4042,10 +4043,15 @@ fn the_worst_small_ways_document_fits_its_decision() {
         gallery,
         writing: Some(ways::WaysWriting { task: u64::MAX, title: repeated(b't', w::CEILINGS.ways_writing_title) }),
         own_ways: true,
-        written_default: None,
+        written_default: Some(ways::WrittenDefault { key: Some(repeated(b'k', w::CEILINGS.written_default_key_some)) }),
+        classes: Some(temper_protocol_reaches::largest()),
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();
+    assert_eq!(
+        temper_protocol_reaches::classes_from(panel.classes.as_ref().unwrap()),
+        *document.classes.as_ref().unwrap()
+    );
     assert_eq!(panel.files.len(), w::CEILINGS.ways_panel_files);
     assert_eq!(panel.offered.len(), w::CEILINGS.ways_panel_offered);
     assert_worst_gallery(&panel);
@@ -4368,6 +4374,7 @@ fn their_documents_encode() {
         });
         let goal_title: Option<Box<[u8]>> =
             if goal.is_some() { Some(b"Repair the parser test".as_slice().into()) } else { None };
+        let words = b"wording inside a spec";
         let row = forge::DecisionView {
             goal_title: goal_title.clone(),
             goal,
@@ -4382,10 +4389,11 @@ fn their_documents_encode() {
                 kind: temper_protocol_reaches::Kind::Wording,
                 class: temper_protocol_reaches::Class::Decide,
                 reason: temper_protocol_reaches::Reason::Kind,
-                under: 0,
+                under: 2,
                 sets: 0,
                 matched: 0,
                 away: false,
+                words: skein_lib::Name::from_checked(words),
             },
             facts: Some(forge::DecidedTask {
                 title: b"Change title".as_slice().into(),
@@ -4410,6 +4418,7 @@ fn their_documents_encode() {
                         sets: 0,
                         matched: 0,
                         away: false,
+                        words: None,
                     },
                     answered: linked.clone(),
                     suggestion: suggestion.clone(),
@@ -4451,7 +4460,8 @@ fn their_documents_encode() {
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: false
+                away: false,
+                words: None,
             })
         );
         assert_eq!(
@@ -4470,10 +4480,11 @@ fn their_documents_encode() {
                     kind: w::ReachKind::Wording,
                     class: w::ReachClass::Decide,
                     reason: w::ReachReason::Kind,
-                    under: 0,
+                    under: 2,
                     sets: 0,
                     matched: 0,
-                    away: false
+                    away: false,
+                    words: words.as_slice().into(),
                 },
                 facts: Some(w::DecidedTask {
                     title: b"Change title".as_slice().into(),

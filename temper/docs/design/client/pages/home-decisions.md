@@ -65,16 +65,18 @@ This document holds decided for you, split from [`home.md`](home.md).
     `done`, "ended" any other, by its `at`.
   - *What allowed it,* one sentence from the row's reach, the object
     alone: "Allowed: OBJECT." for a reach of class `decide`, and for `ask`
-    with `away`, OBJECT the reason's subject as Stop asking names it
-    (`needs-you.md`, 1): so "Allowed: test-only changes." and "Allowed:
-    wording choices." But starting work on findings `under` an item with
-    words names that item's words alone, the rule as its person set it:
-    "Allowed: routine repairs after landing.", not "Allowed: starting
-    work on findings under “routine repairs after landing”."; with no
-    such item, "Allowed: starting work on findings." Any other subject
-    keeps `under`'s words after it. The kicker and the headline of an Away spell say
+    with `away`, OBJECT the reason's subject's object
+    (`needs-you.md`, 1, *A subject's object*): so "Allowed: test-only changes." and "Allowed:
+    wording choices." But starting work on findings whose reach carries
+    an item's words (`../../domain/forge/attention.md`, 6) names those
+    words alone, the rule as its person set it: "Allowed: routine
+    repairs after landing.", not "Allowed: starting work on findings
+    under “routine repairs after landing”."; with none, "Allowed:
+    starting work on findings." Any other subject keeps the reach's
+    words after it. The kicker and the headline of an Away spell say
     that the person was away, so the row doesn't. A set's name is the
-    project's classes' (`settings.md`, 2), "a path set" until they are read. A reach that
+    one its reach carries (`../../domain/forge/attention.md`, 6), "a path
+    set" where it carries none. A reach that
     does not decode draws no sentence.
   - *The same row everywhere:* these parts are the row's, one function's
     (`decided::decision`), on Home on All projects and Needs you.
