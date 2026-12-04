@@ -648,3 +648,18 @@ fn waits_drops_bad_query_fields_without_dropping_valid_ones() {
         assert_eq!(parse(path), Place::Address(expected.clone()), "{path:?}");
     }
 }
+
+#[test]
+fn tasks_address_prints_only_its_first_valid_task() {
+    for (input, task, canonical) in [
+        (b"/projects/2/tasks".as_slice(), None, b"/projects/2/tasks".as_slice()),
+        (b"/projects/2/tasks?task=19", Some(19), b"/projects/2/tasks?task=19"),
+        (b"/projects/2/tasks?kind=job&task=019&task=18446744073709551616", None, b"/projects/2/tasks"),
+        (b"/projects/2/tasks?task=no&other=1&task=19&task=20", Some(19), b"/projects/2/tasks?task=19"),
+    ] {
+        let address = Address::Tasks { project: 2, task };
+        assert_eq!(parse(input), Place::Address(address.clone()));
+        assert_eq!(print(&address).as_ref(), canonical);
+        assert_eq!(parse(canonical), Place::Address(address));
+    }
+}

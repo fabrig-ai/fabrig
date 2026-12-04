@@ -65,6 +65,7 @@ mod fuzzy {
     mod how;
     mod public_address;
     mod rail_and_work;
+    mod tasks;
     mod team;
     mod tell;
 }

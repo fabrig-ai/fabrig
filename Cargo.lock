@@ -6300,6 +6300,7 @@ dependencies = [
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
  "jig-client-test-records",
+ "jig-domain-contract",
  "skein-codegen",
  "skein-json",
  "skein-lib",

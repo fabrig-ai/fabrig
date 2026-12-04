@@ -190,6 +190,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             | temper_client_domain::Address::Work { .. }
             | temper_client_domain::Address::Goals { .. }
             | temper_client_domain::Address::Waits { .. }
+            | temper_client_domain::Address::Tasks { .. }
             | temper_client_domain::Address::Ask { .. }
             | temper_client_domain::Address::Tell { .. }
             | temper_client_domain::Address::Adopt { .. } => {
@@ -230,6 +231,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             | temper_client_domain::Address::Work { .. }
             | temper_client_domain::Address::Goals { .. }
             | temper_client_domain::Address::Waits { .. }
+            | temper_client_domain::Address::Tasks { .. }
             | temper_client_domain::Address::Ask { .. }
             | temper_client_domain::Address::Tell { .. }
             | temper_client_domain::Address::Adopt { .. } => {

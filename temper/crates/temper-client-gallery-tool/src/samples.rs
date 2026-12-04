@@ -1542,6 +1542,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
+        | Address::Tasks { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Talk { .. }
@@ -1603,6 +1604,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
+        | Address::Tasks { .. }
         | Address::Ask { .. }
         | Address::Tell { .. }
         | Address::Adopt { .. } => String::new(),

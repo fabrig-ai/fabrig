@@ -450,6 +450,7 @@ fn welcome(root: &Domain) -> bool {
         | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
+        | Address::Tasks { .. }
         | Address::Ask { .. } | Address::Tell { .. }
         | Address::Adopt { .. } => false,
     }

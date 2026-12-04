@@ -195,6 +195,7 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
         | Address::Rule { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
+        | Address::Tasks { .. }
         | Address::Ask { .. }
         | Address::Work { .. }
         | Address::Told

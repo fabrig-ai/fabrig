@@ -60,6 +60,7 @@ pub(crate) fn told(root: &mut Domain, told: &Told, out: &mut Queue<Request>) {
             | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
+            | Address::Tasks { .. }
             | Address::Ask { .. }
             | Address::Tell { .. }
             | Address::Adopt { .. } => {}

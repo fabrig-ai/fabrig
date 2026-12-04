@@ -87,6 +87,7 @@ pub fn draws(address: &crate::Address) -> bool {
         | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
+        | Address::Tasks { .. }
         | Address::Home { .. }
         | Address::Changes { .. }
         | Address::Team { .. }

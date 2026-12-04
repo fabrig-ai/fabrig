@@ -1217,6 +1217,7 @@ pub(crate) fn act(
                 | Address::Work { .. }
                 | Address::Goals { .. }
                 | Address::Waits { .. }
+                | Address::Tasks { .. }
                 | Address::Chats { .. }
                 | Address::Changes { .. }
                 | Address::Team { .. }

@@ -521,6 +521,7 @@ impl Task {
             | Act::MoreGoals
             | Act::MoreWaits
             | Act::RefreshWaits
+            | Act::TasksKind { .. }
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::Filter { .. }
@@ -675,6 +676,7 @@ impl Task {
             | Act::MoreGoals
             | Act::MoreWaits
             | Act::RefreshWaits
+            | Act::TasksKind { .. }
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::Filter { .. }

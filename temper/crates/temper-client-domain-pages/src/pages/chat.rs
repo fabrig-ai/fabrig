@@ -1515,6 +1515,7 @@ impl Chat {
             | Act::MoreGoals
             | Act::MoreWaits
             | Act::RefreshWaits
+            | Act::TasksKind { .. }
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::ClosedChats
