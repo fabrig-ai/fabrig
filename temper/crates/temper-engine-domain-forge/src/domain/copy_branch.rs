@@ -533,11 +533,14 @@ fn remember(older: &mut List<OlderOffer>, offer: CopyOffer, keep_from: u32) {
 }
 
 impl Domain {
-    /// Once made, the gathering and the next act are durable in the same decision.
+    /// Keep a committed landing, gathering or goal with the next act in the same decision.
     pub fn save_milestone_start(&mut self, holder: u64, start: crate::MilestoneStart, out: &mut Queue<Request>) {
         let row = self.copies.get_mut(&holder).expect("the accepting chat keeps its copy");
         if let Some(offer) = row.mutable_offer(start.offer) {
-            offer.state = CopyOfferState::Starting { task: start.milestone };
+            if start.landing.is_some() && offer.state == CopyOfferState::Standing {
+                mark_offers(out);
+            }
+            offer.state = CopyOfferState::Starting { task: start.starting_task() };
         }
         for kept in &mut row.milestones {
             if kept.offer == start.offer {
@@ -561,7 +564,7 @@ impl Domain {
         save(row, out);
     }
 
-    pub fn finish_milestone_start(&mut self, holder: u64, number: u32, success: bool, out: &mut Queue<Request>) {
+    pub fn finish_milestone_start(&mut self, holder: u64, number: u32, task: Option<u64>, out: &mut Queue<Request>) {
         let Some(row) = self.copies.get_mut(&holder) else { return };
         let mut starts = List::with_capacity(crate::COPY_MILESTONE_LIMIT);
         for kept in core::mem::replace(&mut row.milestones, Box::new([])) {
@@ -575,19 +578,26 @@ impl Domain {
                 "the terminal releases this accept key"
             );
             free_milestone_key(&kept, out);
-            let base = row.base;
+            let base = if kept.landing.is_some() {
+                if let Some(CopyDue::Replay { onto, .. }) = row.due { onto } else { row.base }
+            } else {
+                row.base
+            };
             if let Some(offer) = row.mutable_offer(number) {
-                offer.state = if success {
-                    CopyOfferState::Started { task: kept.milestone }
+                offer.state = if let Some(task) = task {
+                    CopyOfferState::Started { task }
                 } else if offer.base == base {
+                    if kept.landing.is_some() {
+                        mark_offers(out);
+                    }
                     CopyOfferState::Standing
                 } else {
                     CopyOfferState::Retired
                 };
-            } else if success {
+            } else if let Some(task) = task {
                 for old in &mut row.older_offers {
                     if old.number == number {
-                        old.started = Some(kept.milestone);
+                        old.started = Some(task);
                         break;
                     }
                 }
@@ -622,7 +632,7 @@ pub(crate) fn started(d: &mut Domain, holder: u64, number: u32, task: u64, out: 
     mark_offers(out);
 }
 
-pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
+pub(crate) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
     let Some(row) = d.copies.get_mut(&offer.holder) else { return };
     row.change = Some(crate::CopyChange {
         task,
@@ -631,7 +641,9 @@ pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &
         onto: None,
         commit: Some(offer.offer.commit),
     });
-    if let Some(current) = row.mutable_offer(offer.offer.number) {
+    if offer.offer.landing.is_none()
+        && let Some(current) = row.mutable_offer(offer.offer.number)
+    {
         if current.state == CopyOfferState::Standing {
             mark_offers(out);
         }
@@ -1013,7 +1025,9 @@ pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, ou
     change.commit = Some(update.commit);
     change.offer = update.number;
     row.due = None;
-    if let Some(offer) = row.mutable_offer(update.number) {
+    if let Some(offer) = row.mutable_offer(update.number)
+        && offer.landing.is_none()
+    {
         if offer.state == CopyOfferState::Standing {
             mark_offers(out);
         }

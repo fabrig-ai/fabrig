@@ -138,7 +138,7 @@ pub struct Domain {
     pub(crate) forge_limit_holds: temper_engine_domain_procedures::limit_holds::Holds,
     pub(crate) landing: temper_engine_domain_procedures::landing::Flights,
     pub(crate) application: Option<(Token, crate::Application)>,
-    pub(crate) handed_made: Map<u64, Token>,
+    pub(crate) handed_made: Map<u64, crate::route::land_offer::Handed>,
     pub(crate) moving_work: Option<(u64, Token)>,
     pub(crate) kinds: Box<[crate::KindValue]>,
     pub(crate) settings_parts: Map<u64, crate::route::settings_parts::Held>,

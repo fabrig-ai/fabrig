@@ -27,12 +27,13 @@ pub struct DelegateOpening {
     pub documents: Option<api::Commit>,
 }
 
-/// Where an admitted accept is working; the plan is held only until act one commits.
+/// Where an admitted multi-act accept is working; the plan is held until its first act commits.
 #[derive(Hash, Debug)]
 pub struct MilestoneOpening {
     pub holder: u64,
     pub offer: u32,
     pub plan: Option<Box<crate::MilestoneStart>>,
+    pub landing: Option<Box<crate::HandedOffer>>,
 }
 
 #[derive(Hash, Debug)]
@@ -286,6 +287,23 @@ impl Domain {
         finish(self, env, request, pending, outcome, out);
     }
 
+    /// Commit the preliminary update before starting the dependent work.
+    pub fn preliminary_update(
+        &mut self,
+        env: &Env<Limits>,
+        offer: &crate::HandedOffer,
+        task: u64,
+        out: &mut Queue<Request>,
+    ) -> Result<(), crate::LandRefusal> {
+        let update = super::domain::copy_repair::validate(self, offer, task)?;
+        super::domain::copy_repair::accept(self, env, task, update, out);
+        Ok(())
+    }
+
+    pub fn link_preliminary(&mut self, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
+        super::domain::copy_branch::link(self, offer, task, out);
+    }
+
     /// Retain the refusal and (if possible) replace the standing offer in the same decision.
     #[expect(clippy::too_many_arguments, reason = "the keyed application envelope accompanies the refusal")]
     pub fn refuse_stale_offer(
@@ -365,11 +383,8 @@ impl Domain {
     pub fn opening_offer(&self, request: Token) -> Option<&crate::HandedOffer> {
         match self.application.pending.get(&request)?.opening.as_ref()? {
             Opening::Offer(offer) => Some(offer),
-            Opening::Change
-            | Opening::Ways { .. }
-            | Opening::Delegate(_)
-            | Opening::Milestone(_)
-            | Opening::Work(_) => None,
+            Opening::Milestone(start) => start.landing.as_deref(),
+            Opening::Change | Opening::Ways { .. } | Opening::Delegate(_) | Opening::Work(_) => None,
         }
     }
 

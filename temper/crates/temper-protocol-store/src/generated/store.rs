@@ -1452,7 +1452,7 @@ pub fn copy_turn_to_domain(record: crate::v25::CopyTurn) -> temper_engine_domain
 }
 
 pub fn milestone_start_to_record(value: &temper_engine_domain_forge_vocabulary::MilestoneStart) -> Result<crate::v25::MilestoneStart, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::MilestoneStart { offer: field_000000, project: field_000001, person: field_000002, sign_in: field_000003, key: field_000004, digest: field_000005, budget: field_000006, milestone: field_000007, way: field_000008, after: field_000009, documents: field_000010, goals: field_000011, made: field_000012, refusal: field_000013 } = value;
+    let temper_engine_domain_forge_vocabulary::MilestoneStart { offer: field_000000, project: field_000001, person: field_000002, sign_in: field_000003, key: field_000004, digest: field_000005, budget: field_000006, milestone: field_000007, way: field_000008, after: field_000009, documents: field_000010, goals: field_000011, made: field_000012, refusal: field_000013, landing: field_000014, work: field_000015 } = value;
     Ok(crate::v25::MilestoneStart {
         offer: *field_000000,
         project: *field_000001,
@@ -1509,14 +1509,27 @@ pub fn milestone_start_to_record(value: &temper_engine_domain_forge_vocabulary::
                 Some(converted)
             }
             None => None,
+        },
+        landing: match field_000014 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        work: match field_000015 {
+            Some(item) => {
+                let converted = crate::records::by_hand::offered_start_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
-#[must_use]
-pub fn milestone_start_to_domain(record: crate::v25::MilestoneStart) -> temper_engine_domain_forge_vocabulary::MilestoneStart {
-    let crate::v25::MilestoneStart { offer: field_000000, project: field_000001, person: field_000002, sign_in: field_000003, key: field_000004, digest: field_000005, budget: field_000006, milestone: field_000007, way: field_000008, after: field_000009, documents: field_000010, goals: field_000011, made: field_000012, refusal: field_000013 } = record;
-    temper_engine_domain_forge_vocabulary::MilestoneStart {
+pub fn milestone_start_to_domain(record: crate::v25::MilestoneStart) -> Result<temper_engine_domain_forge_vocabulary::MilestoneStart, crate::v25::Problem> {
+    let crate::v25::MilestoneStart { offer: field_000000, project: field_000001, person: field_000002, sign_in: field_000003, key: field_000004, digest: field_000005, budget: field_000006, milestone: field_000007, way: field_000008, after: field_000009, documents: field_000010, goals: field_000011, made: field_000012, refusal: field_000013, landing: field_000014, work: field_000015 } = record;
+    Ok(temper_engine_domain_forge_vocabulary::MilestoneStart {
         offer: field_000000,
         project: field_000001,
         person: field_000002,
@@ -1572,8 +1585,22 @@ pub fn milestone_start_to_domain(record: crate::v25::MilestoneStart) -> temper_e
                 Some(converted)
             }
             None => None,
+        },
+        landing: match field_000014 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        work: match field_000015 {
+            Some(item) => {
+                let converted = Box::new(crate::records::by_hand::offered_start_to_domain(item)?);
+                Some(converted)
+            }
+            None => None,
         }
-    }
+    })
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
@@ -1692,10 +1719,9 @@ pub fn copy_record_to_record(value: &temper_engine_domain_forge_vocabulary::Copy
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
-#[must_use]
-pub fn copy_record_to_domain(record: crate::v25::CopyRecord) -> temper_engine_domain_forge_vocabulary::CopyRecord {
+pub fn copy_record_to_domain(record: crate::v25::CopyRecord) -> Result<temper_engine_domain_forge_vocabulary::CopyRecord, crate::v25::Problem> {
     let crate::v25::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004, saved: field_000005, next_offer: field_000006, offer: field_000007, change: field_000008, due: field_000009, conflicts: field_000010, asks: field_000011, saves_after: field_000012, turn: field_000013, offers: field_000014, older_offers: field_000015, tracked_from: field_000016, milestones: field_000017, work_lines: field_000018, repair_holding: field_000019, turn_from: field_000020 } = record;
-    temper_engine_domain_forge_vocabulary::CopyRecord {
+    Ok(temper_engine_domain_forge_vocabulary::CopyRecord {
         task: field_000000,
         repository: field_000001,
         base: field_000002,
@@ -1784,7 +1810,7 @@ pub fn copy_record_to_domain(record: crate::v25::CopyRecord) -> temper_engine_do
             let count = source.len();
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.into_boxed() {
-                let converted = milestone_start_to_domain(item);
+                let converted = milestone_start_to_domain(item)?;
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
@@ -1804,7 +1830,7 @@ pub fn copy_record_to_domain(record: crate::v25::CopyRecord) -> temper_engine_do
             }
             None => None,
         }
-    }
+    })
 }
 
 #[must_use]

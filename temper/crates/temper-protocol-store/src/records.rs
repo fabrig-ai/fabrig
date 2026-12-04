@@ -273,7 +273,7 @@ pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
         w::Value::Hold(value) => d::Stored::Hold(names::decode_hold(value, bounds)?),
         w::Value::LimitHold(row) => d::Stored::LimitHold(limit_holds::decode(row, bounds)?),
         w::Value::Copy(row) => {
-            let row = crate::generated::store::copy_record_to_domain(*row);
+            let row = crate::generated::store::copy_record_to_domain(*row).or(Err(Undecodable::Malformed))?;
             d::untag(row.repository).ok_or(Undecodable::Malformed)?;
             check_copy_holding(row.task, row.repair_holding.as_ref())?;
             if let Some(holding) = &row.repair_holding

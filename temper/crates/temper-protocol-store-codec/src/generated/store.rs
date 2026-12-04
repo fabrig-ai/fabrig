@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xa6, 0x3d, 0x4d, 0x9c, 0x4b, 0xb4, 0xc9, 0xae, 0x04, 0x7f, 0x6b, 0x76, 0x3c, 0x83, 0xb2, 0x7c, 0xf3, 0x71, 0x8c,
-    0xf3, 0x07, 0x96, 0x0b, 0xad, 0xd4, 0xe4, 0x2b, 0x3f, 0xc1, 0xd4, 0x9f, 0x96,
+    0x01, 0xc3, 0x39, 0xa6, 0x62, 0xd3, 0x6d, 0x02, 0xef, 0x59, 0x45, 0x1c, 0xf9, 0x13, 0x1e, 0xc4, 0x2d, 0x70, 0x49,
+    0x07, 0x5c, 0xa1, 0x37, 0x7c, 0x3e, 0x04, 0xd0, 0xd4, 0xd2, 0x7d, 0x16, 0xec,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -60,6 +60,9 @@ pub struct Limits {
     pub copy_offer_hook_some: u32,
     pub copy_offer_goals: u32,
     pub older_offer_way_some: u32,
+    pub offered_start_words: u32,
+    pub offered_start_start: u32,
+    pub offered_start_recipes: u32,
     pub milestone_start_way: u32,
     pub milestone_start_goals: u32,
     pub milestone_start_made: u32,
@@ -551,6 +554,9 @@ pub const CEILINGS: Limits = Limits {
     copy_offer_hook_some: 64,
     copy_offer_goals: 16,
     older_offer_way_some: 32,
+    offered_start_words: 16_642,
+    offered_start_start: 32,
+    offered_start_recipes: 4_194_304,
     milestone_start_way: 32,
     milestone_start_goals: 16,
     milestone_start_made: 16,
@@ -1042,6 +1048,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_offer_hook_some",
     "copy_offer_goals",
     "older_offer_way_some",
+    "offered_start_words",
+    "offered_start_start",
+    "offered_start_recipes",
     "milestone_start_way",
     "milestone_start_goals",
     "milestone_start_made",
@@ -1537,6 +1546,9 @@ impl Limits {
             self.copy_offer_hook_some,
             self.copy_offer_goals,
             self.older_offer_way_some,
+            self.offered_start_words,
+            self.offered_start_start,
+            self.offered_start_recipes,
             self.milestone_start_way,
             self.milestone_start_goals,
             self.milestone_start_made,
@@ -2033,6 +2045,9 @@ impl Limits {
             copy_offer_hook_some: self.copy_offer_hook_some.min(most),
             copy_offer_goals: self.copy_offer_goals.min(most),
             older_offer_way_some: self.older_offer_way_some.min(most),
+            offered_start_words: self.offered_start_words.min(most),
+            offered_start_start: self.offered_start_start.min(most),
+            offered_start_recipes: self.offered_start_recipes.min(most),
             milestone_start_way: self.milestone_start_way.min(most),
             milestone_start_goals: self.milestone_start_goals.min(most),
             milestone_start_made: self.milestone_start_made.min(most),
@@ -2537,6 +2552,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_OFFER_HOOK,
     paths::COPY_OFFER_GOALS,
     paths::OLDER_OFFER_WAY,
+    paths::OFFERED_START_WORDS,
+    paths::OFFERED_START_START,
+    paths::OFFERED_START_RECIPES,
     paths::MILESTONE_START_WAY,
     paths::MILESTONE_START_GOALS,
     paths::MILESTONE_START_MADE,
@@ -3220,6 +3238,12 @@ pub mod paths {
     pub const COPY_TURN_ATTEMPT: Path = Path::new("CopyTurn.attempt");
     pub const COPY_TURN_START: Path = Path::new("CopyTurn.start");
     pub const COPY_TURN_TAIL: Path = Path::new("CopyTurn (tail)");
+    pub const OFFERED_START_REPOSITORY: Path = Path::new("OfferedStart.repository");
+    pub const OFFERED_START_COMMIT: Path = Path::new("OfferedStart.commit");
+    pub const OFFERED_START_WORDS: Path = Path::new("OfferedStart.words");
+    pub const OFFERED_START_START: Path = Path::new("OfferedStart.start");
+    pub const OFFERED_START_RECIPES: Path = Path::new("OfferedStart.recipes");
+    pub const OFFERED_START_TAIL: Path = Path::new("OfferedStart (tail)");
     pub const MILESTONE_START_OFFER: Path = Path::new("MilestoneStart.offer");
     pub const MILESTONE_START_PROJECT: Path = Path::new("MilestoneStart.project");
     pub const MILESTONE_START_PERSON: Path = Path::new("MilestoneStart.person");
@@ -3234,6 +3258,8 @@ pub mod paths {
     pub const MILESTONE_START_GOALS: Path = Path::new("MilestoneStart.goals");
     pub const MILESTONE_START_MADE: Path = Path::new("MilestoneStart.made");
     pub const MILESTONE_START_REFUSAL: Path = Path::new("MilestoneStart.refusal");
+    pub const MILESTONE_START_LANDING: Path = Path::new("MilestoneStart.landing");
+    pub const MILESTONE_START_WORK: Path = Path::new("MilestoneStart.work");
     pub const MILESTONE_START_TAIL: Path = Path::new("MilestoneStart (tail)");
     pub const COPY_RECORD_TASK: Path = Path::new("CopyRecord.task");
     pub const COPY_RECORD_REPOSITORY: Path = Path::new("CopyRecord.repository");
@@ -9616,6 +9642,72 @@ impl Record for CopyTurn {
     }
 }
 
+// Type: OfferedStart.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OfferedStart {
+    pub repository: u64,
+    pub commit: [u8; 32],
+    pub words: Box<[u8]>,
+    pub start: Box<[u8]>,
+    pub recipes: Box<[u8]>,
+}
+
+// Record: OfferedStart.
+impl OfferedStart {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_start_words) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_start_start) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_start_recipes) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 52;
+}
+
+impl Record for OfferedStart {
+    type Limits = Limits;
+    const TAIL: Path = paths::OFFERED_START_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferedStart")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferedStart")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.repository, limits, out, paths::OFFERED_START_REPOSITORY)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::OFFERED_START_COMMIT)?;
+        field::write(field::Bytes { limit: limits.offered_start_words.min(CEILINGS.offered_start_words) }, &self.words, limits, out, paths::OFFERED_START_WORDS)?;
+        field::write(field::Bytes { limit: limits.offered_start_start.min(CEILINGS.offered_start_start) }, &self.start, limits, out, paths::OFFERED_START_START)?;
+        field::write(field::Bytes { limit: limits.offered_start_recipes.min(CEILINGS.offered_start_recipes) }, &self.recipes, limits, out, paths::OFFERED_START_RECIPES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            repository: field::read(field::U64, limits, reader, paths::OFFERED_START_REPOSITORY)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::OFFERED_START_COMMIT)?,
+            words: field::read(field::Bytes { limit: limits.offered_start_words.min(CEILINGS.offered_start_words) }, limits, reader, paths::OFFERED_START_WORDS)?,
+            start: field::read(field::Bytes { limit: limits.offered_start_start.min(CEILINGS.offered_start_start) }, limits, reader, paths::OFFERED_START_START)?,
+            recipes: field::read(field::Bytes { limit: limits.offered_start_recipes.min(CEILINGS.offered_start_recipes) }, limits, reader, paths::OFFERED_START_RECIPES)?,
+        })
+    }
+}
+
 // Type: MilestoneStart.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MilestoneStart {
@@ -9633,6 +9725,8 @@ pub struct MilestoneStart {
     pub goals: List<OfferGoal>,
     pub made: List<u64>,
     pub refusal: Option<Box<[u8]>>,
+    pub landing: Option<u64>,
+    pub work: Option<OfferedStart>,
 }
 
 // Record: MilestoneStart.
@@ -9658,11 +9752,15 @@ impl MilestoneStart {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, milestone_start_made), item: 16, size: size_of::<u64>() },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, milestone_start_refusal_some) },
         skein_codec::bounds::Node::Option { item: 18 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 15, 17, 19] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 20 },
+        skein_codec::bounds::Node::Named("OfferedStart"),
+        skein_codec::bounds::Node::Option { item: 22 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 15, 17, 19, 21, 23] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 148;
+    pub const ENCODED_AT_ZERO: u64 = 210;
 }
 
 impl Record for MilestoneStart {
@@ -9701,6 +9799,8 @@ impl Record for MilestoneStart {
         field::write(field::Sequence { limit: limits.milestone_start_goals.min(CEILINGS.milestone_start_goals), minimum: 25, item: field::Nested }, &self.goals, limits, out, paths::MILESTONE_START_GOALS)?;
         field::write(field::Sequence { limit: limits.milestone_start_made.min(CEILINGS.milestone_start_made), minimum: 8, item: field::U64 }, &self.made, limits, out, paths::MILESTONE_START_MADE)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.milestone_start_refusal_some.min(CEILINGS.milestone_start_refusal_some) } }, &self.refusal, limits, out, paths::MILESTONE_START_REFUSAL)?;
+        field::write(field::Optional { item: field::U64 }, &self.landing, limits, out, paths::MILESTONE_START_LANDING)?;
+        field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::MILESTONE_START_WORK)?;
         Ok(())
     }
 
@@ -9720,6 +9820,8 @@ impl Record for MilestoneStart {
             goals: field::read(field::Sequence { limit: limits.milestone_start_goals.min(CEILINGS.milestone_start_goals), minimum: 25, item: field::Nested }, limits, reader, paths::MILESTONE_START_GOALS)?,
             made: field::read(field::Sequence { limit: limits.milestone_start_made.min(CEILINGS.milestone_start_made), minimum: 8, item: field::U64 }, limits, reader, paths::MILESTONE_START_MADE)?,
             refusal: field::read(field::Optional { item: field::Bytes { limit: limits.milestone_start_refusal_some.min(CEILINGS.milestone_start_refusal_some) } }, limits, reader, paths::MILESTONE_START_REFUSAL)?,
+            landing: field::read(field::Optional { item: field::U64 }, limits, reader, paths::MILESTONE_START_LANDING)?,
+            work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MILESTONE_START_WORK)?,
         })
     }
 }
@@ -9832,7 +9934,7 @@ impl Record for CopyRecord {
         field::write(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 117, item: field::Nested }, &self.offers, limits, out, paths::COPY_RECORD_OFFERS)?;
         field::write(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, &self.older_offers, limits, out, paths::COPY_RECORD_OLDER_OFFERS)?;
         field::write(field::U32, &self.tracked_from, limits, out, paths::COPY_RECORD_TRACKED_FROM)?;
-        field::write(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 96, item: field::Nested }, &self.milestones, limits, out, paths::COPY_RECORD_MILESTONES)?;
+        field::write(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 98, item: field::Nested }, &self.milestones, limits, out, paths::COPY_RECORD_MILESTONES)?;
         field::write(field::U64, &self.work_lines, limits, out, paths::COPY_RECORD_WORK_LINES)?;
         field::write(field::Optional { item: field::Nested }, &self.repair_holding, limits, out, paths::COPY_RECORD_REPAIR_HOLDING)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.turn_from, limits, out, paths::COPY_RECORD_TURN_FROM)?;
@@ -9858,7 +9960,7 @@ impl Record for CopyRecord {
             offers: field::read(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 117, item: field::Nested }, limits, reader, paths::COPY_RECORD_OFFERS)?,
             older_offers: field::read(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, limits, reader, paths::COPY_RECORD_OLDER_OFFERS)?,
             tracked_from: field::read(field::U32, limits, reader, paths::COPY_RECORD_TRACKED_FROM)?,
-            milestones: field::read(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 96, item: field::Nested }, limits, reader, paths::COPY_RECORD_MILESTONES)?,
+            milestones: field::read(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 98, item: field::Nested }, limits, reader, paths::COPY_RECORD_MILESTONES)?,
             work_lines: field::read(field::U64, limits, reader, paths::COPY_RECORD_WORK_LINES)?,
             repair_holding: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_RECORD_REPAIR_HOLDING)?,
             turn_from: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::COPY_RECORD_TURN_FROM)?,
@@ -51967,6 +52069,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "OfferRequester", nodes: OfferRequester::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferStarted", nodes: OfferStarted::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferWork", nodes: OfferWork::SHAPE },
+    skein_codec::bounds::Declaration { name: "OfferedStart", nodes: OfferedStart::SHAPE },
     skein_codec::bounds::Declaration { name: "OlderOffer", nodes: OlderOffer::SHAPE },
     skein_codec::bounds::Declaration { name: "Open", nodes: Open::SHAPE },
     skein_codec::bounds::Declaration { name: "OpenPull", nodes: OpenPull::SHAPE },
@@ -52261,6 +52364,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_offer_hook_some,
     CEILINGS.copy_offer_goals,
     CEILINGS.older_offer_way_some,
+    CEILINGS.offered_start_words,
+    CEILINGS.offered_start_start,
+    CEILINGS.offered_start_recipes,
     CEILINGS.milestone_start_way,
     CEILINGS.milestone_start_goals,
     CEILINGS.milestone_start_made,

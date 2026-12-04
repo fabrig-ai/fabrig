@@ -519,8 +519,8 @@ impl CopyRecord {
     }
 }
 
-/// A milestone accept's checkpoint (temper/docs/design/domain/copies/offers.md, 3.3).
-/// The accepting party's key and the length of `made` name the next act.
+/// A multi-act accept's checkpoint (temper/docs/design/domain/copies/offers.md, 3.3–3.4).
+/// The accepting party's key and the saved progress name the next act.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct MilestoneStart {
     pub offer: u32,
@@ -540,6 +540,38 @@ pub struct MilestoneStart {
     pub made: Box<[u64]>,
     /// Set before issuing the compensating Cancel.
     pub refusal: Option<Box<[u8]>>,
+    /// A landing selected by this accept, distinct from an incidental wait in `after`.
+    pub landing: Option<u64>,
+    /// The work's checked inputs until its root exists; no party authority is kept here.
+    pub work: Option<Box<OfferedStart>>,
+}
+
+impl MilestoneStart {
+    #[must_use]
+    pub const fn starting_task(&self) -> u64 {
+        if self.milestone != 0 {
+            self.milestone
+        } else if let Some(task) = self.landing {
+            task
+        } else {
+            0
+        }
+    }
+
+    #[must_use]
+    pub const fn dependency(&self) -> Option<u64> {
+        if self.landing.is_some() { self.landing } else { self.after }
+    }
+}
+
+/// The checked delegate or gathering start, kept while its landing is committed separately.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OfferedStart {
+    pub repository: u64,
+    pub commit: Commit,
+    pub words: Box<[u8]>,
+    pub start: Box<[u8]>,
+    pub recipes: jig_domain_core_vocabulary::tasks::Recipes,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

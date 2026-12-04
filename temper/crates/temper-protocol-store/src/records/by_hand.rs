@@ -29,6 +29,7 @@ pub use super::landing::{
 };
 pub use super::landing_log::{logged_landing_to_domain, logged_landing_to_record};
 pub use super::landing_log::{logged_verdict_to_domain, logged_verdict_to_record};
+pub use super::milestones::{offered_start_to_domain, offered_start_to_record};
 pub use super::names::{segments_to_domain, segments_to_record};
 pub use super::reds::{red_reply_to_domain, red_reply_to_record};
 pub use super::reds::{red_to_domain, red_to_record};

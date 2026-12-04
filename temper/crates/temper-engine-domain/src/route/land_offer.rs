@@ -14,9 +14,9 @@ use jig_domain_contract::{
 use skein_lib::{Env, Id, List, Queue, Token, bytes};
 use temper_engine_domain_settings::work::resolution::{Selection, StartRecipe};
 use temper_engine_domain_ways::{
-    RECIPE_CHANGE,
+    RECIPE_CHANGE, WorkValues,
     work::{
-        accept::{Holder, Selected, gathering, landing_words, offer_start, refused, select},
+        accept::{Holder, LandingStep, Selected, gathering, landing_words, offer_start, refused, select},
         change::change_text,
         offers::{exits, select_exit},
         party, tool_refusal_words,
@@ -68,7 +68,7 @@ pub(super) fn admitted(
             return;
         }
     };
-    let Selected { offer, repair, after } = selected;
+    let Selected { offer, repair, after, landing } = selected;
     match check_exit(domain, env, decision, call.project, person, &offer.offer) {
         ExitCheck::Stale(stale) => {
             let StaleExit { reason, replacement } = *stale;
@@ -79,6 +79,12 @@ pub(super) fn admitted(
             domain.forge.opening(&judge, request, token, retention, Some(why), &mut out);
         }
         ExitCheck::Ready(CapturedStart::Delegate(exit)) => {
+            if let Some(step) = landing {
+                milestone::land_first(
+                    domain, env, decision, admission, person, caller, call, offer, step, *exit, holder, creating,
+                );
+                return;
+            }
             if gathering(&exit) {
                 milestone::start(domain, env, admission, person, caller, call, offer, after, *exit, creating, &mut out);
             } else {
@@ -148,12 +154,20 @@ fn select_call(
         (None, None)
     };
     let opening_way = if let Some(row) = row { row.opening_way() } else { None };
-    let selected = select(person, call, copy, holder_facts.as_ref(), change_phase, opening_way)?;
-    if let Some(change) = selected.repair
-        && let Some(row) = row
-        && row.copy_update.is_some()
+    let mut selected = select(person, call, copy, holder_facts.as_ref(), change_phase, opening_way)?;
+    if let Some(row) = row
+        && let Some(update) = &row.copy_update
     {
-        return Err(forge::LandRefusal::Busy { change });
+        if let Some(change) = selected.repair {
+            return Err(forge::LandRefusal::Busy { change });
+        }
+        if let Some(LandingStep::Update(change)) = selected.landing {
+            if update.holder == call.task && update.number == call.offer {
+                selected.landing = Some(LandingStep::Wait(change));
+            } else {
+                return Err(forge::LandRefusal::Busy { change });
+            }
+        }
     }
     Ok(selected)
 }
@@ -239,16 +253,28 @@ fn prepare(
             .ok_or(core_error.clone())?;
     let commit = forge::commit_text(&offer.offer.commit);
     let words = landing_words(person, call, &commit, &repository.landing, &offer.offer.body);
+    let (call, expected_way, expected_recipe) = if let Some(landing) = &offer.offer.landing {
+        (
+            forge::AcceptOffer { budget: forge::OpenBudget::Amount(0), ..call },
+            Some(landing.way.as_ref()),
+            landing.recipe.as_ref(),
+        )
+    } else {
+        (call, offer.offer.way.as_deref(), offer.offer.recipe.as_ref())
+    };
     let start = offer_start(call, words, None);
     let roster = super::findings::roster(domain, env, call.project);
     let selection = Selection { person, start: StartRecipe::Way(way), origin, grant: None, roster: roster.as_ref() };
-    let resolved = match work::resolution(domain, env, decision, call.project, &selection, &start.values) {
+    // A preliminary landing keeps the recipe's budget. Only a recipe
+    // left to the caller takes the zero supplied by `start` at filling.
+    let values = if offer.offer.landing.is_some() { &WorkValues::EMPTY } else { &start.values };
+    let resolved = match work::resolution(domain, env, decision, call.project, &selection, values) {
         Ok(resolved) => resolved,
         Err(why) => return Err(landing_refusal(call, why)),
     };
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes the selected start");
-    if Some(resolved.recipes.name.as_ref()) != offer.offer.way.as_deref()
-        || change_text(&recipe.parameters, RECIPE_CHANGE) != Some(offer.offer.recipe.as_ref())
+    if Some(resolved.recipes.name.as_ref()) != expected_way
+        || change_text(&recipe.parameters, RECIPE_CHANGE) != Some(expected_recipe)
     {
         return Err(core_error);
     }
@@ -395,20 +421,30 @@ pub(super) fn creation(domain: &mut Domain, env: &Env<Limits>, request: Token, o
         }
         return;
     }
-    if domain.forge.opening_offer(request).is_none() {
-        return;
-    }
+    let Some(offer) = domain.forge.opening_offer(request) else { return };
+    let handed = Handed {
+        holder: offer.holder,
+        finish: if offer.offer.finish == forge::FinishHook::Other { Some(offer.offer.base) } else { None },
+        way: if let Some(landing) = &offer.offer.landing {
+            landing.way.clone()
+        } else {
+            offer.offer.way.clone().expect("only a named offer opens a change")
+        },
+    };
     if let Some(context) = domain.forge.procedure_context(*first).cloned() {
-        made(domain, env, request, &context);
+        made(domain, env, handed, &context);
     } else {
-        domain.handed_made.insert(*first, request).expect("bounded opening tasks in the decision");
+        domain.handed_made.insert(*first, handed).expect("bounded opening tasks in the decision");
     }
 }
 
-pub(super) fn made(domain: &mut Domain, env: &Env<Limits>, request: Token, context: &tasks::RunContext) {
-    let Some(offer) = domain.forge.opening_offer(request) else { return };
-    let holder = offer.holder;
-    let pin = if offer.offer.finish == forge::FinishHook::Other { Some(offer.offer.base) } else { None };
-    let way = offer.offer.way.clone().expect("only a named offer opens a change");
-    forge_route::register_handed(domain, env, context, holder, pin, &way);
+#[derive(Hash, Debug)]
+pub(crate) struct Handed {
+    holder: u64,
+    finish: Option<skein_forge::api::Commit>,
+    way: Box<[u8]>,
+}
+
+pub(super) fn made(domain: &mut Domain, env: &Env<Limits>, handed: Handed, context: &tasks::RunContext) {
+    forge_route::register_handed(domain, env, context, handed.holder, handed.finish, &handed.way);
 }

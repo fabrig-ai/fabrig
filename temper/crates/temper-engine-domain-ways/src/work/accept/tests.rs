@@ -22,6 +22,30 @@ fn an_offer_pin_cannot_substitute_for_a_bound_recipe() {
     assert_eq!(offered_branch(&row), None);
 }
 
+fn offer(state: State) -> forge::CopyOffer {
+    forge::CopyOffer {
+        landing: None,
+        kept_at: skein_lib::Wall::EPOCH,
+        goals: Box::default(),
+        documents: None,
+        number: 2,
+        commit: [2; 32],
+        base: [1; 32],
+        finish: forge::FinishHook::None,
+        title: Box::new([]),
+        body: Box::new([]),
+        repairs: Some(forge::CopyRepair { change: 88, head: [4; 32] }),
+        state,
+        way: Some(b"land".as_slice().into()),
+        revision: 0,
+        recipe: Box::new([]),
+        spend: None,
+        prompt: Box::new([]),
+        hook: None,
+        recipe_digest: None,
+    }
+}
+
 fn selected(
     person: u64,
     ask: u32,
@@ -36,27 +60,7 @@ fn selected(
     let copy = if let Some(state) = state {
         let mut row = forge::CopyRecord::new(task, 1, [1; 32]);
         row.next_offer = 3;
-        row.offer = Some(forge::CopyOffer {
-            landing: None,
-            kept_at: skein_lib::Wall::EPOCH,
-            goals: Box::default(),
-            documents: None,
-            number: 2,
-            commit: [2; 32],
-            base: [1; 32],
-            finish: forge::FinishHook::None,
-            title: Box::new([]),
-            body: Box::new([]),
-            repairs: Some(forge::CopyRepair { change: 88, head: [4; 32] }),
-            state,
-            way: Some(b"land".as_slice().into()),
-            revision: 0,
-            recipe: Box::new([]),
-            spend: None,
-            prompt: Box::new([]),
-            hook: None,
-            recipe_digest: None,
-        });
+        row.offer = Some(offer(state));
         if busy {
             row.change = Some(CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None });
         }
@@ -83,6 +87,29 @@ fn only_the_opening_way_can_pass_the_busy_check() {
             Err(why) => Err(why),
         };
         assert_eq!(repair, wanted);
+    }
+}
+
+#[test]
+fn a_preliminary_landing_opens_waits_or_updates_only_in_its_way() {
+    const LAND: &[u8] = b"land";
+    const SHIP: &[u8] = b"ship";
+    const CHANGE: u64 = 88;
+    let mut offer = offer(State::Standing);
+    offer.way = Some(b"goal".as_slice().into());
+    offer.recipe_digest = Some(PIN);
+    let live = CopyChange { task: CHANGE, offer: 1, commit: Some([3; 32]), landed: false, onto: None };
+    let own = CopyChange { offer: offer.number, ..live };
+    let cases = [
+        (None, None, offer.repairs, Ok(LandingStep::Open)),
+        (Some(own), Some(LAND), None, Ok(LandingStep::Wait(CHANGE))),
+        (Some(live), Some(LAND), offer.repairs, Ok(LandingStep::Update(CHANGE))),
+        (Some(live), Some(LAND), None, Err(Why::Busy { change: CHANGE })),
+        (Some(live), Some(SHIP), offer.repairs, Err(Why::Busy { change: CHANGE })),
+    ];
+    for (change, way, repairs, expected) in cases {
+        offer.repairs = repairs;
+        assert_eq!(landing_step(&offer, LAND, change, way), expected);
     }
 }
 
