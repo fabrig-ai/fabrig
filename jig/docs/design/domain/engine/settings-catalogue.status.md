@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [settings-catalogue.md](settings-catalogue.md).
 
-- **Not yet:** 1: a returning model takes the admitted effort by its saved name and records any held fallback. [in flight: change 32506]
 
 - **Design departs:** 1: from the request of 2026-12-02 that an own
   model give its name back. A task's stored choice follows the name

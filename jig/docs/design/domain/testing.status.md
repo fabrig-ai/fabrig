@@ -2,7 +2,6 @@
 
 2026-12-03. Where jig's code lags or departs from [testing.md](testing.md).
 
-- **Not yet:** 4: check saved effort identity and exact move eligibility across edits and cold restarts in the core world. [in flight: change 32508]
 
 - **Design departs:** 4: temper-engine-domain's `Domain::drain_facts`
   stays on the root, compiled in every build and hidden from the

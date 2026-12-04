@@ -2,9 +2,6 @@
 
 2026-12-03. Where jig's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 3: check positional inputs by their names in the admitting model's declaration. [in flight: change 32495]
-- **Not yet:** 3: bind admitted first and later choices, compare amendments by name and validate kept choices against their held evidence. [in flight: change 32505]
-- **Not yet:** 3: run and report the bound effort even after its position or current declaration changes. [in flight: change 32507]
 
 
 
