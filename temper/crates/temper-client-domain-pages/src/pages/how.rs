@@ -197,7 +197,7 @@ pub struct Reaches {
 }
 
 #[must_use]
-pub fn reaches(classes: &Classes) -> Reaches {
+pub fn reaches(classes: &Classes, budgets: c::Budgets) -> Reaches {
     let mut decide = List::uncapped();
     let mut ask = List::uncapped();
     let mut wait = List::uncapped();
@@ -205,7 +205,7 @@ pub fn reaches(classes: &Classes) -> Reaches {
     settings_lines(classes, Class::AskAway, &mut ask);
     settings_lines(classes, Class::Ask, &mut ask);
     for kind in Kind::ALL {
-        if kind.fixed() {
+        if kind.fixed() && (budgets == c::Budgets::On || kind != Kind::Money) {
             wait.push(Line { subject: Subject::Kind(kind), item: 0, class: Class::Wait }).expect("fixed kinds fit");
         }
     }

@@ -5,6 +5,7 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
+use jig_client::contract::Budgets;
 use skein_lib::{
     List, Wall,
     bytes::{concat, copy_of},
@@ -74,6 +75,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words) -> Option<Head> {
         line = concat(&[&line, &words.say(Word::TriagerOf, &[Hole::Name(project.clone())])]);
     }
     if refused.is_none()
+        && let Some(me) = root.pages().me(root.client())
+        && me.budgets == Budgets::On
         && let Some((spent, budget)) = talk.spend()
     {
         let period = if team::weekly(root, talk.project) { Word::ThisWeek } else { Word::ThisPeriod };
@@ -95,10 +98,13 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words) -> Option<Head> {
     };
     Some(Head { project, name, address: tui.address().clone(), line, now, refused, columns: tui.columns() })
 }
-pub(crate) fn session(talk: &Talking, words: &Words, wall: Wall) -> Option<Box<[u8]>> {
+pub(crate) fn session(root: &Domain, talk: &Talking, words: &Words, wall: Wall) -> Option<Box<[u8]>> {
     let open = talk.open()?;
     let mut line = words.say(Word::SessionMinutes, &[Hole::Number(minutes(open.opened, wall))]);
-    if let Some(cost) = talk.cost() {
+    if let Some(me) = root.pages().me(root.client())
+        && me.budgets == Budgets::On
+        && let Some(cost) = talk.cost()
+    {
         line = concat(&[
             &line,
             &words.say(Word::Separator, &[]),

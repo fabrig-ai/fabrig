@@ -115,6 +115,35 @@ fn budget_rows_cut_the_standing_tasks_title_in_both_shells() {
 }
 
 #[test]
+fn how_hides_only_the_money_line_from_what_reaches_you() {
+    use jig_client::contract::Budgets;
+    use temper_client_view_kit as kit;
+    let (mut root, watch, ..) = kit::root_at_with_classes(
+        d::Address::Settings { project: f::PROJECT },
+        &f::limits(),
+        b"Shop",
+        None,
+        None,
+        None,
+        Some(&[]),
+        true,
+        Some(&temper_protocol_reaches::Classes::stock()),
+    );
+    for (budgets, visible) in [(Budgets::On, true), (Budgets::Off, false)] {
+        let mut me = kit::fixture_me(b"Shop");
+        me.budgets = budgets;
+        kit::deliver_me(&mut root, watch, me);
+        for words in [f::browser_words(), f::words()] {
+            let tree = super::too_large::shown(&root, &words);
+            let wait = named(tree.nodes(), Role::Group, b"Always waits for you");
+            let items = subtree(&tree, wait);
+            assert_eq!(items.iter().any(|n| n.name.as_deref() == Some(b"money past a budget")), visible);
+            named(items, Role::Item, b"changes to this page");
+        }
+    }
+}
+
+#[test]
 fn away_refusal_replaces_only_the_settings_control_and_keeps_the_frame_fact() {
     use jig_client::{Family, Up};
     use skein_lib::Wall;

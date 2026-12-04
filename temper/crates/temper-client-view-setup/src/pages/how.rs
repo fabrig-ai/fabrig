@@ -6,6 +6,7 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
+use jig_client::contract::Budgets;
 use skein_lib::bytes::{concat, copy_of};
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
@@ -151,7 +152,11 @@ pub(crate) fn roles(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bi
     b.close();
 }
 pub(crate) fn budgets(b: &mut Builder, root: &Domain, w: &Words, project: u32) {
-    draw_budgets(b, w, &how::parts(&how::facts(root, project)));
+    if let Some(me) = root.pages().me(root.client())
+        && me.budgets == Budgets::On
+    {
+        draw_budgets(b, w, &how::parts(&how::facts(root, project)));
+    }
 }
 pub(crate) fn draw_budgets(b: &mut Builder, w: &Words, parts: &how::Parts) {
     if parts.standing.is_empty() && parts.standing_too_large.is_none() {
@@ -205,7 +210,11 @@ pub(crate) fn reaches(
     b.close();
     if parts.reaches {
         let classes = root.forge().classes(project).expect("parts names read classes");
-        let columns = how::reaches(classes);
+        let budgets = match root.pages().me(root.client()) {
+            Some(me) => me.budgets,
+            None => Budgets::Off,
+        };
+        let columns = how::reaches(classes, budgets);
         b.open(Role::Slot);
         b.style(look::HOW_REACHES);
         column(b, w, classes, &columns.decide, Word::HowReachDecide, &w.say(Word::HowReachDecideNote, &[]));

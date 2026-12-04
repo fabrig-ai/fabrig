@@ -8066,6 +8066,29 @@ fn english_language(
 }
 
 #[cfg(test)]
+mod help_tests {
+    use super::{Segment, Shell, english_language};
+
+    #[test]
+    fn no_shared_phrase_names_a_budgets_help_page() {
+        for shell in [Shell::Browser, Shell::Terminal] {
+            let (_, language) = english_language(1, 256, shell, 513).expect("bounded English");
+            for phrase in &language.phrases {
+                for form in &phrase.forms {
+                    for segment in &form.segments {
+                        if let Segment::Text(text) = segment {
+                            for command in [b"temper help budget".as_slice(), b"temper help weekly-budget"] {
+                                assert!(skein_lib::bytes::find(text, command).is_none(), "{:?}", phrase.id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn english_declarations() -> [(&'static str, u64, u64); 3] {
     let mut most_phrases = 0_u64;
     let mut most_segments = 0_u64;

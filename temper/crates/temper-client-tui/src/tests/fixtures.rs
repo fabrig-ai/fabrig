@@ -35,6 +35,9 @@ pub(super) fn note_call(tool: &[u8], outcome: &[u8], failed: bool) -> c::Block {
 
 const ROLE_CHOICES: &[u8] = "That's a rule for every port. Add it to my rules?\n\n1. Yes, add it — it applies from my next run\n2. Just for this port\n3. Tell it something else".as_bytes();
 pub(super) fn talk_root(case: &str, calls: &[c::Block]) -> Domain {
+    talk_root_with_budgets(case, calls, c::Budgets::On)
+}
+pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c::Budgets) -> Domain {
     use conversation::{ATTEMPT, Input, line, root, task, text, turn, words};
     let mut role = task();
     role.chip.title = c::DocumentText::complete(text(b"Porter"));
@@ -76,6 +79,7 @@ pub(super) fn talk_root(case: &str, calls: &[c::Block]) -> Domain {
         working,
         now: case != "no Now",
         weekly: case != "period",
+        budgets,
         task: Some(Box::new(role)),
         rows: rows.into_boxed(),
         ..Input::empty()

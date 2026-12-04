@@ -12,7 +12,7 @@ use crate::{
     words::{TimeForm, Times, Word, Words},
 };
 use alloc::boxed::Box;
-use jig_client::contract::HeldRole;
+use jig_client::contract::{Budgets, HeldRole};
 use skein_ui::{Builder, Role, Run, Style, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
@@ -20,20 +20,27 @@ use temper_client_domain::{
 };
 
 pub fn main(b: &mut Builder, root: &Domain, w: &Words, project: u32, bindings: &mut Bindings, times: &mut Times) {
-    let name = match super::project_name(root.pages().me(root.client()), project) {
+    let me = root.pages().me(root.client());
+    let name = match super::project_name(me, project) {
         Some(name) => name,
         None => w.say(Word::Project, &[Hole::Number(u64::from(project))]),
     };
-    draw(b, w, &name, &team::shown_at(root, project, times.now), project, bindings, times);
+    let budgets = match me {
+        Some(me) => me.budgets,
+        None => Budgets::Off,
+    };
+    draw(b, w, &name, &team::shown_at(root, project, times.now), project, budgets, bindings, times);
 }
 
 /// The main column from what Team shows.
+#[expect(clippy::too_many_arguments, reason = "the page draws its facts with the current deployment budgets switch")]
 pub(crate) fn draw(
     b: &mut Builder,
     w: &Words,
     project_name: &[u8],
     shown: &team::Shown,
     project: u32,
+    budgets: Budgets,
     bindings: &mut Bindings,
     times: &mut Times,
 ) {
@@ -62,8 +69,8 @@ pub(crate) fn draw(
     b.close();
     if let Some(facts) = shown.facts() {
         let parts = team::parts(facts);
-        areas::draw(b, w, project, project_name, facts, &parts, bindings);
-        standing(b, w, project, facts, bindings, times);
+        areas::draw(b, w, project, project_name, facts, &parts, budgets, bindings);
+        standing(b, w, project, facts, budgets, bindings, times);
         if let Some(refused) = facts.too_large.follows {
             refusal_section(b, w, Word::TeamFollows, refused);
         }
@@ -191,7 +198,15 @@ fn refusal_section(b: &mut Builder, w: &Words, word: Word, refused: jig_client::
     b.close();
 }
 
-fn standing(b: &mut Builder, w: &Words, project: u32, facts: &team::Facts, bindings: &mut Bindings, times: &mut Times) {
+fn standing(
+    b: &mut Builder,
+    w: &Words,
+    project: u32,
+    facts: &team::Facts,
+    budgets: Budgets,
+    bindings: &mut Bindings,
+    times: &mut Times,
+) {
     let parts = team::parts(facts);
     if let Some(refused) = facts.too_large.standing {
         refusal_section(b, w, Word::TeamStanding, refused);
@@ -235,7 +250,13 @@ fn standing(b: &mut Builder, w: &Words, project: u32, facts: &team::Facts, bindi
                     owner_follows(b, w, &parts, owner);
                     b.close();
                 }
-                text(b, Role::Text, &w.say(Word::TeamSpend, &[Hole::Number(role.spent), Hole::Number(role.budget)]));
+                if budgets == Budgets::On {
+                    text(
+                        b,
+                        Role::Text,
+                        &w.say(Word::TeamSpend, &[Hole::Number(role.spent), Hole::Number(role.budget)]),
+                    );
+                }
                 b.close();
             }
             b.close();
@@ -252,7 +273,7 @@ fn standing(b: &mut Builder, w: &Words, project: u32, facts: &team::Facts, bindi
                     Some(card) if card.task == role.task => Some(card),
                     Some(_) | None => None,
                 };
-                card(b, w, project, role, detail, &parts, facts.too_large.card, bindings, times);
+                card(b, w, project, role, detail, &parts, facts.too_large.card, budgets, bindings, times);
                 break;
             }
         }
@@ -273,6 +294,7 @@ fn card(
     facts: Option<&team::Card>,
     parts: &team::Parts,
     refused: Option<jig_client::TooLarge>,
+    budgets: Budgets,
     bindings: &mut Bindings,
     times: &mut Times,
 ) {
@@ -385,7 +407,7 @@ fn card(
                 wakes::draw(b, w, facts, parts.wakes_cut, bindings, times);
             }
             if parts.sessions {
-                sessions::draw(b, w, &facts.sessions);
+                sessions::draw(b, w, &facts.sessions, budgets);
             }
             if parts.report
                 && let Some(report) = &facts.report
