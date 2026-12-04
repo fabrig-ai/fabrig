@@ -96,7 +96,7 @@ still local and give the agent a way to discharge it, check that fact there
 and name the next legal action. Test the bad sequence and the recovery,
 not the model's willingness to read a warning. A task waiting on an
 external wake is a different proof, owned by that task's wake policy
-(`bounded-waits.md`, 5); do not build a general deadlock detector from
+(`../bounded-waits.md`, 5); do not build a general deadlock detector from
 shell jobs.
 
 ## Open questions

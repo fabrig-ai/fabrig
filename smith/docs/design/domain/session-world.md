@@ -181,7 +181,7 @@ budgets.
   outcome reaches the model as `smith-protocol-llm` renders it
   (`../protocol/llm.md`, 5), at the bound the product derives for a
   rendered result (`../protocol/llm.md`, 8), with the same failure flag. So
-  the model reads `job N running; use job to read the rest`, `job N
+  the model reads “job N running; use `job` for output and exit.”, `job N
   output since its last answer:` and a read's `[next line N]` as a
   deployment's model does, and a drawn call can name what they name.
   The world's other results, a delegated call's text, a malformed call
