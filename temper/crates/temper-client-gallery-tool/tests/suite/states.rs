@@ -2797,7 +2797,11 @@ static HOLDS: [Holds; samples::N] = [
                 style: temper_client_view::look::HOME_TILE_RUNNING,
                 text: &["agent 1", "goal 2", "implementer 5", "job 1", "other 2", "other 4"],
             },
-            Part::Text { text: "queued 2 · idle 1" },
+            Part::StyledText {
+                style: temper_client_view::look::HOME_TILE_TASK_PHASES,
+                text: &["idle 1", "queued 2", "waiting 3", "stuck 3"],
+            },
+            Part::Text { text: "not running 9" },
             Part::Absent { role: Role::Link, name: "Blocked" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
