@@ -9,14 +9,13 @@ use temper_client_domain::{Limits, Request};
 use temper_client_world::{
     app::{Root, View},
     fixtures as f,
-    front::{Joint, account_acts::party_ask},
+    front::Joint,
 };
 use temper_engine_domain_world::{forge_routes, store::Store, walking};
 
 const PERSON: ClientId = ClientId(0);
-const PROJECT: u32 = 1; // walking's seeded project, with charter one.
-const CHARTER: u32 = 1;
-const GOAL_ASK: u8 = 58;
+const PROJECT: u32 = 1; // walking's seeded project.
+const GOAL_START_KEY: u8 = 58;
 const SOURCE_READ: Token = Token::new(1);
 // An authenticated exchange verifies the session before the engine serves the read.
 const EXCHANGE_PASSES: usize = 4;
@@ -41,26 +40,24 @@ fn goal_words() -> Vec<u8> {
 }
 
 fn goal(words: &[u8], chunk: u32, shell: Limits) -> (Joint, u64) {
-    // Use the stock create carrier so the spec fits without enlarging a tiny world's ask limit.
     let mut engine = forge_routes::box_limits();
     engine.documents.text_bytes = chunk;
     // Joint::with_engine otherwise clamps the engine's projection to the builder's text knob.
     // The person's link below uses the unchanged shell bounds instead.
     let mut builder = f::terminal::limits();
     builder.client.domain.text = chunk;
-    let [boot, restart] = std::array::from_fn(|_| walking::config(f::SEED));
+    let [boot, restart] = std::array::from_fn(|_| {
+        let mut config = walking::config(f::SEED);
+        f::configure_work_ways(&mut config, &mut engine);
+        config
+    });
     let mut front = Joint::with_engine(f::SEED, &builder, Store::with_limits(&engine), [boot, restart], &engine, 1);
     front.next_client_limits(shell);
     front.bind(PERSON, f::PARTY);
     drop(front.poll(Time::ZERO, Wall::EPOCH));
-    let ask = walking::goal_from(
-        front.engine.chat_ask(PROJECT, words),
-        jig_domain_people::TaskExecutor::Agent { charter: CHARTER },
-        jig_test_profile::fixtures::Goal { budget: 0, priority: 1, deadline: None },
-    );
-    let answer = party_ask(&mut front, GOAL_ASK, ask);
-    let jig_domain_people::Outcome::Created { first, .. } = answer else { panic!("goal creation: {answer:?}") };
-    (front, first)
+    f::adopt_work_ways(&mut front, false);
+    let task = f::start_report_work(&mut front, PROJECT, GOAL_START_KEY, words, Some(0));
+    (front, task)
 }
 
 fn terminal_person(seed: u64) -> (Root, View) {

@@ -911,7 +911,7 @@ const SHAPED_CHAT: Key = Key { asker: Asker::JIG, number: 101 };
 const SHAPED_CLOSE: Key = Key { asker: Asker::JIG, number: 102 };
 const SHAPED_GOAL: Key = Key { asker: Asker::JIG, number: 103 };
 const SHAPED_DELEGATE: u64 = 2;
-const CLOSE_FIRST_MESSAGE: u64 = 2;
+const CLOSE_FIRST_MESSAGE: u64 = 1;
 const GOAL_PROPOSAL: u64 = 1;
 const GRACE_PASSED: Duration = Duration::from_secs(6);
 #[test]
@@ -926,13 +926,14 @@ fn a_chat_made_by_shapes_is_a_conversation_under_the_chat_label() {
 }
 #[test]
 fn closing_a_chat_by_shapes_moves_its_delegate_then_cancels_it_after_its_grace() {
-    let mut story = Story::writing_chat(fixtures::SEED);
+    let mut story = Story::writing_chat_without_parking(fixtures::SEED);
     let task = story.running_task();
     story.watch_chat_facts(task);
     assert!(story.run_until(|s| s.phase(SHAPED_DELEGATE).is_some(), PROOF_WAIT));
     story.watch_delegate(SHAPED_DELEGATE);
     assert!(story.run_until(|s| s.delegate_requester().is_some(), PROOF_WAIT));
     assert_eq!(story.delegate_requester(), Some(contract::Requester::Task(task)));
+    assert_eq!(story.phase(task), Some(contract::Phase::Running));
     let grace = close_shaped_chat(&mut story, task);
     assert!(
         story.run_until(
@@ -940,6 +941,7 @@ fn closing_a_chat_by_shapes_moves_its_delegate_then_cancels_it_after_its_grace()
             PROOF_WAIT
         )
     );
+    assert!(story.elapsed_since_answer(SHAPED_CLOSE) < grace);
     assert_ne!(story.phase(task), Some(contract::Phase::Cancelled));
     assert!(story.run_until(|s| s.phase(task) == Some(contract::Phase::Cancelled), GRACE_PASSED));
     assert!(story.elapsed_since_answer(SHAPED_CLOSE) >= grace);
