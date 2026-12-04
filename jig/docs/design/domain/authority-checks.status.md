@@ -2,7 +2,6 @@
 
 2026-12-04. Where the tree's code lags or departs from [authority-checks.md](authority-checks.md).
 
-- **Not yet:** 1, and 1.1 to 1.4: each check judges spend whatever the deployment's budgets switch says; off, its spend part does not yet answer allow, and a run's spend is not yet the deployment's cap [in flight: change 33371].
 
 - **Not yet:** 1.3: a delegating task whose half is at or below the deployment's minimum for a run takes what it has left, capped, for its run's share; `run_spend` still gives it half [in flight: change 15]
 - **Not yet:** 1.3: a run short of its budget waits while something may still free one, such as a live delegate's unspent reservation; the core holds its task for its budget at once (`runs/state.rs`, `denied`), and holds it so the same where it may delegate.
