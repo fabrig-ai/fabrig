@@ -224,6 +224,16 @@ pub struct Task {
     pub proposals: List<ProposalRef>,
     /// At least one list omitted rows; individual text values state their cuts.
     pub cut: bool,
+    pub output: Option<OutputFrontier>,
+}
+
+/// The latest process and committed output of a task's run (client/domain/contract/output.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct OutputFrontier {
+    pub attempt: u64,
+    pub process: u32,
+    pub length: u64,
+    pub ended: bool,
 }
 
 /// A visible live descendant and its immediate requester relationship.
@@ -496,12 +506,9 @@ pub fn budget(row: &tasks::TaskRecord) -> BudgetLine {
 pub fn budget_figures(numbers: tasks::Numbers, funder: tasks::Funder, deadline: Option<Wall>) -> BudgetLine {
     let left = numbers
         .budget
-        .checked_sub(numbers.spent)
-        .expect("spend within allotment")
-        .checked_sub(numbers.spent_below)
-        .expect("settled spend within allotment")
-        .checked_sub(numbers.reserved)
-        .expect("reservations within remaining allotment");
+        .saturating_sub(numbers.spent)
+        .saturating_sub(numbers.spent_below)
+        .saturating_sub(numbers.reserved);
     BudgetLine { numbers, left, funder, deadline }
 }
 

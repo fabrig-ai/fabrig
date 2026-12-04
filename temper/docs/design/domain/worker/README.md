@@ -18,6 +18,7 @@ open is listed in `README.md`, section 10.
 - `checkouts-prepare.md`: checkout preparation, starting points and failure diagnostics.
 - `checkouts-push.md`: delivery, saving and their open questions.
 - `jobs.md`: the worker's job capability, its kinds, commands and failure diagnostics.
+- `output.md`: what each process of a job prints, read, cut, bounded and told up the link.
 
 ## 1. In one page
 

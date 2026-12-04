@@ -379,7 +379,8 @@ contract = 'change'
         Gate::default(),
         None,
         StoryLimits { scripted_ways: true, ..StoryLimits::default() },
-    );
+    )
+    .with_budgets_on();
     world.fake_env.limits.limits.files = world.fake_env.limits.limits.files.max(4);
     world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(512);
     let mut world = starting::method_world(

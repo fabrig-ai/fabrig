@@ -230,6 +230,7 @@ forge, temper adds:
   - `domain/worker/checkouts-prepare.md`: checkout preparation, starting points and failure diagnostics.
   - `domain/worker/checkouts-push.md`: delivery, saving and their open questions.
   - `domain/worker/jobs.md`: job kinds, commands and failure diagnostics.
+  - `domain/worker/output.md`: a job's processes' output, its chunks and its bounds.
   - `testing/README.md`: the testing overview, neighbours and layout.
   - `testing/tiers.md`: temper's testing tiers and their open work.
   - `testing/scenarios.md`: scenarios and their referee.
@@ -359,7 +360,7 @@ forge, temper adds:
   - `client/journey-walks-world.md`: executing a walk in a world.
   - `client/pages/README.md`: the pages' overview, reads and deferred checks.
   - `client/pages/address-contracts.md`: the pages' addresses, watches, reads and acts.
-  - `client/pages/shared-behaviour.md`: task titles, Away and terminal approval across pages.
+  - `client/pages/shared-behaviour.md`: task titles and terminal approval across pages.
   - `client/pages/needs-you.md`: the browser's needs and Only you.
   - `client/pages/needs-you-terminal.md`: the terminal inbox and its cards.
   - `client/pages/needs-you-tell.md`: filing a person's words through Tell temper.

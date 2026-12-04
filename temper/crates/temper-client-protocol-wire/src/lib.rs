@@ -495,7 +495,7 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         | v1::Request::TryAccount(_)
         | v1::Request::Dismiss(_)
         | v1::Request::Looked(_)
-        | v1::Request::SetAway(_)
+        | v1::Request::SetDial(_)
         | v1::Request::Overturn(_)
         | v1::Request::Replace(_)
         | v1::Request::RemoveForge(_)
@@ -702,17 +702,15 @@ pub fn decode_project_status(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Pr
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode a party's away rows (temper/docs/design/client/forge/records.md).
+/// Encode a party's dial rows (temper/docs/design/client/forge/records.md).
 #[must_use]
-pub fn aways(record: &v1::Aways) -> Box<[u8]> {
+pub fn dials(record: &v1::Dials) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode one complete aways document (temper/docs/design/client/forge/records.md).
+/// Decode one complete dials document (temper/docs/design/client/forge/records.md).
 #[must_use]
-pub fn decode_aways(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Aways> {
-    let mut reader = Reader::new(bytes);
-    let record = v1::Aways::decode(limits, &mut reader).ok()?;
-    if reader.is_empty() { Some(record) } else { None }
+pub fn decode_dials(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Dials> {
+    v1::Dials::decode(limits, &mut Reader::new(bytes)).ok()
 }
 
 /// Encode a project's decisions (temper/docs/design/client/forge/records.md).

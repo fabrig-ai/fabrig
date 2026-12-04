@@ -1,5 +1,5 @@
 //! Shared card words and parts (temper/docs/design/client/pages/README.md).
-pub use crate::common::ask::{Asked, Kind, need_kind, question, read, title_in_from};
+pub use crate::common::ask::{Asked, Kind, funds, need_kind, question, read, title_in_from};
 use crate::common::ask::{person_in_words, read_parts};
 use crate::{
     bindings::Bindings,
@@ -7,7 +7,7 @@ use crate::{
     words::{Shell, TimeForm, Times, Word, Words},
 };
 use alloc::boxed::Box;
-use jig_client::contract::ReadValue;
+use jig_client::contract::{Budgets, InboxGroup, ReadValue};
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
     Address,
@@ -90,8 +90,8 @@ fn draw_from_link(
     b.close();
 }
 
-pub(crate) fn bounded<'a>(card: &'a Card, w: &Words) -> Asked<'a> {
-    read_parts(card, w, false)
+pub(crate) fn bounded<'a>(card: &'a Card, w: &Words, budgets: Budgets) -> Asked<'a> {
+    read_parts(card, w, false, budgets)
 }
 pub(crate) fn primary_first(asked: &mut Asked<'_>) {
     if let Some(parsed) = &mut asked.parsed
@@ -130,16 +130,17 @@ pub(crate) fn whole_parts(b: &mut Builder, asked: &Asked<'_>, w: &Words, binding
 pub fn card_kind(card: &Card) -> Word {
     if person_in_words(card).is_some() { Word::HomeQuestion } else { need_kind(card.group) }
 }
-pub(crate) fn need_when(card: &Card, w: &Words, times: &mut Times) -> Box<[u8]> {
-    need_when_at(card, None, w, times)
+pub(crate) fn need_when(card: &Card, w: &Words, times: &mut Times, budgets: Budgets) -> Box<[u8]> {
+    need_when_at(card, None, w, times, budgets)
 }
 pub(super) fn need_when_at(
     card: &Card,
     row: Option<&jig_client::contract::InboxEntry>,
     w: &Words,
     times: &mut Times,
+    budgets: Budgets,
 ) -> Box<[u8]> {
-    let kind = w.say(when_kind(card), &[]);
+    let kind = w.say(when_kind(card, budgets), &[]);
     match super::inbox::card_since(card, row) {
         Some(since) => crate::accounts::words::join(&[
             &kind,
@@ -149,10 +150,9 @@ pub(super) fn need_when_at(
         None => kind,
     }
 }
-pub(super) fn when_kind(card: &Card) -> Word {
+fn when_kind(card: &Card, budgets: Budgets) -> Word {
     if let Some(ReadValue::Escalation(held)) = &card.page
-        && let Some(hold) = &held.task.hold
-        && hold.reason == jig_client::contract::HoldCategory::Budget
+        && funds(&held.task, budgets).is_some()
     {
         Word::NeedsKindFunds
     } else {
@@ -224,6 +224,14 @@ pub(crate) fn button(b: &mut Builder, bindings: &mut Bindings, words: &[u8], act
     b.bind(bindings.insert(act));
     b.close();
 }
+pub(super) fn held_output(b: &mut Builder, card: &Card, words: &Words, bindings: &mut Bindings) {
+    if card.group == InboxGroup::Escalations
+        && let Some(task) = card.document()
+    {
+        super::task::held_output_link(b, &task.chip, words, bindings);
+    }
+}
+
 pub(crate) fn link(b: &mut Builder, bindings: &mut Bindings, words: &[u8], address: Address) {
     crate::bindings::link(b, words, bindings.insert(Act::Go { address }));
     b.text(Run::Plain, words);

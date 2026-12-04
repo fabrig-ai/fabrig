@@ -95,10 +95,10 @@ pub use writes::{Actor, Full, Seen, Sender, WRITES, WriteState, Writes, Written}
 pub use address::{PULL_ADDRESS_BYTES, host, pull_address};
 pub use approvals::{ApprovalWait, ShortApproval};
 pub use away::{
-    AWAY_SUBJECT, AskedView, Away, AwaysView, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS,
-    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, Decided, DecidedCall, DecidedEnd, DecidedFeedback,
-    DecidedTask, DecisionAnswer, DecisionView, DecisionsView, OverturnAnswer, QuestionDecision, SetAwayAnswer,
-    Suggestion, decided_answer_bytes, decided_subject,
+    AskedView, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS, DECIDED_QUESTION_BYTES,
+    DECIDED_WHY_BYTES, DECISIONS_SHOWN, DIAL_SUBJECT, Decided, DecidedCall, DecidedEnd, DecidedFeedback, DecidedTask,
+    DecisionAnswer, DecisionView, DecisionsView, Dial, DialPosition, DialsView, OverturnAnswer, QuestionDecision,
+    SetDialAnswer, Suggestion, decided_answer_bytes, decided_subject,
 };
 pub use brief_words::{BriefFate, BriefUnread};
 pub use closer::CloserRow;
@@ -410,7 +410,7 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::PersonBrief(row) => Key::PersonBrief { party: row.party, project: row.project },
         Stored::Device(row) => Key::Device { party: row.party, number: row.number },
         Stored::LandedDraft(row) => Key::LandedDraft { repository: row.repository, path: row.path.clone() },
-        Stored::Away(row) => Key::Away { party: row.party, project: row.project },
+        Stored::Dial(row) => Key::Dial { party: row.party, project: row.project },
         Stored::Decided(row) => Key::Decided { project: row.project, number: row.number },
         Stored::Finding(row) => Key::Finding { project: row.project, number: row.number },
         Stored::Escalation(row) => Key::Escalation { task: row.task },
@@ -999,7 +999,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         | Stored::HistoryLast(_)
         | Stored::RedNumber { .. }
         | Stored::RefusedSetting(_)
-        | Stored::Away(_)
+        | Stored::Dial(_)
         | Stored::Looked(_)
         | Stored::Dismissed { .. }
         | Stored::PersonLink(_)

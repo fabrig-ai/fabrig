@@ -2382,6 +2382,15 @@ impl World {
                     };
                     self.step_top(top::Event::PlaceChosen { request, place: Some(place), git_program: None });
                 }
+                top::Request::JudgeChange { task } => {
+                    self.top.judge_change(
+                        &self.env,
+                        task,
+                        jig_domain_contract::settings::Budgets::On,
+                        &mut self.top_out,
+                    );
+                    self.check_queue_count();
+                }
                 top::Request::LandingReady { task } => {
                     self.top.decide_landing(&self.env, task, true, &mut self.top_out);
                     self.check_queue_count();
@@ -2938,7 +2947,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::Escalation(row) => top::Key::Escalation { task: row.task },
         top::Stored::Device(row) => top::Key::Device { party: row.party, number: row.number },
         top::Stored::LandedDraft(row) => top::Key::LandedDraft { repository: row.repository, path: row.path.clone() },
-        top::Stored::Away(row) => top::Key::Away { party: row.party, project: row.project },
+        top::Stored::Dial(row) => top::Key::Dial { party: row.party, project: row.project },
         top::Stored::Decided(row) => top::Key::Decided { project: row.project, number: row.number },
         top::Stored::Finding(row) => top::Key::Finding { project: row.project, number: row.number },
         top::Stored::Looked(row) => top::Key::Looked { party: row.party, project: row.project },

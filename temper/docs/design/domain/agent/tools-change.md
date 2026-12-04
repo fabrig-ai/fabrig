@@ -65,7 +65,10 @@ any `delegate` (jig's authority, named and decided once):
   : 6 in `small`, a producer, a review, and two repairs each
   followed by its review; 80 in `standard`), one fewer than the run has left, and a depth of at most 2; no notes; half of
   what the run's budget has left, so that it can still read the result
-  and answer, refused when that is no more than a run's minimum. That
+  and answer, refused when that is no more than a run's minimum, but
+  while the deployment's budgets are off (jig's
+  `domain/authority-budgets.md`, 2), when no share is refused for its
+  size and a run spends the rules' cap. That
   half is a default, open to tuning. Several changes in one call share
   that half equally. The run's own authority is read as the current
   ceilings hold it (`Core::handed_down`, jig's `domain/authority.md`,

@@ -626,6 +626,26 @@ fn the_chat_bar_contains_identity_spend_and_acts() {
 }
 
 #[test]
+fn the_chat_bar_has_no_spend_with_budgets_off() {
+    let (mut root, me, watch) =
+        fixtures::root_at(temper_client_domain::Address::Chat { task: TASK }, &fixtures::domain_limits());
+    let task = fixtures::chat::messaging_task(true);
+    deliver_chat(&mut root, watch.unwrap(), c::Delivery::Task(Box::new(task)));
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        fixtures::set_budgets(&mut root, me, budgets);
+        for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+            let tree = view.tree();
+            let bar = subtree(tree, styled(tree, crate::look::SESSION_TOP));
+            assert!(named_position(bar, Role::Button, Some(b"Close")).is_some());
+            assert_eq!(
+                named_position(bar, Role::Paragraph, Some("7 spent · of 7".as_bytes())).is_some(),
+                budgets == c::Budgets::On,
+            );
+        }
+    }
+}
+
+#[test]
 fn the_chat_entry_has_the_shared_hint_after_message_and_send() {
     let view = fixtures::page_view(&messaging_root());
     let tree = view.tree();
@@ -2142,6 +2162,33 @@ fn a_closed_chat_ends_on_one_line() {
     let text = fixtures::text(tree);
     assert!(skein_lib::bytes::find(&text, b"Applied").is_none());
     assert!(skein_lib::bytes::find(&text, b"Decision made").is_none());
+}
+
+#[test]
+fn a_chats_run_wait_keeps_its_refusal_without_spend_with_budgets_off() {
+    let (mut root, me, watch) =
+        fixtures::root_at(temper_client_domain::Address::Chat { task: TASK }, &fixtures::domain_limits());
+    let mut task = fixtures::chat::messaging_task(true);
+    task.run_wait = Some(c::TaskRunWait::Refused(c::TaskWaitRefused::Bounds {
+        kind: c::HostKind::Worker,
+        why: Some(c::AgentShortfall::Spend),
+        figures: Some(c::Figures { required: 1000, offered: 800 }),
+    }));
+    deliver_chat(&mut root, watch.unwrap(), c::Delivery::Task(Box::new(task)));
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        fixtures::set_budgets(&mut root, me, budgets);
+        for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+            let expected = match budgets {
+                c::Budgets::On => {
+                    b"No worker can take this: a run here may spend 1,000, and the largest worker takes 800.".as_slice()
+                }
+                c::Budgets::Off => b"No worker can take this.".as_slice(),
+            };
+            let tree = view.tree();
+            assert!(fixtures::find(tree, Role::Paragraph, expected).is_some());
+            assert!(fixtures::find(tree, Role::TextArea, b"Message").is_some());
+        }
+    }
 }
 
 #[test]

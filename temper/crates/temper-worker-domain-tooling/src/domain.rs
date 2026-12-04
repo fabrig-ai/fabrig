@@ -118,7 +118,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::Run { owner, .. }
         | Event::Prepared { owner, .. }
         | Event::Stop { owner }
-        | Event::OutputTaken { owner }
         | Event::Written { owner, .. }
         | Event::Spawned { owner }
         | Event::Exited { owner, .. }
@@ -131,7 +130,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::Run { owner, kind, spec, deadline, directory } => {
             start(domain, env, Run { owner, kind, spec, deadline, directory }, out);
         }
-        Event::OutputTaken { .. } => {}
         event @ (Event::Prepared { .. }
         | Event::Stop { .. }
         | Event::Written { .. }
@@ -301,7 +299,7 @@ fn start_check(
 
 fn advance(job: &mut Job, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
     match event {
-        Event::Run { .. } | Event::OutputTaken { .. } => unreachable!("handled before advancing the job"),
+        Event::Run { .. } => unreachable!("handled before advancing the job"),
         Event::TimeCut { .. } => unreachable!("the root keeps the cut line with the job's evidence"),
         Event::Prepared { owner, result, code } => {
             if !match job.state {

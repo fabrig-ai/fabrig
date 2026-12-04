@@ -1,7 +1,8 @@
-//! Advisor authority and repair-row translations (domain/agent/tools-goal.md, 1; domain/red-repairs.md, 4.3–4.4).
+//! Goal brief, advisor authority and repair-row translations (domain/agent/tools-goal.md, 1; domain/red-repairs.md, 4.3–4.4).
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::List;
+use skein_lib::{List, Writer};
+use temper_client_protocol_wire::GOAL_AGREED;
 use temper_engine_domain_forge as forge;
 
 /// An advisor gets forge reads and cannot delegate or write notes.
@@ -59,4 +60,46 @@ pub fn stamp_repair(
             answered,
         });
     }
+}
+
+const PERSON_WORDS: &[u8] = b"Your person's words, whole:";
+
+/// Root lines and caller words are whole; only the person's archived words may be cut.
+pub fn goal_brief(
+    bound: u32,
+    words: Box<[u8]>,
+    scope: &[u8],
+    person_words: Option<Box<[u8]>>,
+) -> Result<Box<[u8]>, tasks::Refusal> {
+    let agreed = if person_words.is_some() { GOAL_AGREED } else { b"" };
+    let scope_break = if scope.is_empty() { b"".as_slice() } else { b"\n\n".as_slice() };
+    let separator = if agreed.is_empty() {
+        b"".as_slice()
+    } else if scope.is_empty() {
+        b"\n\n".as_slice()
+    } else {
+        b"\n".as_slice()
+    };
+    let heading = if person_words.is_some() { PERSON_WORDS } else { b"" };
+    let before_heading = if heading.is_empty() { b"".as_slice() } else { b"\n\n".as_slice() };
+    let after_heading = if heading.is_empty() { b"".as_slice() } else { b"\n".as_slice() };
+    let parts = [words.as_ref(), scope_break, scope, separator, agreed, before_heading, heading, after_heading];
+    let mut length = 0_usize;
+    for part in parts {
+        length = length.checked_add(part.len()).ok_or(tasks::Refusal::Spec)?;
+    }
+    let room = skein_lib::usize_of(bound).checked_sub(length).ok_or(tasks::Refusal::Spec)?;
+    let person = match person_words {
+        Some(bytes) => forge::ResultText { bytes, cut: 0 }
+            .fitted(u32::try_from(room).expect("room within spec bound"))
+            .ok_or(tasks::Refusal::Spec)?,
+        None => Box::new([]),
+    };
+    length = length.checked_add(person.len()).ok_or(tasks::Refusal::Spec)?;
+    let mut writer = Writer::new(length);
+    for part in parts {
+        writer.put(part).expect("measured goal brief");
+    }
+    writer.put(&person).expect("measured person's words");
+    Ok(writer.finish())
 }

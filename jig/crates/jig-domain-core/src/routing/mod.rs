@@ -721,6 +721,19 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             run::payloads::route_answer(core, &env.limits, work, run, attempt, *terminal, worker)
         }
         Work::Tasks(event) => dispatch_tasks(core, env, work, event),
+        Work::RecheckBudgetsOff => {
+            let mut out = Queue::uncapped();
+            for view in core.tasks.view_tasks() {
+                // Rerouting can wake another proposer and advance its row revision.
+                if let Some(event) = core.proposal_recheck(&env.limits, view.number, env.wall, true) {
+                    let mut routed = route_tasks(core, env, work, event);
+                    while let Some(output) = routed.pop() {
+                        out.push(output);
+                    }
+                }
+            }
+            out
+        }
         Work::People(event) => dispatch_people(core, env, work, event),
         Work::Fleet(event) => dispatch_fleet(core, env, work, event),
         Work::Account(event) => route_account(core, env, work, event),

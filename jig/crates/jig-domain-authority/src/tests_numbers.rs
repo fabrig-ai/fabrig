@@ -1,5 +1,6 @@
 //! Independent accounting observations over funding trees.
 
+use jig_domain_contract::settings::Budgets;
 use skein_lib::List;
 
 use crate::tests_fixtures::{authority, rules};
@@ -22,6 +23,17 @@ fn fresh(budget: u64) -> Numbers {
 }
 
 #[test]
+fn budgets_off_gives_the_run_cap_regardless_of_balance_and_delegation() {
+    let mut authority = authority();
+    let rules = rules(authority.clone());
+    for numbers in [fresh(0), fresh(31), Numbers { spent: 91, reserved: 80, ..fresh(12) }] {
+        assert_eq!(run_spend(&rules, Budgets::Off, &authority, numbers), rules.maximum_run_spend);
+    }
+    authority.delegation.tasks = 0;
+    assert_eq!(run_spend(&rules, Budgets::Off, &authority, fresh(1)), rules.maximum_run_spend);
+}
+
+#[test]
 fn a_run_keeps_half_for_delegates_after_spend_and_reservations_and_before_the_cap() {
     let authority = authority();
     let rules = rules(authority.clone());
@@ -32,7 +44,7 @@ fn a_run_keeps_half_for_delegates_after_spend_and_reservations_and_before_the_ca
         (Numbers { spent: 10, spent_below: 20, reserved: 30, ..fresh(101) }, 20),
         (Numbers { spent: 101, ..fresh(100) }, 0),
     ] {
-        assert_eq!(run_spend(&rules, &authority, numbers), expected, "{numbers:?}");
+        assert_eq!(run_spend(&rules, Budgets::On, &authority, numbers), expected, "{numbers:?}");
     }
 }
 
@@ -42,7 +54,7 @@ fn a_delegating_run_takes_the_whole_when_half_is_at_or_below_the_minimum() {
     let mut rules = rules(authority.clone());
     rules.minimum_run_spend = 40;
     for (available, expected) in [(80, 80), (50, 50), (81, 80), (82, 41), (300, 80)] {
-        assert_eq!(run_spend(&rules, &authority, fresh(available)), expected, "{available} left");
+        assert_eq!(run_spend(&rules, Budgets::On, &authority, fresh(available)), expected, "{available} left");
     }
 }
 
@@ -61,7 +73,7 @@ fn a_run_with_no_delegation_keeps_all_available_funds_up_to_the_cap() {
         for authority in [&no_kinds, &no_tasks, &no_depth] {
             for (available, expected) in [(100, 80), (50, 50), (81, 80), (82, 80)] {
                 assert_eq!(
-                    run_spend(&rules, authority, fresh(available)),
+                    run_spend(&rules, Budgets::On, authority, fresh(available)),
                     expected,
                     "minimum {minimum}, {available} left"
                 );
@@ -89,7 +101,7 @@ fn generated_run_shares_fit_available_funding_and_follow_the_minimum_and_cap() {
                 if !delegates {
                     authority.delegation.tasks = 0;
                 }
-                let share = run_spend(&rules, &authority, numbers);
+                let share = run_spend(&rules, Budgets::On, &authority, numbers);
                 assert!(share <= available, "seed {seed}: {numbers:?}");
                 assert!(share <= rules.maximum_run_spend, "seed {seed}: {numbers:?}");
                 let half = available / 2;
@@ -99,7 +111,7 @@ fn generated_run_shares_fit_available_funding_and_follow_the_minimum_and_cap() {
                     expected.min(rules.maximum_run_spend),
                     "seed {seed}: {numbers:?}, delegates {delegates}"
                 );
-                let charged = charge(numbers, share).expect("the run's full share fits its task's budget");
+                let charged = charge(numbers, share, Budgets::On).expect("the run's full share fits its task's budget");
                 assert!(add(add(charged.spent, charged.spent_below), charged.reserved) <= budget, "seed {seed}");
             }
         }
@@ -109,12 +121,12 @@ fn generated_run_shares_fit_available_funding_and_follow_the_minimum_and_cap() {
 #[test]
 fn accounting_refuses_unreserved_spend_and_invalid_numbers() {
     let start = fresh(10);
-    assert_eq!(carve(start, &[6, 5]), None, "a batch cannot exceed what is available");
-    assert_eq!(carve(start, &[u64::MAX, 1]), None, "the sum of reservations must be representable");
-    let reserved = carve(start, &[6, 4]).unwrap();
+    assert_eq!(carve(start, &[6, 5], Budgets::On), None, "a batch cannot exceed what is available");
+    assert_eq!(carve(start, &[u64::MAX, 1], Budgets::On), None, "the sum of reservations must be representable");
+    let reserved = carve(start, &[6, 4], Budgets::On).unwrap();
     assert_eq!(left(reserved), 0);
-    assert_eq!(charge(reserved, 3), None, "reserved funding cannot also be charged");
-    let charged = charge(carve(start, &[6]).unwrap(), 4).unwrap();
+    assert_eq!(charge(reserved, 3, Budgets::On), None, "reserved funding cannot also be charged");
+    let charged = charge(carve(start, &[6], Budgets::On).unwrap(), 4, Budgets::On).unwrap();
     assert_eq!(charged.spent, 4);
     assert_eq!(charged.reserved, 6);
     assert_eq!(left(charged), 0);
@@ -122,13 +134,13 @@ fn accounting_refuses_unreserved_spend_and_invalid_numbers() {
     assert_eq!(settle(reserved, reserved), None);
     let huge = Numbers { spent: u64::MAX, reserved: u64::MAX, ..fresh(u64::MAX) };
     assert_eq!(left(huge), 0);
-    assert_eq!(charge(huge, 1), None);
+    assert_eq!(charge(huge, 1, Budgets::On), None);
     let impossible = Numbers { spent: u64::MAX, spent_below: 1, ..fresh(u64::MAX) };
-    assert_eq!(carve(impossible, &[]), None);
-    assert_eq!(charge(impossible, 0), None);
+    assert_eq!(carve(impossible, &[], Budgets::On), None);
+    assert_eq!(charge(impossible, 0, Budgets::On), None);
     assert_eq!(settle(fresh(0), impossible), None);
     let parent = Numbers { spent: u64::MAX, reserved: 1, ..fresh(u64::MAX) };
-    assert_eq!(settle(parent, charge(fresh(1), 1).unwrap()), None);
+    assert_eq!(settle(parent, charge(fresh(1), 1, Budgets::On).unwrap()), None);
     assert_eq!(start, fresh(10));
 }
 
@@ -140,32 +152,32 @@ fn every_expense_is_counted_once_up_generated_funding_trees() {
         let mut funded = List::with_capacity(4);
         for child in 0..4_u64 {
             let budget = add(100, remainder(add(multiply(seed, 13), multiply(child, 19)), 97));
-            root = carve(root, &[budget]).unwrap();
+            root = carve(root, &[budget], Budgets::On).unwrap();
             let mut budgets = List::with_capacity(3);
             for leaf in 0..3_u64 {
                 let amount = add(10, remainder(add(add(seed, child), leaf), 13));
                 budgets.push(amount).unwrap();
             }
-            let mut node = carve(fresh(budget), budgets.as_slice()).unwrap();
+            let mut node = carve(fresh(budget), budgets.as_slice(), Budgets::On).unwrap();
             for (leaf, amount) in budgets.iter().enumerate() {
                 let actual = remainder(
                     add(add(multiply(seed, 7), multiply(child, 3)), multiply(u64::try_from(leaf).unwrap(), 17)),
                     add(*amount, 1),
                 );
                 expenses.push(actual).unwrap();
-                let charged = charge(fresh(*amount), actual).unwrap();
+                let charged = charge(fresh(*amount), actual, Budgets::On).unwrap();
                 node = settle(node, charged).unwrap();
             }
             let actual = remainder(add(multiply(seed, 11), child), add(left(node), 1));
             expenses.push(actual).unwrap();
-            let charged = charge(node, actual).unwrap();
+            let charged = charge(node, actual, Budgets::On).unwrap();
             node = charged;
             funded.push(node).unwrap();
         }
         for ended in &funded {
             root = settle(root, *ended).unwrap();
         }
-        root = charge(root, 17).unwrap();
+        root = charge(root, 17, Budgets::On).unwrap();
         expenses.push(17).unwrap();
         let mut expected = 0_u64;
         for expense in &expenses {
@@ -179,16 +191,16 @@ fn every_expense_is_counted_once_up_generated_funding_trees() {
 
 #[test]
 fn a_new_period_does_not_clear_the_reservations_of_its_predecessor() {
-    let old = carve(fresh(100), &[80]).unwrap();
+    let old = carve(fresh(100), &[80], Budgets::On).unwrap();
     let current = fresh(100);
     assert_eq!(left(old), 20);
     assert_eq!(left(current), 100);
-    let ended = charge(fresh(80), 35).unwrap();
+    let ended = charge(fresh(80), 35, Budgets::On).unwrap();
     let settled = settle(old, ended).unwrap();
     assert_eq!(settled.spent_below, 35);
     assert_eq!(left(settled), 65);
     assert_eq!(current, fresh(100));
-    assert_eq!(charge(fresh(80), 110), None);
+    assert_eq!(charge(fresh(80), 110, Budgets::On), None);
     assert_eq!(current.reserved, 0);
 }
 
@@ -199,7 +211,7 @@ fn generated_open_maxima_settle_without_losing_or_reusing_spend() {
         for (index, maximum) in maxima.iter_mut().enumerate() {
             *maximum = 12 + remainder(seed * 7 + u64::try_from(index).unwrap() * 13, 23);
         }
-        let mut funder = carve(fresh(200), &maxima).unwrap();
+        let mut funder = carve(fresh(200), &maxima, Budgets::On).unwrap();
         let mut expected = 0_u64;
         let mut open = 0_u64;
         for maximum in maxima {
@@ -208,14 +220,18 @@ fn generated_open_maxima_settle_without_losing_or_reusing_spend() {
         for index in [3, 0, 4, 1, 2] {
             let maximum = maxima[index];
             let actual = remainder(seed * 11 + u64::try_from(index).unwrap() * 17, maximum + 1);
-            let completion = charge(fresh(maximum), actual).unwrap();
+            let completion = charge(fresh(maximum), actual, Budgets::On).unwrap();
             funder = settle(funder, completion).unwrap();
             expected += actual;
             open -= maximum;
             assert_eq!(funder.spent_below, expected, "seed {seed}, completion {index}");
             assert_eq!(funder.reserved, open, "seed {seed}, completion {index}");
             assert_eq!(left(funder), 200 - expected - open, "seed {seed}, completion {index}");
-            assert_eq!(charge(funder, left(funder) + 1), None, "an open maximum cannot fund another charge");
+            assert_eq!(
+                charge(funder, left(funder) + 1, Budgets::On),
+                None,
+                "an open maximum cannot fund another charge"
+            );
         }
     }
 }
@@ -225,13 +241,15 @@ fn generated_standing_periods_keep_live_delegates_with_their_original_funder() {
     for seed in 0..64_u64 {
         let old_actual = remainder(seed * 7, 21);
         let new_actual = remainder(seed * 13, 21);
-        let mut old_period = carve(fresh(100), &[60]).unwrap();
-        let mut old_standing = carve(fresh(60), &[20]).unwrap();
-        let old_delegate = charge(fresh(20), old_actual).unwrap();
+        let mut old_period = carve(fresh(100), &[60], Budgets::On).unwrap();
+        let mut old_standing = carve(fresh(60), &[20], Budgets::On).unwrap();
+        let old_delegate = charge(fresh(20), old_actual, Budgets::On).unwrap();
 
         // A renewed allotment is funded by the new period while the old delegate stays open.
-        let mut new_period = carve(fresh(100), &[60]).unwrap();
-        let new_standing = settle(carve(fresh(60), &[20]).unwrap(), charge(fresh(20), new_actual).unwrap()).unwrap();
+        let mut new_period = carve(fresh(100), &[60], Budgets::On).unwrap();
+        let new_standing =
+            settle(carve(fresh(60), &[20], Budgets::On).unwrap(), charge(fresh(20), new_actual, Budgets::On).unwrap())
+                .unwrap();
         new_period = settle(new_period, new_standing).unwrap();
         assert_eq!(old_period.reserved, 60, "new settlement cannot release the old period");
         assert_eq!(old_standing.reserved, 20, "old delegate remains live");

@@ -19,6 +19,8 @@ fn selected(value: &c::ReadValue) -> &c::Proposal {
         | c::ReadValue::TaskText(_)
         | c::ReadValue::Tasks(_)
         | c::ReadValue::Waits(_)
+        | c::ReadValue::Processes(_)
+        | c::ReadValue::Output(_)
         | c::ReadValue::Project(_)
         | c::ReadValue::Ended(_)
         | c::ReadValue::Me(_)

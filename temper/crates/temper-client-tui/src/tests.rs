@@ -5,7 +5,7 @@ mod choices;
 mod commands;
 mod copy;
 mod event;
-mod fixtures;
+pub(crate) mod fixtures;
 mod foot;
 mod front;
 mod goldens;

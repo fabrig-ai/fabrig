@@ -640,6 +640,33 @@ fn move_to_newest_retains_its_revision_and_hears_both_counts() {
 }
 
 #[test]
+fn budgets_ask_answer_and_me_keep_each_switch_value() {
+    let limits = fixtures::limits();
+    for (budgets, wire_budgets) in [(c::Budgets::On, w::Budgets::On), (c::Budgets::Off, w::Budgets::Off)] {
+        let ask = c::Ask::SetBudgets(c::SetBudgets { budgets });
+        let wire = translate::asks::ask(&ask, limits.wire()).expect("ask");
+        assert_eq!(wire, w::Ask::SetBudgets(w::SetBudgets { budgets: wire_budgets.clone() }));
+        assert_eq!(translate::store::restore_ask(wire, &limits), Ok(ask));
+
+        let final_value = w::Final::Done(w::Done {
+            outcome: w::Outcome::BudgetsSet(w::OutcomeBudgetsSet { budgets: wire_budgets.clone() }),
+        });
+        let mut bytes = Writer::new(skein_lib::length::usize_of(final_value.measure(limits.wire()).unwrap()));
+        final_value.write(limits.wire(), &mut bytes).unwrap();
+        let answer =
+            w::KeyedAnswer::FinalAnswer(w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: bytes.finish() });
+        assert_eq!(
+            translate::answers::answer(answer, &limits),
+            Ok(c::Answer::Done(c::Outcome::BudgetsSet(c::OutcomeBudgetsSet { budgets })))
+        );
+
+        let mut me = fixtures::frame_record();
+        me.budgets = wire_budgets;
+        assert_eq!(translate::documents::frame(me, &limits).unwrap().budgets, budgets);
+    }
+}
+
+#[test]
 fn proposed_setting_read_round_trips_its_exact_proposal_key() {
     let client = c::ReadSetting {
         project: None,

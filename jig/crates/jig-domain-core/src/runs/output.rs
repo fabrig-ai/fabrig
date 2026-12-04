@@ -27,6 +27,7 @@ impl Core {
                 last = next;
                 let record = OutputRecord { attempt, process: output.process, at: output.at, part: output.part };
                 out.push(Output::Port(Request::Write(Write::Output { task, record })));
+                self.watches.mark_task_output(task);
             }
             proof.output = Some(last);
             out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));

@@ -73,6 +73,7 @@ pub(crate) fn restore_ask(value: w::Ask, limits: &Limits) -> Result<c::Ask, w::P
         w::Ask::PauseWorker(value) => {
             c::Ask::PauseWorker { worker: value.worker, mode: client::worker_pause_mode_to_domain(value.mode) }
         }
+        w::Ask::SetBudgets(value) => c::Ask::SetBudgets(client::set_budgets_to_domain(value)),
         w::Ask::MoveToNewest(value) => c::Ask::MoveToNewest(client::move_to_newest_to_domain(value)),
         w::Ask::ChangeModel(value) => c::Ask::ChangeModel(super::settings::restore_change_model(&value, limits)?),
         w::Ask::ChangeSettings(value) => {

@@ -652,6 +652,90 @@ fn a_chat_whose_spend_holds_its_reserve_is_assigned() {
     assert_eq!(world.assigned.as_ref().expect("chat assigned at floor").run.budget, 20);
 }
 
+fn named_chat(config: &root::Config, limits: &root::Limits, spend: u64) -> jig_domain_people::PartyIntent {
+    use jig_domain_contract::ops::{Batch, Op};
+    use jig_domain_people::Budget;
+    use jig_test_profile::fixtures::{Creating, create_chat};
+    let given = Creating::new(&config.core, limits.engine.tasks.tree_tasks);
+    let mut initial = create_chat(&given, 1, 0, b"small chat".as_slice().into());
+    let Op::Create { batch: Batch::People(batch) } = initial.ops.get_mut(0).expect("one initial operation") else {
+        panic!("initial chat")
+    };
+    batch[0].budget = Budget::Named;
+    batch[0].authority.spend = spend;
+    initial
+}
+
+fn enforce(world: &mut World, key: u8, budgets: core::settings::Budgets) {
+    use jig_core_world::fixtures::ask_as;
+    use jig_domain_people as people;
+    let signed = world.sign_in.expect("deployment owner signed in");
+    ask_as(
+        world,
+        signed,
+        key,
+        people::PartyIntent::one(
+            people::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::SetBudgets { budgets },
+        ),
+    );
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::BudgetsSet { budgets })));
+}
+
+#[test]
+fn budgets_off_releases_a_short_chat_in_the_switch_commit() {
+    use jig_core_world::fixtures::live_row;
+    let (config, limits) = reserve_fixture(141, 20);
+    let initial = named_chat(&config, &limits, 19);
+    let mut world = World::new(Setup {
+        seed: 141,
+        configuration: Some(config),
+        initial: Some(initial),
+        limits,
+        require_assignment: false,
+        ..Setup::default()
+    });
+    assert!(matches!(live_row(&world, 1).phase, tasks::Phase::Held { why: tasks::Hold::Budget, .. }));
+    enforce(&mut world, 47, core::settings::Budgets::Off);
+    let assigned = world.assigned.as_ref().expect("budget hold released");
+    assert_eq!(assigned.run.budget, 20);
+    assert_eq!(live_row(&world, assigned.task).numbers.reserved, 20);
+}
+
+#[test]
+fn budgets_on_keeps_the_live_runs_reservation_and_holds_its_next_run() {
+    use jig_core_world::fixtures::live_row;
+    let (mut config, limits) = reserve_fixture(142, 20);
+    config.core.budgets = core::settings::Budgets::Off;
+    let initial = named_chat(&config, &limits, 0);
+    let within = named_chat(&config, &limits, 40);
+    let mut world = World::new(Setup {
+        seed: 142,
+        configuration: Some(config),
+        initial: Some(initial),
+        limits,
+        ..Setup::default()
+    });
+    let assigned = world.assigned.as_ref().expect("zero budget task assigned");
+    let (task, attempt) = (assigned.task, assigned.attempt);
+    assert_eq!(assigned.run.budget, 20);
+    world.turn(1, 3, None, b"overspent while off");
+    enforce(&mut world, 48, core::settings::Budgets::On);
+    assert_eq!(live_row(&world, task).numbers.reserved, 17);
+    world.turn(2, 6, None, b"spent after switching on");
+    world.park_for_message(6);
+    assert_eq!(live_row(&world, task).numbers, tasks::Numbers { budget: 0, spent: 6, spent_below: 0, reserved: 0 });
+    world.say(49);
+    let row = live_row(&world, task);
+    assert_eq!(row.attempt, attempt);
+    assert!(matches!(row.phase, tasks::Phase::Held { why: tasks::Hold::Budget, .. }));
+    let signed = world.sign_in.expect("signed in");
+    jig_core_world::fixtures::ask_as(&mut world, signed, 50, within);
+    let within = world.assigned.as_ref().expect("task within its budget still runs");
+    assert_ne!(within.task, task);
+    assert_eq!(within.run.budget, 20);
+}
+
 #[test]
 fn a_resumed_run_names_its_first_runs_attempt() {
     let mut world = World::new(Setup { seed: 110, ..Setup::default() });

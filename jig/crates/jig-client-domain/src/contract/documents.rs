@@ -141,6 +141,7 @@ pub struct Task {
     pub llm: Option<super::LlmChoice>,
     pub kept_account: Option<u32>,
     pub run_wait: Option<super::TaskRunWait>,
+    pub output: Option<super::OutputFrontier>,
 }
 
 /// Whole separately supplied task context (client/domain/contract/documents.md, 1).

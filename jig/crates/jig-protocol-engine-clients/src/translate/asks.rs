@@ -91,6 +91,11 @@ fn decode(
         w::Ask::Restore(value) => {
             Act::one(by, ApplicationScope::Deployment, Op::Restore { revision: value.revision, reason: value.reason })
         }
+        w::Ask::SetBudgets(value) => Act::one(
+            by,
+            ApplicationScope::Deployment,
+            Op::SetBudgets { budgets: mapped::budgets_to_domain(value.budgets) },
+        ),
         w::Ask::MoveToNewest(value) => {
             Act::one(by, ApplicationScope::Deployment, Op::MoveToNewest { revision: value.revision })
         }

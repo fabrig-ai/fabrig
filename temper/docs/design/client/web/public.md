@@ -71,13 +71,15 @@ never streaming (`../../draft/first-release.md`, 5.3).
   rows modelled on the Chats page's: no table, no monospace, and nothing
   overlapping at any width. A long title wraps inside its row.
 - **A row:** a goal's is its identifier and title, then, muted, on one
-  line that wraps cleanly, its phase in words, for how long, and its
-  spend: "running · for 14 minutes · 126 spent". A task's is the same
-  form without spend, indented below its goal: "task 3f2a9c01 Write the
-  parser", then "running · for 14 minutes". No row shows a budget or a
-  priority; a goal's priority orders the board.
+  line that wraps cleanly, its phase in words and for how long:
+  "running · for 14 minutes". A task's is the same form, indented below
+  its goal: "task 3f2a9c01 Write the parser", then "running · for 14
+  minutes". No row shows spend, a budget or a priority: a reader who is
+  not signed in has no `me` to say whether budgets are on, so the board
+  shows none, on or off (`../pages/shared-behaviour.md`, 1, *Budgets
+  off*); a goal's priority orders the board.
 - **An ended row** says how it ended and how long ago: "landed · 2 hours
-  ago · 126 spent". A goal reads "landed", "failed", or "ended" for one
+  ago". A goal reads "landed", "failed", or "ended" for one
   closed with neither, by the same endings as the Goals page; a task
   reads "done", "failed" or "ended".
 - **The board:** the project's name as its title and, under it, "What

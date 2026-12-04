@@ -5,7 +5,7 @@ use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::List;
 
 // T1 names every decoder shape, including the alternative-only objects.
-const SHAPES: [Shape; 99] = [
+const SHAPES: [Shape; 96] = [
     Shape::File,
     Shape::Item,
     Shape::Setting,
@@ -80,9 +80,6 @@ const SHAPES: [Shape; 99] = [
     Shape::FollowOwner,
     Shape::FollowCheck,
     Shape::ProjectQuestions,
-    Shape::ProjectClasses,
-    Shape::ClassItem,
-    Shape::PathSet,
     Shape::CharterWords,
     Shape::ProjectLanding,
     Shape::LandingFlakes,
@@ -366,7 +363,6 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                         && kind != b"landing-rule"
                         && kind != b"project-policy"
                         && kind != b"project-questions"
-                        && kind != b"project-classes"
                         && kind != b"project-landing"
                         && kind != b"project-gates"
                         && kind != b"project-areas"
@@ -386,7 +382,6 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                             b"temper-limits",
                             b"project-policy",
                             b"project-questions",
-                            b"project-classes",
                             b"project-landing",
                             b"project-gates",
                             b"project-areas",
@@ -407,21 +402,6 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                         && at == 1
                     {
                         continue;
-                    }
-                    if shape == Shape::ClassItem {
-                        if field.name == b"set" {
-                            continue;
-                        }
-                        // Other kinds are valid only without the repair marker.
-                        if field.name == b"act"
-                            && let Edit::Word(chosen, at) = edit
-                            && chosen.shape == shape
-                            && chosen.name == b"kind"
-                            && let Value::Words(words) = chosen.value
-                            && words[at].word != b"findings"
-                        {
-                            continue;
-                        }
                     }
                     stack.push(Action::Field(field)).expect("schema stack bound");
                 }
@@ -465,8 +445,6 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                     out.string(b"0000000000000000000000000000000000000000000000000000000000000000");
                 } else if field.shape == Shape::Document && field.name == b"repository" {
                     out.string(b"owner/name");
-                } else if field.shape == Shape::ClassItem && field.name == b"kind" {
-                    out.string(b"findings");
                 } else if field.shape == Shape::ProjectLanding && field.name == b"copy_idle_ask_seconds" {
                     out.unsigned(3_600);
                 } else {
@@ -587,7 +565,6 @@ fn every_generated_file_decodes() {
             || (field.shape == Shape::Charter && field.name == b"parts")
             || (field.shape == Shape::Llm && field.name == b"later")
             || (field.shape == Shape::LlmLater && field.name == b"subagents")
-            || (field.shape == Shape::ClassItem && [b"words".as_slice(), b"act"].contains(&field.name))
             || optional_setting_name(field)
             || optional_model_speed(field)
             || optional_worker(field)
@@ -623,7 +600,6 @@ fn a_member_left_out_is_refused_naming_it() {
             || (field.shape == Shape::LlmLater && field.name == b"subagents")
             || (field.shape == Shape::Model && field.name == b"provider")
             || (field.shape == Shape::Document && field.name == b"heading")
-            || (field.shape == Shape::ClassItem && [b"set".as_slice(), b"words", b"act"].contains(&field.name))
             || optional_setting_name(field)
             || optional_model_speed(field)
             || optional_worker(field)

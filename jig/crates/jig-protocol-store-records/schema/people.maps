@@ -1,6 +1,7 @@
 records crate::people_v17
 use p = jig_domain_core_vocabulary::people
 use t = jig_domain_core_vocabulary::tasks
+use st = jig_domain_core_vocabulary::settings
 use s = skein_codec::convert
 use h = crate::codec::people
 by hand h
@@ -207,6 +208,7 @@ record AccountChangeLoginProgram
 record AccountChangeCancelLogin
 record AccountChangeLoginEnded
 enum AccountChange = p::AccountChange
+enum Budgets = st::Budgets
 enum WorkerPauseMode = jig_domain_link::PauseMode
 record OutcomeWorkerPauseAsked
 record RefusalUnlinked
@@ -335,6 +337,7 @@ record OutcomeCreated
 record OutcomeAccountMovingOut
 record OutcomeAccountMovedIn
 record OutcomeAccountFinishing
+record OutcomeBudgetsSet
 record OutcomeMovedToNewest
 record OutcomeVisibilitySet
 record OutcomeProjectRemoved

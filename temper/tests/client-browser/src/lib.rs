@@ -30,6 +30,7 @@ mod forgery;
 mod github;
 mod history;
 mod issuer;
+pub mod output_job;
 mod public;
 pub mod reading;
 mod scripted;

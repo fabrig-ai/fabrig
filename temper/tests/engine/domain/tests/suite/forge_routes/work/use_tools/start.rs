@@ -10,6 +10,27 @@ fn start_one(call: StartCall) -> Tool {
     Tool::Start { batch: Box::new([call]) }
 }
 
+#[test]
+fn start_can_delegate_with_nothing_to_share_when_budgets_are_off() {
+    let (mut world, run) = crate::forge_routes::change_tool::short_running_goal();
+    let tool = start_one(start_recipe(Some(b"report")));
+    let answer = world.scripted_call(&run, 93, tool.clone());
+    assert!(
+        matches!(answer, engine::CallAnswer::DelegationRefused(ref problem) if problem.why == tasks::Refusal::Funding),
+        "{answer:?}"
+    );
+
+    crate::forge_routes::budgets_off(&mut world, 94);
+    crate::forge_routes::change_tool::reserve_with_report(&mut world, &run, 95, 1);
+    let numbers = live_task(&world, run.task).numbers;
+    assert!(numbers.reserved + numbers.spent + numbers.spent_below > numbers.budget);
+    let task = delegated(&mut world, &run, 96, tool);
+    let row = live_task(&world, task);
+    assert_eq!(row.requester, tasks::Party::Task(run.task));
+    assert_eq!(row.numbers.budget, 0);
+    world.close();
+}
+
 fn start_way(work: RoleWork) -> StartCall {
     start_call(ChangeCall { work, ..ChangeCall::words(WORDS.into(), None) })
 }

@@ -76,7 +76,7 @@ fn setup(configurations: [root::Config; 2], limits: &root::Limits, repositories:
     setup_landing(configurations, limits, repositories, b"main")
 }
 fn setup_landing(configurations: [root::Config; 2], limits: &root::Limits, repositories: u32, base: &[u8]) -> Driver {
-    setup_files(configurations, limits, repositories, base, &[])
+    setup_files(configurations, limits, repositories, base, &[], false)
 }
 fn setup_files(
     configurations: [root::Config; 2],
@@ -84,8 +84,12 @@ fn setup_files(
     repositories: u32,
     base: &[u8],
     files: &[(&[u8], &[u8])],
+    budgets_on: bool,
 ) -> Driver {
     let mut driver = Driver::configured(Store::with_limits(limits), configurations, limits);
+    if budgets_on {
+        driver = driver.with_budgets_on();
+    }
     let seeded: Vec<_> = files.iter().map(|&(path, text)| (2, path, text)).collect();
     driver.forge =
         Some(ForgeStand::with_checks_and_files(&[(b"org", b"repo", 2), (b"org", b"other", 3)], &[], &seeded));
@@ -290,6 +294,7 @@ fn a_covering_person_gate_and_configured_question_route_are_kept() {
             1,
             into,
             &[(b".temper/ways.toml", b"offer = ['land']\n"), (b".temper/ways/land.toml", &recipe)],
+            false,
         );
         let task = open(&mut driver, call());
         let rows = task_rows(&driver);
@@ -405,7 +410,7 @@ fn opening_refusals_keep_the_cores_authority_facts_and_make_nothing() {
             }
             _ => unreachable!(),
         };
-        let mut driver = setup(configurations, &limits, 1);
+        let mut driver = setup_files(configurations, &limits, 1, b"main", &[], true);
         start(&mut driver, request, 101);
         let root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::CoreRefused(refused)) = answer(&driver) else {
             panic!("core refusal, case {case}: {:?}", answer(&driver))

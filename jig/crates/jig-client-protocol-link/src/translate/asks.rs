@@ -346,6 +346,7 @@ pub fn ask(value: &c::Ask, limits: &w::Limits) -> Result<w::Ask, w::Problem> {
         }
         c::Ask::ReadLists { provider } => w::Ask::ReadLists(w::ReadLists { provider: *provider }),
         c::Ask::Restore { revision, reason } => w::Ask::Restore(wire_ask_restore(*revision, reason)),
+        c::Ask::SetBudgets(value) => w::Ask::SetBudgets(client::set_budgets_to_record(value)),
         c::Ask::MoveToNewest(value) => w::Ask::MoveToNewest(client::move_to_newest_to_record(value)),
         c::Ask::ChangeModel(value) => w::Ask::ChangeModel(super::settings::wire_change_model(value)),
         c::Ask::ChangeSettings(value) => w::Ask::ChangeSettings(super::settings::wire_change_settings(value, limits)?),

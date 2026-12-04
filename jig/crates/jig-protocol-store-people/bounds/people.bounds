@@ -79,6 +79,7 @@ AskRemoveProject: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 AskRename: ceilings encoded=72 decoded=64; at_most(3) encoded=11 decoded=3
 AskRestore: ceilings encoded=8200 decoded=8192; at_most(3) encoded=11 decoded=3
 AskSay: ceilings encoded=8208 decoded=8192; at_most(3) encoded=19 decoded=3
+AskSetBudgets: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 AskSetPool: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 AskSetRoles: ceilings encoded=13320 decoded=16384; at_most(3) encoded=47 decoded=48
 AskSetVisibility: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
@@ -89,6 +90,7 @@ Authority: ceilings encoded=1216568 decoded=1216512; at_most(3) encoded=65 decod
 Bound: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Budget: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 BudgetAsAllowed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+Budgets: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CeilingDimension: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CeilingHolder: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 CeilingRole: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
@@ -209,6 +211,7 @@ OutcomeAdopted: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 OutcomeAgain: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 OutcomeAmended: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 OutcomeApplied: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
+OutcomeBudgetsSet: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 OutcomeCancelled: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OutcomeCompound: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 OutcomeCompoundRefused: ceilings encoded=8218 decoded=8192; at_most(3) encoded=43 decoded=24

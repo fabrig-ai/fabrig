@@ -1257,6 +1257,35 @@ fn a_milestone_card_names_only_the_metadata_its_part_brings() {
 }
 
 #[test]
+fn work_rows_close_over_spend_with_budgets_off() {
+    let mut page = Fixture::new();
+    page.populate(true);
+    let _: Token = page.open_milestones();
+    let own = milestone_line();
+    page.serve_milestone(&own, &[], &[], true, Some(&milestone_totals(5, 0, 3)));
+    for budgets in [c::Budgets::On, c::Budgets::Off, c::Budgets::On] {
+        f::set_budgets(&mut page.root, page.me, budgets);
+        for words in [f::browser_words(), f::words()] {
+            let (tree, _) = page.tree(&words);
+            let visible = budgets == c::Budgets::On;
+            assert_eq!(has(&tree, "31 of 50 spent"), visible);
+            assert_eq!(has(&tree, "212 spent of 400"), visible);
+            let expected = if visible { "5 of 8 goals · whole · 212 spent of 400" } else { "5 of 8 goals · whole" };
+            let mut saw_milestone = false;
+            for from in styled(&tree, look::WORK_FROM) {
+                let text = subtree_text(&tree, from);
+                let from = from.name.as_deref().unwrap_or(&text);
+                if skein_lib::bytes::find(from, b"Store shape").is_some() {
+                    assert!(from.ends_with(expected.as_bytes()));
+                    saw_milestone = true;
+                }
+            }
+            assert!(saw_milestone);
+        }
+    }
+}
+
+#[test]
 fn a_milestones_quote_only_says_what_the_count_does_not() {
     const FAILED: u64 = 3;
     const WAITING: u64 = 5;

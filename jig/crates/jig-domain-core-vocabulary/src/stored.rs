@@ -492,6 +492,18 @@ pub struct TurnRecord {
     pub transcript: Box<[u8]>,
 }
 
+/// A process listed without reading its output log (protocol/store/output.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OutputProcess {
+    pub attempt: u64,
+    pub process: u32,
+    pub label: Box<str>,
+    pub started: u64,
+    pub length: u64,
+    pub gaps: u64,
+    pub end: Option<OutputEnd>,
+}
+
 /// A record of a task's output log (protocol/store/output.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OutputRecord {

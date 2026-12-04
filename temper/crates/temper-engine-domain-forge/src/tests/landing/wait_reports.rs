@@ -189,7 +189,7 @@ fn the_timeout_reads_start_at_the_run_bound_and_hold_if_the_run_read_stalls() {
     assert_eq!(d.landing(LANDING).unwrap().landing.phase, policy::Phase::Proving);
 
     let mut out = fixtures::advance(&mut d, &mut clock, STALL);
-    accept_landings(&mut d, &clock, &mut out);
+    judge_ready(&mut d, &clock, &mut out);
     assert!(collected(out).contains(&Request::LandingDecision {
         task: LANDING,
         decision: policy::Decision::Hold(policy::Hold::Read),

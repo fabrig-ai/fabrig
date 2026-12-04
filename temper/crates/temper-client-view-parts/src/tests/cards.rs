@@ -36,7 +36,7 @@ const HOLDS: [(c::HoldCategory, &[u8]); 7] = [
 fn numbered_hold_reasons_keep_the_documents_supplied_identity() {
     for (reason, expected) in HOLDS {
         let mut builder = Builder::new(&fixtures::tree_limits());
-        crate::cards::hold(&mut builder, OTHER_TASK, &reason, &fixtures::words());
+        crate::cards::hold(&mut builder, OTHER_TASK, &reason, &fixtures::words(), c::Budgets::On);
         assert_eq!(fixtures::text(&builder.finish()).as_ref(), expected);
     }
 }
@@ -82,18 +82,25 @@ fn hold_sentences_keep_the_first_clause_or_the_reason_and_dependency_question() 
             Some(s) => Some(c::DocumentText { bytes: c::Text::new(s.as_bytes().into(), 512).unwrap(), cut }),
             None => None,
         };
-        assert_eq!(crate::shared::hold_sentence(Some(&task), &w).as_ref(), expected.as_bytes(), "{input:?}, cut={cut}");
+        assert_eq!(
+            crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On).as_ref(),
+            expected.as_bytes(),
+            "{input:?}, cut={cut}"
+        );
     }
     task.hold.as_mut().unwrap().reason = c::HoldCategory::Stalled;
-    assert_eq!(crate::shared::hold_sentence(Some(&task), &w).as_ref(), b"The executor stopped progressing.");
+    assert_eq!(
+        crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On).as_ref(),
+        b"The executor stopped progressing."
+    );
     task.hold.as_mut().unwrap().reason = c::HoldCategory::Dependency { task: 5 };
     assert_eq!(
-        crate::shared::hold_sentence(Some(&task), &w),
+        crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On),
         crate::cards::proposal::dependency_question(&task, &w).unwrap()
     );
     task.hold = None;
-    assert_eq!(crate::shared::hold_sentence(Some(&task), &w).as_ref(), b"This task is held.");
-    assert_eq!(crate::shared::hold_sentence(None, &w).as_ref(), b"This task is held.");
+    assert_eq!(crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On).as_ref(), b"This task is held.");
+    assert_eq!(crate::shared::hold_sentence(None, &w, c::Budgets::On).as_ref(), b"This task is held.");
 }
 
 #[test]
@@ -146,7 +153,7 @@ fn live_project_refusals_name_tasks_in_cards_and_send_feedback() {
 fn a_proposals_title_and_labelled_facts_follow_the_mockup() {
     use skein_ui::Role;
     let mut builder = Builder::new(&fixtures::tree_limits());
-    crate::cards::proposal(&mut builder, &batch_proposal(), &fixtures::words(), 4);
+    crate::cards::proposal(&mut builder, &batch_proposal(), &fixtures::words(), 4, c::Budgets::On);
     let tree = builder.finish();
     assert!(fixtures::find(&tree, Role::Heading { level: 2 }, b"Ship update").is_some());
     assert!(fixtures::find(&tree, Role::Heading { level: 3 }, b"Proposed tasks").is_none());
@@ -193,7 +200,7 @@ fn proposed_titles_cut_but_unpublished_words_stay_whole() {
         tasks.get_mut(0).unwrap().spec.specification.words = fixtures::needs::words(&written);
         for words in [fixtures::words(), fixtures::browser_words()] {
             let mut builder = Builder::new(&fixtures::tree_limits());
-            crate::cards::proposal(&mut builder, &page, &words, 4);
+            crate::cards::proposal(&mut builder, &page, &words, 4, c::Budgets::On);
             let tree = builder.finish();
             let at = tree.nodes().iter().position(|n| n.role == (Role::Heading { level: 2 })).unwrap();
             assert_eq!(tree.nodes()[at].name.as_deref(), Some(heading.as_bytes()));
@@ -262,7 +269,7 @@ fn proposal_facts_are_labelled_joined_and_contained_in_their_rows() {
         ),
     ] {
         let mut builder = Builder::new(&fixtures::tree_limits());
-        crate::cards::proposal(&mut builder, &page, &fixtures::words(), 4);
+        crate::cards::proposal(&mut builder, &page, &fixtures::words(), 4, c::Budgets::On);
         let tree = builder.finish();
         let mut rows = None;
         for (at, node) in tree.nodes().iter().enumerate() {
@@ -297,7 +304,7 @@ fn a_non_batch_proposal_keeps_its_deciding_facts() {
     let c::ReadValue::Proposal(proposal) = &mut page else { panic!("owner proposal") };
     proposal.action = c::ProposalAction::Release { task: c::TaskLink::Stored { number: 9, status: None }, hold: None };
     let mut builder = Builder::new(&fixtures::tree_limits());
-    crate::cards::proposal(&mut builder, &page, &fixtures::words(), 4);
+    crate::cards::proposal(&mut builder, &page, &fixtures::words(), 4, c::Budgets::On);
     let tree = builder.finish();
     assert!(skein_lib::bytes::find(&fixtures::text(&tree), b"Make a goal").is_some());
     assert!(skein_lib::bytes::find(&fixtures::text(&tree), b"Make task 9 yours").is_some());
@@ -305,7 +312,36 @@ fn a_non_batch_proposal_keeps_its_deciding_facts() {
 }
 
 #[test]
+fn an_authority_proposal_only_names_spend_when_budgets_are_on() {
+    const SPEND: u64 = 6;
+    const ROWS: u32 = 4;
+    let mut page = batch_proposal();
+    let c::ReadValue::Proposal(proposal) = &mut page else { panic!("proposal") };
+    let mut authority = fixtures::task::document().authority;
+    authority.authority.spend = SPEND;
+    proposal.action = c::ProposalAction::Widen {
+        task: c::TaskLink::Stored { number: OTHER_TASK, status: None },
+        before: authority.clone(),
+        after: authority,
+    };
+    for words in [fixtures::words(), fixtures::browser_words()] {
+        for (budgets, spend) in [(c::Budgets::On, true), (c::Budgets::Off, false)] {
+            let mut builder = Builder::new(&fixtures::tree_limits());
+            crate::confirm::facts_at(&mut builder, &page, &words, ROWS, crate::cards::Place::Inbox, budgets);
+            let said = fixtures::text(&builder.finish());
+            for fact in
+                [b"May spend 6".as_slice(), b"Funding needed: 40", b"Funding left: 120", b"Funding after: 80", b"pool"]
+            {
+                assert_eq!(skein_lib::bytes::find(&said, fact).is_some(), spend, "{fact:?}");
+            }
+            assert!(skein_lib::bytes::find(&said, b"Tool permissions ").is_some());
+        }
+    }
+}
+
+#[test]
 fn a_budget_held_card_names_the_task_to_amend_and_explains_release() {
+    const ROWS: u32 = 4;
     let mut task = fixtures::task::document();
     task.chip.task = OTHER_TASK;
     task.hold = Some(Box::new(c::ChipHold {
@@ -321,11 +357,21 @@ fn a_budget_held_card_names_the_task_to_amend_and_explains_release() {
         tries: c::FailureTries { transient: 0, permanent: 0, run: 0, agent: 0, lost: 0, invalid: 0, infrastructure: 0 },
         hold_wait_since: None,
     }));
-    let mut builder = Builder::new(&fixtures::tree_limits());
-    crate::cards::proposal(&mut builder, &c::ReadValue::Task(Box::new(task)), &fixtures::words(), 4);
-    let text = fixtures::text(&builder.finish());
-    assert!(skein_lib::bytes::find(&text,
-        b"Insufficient activation budget. A release alone holds it again: if a proposal to give task 12 more budget waits for you, accept it, then release it; otherwise close it, and start the work again once your pool has room: closing an open chat makes some.").is_some(), "{text:?}");
+    task.hold.as_mut().unwrap().words = Some(fixtures::goal::text(b"Budget exhausted."));
+    let page = c::ReadValue::Task(Box::new(task));
+    for words in [fixtures::words(), fixtures::browser_words()] {
+        for (budgets, sentence, budget) in [
+            (c::Budgets::On, b"Insufficient activation budget. A release alone holds it again: if a proposal to give task 12 more budget waits for you, accept it, then release it; otherwise close it, and start the work again once your pool has room: closing an open chat makes some.".as_slice(), true),
+            (c::Budgets::Off, b"This task is held.", false),
+        ] {
+            let mut builder = Builder::new(&fixtures::tree_limits());
+            crate::cards::proposal(&mut builder, &page, &words, ROWS, budgets);
+            let said = fixtures::text(&builder.finish());
+            assert!(skein_lib::bytes::find(&said, sentence).is_some(), "{said:?}");
+            assert!(skein_lib::bytes::find(&said, b"Hold revision 1").is_some());
+            assert_eq!(skein_lib::bytes::find(&said, b"Budget exhausted.").is_some(), budget);
+        }
+    }
 }
 
 use skein_lib::{List, Queue, Writer};
@@ -513,7 +559,7 @@ pub(crate) fn proposed_values(
         .push(temper_protocol_reaches::Item {
             subject: temper_protocol_reaches::Subject::Set(1),
             words: Box::default(),
-            class: temper_protocol_reaches::Class::AskAway,
+            class: temper_protocol_reaches::Class::MustAsk,
             act: None,
         })
         .unwrap();
@@ -521,7 +567,7 @@ pub(crate) fn proposed_values(
         .push(temper_protocol_reaches::Item {
             subject: temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Implementation),
             words: b"inside the wasm crate".as_slice().into(),
-            class: temper_protocol_reaches::Class::AskAway,
+            class: temper_protocol_reaches::Class::MustAsk,
             act: None,
         })
         .unwrap();
@@ -604,8 +650,8 @@ fn kinds_six_and_eight_are_named_until_their_values_are_read() {
             expected,
             b"What reaches you:",
             b"Agents decide, then tell you: wording choices, retries and splits, test-only changes",
-            b"Asks you; Away may decide: implementation choices, new dependencies, departures from a landed design, starting work on findings",
-            "Asks you, even when away: changes to vsr's protocol core, implementation choices under “inside the wasm crate”, changes to the tests".as_bytes(),
+            b"Asks you; a hands-off dial decides: implementation choices, new dependencies, departures from a landed design, starting work on findings",
+            "Asks you, whatever your dial: changes to vsr's protocol core, implementation choices under “inside the wasm crate”, changes to the tests".as_bytes(),
             b"vsr's protocol core: src/protocol/**, include/vsr.h",
             b"the tests: tests/**",
         ] {

@@ -98,8 +98,9 @@ record OutputBusy { task: u64 attempt: u64 number: u32 }
   job's capability puts in one chunk (temper's `draft/hook-output.md`,
   3.2) and the most the link carries, one figure for both. The stock's
   and small's are 65,536 bytes, that draft's section 10 recommendation,
-  until its section 8, part 1 measures fabrig's hooks. The store keeps
-  the ceilings (`../store/output.md`, 2).
+  which the figures of fabrig's hooks bear out (temper's
+  `domain/worker/output.md`, 7). The store keeps the ceilings
+  (`../store/output.md`, 2).
 
 ## 3. What a job tells
 
@@ -130,10 +131,17 @@ pub enum ToJob { /* as before */ OutputTaken { owner: Token } }
   into its next record and, past its own bounds, leaving it out as a gap
   (temper's `draft/hook-output.md`, 3.2): a process never waits on its
   output's way up.
-- **From its run until it is gone:** the hub takes a job's records from
-  `ToJob::Run` until the capability says `Gone`, and drops any other,
-  answering none. A root with no job capability tells none, and is told
-  `OutputTaken` never.
+- **From its preparation until it is gone:** the hub takes a job's
+  records from the start of its workspace's preparation, cancelled or
+  not, until the capability says `Gone`, and drops any other, answering
+  none: an application's preparation may run the job's first processes
+  (temper's merge job runs its `pre-merge` hook there, temper's
+  `domain/worker/output.md`, 2), and they are the job's as much as
+  those it runs after `ToJob::Run`. A preparation that settles, prepared
+  or not, settles once its records are told, so a preparation that
+  fails or is cancelled loses none of them as the job concludes
+  (temper's `domain/worker/output.md`, 5). A root with no job capability
+  tells none, and is told `OutputTaken` never.
 - **Within the wire's bounds:** a chunk of at most 1,048,576 bytes in at
   most 65,536 runs, a label of at most 256 bytes. The hub drops a record
   past them, since no link carries it, and answers it taken. A record
@@ -167,8 +175,9 @@ pub enum ToJob { /* as before */ OutputTaken { owner: Token } }
   overridden by its name as every limit is (`../limits.md`, 2 and 4),
   read by the hub at its start (`NextStart`). The stock's is 1,048,576
   bytes and small's 65,536: temper's `draft/hook-output.md`, section 10's
-  recommendation, until that draft's section 8, part 1 measures what
-  fabrig's hooks print. The other `output.` names are the application's
+  recommendation, kept by the figures of what fabrig's hooks print, with
+  its one cost (temper's `domain/worker/output.md`, 7). The other
+  `output.` names are the application's
   worker's bounds (that draft's 3.2), each read by its owner, but
   `output.chunk_bytes`, jig's too since the link carries it (2).
 - **Within the channel's caps:** a record the hub sends is never refused
@@ -191,8 +200,9 @@ pub enum ToJob { /* as before */ OutputTaken { owner: Token } }
   (5). Until then the job is hosted, ending, and every hello lists it so.
 - **Lost with the worker:** records not kept when a worker dies are lost
   with it, as its turns are. The store keeps what was kept, and a
-  process with no end ended with its worker: its attempt's end says how
-  (temper's `draft/hook-output.md`, 3.1). A worker past its stop bound
+  process with no end ended with its worker, or in a way the application
+  could not see: its attempt's end says how (temper's
+  `draft/hook-output.md`, 3.1; `domain/worker/output.md`, 5). A worker past its stop bound
   exits whatever it holds (`../../domain/hosts/hub.md`, 7).
 
 ## 5. The engine

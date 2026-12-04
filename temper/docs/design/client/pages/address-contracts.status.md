@@ -109,7 +109,7 @@
   taking the task-by-task words alone. Its ways are `goals::ways`', the project's
   templates by number with their own names and lines, where the request has three in
   its own order and words. It has "When it needs you", which the request leaves out
-  until the away switch exists, as it now does. Its words close with `Draft:` and
+  until a switch of what reaches the person exists, as the dial now is. Its words close with `Draft:` and
   `Chat:`, which the request doesn't name and the goal's page reads for its link back.
   A proposed goal is `goal.md`, 3's toast, where the request has a line above the composer:
   `Chat.proposed` is set (`temper-client-domain`'s `pages/start_goal.rs`, `told`) and

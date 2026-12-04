@@ -22,8 +22,8 @@ impl Core {
             }
         }
         let Some(policy) = self.authority.policy(project) else { return false };
-        authority::at_most(&translate::tasks_authority(given), &policy.ceiling, &self.authority.rules().implies)
-            && self.period_budget(project) <= policy.period_spend
+        self.authority.admits(&translate::tasks_authority(given), &policy.ceiling)
+            && (!self.budgets_on() || self.period_budget(project) <= policy.period_spend)
     }
 
     /// Check the current holder's standing on one person-origin goal.

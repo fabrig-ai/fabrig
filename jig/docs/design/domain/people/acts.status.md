@@ -1,8 +1,6 @@
 # acts: status
 
-2026-11-30. Where the tree's code lags or departs from [acts.md](acts.md).
-
-
+2026-12-04. Where the tree's code lags or departs from [acts.md](acts.md).
 
 
 - **Not yet:** 1: a connector's refusal for its own full table of

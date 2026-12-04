@@ -75,7 +75,7 @@ fn owner_root_with_limits(limits: &Limits) -> (Domain, Env<Limits>) {
 fn owner_root_with_config(mut config: engine::Config, limits: &Limits) -> (Domain, Env<Limits>) {
     let mut store = StartStore::new();
     // Restore the owner and projects through the store rather than reseeding them.
-    let mut deployment = core::Counters::bootstrap(config.core.deployment).deployment();
+    let mut deployment = core::Counters::bootstrap(config.core.deployment, config.core.budgets).deployment();
     deployment.people = 1;
     deployment.sign_ins = 1;
     for project in &config.core.seed_projects {

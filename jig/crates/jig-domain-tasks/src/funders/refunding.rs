@@ -29,15 +29,17 @@ pub(crate) fn check(
         return Err(Refusal::Funding);
     }
     let spent = super::total(old.numbers).ok_or(Refusal::Funding)?;
-    let left = budget.checked_sub(spent).ok_or(Refusal::Funding)?;
+    if domain.budgets == jig_domain_contract::settings::Budgets::On && budget < spent && budget < old.numbers.budget {
+        return Err(Refusal::Funding);
+    }
+    let left = budget.saturating_sub(spent);
     let source = staged.numbers(domain, old.funder).ok_or(Refusal::Funding)?;
     source.reserved.checked_sub(old.numbers.budget).ok_or(Refusal::Funding)?;
     source.spent_below.checked_add(spent).ok_or(Refusal::Funding)?;
     let mut after = staged.numbers(domain, destination).or(unopened).ok_or(Refusal::Funding)?;
     after.reserved = after.reserved.checked_add(left).ok_or(Refusal::Funding)?;
-    if super::available(after).is_none()
-        || super::available(Numbers { budget: left, spent: 0, spent_below: 0, reserved: old.numbers.reserved })
-            .is_none()
+    if !super::fits(domain, after)
+        || !super::fits(domain, Numbers { budget: left, spent: 0, spent_below: 0, reserved: old.numbers.reserved })
     {
         return Err(Refusal::Funding);
     }
@@ -56,7 +58,7 @@ pub(crate) fn apply(
     let source = old.funder;
     let before = old.numbers.budget;
     let spent = super::total(old.numbers).expect("funding transfer checked");
-    let left = budget.checked_sub(spent).expect("funding transfer checked");
+    let left = budget.saturating_sub(spent);
     match source {
         Funder::Task(parent) => {
             let row = task_mut(domain, parent).expect("checked task source");

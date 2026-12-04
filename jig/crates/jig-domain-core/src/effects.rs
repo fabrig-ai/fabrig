@@ -1322,10 +1322,6 @@ fn complete_proposal(
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one origin dispatcher checks current policy and authenticated proposal holders"
-)]
 fn check(
     core: &Core,
     env: &Env<Limits>,
@@ -1399,19 +1395,13 @@ fn check(
                     let Some(role) = core.people.role(person, proposal.project) else {
                         return authority::Answer::Refuse;
                     };
-                    let pool = match core.tasks.funding(tasks::Funder::Pool {
-                        project: proposal.project,
-                        person,
-                        period: core.period(proposal.project),
-                    }) {
-                        Some(pool) => pool.numbers,
-                        None => tasks::Numbers {
-                            budget: core.pool_budget(proposal.project, person),
-                            spent: 0,
-                            spent_below: 0,
-                            reserved: 0,
-                        },
-                    };
+                    let (funder, pool) = core.person_pool(proposal.project, person);
+                    if let Some(maximum) = description.effect.price
+                        && !core.tasks.effect_charge_fits(funder, maximum)
+                    {
+                        findings.push(authority::Finding::Arithmetic);
+                        return authority::Answer::Refuse;
+                    }
                     let Some(policy) = core.authority.policy(proposal.project) else {
                         return authority::Answer::Refuse;
                     };

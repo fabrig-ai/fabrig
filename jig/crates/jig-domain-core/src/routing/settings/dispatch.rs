@@ -272,12 +272,13 @@ fn preflight(
             ));
         }
     }
-    match s::check_change(
+    match s::check::check_change_with_budgets(
         core.settings.current(),
         &change.items,
         core.settings.configured(),
         core.config.connectors(),
         &env.limits,
+        core.counters.deployment.budgets,
     ) {
         Ok(()) => project_policy::check(core, &env.limits, &change.items),
         Err(failure) => Err(change_refusal(core, &env.limits, &change.items, failure)),
@@ -631,12 +632,13 @@ pub(super) fn proposal_check(
     if let Err(failure) = s::application::check(core, items) {
         return Err(change_refusal(core, &env.limits, items, failure));
     }
-    if let Err(failure) = s::check_change(
+    if let Err(failure) = s::check::check_change_with_budgets(
         core.settings.current(),
         items,
         core.settings.configured(),
         core.config.connectors(),
         &env.limits,
+        core.counters.deployment.budgets,
     ) {
         return Err(change_refusal(core, &env.limits, items, failure));
     }

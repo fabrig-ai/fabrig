@@ -161,7 +161,8 @@ new `me` watch, including after restart.
   too; a task of a project entering, leaving or moving between its
   summary's counts marks that project's `summary`, at its pace,
   and any other change of a task, a running agent's turn among them,
-  does not; a party's entries, role or pool touched mark their inbox and
+  does not; an output record written marks its task's `task{n}`
+  watches alone (`output.md`, 2); a party's entries, role or pool touched mark their inbox and
   their `me`; a project's name or policy changed marks the `me` of every
   party with a role in it; an account's source, state, order or uses
   touched, a program's login reported on a host, a host connecting or

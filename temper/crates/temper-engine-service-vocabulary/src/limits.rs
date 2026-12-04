@@ -11,7 +11,7 @@ pub use reference::{engine_reference, engine_reference_with, reference};
 use skein_lib::{Duration, List};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge;
-pub use temper_service_core::limits::{Checkout, GitComponent};
+pub use temper_service_core::limits::{Checkout, GitComponent, Output};
 
 /// Root's own limits, beyond jig's child limits.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -58,6 +58,7 @@ pub struct Limits {
     pub root: Root,
     pub forge: forge::Limits,
     pub checkout: Checkout,
+    pub output: Output,
     pub git_component: GitComponent,
     pub clients: Clients,
     pub sign_in: SignIn,
@@ -378,6 +379,7 @@ pub fn stock() -> Limits {
         root: ROOT,
         forge: FORGE,
         checkout: shared.checkout,
+        output: shared.output,
         git_component: shared.git_component,
         clients: CLIENTS,
         sign_in: SignIn {
@@ -500,6 +502,7 @@ pub fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), Refused
 pub fn list(limits: &Limits) -> List<(&'static str, u64)> {
     let shared = temper_service_core::limits::Shared {
         checkout: limits.checkout,
+        output: limits.output,
         git_component: limits.git_component,
         peer: temper_service_core::limits::Peer {
             forges: limits.forge.forges,

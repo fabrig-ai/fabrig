@@ -61,7 +61,9 @@ smith's agent processes, and declares in its hello the kinds it runs:
   no step fetched, fails as git does, naming the object. The worker kills
   its group at that deadline, at the job's cancel, or as the worker
   aborts, and the kill names which: `Deadline`, `Cancelled` or `Closed`
-  (skein's `runtime/io/processes.md`, section 5).
+  (skein's `runtime/io/processes.md`, section 5). What it prints, stdout
+  and stderr, is the job's output, numbered, labelled, bounded and told
+  up the link before the job goes (`output.md`).
 - **Then the delivery:** a prepare job's prefixes are pushed, each to
   its member's branch in the landing, the branches the items name as
   writable, expecting each new (`../../protocol/git-operations.md`, 1.4,

@@ -18,6 +18,7 @@ pub mod live;
 pub mod llm;
 pub mod objects;
 pub(crate) mod operations;
+mod output;
 pub mod owner;
 pub mod pages;
 pub(crate) mod parts;

@@ -17,6 +17,7 @@ agent must name.
 | `task message TASK TEXT` | words to a task; words to a change whose live producer takes them reach that producer, and the answer names it, `done: task P, message`, P the producer (`../../domain/forge/change/questions.md`, 1, *Its requester's words and amendments*); words to a task that takes none, a procedure's, a person's or a job's, are refused, exit 2, `task message: task N takes no words; to direct it, amend it: task amend N --spec FILE REASON` | `Message` | yes |
 | `chat close TASK [--move TASK]... [--reason TEXT]` | closes a chat: its live delegates cancelled, or moved to the party where named; the reason empty unless given, as jig's reference UI sends it. A chat holding a copy has every live delegate moved, `--move` or not, since each is work its person started and funds (`../../domain/copies/README.md`, 5) | `shapes::close_chat`, a compound request | yes |
 | `decided overturn --project PROJECT NUMBER` | overturns row NUMBER of the party's Decided for you in PROJECT (`../../domain/forge/attention.md`, 5): the forge's `Overturn`, then, once answered, the words a page sends, to the row's asker where its `answered` names one, a chat's answer, else to its task (`../../domain/copies/following.md`, 7, *Decided for you through `temper ctl decided`*); prints `overturned: row NUMBER, told task T`; refused before anything is sent, exit 2: `row NUMBER is not in your Decided for you`, `row NUMBER was asked, not decided`, `row NUMBER is overturned already`, `task T has ended; a new goal can undo it`; the forge's refusal as it gives it; a message refused after the overturn prints `overturned: row NUMBER; task T was not told: WORDS`, exit 2, the row staying overturned | the forge's `Overturn`, then `Message` | yes |
+| `dial set --project PROJECT POSITION` | sets the party's dial on PROJECT (`../../domain/forge/attention.md`, 4; `../../draft/autonomy-dial.md`, 4): POSITION `hands-on`, `as-set` or `hands-off`, sent as the forge's `SetDial`; prints `dial: PROJECT POSITION` once answered, the same where it was so already; refused before anything is sent, exit 2: a POSITION not one of the three, `POSITION is no dial position: write hands-on, as-set or hands-off`, and a PROJECT `me` doesn't list, as `decided list` refuses one; the forge's `too large` as `dial set: your dials are full`, exit 2; unknown as any keyed request's (`requests.md`, 1) | the forge's `SetDial` | yes |
 | `chat attend TASK [--leave]` | the person attends chat TASK for 90 seconds, or leaves it: one lease, which a client open on the chat renews (`../../domain/copies/following.md`, 6) | the forge's `Attend` | |
 | `repository adopt --project PROJECT [--forge FORGE] --owner OWNER --name REPOSITORY [--ids IDS] --landing BRANCH [--role owned\|fork\|context] [--prefix PREFIX] [--no-home] [--no-ci] [--check GATE]...` | adopts a repository | the forge family's request (`../forge/family.md`, 4) | yes |
 | `work start --from BRANCH[@COMMIT] … TEXT` | starts the selected way with code from a pushed branch; the full command, inputs, answer and refusals are `ways.md`, 1's | `StartWork` | yes |
@@ -31,6 +32,7 @@ agent must name.
 | `revision advance REVISION` | moves every live agent task on held REVISION that may move to the newest, each at its next run; prints jig's answer, `moved 3 tasks to revision 9; 1 could not, and finishes on 7` | `MoveToNewest` | yes |
 | `revision restore REVISION [REASON]` | proposes the settings as REVISION left them, against the newest, to the owners of its items: jig's kinds, temper's (`../../protocol/configuration/settings-kinds.md`, 1) and each project's policy a later revision set; REASON follows jig's "restores revision R"; prints the proposal's number and what it leaves out, a deleted project's settings and policy, by kind, project and number; `proposal show` then shows its items, and an owner decides it with `proposal decide`. A revision forgotten past the history exits 2 naming the oldest kept, `temper ctl: revision R is forgotten; the oldest kept is revision O`, and one too large to restore says so, exit 2, a later revision restorable instead | `Restore` (jig's `domain/engine/settings.md`, 10) | yes |
 | `deployment checkpoint [--timeout DURATION]` | an owner's checkpoint of the serving deployment; prints its name and figures, waiting 10 minutes unless `--timeout` says otherwise (`../../protocol/checkpoints.md`, 3) | the forge family's `Checkpoint` | |
+| `deployment budgets on\|off` | an owner turns the deployment's budgets on or off (jig's `domain/authority-budgets.md`, 2; `../../protocol/configuration/stock.md`, 5), the switch's one surface; prints `budgets on` or `budgets off` as it now stands; a party who is not an owner of the deployment is refused, exit 2, as `deployment checkpoint` is | `SetBudgets` | yes |
 | `task release TASK --hold REV [--again]` | lifts a hold | `Release` | |
 | `task measure TASK --hold REV` | lifts a held procedure's hold and asks it for one fresh measurement of what its hold judged: a change's red that stands is checked once more at the same content, its refused close checked again (`../../domain/forge/change/repairs-releases.md`, 4); any other hold is released. Its own act, never `task release`'s option, whose `--again` stays for an effect held uncertain; refused as `task release` is, at a moved revision, and for a placed hold or an uncertain effect, saying which act lifts it | `Measure` | |
 | `task stop TASK REASON` | cancels a task's run, the task held by a placed hold of the party's with REASON, which is required, its words joined as `task hold`'s are; with none, usage exits 2 before anything is sent (jig's `domain/tasks/lifecycle-holds.md`, 2) | `Stop` | |
@@ -73,8 +75,7 @@ agent must name.
   for project P's, `{"kind": "forge-charter", "number": N}`, N 1
   the change's charter and 2 its reviews', `{"kind": "charter-words",
   "number": N}`, N a charter's number,
-  `{"kind": "project-questions", "project": P}`,
-  `{"kind": "project-classes", "project": P}`, or `{"kind":
+  `{"kind": "project-questions", "project": P}`, or `{"kind":
   "project-policy", "project": P}`, project P's own policy (jig's
   `domain/engine/settings.md`, 2), set alone and at most once in a file; VALUE is exactly the
   `value` member `settings show … --json` prints: for a landing rule, `README.md`, section 3
@@ -82,16 +83,10 @@ agent must name.
   `landing-pattern` form, its segments as hex
   (`../../protocol/configuration/settings-kinds.md`, 1), its `sets` a list of
   path sets' numbers, `[1]`, optional, `[]` left out, and printed only
-  where it names one, so a rule by none reads as it always has
-  (`../../protocol/configuration/engine.md`), for the forge's charter a charter's
+  where a stored rule names one, a file naming one refused by the
+  forge (`../../protocol/configuration/settings-kinds.md`, 1), for the forge's charter a charter's
   number, for a project's ways `{"drafts": BOOL, "goals": BOOL, "changes": BOOL,
   "way": N}`, for a project's questions `"none"` or `"up"`,
-  for a project's classes `{"items": [ITEM, ...], "sets": [SET, ...]}`,
-  each ITEM `{"kind": KIND, "words": TEXT, "class": CLASS}` or `{"set": N,
-  "words": TEXT, "class": CLASS}`, `words` optional and empty by default,
-  KIND one of the ten kinds' names and CLASS `"decide"`, `"ask"` or
-  `"ask-away"`, each SET `{"number": N, "name": TEXT, "patterns": [TEXT,
-  ...]}` (`../../domain/forge/attention.md`, 6), refused as `Classes::check` refuses,
   for a charter's words its line as a string, for a project's words
   `{"headline": STRING, "lede": STRING}`,
   and for a project's policy a policy in the form `settings show

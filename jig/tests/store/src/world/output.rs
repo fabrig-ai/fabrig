@@ -99,7 +99,7 @@ impl World {
             match self.output(OutputRead::Page { task, attempt, process, backwards, after }) {
                 OutputAnswer::Gone if after.is_none() => return OutputPages::Gone,
                 OutputAnswer::Missing if after.is_none() => return OutputPages::Missing,
-                OutputAnswer::Records { records, next } => {
+                OutputAnswer::Records { records, next, .. } => {
                     collected.extend(records);
                     let Some(next) = next else { return OutputPages::Records(collected) };
                     if let Some(after) = after {

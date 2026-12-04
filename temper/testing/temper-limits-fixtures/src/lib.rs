@@ -10,7 +10,7 @@ use temper_engine_domain_forge as forge;
 use temper_engine_service_vocabulary::limits::{
     Checkout, Clients, Forges, GitComponent, Limits, Picker, Records, Root, Routes, SignIn,
 };
-use temper_service_core::limits::{FORGE_INSTALLATIONS, FORGE_TOKEN_BYTES, Peer, Shared};
+use temper_service_core::limits::{FORGE_INSTALLATIONS, FORGE_TOKEN_BYTES, Output, Peer, Shared};
 const CHECKOUT: Checkout = Checkout {
     // Cached or held checkout workspaces, from the checkout world fixture.
     workspaces: 3,
@@ -50,11 +50,12 @@ const GIT: GitComponent = GitComponent {
     sweep_bytes: 4080,
 };
 
-/// Small checkout and git capacities for worlds, before source derivations.
+/// Small shared figures for worlds, before source derivations.
 #[must_use]
 pub const fn shared() -> Shared {
     Shared {
         checkout: CHECKOUT,
+        output: Output { head_bytes: 16_384, tail_bytes: 4_096, flush_ms: 1_000 },
         git_component: GIT,
         peer: Peer { forges: 3, installations: FORGE_INSTALLATIONS, token_bytes: FORGE_TOKEN_BYTES },
     }
@@ -344,6 +345,7 @@ pub fn small() -> Limits {
         root: ROOT,
         forge: FORGE,
         checkout: shared.checkout,
+        output: shared.output,
         git_component: shared.git_component,
         clients: CLIENTS,
         sign_in: SignIn {

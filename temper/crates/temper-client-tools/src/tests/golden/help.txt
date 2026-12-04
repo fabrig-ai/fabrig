@@ -11,6 +11,7 @@ documents  Documents: read a task's files, their versions and their changes
 chat  Chats: start, read, attend or close one
 offer  Offers: read your chats' standing offers
 decided  Decided for you: read or overturn a decision
+dial  Dials: read or set your position on a project
 work  Work: start a piece of work in one of the project's ways
 milestone  Milestones: say whole, list and show their goals
 goal  Goals: read one and its reds after landing
@@ -35,5 +36,5 @@ party  Parties: make a service and reissue its credential
 project  Projects: make or delete one, read periods and pools, set spend, visibility and roles
 push  Push devices: list, add or remove your subscriptions
 playground  The playground: start it, or end it and set up temper
-deployment  Read the deployment's store census or take a checkpoint
+deployment  Read the deployment's store census, take a checkpoint, or turn budgets on or off
 worker  Workers: list, add, change places, remove, pause, drain or resume

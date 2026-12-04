@@ -73,7 +73,7 @@ fn records(store: &mut Store, place: &Place<'_>, backwards: bool) -> Result<Vec<
     let mut found = Vec::new();
     loop {
         let answer = store.probe_output(page(place, backwards, after))?;
-        let OutputAnswer::Records { records, next } = answer else {
+        let OutputAnswer::Records { records, next, .. } = answer else {
             return Err(inventory(place.key, format!("output page: {answer:?}")));
         };
         found.extend(records);

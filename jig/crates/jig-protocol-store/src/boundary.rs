@@ -57,7 +57,7 @@ pub enum Request {
     Get { owner: Token, key: Get },
     /// A transcript's turns (protocol/store/transcripts.md 3).
     Transcript { owner: Token, read: TranscriptRead, rows: u32, bytes: u64 },
-    /// A task's output log (protocol/store/output.md, 4).
+    /// A task's output log (protocol/store/output.md, 4); page admission can refuse with `Event::Read` (busy).
     Output { owner: Token, read: OutputRead, rows: u32, bytes: u64 },
     /// The secrets' store (protocol/store/secrets.md).
     Secrets { owner: Token, request: Secrets },
@@ -146,47 +146,7 @@ pub enum TranscriptRead {
     Page { task: u64, backwards: bool, after: Option<u64> },
 }
 
-/// A task's output log (protocol/store/output.md, 4).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum OutputRead {
-    /// A task's processes, by attempt then process, past `after`.
-    Processes { task: u64, after: Option<(u64, u32)> },
-    /// One process's records, from its begin, end, or a cursor the component gave.
-    Page { task: u64, attempt: u64, process: u32, backwards: bool, after: Option<u64> },
-}
-
-/// The terminal of an output read (protocol/store/output.md, 4).
-#[derive(Debug)]
-pub enum OutputAnswer {
-    /// `gone`: the task's output log was dropped, its places kept.
-    Processes {
-        processes: Box<[OutputProcess]>,
-        next: Option<(u64, u32)>,
-        gone: bool,
-    },
-    Records {
-        records: Box<[core::OutputRecord]>,
-        next: Option<u64>,
-    },
-    /// The task has no output log: none was written, or it was dropped.
-    Gone,
-    /// The task has an output log, and no such process.
-    Missing,
-    /// The read could not give a whole, current record.
-    Unread,
-}
-
-/// A process listed without reading its output log (protocol/store/output.md, 4).
-#[derive(Debug, PartialEq, Eq)]
-pub struct OutputProcess {
-    pub attempt: u64,
-    pub process: u32,
-    pub label: Box<str>,
-    pub started: u64,
-    pub length: u64,
-    pub gaps: u64,
-    pub end: Option<core::OutputEnd>,
-}
+pub use jig_domain_core_vocabulary::engine::store::{OutputAnswer, OutputRead};
 
 /// Additional decoded page bounds for an engine window (jig/docs/design/protocol/store/README.md, 3).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -875,7 +835,7 @@ pub enum Event {
         /// empty, and this is its transcript's length.
         cut: Option<u32>,
     },
-    /// A task's output log (protocol/store/output.md, 4).
+    /// A task's output log (protocol/store/output.md, 4); page admission can refuse with `Event::Read` (busy).
     Output {
         owner: Token,
         answer: OutputAnswer,

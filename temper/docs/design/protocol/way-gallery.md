@@ -40,11 +40,11 @@ In this order, the stock four first:
 | `milestone` | a way | design first, each goal built on its own branch, landing when it's done | the stock's file |
 | `owner-approved-milestone` | a way | as Milestone, each goal's branch landing on an owner's approval; one milestone stricter, set at its start | built |
 | `docs-fast-lane` | a default | a change touching only documentation skips CI; any other waits for it | built |
-| `sensitive-paths` | the floor's | a change touching named paths waits for two owners, whatever the way | built |
+| `sensitive-paths` | a default | a change touching named paths waits for two owners, whatever the way | built |
 | `second-opinion` | a way | the stock review and a second, by a lens and a charter of its own | built |
 | `hotfix` | a way | straight into main, first in line, decided now and told after, CI still required | built |
 | `night-batch` | a way | many small goals on a cheaper model, at low priority, landing in turns of four | built |
-| `careful-newcomer` | a way | every decision waits for its requester, away or not | built |
+| `careful-newcomer` | a way | every decision waits for its requester, whatever the dial | built |
 | `standing-triage` | a grant | a standing triager starts `change`, and milestones only through its person | built |
 | `one-landing-milestone` | a way | a milestone on a branch of its own, caught up after each landing, landing whole on an owner's approval | built |
 
@@ -56,11 +56,12 @@ In this order, the stock four first:
     their landings into `base`, so they take the default's `false`; and
     the floor's part, the project's landing rule 1 as the stock's but
     without CI, as settings.
-  - `sensitive-paths`: settings alone, the project's classes, the
-    stock's with the path set `auth` added, and its landing rule 2
-    asking two owners of a change touching it. The `ways.toml` form,
-    for a project that accepts that a landing may change it, is a
-    `[[defaults.rules]]` with `sets`, which its words say.
+  - `sensitive-paths`: `.temper/ways.toml`'s `[[defaults.sets]]` `auth`,
+    its `reaches` `"must-ask"`, and a `[[defaults.rules]]` naming it and
+    asking two owners of a change touching it (`way-file.md`, 6), so
+    that changing it is a change to `.temper/` an owner signs off
+    (`../domain/forge/temper-dir.md`, 5); no setting holds a path set
+    (`configuration/settings-kinds.md`, 1).
   - `second-opinion`: its way's file and its own charter,
     `.temper/charters/data-safety-reviewer.md`, whole.
   - `standing-triage`: the grant's lines, `Ways: change,
@@ -176,7 +177,7 @@ Focused, with fuzzy where it says.
     (`../domain/ways/README.md`, 7), and `safety` by its charter, its
     lens in its review's words.
   - `careful-newcomer`: a producer's decision of a kind the stock's
-    `change` decides reaching its requester, away, judged for them by the way's
+    `change` decides reaching its requester, hands-off, judged for them by the way's
     `[reaches]` (`../domain/forge/attention.md`, 5); the stock's in a
     project without `ways.toml` asked as before.
   - `milestone`: a goal's change into its branch, then the branch

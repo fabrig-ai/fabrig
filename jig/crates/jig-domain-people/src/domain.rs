@@ -645,6 +645,9 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             }
         }
         Event::Decided { request, outcome } => decided(domain, env, Id::<Pending>::from_token(request), outcome, out),
+        Event::BudgetsUnchanged { request, budgets } => {
+            requests::budgets_unchanged(domain, env, Id::<Pending>::from_token(request), budgets, out);
+        }
     }
 }
 

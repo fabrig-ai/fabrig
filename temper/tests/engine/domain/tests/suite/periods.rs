@@ -194,7 +194,7 @@ fn a_raised_spend_is_the_next_periods_budget() {
         policy.roles[0].requests = authority::Requests(1 | 4 | 256);
         config
     });
-    let mut d = Driver::configured(Store::new(), configs, &limits());
+    let mut d = Driver::configured(Store::new(), configs, &limits()).with_budgets_on();
     d.settle();
     fund(&mut d, 500);
     assert_eq!(ledger(&d, 1, 1).numbers.budget, 500);

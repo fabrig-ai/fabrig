@@ -101,20 +101,21 @@
     counted line in `approvals` instead, and an owner's on the forge
     for `.temper/` among the sign-offs once the merge keeps it.
 ## 6. A person’s state
-- **A person's Away switch, the subject `away`:** of the party's own scope,
-  with no fields, its window unused; on the wire `Watching`'s `away`, one
-  subject for the deployment and each watcher's own rows, as `dismissed`
-  (below). Its document, `Aways`: `rows`, at most 1,024, each
-  `AwayRow { project, since, until, landed, off, main }`, `main` u64 `= 0`,
-  appended: the row's `main` (`../../domain/forge/attention.md`, 4), which
-  an Away spell's count reads. *The client's forge
-  side watches it once,* for the session, as it does `dismissed`, a watch
-  refused or ended kept as such, with no rows: then the switch draws off and
-  its act is not offered.
+- **A person's dial, the subject `dial`:** of the party's own scope,
+  with no fields, its window unused; on the wire `Watching`'s `dial`, in
+  the place Away's `away` held, one subject for the deployment and each
+  watcher's own rows, as `dismissed` (below). Its document, `Dials`:
+  `rows`, at most 1,024, each `DialRow { project, position }`, `position`
+  a `ReachDial` (`../../domain/forge/attention.md`, 4 and 6), in key
+  order; a project with no row is `as_set`. *The client watches it*
+  while How work runs is open (`../pages/settings-workflow.md`, 1), as
+  it watches `devices` while Telling you is, a watch refused or ended
+  with no rows: then the dial's choices are not drawn. `temper ctl dial
+  show` reads it (`../ctl/tools-reads.md`, 1).
 - **A person's devices, the subject `devices`:** of the party's own
   scope, with no fields, its window unused; on the wire `Watching`'s
   `devices`, after its last variant, one subject for the deployment and
-  each watcher's own rows, as `away`. Its document, `Devices`
+  each watcher's own rows, as `dial`. Its document, `Devices`
   (`../../domain/forge/being-told.md`, 1): `rows`, at most 8, each
   `DeviceRow { number, label, at, endpoint }`, in number order. *The
   client watches it* while Telling you is open (`../pages/told.md`), and
@@ -128,7 +129,7 @@
   each list the asking party's alone, newest last; and `cut`, whether either
   left older rows out. `reach` is a `Reach` (`../../protocol/configuration/settings-kinds.md`,
   1): the kind, the class, the reason, the item used, the sets touched, the
-  patterns matched and whether Away was on. *The client watches it* per
+  patterns matched, the used item's words and the dial's position. *The client watches it* per
   project while a page that shows it is open, at most `DECIDED_PROJECTS`, 4,
   at once (`../pages/home-decisions.md`, 1), and decodes each reach by the kit's
   `reach_from`.
@@ -286,10 +287,11 @@
   order, at most `DISMISSED` (8,192), each a `PersonFact`: `ToBegin {
   project }`; `GoalFrom { project, chat, goal, at }`, that the person started
   goal `goal` from chat `chat`'s document at the client's clock's `at`;
-  `KeepAsking { project, subject, at }`, Keep asking pressed on a need of
-  that project for the item of `subject`, a `ClassSubject`, at the client's
-  clock's `at`; or `Ways { project }`, Keep these with no edits on that
-  project's ways (`../../domain/forge/attention.md`, 1). A start whose
+  or `Ways { project }`, Keep these with no edits on that
+  project's ways (`../../domain/forge/attention.md`, 1); and a
+  `KeepAsking { project, subject, at }` stored before Keep asking went,
+  which no client writes, a `Dismiss` naming it refused, and no client
+  reads. A start whose
   `forge.judge_projects` is past an eighth of that bound is refused, a party
   holding at most one `ToBegin` and one `Ways` a project (`../../protocol/configuration/limits.md`
   ). A party's rows are bounded by `DISMISSED` too, and all rows by
@@ -663,6 +665,12 @@
     for a reader. A `WrittenDefault` holds `key`, option of text of at
     most 32 bytes, none where the catalogue names no default. No record
     means the choice is unknown, not that no default was named.
+  - `classes`, option, none when absent: the project's classes as
+    `.temper/` gives them, a `ProjectClasses`, the table the forge's
+    `decided` judges by (`../../domain/forge/attention.md`, 6, *The
+    project's classes*), which How work runs draws
+    (`../pages/settings-workflow.md`, 1, *What reaches you*); none only
+    in a document an older build made.
 
   Marked at each committed change of settings, as a change written from a
   batch of ways is made and as it ends, at each decision that saves

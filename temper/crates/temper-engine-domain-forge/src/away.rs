@@ -1,55 +1,32 @@
-//! Away spells and decisions (temper/docs/design/domain/forge/attention.md, 4, 5).
+//! Dials and decisions (temper/docs/design/domain/forge/attention.md, 4, 5).
 use crate::{Answered, Domain, Key, Limits, NamedCall, Request, Stored};
 use alloc::boxed::Box;
-use skein_lib::{Env, List, Queue, ReplyTo, Token, Wall};
+use skein_lib::{Env, List, Queue, ReplyTo, Token};
 pub use temper_engine_domain_forge_vocabulary::away::*;
 use temper_protocol_reaches::{Ask, Classes, Reach, Subject, judge};
 
-#[expect(clippy::too_many_arguments, reason = "the admitted switch request and decision environment")]
-pub(crate) fn set_away(
+pub(crate) fn set_dial(
     d: &mut Domain,
-    env: &Env<Limits>,
     request: Token,
     token: Token,
     party: u64,
     project: u32,
-    on: bool,
-    until: Option<Wall>,
+    position: DialPosition,
     out: &mut Queue<Request>,
 ) {
     let key = (party, project);
-    let held = d.aways.get(&key).copied();
-    if held.is_none() && d.aways.len() == d.aways.capacity() {
-        d.connect.answer(request, token, Answered::SetAway(SetAwayAnswer::TooLarge), out);
-        return;
-    }
-    let (landed, main) = match d.project_facts.get(&project) {
-        Some(row) => (row.landed, row.main),
-        None => (0, 0),
+    let answer = if d.person_dial(party, project) == position {
+        SetDialAnswer::Dial
+    } else if !d.dials.contains_key(&key) && d.dials.len() == d.dials.capacity() {
+        SetDialAnswer::TooLarge
+    } else {
+        let row = Dial { party, project, position };
+        d.dials.insert(key, row).expect("dial room checked");
+        out.push(Request::Save { record: Stored::Dial(row), release: None, read_afresh: None });
+        out.push(Request::Marked { tasks: Box::new([DIAL_SUBJECT]) });
+        SetDialAnswer::Dial
     };
-    let mut row = match held {
-        Some(row) => row,
-        None => Away { party, project, since: env.wall, until, landed, off: Some(env.wall), main },
-    };
-    if on {
-        if !row.on_at(env.wall) {
-            row.since = env.wall;
-            row.landed = landed;
-            row.main = main;
-            row.off = None;
-        }
-    } else if row.on_at(env.wall) {
-        row.off = Some(env.wall);
-    } else if row.off.is_none() {
-        row.off = row.until;
-    }
-    row.until = until;
-    if held != Some(row) {
-        d.aways.insert(key, row).expect("away room checked");
-        out.push(Request::Save { record: Stored::Away(row), release: None, read_afresh: None });
-        out.push(Request::Marked { tasks: Box::new([AWAY_SUBJECT]) });
-    }
-    d.connect.answer(request, token, Answered::SetAway(SetAwayAnswer::Away), out);
+    d.connect.answer(request, token, Answered::SetDial(answer), out);
 }
 
 #[expect(clippy::too_many_arguments, reason = "the named call and its caller cross the boundary whole")]
@@ -71,12 +48,9 @@ pub(crate) fn decided(
         out.push(Request::Decided { to, key, took: None, reach: None, question: None });
         return;
     };
-    let away = match d.aways.get(&(party, project)) {
-        Some(row) => row.on_at(env.wall),
-        None => false,
-    };
+    let dial = d.person_dial(party, project);
     let project_classes = d.project_classes(project);
-    let ask = Ask { kind: call.kind, paths: &call.paths, under: call.under, away, always };
+    let ask = Ask { kind: call.kind, paths: &call.paths, under: call.under, dial, always };
     let reach = match work_classes {
         Some(classes) => judge_work(classes, project_classes, ask),
         None => judge(&project_classes, &ask),
@@ -160,37 +134,18 @@ fn decided_slot(
 }
 
 /// Use the work's kinds and the project's sets (temper/docs/design/domain/ways/README.md, 8).
-fn judge_work(mut work: Classes, project: Classes, mut ask: Ask<'_>) -> Reach {
-    if project.sets.is_empty() {
-        return judge(&work, &ask);
-    }
-    let named = usize::from(ask.under).checked_sub(1);
+fn judge_work(mut work: Classes, project: Classes, ask: Ask<'_>) -> Reach {
     let mut items = List::from_boxed(work.items);
-    let capacity = items.len().saturating_add(u32::try_from(project.items.len()).expect("bounded project classes"));
-    items.raise(capacity);
-    let mut set_under = None;
-    for (index, item) in project.items.into_iter().enumerate() {
+    let sets = u32::try_from(project.sets.len()).expect("bounded project sets");
+    items.raise(items.len().saturating_add(sets));
+    for item in project.items {
         if let Subject::Set(_) = item.subject {
-            if item.words.is_empty() {
-                items.push(item).expect("project items fit");
-            } else if named == Some(index) {
-                // A project set's worded item owns this number, even if its paths do not match.
-                items.push(item).expect("project items fit");
-                set_under = Some(u8::try_from(items.len()).expect("bounded work and project classes"));
-            }
+            items.push(item).expect("one item per project set");
         }
     }
     work.items = items.into_boxed();
     work.sets = project.sets;
-    let under = ask.under;
-    if let Some(number) = set_under {
-        ask.under = number;
-    }
-    let mut reach = judge(&work, &ask);
-    if reach.under != 0 {
-        reach.under = under;
-    }
-    reach
+    judge(&work, &ask)
 }
 
 pub(crate) fn overturn(
@@ -228,18 +183,18 @@ fn erase_decided(d: &mut Domain, project: u32, number: u32, out: &mut Queue<Requ
 }
 
 pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Request>) {
-    let mut erases = List::with_capacity(d.aways.len());
-    for ((party, held), _) in &d.aways {
+    let mut erases = List::with_capacity(d.dials.len());
+    for ((party, held), _) in &d.dials {
         if *held == project {
-            erases.push(*party).expect("bounded away rows");
+            erases.push(*party).expect("bounded dial rows");
         }
     }
     if !erases.is_empty() {
         for party in erases.into_boxed() {
-            d.aways.remove(&(party, project));
-            out.push(Request::Erase { key: Key::Away { party, project } });
+            d.dials.remove(&(party, project));
+            out.push(Request::Erase { key: Key::Dial { party, project } });
         }
-        out.push(Request::Marked { tasks: Box::new([AWAY_SUBJECT]) });
+        out.push(Request::Marked { tasks: Box::new([DIAL_SUBJECT]) });
     }
     let mut erases = List::with_capacity(d.decisions.len());
     for ((_, number), _) in d.decisions.range((project, 0)..=(project, u32::MAX)) {
@@ -255,10 +210,10 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
 
 impl Domain {
     #[must_use]
-    pub fn person_away_at(&self, party: u64, project: u32, wall: Wall) -> bool {
-        match self.aways.get(&(party, project)) {
-            Some(row) => row.on_at(wall),
-            None => false,
+    pub fn person_dial(&self, party: u64, project: u32) -> DialPosition {
+        match self.dials.get(&(party, project)) {
+            Some(row) => row.position,
+            None => DialPosition::AsSet,
         }
     }
 
@@ -295,12 +250,12 @@ impl Domain {
         Some(slot.number)
     }
 
-    pub(crate) fn aways_view(&self, party: u64) -> AwaysView {
-        let mut rows = List::with_capacity(self.aways.len());
-        for (_, row) in self.aways.range((party, 0)..=(party, u32::MAX)) {
-            rows.push(*row).expect("bounded away rows");
+    pub(crate) fn dials_view(&self, party: u64) -> DialsView {
+        let mut rows = List::with_capacity(self.dials.len());
+        for (_, row) in self.dials.range((party, 0)..=(party, u32::MAX)) {
+            rows.push(*row).expect("bounded dial rows");
         }
-        AwaysView { rows: rows.into_boxed() }
+        DialsView { rows: rows.into_boxed() }
     }
     /// Whether the project's decided subject contains a taken decision, optionally by or starting this task.
     #[must_use]

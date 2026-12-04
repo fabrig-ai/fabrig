@@ -99,6 +99,7 @@ The contract's documents include:
 - [`reads.md`](reads.md): reads, task queries and windows.
 - [`watches.md`](watches.md): subjects, watches and streams.
 - [`cards.md`](cards.md): the inbox watched by project, its rows carrying their cards and parts.
+- [`output.md`](output.md): a task's output: its processes, a process's output a page at a time, and following a running one.
 
 ## 2. Parties and signing in
 

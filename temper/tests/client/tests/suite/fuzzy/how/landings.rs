@@ -40,7 +40,17 @@ fn up(root: &mut Domain, up: Up) {
 }
 impl Drawing {
     pub(super) fn new() -> Self {
-        let (_, root) = temper_client_world::front::account_acts::fixture(fixtures::SEED);
+        use jig_domain_contract::{ops::Op, requests::ApplicationScope, settings::Budgets};
+        use temper_client_world::front::account_acts;
+        let (mut front, mut root) = account_acts::fixture(fixtures::SEED);
+        // Exercise the Budgets section with enforcement explicitly on.
+        let outcome = account_acts::party_ask(
+            &mut front,
+            1,
+            jig_domain_people::PartyIntent::one(ApplicationScope::Deployment, Op::SetBudgets { budgets: Budgets::On }),
+        );
+        assert_eq!(outcome, jig_domain_people::Outcome::BudgetsSet { budgets: Budgets::On });
+        account_acts::settle(&mut front, &mut root);
         let temper_client_world::app::Root::Person(root) = root else { panic!("person shell") };
         let limits = fixtures::domain_limits();
         let words = fixtures::phrasebooks(&limits);
@@ -140,6 +150,7 @@ impl Drawing {
                         writing: None,
                         own_ways: false,
                         written_default: None,
+                        classes: None,
                     })
                 }),
             ),

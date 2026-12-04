@@ -171,7 +171,7 @@ pub(super) fn amend(core: &Core, limits: &Limits, party: u64, task: u64, held: O
     let mut hard = crate::task_authority(&policy.ceiling);
     // Period permission is a fixed preflight, not an editable amount. Existing
     // authority may still narrow; no widening draft is supported here.
-    if pool.budget > role.period_spend {
+    if core.budgets_on() && pool.budget > role.period_spend {
         given = row.authority.clone();
         hard = row.authority.clone();
     }
@@ -331,7 +331,7 @@ fn start_ask(
     }
     let executor = executor.ok_or(people::Refusal::NotOffered)?;
     let period_cap = policy.period_spend.min(core.authority.rules().period_spend);
-    if budget > period_cap {
+    if core.budgets_on() && budget > period_cap {
         return Err(people::Refusal::Authority {
             proposable: None,
             lacking: people::Lack::Budget { needs: budget, left: period_cap },
@@ -369,7 +369,7 @@ fn judge_start(
     };
     let task = tasks.first().expect("the start ask holds one delegate");
     let policy = core.authority.policy(ask.project).expect("the start ask has a policy");
-    let hard = !authority::at_most(&task.authority, &policy.ceiling, &core.authority.rules().implies);
+    let hard = !core.authority.admits(&task.authority, &policy.ceiling);
     let checked = authority::check_request(&core.authority, ask, findings);
     (hard, checked.answer)
 }

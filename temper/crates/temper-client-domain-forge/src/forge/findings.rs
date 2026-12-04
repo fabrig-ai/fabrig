@@ -98,19 +98,7 @@ pub fn request(project: u32, request: w::Request, limits: Limits) -> Option<Ask>
     super::family::scoped_request(c::Scope::Project(project), request, &limits)
 }
 
-#[must_use]
-pub fn outcome(outcome: &jig_client::Outcome, limits: Limits) -> Option<w::Outcome> {
-    let jig_client::Outcome::Answered(jig_client::Answered::Family(record)) = outcome else { return None };
-    if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
-        return None;
-    }
-    let mut reader = skein_lib::Reader::new(&record.bytes);
-    let answer = w::Answer::decode(&wire_limits(&limits)?, &mut reader).ok()?;
-    if !reader.is_empty() {
-        return None;
-    }
-    Some(answer.outcome.clone())
-}
+pub use super::family::outcome;
 
 #[cfg(test)]
 #[path = "../tests/findings.rs"]

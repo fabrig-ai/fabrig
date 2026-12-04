@@ -96,7 +96,8 @@ fn configured_status_world(allowed: bool, funded: bool, limits: &engine::Limits)
                 .collect();
         }
     }
-    World::configured_stock_limits(&defaults, &model, limits)
+    let world = World::configured_stock_limits(&defaults, &model, limits);
+    if funded { world } else { world.with_budgets_on() }
 }
 fn settle(world: &mut World) {
     world.oracle_settle();

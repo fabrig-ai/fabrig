@@ -1,6 +1,8 @@
 # testing: status
 
-2026-11-27. Where the tree's code lags or departs from [testing.md](testing.md).
+2026-12-04. Where the tree's code lags or departs from [testing.md](testing.md).
+
+- **Not yet:** 6: story 19 has no passing run on record; written and compiled while its goal was built, it runs after landing (`README.md`, section 3).
 
 
 - **Not yet:** 2, 3, 6: the tier holds twelve test functions. Its merged

@@ -27,10 +27,7 @@ pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     renew(domain, env, number, latest, out);
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "renewal preflights then transfers one period's funding and releases its budget hold atomically"
-)]
+#[expect(clippy::too_many_lines, reason = "renewal preflights and commits the ledger transfer together")]
 pub(crate) fn renew(domain: &mut Domain, env: &Env<Limits>, number: u64, period: u64, out: &mut Queue<Request>) {
     if !domain.ready() || period == 0 {
         return;
@@ -57,10 +54,7 @@ pub(crate) fn renew(domain: &mut Domain, env: &Env<Limits>, number: u64, period:
         || crate::run::run_attempt(&task.phase).is_some()
         || domain.funding.contains_key(&archived)
         || domain.funding.len() == domain.funding.capacity()
-        || match spent.checked_add(reserved) {
-            Some(used) => used > budget,
-            None => true,
-        }
+        || crate::funders::available(task.numbers).is_none()
     {
         return;
     }
@@ -71,18 +65,26 @@ pub(crate) fn renew(domain: &mut Domain, env: &Env<Limits>, number: u64, period:
     let mut new_numbers = new_row.numbers;
     let Some(next_reserved) = new_numbers.reserved.checked_add(budget) else { return };
     new_numbers.reserved = next_reserved;
-    if crate::funders::available(new_numbers).is_none() {
+    if !crate::funders::fits(domain, new_numbers) {
         return;
     }
-    if let Some(source) = pool {
+    let pool_transfer = if let Some(source) = pool {
         let Some(pool) = domain.funding.get(&source) else { return };
-        if pool.parent != Some(old)
-            || pool.numbers.budget.checked_sub(budget).is_none()
-            || pool.numbers.reserved.checked_sub(budget).is_none()
-        {
+        if pool.parent != Some(old) {
             return;
         }
-    }
+        let Some(reserved) = pool.numbers.reserved.checked_sub(budget) else { return };
+        let pool_budget = pool.numbers.budget.saturating_sub(budget);
+        let excess = budget.saturating_sub(pool.numbers.budget);
+        let Some(parent) = domain.funding.get(&old) else { return };
+        let Some(parent_reserved) = parent.numbers.reserved.checked_add(excess) else { return };
+        if crate::funders::available(Numbers { reserved: parent_reserved, ..parent.numbers }).is_none() {
+            return;
+        }
+        Some((source, pool_budget, reserved, parent_reserved))
+    } else {
+        None
+    };
     let release = match task.phase {
         Phase::Held { why: Hold::Budget, .. } => {
             match crate::control::check_release(
@@ -107,10 +109,16 @@ pub(crate) fn renew(domain: &mut Domain, env: &Env<Limits>, number: u64, period:
         closed: false,
     };
     assert!(domain.funding.insert(archived, ledger) == Ok(None), "standing ledger preflighted");
-    if let Some(source) = pool {
+    if let Some((source, budget, reserved, parent_reserved)) = pool_transfer {
         let pool = domain.funding.get_mut(&source).expect("pool preflighted");
-        pool.numbers.budget = pool.numbers.budget.checked_sub(budget).expect("pool budget preflighted");
-        pool.numbers.reserved = pool.numbers.reserved.checked_sub(budget).expect("pool reservation preflighted");
+        pool.numbers.budget = budget;
+        pool.numbers.reserved = reserved;
+        let period = domain.funding.get_mut(&old).expect("old period preflighted");
+        let changed = period.numbers.reserved != parent_reserved;
+        period.numbers.reserved = parent_reserved;
+        if changed {
+            crate::funders::save_funding(domain, old, out);
+        }
         crate::funders::save_funding(domain, source, out);
     }
     domain.funding.get_mut(&fresh).expect("new period preflighted").numbers = new_numbers;

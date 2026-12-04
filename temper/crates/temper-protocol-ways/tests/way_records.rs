@@ -322,7 +322,7 @@ fn classes_record_canonicalizes_sparse_kinds_before_ordered_narrows() {
         Item {
             subject: Subject::Kind(Kind::Wording),
             words: "réviser le titre".as_bytes().into(),
-            class: Class::AskAway,
+            class: Class::MustAsk,
             act: None,
         },
     ];
@@ -338,12 +338,12 @@ fn classes_record_canonicalizes_sparse_kinds_before_ordered_narrows() {
     let canonical = Classes {
         items: [
             (Kind::Wording, Class::Ask),
-            (Kind::Retry, Class::AskAway),
-            (Kind::Implementation, Class::AskAway),
+            (Kind::Retry, Class::MustAsk),
+            (Kind::Implementation, Class::MustAsk),
             (Kind::Tests, Class::Decide),
-            (Kind::Dependency, Class::AskAway),
-            (Kind::Departure, Class::AskAway),
-            (Kind::Findings, Class::AskAway),
+            (Kind::Dependency, Class::MustAsk),
+            (Kind::Departure, Class::MustAsk),
+            (Kind::Findings, Class::MustAsk),
         ]
         .into_iter()
         .map(|(kind, class)| Item { subject: Subject::Kind(kind), words: Box::default(), class, act: None })
@@ -353,12 +353,12 @@ fn classes_record_canonicalizes_sparse_kinds_before_ordered_narrows() {
     };
     let text = r#"[reaches]
 wording = "ask"
-retry = "ask-away"
-implementation = "ask-away"
+retry = "must-ask"
+implementation = "must-ask"
 tests = "decide"
-dependency = "ask-away"
-departure = "ask-away"
-findings = "ask-away"
+dependency = "must-ask"
+departure = "must-ask"
+findings = "must-ask"
 
 [[reaches.narrow]]
 kind = "findings"
@@ -368,7 +368,7 @@ class = "decide"
 [[reaches.narrow]]
 kind = "wording"
 words = "réviser le titre"
-class = "ask-away"
+class = "must-ask"
 "#
     .as_bytes();
     assert_eq!(write_classes(&sparse).as_ref(), text);
@@ -391,7 +391,7 @@ mod fuzzy {
         Kind::Departure,
         Kind::Findings,
     ];
-    const CLASSES: [Class; 3] = [Class::Decide, Class::Ask, Class::AskAway];
+    const CLASSES: [Class; 3] = [Class::Decide, Class::Ask, Class::MustAsk];
     const SCOPES: [CharterScope; 3] = [CharterScope::Project, CharterScope::Deployment, CharterScope::Composed];
 
     fn pick<T: Copy>(rng: &mut Rng, values: &[T]) -> T {
@@ -427,7 +427,7 @@ mod fuzzy {
             }
             let canonical = Classes { items: base.iter().chain(&narrows).cloned().collect(), sets: Box::default() };
             base.reverse();
-            base.retain(|item| item.class != Class::AskAway || rng.chance(500));
+            base.retain(|item| item.class != Class::MustAsk || rng.chance(500));
             let sparse = Classes { items: base.into_iter().chain(narrows).collect(), sets: Box::default() };
             assert_eq!(read_classes(&write_classes(&canonical)), Ok(canonical.clone()), "canonical seed {seed}");
             assert_eq!(read_classes(&write_classes(&sparse)), Ok(canonical), "sparse seed {seed}");

@@ -158,6 +158,7 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
             number: 8,
             scope: KindScope::Project,
             connector,
+            // Retired; keep the bound of its former encoding.
             value_bytes: size(&settings::Value::Classes(temper_protocol_reaches::largest())),
             per_scope: 1,
             charters: 0,

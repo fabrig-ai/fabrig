@@ -232,6 +232,20 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   (`../../domain/forge/attention.md`, 3), so that 24K stands outside the pools, and what
   a person may spend is the same as without it. A deployment whose models change
   between starts gets new defaults, a release's revision (`settings.md`, 5, step 1).
+- **Budgets off at first.** temper gives jig's core budgets off for a
+  fresh store (jig's `domain/authority-budgets.md`, 2), so a new
+  deployment judges no spend, neither jig's checks nor temper's own (a
+  start's or a goal's share no more than a run's minimum, a finding's
+  repair or a follow's change beyond what is left, a change's step held
+  for spend below a run's reserve: `../../domain/agent/tools-change.md`,
+  1; `../../domain/forge/change/repairs-releases.md`): the figures above are given, reserved and
+  charged all the same, each run spends at most the rules' cap, K, and
+  pages show no budget (`../../client/pages/shared-behaviour.md`, 1,
+  *Budgets off*). A store from before keeps budgets on, as jig's row
+  reads it, until an owner turns them off. `temper ctl deployment
+  budgets on|off` is the switch's one surface
+  (`../../client/ctl/tools-acts.md`, 1): no settings file, proposal or
+  page names it.
 - **A fine unit.** smith charges each completion at least one whole
   unit, so `temper-box init` states its models' prices in thousandths of a
   dollar per 1,000,000 tokens, that floor costing a run nothing it

@@ -3,8 +3,8 @@ use alloc::boxed::Box;
 use forge::change_words::{CONTEXT_OPENING, delegate_words, repair_flake, repair_no_test};
 use forge::commit_text;
 use forge::routing::{append, child_authority, decimal, gate_executor};
-use jig_domain_contract::ops::Op;
 use jig_domain_contract::procedures::{self, Delegate, ProcedureStep, StepEnd};
+use jig_domain_contract::{ops::Op, settings::Budgets};
 use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
 use jig_domain_link::JobBound;
@@ -720,8 +720,11 @@ pub fn change_delegate(
             close_authority(&context),
         ));
     }
-    let mut authority =
-        if kind == forge_change::Delegate::Close { close_authority(&context) } else { child_authority(&context)? };
+    let mut authority = if kind == forge_change::Delegate::Close {
+        close_authority(&context)
+    } else {
+        child_authority(&context, config.budgets)?
+    };
     // domain/agent/agents.md: only producing, repairs and resolutions may ask.
     authority.tools.0 &= !config.tool_families.settings;
     let asking = match kind {
@@ -996,6 +999,7 @@ pub fn delegation(row: &jig_domain_contract::ops::RunContext) -> procedures::Del
 /// The jobs and tool families that the change may delegate to.
 #[derive(Clone, Copy, Debug)]
 pub struct DelegateConfig {
+    pub budgets: Budgets,
     pub finish_kind: Option<JobBound>,
     pub merge_kind: Option<JobBound>,
     pub close_kind: Option<JobBound>,

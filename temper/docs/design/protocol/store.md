@@ -161,15 +161,15 @@ configuration/limits.md).
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 34 | `Dismissed` | `Dismissed { party, what }`: the party, then a `PersonFact`, `ToBegin { project }`, `GoalFrom { project, chat, goal, at }`; `KeepAsking { project, subject, at }`, its subject a movable kind or a path set's number (`../domain/forge/attention.md`, 6); or `Ways { project }` | what the person dismissed, on every device and across restarts (`../domain/forge/attention.md`, 1). Its record is its key's fields, `{ party, what }`, as `Flight`'s is. Written by the party's `Dismiss` (`../client/forge/records.md`), a second of the same writing nothing and a `KeepAsking` of a project and subject the party holds with another `at` replacing it in that decision; erased in the decision that releases its project (jig's `domain/connectors.md`, section 2). A family of the forge connector's though it is people's, as `Binding` is. jig erases no party, so nothing erases a row by its party: a member removed keeps theirs, as a binding stays (`sign-in.md`, section 5; `store.md`, section 7) | 8 times the forge's `bindings` times its `judge_projects`: eight times the members times the projects |
+  | 34 | `Dismissed` | `Dismissed { party, what }`: the party, then a `PersonFact`, `ToBegin { project }`, `GoalFrom { project, chat, goal, at }`; `KeepAsking { project, subject, at }`, its subject a movable kind or a path set's number (`../domain/forge/attention.md`, 6), written no more and kept for the rows stored; or `Ways { project }` | what the person dismissed, on every device and across restarts (`../domain/forge/attention.md`, 1). Its record is its key's fields, `{ party, what }`, as `Flight`'s is. Written by the party's `Dismiss` (`../client/forge/records.md`), a second of the same writing nothing and a `KeepAsking` refused with nothing written; erased in the decision that releases its project (jig's `domain/connectors.md`, section 2). A family of the forge connector's though it is people's, as `Binding` is. jig erases no party, so nothing erases a row by its party: a member removed keeps theirs, as a binding stays (`sign-in.md`, section 5; `store.md`, section 7) | 8 times the forge's `bindings` times its `judge_projects`: eight times the members times the projects |
   | 36 | `ProjectFacts` | `ProjectFacts { project }` | a project's landed count and the wall of its latest landing (`../domain/forge/attention.md`, 2). A row stored with the former `brief` and `running` fields is converted as it is read, both dropped, a change the layout's plan derives (jig's `protocol/store/layouts.md`, 5.3), with no job and no version moved: a brief is each person's now, family 50. Written in the decision that lands a change and at a sitting that makes a project's row for its open findings; erased with its project | `judge_projects` |
   | 37 | `Looked` | `Looked { party, project }` | a party's `previous` and `latest` looks at a project, walls, and the `landed` counts at them, `seen` and `next_seen` (`../domain/forge/attention.md`, 2). Written by the party's request; erased with its project | `bindings` times `judge_projects` |
 
-- **A person's away and what was decided for them,** after them:
+- **A person's dial and what was decided for them,** after them:
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 38 | `Away` | `Away { party, project }`: the party, then the project | a person's Away switch on a project: `since`, `until` or none, `landed`, `off` or none (`../domain/forge/attention.md`, 4). Written by the party's `SetAway`; erased with its project. A family of the forge connector's though it is people's, as `Binding` is | `bindings` times `judge_projects` |
+  | 38 | `Dial` | `Dial { party, project }`: the party, then the project | a person's dial on a project: `position`, a `ReachDial` (`../domain/forge/attention.md`, 4 and 6). Written by the party's `SetDial`; erased with its project. A family of the forge connector's though it is people's, as `Binding` is. The family Away held, its value type 33 kept: each row of Away's layouts is made a dial's by the job `away-dial` (`store-versions.md`, 1), Away's fields gone with no tombstone, so that no plan derives and the job takes each one | `bindings` times `judge_projects` |
   | 39 | `Decided` | `Decided { project, number }`: the project, then the row's number | what a task's `decided` call judged for the person it would have reached, decided or asked: `party`, `task`, `at`, `question` at most 400 bytes, `options` 2 to 6 of at most 120 bytes each, none for an asked row, `took` or none for an asked row, `why` at most 400 bytes, `overturned`, and its `Reach` (`../domain/forge/attention.md`, 5 and 6). Written by each `decided` call the connector judges, and `Overturn`; a decision writing a project's row erases its rows older than 7 days, and at `forge.decided_per_project` its oldest row past its day, or writes none; erased with its project | `decided_per_project` times `judge_projects` |
 
   A named call's `CallPayload` gains `decided`, `CallDecided`: the taken
@@ -407,7 +407,7 @@ configuration/limits.md).
     3 `Ways` and the project.
   - `ProjectFacts` is the project; `Looked` and `PersonBrief` are the
     party, then the project.
-  - `Away` is the party, then the project; `Decided` is the project,
+  - `Dial` is the party, then the project; `Decided` is the project,
     then the number.
 - **Each family's byte has a name** for the store's census, in a table
   of `temper-protocol-store` that the engine hands jig's component with
@@ -463,7 +463,7 @@ Within the suites' budgets (`../testing/tiers.md`, section 1):
   of its merge.
 - **A party's dismissals outlive it.** jig erases no party: a member
   taken out of the configuration stays a party, and a role lost leaves
-  the party's rows. So `Dismissed`, `Looked`, `Away` and a party's
+  the party's rows. So `Dismissed`, `Looked`, `Dial` and a party's
   `Decided` rows are erased with their project alone, and a row can outlive its member's use for it, within
   the family's bound:
   a person given the role back finds it still dismissed. Default:

@@ -277,6 +277,59 @@ fn an_unknown_name_or_a_value_past_its_type_is_refused() {
     }
 }
 
+// temper/docs/design/domain/worker/output.md, 7.
+const HEAD_MAX: u64 = 1_073_741_824;
+const TAIL_MAX: u64 = 67_108_864;
+const FLUSH_MIN: u64 = 100;
+const FLUSH_MAX: u64 = 60_000;
+
+#[test]
+fn engine_output_overrides_publish_both_range_endpoints() {
+    for (name, value) in [
+        ("output.head_bytes", 0),
+        ("output.head_bytes", HEAD_MAX),
+        ("output.tail_bytes", 0),
+        ("output.tail_bytes", TAIL_MAX),
+        ("output.flush_ms", FLUSH_MIN),
+        ("output.flush_ms", FLUSH_MAX),
+    ] {
+        let mut own = limits::stock();
+        limits::apply(&mut own, name.as_bytes(), value).unwrap();
+        let mut published = None;
+        for (figure, amount) in &limits::list(&own) {
+            if *figure == name {
+                published = Some(*amount);
+            }
+        }
+        assert_eq!(published, Some(value), "{name}");
+    }
+}
+
+#[test]
+fn engine_output_overrides_refuse_values_just_outside_the_range() {
+    let stock = limits::stock();
+    for (name, value) in [
+        ("output.head_bytes", HEAD_MAX + 1),
+        ("output.tail_bytes", TAIL_MAX + 1),
+        ("output.flush_ms", FLUSH_MIN - 1),
+        ("output.flush_ms", FLUSH_MAX + 1),
+    ] {
+        let mut own = stock;
+        assert_eq!(limits::apply(&mut own, name.as_bytes(), value), Err(limits::Refused::Range), "{name} {value}");
+        assert_eq!(own, stock);
+    }
+}
+
+#[test]
+fn output_profiles_reach_the_joined_worker_as_specified() {
+    // temper/docs/design/domain/worker/output.md, 7.
+    const STOCK: limits::Output = limits::Output { head_bytes: 8_388_608, tail_bytes: 1_048_576, flush_ms: 1_000 };
+    const SMALL: limits::Output = limits::Output { head_bytes: 16_384, tail_bytes: 4_096, flush_ms: 1_000 };
+    for (own, expected) in [(limits::stock(), STOCK), (temper_limits_fixtures::small(), SMALL)] {
+        assert_eq!(limits::worker(&own).output, expected);
+    }
+}
+
 #[test]
 fn stock_profiles_hold_a_few_hundred_conflicted_paths() {
     {

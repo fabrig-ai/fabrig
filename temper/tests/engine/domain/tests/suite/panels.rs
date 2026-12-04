@@ -509,7 +509,6 @@ const PROJECT: u32 = 1;
 const OTHER_IDENTITY: u64 = 8;
 const OWN_DECISION: u32 = 1;
 const OTHER_DECISION: u32 = 2;
-const AWAY_UNTIL: Wall = Wall::from_nanos(1000);
 // Root turns for admission, the forge save, and its held answer.
 const UNCOMMITTED_STEPS: usize = 8;
 
@@ -594,7 +593,8 @@ fn parties_driver() -> (Driver, [(u64, u64); 2]) {
                     under: 0,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: temper_protocol_reaches::Dial::AsSet,
+                    words: None,
                 },
                 answered: None,
                 suggestion: None,
@@ -646,15 +646,16 @@ fn panel_answers(driver: &Driver) -> Vec<Option<root::ApplicationAnswer>> {
         })
         .collect()
 }
-fn set_away(on: bool) -> root::Application {
-    root::Application::SetAway { project: PROJECT, on, until: Some(AWAY_UNTIL) }
+fn set_dial(position: forge::DialPosition) -> root::Application {
+    root::Application::SetDial { project: PROJECT, position }
 }
 #[test]
-fn a_partys_away_is_its_own() {
+fn a_partys_dial_is_its_own() {
     const KEY: u8 = 120;
     let (mut driver, parties) = parties_driver();
-    for ((_, sign_in), on) in parties.into_iter().zip([true, false]) {
-        panel_application(&mut driver, sign_in, KEY, ApplicationScope::Project(2), set_away(on));
+    let positions = [forge::DialPosition::HandsOff, forge::DialPosition::HandsOn];
+    for ((_, sign_in), position) in parties.into_iter().zip(positions) {
+        panel_application(&mut driver, sign_in, KEY, ApplicationScope::Project(2), set_dial(position));
         // A new row's answer cannot leave before its save commits.
         for _ in 0..UNCOMMITTED_STEPS {
             driver.advance(false);
@@ -662,29 +663,21 @@ fn a_partys_away_is_its_own() {
         assert_eq!(panel_answers(&driver).len(), 0);
         assert!(!driver.store.pending.is_empty());
         driver.settle();
-        assert_eq!(panel_answers(&driver), [Some(root::ApplicationAnswer::SetAway(forge::SetAwayAnswer::Away))]);
+        assert_eq!(panel_answers(&driver), [Some(root::ApplicationAnswer::SetDial(forge::SetDialAnswer::Dial))]);
         driver.delivered.clear();
     }
-    for (((party, sign_in), on), watcher) in parties.into_iter().zip([true, false]).zip([WATCHER, Token::new(701)]) {
-        panel_watch(&mut driver, sign_in, watcher, ApplicationScope::Own, forge::AWAY_SUBJECT);
+    for (((party, sign_in), position), watcher) in parties.into_iter().zip(positions).zip([WATCHER, Token::new(701)]) {
+        panel_watch(&mut driver, sign_in, watcher, ApplicationScope::Own, forge::DIAL_SUBJECT);
         assert_eq!(
             party_documents(&driver, watcher),
-            [&forge::Document::Aways(forge::AwaysView {
-                rows: Box::new([forge::Away {
-                    party,
-                    project: PROJECT,
-                    since: Wall::EPOCH,
-                    until: Some(AWAY_UNTIL),
-                    landed: 0,
-                    main: 0,
-                    off: if on { None } else { Some(Wall::EPOCH) }
-                }]),
+            [&forge::Document::Dials(forge::DialsView {
+                rows: Box::new([forge::Dial { party, project: PROJECT, position }]),
             })]
         );
     }
     let mut driver = restarted_panels(&mut driver);
-    for ((_, sign_in), on) in parties.into_iter().zip([true, false]) {
-        panel_application(&mut driver, sign_in, KEY, ApplicationScope::Project(2), set_away(on));
+    for ((_, sign_in), position) in parties.into_iter().zip(positions) {
+        panel_application(&mut driver, sign_in, KEY, ApplicationScope::Project(2), set_dial(position));
         driver.settle();
     }
     assert_eq!(panel_answers(&driver), [None, None], "lost volatile outcomes stay unknown");
@@ -719,7 +712,8 @@ fn decided_is_the_asking_partys_own() {
                         under: 0,
                         sets: 0,
                         matched: 0,
-                        away: false
+                        dial: temper_protocol_reaches::Dial::AsSet,
+                        words: None,
                     },
                     facts: None,
                     answered: None,
@@ -752,7 +746,7 @@ fn a_party_without_a_role_is_refused_at_admission() {
     let mut driver = driver();
     let sign_in = driver.session();
     for (key, request) in [
-        (124, root::Application::SetAway { project: 2, on: true, until: None }),
+        (124, root::Application::SetDial { project: 2, position: forge::DialPosition::HandsOff }),
         (125, root::Application::Overturn { project: 2, number: OWN_DECISION }),
     ] {
         driver.delivered.clear();

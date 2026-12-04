@@ -812,47 +812,84 @@ fn the_retired_forge_charter_number_is_refused_for_changes_and_proposals() {
 
 #[test]
 fn a_project_owner_cannot_set_retired_ways() {
+    refused_setting_edit(
+        s::Setting::Application { kind: 7, scope: 1, number: 1 },
+        Box::new([1, 1, 1, 0, 0, 0, 4]),
+        b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files",
+    );
+}
+
+#[test]
+fn a_project_owner_cannot_set_retired_classes() {
+    let value = settings::Value::Classes(temper_protocol_reaches::Classes::stock());
+    refused_setting_edit(
+        s::Setting::Application { kind: 8, scope: 1, number: 1 },
+        temper_engine_smith::kinds::encode(&value),
+        b"kind 8, a project's classes, is retired: what reaches a person is written in .temper/ways.toml",
+    );
+}
+
+#[test]
+fn neither_landing_rule_scope_accepts_a_path_set() {
+    for (kind, scope) in [(1, 0), (2, 1)] {
+        let mut rule = rule();
+        rule.sets = Box::new([1]);
+        refused_setting_edit(
+            s::Setting::Application { kind, scope, number: 2 },
+            temper_engine_smith::kinds::encode(&settings::Value::Rule(rule)),
+            b"a landing rule names no path set: rules by path are written in .temper/ways.toml",
+        );
+    }
+}
+
+fn refused_setting_edit(setting: s::Setting, bytes: Box<[u8]>, why: &[u8]) {
     use temper_engine_domain_world::{direct::Driver, store::Store};
-    const WHY: &[u8] = b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files";
     let mut limits = kinds::limits();
     // This story checks the full judgement, not jig's truncation at a smaller bound.
-    limits.people.words = u32::try_from(WHY.len()).unwrap();
+    limits.people.words = u32::try_from(why.len()).expect("short refusal");
     limits.tasks.message_bytes = limits.tasks.message_bytes.max(limits.people.words);
     let mut driver = Driver::cold(Store::with_limits(&limits), kinds::configuration(&limits), &limits);
     driver.settle();
     driver.sign_in();
     driver.settle();
     let before = kinds::revision(&driver.store.rows);
-    let setting = s::Setting::Application { kind: 7, scope: 1, number: 1 };
     // An older client's whole value is refused by the forge, not by a payload parser.
-    let items =
-        Box::new([s::Item { setting, edit: s::Edit::Set(s::Value::Application(Box::new([1, 1, 1, 0, 0, 0, 4]))) }]);
+    let items = Box::new([s::Item { setting, edit: s::Edit::Set(s::Value::Application(bytes)) }]);
     driver.send(kinds::change(driver.session(), before, 62, items));
     driver.settle();
     assert!(
         driver.delivered.iter().any(|delivery| matches!(delivery,
             Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused {
-                why: people::Why::Refusal(people::Refusal::Judged { setting: got, why, .. }), ..
+                why: people::Why::Refusal(people::Refusal::Judged { setting: got, why: said, .. }), ..
             })), .. } if *got == setting
-                && why.as_ref() == WHY
+                && said.as_ref() == why
         )),
         "{:?}",
         driver.delivered
     );
     assert_eq!(kinds::revision(&driver.store.rows), before);
-    assert_eq!(kept(&driver, 7, 1, 1, settings::SettingSlot::Change), None);
+    let s::Setting::Application { kind, scope, number } = setting else { panic!("application item") };
+    assert_eq!(kept(&driver, kind, scope, number, settings::SettingSlot::Change), None);
 }
 
 #[test]
-fn a_project_restarts_with_retired_ways_but_never_serves_them() {
+fn a_project_restarts_with_retired_settings_but_never_serves_them() {
+    for (kind, value) in
+        [(7, settings::Value::Ways), (8, settings::Value::Classes(temper_protocol_reaches::Classes::stock()))]
+    {
+        restart_with_retired_setting(kind, value);
+    }
+}
+
+fn restart_with_retired_setting(kind: u32, value: settings::Value) {
     use jig_domain_core::reads::{Answer, Why};
     use temper_engine_domain_world::direct::Driver;
 
     let mut old = kinds::driver();
     let wall = old.env.wall;
     let mut store = old.take_store();
-    let key = settings::SettingKey { kind: 7, scope: 1, number: 1, slot: settings::SettingSlot::Change };
-    let edit = settings::Edit::Set(settings::SizedValue { value: settings::Value::Ways, size: 7 });
+    let key = settings::SettingKey { kind, scope: 1, number: 1, slot: settings::SettingSlot::Change };
+    let edit = settings::Edit::Set(settings::SizedValue { size: temper_engine_smith::kinds::size(&value), value });
     store.seed(
         Box::new([Record::Forge {
             row: Box::new(forge::Stored::Setting(settings::SettingRow { key, edit: edit.clone() })),
@@ -864,14 +901,14 @@ fn a_project_restarts_with_retired_ways_but_never_serves_them() {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    assert_eq!(kept(&driver, 7, 1, 1, settings::SettingSlot::Change), Some(&edit));
+    assert_eq!(kept(&driver, kind, 1, 1, settings::SettingSlot::Change), Some(&edit));
     let sign_in = driver.session();
     for (number, scope, query) in [
-        (63, people::ApplicationScope::Project(1), engine::ForgeRead::Setting { kind: 7, scope: 1, number: 1 }),
+        (63, people::ApplicationScope::Project(1), engine::ForgeRead::Setting { kind, scope: 1, number: 1 }),
         (
             64,
             people::ApplicationScope::Deployment,
-            engine::ForgeRead::RevisionSetting { kind: 7, scope: 1, number: 1, revision: 1 },
+            engine::ForgeRead::RevisionSetting { kind, scope: 1, number: 1, revision: 1 },
         ),
         (65, people::ApplicationScope::Project(1), engine::ForgeRead::Ways { project: 1 }),
     ] {

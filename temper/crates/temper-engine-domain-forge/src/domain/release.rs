@@ -301,6 +301,7 @@ fn outputs(
             | Request::WorkLanded { .. }
             | Request::AskDropped { .. }
             | Request::LandingReady { .. }
+            | Request::JudgeChange { .. }
             | Request::LandingDecision { .. }
             | Request::Settled { .. }
             | Request::Bound { .. }

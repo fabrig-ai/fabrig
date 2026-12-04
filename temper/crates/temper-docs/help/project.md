@@ -30,10 +30,14 @@ A project is where work happens: the repositories adopted into it, one of them i
 - **Its period** holds what its work may spend; each member's pool is
   drawn from it (temper help budget).
 
-A project's `project-classes` setting says when agents decide, then tell you;
-ask you; or ask you even when away. Four kinds always wait: money,
-irreversible acts, rules and other. Change the classes as any setting
-(temper help settings). A way can give its work its own classes.
+What reaches you is written in `.temper/ways.toml` in the project's home
+repository: `[defaults.reaches]` sets the classes by kind, and `reaches` on
+`[[defaults.sets]]` sets a minimum for choices touching those paths. The
+classes are `decide` (decide, then tell you), `ask`, and `must-ask` (ask
+even when away). Money, irreversible acts, rules and other always wait.
+A way can give its work its own classes (temper help way-file).
+The `project-classes` setting is retired. Setting a value is refused
+with a message pointing to `.temper/ways.toml`.
 
 ## How it changes
 

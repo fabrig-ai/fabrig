@@ -358,13 +358,14 @@ What reaches the work's requester, written out
 
 - **Its kinds:** `wording`, `retry`, `implementation`, `tests`,
   `dependency`, `departure` and `findings`, each `"decide"`, `"ask"` or
-  `"ask-away"`.
+  `"must-ask"`. Wherever a file writes a class (here and 6), the reader
+  takes `"ask-away"`, the class's former word, as `"must-ask"`, silently
+  (`../draft/autonomy-dial.md`, 3.2); the format stays 1.
 - **`[[reaches.narrow]]`:** each `{ kind, words, class }`, words UTF-8 of
   1 to 120 bytes, no control character, as a classes table's worded
-  item; within kind 8's bound of items (`configuration/settings-kinds.md`,
-  1).
-- **Present, it is whole:** a kind it leaves out is `"ask-away"`, so a
-  table present and empty asks everything, even when away. Absent, the
+  item; at most 13.
+- **Present, it is whole:** a kind it leaves out is `"must-ask"`, so a
+  table present and empty asks everything. Absent, the
   way takes the defaults' (6). Money, irreversible acts, rules and other
   always wait, and the path sets' classes stay the floor's: a way's file
   names neither.
@@ -382,9 +383,12 @@ What reaches the work's requester, written out
     recipe of `ways.toml`'s `[tasks]`;
   - `[defaults.reaches]`, a classes table as 5;
   - `questions`, as 4.1;
-  - `[[defaults.sets]]`, at most 6, each `{ name, patterns }`, a name
-    (`temper-dir.md`, 4), unique, and 1 to 6 patterns of at most 80
-    bytes, as kind 8's path sets' patterns;
+  - `[[defaults.sets]]`, at most 6, each `{ name, patterns, reaches }`:
+    a name (`temper-dir.md`, 4), unique; 1 to 6 patterns of at most 80
+    bytes, well formed (`../domain/forge/attention.md`, 6); and
+    `reaches`, a class as 5's, which a choice touching the set takes at
+    least, whatever its kind and its way, left out for a set that
+    serves `[[defaults.rules]]` alone;
   - `[[defaults.rules]]`, at most 8, each `{ sets, unless_only, ci,
     up_to_date, gates, approvals }`: `sets` 1 to 6 names of
     `[[defaults.sets]]`; `unless_only` a boolean, left out `false`; and
@@ -476,10 +480,9 @@ back by the same reader to the same values:
 
 - **A classes table:** a `[reaches]` table (5) written whole, each of
   the seven kinds at its class, then each narrow item in order. Its
-  narrow items run to kind 8's bound of items, 20, not a way's 13: a
-  work whose classes are kind 8's takes its narrow items whole, and the
-  seven kinds' rows sit beside them. The table is the work's alone,
-  never sent or stored as a project's classes.
+  narrow items run to a table's bound of items, 20, not a way's 13, so
+  that a record written from a table of 20 reads back whole. The table
+  is the work's alone, never sent or stored as a project's classes.
 - **A recipe's models,** for an agent recipe whose executor names any of
   3.1's model keys, and for no other: TOML holding `model`, `effort` and
   `speed`, each `[[sub_agents]]` in order, then `[later]` with its own,
@@ -606,7 +609,7 @@ each a whole line from its first byte:
   `start = "land"` and `takes = ["diff"]`; its one recipe, `land`, a
   change `into = "base"`, `producer = "handed"`, `gates = []` and
   `landing = { ci = true, up_to_date = true }`; its `[reaches]` present
-  and empty, so that every decision asks, even when away. `change`,
+  and empty, so that every decision asks, whatever the dial. `change`,
   `goal` and `milestone` take `["words", "documents"]`
   (`../draft/one-door.md`, 4.2), so all three are a chat's delegate
   exits, offered in that order after `land`, and started directly too;

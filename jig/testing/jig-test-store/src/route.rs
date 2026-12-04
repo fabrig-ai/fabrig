@@ -128,6 +128,13 @@ pub fn down(routes: &mut Routes, out: StoreOut, generation_pending: bool, into: 
         }
         StoreOut::Engine(engine_store::Out::Load {
             load,
+            range: engine_store::Range::Output { read, rows, bytes },
+        }) => {
+            let owner = routes.keep(Flight::Read(load));
+            Request::Output { owner, read, rows, bytes }
+        }
+        StoreOut::Engine(engine_store::Out::Load {
+            load,
             range: range @ (engine_store::Range::Record(_) | engine_store::Range::Proposal { .. }),
         }) => {
             let owner = routes.token();
@@ -255,9 +262,14 @@ pub fn up(routes: &mut Routes, event: Event, into: &mut Queue<Up>) {
         Event::OpenRefused { .. } => stop(routes, into),
         Event::Switched { owner } => switched(routes, owner, into),
         Event::Census { census } => into.push(Up::Root(root::Event::Store(engine_store::In::Census(census)))),
-        // Output has no root asker. The shell driving open owns progress.
-        Event::Output { .. }
-        | Event::Checkpointed { .. }
+        Event::Output { owner, answer } => {
+            if let Some(Flight::Read(load)) = routes.pending.remove(&owner) {
+                let result = engine_store::Answer::Output(Box::new(answer));
+                into.push(Up::Root(root::Event::Store(engine_store::In::Loaded { load, result })));
+            }
+        }
+        // The shell driving open owns progress.
+        Event::Checkpointed { .. }
         | Event::CheckpointRefused { .. }
         | Event::Restored { .. }
         | Event::RestoreRefused { .. }

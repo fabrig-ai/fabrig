@@ -321,7 +321,7 @@ fn cursor(rows: u32) -> store::Cursor {
 }
 
 fn header() -> Record {
-    let mut header = Counters::bootstrap([3; 16]).deployment;
+    let mut header = Counters::bootstrap([3; 16], crate::settings::Budgets::On).deployment;
     header.commits = COMMITS;
     header.projects = 1;
     header.tasks = 1;

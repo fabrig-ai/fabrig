@@ -406,14 +406,6 @@ pub(crate) fn configured(client: &Client, project: u32) -> bool {
     false
 }
 
-/// The recent Away spell shaping Home's intro (client/pages/home.md, 1, Decided for you).
-#[derive(Debug, PartialEq, Eq)]
-pub struct Spell {
-    pub since: Wall,
-    pub end: Option<Wall>,
-    pub landed: Option<u64>,
-}
-
 /// The repository sheet belongs to this Home (client/pages/README.md).
 #[derive(Debug, PartialEq, Eq)]
 pub struct AddSheet {
@@ -554,7 +546,6 @@ pub struct Facts {
     pub status: Status,
     pub decided: Option<super::decided::Shown>,
     pub latest: LatestEvents,
-    pub spell: Option<Spell>,
 }
 /// The status document the page can draw, if any.
 #[derive(Debug, PartialEq, Eq)]
@@ -764,7 +755,6 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         status: Status::Unknown,
         decided: None,
         latest: LatestEvents::empty(),
-        spell: None,
     };
     if !facts.to_begin()
         && let Some(home) = home
@@ -779,20 +769,6 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         }
         facts.decided = root.pages().decided(Some(project), wall);
         facts.latest = latest::facts(root, project, wall);
-        if let Some(row) = root.forge().away(project) {
-            let end = row.ended(wall);
-            let recent = match end {
-                Some(end) => wall.as_nanos().saturating_sub(end.as_nanos()) < super::decided::DAY,
-                None => true,
-            };
-            if recent {
-                let landed = match &facts.status {
-                    Status::Shown(status) => Some(status.main.saturating_sub(row.main)),
-                    Status::Unknown | Status::TooLarge(_) => None,
-                };
-                facts.spell = Some(Spell { since: row.since, end, landed });
-            }
-        }
     }
     facts
 }

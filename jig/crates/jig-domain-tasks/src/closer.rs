@@ -36,8 +36,11 @@ pub(crate) fn yield_for_run(domain: &mut Domain, env: &Env<Limits>, task: u64, o
         .expect("valid closer spend")
         .checked_add(numbers.reserved)
         .expect("valid closer reservations");
-    crate::funders::resize(domain, env, number, floor, out);
-    publish(domain, env, number, out);
+    // An overdrawn closer has no reservation to yield. Do not top it up on claim.
+    if floor < numbers.budget {
+        crate::funders::resize(domain, env, number, floor, out);
+        publish(domain, env, number, out);
+    }
 }
 
 /// An idle closer becomes due even if it is funded elsewhere or no funds remain to give
@@ -60,8 +63,10 @@ pub(crate) fn take_available(domain: &mut Domain, env: &Env<Limits>, task: u64, 
         let left = crate::funders::available(row.numbers).expect("valid task balance");
         if left > 0 {
             let budget = closer.numbers.budget.checked_add(left).expect("closer within its task's budget");
-            crate::funders::resize(domain, env, number, budget, out);
-            publish(domain, env, number, out);
+            if crate::funders::can_resize(domain, number, budget) {
+                crate::funders::resize(domain, env, number, budget, out);
+                publish(domain, env, number, out);
+            }
         }
     }
     crate::domain::wake_procedure(domain, env, number, out);
@@ -108,7 +113,7 @@ pub(crate) fn make(domain: &mut Domain, env: &Env<Limits>, task: u64, number: u6
         refused(domain, env, task, Hold::Budget, b"funding", out);
         return;
     };
-    if spend == 0 {
+    if spend == 0 && domain.budgets == jig_domain_contract::settings::Budgets::On {
         refused(domain, env, task, Hold::Budget, b"funding", out);
         return;
     }

@@ -222,7 +222,7 @@ pub(super) fn queues(
             | Document::Follows(_)
             | Document::Status(_)
             | Document::Devices(_)
-            | Document::Aways(_)
+            | Document::Dials(_)
             | Document::Decisions(_)
             | Document::Findings(_)
             | Document::Dismissals(_),

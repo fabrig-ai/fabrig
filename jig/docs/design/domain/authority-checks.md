@@ -15,6 +15,11 @@ Every check answers one of four, each saying why:
 
 A check answers the strictest of what it found.
 
+Spend is judged only while the deployment's budgets are on
+(`authority-budgets.md`, section 2). Off, the spend part of each check
+below answers allow, its budget given `AsAllowed` resolved as on and
+admitted where it gives nothing, and the rest of the check stands.
+
 ### 1.1 Batches
 
 Before a batch commits (tasks/README.md, section 4): each task's authority fits
@@ -100,7 +105,8 @@ Before a run is claimed and again as it starts: its deadline is not
 past; the run's spend, its task's share for a run (`authority-budgets.md`, section 1: what the
 task has left, half of it where the task may start a delegate and that
 half is above the deployment's minimum for a run, capped per run by the
-deployment), is above the deployment's minimum for a run and holds its
+deployment; the deployment's cap alone while budgets are off, judged
+against the reserve and its completions alone), is above the deployment's minimum for a run and holds its
 reserve and one more of its main model's most costly completions, each
 at the prices of the speed the run takes the model at (engine/executors.md,
 1), the dearest a completion of it may be charged, and

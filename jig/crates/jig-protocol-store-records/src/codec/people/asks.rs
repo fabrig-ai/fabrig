@@ -293,6 +293,9 @@ pub fn ask_to_record(value: &domain::PartyIntent, limits: &wire::Limits) -> Resu
                 },
             })
         }
+        Op::SetBudgets { budgets } if scope == Deployment => {
+            wire::Ask::SetBudgets(wire::AskSetBudgets { budgets: mapped::budgets_to_record(budgets) })
+        }
         Op::MoveToNewest { revision } if scope == Deployment => {
             wire::Ask::MoveToNewest(wire::AskMoveToNewest { revision: *revision })
         }
@@ -332,6 +335,7 @@ pub fn ask_to_record(value: &domain::PartyIntent, limits: &wire::Limits) -> Resu
         | Op::Introduce { .. }
         | Op::Amend { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::MarkRead { .. }
         | Op::Seen { .. }
@@ -538,6 +542,9 @@ pub fn ask_to_domain(record: wire::Ask, limits: &wire::Limits) -> Result<domain:
             Deployment,
             Op::ChangeSettings { against, digest, projects: projects.into_boxed() },
         ),
+        wire::Ask::SetBudgets(wire::AskSetBudgets { budgets }) => {
+            domain::PartyIntent::one(Deployment, Op::SetBudgets { budgets: mapped::budgets_to_domain(budgets) })
+        }
         wire::Ask::MoveToNewest(wire::AskMoveToNewest { revision }) => {
             domain::PartyIntent::one(Deployment, Op::MoveToNewest { revision })
         }
@@ -617,6 +624,7 @@ fn operation_to_record(op: &Op, limits: &wire::Limits) -> Result<wire::Operation
         | Op::Introduce { .. }
         | Op::Measure { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::MarkRead { .. }
         | Op::Seen { .. }

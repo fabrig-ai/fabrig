@@ -10,7 +10,7 @@ use crate::{
 };
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
 use skein_lib::List;
-use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_client_protocol_wire as wire;
 
 const OTHER: u32 = 2;
 // The fixture lists the open project and OTHER.
@@ -24,7 +24,6 @@ const BASE: Facts = Facts {
     members: None,
     standing_roles: None,
     asking: false,
-    away: false,
     beginning: false,
 };
 const ORDINARY: Parts = Parts {
@@ -36,7 +35,6 @@ const ORDINARY: Parts = Parts {
     team: false,
     ask: false,
     how: true,
-    away: false,
     new: New::Change,
 };
 const ORDINARY_TABS: Tabs = Tabs { needs: true, count: 0, cut: false, work: true, ask: false, deployment: false };
@@ -81,7 +79,6 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
             Parts { ask: true, ..ORDINARY },
             Tabs { ask: true, ..ORDINARY_TABS },
         ),
-        ("away", Facts { away: true, ..BASE }, Parts { away: true, ..ORDINARY }, ORDINARY_TABS),
         (
             "to begin",
             Facts { beginning: true, ..BASE },
@@ -97,7 +94,6 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
                 members: Some(2),
                 standing_roles: Some(1),
                 asking: true,
-                away: true,
                 beginning: true,
             },
             Parts {
@@ -109,7 +105,6 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
                 team: false,
                 ask: true,
                 how: true,
-                away: true,
                 new: New::Hidden,
             },
             Tabs { needs: false, count: NEEDS, cut: true, work: false, ask: true, deployment: true },
@@ -150,28 +145,6 @@ fn project_domain(second: Option<c::PartyKind>) -> Domain {
             rows.push(f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, f::PROJECT, 0)).expect("one need");
             let inbox = crate::tests::documents::inbox(rows, NEEDS, c::Count { value: 0, limited: false }, 0, true);
             deliver(&mut root, *watch, c::Delivery::Inbox(Box::new(inbox)));
-        }
-        if let Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
-        } = request
-            && let w::Read::Setting(setting) = &wire::decode_reading(&record.bytes, &w::CEILINGS).expect("reading").read
-            && setting.kind == 8
-        {
-            let answer = w::SettingAnswer {
-                areas_from: None,
-                combine_from: None,
-                files: List::with_capacity(0),
-                revision: None,
-                value: None,
-            };
-            up(
-                &mut root,
-                Up::ReadDone {
-                    read: *read,
-                    result: Readout::Family { family: wire::FORGE, record: Some(wire::setting_answer(&answer)) },
-                },
-            );
         }
     }
     let out = event(&mut root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
@@ -219,43 +192,22 @@ fn facts_gather_the_open_projects_domain_values() {
             "project",
             &project_root,
             f::PROJECT,
-            Facts { projects: PROJECTS, needs: NEEDS, needs_cut: true, asking: true, away: true, ..BASE },
+            Facts { projects: PROJECTS, needs: NEEDS, needs_cut: true, asking: true, ..BASE },
         ),
         (
             "two people",
             &people,
             f::PROJECT,
-            Facts {
-                projects: PROJECTS,
-                needs: NEEDS,
-                needs_cut: true,
-                members: Some(2),
-                asking: true,
-                away: true,
-                ..BASE
-            },
+            Facts { projects: PROJECTS, needs: NEEDS, needs_cut: true, members: Some(2), asking: true, ..BASE },
         ),
         (
             "person and service",
             &service,
             f::PROJECT,
-            Facts {
-                projects: PROJECTS,
-                needs: NEEDS,
-                needs_cut: true,
-                members: Some(1),
-                asking: true,
-                away: true,
-                ..BASE
-            },
+            Facts { projects: PROJECTS, needs: NEEDS, needs_cut: true, members: Some(1), asking: true, ..BASE },
         ),
         ("other project", &project_root, OTHER, Facts { projects: PROJECTS, needs_cut: true, ..BASE }),
-        (
-            "across",
-            &across_root,
-            OTHER,
-            Facts { projects: PROJECTS, needs: NEEDS, needs_cut: true, away: true, ..BASE },
-        ),
+        ("across", &across_root, OTHER, Facts { projects: PROJECTS, needs: NEEDS, needs_cut: true, ..BASE }),
         ("unread", &unread, f::PROJECT, BASE),
     ] {
         assert_eq!(rail::facts(root, project, f::NOW), expected, "{name}");

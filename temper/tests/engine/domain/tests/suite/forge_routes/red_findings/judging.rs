@@ -1,8 +1,8 @@
 //! Routine repairs are judged in the act (temper/docs/design/domain/red-repairs.md, 4.1–4.2).
 use super::{super::decided, *};
-use forge_top::{self as forge, settings as s};
+use forge_top as forge;
 use skein_lib::Wall;
-use temper_protocol_reaches::{Act, Class, Classes, Item, Kind, Subject};
+use temper_protocol_reaches::{Class, Kind};
 
 pub(super) const PROJECT: u32 = 2;
 pub(super) const FIRST: u32 = 4;
@@ -18,24 +18,24 @@ pub(super) fn world(words: &[u8], existing: Option<forge::Decided>) -> (World, e
     repairs::project_two(words, vec![repairs::finding(FIRST), repairs::finding(SECOND)], existing)
 }
 
-pub(super) fn table(world: &mut World, project: u32, class: Class, marked: bool, key: u8) {
-    let item = Item { subject: Subject::Kind(Kind::Findings), words: Box::new([]), class, act: None };
-    let items: Box<[Item]> = if marked {
-        Box::new([item.clone(), Item { words: b"routine reds".as_slice().into(), act: Some(Act::Repair), ..item }])
-    } else {
-        Box::new([item])
+pub(super) fn table(world: &mut World, project: u32, class: Class) {
+    let class = match class {
+        Class::Decide => "decide",
+        Class::Ask => "ask",
+        Class::MustAsk => "must-ask",
+        Class::Wait => unreachable!("no wait in a written table"),
     };
-    repairs::save_in(world, project, 8, &s::Value::Classes(Classes { items, sets: Box::new([]) }), key);
+    let text = format!("[defaults.reaches]\nfindings = '{class}'\n");
+    decided::set_project_reaches(world, project, text.as_bytes(), true);
 }
 
-fn away(world: &mut World) {
-    world.send(engine::Event::Forge(Box::new(forge::Event::SetAway {
+fn hands_off(world: &mut World) {
+    world.send(engine::Event::Forge(Box::new(forge::Event::SetDial {
         request: Token::new(301),
         token: Token::new(302),
         party: OWNER,
         project: PROJECT,
-        on: true,
-        until: None,
+        position: forge::DialPosition::HandsOff,
     })));
     world.until(Until::Ready);
 }
@@ -84,13 +84,13 @@ fn routine_repairs_decide_using_stock_or_the_persons_away() {
     let prefix = "f".repeat(BEFORE_MULTIBYTE);
     for (away_on, under, class, words, why) in [
         (false, 8, Class::Decide, format!("{prefix}é\nMore detail."), prefix.as_str()),
-        (true, 2, Class::Ask, "Fix both.\nMore detail.".into(), "Fix both."),
+        (true, 0, Class::Ask, "Fix both.\nMore detail.".into(), "Fix both."),
     ] {
         let input = serde_json::json!({"act":"repair","numbers":[FIRST,SECOND],"words":words});
         let (mut world, triager) = world(TRIAGE_WORDS, None);
         if away_on {
-            table(&mut world, PROJECT, Class::Ask, true, 31);
-            away(&mut world);
+            table(&mut world, PROJECT, Class::Ask);
+            hands_off(&mut world);
         }
         watch_decisions(&mut world, WATCH);
         let answer = escalations::finding_call(&mut world, &triager, 180, &input.to_string());
@@ -109,7 +109,11 @@ fn routine_repairs_decide_using_stock_or_the_persons_away() {
         assert_eq!(row.why.as_ref(), why.as_bytes());
         assert_eq!(
             row.reach,
-            temper_protocol_reaches::Reach { under, ..decided::reach(Kind::Findings, class, away_on) }
+            temper_protocol_reaches::Reach {
+                under,
+                words: if under == 8 { skein_lib::Name::from_checked(b"routine repairs after landing") } else { None },
+                ..decided::reach(Kind::Findings, class, away_on)
+            }
         );
         assert!(row.reach.decided());
         assert!(world.oracle_documents.iter().any(|(watcher, doc)| *watcher == WATCH
@@ -179,18 +183,24 @@ fn repair_decisions_use_the_title_as_the_question() {
 #[test]
 fn asked_repair_leaves_findings_goals_and_rows_untouched() {
     let cases = [
-        (Some((Class::Ask, false)), false, TRIAGE_WORDS, None, "asks you, unless you're away (work on findings)"),
-        (Some((Class::AskAway, true)), true, TRIAGE_WORDS, None, "asks you, even when away (routine repairs)"),
-        (None, true, b"Triage the reds\nAsks: always", None, "asks you, even when away (Asks: always)"),
-        (None, false, TRIAGE_WORDS, Some(occupied()), "asks you, even when away (no room for a Decided-for-you row)"),
+        (Some(Class::Ask), false, TRIAGE_WORDS, None, "asks you, unless your dial is hands-off (work on findings)"),
+        (Some(Class::MustAsk), true, TRIAGE_WORDS, None, "asks you, whatever your dial (work on findings)"),
+        (None, true, b"Triage the reds\nAsks: always", None, "asks you, whatever your dial (Asks: always)"),
+        (
+            None,
+            false,
+            TRIAGE_WORDS,
+            Some(occupied()),
+            "asks you, whatever your dial (no room for a Decided-for-you row)",
+        ),
     ];
     for (classes, away_on, words, occupied, outlook) in cases {
         let (mut world, triager) = world(words, occupied);
-        if let Some((class, marked)) = classes {
-            table(&mut world, PROJECT, class, marked, 31);
+        if let Some(class) = classes {
+            table(&mut world, PROJECT, class);
         }
         if away_on {
-            away(&mut world);
+            hands_off(&mut world);
         }
         super::outlook::check(&mut world, &triager, FIRST, outlook, "0 of 2", "0 of 2");
         let before = [repairs::row(&world, FIRST).clone(), repairs::row(&world, SECOND).clone()];
@@ -218,7 +228,7 @@ fn finding_admission_precedes_an_asking_class() {
     spent.repair = Some(super::outlook::prior(2, false));
     let held = 6;
     let (mut world, triager) = repairs::project_two(TRIAGE_WORDS, vec![backlog, spent, repairs::finding(held)], None);
-    table(&mut world, PROJECT, Class::Ask, true, 31);
+    table(&mut world, PROJECT, Class::Ask);
     let escalation = escalations::finding_call(
         &mut world,
         &triager,
@@ -248,7 +258,7 @@ fn finding_admission_precedes_an_asking_class() {
 #[test]
 fn class_escalation_marks_an_asked_row_in_its_decision() {
     let (mut world, triager) = world(TRIAGE_WORDS, None);
-    table(&mut world, PROJECT, Class::AskAway, true, 31);
+    table(&mut world, PROJECT, Class::MustAsk);
     let input = escalations::CALL.replace("\"because\":\"decision\"", "\"because\":\"class\"");
     let call = repairs::call(&triager, &input);
     world.protocol.defer_render = true;
@@ -278,7 +288,7 @@ fn class_escalation_marks_an_asked_row_in_its_decision() {
     assert_eq!((row.goal, row.took), (None, None));
     assert_eq!(
         row.reach,
-        temper_protocol_reaches::Reach { under: 2, ..decided::reach(Kind::Findings, Class::AskAway, false) }
+        temper_protocol_reaches::Reach { under: 0, ..decided::reach(Kind::Findings, Class::MustAsk, false) }
     );
     world.protocol.defer_render = false;
     world.protocol.pending_renders.clear();

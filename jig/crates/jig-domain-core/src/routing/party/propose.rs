@@ -101,13 +101,11 @@ pub fn policy_proposal_allowed(
     let policy = domain.policy(project).ok_or(people::Refusal::Unknown)?;
     let rules = domain.rules();
     let cap = policy.period_spend.min(rules.period_spend);
-    if needs.budget.spend > cap {
+    if domain.budgets() == jig_domain_contract::settings::Budgets::On && needs.budget.spend > cap {
         return Err(nobody(people::Lack::Budget { needs: needs.budget.spend, left: cap }));
     }
 
-    if !authority::at_most(&needs, &policy.ceiling, &rules.implies)
-        || !authority::at_most(&needs, &rules.ceiling, &rules.implies)
-    {
+    if !domain.admits(&needs, &policy.ceiling) || !domain.admits(&needs, &rules.ceiling) {
         return Err(nobody(people::Lack::Shape));
     }
     Ok(())

@@ -1,6 +1,7 @@
 # branch-path: status
 
-2026-12-03. Where the tree's code lags or departs from [branch-path.md](branch-path.md).
+2026-12-04. Where the tree's code lags or departs from [branch-path.md](branch-path.md).
+
 
 - **Design departs:** 2.1, *What a gathering repeats*: `gathered` holds
   an `end` beside the first stop and the recipe the request of

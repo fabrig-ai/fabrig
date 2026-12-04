@@ -20,7 +20,7 @@ use super::{Text, acts};
 use crate::jig::{Limits, runner::Printed};
 use alloc::boxed::Box;
 use jig_client::{
-    contract::{HeldRole, Me, Recipient, Requester, Task, WaitsOn, Whom},
+    contract::{Budgets, HeldRole, Me, Recipient, Requester, Task, WaitsOn, Whom},
     words::{self, WaitingWord, Word},
 };
 use skein_json::writer::Encoder;
@@ -28,6 +28,7 @@ use skein_ui::phrases::{PhraseLimits, Phrasebook};
 #[derive(Debug)]
 pub enum Document<'a> {
     Me(&'a Me),
+    Budgets(Budgets),
     Accounts(accounts::Accounts<'a>),
     Task(&'a Task, Option<&'a Me>),
     EndedTask(&'a Task, &'a jig_client::contract::Result, Option<&'a Me>),
@@ -55,6 +56,7 @@ pub fn print(
     let accounts = match document {
         Document::Accounts(_) => true,
         Document::Me(_)
+        | Document::Budgets(_)
         | Document::Task(..)
         | Document::EndedTask(..)
         | Document::ReadSet(..)
@@ -72,6 +74,7 @@ pub fn print(
                 || reading.called.call.tool == crate::jig::rows::DEPLOYMENT_CENSUS_AT
         }
         Document::Me(_)
+        | Document::Budgets(_)
         | Document::Accounts(_)
         | Document::Task(..)
         | Document::EndedTask(..)
@@ -177,6 +180,10 @@ fn text(
         Document::Wait(wait) => waiting::text(wait, book, limits, vocabulary, out),
         Document::Accounts(value) => accounts::text(*value, limits, out),
         Document::Me(me) => me_text(me, book, limits, out),
+        Document::Budgets(budgets) => {
+            super::budgets_text(*budgets, out);
+            out.put(b"\n");
+        }
         Document::Task(task, me) => {
             task_text(task, *me, book, vocabulary, limits, out);
             vocabulary.task_next(task, out);
@@ -208,7 +215,11 @@ fn text(
         Document::TaskRead(reading, _) => {
             subjects::text_digest(b"task", &super::Part::Task(task_read(reading).0), limits, out);
         }
-        Document::Accounts(_) | Document::ReadSet(..) | Document::SizedTurn { .. } | Document::Wait(_) => {}
+        Document::Budgets(_)
+        | Document::Accounts(_)
+        | Document::ReadSet(..)
+        | Document::SizedTurn { .. }
+        | Document::Wait(_) => {}
     }
 }
 #[must_use]
@@ -233,6 +244,8 @@ fn me_text(me: &Me, book: &Phrasebook, limits: &Limits, out: &mut Text) {
     out.words(me.party.name.bytes());
     out.put(b"\nsign-in expires: ");
     out.put(&me.sign_in_expires.utc_second());
+    out.put(b"\nbudgets: ");
+    out.put(super::budgets_word(me.budgets));
     out.put(b"\nprojects:\n");
     for project in &me.projects {
         out.put(b"  ");
@@ -655,7 +668,11 @@ fn subject_digest(document: &Document<'_>, limits: &Limits) -> Option<crate::jig
         Document::TaskRead(reading, _) => {
             Some(crate::jig::digest::part(&super::Part::Task(task_read(reading).0), limits))
         }
-        Document::Accounts(_) | Document::ReadSet(..) | Document::Wait(_) | Document::SizedTurn { .. } => None,
+        Document::Budgets(_)
+        | Document::Accounts(_)
+        | Document::ReadSet(..)
+        | Document::Wait(_)
+        | Document::SizedTurn { .. } => None,
     }
 }
 fn encode(
@@ -671,6 +688,7 @@ fn encode(
         Document::Wait(wait) => waiting::encode(wait, limits, vocabulary, out),
         Document::Accounts(value) => accounts::encode(*value, limits, true, out),
         Document::Me(me) => subjects::encode_as(&super::Part::Me(me), limits, digest, out),
+        Document::Budgets(budgets) => super::budgets_json(*budgets, out),
         Document::Task(task, _) => subjects::encode_as(&super::Part::Task(task), limits, digest, out),
         Document::EndedTask(task, result, _) => {
             cut.digest = digest;

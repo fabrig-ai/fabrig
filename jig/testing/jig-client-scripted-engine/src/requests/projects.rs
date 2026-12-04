@@ -20,6 +20,7 @@ impl<A: Application> Engine<A> {
             | Ask::ChangeSettings(_)
             | Ask::PauseWorker { .. }
             | Ask::MoveToNewest(_)
+            | Ask::SetBudgets(_)
             | Ask::Restore { .. }
             | Ask::Create { .. }
             | Ask::Propose { .. }

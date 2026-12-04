@@ -158,7 +158,9 @@ pub(crate) fn under(
     b.name(&line);
     b.bind(bindings.insert(Act::Terminal(terminal::Act::Run { command: terminal::Command::Model })));
     b.close();
-    if let Some(task) = task {
+    if super::budgets(root.pages().me(root.client())) == c::Budgets::On
+        && let Some(task) = task
+    {
         let spend = w.say(
             Word::ChatbarSpend,
             &[Hole::Number(task.budget.numbers.spent), Hole::Number(task.budget.numbers.budget)],

@@ -19,6 +19,7 @@ pub(super) fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), 
     if temper_service_core::limits::shared_name(name) {
         let mut shared = temper_service_core::limits::Shared {
             checkout: limits.checkout,
+            output: limits.output,
             git_component: limits.git_component,
             peer: temper_service_core::limits::Peer {
                 forges: limits.forge.forges,
@@ -28,6 +29,7 @@ pub(super) fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), 
         };
         temper_service_core::limits::apply(&mut shared, name, value)?;
         limits.checkout = shared.checkout;
+        limits.output = shared.output;
         limits.git_component = shared.git_component;
         limits.forge.forges = shared.peer.forges;
         limits.forges.installations = shared.peer.installations;
@@ -389,7 +391,7 @@ pub struct Name {
 }
 
 /// Every name the service override parser takes, including delegated setup host names.
-pub static NAMES: [Name; 200] = [
+pub static NAMES: [Name; 203] = [
     Name {
         name: "live_goals",
         unit: Unit::Count,
@@ -1432,6 +1434,27 @@ pub static NAMES: [Name; 200] = [
         applies: Applies::NextStart,
         line: "Bounds facts kept until the parent drains them; later facts are dropped and counted.",
         value: |limits| u64::from(limits.checkout.facts),
+    },
+    Name {
+        name: "output.head_bytes",
+        unit: Unit::Bytes,
+        applies: Applies::NextStart,
+        line: "Bounds the first bytes kept from each job process; 0 to 1,073,741,824.",
+        value: |limits| u64::from(limits.output.head_bytes),
+    },
+    Name {
+        name: "output.tail_bytes",
+        unit: Unit::Bytes,
+        applies: Applies::NextStart,
+        line: "Bounds the last bytes kept after the head of each job process; 0 to 67,108,864.",
+        value: |limits| u64::from(limits.output.tail_bytes),
+    },
+    Name {
+        name: "output.flush_ms",
+        unit: Unit::Milliseconds,
+        applies: Applies::NextStart,
+        line: "Bounds the wait from the first byte of a head chunk until it is due; 100 to 60,000 milliseconds.",
+        value: |limits| u64::from(limits.output.flush_ms),
     },
     Name {
         name: "git_component.operations",

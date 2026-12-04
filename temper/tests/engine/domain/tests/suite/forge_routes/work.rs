@@ -1230,7 +1230,7 @@ fn a_change_records_its_work_way_share_and_priority() {
 
 #[test]
 fn stock_work_uses_stock_ways_without_changing_jig_create() {
-    let mut world = world();
+    let mut world = adopted(unadopted().with_budgets_on());
     let available = ways(&mut world);
     assert_eq!(available.state, WorkWaysState::Stock);
     assert!(available.ignored.is_empty());
@@ -1330,7 +1330,7 @@ fn a_projects_catalogue_decides_the_start_and_refusals() {
     let build = [GOAL, b"holds = ['branch']\n"].concat();
     let untracked = b"headline = 'Ask a reader'\nstart = 'talk'\n[tasks.talk]\nexecutor = { agent = 'careful' }\n";
     let mut world = method_world(
-        unadopted(),
+        unadopted().with_budgets_on(),
         &[
             (WAY_FILE, &explicit),
             (CHARTER, CHARTER_WORDS),
@@ -1401,7 +1401,7 @@ fn a_projects_catalogue_decides_the_start_and_refusals() {
 
 #[test]
 fn work_refusals_order_offer_resolution_signers_and_admission() {
-    let mut world = installed();
+    let mut world = method_world(unadopted().with_budgets_on(), METHOD);
     let revision = world.root.project_temper_revision(PROJECT).expect("adopted method").number;
     let mut request = call(Some(b"missing"));
     request.values.budget = Some(tasks::TemplateBudget::Amount(u64::MAX));

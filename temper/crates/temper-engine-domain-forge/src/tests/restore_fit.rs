@@ -267,9 +267,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             goal: None,
             ready: true,
         }),
-        RecordKind::Away => {
-            Stored::Away(Away { party: 1, project: 1, since: Wall::EPOCH, until: None, landed: 0, off: None, main: 0 })
-        }
+        RecordKind::Dial => Stored::Dial(Dial { party: 1, project: 1, position: DialPosition::HandsOff }),
         RecordKind::Decided => Stored::Decided(Decided {
             goal: None,
             project: 1,
@@ -289,7 +287,8 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: false,
+                dial: temper_protocol_reaches::Dial::AsSet,
+                words: None,
             },
             answered: None,
             suggestion: None,

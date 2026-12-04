@@ -52,7 +52,7 @@ impl UnreadableRow {
             keys::PERSON_BRIEF => "PersonBrief",
             keys::PROJECT_FACTS => "ProjectFacts",
             keys::LOOKED => "Looked",
-            keys::AWAY => "Away",
+            keys::DIAL => "Dial",
             keys::DECIDED => "Decided",
             keys::CLOSER => "Closer",
             keys::LANDED_DRAFT => "LandedDraft",

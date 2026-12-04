@@ -88,7 +88,10 @@ fn admit(
     out: &mut Queue<forge::Request>,
 ) -> bool {
     let Admission { request, token, retention } = admission;
-    if gathering && let Some(words) = short_budget(call, &offer.offer.goals) {
+    if gathering
+        && domain.deployment().budgets == jig_domain_contract::settings::Budgets::On
+        && let Some(words) = short_budget(call, &offer.offer.goals)
+    {
         domain.forge.opening(
             &crate::translate::environment_forge(env),
             request,

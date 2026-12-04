@@ -265,7 +265,7 @@ fn set_left(world: &mut World, key: u8, left: u64) {
 #[test]
 fn a_refused_goal_leaves_its_landing_and_the_next_accept_reuses_it() {
     const SHORT: u64 = GOAL_BUDGET - 1;
-    let mut world = goal_world(unadopted_milestone(), land_with_ci().as_bytes());
+    let mut world = goal_world(unadopted_milestone().with_budgets_on(), land_with_ci().as_bytes());
     let (holder, run) = chat(&mut world);
     let head = deliver_exit(&mut world, &run, GOAL_WAY, b"Checked edit");
     let call = goal_call(holder, 1);
@@ -337,7 +337,7 @@ fn a_red_preliminary_change_is_held_for_the_chat_while_its_goal_waits() {
 fn a_budgetless_landing_reserves_nothing_and_failure_or_close_holds_the_goal() {
     let land = land_with_ci().replace("budget = 1.05\n", "");
     for failed in [false, true] {
-        let mut world = goal_world(unadopted_milestone().with_finish_job(), land.as_bytes());
+        let mut world = goal_world(unadopted_milestone().with_budgets_on().with_finish_job(), land.as_bytes());
         let (holder, run) = chat(&mut world);
         let branch = run.workspace.repositories[0].push.as_deref().unwrap();
         let head = world.run_push_edit(&run, branch, b"chat.txt", b"Checked edit", 1);
@@ -373,7 +373,7 @@ fn a_budgetless_landing_reserves_nothing_and_failure_or_close_holds_the_goal() {
 fn offered_milestone() -> (World, forge_top::AcceptOffer, u64) {
     let method = [b"takes = ['diff', 'words', 'documents']\n".as_slice(), GATHER].concat();
     let mut world = method_world(
-        unadopted_milestone(),
+        unadopted_milestone().with_budgets_on(),
         &[
             (WAY_FILE, b"offer = ['land', 'milestone']\n"),
             (CHARTER, CHARTER_WORDS),

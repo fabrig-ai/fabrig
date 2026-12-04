@@ -74,19 +74,13 @@ pub fn decode(bindings: &Bindings, token: Token, act: Act) -> Option<Action> {
             continue;
         }
         return match (entry.meaning.clone(), act) {
-            (
-                Meaning::Ways(forge::ways::Act::Set { project, asked: forge::ways::Asked::Questions(_) }),
-                Act::Input { value },
-            ) => {
+            (Meaning::Ways(forge::ways::Act::Set { project, .. }), Act::Input { value }) => {
                 let route = match value.as_ref() {
                     b"up" => forge::ways::Route::Up,
                     b"none" => forge::ways::Route::None,
                     _ => return None,
                 };
-                Some(Action::Forge(forge::Act::Ways(forge::ways::Act::Set {
-                    project,
-                    asked: forge::ways::Asked::Questions(route),
-                })))
+                Some(Action::Forge(forge::Act::Ways(forge::ways::Act::Set { project, route })))
             }
             (Meaning::Sheet(forge::sheet::Act::NearEnd), Act::Near { edge: skein_ui::LogEdge::Foot }) => {
                 Some(Action::Forge(forge::Act::Sheet(forge::sheet::Act::NearEnd)))

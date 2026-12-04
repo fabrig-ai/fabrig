@@ -221,6 +221,7 @@ pub(in crate::tests) fn task_doc(acts: &[ActKind]) -> Task {
         wait_count: 0,
         received: List::with_capacity(0),
         received_count: 0,
+        output: None,
         chip: chip(),
         goal: Some(8),
         priority: Some(1),

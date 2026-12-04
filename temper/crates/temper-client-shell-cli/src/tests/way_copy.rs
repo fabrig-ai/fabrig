@@ -166,7 +166,7 @@ fn names_only_the_built_ways_when_an_unknown_name_is_refused() {
 fn names_the_kind_when_an_entry_is_not_a_way() {
     for (name, why) in [
         (b"docs-fast-lane".as_slice(), b"temper ctl: docs-fast-lane is a default of ways.toml, not a way; temper help way-gallery shows its files\n".as_slice()),
-        (b"sensitive-paths", b"temper ctl: sensitive-paths is the floor's settings, not a way; temper help way-gallery shows its files\n"),
+        (b"sensitive-paths", b"temper ctl: sensitive-paths is a default of ways.toml, not a way; temper help way-gallery shows its files\n"),
         (b"standing-triage", b"temper ctl: standing-triage is a standing role's grant, not a way; temper help way-gallery shows its files\n"),
     ] {
         refused_from_gallery(name, why);

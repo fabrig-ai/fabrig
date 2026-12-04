@@ -96,6 +96,7 @@ impl World {
                         id: [5; 16],
                         restart_wait_ms: None,
                         wait_floors: None,
+                        budgets: jig_domain_core::settings::Budgets::On,
                         tasks: 0,
                         people: 0,
                         sign_ins: 0,

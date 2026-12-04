@@ -288,14 +288,14 @@ fn kept_finding_calls_preserve_the_current_input() {
 
 #[test]
 fn kept_decided_calls_preserve_the_current_input() {
-    let input = br#"{"question":"Which?","options":["Small","Broad"],"took":1,"why":"Fits","kind":"implementation","paths":["src/core.rs"],"under":3}"#;
+    let input = br#"{"question":"Which?","options":["Small","Broad"],"took":1,"why":"Fits","kind":"implementation","paths":["src/core.rs"],"under":2}"#;
     let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"decided", input).unwrap() else {
         panic!("current call decodes")
     };
-    assert_eq!(wire::VERSION, 23);
+    assert_eq!(wire::VERSION, 24);
     for version in wire::FLOOR..wire::VERSION {
-        // Kept declarations before v18 do not offer `answers`.
-        assert_eq!(CONTRACT.unchanged(version, b"decided"), (18..=22).contains(&version), "version {version}");
+        // No older declaration has v24's `under` wording.
+        assert!(!CONTRACT.unchanged(version, b"decided"), "version {version}");
         let Decoded::Call(kept) = decode(&CONTRACT, version, b"decided", input).unwrap() else {
             panic!("kept call decodes")
         };

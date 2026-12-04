@@ -22,10 +22,12 @@ fn node<'a>(tree: &'a Tree, role: Role, name: &[u8]) -> &'a Node {
     panic!("missing {role:?}: {name:?}")
 }
 fn sheet(open: &Open, words: &Words) -> (Tree, Bindings) {
-    let root = f::root_in_project(Some(f::PROJECT));
+    sheet_on_root(open, words, &f::root_in_project(Some(f::PROJECT)))
+}
+fn sheet_on_root(open: &Open, words: &Words, root: &temper_client_domain::Domain) -> (Tree, Bindings) {
     let mut b = Builder::new(&f::tree_limits());
     let mut bindings = Bindings::new(f::tree_limits().bindings);
-    crate::pages::team::hand_sheet(&mut b, &root, open, words, &mut bindings);
+    crate::pages::team::hand_sheet(&mut b, root, open, words, &mut bindings);
     (b.finish(), bindings)
 }
 fn decode(tree: &Tree, bindings: &Bindings, role: Role, name: &[u8], act: skein_ui::Act) -> Action {
@@ -160,6 +162,32 @@ fn the_hand_sheet_offers_only_existing_areas_when_the_file_holds_them() {
         node(&tree, Role::Choice, b"tests");
         assert!(f::find(&tree, Role::Choice, b"A new area").is_none());
         assert!(f::find(&tree, Role::TextField, b"Name").is_none());
+    }
+}
+
+#[test]
+fn the_stock_hand_sheet_removes_the_entire_budget_field() {
+    use temper_client_view_kit as kit;
+    let mut open = Open::new(f::PROJECT, b"vsr".as_slice().into(), areas::facts(), true, None);
+    open.role = None;
+    open.stock = Some(hand::Stock::Prover);
+    open.judged = true;
+    let (mut root, watch) = kit::root_with_watch(Some(f::PROJECT));
+    for (budgets, visible) in [(Budgets::On, true), (Budgets::Off, false)] {
+        let mut me = kit::fixture_me(b"vsr");
+        me.budgets = budgets;
+        kit::deliver_me(&mut root, watch, me);
+        for words in [f::words(), f::browser_words()] {
+            let (tree, bindings) = sheet_on_root(&open, &words, &root);
+            let count = tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::GOAL_FIELD)).count();
+            assert_eq!(count, usize::from(visible));
+            assert_eq!(f::find(&tree, Role::TextField, b"Its budget a week").is_some(), visible);
+            assert_eq!(has_text(&tree, b"A budget is a whole number above zero."), visible);
+            assert_eq!(
+                decode(&tree, &bindings, Role::Button, b"Hand it over", skein_ui::Act::Press),
+                Action::Pages(Act::HandArea(hand::Act::Send))
+            );
+        }
     }
 }
 

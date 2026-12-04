@@ -19,6 +19,7 @@ pub fn pre_settings_refusals_leave_the_whole_directory_unchanged() {
         id: deployment,
         restart_wait_ms: None,
         wait_floors: None,
+        budgets: jig_domain_core::settings::Budgets::On,
         projects: 0,
         tasks: 0,
         people: 0,

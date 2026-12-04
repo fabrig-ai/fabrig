@@ -312,7 +312,7 @@ impl Core {
             effects: effects::Effects::new(limits),
             watches: reads::watches::Watches::new(limits),
             hosting: engine::hosts::State::new(limits),
-            counters: Counters::bootstrap(config.deployment),
+            counters: Counters::bootstrap(config.deployment, config.budgets),
             loads: loads::Loads::new(read_slots(limits.load_slots), limits.load_slots, limits.tasks.tasks),
             flights: flight::Flights::new(limits),
             projects: Projects::new(limits),
@@ -360,6 +360,7 @@ impl Core {
             settings,
             config: configured,
         };
+        core.tell_budgets();
         declarations::install(&mut core.tasks, &limits.tasks, core.config.declarations());
         Ok(core)
     }

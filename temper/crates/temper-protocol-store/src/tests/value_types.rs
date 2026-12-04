@@ -37,7 +37,7 @@ fn registered_value_type_numbers_are_pinned() {
         (30, "Row", Some("making"), &[35]),
         (31, "Row", Some("project_facts"), &[36]),
         (32, "Row", Some("looked"), &[37]),
-        (33, "Row", Some("away"), &[38]),
+        (33, "Row", Some("dial"), &[38]),
         (34, "Row", Some("decided"), &[39]),
         (35, "Row", Some("closer"), &[40]),
         (36, "Row", Some("landed_draft"), &[41]),

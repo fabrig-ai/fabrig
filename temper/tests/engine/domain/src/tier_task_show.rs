@@ -212,6 +212,8 @@ fn source_read(what: &c::Read) -> reads::Read {
         | c::Read::Revisions(_)
         | c::Read::Tasks { .. }
         | c::Read::Waits { .. }
+        | c::Read::Processes { .. }
+        | c::Read::Output { .. }
         | c::Read::Me
         | c::Read::Turn { .. }
         | c::Read::TaskText { .. }

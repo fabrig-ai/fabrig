@@ -1,6 +1,6 @@
 # what-reaches-you: status
 
-2026-11-12. Where the design lags or departs from [what-reaches-you.md](what-reaches-you.md).
+2026-12-04. Where the design lags or departs from [what-reaches-you.md](what-reaches-you.md).
 
 Sections 2 to 6 are carried by the design, milestone N1 of
 `whole-story.execution.md`, but for lag 4 and the departures below:
@@ -84,10 +84,14 @@ files'.
   classes are the project's and a call names repository-relative paths
   (`../domain/forge/attention.md`, 6); a set meant for one repository names
   paths only it holds.
+- **Design departs:** 2, 3 and 5, by `autonomy-dial.md`, 2, 3 and 6,
+  the user's draft of 2026-12-04, which wins where they differ: what
+  reaches a person is written in `.temper/` alone, kind 8 is retired,
+  and Stop asking and Keep asking are gone (`../domain/forge/attention.md`,
+  1 and 6; `../protocol/configuration/settings-kinds.md`, 1).
 - **Open:**
   - 9: push or mail by default; default push where offered, mail where the
     deployment has its settings, nothing otherwise.
-  - 2: the classes' table per project or per person; default per project.
   - 6: whether code's own decisions, a known flake's rerun, are listed;
     default not.
   - 7: whether temper also writes a path set's sign-off where the forge

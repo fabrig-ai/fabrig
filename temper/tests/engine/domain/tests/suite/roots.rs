@@ -13,6 +13,8 @@ use temper_engine_domain_translate::CHANGE_CODE;
 use temper_engine_domain_world::{fixtures::report_delegate, forge_routes::World};
 use work::use_tools::{assigned, delegated, refused_tool, worker};
 
+mod budgets;
+
 const PROJECT: u32 = 1;
 const FORGE: u16 = 1;
 const BOUND: usize = 256;

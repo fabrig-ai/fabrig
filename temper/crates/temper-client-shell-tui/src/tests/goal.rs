@@ -82,28 +82,6 @@ fn one(
                 pending.extend(read_reply(host, slot, &document(notes.scope.clone())).asked);
                 return;
             }
-        } else {
-            let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(owned.record.as_ref())).unwrap();
-            if let f::Read::Setting(setting) =
-                &wire::decode_reading(envelope.record.as_ref(), &f::CEILINGS).unwrap().read
-                && setting.kind == 8
-            {
-                let record = wire::setting_answer(&f::SettingAnswer {
-                    areas_from: None,
-                    combine_from: None,
-                    files: skein_lib::List::with_capacity(0),
-                    revision: None,
-                    value: None,
-                });
-                let answer = w::ReadAnswer::Value(family(record));
-                let mut writer = Writer::new(
-                    usize::try_from(answer.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
-                        .unwrap(),
-                );
-                answer.write(&jig_client_protocol_wire::CEILINGS, &mut writer).unwrap();
-                pending.extend(reply_slot(host, slot, writer.finish()).asked);
-                return;
-            }
         }
     }
     let single = Request::Exchange { exchange: slot.exchange, credential: None, message: clone_message(message) };

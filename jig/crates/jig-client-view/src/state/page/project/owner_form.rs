@@ -59,6 +59,7 @@ pub fn supported(doc: &Project, ask: &Ask) -> bool {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. }
         | Ask::MakeProject { .. }
         | Ask::ReissueService { .. }
@@ -261,6 +262,7 @@ pub fn baseline(doc: &Project, ask: &Ask) -> Option<Ask> {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. }
         | Ask::MakeProject { .. }
         | Ask::DeleteNote { .. } => None,
@@ -323,6 +325,7 @@ pub(crate) fn review(domain: &mut Ui, ask: Box<Ask>) {
             | Ask::ChangeSettings(_)
             | Ask::PauseWorker { .. }
             | Ask::MoveToNewest(_)
+            | Ask::SetBudgets(_)
             | Ask::Restore { .. }
             | Ask::MakeProject { .. }
             | Ask::DeleteNote { .. } => None,
@@ -391,6 +394,7 @@ pub(crate) fn send(domain: &mut Ui, out: &mut Queue<Request>) {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. }
         | Ask::MakeProject { .. }
         | Ask::DeleteNote { .. } => false,

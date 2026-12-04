@@ -40,6 +40,8 @@ pub fn offers(page: &ReadValue) -> &[Offered] {
         | ReadValue::Revisions(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Project(_)
         | ReadValue::Ended(_)
         | ReadValue::Me(_)
@@ -76,6 +78,8 @@ pub fn revision(page: &ReadValue) -> Option<contract::Revision> {
         | ReadValue::Revisions(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Project(_)
         | ReadValue::Ended(_)
         | ReadValue::Me(_)
@@ -168,6 +172,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::Older
         | Act::Newer
         | Act::Latest
+        | Act::ShowProcess { .. }
         | Act::AskLine { .. }
         | Act::AskWith { .. }
         | Act::ChatWords { .. }
@@ -194,14 +199,14 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::ClosedChats => unreachable!("chat acts routed to chats"),
         Act::Switcher(_)
         | Act::ChatName(_)
-        | Act::Away(_)
+        | Act::Decided(_)
+        | Act::SetDial { .. }
         | Act::Terminal(_)
         | Act::Told(_)
         | Act::Remembered(_)
         | Act::Builders(_)
         | Act::Models(_)
         | Act::HandArea(_)
-        | Act::StopAsking(_)
         | Act::LimitSettings(_)
         | Act::Needs(_)
         | Act::Finding(_)
@@ -330,6 +335,8 @@ fn send(pages: &mut Pages, open: Confirm, out: &mut Queue<Request>) -> Option<Ke
                 | ReadValue::Revisions(_)
                 | ReadValue::Tasks(_)
                 | ReadValue::Waits(_)
+                | ReadValue::Processes(_)
+                | ReadValue::Output(_)
                 | ReadValue::Project(_)
                 | ReadValue::Ended(_)
                 | ReadValue::Me(_)

@@ -400,6 +400,33 @@ pub(super) fn answer_decided(
     outcome: Outcome,
     out: &mut Queue<Request>,
 ) {
+    settle_party(domain, env, id, outcome, Receipt::Keep, out);
+}
+
+pub(super) fn budgets_unchanged(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    id: Id<Pending>,
+    budgets: jig_domain_contract::settings::Budgets,
+    out: &mut Queue<Request>,
+) {
+    settle_party(domain, env, id, Outcome::BudgetsSet { budgets }, Receipt::Omit, out);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Receipt {
+    Keep,
+    Omit,
+}
+
+fn settle_party(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    id: Id<Pending>,
+    outcome: Outcome,
+    receipt: Receipt,
+    out: &mut Queue<Request>,
+) {
     let flight = domain.party_pending_mut(id).expect("root returns each routed request exactly once");
     let key = flight.key;
     let intent = flight.intent.clone();
@@ -426,7 +453,11 @@ pub(super) fn answer_decided(
         | OutcomeFamily::ServiceMade(_)
         | OutcomeFamily::RolesSet(_)
         | OutcomeFamily::ProjectMade(_)
-        | OutcomeFamily::Settled => save_answer(domain, env, key, intent, models, outcome.clone(), out),
+        | OutcomeFamily::Settled => {
+            if receipt == Receipt::Keep {
+                save_answer(domain, env, key, intent, models, outcome.clone(), out);
+            }
+        }
     }
     for to in replies.into_boxed() {
         out.push(Request::Reply { to, reply: outcome_reply(outcome.clone()) });

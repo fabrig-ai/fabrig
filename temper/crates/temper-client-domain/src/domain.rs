@@ -97,23 +97,6 @@ impl Domain {
         self.zone_minutes = zone_minutes;
     }
 
-    /// The row at the wall (temper/docs/design/client/pages/README.md, Away).
-    #[must_use]
-    pub fn away_on(&self, project: u32, wall: skein_lib::Wall) -> bool {
-        match self.forge.away(project) {
-            Some(row) => row.on_at(wall),
-            None => false,
-        }
-    }
-    /// Classes with an item Away may decide, or an on row, show Away (temper/docs/design/client/pages/README.md).
-    #[must_use]
-    pub fn away_shown(&self, project: u32, wall: skein_lib::Wall) -> bool {
-        self.away_on(project, wall)
-            || match self.forge.classes(project) {
-                Some(classes) => classes.away_may_decide(),
-                None => false,
-            }
-    }
     /// The open project's live or ended goals or milestones (temper/docs/design/client/pages/milestone.md, 1).
     #[must_use]
     pub fn has_goals(&self, project: u32) -> bool {
@@ -286,11 +269,5 @@ impl crate::pages::Root for Domain {
     }
     fn zone_minutes(&self) -> i32 {
         Domain::zone_minutes(self)
-    }
-    fn away_on(&self, project: u32, wall: skein_lib::Wall) -> bool {
-        Domain::away_on(self, project, wall)
-    }
-    fn away_shown(&self, project: u32, wall: skein_lib::Wall) -> bool {
-        Domain::away_shown(self, project, wall)
     }
 }

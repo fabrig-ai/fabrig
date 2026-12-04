@@ -67,7 +67,8 @@ pub(super) fn seeded(
 }
 
 pub(crate) fn start_status_step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunContext) {
-    status::start_status_step(&domain.forge, &mut domain.work, env, context);
+    let budgets = domain.deployment().budgets;
+    status::start_status_step(&domain.forge, &mut domain.work, env, context, budgets);
 }
 
 pub(crate) fn step_made(domain: &mut Domain, procedure: u64, first: Option<u64>, no_account: &[u64]) {

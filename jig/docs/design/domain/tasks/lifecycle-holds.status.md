@@ -1,6 +1,6 @@
 # lifecycle-holds: status
 
-2026-11-29. Where the tree's code lags or departs from [lifecycle-holds.md](lifecycle-holds.md).
+2026-12-04. Where the tree's code lags or departs from [lifecycle-holds.md](lifecycle-holds.md).
 
 
 - **Not yet:** 1: an account's terminal read once its source is usable again is rechecked at once, with no backoff [in flight: change 9667].

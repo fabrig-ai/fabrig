@@ -32,7 +32,8 @@ fn family() -> (Driver, engine::Assignment, engine::Assignment, engine::Assignme
     report_tree_settings(&mut configuration, &mut bounds);
     bounds.call_records = CALLS;
     bounds.journal.writes = EXTENDED_BATCH_WRITES;
-    let (mut driver, director) = batch_root(configuration, &bounds, TASKS, start_report_tree);
+    let driver = Driver::configured(Store::new(), configuration, &bounds);
+    let (mut driver, director) = batch_root(driver, TASKS, start_report_tree);
     let mut owner = delegator(b"owner", OWNER_SPEND, 2);
     owner.authority.budget.deadline = Some(LATER);
     let owner = driver.recipe_member(director.task, b"owner", owner);

@@ -22,7 +22,8 @@ This document holds a change's holds and releases, split from [`repairs.md`](rep
   resolution) are made under the change's own authority, its tasks
   consumed by each (jig's `domain/authority.md`, section 5). A step whose
   delegate that authority no longer covers (the tasks its subtree may
-  make all made, its depth, its spend below a run's reserve) holds the
+  make all made, its depth, its spend below a run's reserve while the
+  deployment's budgets are on, jig's `domain/authority-budgets.md`, 2) holds the
   change, naming what it lacks and what it had ("its 6 tasks are
   made"), and its requester hears; it never waits due with nothing to
   run. Released, it asks again: a release after an amendment that gives

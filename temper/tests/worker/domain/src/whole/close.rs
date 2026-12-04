@@ -1,10 +1,10 @@
 //! Close jobs in the whole worker world (temper/docs/design/domain/worker/jobs.md).
 
-use jig_domain_link::{JobBound, JobKind};
-use skein_lib::{Duration, Token};
+use jig_domain_link::{JobBound, JobKind, OutputEnding, OutputPipe};
+use skein_lib::{Duration, Time, Token};
 use temper_fake_checkout::git::Remote;
 use temper_worker_checkout_world::translate;
-use temper_worker_domain::{Event, host, tooling, wire};
+use temper_worker_domain::{Event, Limits, ProcessOutput, host, tooling, wire};
 
 use super::jobs::{Report, World};
 
@@ -44,20 +44,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     if case == Case::InvalidHook {
         limits.host.detail_bytes = u32::try_from(INVALID.len()).expect("room for the hook failure line");
     }
-    let mut world = World::new(seed, kind(), limits);
-    world.repository = b"fabrig".as_slice().into();
-    world.request = REQUEST.into();
-    world.title = TITLE.into();
-    if case != Case::NoHook {
-        world.forge.advance(REMOTE, b"topic", b".temper/hooks/close", b"command\n");
-    }
-    let head = world.forge.advance(REMOTE, b"topic", b"docs/a.status.md", b"in flight\n");
-    world.forge.create_branch(REMOTE, b"goal", head).expect("goal branch");
-    world.forge.advance(REMOTE, b"main", b"code", b"later main\n");
-    world.event(Event::Ready)?;
-    assert_eq!(world.report.kinds.as_ref(), [kind().bound]);
-    let program = if case == Case::WrongCommand { b"fabrig/tools/close".as_slice() } else { CLOSE_HOOK };
-    assign(&mut world, head, program)?;
+    let (mut world, head, program) = setup(seed, case, limits)?;
     match case {
         Case::WrongCommand => world.hook_path_refused(),
         Case::InvalidHook => invalid_hook(&mut world)?,
@@ -106,6 +93,112 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     assert_eq!(world.domain.agent().agents(), 0);
     world.event(Event::Link(host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT }))?;
     assert_eq!(world.domain.kept_answers(), 0);
+    world.event(Event::Shutdown { drain: true })?;
+    assert_eq!(world.stops, 1);
+    Ok(world.report)
+}
+
+fn setup(seed: u64, case: Case, limits: Limits) -> Result<(World, u64, &'static [u8]), String> {
+    let mut world = World::new(seed, kind(), limits);
+    world.repository = b"fabrig".as_slice().into();
+    world.request = REQUEST.into();
+    world.title = TITLE.into();
+    if case != Case::NoHook {
+        world.forge.advance(REMOTE, b"topic", b".temper/hooks/close", b"command\n");
+    }
+    let head = world.forge.advance(REMOTE, b"topic", b"docs/a.status.md", b"in flight\n");
+    world.forge.create_branch(REMOTE, b"goal", head).expect("goal branch");
+    world.forge.advance(REMOTE, b"main", b"code", b"later main\n");
+    world.event(Event::Ready)?;
+    assert_eq!(world.report.kinds.as_ref(), [kind().bound]);
+    let program = if case == Case::WrongCommand { b"fabrig/tools/close".as_slice() } else { CLOSE_HOOK };
+    assign(&mut world, head, program)?;
+    Ok((world, head, program))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum OutputCase {
+    Interleaved,
+    Stalled,
+    Flush,
+    WaitFailed,
+}
+
+/// The process neighbour scripts reads and endings; the root and hub are real.
+pub fn output(seed: u64, case: OutputCase) -> Result<Report, String> {
+    const FLUSH: Duration = Duration::from_millis(150);
+    let mut limits = crate::limits();
+    limits.tooling.file_bytes = 16_384;
+    limits.tooling.output.flush = FLUSH;
+    if case == OutputCase::Stalled || case == OutputCase::WaitFailed {
+        limits.tooling.output.head_bytes = 16;
+        limits.tooling.output.tail_bytes = 3;
+        limits.tooling.output.chunk_bytes = 4;
+        // A begin fits, but no two records fit together.
+        limits.host.output_room_bytes = 100;
+    }
+    let (mut world, head, program) = setup(seed, Case::Unchanged, limits)?;
+    world.take_output = case != OutputCase::Stalled && case != OutputCase::WaitFailed;
+    let owner = world.start_output(program, b"hook `.temper/hooks/close`")?;
+    match case {
+        OutputCase::Interleaved => {
+            for (pipe, bytes) in [
+                (OutputPipe::Stdout, b"one".as_slice()),
+                (OutputPipe::Stderr, b"two"),
+                (OutputPipe::Stderr, b"three"),
+                (OutputPipe::Stdout, b"four"),
+            ] {
+                world.pipe(owner, pipe, bytes)?;
+            }
+        }
+        OutputCase::Stalled | OutputCase::WaitFailed => {
+            world.pipe(owner, OutputPipe::Stdout, b"abcd")?;
+            world.pipe(owner, OutputPipe::Stderr, b"EFGH")?;
+            world.pipe(owner, OutputPipe::Stdout, b"ijklmnopqrst")?;
+        }
+        OutputCase::Flush => {
+            let first = Time::from_nanos(19);
+            let due = first.saturating_add(FLUSH);
+            world.clock(first)?;
+            world.pipe(owner, OutputPipe::Stdout, b"a")?;
+            // Another read does not restart this chunk's clock.
+            let before = first.saturating_add(Duration::from_millis(149));
+            world.clock(before)?;
+            world.pipe(owner, OutputPipe::Stdout, b"b")?;
+            assert_eq!(world.report.output.len(), 1, "only the Begin is due so far");
+            assert_eq!(world.domain.next_deadline(), Some(due));
+            world.clock(due)?;
+            assert_eq!(world.report.output.len(), 2, "the partial chunk is told by the alarm");
+        }
+    }
+    if case == OutputCase::WaitFailed {
+        world.event(Event::JobOutput { owner, event: ProcessOutput::EndUnobserved })?;
+        world.event(Event::Job {
+            owner,
+            event: tooling::Event::Exited {
+                owner,
+                exit: tooling::Exit::Signal,
+                tail: b"wait failed: Other".as_slice().into(),
+            },
+        })?;
+        world.event(Event::Job { owner, event: tooling::Event::Gone { owner } })?;
+    } else {
+        world.end_output(owner, OutputEnding::Exited { code: 0 })?;
+        command(&mut world, owner, head, Case::Unchanged)?;
+    }
+    if matches!(case, OutputCase::Stalled | OutputCase::WaitFailed) {
+        assert_eq!(world.report.output.len(), 1, "the hub has not taken the first chunk");
+        let until_gone = if case == OutputCase::Stalled { 4 } else { 3 };
+        for _ in 0..until_gone {
+            assert_eq!(world.domain.workspaces(), 1, "a job still holds its workspace until its last record is told");
+            world.take_last_output()?;
+        }
+        assert_eq!(world.domain.workspaces(), 0, "the last record belongs to the hub before it is kept");
+        world.take_last_output()?;
+        world.take_last_output()?;
+    }
+    assert!(world.report.answer.is_some());
+    world.event(Event::Link(host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT }))?;
     world.event(Event::Shutdown { drain: true })?;
     assert_eq!(world.stops, 1);
     Ok(world.report)

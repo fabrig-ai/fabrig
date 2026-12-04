@@ -137,6 +137,7 @@ pub(super) fn frame(core: &Core, limits: &Limits, party: u64) -> Result<Frame, M
     let updates = if counts.more_unread { Count::AtLeast(counts.unread) } else { Count::Known(counts.unread) };
     let (providers, providers_cut) = super::catalogue::offers(core, &limits.documents)?;
     Ok(Frame {
+        budgets: core.counters.deployment.budgets,
         charters: named_charters(core),
         providers,
         providers_cut,

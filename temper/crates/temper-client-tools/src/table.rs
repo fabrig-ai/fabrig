@@ -27,6 +27,7 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"chat", line: b"Chats: start, read, attend or close one" },
     Group { name: b"offer", line: b"Offers: read your chats' standing offers" },
     Group { name: b"decided", line: b"Decided for you: read or overturn a decision" },
+    Group { name: b"dial", line: b"Dials: read or set your position on a project" },
     Group { name: b"work", line: b"Work: start a piece of work in one of the project's ways" },
     Group { name: b"milestone", line: b"Milestones: say whole, list and show their goals" },
     Group { name: b"goal", line: b"Goals: read one and its reds after landing" },
@@ -63,7 +64,10 @@ pub const GROUPS: &[Group] = &[
     },
     Group { name: b"push", line: b"Push devices: list, add or remove your subscriptions" },
     Group { name: b"playground", line: b"The playground: start it, or end it and set up temper" },
-    Group { name: b"deployment", line: b"Read the deployment's store census or take a checkpoint" },
+    Group {
+        name: b"deployment",
+        line: b"Read the deployment's store census, take a checkpoint, or turn budgets on or off",
+    },
     Group { name: b"worker", line: b"Workers: list, add, change places, remove, pause, drain or resume" },
 ];
 pub const TOOLS: &[&Tool] = &[
@@ -203,7 +207,16 @@ pub const TOOLS: &[&Tool] = &[
     &crate::attention::OFFERS,
     &crate::decided::LIST,
     &crate::decided::OVERTURN,
+    &rows::SET_BUDGETS,
+    &rows::DEPLOYMENT_BUDGETS,
+    &crate::dial::SHOW,
+    &crate::dial::SET,
 ];
+
+#[cfg(test)]
+pub(crate) const DIAL_SHOW_AT: u8 = 138;
+#[cfg(test)]
+pub(crate) const DIAL_SET_AT: u8 = 139;
 
 /// The work start row in the tools table.
 pub const WORK_START_AT: u8 = 62;

@@ -66,6 +66,8 @@ pub(super) fn encode_me(
     encode_me_party(&value.party, out, budget);
     out.key(b"sign_in_expires");
     out.string(&value.sign_in_expires.utc_second());
+    out.key(b"budgets");
+    out.string(super::super::budgets_word(value.budgets));
     out.key(b"projects");
     out.array_start();
     for item_1 in &value.projects {

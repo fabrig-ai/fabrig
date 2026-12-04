@@ -145,7 +145,7 @@ impl Case {
                         | w::Watch::Findings(_)
                         | w::Watch::Changes(_)
                         | w::Watch::Status(_)
-                        | w::Watch::Away
+                        | w::Watch::Dial
                         | w::Watch::Devices
                         | w::Watch::Decided(_) => continue,
                     };

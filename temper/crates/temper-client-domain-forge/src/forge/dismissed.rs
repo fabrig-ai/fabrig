@@ -15,7 +15,7 @@ pub enum PersonFact {
     ToBegin { project: u32 },
     /// The person started `goal` from `chat`'s document.
     GoalFrom { project: u32, chat: u64, goal: u64, at: u64 },
-    /// The person kept asking for this reach's subject.
+    /// A legacy wire fact, neither requested nor kept by the client.
     KeepAsking { project: u32, subject: Subject, at: Wall },
     /// Keep these with no edits on the project's ways.
     Ways { project: u32 },
@@ -54,10 +54,10 @@ pub fn watch(limits: &Limits) -> Option<Watchable> {
 pub fn ask(what: PersonFact, limits: &Limits) -> Option<Ask> {
     let bounds = wire_limits(limits)?;
     let project = match what {
-        PersonFact::ToBegin { project }
-        | PersonFact::GoalFrom { project, .. }
-        | PersonFact::KeepAsking { project, .. }
-        | PersonFact::Ways { project } => project,
+        PersonFact::ToBegin { project } | PersonFact::GoalFrom { project, .. } | PersonFact::Ways { project } => {
+            project
+        }
+        PersonFact::KeepAsking { .. } => return None,
     };
     let dismiss = w::Dismiss { what: maps::person_fact_to_record(&what) };
     let record = w::Requesting { request: w::Request::Dismiss(dismiss) };
@@ -71,42 +71,6 @@ impl Side {
     #[must_use]
     pub fn dismissed_too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
         client.document(handle())?.too_large
-    }
-
-    /// The person's dismissal rows have been delivered.
-    #[must_use]
-    pub fn dismissals_delivered(&self) -> bool {
-        match self.dismissed {
-            State::Rows(_) => true,
-            State::Unknown | State::Ended => false,
-        }
-    }
-
-    /// The newest held Keep asking of this project's subject.
-    #[must_use]
-    pub fn keep_asking(&self, project: u32, subject: Subject) -> Option<Wall> {
-        let rows = match &self.dismissed {
-            State::Rows(rows) => rows.as_ref(),
-            State::Unknown | State::Ended => return None,
-        };
-        let mut newest = None;
-        for fact in rows {
-            match *fact {
-                PersonFact::KeepAsking { project: held_project, subject: held_subject, at }
-                    if held_project == project && held_subject == subject =>
-                {
-                    newest = Some(match newest {
-                        Some(held) => Wall::max(held, at),
-                        None => at,
-                    });
-                }
-                PersonFact::KeepAsking { .. }
-                | PersonFact::ToBegin { .. }
-                | PersonFact::GoalFrom { .. }
-                | PersonFact::Ways { .. } => {}
-            }
-        }
-        newest
     }
 
     /// The dismissals have been delivered or their watch has ended.
@@ -229,7 +193,12 @@ fn rows(record: &Family, limits: Limits) -> Option<Box<[PersonFact]>> {
     let document = wire::decode_dismissals(&record.bytes, &wire_limits(&limits)?)?;
     let mut rows = List::with_capacity(wire::DISMISSED);
     for what in document.dismissed.into_boxed() {
-        rows.push(maps::person_fact_to_domain(what)).expect("wire bounds dismissal rows");
+        match what {
+            w::PersonFact::KeepAsking(_) => {}
+            w::PersonFact::ToBegin(_) | w::PersonFact::GoalFrom(_) | w::PersonFact::Ways(_) => {
+                rows.push(maps::person_fact_to_domain(what)).expect("wire bounds dismissal rows");
+            }
+        }
     }
     Some(rows.into_boxed())
 }
@@ -299,7 +268,7 @@ fn answered(record: &Family, limits: Limits) -> Option<Answer> {
         | w::Outcome::DeviceAdded(_)
         | w::Outcome::DeviceRemoved
         | w::Outcome::DeviceRefused(_)
-        | w::Outcome::Away
+        | w::Outcome::Dial
         | w::Outcome::Tried
         | w::Outcome::Filed(_)
         | w::Outcome::Handed

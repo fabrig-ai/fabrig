@@ -92,7 +92,7 @@ pub fn limits() -> Limits {
                 }],
                 requests,
                 ask_bytes: requests.bytes / u64::from(requests.requests),
-                // The page handles, project-needs, session Away and Home decisions watches, trials and a running trial task.
+                // The page handles, project-needs, session settings and Home decisions watches, trials and a running trial task.
                 handles: 21, // Four findings subjects and one live-goals menu.
                 watches: 23, // Four findings subjects and one live-goals menu.
                 turn_bytes: 65536,

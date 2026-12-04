@@ -137,3 +137,63 @@ fn output_with_a_missing_predecessor_is_busy_and_unwritten() {
     assert!(out.is_empty());
     assert_eq!(core.runs.proof(TASK).unwrap().output, Some(OPEN));
 }
+
+#[test]
+fn a_written_record_marks_only_its_task_subject() {
+    use crate::documents::{QueryOrder, Subject, TaskQuery};
+    use crate::reads::watches::WatchBinding;
+    use crate::routing::flight::Flight;
+
+    let (mut core, _) = make_tree();
+    assert!(core.tasks.task(TASK).is_some());
+    core.runs.seed_proof(TASK, RunProof::claimed(TASK, ATTEMPT, ATTEMPT, None, fleet::HostKind::Worker));
+    let mut tasks = List::with_capacity(1);
+    tasks.push(TASK).unwrap();
+    let subjects = [
+        Subject::Task { task: TASK },
+        Subject::Task { task: TASK + 1 },
+        Subject::Tree { task: TASK },
+        Subject::Chips { tasks: tasks.clone() },
+        Subject::Query {
+            query: TaskQuery {
+                parts: List::with_capacity(0),
+                project: Some(1),
+                requester: None,
+                root: None,
+                parent: None,
+                label: None,
+                phase: None,
+                executor: None,
+                tracked: None,
+                order: QueryOrder::Number,
+            },
+        },
+        Subject::Inbox { party: 1, project: Some(1), parts: List::with_capacity(0) },
+        Subject::Summary { project: 1 },
+    ];
+    let names = subjects.map(|subject| {
+        let name = core.watches.bind_subject(subject).unwrap();
+        let _watch = core.flights.fly(Flight::Watch {
+            watcher: name.token(),
+            binding: WatchBinding {
+                party: 1,
+                sign_in: 10,
+                subject: name,
+                window: window(),
+                inbox_tasks: tasks.clone(),
+                inbox_needs: List::with_capacity(0),
+                parts: crate::reads::parts::retry::Wait::None,
+            },
+        });
+        name
+    });
+    let first = begin(1, PROCESS);
+    let _written = core.keep_output(TASK, ATTEMPT, first.clone());
+    assert_eq!(core.watches.subject_marks().len(), 1);
+    assert!(core.watches.subject_marks().contains(&names[0]));
+    assert!(core.watches.take_summary_touches().is_empty());
+    core.watches.unmark_subject(names[0]);
+    let _copy = core.keep_output(TASK, ATTEMPT, first);
+    let _not_following = core.keep_output(TASK, ATTEMPT, begin(2, NEXT_PROCESS));
+    assert!(!core.watches.marks_owed());
+}

@@ -90,7 +90,7 @@ fn up(root: &mut d::Domain, up: Up) -> Queue<d::Request> {
     event(root, d::Event::Client { event: jig_client::Event::Up { up } })
 }
 fn loading_fixture() -> Ways {
-    let (mut root, me, _, _, _, _, _, _, _) = f::root_at_with_values(
+    let (mut root, me, _, _, _, _, _, _) = f::root_at_with_values(
         Address::Home { project: f::PROJECT },
         &f::domain_limits(),
         b"Shop",
@@ -152,6 +152,7 @@ fn panel() -> w::WaysPanel {
         writing: None,
         own_ways: false,
         written_default: None,
+        classes: None,
     }
 }
 #[expect(clippy::too_many_lines, reason = "the three paths keep their stops and supplied cards in one fixture")]

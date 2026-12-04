@@ -27,7 +27,6 @@ pub struct Facts {
     pub follows_too_large: Box<[jig_client::TooLarge]>,
     pub decided: Box<[Decided]>,
     pub showing: u32,
-    pub away: Option<Spell>,
     pub follows: Box<[Relation]>,
 }
 /// What follows what (temper/docs/design/client/pages/home.md, 1).
@@ -85,15 +84,9 @@ pub struct Decided {
     pub project: u32,
     pub line: DecisionLine,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Spell {
-    pub since: Wall,
-    pub off: Wall,
-}
 #[derive(Debug, PartialEq, Eq)]
 pub struct Intro {
     pub last_looked: Option<Wall>,
-    pub away: Option<Spell>,
     pub landed: Landed,
     pub needs: Needs,
     pub brief: Option<Brief>,
@@ -392,29 +385,6 @@ pub fn facts(root: &dyn Root, wall: Wall) -> Facts {
         }
         Some(_) | None => Needs::Unknown,
     };
-    let mut previous = None;
-    for project in &projects {
-        match &project.status {
-            Status::Shown(document) => previous = previous.max(document.previous),
-            Status::Unknown | Status::TooLarge(_) => {}
-        }
-    }
-    let mut away: Option<Spell> = None;
-    for project in &projects {
-        if let Some(row) = root.forge().away(project.project)
-            && let Some(off) = row.ended(wall)
-            && match previous {
-                Some(previous) => off.as_nanos() > previous,
-                None => true,
-            }
-            && match away {
-                Some(held) => (off, row.since) > (held.off, held.since),
-                None => true,
-            }
-        {
-            away = Some(Spell { since: row.since, off });
-        }
-    }
     let (decided, showing) = match &root.pages().all_home {
         Some(reads) => reads.rows(root, wall),
         None => (Box::default(), 0),
@@ -436,7 +406,6 @@ pub fn facts(root: &dyn Root, wall: Wall) -> Facts {
         follows_too_large,
         decided,
         showing,
-        away,
         follows,
     }
 }
@@ -530,7 +499,7 @@ pub fn intro(facts: &Facts) -> Intro {
     {
         landed = Landed::Last { at };
     }
-    Intro { last_looked, away: facts.away, landed, needs: facts.needs, brief: brief(facts) }
+    Intro { last_looked, landed, needs: facts.needs, brief: brief(facts) }
 }
 #[must_use]
 pub fn brief(facts: &Facts) -> Option<Brief> {

@@ -302,12 +302,13 @@ fn limits_take_each_bound_from_its_source_field() {
     }
     let reach = v1::Reach {
         kind: v1::ReachKind::Implementation,
-        class: v1::ReachClass::AskAway,
-        reason: v1::ReachReason::Set(v1::ReachSet { number: SETS }),
+        class: v1::ReachClass::MustAsk,
+        reason: v1::ReachReason::Set(v1::ReachSet { number: SETS, name: Box::default() }),
         under: u8::try_from(ITEMS).expect("item number"),
         sets: 0b11_1111,
         matched: 0b10_0101,
-        away: true,
+        dial: v1::ReachDial::HandsOff,
+        words: Box::default(),
     };
     let mut writer = skein_lib::Writer::new(
         usize::try_from(reach.measure(&v1::CEILINGS).expect("within ceilings")).expect("measured reach"),
@@ -1433,6 +1434,26 @@ fn a_ways_panel_distinguishes_a_missing_field_from_no_key() {
     }
 }
 
+#[test]
+fn a_ways_panel_round_trips_classes_and_defaults_an_earlier_layout() {
+    let limits = v1::CEILINGS;
+    let mut panel = crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits).unwrap();
+    panel.classes = Some(v1::ProjectClasses {
+        items: List::from_boxed(Box::new([v1::ClassItem {
+            subject: v1::ClassSubject::Kind(v1::ReachKindOf { kind: v1::ReachKind::Dependency }),
+            words: Box::default(),
+            class: v1::ReachClass::Decide,
+            act: None,
+        }])),
+        sets: List::with_capacity(0),
+    });
+    let bytes = crate::ways_panel(&panel);
+    assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
+    let decoded = through_earlier_layout(b"WaysPanel", &bytes, " classes: option ProjectClasses = none");
+    panel.classes = None;
+    assert_eq!(crate::decode_ways_panel(&decoded, &limits), Some(panel));
+}
+
 fn through_earlier_layout(declaration: &[u8], bytes: &[u8], removed: &str) -> Box<[u8]> {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
@@ -2092,7 +2113,7 @@ fn dismiss_and_dismissals_round_trip() {
     for what in [
         v1::PersonFact::KeepAsking(v1::KeepAsking {
             project: u32::MAX,
-            subject: v1::ClassSubject::Set(v1::ReachSet { number: u8::MAX }),
+            subject: v1::ClassSubject::Set(v1::ReachSet { number: u8::MAX, name: Box::default() }),
             at: u64::MAX,
         }),
         v1::PersonFact::ToBegin(v1::ToBegin { project: u32::MAX }),
@@ -2192,12 +2213,15 @@ fn setup_first_choices_round_trip_in_requests_and_rows() {
 }
 
 #[test]
-fn aways_round_trip_and_refuse_trailing_bytes() {
-    for bytes in [fixed_value("record_aways_smallest.bin"), fixed_value("record_aways_full.bin")] {
-        let record = crate::decode_aways(bytes, &v1::CEILINGS).expect("aways fixed-rule value");
-        assert_eq!(crate::aways(&record).as_ref(), bytes);
-        assert_eq!(crate::decode_aways(&fixtures::trailing(bytes), &v1::CEILINGS), None);
+fn dials_round_trip_and_refuse_trailing_bytes() {
+    let mut rows = List::with_capacity(3);
+    for (project, position) in [(1, v1::ReachDial::HandsOn), (2, v1::ReachDial::AsSet), (3, v1::ReachDial::HandsOff)] {
+        rows.push(v1::DialRow { project, position }).unwrap();
     }
+    let record = v1::Dials { rows };
+    let bytes = crate::dials(&record);
+    assert_eq!(crate::decode_dials(&bytes, &v1::CEILINGS), Some(record));
+    assert_eq!(crate::decode_dials(&fixtures::trailing(&bytes), &v1::CEILINGS), None);
 }
 
 #[test]
@@ -2210,16 +2234,14 @@ fn decisions_round_trip_and_refuse_trailing_bytes() {
 }
 
 #[test]
-fn away_requests_round_trip() {
+fn dial_requests_round_trip() {
     let limits = fixtures::limits();
-    for on in [false, true] {
-        for until in [None, Some(u64::MAX)] {
-            let value = v1::SetAway { project: u32::MAX, on, until };
-            let request = v1::Requesting { request: v1::Request::SetAway(value) };
-            let bytes = crate::requesting(&request);
-            assert_eq!(crate::decode_requesting(&bytes, &limits), Some(request));
-            assert_eq!(crate::decode_requesting(&fixtures::trailing(&bytes), &limits), None);
-        }
+    for position in [v1::ReachDial::HandsOn, v1::ReachDial::AsSet, v1::ReachDial::HandsOff] {
+        let value = v1::SetDial { project: u32::MAX, position };
+        let request = v1::Requesting { request: v1::Request::SetDial(value) };
+        let bytes = crate::requesting(&request);
+        assert_eq!(crate::decode_requesting(&bytes, &limits), Some(request));
+        assert_eq!(crate::decode_requesting(&fixtures::trailing(&bytes), &limits), None);
     }
     let value = v1::Overturn { project: u32::MAX, number: u32::MAX };
     let request = v1::Requesting { request: v1::Request::Overturn(value) };
@@ -2229,16 +2251,16 @@ fn away_requests_round_trip() {
 }
 
 #[test]
-fn away_watches_and_outcomes_round_trip() {
+fn dial_watches_and_outcomes_round_trip() {
     let limits = fixtures::limits();
-    for watch in [v1::Watch::Away, v1::Watch::Decided(v1::DecidedSubject { project: u32::MAX })] {
+    for watch in [v1::Watch::Dial, v1::Watch::Decided(v1::DecidedSubject { project: u32::MAX })] {
         let watch = v1::Watching { watch };
         let bytes = crate::watching(&watch);
         assert_eq!(crate::decode_watching(&bytes, &limits), Some(watch));
         assert_eq!(crate::decode_watching(&fixtures::trailing(&bytes), &limits), None);
     }
     for outcome in [
-        v1::Outcome::Away,
+        v1::Outcome::Dial,
         v1::Outcome::Overturned,
         v1::Outcome::OverturnRefused(v1::OverturnRefused { reason: v1::OverturnRefusal::Already }),
         v1::Outcome::OverturnRefused(v1::OverturnRefused { reason: v1::OverturnRefusal::Unknown }),
@@ -2249,17 +2271,11 @@ fn away_watches_and_outcomes_round_trip() {
 }
 
 #[test]
-fn aways_rows_are_bounded_at_construction_and_decode() {
+fn dials_rows_are_bounded_at_construction_and_decode() {
     let limits = fixtures::limits();
-    let row = v1::AwayRow {
-        project: u32::MAX,
-        since: u64::MAX,
-        until: Some(u64::MAX),
-        landed: u64::MAX,
-        main: u64::MAX,
-        off: Some(u64::MAX),
-    };
-    for count in [0, v1::CEILINGS.aways_rows, v1::CEILINGS.aways_rows + 1] {
+    let row = v1::DialRow { project: u32::MAX, position: v1::ReachDial::HandsOff };
+    assert_eq!(v1::CEILINGS.dials_rows, 1024);
+    for count in [0, 1024, 1025] {
         let mut rows = List::with_capacity(count);
         let mut writer = skein_lib::Writer::new(
             6 + usize::try_from(count).unwrap()
@@ -2273,23 +2289,23 @@ fn aways_rows_are_bounded_at_construction_and_decode() {
         }
         let bytes = writer.finish();
         let made = {
-            let value = v1::Aways { rows };
+            let value = v1::Dials { rows };
             match value.encode(&limits) {
                 Ok(_) => Ok(value),
                 Err(problem) => Err(problem),
             }
         };
-        if count > v1::CEILINGS.aways_rows {
+        if count > v1::CEILINGS.dials_rows {
             assert_eq!(
                 made.unwrap_err(),
-                v1::Problem { path: v1::paths::AWAYS_ROWS, reason: skein_codec::Reason::Bound }
+                v1::Problem { path: v1::paths::DIALS_ROWS, reason: skein_codec::Reason::Bound }
             );
-            assert_eq!(crate::decode_aways(&bytes, &limits), None);
+            assert_eq!(crate::decode_dials(&bytes, &limits), None);
         } else {
             let record = made.unwrap();
-            assert_eq!(crate::aways(&record), bytes);
-            assert_eq!(crate::decode_aways(&bytes, &limits), Some(record));
-            assert_eq!(crate::decode_aways(&fixtures::trailing(&bytes), &limits), None);
+            assert_eq!(crate::dials(&record), bytes);
+            assert_eq!(crate::decode_dials(&bytes, &limits), Some(record));
+            assert_eq!(crate::decode_dials(&fixtures::trailing(&bytes), &limits), None);
         }
     }
 }
@@ -2309,14 +2325,27 @@ fn decision_at_bounds() -> v1::Decision {
             kind: v1::ReachKind::Wording,
             class: v1::ReachClass::Decide,
             reason: v1::ReachReason::Kind,
-            under: 0,
+            under: 2,
             sets: 0,
             matched: 0,
-            away: false,
+            dial: v1::ReachDial::AsSet,
+            words: filled(120),
         },
         facts: None,
         answered: None,
     }
+}
+
+#[test]
+fn a_reach_round_trips_words_and_defaults_at_the_previous_layout() {
+    let mut reach = v1::Reach { dial: v1::ReachDial::HandsOn, ..decision_at_bounds().reach };
+    let bytes = reach.encode(&v1::CEILINGS).unwrap();
+    assert_eq!(v1::Reach::decode(&v1::CEILINGS, &mut Reader::new(&bytes)), Ok(reach.clone()));
+
+    let decoded = through_earlier_layout(b"Reach", &bytes, " words: bytes 120");
+    reach.words = Box::default();
+    reach.dial = v1::ReachDial::AsSet;
+    assert_eq!(v1::Reach::decode(&v1::CEILINGS, &mut Reader::new(&decoded)), Ok(reach));
 }
 
 #[test]

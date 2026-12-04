@@ -270,3 +270,28 @@ fn a_repeated_prepare_preserves_the_delivered_stack_and_each_parent() {
         assert_eq!(run(16, case).expect("world checks").pushes, 6);
     }
 }
+
+#[test]
+fn a_prepares_hooks_are_labelled_with_the_conflicting_member() {
+    use jig_domain_link::OutputPart;
+    let report = run_hooks(11, HookCase { pre: PreHook::Nothing, runs: &[PreMerge, Merge], ..BRANCH_SETTLEMENT })
+        .expect("the second member's hooks run");
+    let labels: Vec<_> = report
+        .output
+        .iter()
+        .filter_map(|record| {
+            if let OutputPart::Begin(begin) = &record.part {
+                Some((record.process, begin.label.as_ref()))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            (1, b"hook `.temper/hooks/pre-merge`, member 2".as_slice()),
+            (2, b"hook `.temper/hooks/merge`, member 2".as_slice()),
+        ]
+    );
+}

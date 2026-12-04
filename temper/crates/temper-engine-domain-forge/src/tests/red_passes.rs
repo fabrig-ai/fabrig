@@ -119,7 +119,7 @@ fn a_pull_found_merged_ends_only_red_generations_the_change_passed() {
         let mut d = carrying();
         rerecord(&mut d, again);
         let mut out = Queue::uncapped();
-        decide_step(&mut d, &env(), merged_pull(), &mut out);
+        decide_step(&mut d, &env(), merged_pull(), Budgets::On, &mut out);
         assert!(landed_commit(&d.change(CHANGE).unwrap().change.state).is_some());
         assert_landing(&d, &out, again);
     }
@@ -193,7 +193,7 @@ fn a_landing_read_back_ends_only_red_generations_the_change_passed() {
             if cancelled {
                 crate::landing::closing(&mut d, &env(), 61, ReleaseEnding::Cancelled, &mut out);
             } else {
-                step_verified(&mut d, &env(), CHANGE, FIRST, heard(false), &mut out);
+                judge_verified(&mut d, &env(), CHANGE, FIRST, heard(false), Budgets::On, &mut out);
             }
             assert!(landed_commit(&d.change(CHANGE).unwrap().change.state).is_some());
             assert_landing(&d, &out, again);

@@ -28,6 +28,13 @@ const PRIORITY: u32 = 1;
 const CHARTER: u32 = 1;
 
 const PROCEDURE: u32 = 2;
+const CHANGE: u32 = 1;
+pub(super) const MERGE_JOB: u32 = 3;
+pub(super) const MERGE_TITLE: &[u8] = b"Merge: bring the base into the branch";
+const CLOSE_JOB: u32 = 4;
+const CLOSE_TITLE: &[u8] = b"Close: settle the branch before it lands";
+const UNKNOWN_JOB: u32 = 99;
+pub(super) const ITS_OUTPUT: &[u8] = b"Its output";
 
 const PARTY: u64 = 73;
 
@@ -101,6 +108,28 @@ fn a_procedures_task_shows_its_header_and_plan_only() {
 #[test]
 fn a_person_tasks_page_shows_its_header_and_plan_only() {
     assert_header_and_plan(c::ChipExecutor::Party { party: PARTY }, b"Plan");
+}
+
+#[test]
+fn a_jobs_page_titles_its_heading_and_bar() {
+    for (kind, title) in [(MERGE_JOB, MERGE_TITLE), (UNKNOWN_JOB, b"Job 99")] {
+        let mut task = f::document();
+        task.priority = None;
+        task.chip.task = TASK;
+        task.spec.specification.words = document_text(b"");
+        job_chip(&mut task.chip, kind);
+        let root = f::supplied_root(task, false);
+        for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+            let tree = view.tree();
+            assert!(named(subtree(tree, styled(tree, look::TASK_HEADING)), Role::Heading { level: 1 }, title));
+            assert!(named(subtree(tree, styled(tree, look::PAGEBAR)), Role::Paragraph, title));
+        }
+    }
+}
+
+fn job_chip(chip: &mut c::Chip, kind: u32) {
+    chip.executor = c::ChipExecutor::Job { kind };
+    chip.title = document_text(b"");
 }
 
 const PROCEDURE_TASK: u64 = 34;
@@ -363,11 +392,19 @@ fn plan(delivery: &c::Delivery) -> Tree {
 }
 
 fn plan_with_row(row: c::TreeRow) -> Tree {
+    plan(&plan_delivery(row, None))
+}
+
+fn plan_delivery(row: c::TreeRow, second: Option<c::TreeRow>) -> c::Delivery {
     let mut delivery = f::tree();
     let c::Delivery::Tree(tree) = &mut delivery else { panic!("owner tree") };
-    tree.rows = List::with_capacity(ONE);
-    tree.rows.push(row).expect("row");
-    plan(&delivery)
+    let capacity = ONE.checked_add(u32::from(second.is_some())).expect("at most two rows");
+    tree.rows = List::with_capacity(capacity);
+    tree.rows.push(row).expect("first row");
+    if let Some(second) = second {
+        tree.rows.push(second).expect("second row");
+    }
+    delivery
 }
 
 fn index_of(tree: &Tree, role: Role, name: &[u8]) -> usize {
@@ -904,28 +941,18 @@ fn plan_row_titles(executor: c::ChipExecutor) {
         live.chip.title = fixtures::goal::text(title.as_bytes());
         let mut ended = ended_line(ENDED_CHILD, c::TaskStatus::Done);
         ended.chip.title = fixtures::goal::text(title.as_bytes());
-        let mut delivery = f::tree();
-        let c::Delivery::Tree(tree) = &mut delivery else { panic!("owner tree") };
-        tree.rows = List::with_capacity(2);
-        tree.rows.push(live).unwrap();
-        let page = match executor {
-            c::ChipExecutor::Procedure { .. } => Some(tasks_page(&[ended], false, false)),
-            c::ChipExecutor::Agent { .. } | c::ChipExecutor::Party { .. } => {
-                let mut ended_row = row();
-                ended_row.chip = ended.chip;
-                tree.rows.push(ended_row).unwrap();
-                None
-            }
-            c::ChipExecutor::Job { .. } | c::ChipExecutor::Role { .. } => unreachable!(),
+        let (second, page) = if let c::ChipExecutor::Procedure { .. } = executor {
+            (None, Some(tasks_page(&[ended], false, false)))
+        } else {
+            let mut ended_row = row();
+            ended_row.chip = ended.chip;
+            (Some(ended_row), None)
         };
-        let root = f::root_with_ended(task, delivery, page);
+        let root = f::root_with_ended(task, plan_delivery(live, second), page);
         for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
             let tree = view.tree();
-            let heading = match executor {
-                c::ChipExecutor::Agent { .. } => format!("T9 · {title}"),
-                c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } => title.clone(),
-                c::ChipExecutor::Job { .. } | c::ChipExecutor::Role { .. } => unreachable!(),
-            };
+            let heading =
+                if let c::ChipExecutor::Agent { .. } = executor { format!("T9 · {title}") } else { title.clone() };
             assert!(named(tree.nodes(), Role::Heading { level: 1 }, heading.as_bytes()));
             for name in [b"Task 12".as_slice(), b"Task 23"] {
                 let item = subtree(tree, index_of(tree, Role::TreeItem, name));
@@ -952,6 +979,27 @@ fn the_taskbar_says_number_title_state_executor_and_own_spend() {
     for node in nodes {
         if node.role == Role::Status {
             assert_eq!(node.styles.as_slice(), [look::STATUS_ACTIVE]);
+        }
+    }
+}
+
+#[test]
+fn an_agents_header_closes_over_spend_with_budgets_off() {
+    let mut task = f::delegate();
+    task.llm = Some(super::chat::model_choice("next-model", Some("high")));
+    task.budget.numbers.spent = 47;
+    task.result =
+        Some(c::TaskResult::Ending(Box::new(c::ChipEnding::Done(c::ResultValue::Report(f::document_words(b"Done"))))));
+    let mut root = f::agent_root_with_page(task, None, super::chat::model_line_page(None));
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        // The agent fixture opens `me` as its first watch.
+        fixtures::set_budgets(&mut root, skein_lib::Token::new(0), budgets);
+        for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+            let tree = view.tree();
+            let bar = subtree(tree, styled(tree, look::TASKBAR));
+            assert!(named(bar, Role::Paragraph, b"Agent"));
+            assert!(named(bar, Role::Paragraph, "next-model · high".as_bytes()));
+            assert_eq!(named(bar, Role::Paragraph, b"47 spent"), budgets == c::Budgets::On);
         }
     }
 }
@@ -1866,18 +1914,100 @@ fn its_tasks_without_a_tree_draws_its_answered_ended_page() {
     }
 }
 
+fn change_document() -> c::Task {
+    let mut task = procedure_document(c::Phase::Running);
+    task.chip.executor = c::ChipExecutor::Procedure { connector: fixtures::FORGE, kind: CHANGE };
+    task
+}
+
 #[test]
-fn a_procedures_plan_keeps_rows_folds_held_counts_and_held_cards() {
+fn a_changes_plan_titles_live_and_ended_job_rows() {
+    let mut live = row();
+    job_chip(&mut live.chip, MERGE_JOB);
+    let mut ended = ended_line(ENDED_CHILD, c::TaskStatus::Done);
+    job_chip(&mut ended.chip, CLOSE_JOB);
+    let page = tasks_page(&[ended], false, false);
+    let root = f::root_with_ended(change_document(), plan_delivery(live, None), Some(page));
+    for mut view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+        for (number, name, title) in [(CHILD, b"Task 12", MERGE_TITLE), (ENDED_CHILD, b"Task 23", CLOSE_TITLE)] {
+            let tree = view.tree();
+            let plan = subtree(tree, region_index(tree, b"Its tasks"));
+            assert!(named(plan, Role::TreeItem, name));
+            let item = subtree(tree, index_of(tree, Role::TreeItem, name));
+            assert!(named(item, Role::Paragraph, title));
+            assert!(!named(item, Role::Link, ITS_OUTPUT));
+            let id = fixtures::find(tree, Role::Link, name).expect("plan row's task link");
+            assert_eq!(crate::act(&mut view, id, skein_ui::Act::Press), Some(go_to_task(number)));
+        }
+    }
+}
+
+pub(super) fn last_child(tree: &Tree, parent: usize) -> &Node {
+    let last = *children(tree, parent).as_slice().last().expect("card's last part");
+    &tree.nodes()[last]
+}
+
+pub(super) fn go_to_task(task: u64) -> Action {
+    Action::Pages(Act::Go { address: temper_client_domain::Address::Task { task } })
+}
+
+fn held_delegate() -> c::Task {
     let source = held_agent_root();
     let mut held = source.pages().task().unwrap().document(source.client()).unwrap().clone();
     held.chip.task = CHILD;
     held.requester = c::Requester::Task(TASK);
+    held
+}
+
+fn held_job_plan(kind: u32) -> (c::Delivery, c::Task) {
+    let mut held = held_delegate();
+    job_chip(&mut held.chip, kind);
+    held.spec.specification.words = document_text(b"");
     let mut live = row();
     live.chip = held.chip.clone();
-    let mut delivery = f::tree();
+    (plan_delivery(live, None), held)
+}
+
+#[test]
+fn a_changes_held_job_card_ends_with_its_output() {
+    let (delivery, held) = held_job_plan(MERGE_JOB);
+    let root =
+        f::root_with_ended_and_held(change_document(), Some(delivery), Some(tasks_page(&[], false, false)), Some(held));
+    for mut view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+        let tree = view.tree();
+        let card = children(tree, styled(tree, look::PLAN_HOLD)).as_slice()[0];
+        let link = last_child(tree, card);
+        assert_eq!((link.role, link.name.as_deref()), (Role::Link, Some(ITS_OUTPUT)));
+        let id = link.id;
+        assert_eq!(crate::act(&mut view, id, skein_ui::Act::Press), Some(go_to_task(CHILD)));
+    }
+}
+
+#[test]
+fn a_goals_held_job_row_leads_to_its_output() {
+    let (delivery, _) = held_job_plan(CLOSE_JOB);
+    let mut task = f::document();
+    task.chip.task = TASK;
+    task.priority = Some(PRIORITY);
+    let root = f::root_with_ended(task, delivery, None);
+    for mut view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+        let tree = view.tree();
+        let row_at = styled(tree, look::GOAL_LINE);
+        assert!(named(subtree(tree, row_at), Role::Link, CLOSE_TITLE));
+        let link = &tree.nodes()[row_at + usize::try_from(tree.nodes()[row_at].size).unwrap()];
+        assert_eq!((link.role, link.name.as_deref()), (Role::Link, Some(ITS_OUTPUT)));
+        let id = link.id;
+        assert_eq!(crate::act(&mut view, id, skein_ui::Act::Press), Some(go_to_task(CHILD)));
+    }
+}
+
+#[test]
+fn a_procedures_plan_keeps_rows_folds_held_counts_and_held_cards() {
+    let held = held_delegate();
+    let mut live = row();
+    live.chip = held.chip.clone();
+    let mut delivery = plan_delivery(live, None);
     let c::Delivery::Tree(tree) = &mut delivery else { panic!("owner") };
-    tree.rows = List::with_capacity(ONE);
-    tree.rows.push(live).unwrap();
     tree.folded = List::with_capacity(ONE);
     tree.folded
         .push(c::TreeFold {

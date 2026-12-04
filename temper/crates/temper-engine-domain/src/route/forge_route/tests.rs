@@ -33,6 +33,28 @@ mod settling_due;
 mod taking;
 mod written;
 
+fn step_and_judge_change(
+    domain: &mut super::Domain,
+    env: &skein_lib::Env<super::Limits>,
+    event: super::forge::Event,
+) -> skein_lib::Queue<super::forge::Request> {
+    use super::forge;
+    use skein_lib::Queue;
+    let environment = crate::route::environment_forge(env);
+    let mut pending = Queue::uncapped();
+    let mut out = Queue::uncapped();
+    forge::step(&mut domain.forge, &environment, event, &mut pending);
+    while let Some(request) = pending.pop() {
+        if let forge::Request::JudgeChange { task } = request {
+            let budgets = domain.deployment().budgets;
+            domain.forge.judge_change(&environment, task, budgets, &mut pending);
+        } else {
+            out.push(request);
+        }
+    }
+    out
+}
+
 fn call_answer(domain: &super::Domain, key: crate::CallKey) -> Option<crate::CallAnswer> {
     match test_access::core(&domain.engine).replay_call(key) {
         Some(jig_domain_core::CallReplay::Core(part)) => Some(super::effect_answer(domain, key, &part)),
@@ -4269,6 +4291,7 @@ fn a_requesters_branch_and_role_choices_reach_start_together() {
         b"main".as_slice().into(),
         Some(branch.into()),
         50,
+        domain.deployment().budgets,
     )
     .unwrap();
     assert_eq!(
@@ -4374,6 +4397,7 @@ fn producer_read() -> super::forge_change::Facts {
     use super::forge_change::{self, Ci, Pull, Status};
     use skein_lib::Duration;
     forge_change::Facts {
+        budgets: jig_domain_contract::settings::Budgets::On,
         copy_holder: None,
         settled_prefix: None,
         failed_checks: 0,
@@ -4868,6 +4892,7 @@ fn a_held_branch_change_refuses_each_parameter_past_capacity() {
             b"main".as_slice().into(),
             Some(b"temper/goal".as_slice().into()),
             SPEND,
+            domain.deployment().budgets,
         );
         if capacity < PARAMETERS {
             assert_eq!(result.unwrap_err().task_refusal(), tasks::Refusal::Spec, "capacity {capacity}");

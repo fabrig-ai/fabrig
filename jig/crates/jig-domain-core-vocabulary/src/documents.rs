@@ -65,8 +65,8 @@ pub use task_lines::{ConversationRead, TaskLine};
 pub use task_query::{Lines, PhaseClass, QueryOrder, TaskQuery};
 pub use task_tree::{
     AuthorityLine, BudgetLine, ContractLine, Dependency, Ending, EscalationState, FoldedCount, GrantLine,
-    HoldPhaseLine, NoteScope, Parameter, Part, PartKey, PartKind, PatternEnd, PhaseCounts, PlacedLine, PriorPhase,
-    ProposalRef, ResourceLine, ResultValue, Task, TaskLink, TaskSettings, Tree, TreeRow, UNREAD_HEAD_BYTES,
+    HoldPhaseLine, NoteScope, OutputFrontier, Parameter, Part, PartKey, PartKind, PatternEnd, PhaseCounts, PlacedLine,
+    PriorPhase, ProposalRef, ResourceLine, ResultValue, Task, TaskLink, TaskSettings, Tree, TreeRow, UNREAD_HEAD_BYTES,
     UnreadWords,
 };
 pub use task_wait::{TaskRunWait, TaskSourceState, TaskWaitRefused, TaskWaitWhy};
@@ -384,6 +384,7 @@ pub struct FrameCharter {
 /// (`client/domain/contract/README.md`, section 2 and `client/domain/contract/documents.md` and `client/domain/contract/watches.md`, section 1.1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Frame {
+    pub budgets: jig_domain_contract::settings::Budgets,
     pub party: u64,
     pub kind: people::Kind,
     pub login: Text,

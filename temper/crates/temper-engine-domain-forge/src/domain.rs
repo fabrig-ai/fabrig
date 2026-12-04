@@ -7,7 +7,7 @@ mod fresh_change;
 mod taking;
 mod task_facts;
 use alloc::boxed::Box;
-use jig_domain_contract as jig;
+use jig_domain_contract::{self as jig, settings::Budgets};
 use skein_lib::{Duration, Env, List, Map, Queue, Set, Token};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_issues as issues;
@@ -216,7 +216,8 @@ impl BranchRead {
     pub(crate) const NEW: Self = Self { at: None, due: false, present: false, producer: change::Status::Unknown };
 }
 
-/// Keep an offered step while it waits for restart observations (forge/catching-up.md, 4).
+/// Keep an offered step until the parent can judge its observations (forge/catching-up.md, 4).
+/// This never retains the deployment's budget switch.
 #[derive(Hash, Debug)]
 enum FreshStep {
     Gather(Box<PendingStep>),
@@ -318,7 +319,7 @@ pub struct Domain {
     pub(crate) history_sweep: crate::history::sweep::State,
     pub(crate) history_projects: Map<u32, crate::history::Project>,
     pub(crate) devices: Option<Box<crate::devices::State>>,
-    pub(crate) aways: Map<(u64, u32), crate::Away>,
+    pub(crate) dials: Map<(u64, u32), crate::Dial>,
     pub(crate) decisions: Map<(u32, u32), crate::Decided>,
     pub(crate) findings: Option<Box<Map<(u32, u32), crate::Finding>>>,
     pub(crate) holding_due: Set<(skein_lib::Wall, crate::HoldingOwner)>,
@@ -809,6 +810,10 @@ impl Domain {
     }
 
     /// Retain a bounded payload after the caller admits the named decision.
+    #[expect(
+        clippy::result_large_err,
+        reason = "a refused write returns the owned payload, including any inline reach words"
+    )]
     pub fn keep_named_answer(
         &mut self,
         limits: &Limits,
@@ -1212,7 +1217,7 @@ impl Domain {
                 Some(push) => Some(Box::new(crate::devices::State::new(Some(push), l.devices()))),
                 None => None,
             },
-            aways: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
+            dials: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
             findings: None,
             holding_due: Set::with_capacity(l.findings().saturating_add(l.tasks.saturating_mul(2))),
@@ -2576,8 +2581,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::RemoveDevice { request, token, party, number } => {
             crate::devices::remove(d, request, token, party, number, out);
         }
-        Event::SetAway { request, token, party, project, on, until } => {
-            crate::away::set_away(d, env, request, token, party, project, on, until, out);
+        Event::SetDial { request, token, party, project, position } => {
+            crate::away::set_dial(d, request, token, party, project, position, out);
         }
         Event::Overturn { request, token, party, project, number } => {
             crate::away::overturn(d, request, token, party, project, number, out);
@@ -5581,7 +5586,7 @@ fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: b
     if row.change.way == change::Way::Turn
         && let Some(change::Handed { ask: change::Ask::Landed { prefix }, .. }) = crate::landing::members::head(row)
     {
-        step_verified(d, env, task, *prefix, heard, out);
+        offer_verified(d, task, *prefix, heard, out);
         return;
     }
     if let Some(decision) = change_terminal(row) {
@@ -5600,7 +5605,7 @@ fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: b
     }
     if let Some(merge) = landed_commit(&row.change.state) {
         if heard.cancelled || !matches_held(&row.change.state) {
-            step_verified(d, env, task, merge, heard, out);
+            offer_verified(d, task, merge, heard, out);
         }
         return;
     }
@@ -5856,21 +5861,25 @@ pub(crate) fn landed_commit(state: &change::State) -> Option<skein_forge::api::C
     }
 }
 
-fn step_verified(
+fn offer_verified(
     d: &mut Domain,
-    env: &Env<Limits>,
     task: u64,
     merge: skein_forge::api::Commit,
     heard: change::Heard,
     out: &mut Queue<Request>,
 ) {
-    if !repository_reads::change_fresh(d, task) {
-        d.fresh_steps
-            .insert(task, FreshStep::Verified { merge, heard: Box::new(heard) })
-            .expect("one parked step per change");
-        crate::waits::changed(d, task);
-        return;
-    }
+    offer_judgement(d, task, FreshStep::Verified { merge, heard: Box::new(heard) }, out);
+}
+
+fn judge_verified(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    merge: skein_forge::api::Commit,
+    heard: change::Heard,
+    budgets: Budgets,
+    out: &mut Queue<Request>,
+) {
     let mut row = d.changes.get(&task).expect("known landed change").clone();
     if !heard.cancelled && park_change_for_outage(d, env, &row, out) {
         return;
@@ -5914,7 +5923,8 @@ fn step_verified(
         read: None,
         progress: List::uncapped(),
     };
-    let facts = change_facts(d, env, &row, &pending, merge);
+    let mut facts = change_facts(d, env, &row, &pending, merge);
+    facts.budgets = budgets;
     let stepped = change::step(&row.change, &facts, &heard, env.wall, &env.limits.change_policy);
     let prior = row.change.clone();
     row.change = stepped.change;
@@ -6020,7 +6030,7 @@ fn step_read_live(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out:
                 },
             );
         } else if let Some(merge) = landed_commit(&row.change.state) {
-            step_verified(d, env, pending.task, merge, pending.heard, out);
+            offer_verified(d, pending.task, merge, pending.heard, out);
         }
         return false;
     }
@@ -6689,7 +6699,7 @@ fn step_paths(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: PendingS
         && let Some(pull) = &pending.pull
         && pull.state == skein_forge::api::State::Open
         && Some(pull.commit) == pending.branch
-        && d.path_patterns(row, &mut Set::with_capacity(u32::MAX))
+        && Domain::path_patterns(row, &mut Set::with_capacity(u32::MAX))
     {
         start_step_walk(d, env, owner, pending, out);
     } else {
@@ -6744,7 +6754,7 @@ fn walk_step(
         tip.with_merge_base(comparison, tree_reads::pull_base(pending.pull.as_ref(), tip.after))
     };
     let mut patterns = Set::with_capacity(u32::MAX);
-    d.path_patterns(row, &mut patterns);
+    Domain::path_patterns(row, &mut patterns);
     pending.stage = StepStage::Paths;
     pending.read = None;
     let scope = tree_reads::Scope::Change(pending.task);
@@ -7026,7 +7036,7 @@ fn finish_step(d: &mut Domain, env: &Env<Limits>, pending: PendingStep, out: &mu
         read_session::forget(d, pending.task, out);
         crate::waits::changed(d, pending.task);
         if !copy_repair::readback(d, env, &pending, out) {
-            decide_step(d, env, pending, out);
+            offer_judgement(d, pending.task, FreshStep::Gather(Box::new(pending)), out);
         }
     }
 }
@@ -7524,13 +7534,64 @@ fn change_standing(d: &Domain, env: &Env<Limits>, row: &ChangeRow, pending: &Pen
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "one coherent snapshot records a green repair ending before stepping onward")]
-fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out: &mut Queue<Request>) {
-    if !repository_reads::change_fresh(d, pending.task) {
-        crate::waits::changed(d, pending.task);
-        d.fresh_steps.insert(pending.task, FreshStep::Gather(Box::new(pending))).expect("one parked step per change");
-        return;
+fn offer_judgement(d: &mut Domain, task: u64, step: FreshStep, out: &mut Queue<Request>) {
+    d.fresh_steps.insert(task, step).expect("one parked step per change");
+    if repository_reads::change_fresh(d, task) {
+        offer_ready_judgement(task, out);
+    } else {
+        crate::waits::changed(d, task);
     }
+}
+
+fn offer_ready_judgement(task: u64, out: &mut Queue<Request>) {
+    for request in out.iter() {
+        if let Request::JudgeChange { task: prior } = request
+            && *prior == task
+        {
+            return;
+        }
+    }
+    emit(out, Request::JudgeChange { task });
+}
+
+impl Domain {
+    pub(crate) fn change_judgement_pending(&self, task: u64) -> bool {
+        self.fresh_steps.contains_key(&task) && repository_reads::change_fresh(self, task)
+    }
+
+    /// Judge the ready forge observations under the deployment's current budget enforcement.
+    pub fn judge_change(&mut self, env: &Env<Limits>, task: u64, budgets: Budgets, out: &mut Queue<Request>) {
+        if !repository_reads::change_fresh(self, task) {
+            return;
+        }
+        if let Some(step) = self.fresh_steps.remove(&task) {
+            let before = out.len();
+            self.fresh_waits.remove(&task);
+            if self.stopping {
+                return;
+            }
+            match step {
+                FreshStep::Gather(pending) => decide_step(self, env, *pending, budgets, out),
+                FreshStep::Verified { merge, heard } => judge_verified(self, env, task, merge, *heard, budgets, out),
+            }
+            if !self.write_heads.is_empty() || !self.client_out.is_empty() {
+                drain(self, env, out);
+            }
+            crate::waits::changed(self, task);
+            crate::room::finish_step(self, env, out);
+            crate::status::recount_marked(self, &env.limits, before, out);
+        }
+    }
+}
+
+#[expect(clippy::too_many_lines, reason = "one coherent snapshot records a green repair ending before stepping onward")]
+fn decide_step(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    mut pending: PendingStep,
+    budgets: Budgets,
+    out: &mut Queue<Request>,
+) {
     pending.progress = List::uncapped();
     let Some(mut row) = titled_change(d, env, &pending, out) else { return };
     if !pending.heard.cancelled && park_change_for_outage(d, env, &row, out) {
@@ -7624,6 +7685,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
         }
     }
     let mut facts = change_facts(d, env, &row, &pending, base_tip);
+    facts.budgets = budgets;
     let mut heard = change_standing(d, env, &row, &pending);
     let mut regate = if let Some(why) = crate::recheck::released_repair(&row.change)
         && crate::recheck::landing(why)
@@ -8433,6 +8495,8 @@ fn change_facts(
     let updates = requires.up_to_date || temper_dir == change::TemperDir::Update;
     let window = crate::settle::window(d, row.task);
     change::Facts {
+        // Also used for reports; change policy supplies the current switch before judging.
+        budgets: Budgets::On,
         copy_holder: copy_repair::live_holder(d, row),
         failed_checks: pending.failed.count(),
         release_blocked: d.task_holds.get(&row.task) == Some(&TaskHold::Blocked),
@@ -9385,7 +9449,7 @@ fn restart_released_step(d: &mut Domain, env: &Env<Limits>, task: u64, due: Rele
             input.gates = Box::new([]);
             start_gather(d, env, input, true, out);
         }
-        ReleasedStep::Verified { merge, heard } => step_verified(d, env, task, merge, heard, out),
+        ReleasedStep::Verified { merge, heard } => offer_verified(d, task, merge, heard, out),
         ReleasedStep::NotOffered => {} // A later offer starts the step, as on any activation.
     }
 }
@@ -12216,8 +12280,8 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
                 .insert((row.party, row.number), row)
                 .expect("restored device room checked");
         }
-        Stored::Away(row) => {
-            d.aways.insert((row.party, row.project), row).expect("restored away room checked");
+        Stored::Dial(row) => {
+            d.dials.insert((row.party, row.project), row).expect("restored dial room checked");
         }
         Stored::Escalation(row) => {
             d.escalations.insert(row.task, row).expect("restored escalations");
@@ -13369,7 +13433,7 @@ impl Domain {
             | RecordKind::ProjectFacts
             | RecordKind::Device
             | RecordKind::LandedDraft
-            | RecordKind::Away
+            | RecordKind::Dial
             | RecordKind::Decided
             | RecordKind::Finding
             | RecordKind::Looked

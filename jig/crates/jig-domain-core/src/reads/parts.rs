@@ -432,6 +432,7 @@ pub(crate) fn answered(
     let watcher = match &pending.destination {
         Destination::Watch(watcher) => Some(*watcher),
         Destination::Read(_)
+        | Destination::Output { .. }
         | Destination::Person { .. }
         | Destination::RevisionMetadata { .. }
         | Destination::ProjectProposal { .. }

@@ -12,7 +12,14 @@ const NOW: Time = Time::from_nanos(1_000);
 const DEADLINE: Duration = Duration::from_secs(10);
 
 fn limits() -> Limits {
-    Limits { file_bytes: 64, tail_bytes: 8, path_bytes: 96, jobs: 2, path: copy_of(b"/usr/bin:/bin") }
+    Limits {
+        file_bytes: 64,
+        tail_bytes: 8,
+        output: crate::OutputBounds { head_bytes: 128, tail_bytes: 32, chunk_bytes: 16, flush: Duration::from_secs(1) },
+        path_bytes: 96,
+        jobs: 2,
+        path: copy_of(b"/usr/bin:/bin"),
+    }
 }
 
 fn kind(number: u32, delivers: bool) -> Kind {

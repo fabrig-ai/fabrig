@@ -1220,6 +1220,8 @@ pub fn task_budget(front: &mut Joint, task: u64) -> jig_domain_core::documents::
                 | reads::Answer::TaskText(_)
                 | reads::Answer::Tasks(_)
                 | reads::Answer::Waits(_)
+                | reads::Answer::Processes(_)
+                | reads::Answer::Output(_)
                 | reads::Answer::Page(_)
                 | reads::Answer::RunText(_)
                 | reads::Answer::RelatedTaskText(_)
@@ -2337,7 +2339,7 @@ wording = 'decide'
 retry = 'decide'
 implementation = 'ask'
 tests = 'decide'
-dependency = 'ask-away'
+dependency = 'must-ask'
 ";
     let goal = [work_ways::REPORT_WAY, REACHES].concat();
     adopt_client_ways(

@@ -1,17 +1,54 @@
 //! Away and a goal's host call share the roots (temper/docs/design/testing/checks.md, 3).
 use super::{Joint, client, engine_limits, fixtures, walking};
+use jig_client_kit::harness::ClientId;
 use jig_domain_people as people;
-use skein_lib::{Duration, Wall};
+use skein_lib::{Duration, Token, Wall};
+use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain as engine;
+use temper_engine_domain_forge::DialPosition;
 use temper_engine_domain_world::store::Store;
 
 impl Joint {
-    /// Sessions span the next 08:00 on the world's clock; goals remain offered.
+    /// Change the signed-in person’s engine row without going through a page.
+    pub fn set_dial(&mut self, client: ClientId, project: u32, position: &w::ReachDial, key: u8) {
+        let sign_in = self.transport.sign_in(client).expect("signed-in fixture client");
+        let reply = Token::new(u64::from(key));
+        let position = match position {
+            w::ReachDial::HandsOn => DialPosition::HandsOn,
+            w::ReachDial::AsSet => DialPosition::AsSet,
+            w::ReachDial::HandsOff => DialPosition::HandsOff,
+        };
+        fixtures::work_ways::send_application(
+            &mut self.engine,
+            project,
+            sign_in,
+            reply,
+            [key; 16],
+            [key; 32],
+            engine::Application::SetDial { project, position },
+        );
+        for _ in 0..200 {
+            self.engine.advance(true);
+            if let Some(answer) = fixtures::work_ways::application_answer(&self.engine, reply) {
+                assert!(
+                    matches!(
+                        answer,
+                        engine::ApplicationAnswer::SetDial(temper_engine_domain_forge::SetDialAnswer::Dial)
+                    ),
+                    "SetDial answer: {answer:?}"
+                );
+                return;
+            }
+        }
+        panic!("SetDial did not answer");
+    }
+
+    /// The people and role acts run alongside a goal's judgement.
     #[must_use]
     pub fn with_away_people(seed: u64, limits: client::Limits) -> Self {
         let mut bounds = engine_limits();
         bounds.people.sign_in_lifetime = Duration::from_secs(24 * 60 * 60);
-        // The goal, membership, two Home entries and switch acts retain distinct replies.
+        // The goal, membership, two Home entries and setting requests retain distinct replies.
         bounds.people.requests = 17;
         bounds.authority.roles = 2;
         bounds.documents.executors = 2;
@@ -45,8 +82,8 @@ impl Joint {
 impl Joint {
     /// Away's Home sequence uses the stock ways setting and a goal's report.
     #[must_use]
-    pub fn with_away_sequence(seed: u64, limits: client::Limits) -> Self {
-        Self::away_sequence(seed, limits, false, Box::new([]), true)
+    pub fn with_away_sequence(seed: u64, limits: client::Limits, budgets_on: bool) -> Self {
+        Self::away_sequence(seed, limits, false, Box::new([]), true, budgets_on)
     }
 
     /// The same goal sequence with a fake push service and restored subscriptions.
@@ -57,7 +94,7 @@ impl Joint {
         push: bool,
         devices: Box<[temper_engine_domain_forge::Device]>,
     ) -> Self {
-        Self::away_sequence(seed, limits, push, devices, false)
+        Self::away_sequence(seed, limits, push, devices, false, false)
     }
 
     fn away_sequence(
@@ -66,6 +103,7 @@ impl Joint {
         push: bool,
         devices: Box<[temper_engine_domain_forge::Device]>,
         previous_look: bool,
+        budgets_on: bool,
     ) -> Self {
         use temper_engine_domain_world::{direct::Driver, kinds};
         let mut bounds = engine_limits();
@@ -137,7 +175,8 @@ impl Joint {
         driver.settle();
         let mut store = driver.take_store();
         store.seed(records.into_boxed_slice(), Box::new([]));
-        let mut front = Self::with_engine(seed, &limits, store, [config, restart], &bounds, 2);
+        let make = if budgets_on { Self::with_engine_budgets_on } else { Self::with_engine };
+        let mut front = make(seed, &limits, store, [config, restart], &bounds, 2);
         front.engine.sign_in();
         front.engine.settle();
         let ways = temper_engine_domain_forge::settings::Value::Questions(temper_engine_domain_forge_change::Route::Up);

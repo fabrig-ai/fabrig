@@ -74,6 +74,8 @@ impl<'a> Part<'a> {
             | ReadValue::Spend(_)
             | ReadValue::Notes(_)
             | ReadValue::Waits(_)
+            | ReadValue::Processes(_)
+            | ReadValue::Output(_)
             | ReadValue::Deployment(_) => None,
         }
     }
@@ -134,6 +136,8 @@ pub fn person_task(value: &ReadValue) -> Option<&contract::PersonTask> {
         | ReadValue::Inbox(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::TaskText(_)
         | ReadValue::Settings(_)
         | ReadValue::Setting(_)
@@ -171,6 +175,8 @@ pub(crate) fn person_answerer(value: &ReadValue) -> Option<u64> {
         | ReadValue::Inbox(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::TaskText(_)
         | ReadValue::Settings(_)
         | ReadValue::Setting(_)
@@ -432,6 +438,26 @@ fn error(out: &mut Encoder, reason: &[u8]) {
 #[must_use]
 pub fn me(me: &contract::Me, json: bool, limits: &Limits, vocabulary: &dyn Parts) -> Printed {
     document::print(document::Document::Me(me), json, limits, vocabulary)
+}
+#[must_use]
+pub(crate) fn budgets(budgets: contract::Budgets, json: bool, limits: &Limits, vocabulary: &dyn Parts) -> Printed {
+    document::print(document::Document::Budgets(budgets), json, limits, vocabulary)
+}
+fn budgets_word(budgets: contract::Budgets) -> &'static [u8] {
+    match budgets {
+        contract::Budgets::On => b"on",
+        contract::Budgets::Off => b"off",
+    }
+}
+fn budgets_text(budgets: contract::Budgets, out: &mut Text) {
+    out.put(b"budgets ");
+    out.put(budgets_word(budgets));
+}
+fn budgets_json(budgets: contract::Budgets, out: &mut Encoder) {
+    out.object_start();
+    out.key(b"budgets");
+    out.string(budgets_word(budgets));
+    out.object_end();
 }
 #[must_use]
 pub fn read(

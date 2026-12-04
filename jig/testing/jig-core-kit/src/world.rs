@@ -57,6 +57,7 @@ pub struct Setup {
     pub disk_store: bool,
     /// Reuse checked payload records in the world's memory stores (default on).
     pub keep_reads: bool,
+    pub store_page_rows: Option<u32>,
     pub peers: Option<crate::peers::Peers>,
     pub cut: Option<Cut>,
     /// Fork these cuts during the real first start and the following story.
@@ -89,6 +90,7 @@ impl Default for Setup {
             owner_sets: jig_protocol_store::OwnerSets::NONE,
             disk_store: false,
             keep_reads: true,
+            store_page_rows: None,
             peers: None,
             cut: None,
             sweep: Vec::new(),
@@ -328,6 +330,20 @@ impl World {
         use core::engine::host::Answer;
         assert!(!matches!(answer.ending, jig_domain_host::Ending::Ended { .. }), "a finished outcome needs decoding");
         self.send(crate::protocol::ended(channel, task, attempt, Answer::Run(Box::new(answer))));
+    }
+
+    /// Send a process record from a scripted job host.
+    pub fn job_output(&mut self, channel: Token, run: Token, attempt: Token, output: jig_domain_link::Output) {
+        self.send(root::Event::Engine(core::Event::Host(
+            core::engine::host::Channel(channel),
+            core::engine::host::In::Up(jig_domain_link::LinkUp::Output { run, attempt, output }),
+        )));
+    }
+
+    /// The deployment fixture held for a cold restart.
+    #[must_use]
+    pub fn configuration(&self) -> &root::Config {
+        &self.restart_config.0
     }
 
     /// Supply monotonic time and wall time independently, including wall corrections.

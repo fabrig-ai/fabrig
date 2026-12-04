@@ -26,8 +26,7 @@ N1, by plan `ui-reaches`: the tool takes the ten kinds, `paths` and
 whose question reaches no person is answered "no person is asked
 through you: ask your requester", and the stock charters tell a goal and
 a chat to call it before asking the person, a goal under `Asks: always`
-too; a run's `settings`, `see settings project-classes` and
-`propose_settings` name kind 8 (`temper-engine-smith`'s
+too; a run's `settings` and `propose_settings` name no kind 8 (`temper-engine-smith`'s
 `tests/decided.rs` and `tests/settings.rs`; the engine world's
 `each_callers_person_and_reach_are_kept`).
 
