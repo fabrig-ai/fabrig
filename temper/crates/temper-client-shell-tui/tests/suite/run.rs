@@ -1144,7 +1144,7 @@ impl CommittedChat {
             && tasks.query.project.is_none_or(|n| n == self.task.project)
         {
             let rows = if tasks.query.label == Some(ASK_LABEL) { self.rows(&tasks.query) } else { Box::default() };
-            Some(w::DeliveryValue::Tasks(w::Tasks { rows, more: false, ended_mark: 0 }))
+            Some(w::DeliveryValue::Tasks(w::Tasks { live_tail: None, rows, more: false, ended_mark: 0 }))
         } else if let w::Subject::Task(task) = subject
             && task.task == LANDING_CHAT
         {

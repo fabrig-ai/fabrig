@@ -2833,7 +2833,7 @@ fn home_domain(name: &str) -> Domain {
                                 .rows
                                 .clone();
                         }
-                        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false }))
+                        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false }))
                     }
                     c::Subject::Tasks { .. } => {
                         let mut rows = List::with_capacity(1);
@@ -2845,7 +2845,7 @@ fn home_domain(name: &str) -> Domain {
                         if everyday {
                             rows = home_chat_rows(name, chat_rows.rows.get(0).expect("sample chat"), false);
                         }
-                        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false }))
+                        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false }))
                     }
                     c::Subject::Inbox { project, .. } => c::Delivery::Inbox(Box::new(home_inbox(
                         name,

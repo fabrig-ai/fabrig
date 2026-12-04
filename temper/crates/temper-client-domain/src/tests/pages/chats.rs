@@ -893,6 +893,7 @@ impl ClosedReads {
         self.up(jig_client::Up::Watched {
             watch: self.watch,
             event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                live_tail: None,
                 ended_mark,
                 rows: List::from_boxed(rows.into()),
                 more: false,
@@ -1033,6 +1034,7 @@ fn an_ending_chat_refreshes_the_first_closed_page_and_remains_listed() {
                     up: jig_client::Up::Watched {
                         watch,
                         event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                            live_tail: None,
                             ended_mark,
                             rows,
                             more: false,
@@ -1182,7 +1184,12 @@ fn settings_selects_the_newest_open_asking_chat() {
             let up = if from_watch {
                 jig_client::Up::Watched {
                     watch,
-                    event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks { ended_mark: 0, rows, more: false }))),
+                    event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                        live_tail: None,
+                        ended_mark: 0,
+                        rows,
+                        more: false,
+                    }))),
                 }
             } else {
                 jig_client::Up::ReadDone {
@@ -1472,7 +1479,12 @@ fn goal_chips_cover_only_the_newest_rows_across_both_lists() {
         },
         Up::Watched {
             watch,
-            event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks { ended_mark: 0, rows: live, more: false }))),
+            event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                live_tail: None,
+                ended_mark: 0,
+                rows: live,
+                more: false,
+            }))),
         },
         Up::FamilyDelivered {
             watch: facts.expect("person facts watch"),
@@ -1556,6 +1568,7 @@ fn a_lost_closed_read_answers_empty_and_keeps_the_page() {
                 up: jig_client::Up::Watched {
                     watch,
                     event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                        live_tail: None,
                         ended_mark: 0,
                         rows: List::with_capacity(0),
                         more: false,

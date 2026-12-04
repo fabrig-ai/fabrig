@@ -776,12 +776,13 @@ pub struct LiveDelegate {
     pub takeover_budget: u64,
 }
 
-/// Bounded live project tasks in last-change order.
+/// A task query's live window (jig/docs/design/client/domain/contract/watches.md, 1.2).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Tasks {
     pub rows: List<TaskLine>,
     pub more: bool,
     pub ended_mark: u64,
+    pub live_tail: Option<[u8; 32]>,
 }
 
 fn byte_weight(bytes: &[u8]) -> u64 {

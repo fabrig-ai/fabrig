@@ -90,7 +90,7 @@ fn design_rows() -> w::Tasks {
     row.parts = List::with_capacity(0);
     let mut writer = Writer::new(row.measure(&w::CEILINGS).unwrap().try_into().unwrap());
     row.write(&w::CEILINGS, &mut writer).unwrap();
-    w::Tasks { ended_mark: 0, rows: pieces(&[writer.finish()]), more: false }
+    w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[writer.finish()]), more: false }
 }
 
 #[test]
@@ -118,7 +118,7 @@ fn back_without_a_row_draws_the_box_and_does_not_pick_on_later_updates() {
         let duties = left(&mut host);
         let watched = left_off_watch(&mut host, duties);
         let rows = home_tasks(false);
-        let empty = w::Tasks { ended_mark: 0, rows: Box::default(), more: false };
+        let empty = w::Tasks { live_tail: None, ended_mark: 0, rows: Box::default(), more: false };
         left_off(&mut host, watched, if ended { &rows } else { &empty });
         assert_eq!(host.view.picked(), None);
         assert!(host.frame().cursor().is_some());

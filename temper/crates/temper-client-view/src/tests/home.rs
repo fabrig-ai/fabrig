@@ -965,7 +965,7 @@ fn chat_fixture(live: usize, ended: usize, more: bool, after: bool) -> ChatFixtu
         }
     }
     ChatFixture {
-        live: c::Tasks { rows: live_rows, more, ended_mark: 0 },
+        live: c::Tasks { live_tail: None, rows: live_rows, more, ended_mark: 0 },
         ended: c::TaskPage {
             ended_mark: 0,
             live: List::with_capacity(0),
@@ -1360,7 +1360,7 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
     deliver(
         &mut root,
         live.expect("Settings watches chats"),
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false })),
     );
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
         let mut links = List::uncapped();
@@ -2646,7 +2646,7 @@ fn progress_home(status: Option<w::ProjectStatus>, goals: &[c::TaskLine], change
         goals: true,
         shown: true,
         goal_rows: Some(ChatFixture {
-            live: c::Tasks { ended_mark: 0, rows: List::from_boxed(goals.into()), more: false },
+            live: c::Tasks { live_tail: None, ended_mark: 0, rows: List::from_boxed(goals.into()), more: false },
             ended: c::TaskPage {
                 ended_mark: 0,
                 live: List::with_capacity(0),
@@ -3613,7 +3613,7 @@ fn work_tile_root(goals: &[c::TaskLine], objects: &[c::ObjectKey]) -> d::Domain 
         goals: true,
         shown: true,
         goal_rows: Some(ChatFixture {
-            live: c::Tasks { ended_mark: 0, rows: List::from_boxed(goals.into()), more: false },
+            live: c::Tasks { live_tail: None, ended_mark: 0, rows: List::from_boxed(goals.into()), more: false },
             ended: c::TaskPage {
                 ended_mark: 0,
                 live: List::with_capacity(0),

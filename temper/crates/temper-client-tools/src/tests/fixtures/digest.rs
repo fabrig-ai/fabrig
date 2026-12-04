@@ -24,7 +24,7 @@ pub(crate) fn tasks_first_window(rows: u32, more: bool) -> (c::TaskPage, c::Task
         live_after: if more { Some(cursor()) } else { None },
         ended: c::EndedGroup::None,
     };
-    (page, c::Tasks { rows: live, more, ended_mark: 0 })
+    (page, c::Tasks { live_tail: None, rows: live, more, ended_mark: 0 })
 }
 pub(crate) fn json_without_digest(bytes: &[u8]) -> Box<[u8]> {
     let at = skein_lib::bytes::find(bytes, b",\"digest\":").expect("digest last");

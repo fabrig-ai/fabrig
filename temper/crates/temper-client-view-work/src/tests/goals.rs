@@ -564,6 +564,7 @@ impl Page {
         self.up(jig_client::Up::Watched {
             watch: self.watch.expect("goals watch"),
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
                 ended_mark: self.ended_mark,
                 rows: List::from_boxed(lines.into()),
                 more,

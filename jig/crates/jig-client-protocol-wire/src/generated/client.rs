@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x8c, 0x59, 0x5e, 0x1a, 0x75, 0x0f, 0x89, 0x97, 0x3c, 0xc4, 0x56, 0x65, 0x19, 0x0e, 0x88, 0x32, 0xc8, 0x1a, 0x35,
-    0x1e, 0x2f, 0x7e, 0x38, 0x99, 0x83, 0xab, 0x13, 0x91, 0x21, 0xfa, 0xd1, 0xcc,
+    0x1b, 0x49, 0x09, 0xc3, 0x75, 0x00, 0x52, 0x7a, 0xab, 0xef, 0x42, 0x6b, 0x0c, 0xcd, 0xa8, 0x73, 0xef, 0x61, 0x5d,
+    0x61, 0xb4, 0x69, 0xb9, 0x38, 0x3b, 0x15, 0xb3, 0x94, 0xda, 0x15, 0xd2, 0x70,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4889,6 +4889,7 @@ pub mod paths {
     pub const TASKS_ROWS: Path = Path::new("Tasks.rows");
     pub const TASKS_MORE: Path = Path::new("Tasks.more");
     pub const TASKS_ENDED_MARK: Path = Path::new("Tasks.ended_mark");
+    pub const TASKS_LIVE_TAIL: Path = Path::new("Tasks.live_tail");
     pub const TASKS_TAIL: Path = Path::new("Tasks (tail)");
     pub const ENDED_ROWS_ROWS: Path = Path::new("EndedRows.rows");
     pub const ENDED_ROWS_AFTER: Path = Path::new("EndedRows.after");
@@ -50939,6 +50940,7 @@ pub struct Tasks {
     pub rows: Box<[u8]>,
     pub more: bool,
     pub ended_mark: u64,
+    pub live_tail: Option<[u8; 32]>,
 }
 
 // Record: Tasks.
@@ -50947,11 +50949,13 @@ impl Tasks {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tasks_rows) },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 13;
+    pub const ENCODED_AT_ZERO: u64 = 46;
 }
 
 impl Record for Tasks {
@@ -50979,6 +50983,7 @@ impl Record for Tasks {
         field::write(field::Bytes { limit: limits.tasks_rows.min(CEILINGS.tasks_rows) }, &self.rows, limits, out, paths::TASKS_ROWS)?;
         field::write(field::Boolean, &self.more, limits, out, paths::TASKS_MORE)?;
         field::write(field::U64, &self.ended_mark, limits, out, paths::TASKS_ENDED_MARK)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.live_tail, limits, out, paths::TASKS_LIVE_TAIL)?;
         Ok(())
     }
 
@@ -50987,6 +50992,7 @@ impl Record for Tasks {
             rows: field::read(field::Bytes { limit: limits.tasks_rows.min(CEILINGS.tasks_rows) }, limits, reader, paths::TASKS_ROWS)?,
             more: field::read(field::Boolean, limits, reader, paths::TASKS_MORE)?,
             ended_mark: field::read(field::U64, limits, reader, paths::TASKS_ENDED_MARK)?,
+            live_tail: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::TASKS_LIVE_TAIL)?,
         })
     }
 }

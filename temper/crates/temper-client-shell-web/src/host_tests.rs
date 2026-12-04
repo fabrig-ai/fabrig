@@ -996,7 +996,12 @@ fn chats_delivery(watch: u64, task: u8) -> Report {
     row.parts = List::from_boxed(Box::new([w::RowPart::Unknown, w::RowPart::Unknown]));
     let mut rows = Vec::new();
     wire_piece(&mut rows, &row.encode(&w::CEILINGS).expect("chat row"));
-    let document = w::DeliveryValue::Tasks(w::Tasks { ended_mark: 0, rows: rows.into_boxed_slice(), more: false });
+    let document = w::DeliveryValue::Tasks(w::Tasks {
+        live_tail: None,
+        ended_mark: 0,
+        rows: rows.into_boxed_slice(),
+        more: false,
+    });
     let delivered = w::StreamEvent::Delivery(w::Delivery {
         watch,
         document: owned(document.encode(&w::CEILINGS).expect("chat list")),

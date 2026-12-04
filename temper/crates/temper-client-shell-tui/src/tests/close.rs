@@ -550,7 +550,7 @@ fn launchpad_close_host_with_first(first: w::Chip) -> Host {
         row.last_activity = activity;
         rows.push(row.encode(&w::CEILINGS).expect("chat row fits"));
     }
-    let tasks = w::Tasks { ended_mark: 0, rows: pieces(&rows), more: false };
+    let tasks = w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&rows), more: false };
     home_with_brief(&tasks_with_parts(&tasks, RAIL_PARTS), false)
 }
 

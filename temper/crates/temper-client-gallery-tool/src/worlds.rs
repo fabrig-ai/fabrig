@@ -2374,7 +2374,7 @@ pub(super) fn goal_window(w: World, window: u32, name: Option<&str>) -> c::Tasks
             }
         }
     }
-    c::Tasks { rows, more, ended_mark: 0 }
+    c::Tasks { live_tail: None, rows, more, ended_mark: 0 }
 }
 fn goal_page(w: World, name: Option<&str>) -> c::TaskPage {
     let mut rows = List::with_capacity(limits().client.domain.rows);
@@ -4439,7 +4439,7 @@ fn task_window(w: World, window: u32) -> c::Tasks {
             rows.push(row.clone()).expect("window");
         }
     }
-    c::Tasks { more: all.len() > rows.len(), rows, ended_mark: 0 }
+    c::Tasks { live_tail: None, more: all.len() > rows.len(), rows, ended_mark: 0 }
 }
 fn ended_rows(w: World) -> List<c::TaskLine> {
     let all = chat_rows(w, true);

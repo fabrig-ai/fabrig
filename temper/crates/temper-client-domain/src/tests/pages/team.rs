@@ -557,6 +557,7 @@ enum Feed {
     Answer,
     Leave(Event),
 }
+#[expect(clippy::too_many_lines, reason = "one referee scripts the team page's watch deliveries and read outcomes")]
 fn feed(f: &mut Reads, feed: Feed) -> Effects {
     match feed {
         Feed::Open => page(f, Event::Went { address: Address::Team { project: PROJECT, role: None } }),
@@ -597,7 +598,12 @@ fn feed(f: &mut Reads, feed: Feed) -> Effects {
                 f,
                 handle,
                 watch,
-                c::Delivery::Tasks(Box::new(c::Tasks { rows: List::from_boxed(lines), more, ended_mark: 0 })),
+                c::Delivery::Tasks(Box::new(c::Tasks {
+                    live_tail: None,
+                    rows: List::from_boxed(lines),
+                    more,
+                    ended_mark: 0,
+                })),
             )
         }
         Feed::TasksEnded(party) => {
@@ -1095,6 +1101,7 @@ fn note(number: u64, description: &[u8], body: &[u8]) -> c::Note {
     }
 }
 #[test]
+#[expect(clippy::too_many_lines, reason = "one sequence holds the listed roles and selected card through Now reads")]
 fn standing_reads_each_now_again_on_line_delivery() {
     let mut f = reads_fixture();
     feed(&mut f, Feed::Open);
@@ -1111,7 +1118,7 @@ fn standing_reads_each_now_again_on_line_delivery() {
         &mut f,
         handle,
         watch,
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: rows.clone(), more: true })),
+        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows: rows.clone(), more: true })),
     );
     let team::Shown::PeopleUnread { facts, failed } = team::shown(&f.root, PROJECT) else {
         panic!("roles do not wait for the people read")
@@ -1177,11 +1184,21 @@ fn standing_reads_each_now_again_on_line_delivery() {
         "Now does not wait for the head document"
     );
     let rows = List::from_boxed(Box::new([first.clone(), second.clone()]));
-    delivered(&mut f, handle, watch, c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false })));
+    delivered(
+        &mut f,
+        handle,
+        watch,
+        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false })),
+    );
     assert_eq!(f.nows.len(), 3, "a delivered line reads Now even when last activity is unchanged");
     second.last_activity = Wall::from_nanos(second.last_activity.as_nanos().saturating_add(1));
     let rows = List::from_boxed(Box::new([second]));
-    delivered(&mut f, handle, watch, c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false })));
+    delivered(
+        &mut f,
+        handle,
+        watch,
+        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false })),
+    );
     assert_eq!(f.nows.len(), 4, "the removed role’s pending read gives way to the remaining role");
     assert_eq!(f.nows.get(3).unwrap().0, 52);
     let team::Shown::Read(facts) = team::shown(&f.root, PROJECT) else { panic!("Team") };
@@ -1191,7 +1208,12 @@ fn standing_reads_each_now_again_on_line_delivery() {
         &mut f,
         handle,
         watch,
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::with_capacity(0), more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows: List::with_capacity(0),
+            more: false,
+        })),
     );
     let team::Shown::Read(facts) = team::shown(&f.root, PROJECT) else { panic!("Team") };
     assert_eq!(team::parts(&facts).card, None);
@@ -1316,6 +1338,7 @@ fn team_reads_the_selected_charter_and_closes_it_on_switch_or_leave() {
         handle,
         watch,
         c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
             ended_mark: 0,
             rows: List::from_boxed(Box::new([line.clone()])),
             more: false,
@@ -1393,7 +1416,12 @@ fn team_reads_the_selected_charter_and_closes_it_on_switch_or_leave() {
         &mut f,
         handle,
         watch,
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::from_boxed(Box::new([line])), more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows: List::from_boxed(Box::new([line])),
+            more: false,
+        })),
     );
     assert!(f.closed.as_slice().contains(&charter_handle), "switching cards closes the old charter");
 }
@@ -1614,7 +1642,8 @@ fn standing_reads_the_cards_report_again_on_line_delivery() {
     line.project = PROJECT;
     line.label = 3;
     line.ended_at = None;
-    let roles = c::Tasks { ended_mark: 0, rows: List::from_boxed(Box::new([line.clone()])), more: false };
+    let roles =
+        c::Tasks { live_tail: None, ended_mark: 0, rows: List::from_boxed(Box::new([line.clone()])), more: false };
     delivered(&mut f, handle, watch, c::Delivery::Tasks(Box::new(roles.clone())));
     assert_eq!(f.reports.len(), 1, "opening the card reads its report beside its Now");
     assert_eq!(f.reports.get(0).unwrap().0, 52);
@@ -1634,7 +1663,8 @@ fn standing_reads_the_cards_report_again_on_line_delivery() {
     assert_eq!(report(&f), None, "no report yet is normal");
     for refused in [true, false] {
         line.last_activity = Wall::from_nanos(line.last_activity.as_nanos().saturating_add(1));
-        let roles = c::Tasks { ended_mark: 0, rows: List::from_boxed(Box::new([line.clone()])), more: false };
+        let roles =
+            c::Tasks { live_tail: None, ended_mark: 0, rows: List::from_boxed(Box::new([line.clone()])), more: false };
         delivered(&mut f, handle, watch, c::Delivery::Tasks(Box::new(roles.clone())));
         let reading = f.reports.last().unwrap().1;
         report_answer(&mut f, reading, Box::new([note(3, b"report", b"Written")]));
@@ -1657,6 +1687,7 @@ fn standing_reads_the_cards_report_again_on_line_delivery() {
         handle,
         watch,
         c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
             ended_mark: 0,
             rows: List::from_boxed(Box::new([line, other])),
             more: false,
@@ -1689,7 +1720,12 @@ fn a_standing_roles_pause_sends_the_web_reason() {
         &mut f,
         handle,
         watch,
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::from_boxed(Box::new([line])), more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows: List::from_boxed(Box::new([line])),
+            more: false,
+        })),
     );
     let (_, handle, watch) = f.card.unwrap();
     let mut document = fixtures::chat::task();

@@ -38,6 +38,7 @@ struct Slot {
 pub(super) struct Making {
     waiting: Map<u16, List<Slot>>,
     next: Option<documents::Cursor>,
+    live_tail: Option<[u8; 32]>,
     inbox: Option<InboxMaking>,
     facts: List<TaskFacts>,
     history: history::Pending,
@@ -59,7 +60,14 @@ fn prepare(core: &Core, asks: &List<PartAsk>, page: &mut TaskPage) -> Making {
         EndedGroup::None => false,
     };
     let waiting = plan(core, asks, has_ended || !page.live.is_empty());
-    Making { waiting, next: None, inbox: None, facts: List::with_capacity(0), history: history::Pending::new() }
+    Making {
+        waiting,
+        next: None,
+        live_tail: None,
+        inbox: None,
+        facts: List::with_capacity(0),
+        history: history::Pending::new(),
+    }
 }
 
 fn plan(core: &Core, asks: &List<PartAsk>, has_rows: bool) -> Map<u16, List<Slot>> {
@@ -247,10 +255,11 @@ fn range(env: &Env<Limits>, party: u64, query: documents::TaskQuery) -> Range {
 }
 
 pub(crate) fn watch(core: &mut Core, env: &Env<Limits>, watcher: Token, lines: documents::Lines) -> Queue<Output> {
-    let documents::Lines { query, lines, next, ended_mark } = lines;
+    let documents::Lines { query, lines, next, ended_mark, live_tail } = lines;
     let mut page = Box::new(TaskPage { live: lines, live_next: None, ended: EndedGroup::None, ended_mark });
     let mut making = prepare(core, &query.parts, &mut page);
     making.next = next;
+    making.live_tail = live_tail;
     watch_page(core, env, watcher, Scope::Tasks { query }, page, making)
 }
 
@@ -322,6 +331,7 @@ pub(crate) fn inbox(
     let making = Making {
         waiting: plan(core, parts, !live.is_empty()),
         next: None,
+        live_tail: None,
         inbox: Some(InboxMaking { document: Box::new(document), live_slots }),
         facts: List::with_capacity(0),
         history: history::Pending::new(),
@@ -391,6 +401,7 @@ fn watch_document(scope: Scope, page: Box<TaskPage>, making: Making) -> document
         lines: page.live,
         next: making.next,
         ended_mark: page.ended_mark,
+        live_tail: making.live_tail,
     })
 }
 

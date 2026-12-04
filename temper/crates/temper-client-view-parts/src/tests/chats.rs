@@ -92,6 +92,7 @@ impl DraftsPage {
                     Up::Watched {
                         watch,
                         event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                            live_tail: None,
                             ended_mark: 0,
                             rows,
                             more: false,

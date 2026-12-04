@@ -623,6 +623,7 @@ fn the_commands_list_what_the_page_offers() {
                 up: jig_client::Up::Watched {
                     watch: watch.expect("chats read asked"),
                     event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                        live_tail: None,
                         ended_mark: 0,
                         rows,
                         more: false,

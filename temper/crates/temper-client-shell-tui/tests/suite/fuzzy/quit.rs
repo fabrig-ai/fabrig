@@ -282,7 +282,7 @@ fn chat_row(read: Read, at: u64) -> w::TaskLine {
 }
 
 fn chat_document(row: &w::TaskLine) -> w::Owned {
-    document(&w::DeliveryValue::Tasks(w::Tasks { ended_mark: 0, rows: piece(row), more: false }))
+    document(&w::DeliveryValue::Tasks(w::Tasks { live_tail: None, ended_mark: 0, rows: piece(row), more: false }))
 }
 
 fn task_document(read: Read, at: u64) -> w::Owned {

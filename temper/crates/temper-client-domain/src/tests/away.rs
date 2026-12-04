@@ -476,6 +476,7 @@ fn shown_by_classes_or_an_on_row() {
                 Up::Watched {
                     watch: goals_watch.expect("goals watch"),
                     event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                        live_tail: None,
                         ended_mark: 0,
                         rows: List::from_boxed(Box::new([goal_line()])),
                         more: false,

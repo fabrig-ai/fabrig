@@ -354,7 +354,7 @@ fn tasks(title: Option<&[u8]>) -> w::DeliveryValue {
         row.parts = List::from_boxed(Box::new([w::RowPart::Unknown]));
         wire_piece(&mut rows, &row.encode(&w::CEILINGS).expect("goal row"));
     }
-    w::DeliveryValue::Tasks(w::Tasks { ended_mark: 0, rows: rows.into_boxed_slice(), more: false })
+    w::DeliveryValue::Tasks(w::Tasks { live_tail: None, ended_mark: 0, rows: rows.into_boxed_slice(), more: false })
 }
 
 fn needs(added: bool) -> w::DeliveryValue {

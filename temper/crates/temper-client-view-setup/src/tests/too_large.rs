@@ -261,7 +261,12 @@ fn healed(scene: &Scene, text: &str) {
     assert!(contains(&tree, text), "healed: {text}");
 }
 fn tasks(rows: &[c::TaskLine]) -> c::Delivery {
-    c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::from_boxed(rows.into()), more: false }))
+    c::Delivery::Tasks(Box::new(c::Tasks {
+        live_tail: None,
+        ended_mark: 0,
+        rows: List::from_boxed(rows.into()),
+        more: false,
+    }))
 }
 fn standing(scene: &Scene) -> Token {
     scene.watching(|subject| {
