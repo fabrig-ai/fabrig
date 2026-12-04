@@ -83,6 +83,23 @@ record OutputBusy { task: u64 attempt: u64 number: u32 }
   `output busy` reaches no domain, as `part busy` doesn't: the worker's
   link times its backoff and asks its root to send the record again (4).
 - **Their rows** are `records.md`, sections 1 and 2.
+- **A chunk on the link is the deployment's:** at most
+  `output.chunk_bytes` bytes, in at most as many runs, never past the
+  ceilings above. The link's bounds take it as they take a turn's from
+  `hub.turn_bytes` (`README.md`, section 10), so the largest `output`
+  frame, its runs costing bytes of their own, lies within the stream's
+  room, `io.output`, checked at start as every kind's is
+  (`liveness.md`, 1). At the ceilings, 1,048,576 bytes in 65,536 runs, a
+  frame would pass 1,376,000 bytes, beyond the stock's and small's room
+  of 1,048,576, which stays as it is: a room both ends must declare
+  alike (`README.md`, 4.1) isn't raised for a bound no worker reaches.
+- **`output.chunk_bytes`** is a limit of the deployment's, jig's,
+  overridden by its name and read at start (`NextStart`): the most a
+  job's capability puts in one chunk (temper's `draft/hook-output.md`,
+  3.2) and the most the link carries, one figure for both. The stock's
+  and small's are 65,536 bytes, that draft's section 10 recommendation,
+  until its section 8, part 1 measures fabrig's hooks. The store keeps
+  the ceilings (`../store/output.md`, 2).
 
 ## 3. What a job tells
 
@@ -119,7 +136,11 @@ pub enum ToJob { /* as before */ OutputTaken { owner: Token } }
   `OutputTaken` never.
 - **Within the wire's bounds:** a chunk of at most 1,048,576 bytes in at
   most 65,536 runs, a label of at most 256 bytes. The hub drops a record
-  past them, since no link carries it, and answers it taken.
+  past them, since no link carries it, and answers it taken. A record
+  within them but past the deployment's, a chunk over
+  `output.chunk_bytes` (2), the worker's link settles at once with
+  `LinkDown::OutputKept`, as it settles a record its engine doesn't take
+  (6), and sends nothing: kept nowhere either way.
 
 ## 4. The hub
 
@@ -127,8 +148,8 @@ pub enum ToJob { /* as before */ OutputTaken { owner: Token } }
   within the job's attempt, from one, in the order told, and sends it up
   as `LinkUp::Output`.
 - **A room of its own:** a job's records not yet kept count against
-  `output.room_bytes`, each its label's or chunk's bytes and 64 more,
-  never against a run's turns (`../../domain/hosts/hub.md`, 4) or its
+  `output.room_bytes`, each its label's or chunk's bytes, 8 for each of
+  its runs and 64 more, at least its frame, never against a run's turns (`../../domain/hosts/hub.md`, 4) or its
   other facts. A record that would pass the room waits, unnumbered and
   unsent, until `output kept` frees enough or the job holds no other,
   so one record past the room alone still goes, and a job holds at most
@@ -147,7 +168,16 @@ pub enum ToJob { /* as before */ OutputTaken { owner: Token } }
   bytes and small's 65,536: temper's `draft/hook-output.md`, section 10's
   recommendation, until that draft's section 8, part 1 measures what
   fabrig's hooks print. The other `output.` names are the application's
-  worker's bounds (that draft's 3.2), each read by its owner.
+  worker's bounds (that draft's 3.2), each read by its owner, but
+  `output.chunk_bytes`, jig's too since the link carries it (2).
+- **Within the channel's caps:** a record the hub sends is never refused
+  at the channel's entrance (`liveness.md`, 1). The worker's output cap
+  counts, for each job it may host, its room and one largest `output`
+  frame more, in bytes, and a frame for each 64 bytes of the room and
+  one more; the engine's counts an `output kept` or `output busy` for
+  each record that room may hold. So the room counts each record at
+  least its frame: its runs at 8 bytes each, and 64 more past its
+  frame's header and fields.
 - **The answer after its output is kept:** a job's answer is built when
   its capability says it is gone (`../../domain/hosts/hub.md`, 9). The
   hub then takes a waiting record past its room, and sends the answer
@@ -236,10 +266,13 @@ Focused unless named fuzzy.
   older without them; `output` to an engine's layout without it, and
   `output kept` and `output busy` to a worker's layout without them,
   refused per value; the fuzzy layouts sweep drawing them with every
-  kind.
+  kind. The wire's sizes: a chunk's bounds from `output.chunk_bytes`,
+  its largest frame within the room at the stock's and small's figures
+  and refused at start past it; the caps counting each job's output
+  room (4).
 - **The worker's link,** in its world (`jig/tests/worker-link`):
   `output` sent where the engine's terms list it and settled at once
-  where they don't; `output kept` handed up; `output busy` timed and the
+  where they don't, or where its chunk passes `output.chunk_bytes`; `output kept` handed up; `output busy` timed and the
   record asked for again, its timer cleared by its `output kept`.
 - **The engine's component,** in its world (`jig/tests/engine-workers`):
   `output` read up as `LinkUp::Output`; `output kept` and `output busy`
