@@ -366,8 +366,8 @@ is at its size's mark:
   `repair`, of subject `findings` alone. `Classes::acting(act)` gives
   its item's number, or 0 with none. `Classes::check` refuses, naming
   the item as for its other faults, an `act` on an item of another
-  subject than its act's, and a second item of one act. Stop asking's
-  tables keep every item's `act` (`forge/attention.md`, section 6).
+  subject than its act's, and a second item of one act. The project's
+  classes keep every item's `act` (`forge/attention.md`, section 6).
   `act` is an added field of the store's and the client wire's
   `ClassItem`, none in an item from before, and a settings file's item
   member `"act": "repair"`, absent for none.
