@@ -20,9 +20,10 @@ mod record;
 mod table;
 pub use judgement::judge;
 pub use pattern::{matches, may_match_below, well_formed};
+pub(crate) use record::reach_words_to_domain;
 pub use record::{
     class_subject_to_domain, class_subject_to_record, classes_from, classes_record, largest, reach_from, reach_record,
-    set_name_to_domain, set_name_to_record, subject_from, subject_record,
+    reach_words_to_record, set_name_to_domain, set_name_to_record, subject_from, subject_record,
 };
 #[cfg(test)]
 mod tests;
@@ -135,4 +136,5 @@ pub struct Reach {
     pub sets: u8,
     pub matched: u8,
     pub away: bool,
+    pub words: Option<skein_lib::Name<WORDS_BYTES>>,
 }

@@ -214,7 +214,7 @@ fn past_the_bound_a_new_row_is_too_large() {
     );
 }
 fn reach(kind: Kind, class: Class, away: bool, reason: Reason) -> Reach {
-    Reach { kind, class, reason, away, under: 0, sets: 0, matched: 0 }
+    Reach { kind, class, reason, away, under: 0, sets: 0, matched: 0, words: None }
 }
 fn asked(mut row: Decided) -> Decided {
     row.took = None;
@@ -420,12 +420,23 @@ fn a_work_cannot_bypass_project_path_or_fixed_waits() {
 #[test]
 fn under_names_a_work_kind_item_even_when_a_set_matches() {
     let ask = reach(Kind::Tests, Class::Ask, false, Reason::Kind);
-    for (under, paths_match, expected) in [
-        (2, true, Reach { under: 2, sets: 1, matched: 1, class: Class::MustAsk, reason: core_set(), ..ask }),
-        (2, false, Reach { under: 2, class: Class::Decide, ..ask }),
-        (3, false, Reach { under: 3, class: Class::Decide, ..ask }),
+    for (paths_match, expected) in [
+        (
+            true,
+            Reach {
+                under: 2,
+                sets: 1,
+                matched: 1,
+                class: Class::MustAsk,
+                reason: core_set(),
+                words: skein_lib::Name::from_checked(b"snapshots"),
+                ..ask
+            },
+        ),
+        (false, Reach { under: 2, class: Class::Decide, words: skein_lib::Name::from_checked(b"snapshots"), ..ask }),
+        (false, Reach { under: 3, class: Class::Decide, words: skein_lib::Name::from_checked(b"test names"), ..ask }),
     ] {
-        assert_work_decision(&mut domain(), Kind::Tests, paths_match, under, expected);
+        assert_work_decision(&mut domain(), Kind::Tests, paths_match, expected.under, expected);
     }
 }
 

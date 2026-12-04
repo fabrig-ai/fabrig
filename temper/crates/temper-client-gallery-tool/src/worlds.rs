@@ -5780,6 +5780,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
                 sets: 0,
                 matched: 0,
                 away: number != 4,
+                words: Box::default(),
             },
             facts: Some(w::DecidedTask {
                 title: match task {

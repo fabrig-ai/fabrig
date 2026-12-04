@@ -322,10 +322,11 @@ pub fn domain(name: &str) -> Domain {
                         kind: temper_protocol_reaches::Kind::Implementation,
                         class: temper_protocol_reaches::Class::Ask,
                         reason: temper_protocol_reaches::Reason::Kind,
-                        under: 0,
+                        under: 2,
                         sets: 0,
                         matched: 0,
                         away: false,
+                        words: skein_lib::Name::from_checked(b"fixes that keep the wire format"),
                     };
                     let task = match prototype.from {
                         Some(c::Requester::Task(task)) => task,

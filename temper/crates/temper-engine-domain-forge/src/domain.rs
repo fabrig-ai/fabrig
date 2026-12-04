@@ -809,6 +809,10 @@ impl Domain {
     }
 
     /// Retain a bounded payload after the caller admits the named decision.
+    #[expect(
+        clippy::result_large_err,
+        reason = "a refused write returns the owned payload, including any inline reach words"
+    )]
     pub fn keep_named_answer(
         &mut self,
         limits: &Limits,

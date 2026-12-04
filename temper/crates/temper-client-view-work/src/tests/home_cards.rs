@@ -231,6 +231,7 @@ fn a_decided_set_names_the_set_as_judged() {
                 sets: 1,
                 matched: 1,
                 away: false,
+                words: None,
             }),
         };
         let mut builder = Builder::new(&f::tree_limits());
@@ -858,6 +859,7 @@ fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
             sets: 0,
             matched: 0,
             away: false,
+            words: None,
         }),
     );
     let cards = &root.pages().inbox().unwrap().cards;
@@ -886,6 +888,7 @@ fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
         sets: 0,
         matched: 0,
         away: false,
+        words: None,
     };
     f::needs::deliver_asked(&mut cross, watch, Some(reach));
     let question_cards = cross.pages().inbox().unwrap().cards.as_slice().to_vec();
@@ -977,6 +980,7 @@ fn plural_reason_words_cover_the_domains_reasons() {
         sets: 0,
         matched: 0,
         away: false,
+        words: None,
     };
     let mut cases = Vec::new();
     for (kind, clause) in [

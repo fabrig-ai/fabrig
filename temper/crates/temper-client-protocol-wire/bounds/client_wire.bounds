@@ -31,7 +31,7 @@ AreaParty: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 AreaRole: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AreaRow: ceilings encoded=568 decoded=544; at_most(3) encoded=34 decoded=9
 AreaTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-Asked: ceilings encoded=1304 decoded=1312; at_most(3) encoded=94 decoded=66
+Asked: ceilings encoded=1428 decoded=1432; at_most(3) encoded=101 decoded=69
 Attend: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Attention: ceilings encoded=526 decoded=512; at_most(3) encoded=24 decoded=3
 AttentionFailed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -120,8 +120,8 @@ CreateStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 DecidedEnd: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 DecidedSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 DecidedTask: ceilings encoded=539 decoded=512; at_most(3) encoded=33 decoded=6
-Decision: ceilings encoded=1893 decoded=1784; at_most(3) encoded=133 decoded=24
-Decisions: ceilings encoded=409231 decoded=447488; at_most(3) encoded=696 decoded=1470
+Decision: ceilings encoded=2017 decoded=1904; at_most(3) encoded=140 decoded=27
+Decisions: ceilings encoded=440975 decoded=482304; at_most(3) encoded=738 decoded=1584
 Dependency: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 DependencyView: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 DeploymentAnswer: ceilings encoded=8267 decoded=8192; at_most(3) encoded=78 decoded=3
@@ -481,7 +481,7 @@ QuestionBlocker: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 Questions: ceilings encoded=2373 decoded=2560; at_most(3) encoded=139 decoded=201
 QuestionsRoute: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Queued: ceilings encoded=520 decoded=512; at_most(3) encoded=32 decoded=24
-Reach: ceilings encoded=44 decoded=32; at_most(3) encoded=15 decoded=3
+Reach: ceilings encoded=168 decoded=152; at_most(3) encoded=22 decoded=6
 ReachClass: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ReachKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ReachKindOf: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

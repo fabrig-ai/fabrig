@@ -114,6 +114,7 @@ mod tests {
             sets: 0,
             matched: 0,
             away: false,
+            words: Box::default(),
         };
         let answered = w::Answered { asker: 34, question: 89, head: Some(Box::from([b'a'; 64])) };
         let ordinary = w::Decision {

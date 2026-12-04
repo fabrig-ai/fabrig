@@ -3824,6 +3824,7 @@ fn decided_row(count: usize, at: u64) -> forge::Decided {
             sets: 0,
             matched: 0,
             away: false,
+            words: None,
         },
         answered: None,
         suggestion: None,
@@ -3879,6 +3880,24 @@ fn a_decided_row_round_trips_its_set_name_and_defaults_at_the_previous_layout() 
     let mut layout = super::dev_layouts::Dev::with_layout(&before);
     let earlier = layout.row(&unnamed, "decided");
     assert_eq!(layout.read(&earlier, "decided"), unnamed);
+}
+
+#[test]
+fn a_decided_row_round_trips_its_reach_words_and_defaults_at_the_previous_layout() {
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let mut row = decided_row(2, 0);
+    row.reach.under = 2;
+    row.reach.words = skein_lib::Name::from_checked(b"fixes that keep the wire format");
+    let worded = forge::Stored::Decided(row.clone());
+    assert_eq!(records::decode(&records::encode(&worded), &bounds), Ok(worded.clone()));
+
+    let current = fixtures::layouts::BINARY;
+    let before = current.replace(" away: bool words: bytes 120 = 0x }", " away: bool }");
+    assert_ne!(before, current);
+    let mut layout = super::dev_layouts::Dev::with_layout(&before);
+    let earlier = layout.row(&worded, "decided");
+    row.reach.words = None;
+    assert_eq!(layout.read(&earlier, "decided"), forge::Stored::Decided(row));
 }
 
 #[test]

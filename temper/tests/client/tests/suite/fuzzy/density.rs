@@ -454,6 +454,7 @@ impl World {
                     sets: 0,
                     matched: 0,
                     away: false,
+                    words: Box::default(),
                 },
                 number: u32::try_from(number).expect("bounded density fixture"),
                 task: 100 + number,

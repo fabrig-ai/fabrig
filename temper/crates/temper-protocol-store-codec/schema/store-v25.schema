@@ -176,7 +176,7 @@ enum ReachKind { wording, retry, implementation, tests, dependency, departure, m
 enum ReachClass { decide, ask, must_ask was ask_away, wait }
 record ReachSet { number: u8 name: bytes 32 = 0x }
 enum ReachReason { kind, set: ReachSet, always }
-record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool }
+record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool words: bytes 120 = 0x }
 record DecidedQuestionNumber { question: u64 }
 record DecidedDestination { asker: u64 question: u64 }
 record DecidedChoice { question: u64 choice: bytes 120 }

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x49, 0x4b, 0x8d, 0x05, 0xc3, 0x70, 0xbd, 0xf6, 0x96, 0xaa, 0x12, 0x40, 0x10, 0x86, 0x1c, 0xf8, 0xa1, 0x61, 0x43,
-    0xbf, 0xb8, 0xf3, 0x1b, 0xc7, 0x4b, 0x8a, 0x64, 0xb5, 0xe5, 0xb7, 0x1e, 0x97,
+    0xc3, 0x87, 0x52, 0x69, 0xb1, 0x81, 0x09, 0xed, 0x11, 0xde, 0xed, 0x94, 0xa1, 0x9e, 0xc0, 0x3e, 0x13, 0x46, 0x3d,
+    0x43, 0x13, 0x39, 0x39, 0xbc, 0x33, 0x40, 0x42, 0x1d, 0xfc, 0x46, 0xcb, 0xa1,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -55,6 +55,7 @@ pub struct Limits {
     pub approvals_follows: u32,
     pub reach_set_name: u32,
     pub dismissals_dismissed: u32,
+    pub reach_words: u32,
     pub aways_rows: u32,
     pub change_from_title: u32,
     pub decided_task_title: u32,
@@ -533,6 +534,7 @@ pub const CEILINGS: Limits = Limits {
     approvals_follows: 8,
     reach_set_name: 32,
     dismissals_dismissed: 8_192,
+    reach_words: 120,
     aways_rows: 1_024,
     change_from_title: 256,
     decided_task_title: 256,
@@ -1011,6 +1013,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "approvals_follows",
     "reach_set_name",
     "dismissals_dismissed",
+    "reach_words",
     "aways_rows",
     "change_from_title",
     "decided_task_title",
@@ -1493,6 +1496,7 @@ impl Limits {
             self.approvals_follows,
             self.reach_set_name,
             self.dismissals_dismissed,
+            self.reach_words,
             self.aways_rows,
             self.change_from_title,
             self.decided_task_title,
@@ -1976,6 +1980,7 @@ impl Limits {
             approvals_follows: self.approvals_follows.min(most),
             reach_set_name: self.reach_set_name.min(most),
             dismissals_dismissed: self.dismissals_dismissed.min(most),
+            reach_words: self.reach_words.min(most),
             aways_rows: self.aways_rows.min(most),
             change_from_title: self.change_from_title.min(most),
             decided_task_title: self.decided_task_title.min(most),
@@ -2467,6 +2472,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::APPROVALS_FOLLOWS,
     paths::REACH_SET_NAME,
     paths::DISMISSALS_DISMISSED,
+    paths::REACH_WORDS,
     paths::AWAYS_ROWS,
     paths::CHANGE_FROM_TITLE,
     paths::DECIDED_TASK_TITLE,
@@ -3106,6 +3112,7 @@ pub mod paths {
     pub const REACH_SETS: Path = Path::new("Reach.sets");
     pub const REACH_MATCHED: Path = Path::new("Reach.matched");
     pub const REACH_AWAY: Path = Path::new("Reach.away");
+    pub const REACH_WORDS: Path = Path::new("Reach.words");
     pub const REACH_TAIL: Path = Path::new("Reach (tail)");
     pub const SET_AWAY_PROJECT: Path = Path::new("SetAway.project");
     pub const SET_AWAY_ON: Path = Path::new("SetAway.on");
@@ -8551,6 +8558,7 @@ pub struct Reach {
     pub sets: u8,
     pub matched: u8,
     pub away: bool,
+    pub words: Box<[u8]>,
 }
 
 // Record: Reach.
@@ -8563,11 +8571,12 @@ impl Reach {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, reach_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 12;
+    pub const ENCODED_AT_ZERO: u64 = 16;
 }
 
 impl Record for Reach {
@@ -8599,6 +8608,7 @@ impl Record for Reach {
         field::write(field::U8, &self.sets, limits, out, paths::REACH_SETS)?;
         field::write(field::U8, &self.matched, limits, out, paths::REACH_MATCHED)?;
         field::write(field::Boolean, &self.away, limits, out, paths::REACH_AWAY)?;
+        field::write(field::Bytes { limit: limits.reach_words.min(CEILINGS.reach_words) }, &self.words, limits, out, paths::REACH_WORDS)?;
         Ok(())
     }
 
@@ -8611,6 +8621,7 @@ impl Record for Reach {
             sets: field::read(field::U8, limits, reader, paths::REACH_SETS)?,
             matched: field::read(field::U8, limits, reader, paths::REACH_MATCHED)?,
             away: field::read(field::Boolean, limits, reader, paths::REACH_AWAY)?,
+            words: field::read(field::Bytes { limit: limits.reach_words.min(CEILINGS.reach_words) }, limits, reader, paths::REACH_WORDS)?,
         })
     }
 }
@@ -9179,7 +9190,7 @@ impl Decision {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 109;
+    pub const ENCODED_AT_ZERO: u64 = 113;
 }
 
 impl Record for Decision {
@@ -9263,7 +9274,7 @@ impl Asked {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 64;
+    pub const ENCODED_AT_ZERO: u64 = 68;
 }
 
 impl Record for Asked {
@@ -9358,8 +9369,8 @@ impl Record for Decisions {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::put(out, &VERSION.to_be_bytes(), paths::DECISIONS_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::DECISIONS_PROJECT)?;
-        field::write(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 44, item: field::Nested }, &self.rows, limits, out, paths::DECISIONS_ROWS)?;
-        field::write(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 29, item: field::Nested }, &self.asked, limits, out, paths::DECISIONS_ASKED)?;
+        field::write(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 48, item: field::Nested }, &self.rows, limits, out, paths::DECISIONS_ROWS)?;
+        field::write(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 33, item: field::Nested }, &self.asked, limits, out, paths::DECISIONS_ASKED)?;
         field::write(field::Boolean, &self.cut, limits, out, paths::DECISIONS_CUT)?;
         Ok(())
     }
@@ -9368,8 +9379,8 @@ impl Record for Decisions {
         field::version(reader, VERSION, paths::DECISIONS_VERSION)?;
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::DECISIONS_PROJECT)?,
-            rows: field::read(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 44, item: field::Nested }, limits, reader, paths::DECISIONS_ROWS)?,
-            asked: field::read(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 29, item: field::Nested }, limits, reader, paths::DECISIONS_ASKED)?,
+            rows: field::read(field::Sequence { limit: limits.decisions_rows.min(CEILINGS.decisions_rows), minimum: 48, item: field::Nested }, limits, reader, paths::DECISIONS_ROWS)?,
+            asked: field::read(field::Sequence { limit: limits.decisions_asked.min(CEILINGS.decisions_asked), minimum: 33, item: field::Nested }, limits, reader, paths::DECISIONS_ASKED)?,
             cut: field::read(field::Boolean, limits, reader, paths::DECISIONS_CUT)?,
         })
     }
@@ -45419,6 +45430,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.approvals_follows,
     CEILINGS.reach_set_name,
     CEILINGS.dismissals_dismissed,
+    CEILINGS.reach_words,
     CEILINGS.aways_rows,
     CEILINGS.change_from_title,
     CEILINGS.decided_task_title,

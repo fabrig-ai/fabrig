@@ -248,6 +248,7 @@ fn need_prompts_keep_the_wait_and_the_shared_reason() {
             sets: 0,
             matched: 0,
             away: false,
+            words: None,
         }),
     );
     let mut proposal = f::needs::proposal(c::Proposer::Task(f::INBOX_TASK));
@@ -360,7 +361,7 @@ fn shared_finding_refusal_says_full_and_context_free_owners_and_areas() {
 const FIRST_REACH_ITEM: u8 = 1; // The reach's `under` index is one-based.
 
 fn kind_reach(kind: Kind, under: u8) -> Reach {
-    Reach { kind, class: Class::Ask, reason: Reason::Kind, under, sets: 0, matched: 0, away: false }
+    Reach { kind, class: Class::Ask, reason: Reason::Kind, under, sets: 0, matched: 0, away: false, words: None }
 }
 
 fn reach_classes(kind: Kind, words: &[u8]) -> Classes {
@@ -391,11 +392,53 @@ fn findings_reach_words_name_the_work() {
         [(0, "starting work on findings"), (FIRST_REACH_ITEM, "starting work on findings under “small repairs”")]
     {
         assert_eq!(shared::object(&w, subject, under, &classes).as_ref(), object.as_bytes());
+    }
+}
+
+#[test]
+fn the_why_line_keeps_a_reachs_words_in_both_numbers() {
+    use d::pages::needs::Why;
+    use skein_lib::Name;
+    let root = d::unlinked(&f::domain_limits(), f::SEED);
+    let w = f::browser_words();
+    let words = Name::from_checked(b"fixes that keep the wire format");
+    for (words, plural, expected) in [
+        (
+            words,
+            false,
+            "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless you’re away.",
+        ),
+        (None, false, "Reached you because it is an implementation choice, which asks you unless you’re away."),
+        (
+            words,
+            true,
+            "These reached you because they are implementation choices under “fixes that keep the wire format”, which asks you unless you’re away.",
+        ),
+        (None, true, "These reached you because they are implementation choices, which asks you unless you’re away."),
+    ] {
+        let reach = Reach { words, ..kind_reach(Kind::Implementation, 2) };
+        let why = Why::Reach { project: f::PROJECT, reach };
+        assert_eq!(shared::why_words(&root, &w, &why, plural).as_deref(), Some(expected.as_bytes()));
+    }
+}
+
+#[test]
+fn what_allowed_it_uses_the_reachs_words_as_the_findings_rule_or_a_suffix() {
+    use skein_lib::Name;
+    let w = f::browser_words();
+    for (kind, under, words, expected) in [
+        (
+            Kind::Findings,
+            8,
+            Name::from_checked(b"routine repairs after landing"),
+            "Allowed: routine repairs after landing.",
+        ),
+        (Kind::Findings, 8, None, "Allowed: starting work on findings."),
+        (Kind::Tests, 2, Name::from_checked(b"snapshots only"), "Allowed: test-only changes under “snapshots only”."),
+    ] {
         for (class, away) in [(Class::Decide, false), (Class::Ask, true)] {
-            assert_eq!(
-                shared::allowed(&w, &Reach { under, class, away, ..reach }).as_ref(),
-                b"Allowed: starting work on findings."
-            );
+            let reach = Reach { class, away, words, ..kind_reach(kind, under) };
+            assert_eq!(shared::allowed(&w, &reach).as_ref(), expected.as_bytes());
         }
     }
 }

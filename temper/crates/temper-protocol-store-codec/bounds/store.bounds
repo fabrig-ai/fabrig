@@ -43,7 +43,7 @@ BranchesAnswer: ceilings encoded=2097156 decoded=2097152; at_most(3) encoded=7 d
 Bypass: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Cached: ceilings encoded=7864519 decoded=7864320; at_most(3) encoded=241 decoded=42
 Call: ceilings encoded=1073746039 decoded=1073758384; at_most(3) encoded=178 decoded=233
-CallDecided: ceilings encoded=304 decoded=272; at_most(3) encoded=42 decoded=9
+CallDecided: ceilings encoded=428 decoded=392; at_most(3) encoded=49 decoded=12
 CallEffect: ceilings encoded=85 decoded=0; at_most(3) encoded=85 decoded=0
 CallFollow: ceilings encoded=8201 decoded=8192; at_most(3) encoded=12 decoded=3
 CallPayload: ceilings encoded=1073746015 decoded=1073758384; at_most(3) encoded=154 decoded=233
@@ -135,7 +135,7 @@ CopyWriteOffer: ceilings encoded=335352 decoded=339520; at_most(3) encoded=387 d
 CoreRefused: ceilings encoded=521 decoded=517; at_most(3) encoded=7 decoded=3
 CreateBranch: ceilings encoded=1048612 decoded=1048576; at_most(3) encoded=39 decoded=3
 CreateIssue: ceilings encoded=3145740 decoded=3145728; at_most(3) encoded=21 decoded=9
-Decided: ceilings encoded=2884 decoded=2928; at_most(3) encoded=157 decoded=129
+Decided: ceilings encoded=3008 decoded=3048; at_most(3) encoded=164 decoded=132
 DecidedAnswer: ceilings encoded=85 decoded=64; at_most(3) encoded=24 decoded=3
 DecidedChoice: ceilings encoded=132 decoded=120; at_most(3) encoded=15 decoded=3
 DecidedDestination: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
@@ -522,7 +522,7 @@ PullFilesAnswer: ceilings encoded=2097190 decoded=2097152; at_most(3) encoded=41
 PullState: ceilings encoded=65581 decoded=65536; at_most(3) encoded=49 decoded=3
 Questions: ceilings encoded=80283817 decoded=80311296; at_most(3) encoded=571 decoded=936
 RateLimited: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-Reach: ceilings encoded=44 decoded=32; at_most(3) encoded=15 decoded=3
+Reach: ceilings encoded=168 decoded=152; at_most(3) encoded=22 decoded=6
 ReachClass: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ReachKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ReachKindOf: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

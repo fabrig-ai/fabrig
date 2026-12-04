@@ -15,7 +15,7 @@ pub fn object(w: &Words, subject: Subject, under: u8, classes: &Classes) -> Box<
             None => set_object(w, None),
         },
     };
-    under_words(w, words, under, classes)
+    under_words(w, words, under_item_words(under, classes))
 }
 fn kind_object(kind: Kind) -> Word {
     match kind {
@@ -38,8 +38,8 @@ fn set_object(w: &Words, name: Option<&[u8]>) -> Box<[u8]> {
         None => w.say(Word::ReachPathSet, &[]),
     }
 }
-fn under_words(w: &Words, object: Box<[u8]>, under: u8, classes: &Classes) -> Box<[u8]> {
-    if let Some(words) = under_item_words(under, classes) {
+fn under_words(w: &Words, object: Box<[u8]>, words: Option<&[u8]>) -> Box<[u8]> {
+    if let Some(words) = words {
         return w.say(Word::ReachUnder, &[Hole::Name(object), Hole::Name(words.into())]);
     }
     object
@@ -48,6 +48,10 @@ fn under_item_words(under: u8, classes: &Classes) -> Option<&[u8]> {
     let item = classes.items.get(usize::from(under.checked_sub(1)?))?;
     if item.words.is_empty() { None } else { Some(&item.words) }
 }
+fn reach_words(reach: &Reach) -> Option<&[u8]> {
+    Some(reach.words.as_ref()?.as_bytes())
+}
+
 /// What allowed a decided reach; empty for a reach that asked.
 #[must_use]
 pub fn allowed(w: &Words, reach: &Reach) -> Box<[u8]> {
@@ -56,15 +60,23 @@ pub fn allowed(w: &Words, reach: &Reach) -> Box<[u8]> {
         Class::Ask if reach.away => Word::AllowedAway,
         Class::Ask | Class::MustAsk | Class::Wait => return Box::default(),
     };
+    let words = reach_words(reach);
     let object = match reach.reason {
-        Reason::Kind => w.say(kind_object(reach.kind), &[]),
+        Reason::Kind => {
+            if reach.kind == Kind::Findings
+                && let Some(words) = words
+            {
+                return w.say(word, &[Hole::Name(words.into())]);
+            }
+            w.say(kind_object(reach.kind), &[])
+        }
         Reason::Set { name, .. } => match name {
             Some(name) => set_object(w, Some(name.as_bytes())),
             None => set_object(w, None),
         },
         Reason::Always => return Box::default(),
     };
-    w.say(word, &[Hole::Name(object)])
+    w.say(word, &[Hole::Name(under_words(w, object, words))])
 }
 
 /// A need's reason line, every shell's (temper/docs/design/client/pages/README.md, Needs you, Why it reached you).
@@ -136,7 +148,7 @@ pub fn why_words(
             };
             return Some(w.say(if plural { many } else { one }, &[hole]));
         }
-        Why::Reach { project, reach } => return why_reach(root, w, *project, *reach, plural),
+        Why::Reach { project, reach } => return why_reach(root, w, *project, reach, plural),
     };
     Some(w.say(word, &[]))
 }
@@ -144,7 +156,7 @@ fn why_reach(
     root: &temper_client_domain::Domain,
     w: &Words,
     project: u32,
-    reach: Reach,
+    reach: &Reach,
     plural: bool,
 ) -> Option<Box<[u8]>> {
     let clause = match reach.reason {
@@ -166,7 +178,7 @@ fn why_reach(
     };
     Some(w.say(
         if plural { Word::WhyPluralReach } else { Word::WhyReach },
-        &[Hole::Name(clause), Hole::Name(w.say(class, &[]))],
+        &[Hole::Name(under_words(w, clause, reach_words(reach))), Hole::Name(w.say(class, &[]))],
     ))
 }
 fn why_kind(kind: Kind, plural: bool) -> Word {

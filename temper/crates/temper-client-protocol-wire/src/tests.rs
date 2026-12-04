@@ -307,6 +307,7 @@ fn limits_take_each_bound_from_its_source_field() {
         sets: 0b11_1111,
         matched: 0b10_0101,
         away: true,
+        words: Box::default(),
     };
     let mut writer = skein_lib::Writer::new(
         usize::try_from(reach.measure(&v1::CEILINGS).expect("within ceilings")).expect("measured reach"),
@@ -2328,14 +2329,26 @@ fn decision_at_bounds() -> v1::Decision {
             kind: v1::ReachKind::Wording,
             class: v1::ReachClass::Decide,
             reason: v1::ReachReason::Kind,
-            under: 0,
+            under: 2,
             sets: 0,
             matched: 0,
             away: false,
+            words: filled(120),
         },
         facts: None,
         answered: None,
     }
+}
+
+#[test]
+fn a_reach_round_trips_words_and_defaults_at_the_previous_layout() {
+    let mut reach = decision_at_bounds().reach;
+    let bytes = reach.encode(&v1::CEILINGS).unwrap();
+    assert_eq!(v1::Reach::decode(&v1::CEILINGS, &mut Reader::new(&bytes)), Ok(reach.clone()));
+
+    let decoded = through_earlier_layout(b"Reach", &bytes, " words: bytes 120");
+    reach.words = Box::default();
+    assert_eq!(v1::Reach::decode(&v1::CEILINGS, &mut Reader::new(&decoded)), Ok(reach));
 }
 
 #[test]

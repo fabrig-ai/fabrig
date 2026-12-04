@@ -52,6 +52,7 @@ fn queued_effect_outcomes_and_merge_answers_round_trip_durably() {
                 sets: 0,
                 matched: 0,
                 away: false,
+                words: None,
             }),
             feedback: None,
         },

@@ -419,6 +419,7 @@ pub fn decisions_delivered(
                 sets: 0,
                 matched: 0,
                 away: false,
+                words: Box::default(),
             },
             facts: Some(w::DecidedTask { title: b"Decided task".as_slice().into(), milestone: None, ended: None }),
             answered: None,
@@ -885,6 +886,7 @@ pub fn asked_root() -> d::Domain {
             sets: 0,
             matched: 0,
             away: false,
+            words: None,
         }),
     );
     root

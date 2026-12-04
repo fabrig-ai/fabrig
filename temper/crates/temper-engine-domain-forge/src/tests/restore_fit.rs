@@ -290,6 +290,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
                 sets: 0,
                 matched: 0,
                 away: false,
+                words: None,
             },
             answered: None,
             suggestion: None,

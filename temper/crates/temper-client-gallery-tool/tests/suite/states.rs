@@ -2374,7 +2374,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named {
                 role: Role::Paragraph,
-                name: "Reached you because it is an implementation choice, which asks you unless you’re away.",
+                name: "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless you’re away.",
             },
             Part::Absent { role: Role::Button, name: "Keep asking" },
             Part::Absent { role: Role::Button, name: "Stop asking: let agents decide implementation choices" },

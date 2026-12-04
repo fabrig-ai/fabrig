@@ -2413,6 +2413,7 @@ fn the_seven_newest_are_kept_oldest_first() {
                     sets: 0,
                     matched: 0,
                     away: false,
+                    words: None,
                 })
             } else {
                 None

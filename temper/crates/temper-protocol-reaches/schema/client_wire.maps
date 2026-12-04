@@ -6,7 +6,7 @@ enum ReachClass = crate::Class
 record ReachSet { name via crate::set_name }
 enum ClassSubject by hand
 enum ReachReason = crate::Reason
-record Reach = crate::Reach
+record Reach = crate::Reach { words via crate::reach_words }
 enum ClassAct = crate::Act
 record ClassItem = crate::Item
 record PathSet = crate::PathSet { patterns slice }

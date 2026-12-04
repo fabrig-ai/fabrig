@@ -179,8 +179,16 @@ fn stocks_and_away_follow_the_way() {
         (Reason::Set { number: 0, name: None }, false),
         (Reason::Set { number: 7, name: None }, false),
     ] {
-        let reach =
-            Reach { kind: Kind::Findings, class: Class::MustAsk, reason, under: 20, sets: 63, matched: 33, away: true };
+        let reach = Reach {
+            kind: Kind::Findings,
+            class: Class::MustAsk,
+            reason,
+            under: 20,
+            sets: 63,
+            matched: 33,
+            away: true,
+            words: None,
+        };
         assert_eq!(reach_from(&reach_record(&reach)), good.then_some(reach));
     }
 
@@ -232,14 +240,20 @@ fn routine_repairs_decide_only_under_the_stock_item() {
     assert_eq!(repair.class, wording.class);
     assert!(repair.decided());
     assert_eq!(repair.under, 8);
-    let other = judge(&classes, &Ask { kind: Kind::Findings, ..ask(&[]) });
-    assert_eq!(other.class, Class::Ask);
-    assert!(!other.decided());
-    assert_eq!(other.under, 0);
+    assert_eq!(repair.words.as_ref().map(skein_lib::Name::as_bytes), Some(b"routine repairs after landing".as_slice()));
+    for under in [0, 7] {
+        // Item 7 has no words.
+        let other = judge(&classes, &Ask { kind: Kind::Findings, under, ..ask(&[]) });
+        assert_eq!(other.class, Class::Ask);
+        assert!(!other.decided());
+        assert_eq!(other.under, 0);
+        assert_eq!(other.words, None);
+    }
     let approve = judge(&Classes::default(), &Ask { kind: Kind::Findings, under: 8, ..ask(&[]) });
     assert_eq!(approve.class, Class::MustAsk);
     assert!(!approve.decided());
     assert_eq!(approve.under, 0);
+    assert_eq!(approve.words, None);
 }
 
 #[test]
@@ -278,6 +292,20 @@ fn check_names_wrong_subject_and_duplicate_act() {
 }
 
 #[test]
+fn a_reach_records_all_the_bytes_a_worded_item_admits() {
+    let words = [u8::MAX; WORDS_BYTES]; // Words have a byte bound, not a name grammar.
+    let classes = table(&[item(Subject::Kind(Kind::Wording), &words, Class::Decide)], &[]);
+    assert_eq!(classes.check(), Ok(()));
+    let reach = judge(&classes, &Ask { under: 1, ..ask(&[]) });
+    assert_eq!(reach.words.as_ref().map(skein_lib::Name::as_bytes), Some(words.as_slice()));
+    let mut record = reach_record(&reach);
+    assert_eq!(record.words.as_ref(), words);
+    assert_eq!(reach_from(&record), Some(reach));
+    record.words = Box::default();
+    assert_eq!(reach_from(&record), Some(Reach { words: None, ..reach }));
+}
+
+#[test]
 fn a_reach_round_trips_its_set_name_or_defaults_to_none() {
     use temper_client_protocol_wire::v1;
     for (spelling, name) in [
@@ -294,6 +322,7 @@ fn a_reach_round_trips_its_set_name_or_defaults_to_none() {
             sets: 2,
             matched: 1,
             away: true,
+            words: None,
         };
         let mut record = reach_record(&reach);
         assert_eq!(reach_from(&record), Some(reach));
@@ -444,7 +473,12 @@ fn judgement_uses_the_strictest_subject() {
     ]);
     for (name, classes, ask, (class, reason, under, sets, matched, decided)) in rows {
         let reach = judge(&classes, &ask);
-        assert_eq!(reach, Reach { kind: ask.kind, class, reason, under, sets, matched, away: ask.away }, "{name}");
+        let words = if under == 0 { None } else { skein_lib::Name::from_checked(b"safe") };
+        assert_eq!(
+            reach,
+            Reach { kind: ask.kind, class, reason, under, sets, matched, away: ask.away, words },
+            "{name}"
+        );
         assert_eq!(reach.decided(), decided, "{name}: decision");
     }
 }

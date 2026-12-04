@@ -131,16 +131,22 @@ fn standing_person_group_draws_requester_title_rows_choices_and_terminal_questio
     assert!(!terminal.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::FINDING_ROWS)));
 }
 
-fn deliver_decided(root: &mut d::Domain, watch: skein_lib::Token) {
+fn deliver_decided(
+    root: &mut d::Domain,
+    watch: skein_lib::Token,
+    kind: temper_protocol_reaches::Kind,
+    words: Option<&[u8]>,
+) {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let reach = temper_protocol_reaches::Reach {
-        kind: temper_protocol_reaches::Kind::Tests,
+        kind,
         class: temper_protocol_reaches::Class::Decide,
         reason: temper_protocol_reaches::Reason::Kind,
-        under: 0,
+        under: if words.is_some() { 2 } else { 0 },
         sets: 0,
         matched: 0,
         away: false,
+        words: words.and_then(skein_lib::Name::from_checked),
     };
     let row = w::Decision {
         goal: None,
@@ -374,6 +380,7 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         sets: 0,
         matched: 0,
         away: false,
+        words: None,
     };
     let mut cases = Vec::new();
     for (kind, clause) in [
@@ -419,9 +426,9 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
             "Reached you because it changes one of Shop’s path sets, which asks you unless you’re away.".into(),
         ),
         (
-            Reach { under: 1, ..base },
+            Reach { under: 2, words: skein_lib::Name::from_checked(b"fixes that keep the wire format"), ..base },
             true,
-            "Reached you because it is an implementation choice, which asks you unless you’re away.".into(),
+            "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless you’re away.".into(),
         ),
         (Reach { reason: Reason::Always, ..base }, true, "Reached you because its goal always asks you.".into()),
     ]);
@@ -708,7 +715,7 @@ fn opened_card_and_later_order() {
         d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
         None,
     );
-    deliver_decided(&mut root, decided);
+    deliver_decided(&mut root, decided, temper_protocol_reaches::Kind::Tests, None);
     let view = f::browser_page_view(&root);
     assert!(!has(&view, b"Next:"));
     act(&mut root, needs::Act::Open { object: object(3) });
@@ -837,7 +844,7 @@ fn done_with_and_without_lines_and_home_project() {
         let (mut root, _, decided) =
             fixture_watched(QUESTION, false, u32::from(answered), false, d::address::Filter::ALL, None);
         if decided_rows {
-            deliver_decided(&mut root, decided);
+            deliver_decided(&mut root, decided, temper_protocol_reaches::Kind::Tests, None);
         }
         if answered {
             choose(&mut root, 1);
@@ -867,6 +874,22 @@ fn done_with_and_without_lines_and_home_project() {
             crate::act(&mut view, home, Act::Press),
             Some(d::Action::Pages(pages::Act::Go { address: Address::AllHome }))
         );
+    }
+}
+
+#[test]
+fn decided_rows_draw_their_recorded_rule() {
+    use temper_protocol_reaches::Kind;
+    for (kind, words, expected) in [
+        (Kind::Findings, Some(b"routine repairs after landing".as_slice()), "Allowed: routine repairs after landing."),
+        (Kind::Findings, None, "Allowed: starting work on findings."),
+        (Kind::Tests, Some(b"snapshots only".as_slice()), "Allowed: test-only changes under “snapshots only”."),
+    ] {
+        let (mut root, _, watch) = fixture_watched(QUESTION, false, 0, false, d::address::Filter::ALL, None);
+        deliver_decided(&mut root, watch, kind, words);
+        for view in [f::browser_page_view(&root), f::page_view(&root)] {
+            assert!(has(&view, expected.as_bytes()), "{expected}");
+        }
     }
 }
 

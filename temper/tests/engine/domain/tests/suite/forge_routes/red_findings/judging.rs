@@ -110,7 +110,11 @@ fn routine_repairs_decide_using_stock_or_the_persons_away() {
         assert_eq!(row.why.as_ref(), why.as_bytes());
         assert_eq!(
             row.reach,
-            temper_protocol_reaches::Reach { under, ..decided::reach(Kind::Findings, class, away_on) }
+            temper_protocol_reaches::Reach {
+                under,
+                words: if under == 8 { skein_lib::Name::from_checked(b"routine repairs after landing") } else { None },
+                ..decided::reach(Kind::Findings, class, away_on)
+            }
         );
         assert!(row.reach.decided());
         assert!(world.oracle_documents.iter().any(|(watcher, doc)| *watcher == WATCH

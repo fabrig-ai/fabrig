@@ -171,6 +171,7 @@ pub(super) fn reach(
         sets: 0,
         matched: 0,
         away,
+        words: None,
     }
 }
 
@@ -505,7 +506,11 @@ fn each_callers_person_and_reach_are_kept() {
         matched: 1,
         ..reach(Kind::Implementation, Class::MustAsk, true)
     };
-    let worded = Reach { under: 8, ..reach(Kind::Implementation, Class::Decide, true) };
+    let worded = Reach {
+        under: 8,
+        words: skein_lib::Name::from_checked(b"Fixes that keep the wire format"),
+        ..reach(Kind::Implementation, Class::Decide, true)
+    };
     let always = Some(Reach { reason: Reason::Always, ..reach(Kind::Wording, Class::MustAsk, true) });
     for case in [
         case(

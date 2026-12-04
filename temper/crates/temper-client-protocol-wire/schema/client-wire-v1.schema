@@ -75,7 +75,7 @@ enum PersonFact { to_begin: ToBegin goal_from: GoalFrom keep_asking: KeepAsking 
 record Dismiss { what: PersonFact }
 versioned record Dismissals { dismissed: list 8192 PersonFact }
 enum ReachReason { kind, set: ReachSet, always }
-record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool }
+record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool words: bytes 120 = 0x }
 record SetAway { project: u32 on: bool until: option u64 }
 record Overturn { project: u32 number: u32 }
 record AwayRow { project: u32 since: u64 until: option u64 landed: u64 off: option u64 main: u64 = 0 }

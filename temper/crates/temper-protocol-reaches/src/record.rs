@@ -66,6 +66,21 @@ pub fn reach_record(reach: &Reach) -> v1::Reach {
     maps::reach_to_record(reach)
 }
 
+/// The wire and store share the same empty default for an item's words.
+#[must_use]
+pub fn reach_words_to_record(value: &Option<Name<WORDS_BYTES>>) -> Box<[u8]> {
+    match value {
+        Some(words) => bytes::copy_of(words.as_bytes()),
+        None => Box::default(),
+    }
+}
+
+#[must_use]
+#[expect(clippy::needless_pass_by_value, reason = "the generated maps move decoded fields")]
+pub fn reach_words_to_domain(value: Box<[u8]>) -> Option<Name<WORDS_BYTES>> {
+    if value.is_empty() { None } else { Name::from_checked(&value) }
+}
+
 /// A reach names a set as `.temper/ways.toml` does.
 pub(crate) fn set_name(value: &[u8]) -> Option<Name<32>> {
     if !value.first()?.is_ascii_lowercase() {

@@ -363,6 +363,7 @@ fn launchpad_home_counts_and_explains_its_project_needs() {
         sets: 0,
         matched: 0,
         away: false,
+        words: None,
     };
     let asked = List::from_boxed(Box::new([w::Asked {
         number: 1,

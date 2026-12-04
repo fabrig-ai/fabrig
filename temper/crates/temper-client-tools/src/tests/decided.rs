@@ -48,6 +48,7 @@ fn reach(class: w::ReachClass) -> w::Reach {
         sets: 0,
         matched: 0,
         away: false,
+        words: Box::default(),
     }
 }
 

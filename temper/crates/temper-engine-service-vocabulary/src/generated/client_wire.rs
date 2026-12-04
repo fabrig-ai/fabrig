@@ -256,7 +256,7 @@ pub fn reach_reason_to_record(value: &temper_protocol_reaches::Reason) -> temper
 
 #[must_use]
 pub fn reach_to_record(value: &temper_protocol_reaches::Reach) -> temper_client_protocol_wire::v1::Reach {
-    let temper_protocol_reaches::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, away: field_000006 } = value;
+    let temper_protocol_reaches::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, away: field_000006, words: field_000007 } = value;
     temper_client_protocol_wire::v1::Reach {
         kind: reach_kind_to_record(field_000000),
         class: reach_class_to_record(field_000001),
@@ -264,7 +264,8 @@ pub fn reach_to_record(value: &temper_protocol_reaches::Reach) -> temper_client_
         under: *field_000003,
         sets: *field_000004,
         matched: *field_000005,
-        away: *field_000006
+        away: *field_000006,
+        words: temper_protocol_reaches::reach_words_to_record(field_000007)
     }
 }
 

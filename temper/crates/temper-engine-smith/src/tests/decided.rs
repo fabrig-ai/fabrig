@@ -178,7 +178,7 @@ fn its_answers_read_as_the_design_says() {
     ] {
         let reach = match reach {
             Some((kind, class, reason, away)) => {
-                Some(Reach { kind, class, reason, under: 0, sets: 0, matched: 0, away })
+                Some(Reach { kind, class, reason, under: 0, sets: 0, matched: 0, away, words: None })
             }
             None => None,
         };

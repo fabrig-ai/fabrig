@@ -1668,6 +1668,7 @@ fn why_matches_the_asking_task_and_time_and_waits_for_its_document() {
         sets: 0,
         matched: 0,
         away: false,
+        words: None,
     };
     let other = Reach { kind: Kind::Tests, ..reach };
     let expected = Some(needs::Why::Reach { project: fixtures::PROJECT, reach });

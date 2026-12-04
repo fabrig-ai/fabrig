@@ -2539,6 +2539,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     sets: 0,
                     matched: 0,
                     away: false,
+                    words: None,
                 };
                 let asked = w::Asked {
                     number: 1,
