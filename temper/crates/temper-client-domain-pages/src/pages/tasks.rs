@@ -3,9 +3,10 @@ use super::Request;
 use crate::{Limits, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Latest, Link, Readable, Readout, State, Told, Watchable, contract as c};
+pub use jig_domain_contract::summary::Phase;
 use jig_domain_contract::{
     ops::Active,
-    summary::{Phase, Stage, classify},
+    summary::{Stage, classify},
 };
 use skein_lib::{Duration, Env, List, Map, Queue, Time, Wall};
 
@@ -13,6 +14,7 @@ mod references;
 pub use references::{Piece, dependency, question_number};
 
 const PACE: Duration = Duration::from_secs(2);
+const MINUTE: Duration = Duration::from_secs(60);
 
 /// The exact chip, not a row's counts for its subtree, supplies the census stage.
 #[must_use]
@@ -119,6 +121,9 @@ pub enum RowsState {
 pub struct Tasks {
     project: u32,
     filter: Option<Box<[u8]>>,
+    stuck_focus: Option<u64>,
+    now: Time,
+    age_due: Option<Time>,
     reader: Option<u64>,
     online: bool,
     summary_watch: Option<Handle>,
@@ -191,6 +196,9 @@ impl Tasks {
         Self {
             project,
             filter: None,
+            stuck_focus: None,
+            now: Time::ZERO,
+            age_due: None,
             reader: None,
             online: false,
             summary_watch: None,
@@ -213,12 +221,79 @@ impl Tasks {
 
     pub(super) fn set_filter(&mut self, kind: Option<Box<[u8]>>) {
         self.filter = kind;
+        self.stuck_focus = None;
+    }
+
+    pub(super) fn show_stuck(&mut self, me: Option<&c::Me>, count: u64) {
+        if let Some(filter) = self.filter() {
+            let mut shown = false;
+            if let Some(rows) = self.rows() {
+                for row in rows {
+                    if phase(&row.chip) == Some(Phase::Stuck) && kind(&row.chip, me) == Some(filter) {
+                        shown = true;
+                        break;
+                    }
+                }
+            }
+            if !shown {
+                self.filter = None;
+            }
+        }
+        self.stuck_focus = Some(count);
+    }
+
+    #[must_use]
+    pub const fn stuck_focus(&self) -> Option<u64> {
+        self.stuck_focus
+    }
+
+    #[must_use]
+    pub const fn now(&self) -> Time {
+        self.now
+    }
+
+    pub(super) const fn next_age(&self) -> Option<Time> {
+        self.age_due
+    }
+
+    pub(super) fn advance_ages(&mut self, now: Time) -> bool {
+        self.now = now;
+        if let Some(at) = self.age_due
+            && at <= now
+        {
+            self.age_due = None;
+            self.schedule_ages();
+            return true;
+        }
+        false
+    }
+
+    fn schedule_ages(&mut self) {
+        if let Some(rows) = self.rows()
+            && !rows.is_empty()
+        {
+            if self.age_due.is_none() {
+                let next = self.now.saturating_add(MINUTE);
+                self.age_due = (next > self.now).then_some(next);
+            }
+        } else {
+            self.age_due = None;
+        }
     }
 
     /// Worker rows in task number order, before applying the kind filter.
     #[must_use]
     pub fn rows(&self) -> Option<&[c::TaskLine]> {
         Some(self.census.as_ref()?.rows.as_slice())
+    }
+
+    /// Counts by kind are only whole when the held rows are complete.
+    #[must_use]
+    pub const fn complete(&self) -> bool {
+        match &self.census {
+            Some(census) => census.complete,
+            None => false,
+        }
     }
 
     #[must_use]
@@ -277,6 +352,7 @@ impl Tasks {
     }
 
     pub(super) fn configure(&mut self, env: &Env<Limits>, client: &Client, next: &mut u64, out: &mut Queue<Request>) {
+        self.now = env.now;
         let reconnected = !self.online;
         self.online = client.link().state == Link::Live;
         if !self.online {
@@ -361,6 +437,7 @@ impl Tasks {
         out: &mut Queue<Request>,
     ) -> bool {
         self.online = client.link().state == Link::Live;
+        self.now = env.now;
         let clock = RowClock { wall: env.wall, now: env.now };
         match told {
             Told::Changed { handle } if Some(*handle) == self.summary_watch => {
@@ -403,6 +480,7 @@ impl Tasks {
                 self.references.leave(out);
                 self.window = None;
                 self.census = None;
+                self.age_due = None;
                 self.unavailable = true;
             }
             Told::Page { handle, page } => {
@@ -448,6 +526,7 @@ impl Tasks {
             let mut rows = Map::uncapped();
             collect(&mut rows, self.project, &window.rows, clock);
             self.census = Some(Census::new(rows, !window.more));
+            self.schedule_ages();
             self.refresh_references(next, out);
         }
         self.dirty();
@@ -486,6 +565,7 @@ impl Tasks {
             self.traversal = Some(read);
         } else {
             self.census = Some(Census::new(read.rows, true));
+            self.schedule_ages();
             self.unavailable = false;
             self.refresh_references(next, out);
         }
@@ -546,7 +626,7 @@ fn query(project: u32, phase: Option<c::PhaseClass>) -> c::TaskQuery {
     }
 }
 
-fn handle(next: &mut u64) -> Handle {
+pub(super) fn handle(next: &mut u64) -> Handle {
     let handle = Handle { asker: Owner::Pages.asker(), number: *next };
     *next = next.checked_add(1).expect("page handles fit");
     handle

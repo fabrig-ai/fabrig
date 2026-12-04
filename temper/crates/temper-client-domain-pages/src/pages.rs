@@ -132,6 +132,7 @@ pub struct Pages {
     changes: Option<changes::Changes>,
     waits: Option<waits::Waits>,
     tasks: Option<tasks::Tasks>,
+    task_sheet: Option<Box<task_sheet::TaskSheet>>,
     project_ways: Option<project_ways::ProjectWays>,
     how: Option<how::Open>,
     chats: Option<chats::Chats>,
@@ -331,6 +332,8 @@ pub enum Act {
     MoreGoals,
     MoreWaits,
     RefreshWaits,
+    TasksEarlier,
+    TasksStuck,
     TasksKind {
         kind: Option<Box<[u8]>>,
     },
@@ -453,6 +456,7 @@ impl Pages {
             changes: None,
             waits: None,
             tasks: None,
+            task_sheet: None,
             project_ways: None,
             how: None,
             chats: None,
@@ -654,6 +658,11 @@ impl Pages {
     pub const fn waits(&self) -> Option<&waits::Waits> {
         self.waits.as_ref()
     }
+    #[must_use]
+    pub fn task_sheet(&self) -> Option<&task_sheet::TaskSheet> {
+        self.task_sheet.as_deref()
+    }
+
     #[must_use]
     pub const fn tasks(&self) -> Option<&tasks::Tasks> {
         self.tasks.as_ref()
@@ -1072,6 +1081,17 @@ fn step_with_approvals(
         Event::Act { act: Act::Suggest { .. } | Act::Playground | Act::RetryPlayground } => {
             unreachable!("suggestions are resolved by the root")
         }
+        Event::Act { act: Act::TasksEarlier } => {
+            if let Some(page) = &mut pages.task_sheet {
+                page.earlier(out);
+            }
+        }
+        Event::Act { act: Act::TasksStuck } => {
+            let me = pages.me(client);
+            if let Some(page) = &mut pages.tasks {
+                page.show_stuck(me, pages.shown);
+            }
+        }
         Event::Act { act: Act::TasksKind { kind } } => {
             if let Some(page) = &mut pages.tasks {
                 page.set_filter(kind);
@@ -1110,6 +1130,11 @@ fn step_with_approvals(
         Event::Act { act: act @ (Act::ShowSection { .. } | Act::AddDraft) } => {
             if let Some(chat) = &mut pages.chat {
                 chat.act(env, client, act, &mut pages.serial, out);
+            }
+        }
+        Event::Act { act: Act::Newer } if pages.task_sheet.is_some() => {
+            if let Some(page) = &mut pages.task_sheet {
+                page.newer(out);
             }
         }
         Event::Act {
@@ -1470,6 +1495,12 @@ fn step_with_approvals(
     }
     if let Some(page) = &mut pages.tasks {
         page.configure(env, client, &mut pages.next, out);
+    }
+    if link == Link::Live
+        && pages.task_sheet.is_none()
+        && let Address::Tasks { project, task: Some(number) } = pages.address
+    {
+        select_task(pages, env, project, number, out);
     }
     if let Some(chat) = &mut pages.chat {
         chat.next = chat.next.max(pages.next);
@@ -1842,10 +1873,30 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     {
         return true;
     }
+    if let Told::Changed { handle } | Told::Ended { handle, .. } | Told::Page { handle, .. } = &told
+        && let Some(page) = &mut pages.task_sheet
+        && page.owns(*handle)
+    {
+        return page.told(env.now, client, told, out);
+    }
     page_told(pages, env, client, told, out)
 }
 
+fn select_task(pages: &mut Pages, env: &Env<Limits>, project: u32, number: u64, out: &mut Queue<Request>) {
+    let document = tasks::handle(&mut pages.next);
+    let activity = tasks::handle(&mut pages.next);
+    pages.task_sheet =
+        Some(Box::new(task_sheet::TaskSheet::open(project, number, document, activity, &env.limits, out)));
+}
+
+fn leave_task_sheet(pages: &mut Pages, out: &mut Queue<Request>) {
+    if let Some(page) = pages.task_sheet.take() {
+        page.leave(out);
+    }
+}
+
 fn leave_tasks(pages: &mut Pages, out: &mut Queue<Request>) {
+    leave_task_sheet(pages, out);
     if let Some(mut page) = pages.tasks.take() {
         page.leave(out);
     }
@@ -1897,6 +1948,12 @@ pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Que
     pages.team.fire(env.now, out);
     if let Some(page) = &mut pages.tasks {
         page.fire(env.now, &mut pages.next, out);
+        if page.advance_ages(env.now) {
+            pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
+        }
+    }
+    if let Some(page) = &mut pages.task_sheet {
+        page.fire(env.now, out);
     }
     if let Some(inbox) = &mut pages.inbox {
         inbox.fire(env.now, out);
@@ -1934,9 +1991,16 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
         Some(page) => page.next_deadline(),
         None => None,
     };
+    let sheet = match pages.task_sheet() {
+        Some(page) => page.next_deadline(),
+        None => None,
+    };
     activity::earliest(
         activity::earliest(
-            activity::earliest(activity::earliest(remembered, inbox), pages.team.next_deadline()),
+            activity::earliest(
+                activity::earliest(activity::earliest(remembered, inbox), sheet),
+                pages.team.next_deadline(),
+            ),
             pages.limit_settings.next_deadline(),
         ),
         activity::earliest(
@@ -1944,7 +2008,7 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
             activity::earliest(
                 activity::earliest(pages.needs.next_deadline(), home::next_deadline(pages)),
                 match &pages.tasks {
-                    Some(page) => page.next_deadline(),
+                    Some(page) => activity::earliest(page.next_deadline(), page.next_age()),
                     None => None,
                 },
             ),
@@ -2079,6 +2143,9 @@ fn went(
         if let Some(page) = &pages.tasks
             && page.project() == project
         {
+            if pages.address != address {
+                leave_task_sheet(pages, out);
+            }
             pages.needs.went(&pages.address, &address, returned);
             pages.switcher.went(&address);
             pages.address = address;
@@ -2928,6 +2995,8 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::MoreGoals
         | Act::MoreWaits
         | Act::RefreshWaits
+        | Act::TasksEarlier
+        | Act::TasksStuck
         | Act::TasksKind { .. }
         | Act::ChatFilter { .. }
         | Act::ClosedChats
@@ -3142,8 +3211,12 @@ fn awaits_first_read(thread: &jig_client::thread::Thread) -> bool {
 }
 
 fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<Request>) {
+    if let Some(page) = &mut pages.task_sheet {
+        page.link(link, out);
+    }
     match link {
         Link::SignedOut | Link::OutOfDate => {
+            leave_task_sheet(pages, out);
             if let Some(home) = &mut pages.home {
                 home.pause_looks();
             }

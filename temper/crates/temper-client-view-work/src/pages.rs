@@ -26,6 +26,7 @@ mod offers;
 pub mod only_you;
 pub mod session;
 pub mod task;
+pub mod tasks;
 pub mod tell;
 pub mod terminal;
 pub mod waits;

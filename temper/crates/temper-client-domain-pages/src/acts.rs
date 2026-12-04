@@ -185,6 +185,8 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::MoreGoals
         | Act::MoreWaits
         | Act::RefreshWaits
+        | Act::TasksEarlier
+        | Act::TasksStuck
         | Act::TasksKind { .. }
         | Act::GoalsFilter { .. }
         | Act::ChatFilter { .. }

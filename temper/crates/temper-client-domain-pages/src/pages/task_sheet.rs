@@ -134,6 +134,15 @@ impl TaskSheet {
         }
     }
 
+    /// Rejoin the tail if the bounded window dropped its newer edge.
+    pub(super) fn newer(&mut self, out: &mut Queue<Request>) {
+        if let Some(calls) = &mut self.calls
+            && let Some(read) = calls.thread.newer()
+        {
+            calls.asking.ask(self.activity, read, out);
+        }
+    }
+
     #[must_use]
     pub fn next_deadline(&self) -> Option<Time> {
         let activity = match &self.calls {
@@ -150,6 +159,10 @@ impl TaskSheet {
         if let Some(calls) = &mut self.calls {
             calls.asking.fire(now, self.activity, out);
         }
+    }
+
+    pub(super) fn owns(&self, handle: Handle) -> bool {
+        Some(handle) == self.document || (self.calls.is_some() && self.activity == handle)
     }
 
     pub fn told(&mut self, now: Time, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
