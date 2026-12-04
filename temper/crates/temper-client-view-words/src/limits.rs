@@ -69,7 +69,8 @@ impl Limits {
         // Builders draws each admitted host name whole, as name and text (client/pages/README.md).
         let builder_name = jig_client::contract::PROGRAM_HOST_NAME.checked_mul(2)?;
         let markdown = skein_ui::markdown::max_nodes(receiving.text)?;
-        let cards = card_nodes(receiving, markdown)?;
+        let card = card_nodes(receiving, markdown)?;
+        let inbox_cards = card.checked_mul(temper_client_domain::pages::inbox::card_capacity(receiving.reads))?;
         // Each watched task has one card at its first anchor: sixteen structural
         // nodes plus the result's markdown, and one region for live delegates.
         let delegations = temper_client_domain::pages::delegation::bound(domain);
@@ -178,7 +179,10 @@ impl Limits {
             .checked_add(16_u32.checked_mul(2)?)?
             .checked_add(receiving.rows.checked_mul(2)?)?
             .checked_add(64)?;
-        let structural = cards
+        // Inbox's full cards and Chat's anchored delegate cards are on different
+        // pages. Keep the extra standalone card on either page.
+        let structural = card
+            .checked_add(inbox_cards.max(delegated))?
             // Limits' bounded page: heading, definition, figures, unit, timing and held bytes per row.
             .checked_add(
                 temper_client_protocol_wire::v1::CEILINGS.limits_answer_rows.checked_mul(26)?.checked_add(14)?,
@@ -191,7 +195,6 @@ impl Limits {
             .checked_add(follows_nodes)?
             .checked_add(file_nodes)?
             .checked_add(turns)?
-            .checked_add(delegated)?
             .checked_add(goal)?
             .checked_add(agent)?
             .checked_add(receiving.rows.checked_mul(32)?)?
@@ -350,9 +353,7 @@ fn card_nodes(receiving: &jig_client::DomainLimits, markdown: u32) -> Option<u32
         .checked_add(receiving.rows.checked_mul(20)?)?
         .checked_add(32)?;
     // Conversation controls share one slot.
-    let card = proposed.checked_mul(receiving.rows)?.checked_add(129)?;
-    let cards = card.checked_mul(temper_client_domain::pages::inbox::card_capacity(receiving.reads).checked_add(1)?)?;
-    Some(cards)
+    proposed.checked_mul(receiving.rows)?.checked_add(129)
 }
 /// Refuses unrepresentable UI limits, account row counts and phrase capacity.
 #[must_use]
