@@ -98,10 +98,17 @@ holds them while the link is slow are temper's, and this document's.
   bytes after them gather afresh.
 - **A later process the same way:** one that begins while an earlier
   one's records still wait gathers and leaves out as above, its begin
-  waiting its turn. So a job holds at most a record told, a chunk
-  gathering, a gap, and the tails of its two latest processes: the
+  waiting its turn. Each process whose records wait keeps its own:
+  its begin, one chunk gathered, a gap, its tail and its end, none
+  folded into another's; so a job holds a record told and, for each
+  such process, at most a chunk and a tail. A job's processes are few,
+  two for a merge and two for each conflicting member of a prepare
+  (2), so the hold stays bounded without a rule across processes: the
   hub's room (`output.room_bytes`, jig's `protocol/channel/output.md`, 4)
-  bounds what waits up the link, and the worker's own bounds the rest.
+  bounds what waits up the link, and these bounds the rest (2026-12-04,
+  on the chunking change's question: a bound of two tails a job would
+  fold a third process's tail into a gap, a rule of its own for a stall
+  rare enough not to need it).
 
 ## 5. The end
 
