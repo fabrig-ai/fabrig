@@ -19,10 +19,17 @@ struct Pending {
     cookie: u64,
     deadline: Time,
     phase: Phase,
-    offer: bool,
+    mode: Mode,
     /// A settlement may be retransmitted with the same outcome. Admissions
     /// have no retained encoding and fail closed on a lost answer.
     settlement: Option<Box<[u8]>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Mode {
+    Push,
+    Offer,
+    Publication,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -72,6 +79,11 @@ pub(crate) fn start(
             None => None,
         };
         let (offer, rewind, documents, documents_parent) = match admission {
+            checkout::Admission::Publication { base } => {
+                let ask = wire::Ask::AdmitPublication { tag, branch, base: base.raw(), commit: commit.raw() };
+                request(domain, env, client, hold, (hosting.run, hosting.attempt), ask, None, out);
+                return;
+            }
             checkout::Admission::Ordinary => (None, false, None, None),
             checkout::Admission::Rewind => (None, true, None, None),
             checkout::Admission::Documents { change, parent } => {
@@ -162,16 +174,18 @@ fn request(
     let state = &mut domain.push_admits;
     state.cookie = state.cookie.checked_add(1).expect("push ask lifetime");
     let cookie = state.cookie;
-    let offer = match &ask {
-        wire::Ask::Admit { offer, .. } => offer.is_some(),
-        wire::Ask::CheckOfferWay { .. }
+    let mode = match &ask {
+        wire::Ask::Admit { offer: Some(_), .. } => Mode::Offer,
+        wire::Ask::AdmitPublication { .. } => Mode::Publication,
+        wire::Ask::Admit { offer: None, .. }
+        | wire::Ask::CheckOfferWay { .. }
         | wire::Ask::Documents(_)
         | wire::Ask::Reds
         | wire::Ask::Results(_)
-        | wire::Ask::Landed { .. } => false,
+        | wire::Ask::Landed { .. } => Mode::Push,
     };
     let pending =
-        Pending { hold, run, attempt, cookie, deadline: deadline(env), phase: Phase::Encoding, offer, settlement };
+        Pending { hold, run, attempt, cookie, deadline: deadline(env), phase: Phase::Encoding, mode, settlement };
     assert!(state.pending.insert(client, pending).expect("one hold per slot").is_none(), "one push ask per hold");
     out.push(Request::AdmitAsk { client, cookie, ask });
 }
@@ -276,6 +290,7 @@ pub(crate) fn decoded(
             Some(wire::Answer::Unadmitted { words }) => Err(words),
             Some(
                 wire::Answer::Admitted
+                | wire::Answer::PublicationAdmitted
                 | wire::Answer::Offered { .. }
                 | wire::Answer::Landed
                 | wire::Answer::Unlanded
@@ -295,14 +310,18 @@ pub(crate) fn decoded(
     }
     let pending = domain.push_admits.pending.remove(&client).expect("just found");
     let answer = match answer {
-        Some(wire::Answer::Offered { number, way, standing }) if pending.offer => {
+        Some(wire::Answer::Offered { number, way, standing }) if pending.mode == Mode::Offer => {
             let offer = checkout::Offer { number, way };
             Ok(if standing { checkout::Admitted::StandingOffer(offer) } else { checkout::Admitted::Offer(offer) })
         }
-        Some(wire::Answer::Admitted) if !pending.offer => Ok(checkout::Admitted::Push),
+        Some(wire::Answer::Admitted) if pending.mode == Mode::Push => Ok(checkout::Admitted::Push),
+        Some(wire::Answer::PublicationAdmitted) if pending.mode == Mode::Publication => {
+            Ok(checkout::Admitted::Publication)
+        }
         Some(wire::Answer::Unadmitted { words }) => Err(words),
         Some(
             wire::Answer::Admitted
+            | wire::Answer::PublicationAdmitted
             | wire::Answer::Kept
             | wire::Answer::Landed
             | wire::Answer::Unlanded

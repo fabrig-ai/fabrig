@@ -1894,7 +1894,9 @@ fn supplied_landing_cannot_invent_eligibility_or_change_saved_semantics() {
             | Start::Write { .. }
             | Start::Merge { .. }
             | Start::Merged { .. } => (false, false, true),
-            Start::Base { .. } | Start::Replay { .. } | Start::Commit { .. } => (false, false, false),
+            Start::Base { .. } | Start::Replay { .. } | Start::Commit { .. } | Start::PublishWays { .. } => {
+                (false, false, false)
+            }
         };
         let mut h = Harness::new(MERGES);
         let repo = Repository { start, ..retry_repository() };

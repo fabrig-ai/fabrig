@@ -185,7 +185,7 @@ pub fn valid_reference(reference: &[u8]) -> bool {
         && valid_components(name)
 }
 
-fn valid_components(name: &[u8]) -> bool {
+pub(crate) fn valid_components(name: &[u8]) -> bool {
     let mut start = 0_usize;
     for (index, byte) in name.iter().enumerate() {
         if *byte == b'/' {

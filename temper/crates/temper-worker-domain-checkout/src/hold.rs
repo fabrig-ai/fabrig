@@ -255,6 +255,7 @@ struct Holding {
     preserve: bool,
     recovering: bool,
     recovered: bool,
+    publication_started: bool,
     /// The project's bound, or `u32::MAX` when only the worker's bound applies.
     rerun_bound: u32,
     original_starts: Box<[(u32, Start)]>,
@@ -580,6 +581,12 @@ enum PushStep {
         commit: Commit,
         expected: Option<Commit>,
     },
+    AdmitPublication {
+        commit: Commit,
+    },
+    Publish {
+        commit: Commit,
+    },
     Dependency {
         repository: u32,
         head: Commit,
@@ -682,6 +689,7 @@ pub(crate) fn prepare(
         preserve: false,
         recovering: false,
         recovered: false,
+        publication_started: false,
         rerun_bound: rerun.unwrap_or(u32::MAX),
         original_starts: Box::new([]),
         arrived: env.now,
@@ -807,6 +815,11 @@ fn start(domain: &mut Domain, env: &Env<Limits>, hold: Token, to: To, message: M
             let push = Push::new(&hold.holding, to, message);
             end_push(&hold.holding, push, Asked::Abort, out)
         }
+        State::Ready
+            if let [Repository { start: Start::PublishWays { .. }, .. }] = hold.holding.repositories.as_ref() =>
+        {
+            begin_publication(&mut hold.holding, id, to, message, out)
+        }
         State::Ready => begin(&hold.holding, id, to, message, env, out),
         State::Reds(mut running) => {
             if running.push.is_none() {
@@ -867,7 +880,7 @@ pub(crate) fn dependency_landed(
 fn admitted_push(answer: Result<Admitted, Box<[u8]>>) -> Result<(), Box<[u8]>> {
     match answer {
         Ok(Admitted::Push) => Ok(()),
-        Ok(Admitted::Offer(_) | Admitted::StandingOffer(_)) => {
+        Ok(Admitted::Publication | Admitted::Offer(_) | Admitted::StandingOffer(_)) => {
             Err(b"the engine answered a different ask".as_slice().into())
         }
         Err(why) => Err(why),
@@ -891,6 +904,9 @@ pub(crate) fn push_admission(
                 Ok(()) => documents::begin(&hold.holding, id, push, env, out),
                 Err(words) => offer::refused(&hold.holding, push, repository, words, out),
             }
+        }
+        State::Pushing { push, step: PushStep::AdmitPublication { commit }, asked } => {
+            publication_admitted(&hold.holding, id, (push, commit, asked), answer, env, out)
         }
         State::Pushing { push, step: PushStep::Documents(step @ documents::Step::Admit { .. }), asked } => {
             documents::answer(&hold.holding, id, push, step, asked, admitted_push(answer), env, out)
@@ -997,6 +1013,7 @@ fn waiting_for_answer(step: &PushStep) -> bool {
     match step {
         PushStep::CheckOfferWay { .. }
         | PushStep::Dependency { .. }
+        | PushStep::AdmitPublication { .. }
         | PushStep::AdmitPush { .. }
         | PushStep::Documents(documents::Step::Admit { .. } | documents::Step::Tell { .. }) => true,
         PushStep::Documents(
@@ -1013,6 +1030,7 @@ fn waiting_for_answer(step: &PushStep) -> bool {
         | PushStep::Offer { .. }
         | PushStep::CompareLanding { .. }
         | PushStep::Commit { .. }
+        | PushStep::Publish { .. }
         | PushStep::Push { .. }
         | PushStep::Verify { .. } => false,
     }
@@ -1113,6 +1131,7 @@ fn ask(domain: &mut Domain, env: &Env<Limits>, hold: Token, now: Asked, out: &mu
             } else if waiting_for_answer(&step) {
                 if let PushStep::CheckOfferWay { .. }
                 | PushStep::AdmitPush { .. }
+                | PushStep::AdmitPublication { .. }
                 | PushStep::Documents(documents::Step::Admit { .. }) = step
                 {
                     out.push(Request::WithdrawAdmission { client: hold.holding.client });
@@ -2502,6 +2521,7 @@ fn checked_out_merge(holding: &mut Holding, repository: u32, ours: Commit, base:
         | Start::Prepare { .. }
         | Start::Head { .. }
         | Start::Write { .. }
+        | Start::PublishWays { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
@@ -2521,7 +2541,7 @@ fn start_want(start: &Start) -> Want {
         | Start::Head { branch, .. }
         | Start::Write { branch, .. }
         | Start::Merged { branch, .. } => Want::Branch { branch: copy_of(branch) },
-        Start::Commit { commit } => Want::Commit { commit: *commit },
+        Start::Commit { commit } | Start::PublishWays { base: commit, .. } => Want::Commit { commit: *commit },
         Start::Prepare { request } => Want::Commit { commit: request.from },
     }
 }
@@ -2653,6 +2673,7 @@ fn fetched_start(holding: &mut Holding, repository: u32, ours: Commit) -> Next {
         | Start::Prepare { .. }
         | Start::Head { .. }
         | Start::Write { .. }
+        | Start::PublishWays { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
@@ -2680,6 +2701,7 @@ fn after_start(holding: &Holding, repository: u32, ours: Commit, pin: Option<Com
         | Start::Prepare { .. }
         | Start::Head { .. }
         | Start::Write { .. }
+        | Start::PublishWays { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
@@ -2713,6 +2735,7 @@ fn after_replaced_pin(holding: &Holding, repository: u32, ours: Commit, pushed: 
         | Start::Prepare { .. }
         | Start::Head { .. }
         | Start::Write { .. }
+        | Start::PublishWays { .. }
         | Start::Commit { .. } => {
             let pushed = if nth(holding, repository).copy { pushed } else { Some(ours) };
             Next::Step(PrepareStep::CheckOut { repository, commit: ours, landing: None, pushed })
@@ -3209,6 +3232,58 @@ fn begin(
     offer::preflight(holding, id, push, env, out)
 }
 
+fn publication_admitted(
+    holding: &Holding,
+    id: Id<Hold>,
+    (push, commit, asked): (Push, Commit, Asked),
+    answer: Result<Admitted, Box<[u8]>>,
+    env: &Env<Limits>,
+    out: &mut Queue<Request>,
+) -> State {
+    let Start::PublishWays { branch, .. } = &nth(holding, 0).start else { unreachable!("publication start") };
+    let why = match answer {
+        Ok(Admitted::Publication) => {
+            io(id, admission::leased_op(holding, 0, branch.clone(), commit, None), env, out);
+            return State::Pushing { push, step: PushStep::Publish { commit }, asked };
+        }
+        Ok(Admitted::Push | Admitted::Offer(_) | Admitted::StandingOffer(_)) => {
+            b"the engine answered a different ask".as_slice().into()
+        }
+        Err(why) => why,
+    };
+    let landing = Landing::Unadmitted { words: admission::refusal(branch, &why) };
+    complete_push(holding, id, push, 0, landing, asked, env, out)
+}
+
+fn begin_publication(holding: &mut Holding, id: Id<Hold>, to: To, message: Message, out: &mut Queue<Request>) -> State {
+    let Start::PublishWays { base, branch, .. } = &nth(holding, 0).start else { unreachable!("publication start") };
+    let To::Branches { way: None } = to else {
+        answer(holding.client, &to, Outcome::Refused { refusal: Refusal::Invalid }, out);
+        return State::Ready;
+    };
+    if holding.publication_started {
+        answer(holding.client, &to, Outcome::Refused { refusal: Refusal::Invalid }, out);
+        return State::Ready;
+    }
+    let commit = tips(holding, 0).head;
+    admission::ask_with(
+        holding,
+        id,
+        0,
+        branch.clone(),
+        None,
+        commit,
+        crate::Admission::Publication { base: *base },
+        out,
+    );
+    holding.publication_started = true;
+    State::Pushing {
+        push: Push::new(holding, to, message),
+        step: PushStep::AdmitPublication { commit },
+        asked: Asked::Nothing,
+    }
+}
+
 /// Pushing, from the repository at `from`: commits the next writable one, a
 /// read-only one being unchanged, or, with none left, answers.
 fn push_from(
@@ -3306,9 +3381,39 @@ fn pushed(
 ) -> State {
     let (repository, landing) = match step {
         PushStep::Documents(step) => return documents::pushed(holding, id, push, step, asked, done, env, out),
-        PushStep::CheckOfferWay { .. } | PushStep::Dependency { .. } | PushStep::AdmitPush { .. } => {
+        PushStep::CheckOfferWay { .. }
+        | PushStep::Dependency { .. }
+        | PushStep::AdmitPush { .. }
+        | PushStep::AdmitPublication { .. } => {
             unreachable!("an application answer has no IO terminal")
         }
+        // Never verify or retry an uncertain create. A ref at the proposed
+        // commit cannot tell a lost success from a concurrent creation.
+        PushStep::Publish { commit } => (
+            0,
+            match done {
+                Done::Succeeded => Landing::Landed { commit },
+                Done::Exists => Landing::Moved,
+                failed @ (Done::Failed { .. } | Done::FailedWithOutput { .. }) => failed_landing(failed),
+                Done::Rejected
+                | Done::Fetched { .. }
+                | Done::Committed { .. }
+                | Done::Unchanged
+                | Done::DocumentFiles { .. }
+                | Done::InvalidDocuments(_)
+                | Done::Results { .. }
+                | Done::Paths { .. }
+                | Done::Looked { .. }
+                | Done::Message { .. }
+                | Done::Brings { .. }
+                | Done::Replayed { .. }
+                | Done::FinishHook { .. }
+                | Done::ParentUnreachable { .. }
+                | Done::IsAncestor { .. }
+                | Done::Merged
+                | Done::Conflicted { .. } => Landing::Failed,
+            },
+        ),
         PushStep::ReadPush { target, commit } => {
             return admission::read_done(holding, id, push, target, commit, asked, done, env, out);
         }
@@ -3959,6 +4064,11 @@ fn fits(spec: &Spec, limits: &Limits) -> bool {
                     && repository.save.is_none()
                     && skein_lib::len_u64(request.title.len()) <= u64::from(limits.message_bytes)
             }
+            Start::PublishWays { branch, request, .. } => {
+                repositories == 1
+                    && spec.documents.is_none()
+                    && crate::write::publication_fits(repository, branch, request, limits)
+            }
             Start::Write { branch, request } => {
                 repositories == 1 && crate::write::fits(repository, branch, request, limits)
             }
@@ -4065,6 +4175,7 @@ fn matches_prepare(start: &Start) -> bool {
         Start::Prepare { .. } => true,
         Start::Head { .. }
         | Start::Write { .. }
+        | Start::PublishWays { .. }
         | Start::Base { .. }
         | Start::Branch { .. }
         | Start::Replay { .. }
@@ -4108,6 +4219,7 @@ fn landing_branch(repository: &Repository) -> Option<&[u8]> {
         | Start::Prepare { .. }
         | Start::Head { .. }
         | Start::Write { .. }
+        | Start::PublishWays { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Merge { .. }
@@ -4125,6 +4237,7 @@ fn creates_base(holding: &Holding, repository: u32) -> bool {
         | Start::Prepare { .. }
         | Start::Head { .. }
         | Start::Write { .. }
+        | Start::PublishWays { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
@@ -4322,6 +4435,7 @@ fn expire_before_step(hold: &mut Hold, now: Time, out: &mut Queue<Request>) -> b
         PushStep::CheckOfferWay { .. }
         | PushStep::Offer { .. }
         | PushStep::ReadPush { .. }
+        | PushStep::AdmitPublication { .. }
         | PushStep::AdmitPush { .. }
         | PushStep::Dependency { .. }
         | PushStep::CatchUp { .. }
@@ -4330,6 +4444,7 @@ fn expire_before_step(hold: &mut Hold, now: Time, out: &mut Queue<Request>) -> b
         | PushStep::Design { .. }
         | PushStep::CompareLanding { .. }
         | PushStep::Commit { .. }
+        | PushStep::Publish { .. }
         | PushStep::Push { .. }
         | PushStep::Verify { .. } => false,
     };

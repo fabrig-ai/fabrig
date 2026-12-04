@@ -4,7 +4,11 @@ use jig_domain_link::{JobBound, JobKind};
 use skein_lib::{Duration, Token};
 use temper_fake_checkout::git::Remote;
 use temper_worker_checkout_world::translate;
-use temper_worker_domain::{Event, checkout::write, host, tooling, wire};
+use temper_worker_domain::{
+    Event,
+    checkout::{git, write},
+    host, tooling, wire,
+};
 
 const REMOTE: &[u8] = b"org/jobs";
 const PUSH: &[u8] = b"topic";
@@ -28,11 +32,19 @@ pub enum Delivery {
 }
 
 fn world() -> World {
-    let bound = JobBound { kind: JobKind(7), spec: 131_072, result: 512, deadline: Duration::from_secs(600) };
+    write_world(718, tooling::WRITE_KIND, b"write")
+}
+
+fn write_world(seed: u64, kind: JobKind, verb: &[u8]) -> World {
+    let bound = JobBound { kind, spec: 131_072, result: 512, deadline: Duration::from_secs(600) };
     let mut limits = crate::limits();
     limits.tooling.file_bytes = bound.spec;
     limits.host.detail_bytes = 512;
-    let mut world = World::new(718, tooling::Kind { bound, verb: b"write".as_slice().into(), delivers: true }, limits);
+    if kind == tooling::PUBLISH_WAYS_KIND {
+        limits.host.application_ask_bytes = 1024;
+        limits.host.application_answer_bytes = 512;
+    }
+    let mut world = World::new(seed, tooling::Kind { bound, verb: verb.into(), delivers: true }, limits);
     world.title = MESSAGE.into();
     world
 }
@@ -259,4 +271,177 @@ fn refused(world: &mut World, event: Event, expected: &[u8]) -> Result<(), Strin
     assert_eq!(world.workspace, None, "write admission refuses before allocating a workspace");
     assert_eq!(world.report.pushes, 0);
     end(world)
+}
+
+pub const PUBLISH_BRANCH: &[u8] = b"ways-7";
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Publication {
+    Fresh,
+    Identical,
+    MovedBase,
+    AtProposal,
+    Collision,
+    LostAfterCollision,
+    LostAfterCreate,
+    Denied,
+    WrongAnswer,
+    AdmissionLost,
+    Refused,
+}
+
+fn publish_assignment(files: &[(&[u8], &[u8])], base: u64) -> Event {
+    let mut event = assign(files, base);
+    let Event::AssignJob { job, items: Ok(items), .. } = &mut event else { unreachable!("job fixture") };
+    job.kind = tooling::PUBLISH_WAYS_KIND;
+    items.repositories[0].access = wire::Access::CreateOnly { branch: PUBLISH_BRANCH.into() };
+    items.repositories[0].admit = true;
+    items.repositories[0].tag = 11;
+    event
+}
+
+/// The two boundaries can be joined to the wire and the Git transcript in the focused suite.
+pub fn publication(
+    seed: u64,
+    case: Publication,
+    assignment: impl FnOnce(Event) -> Event,
+    receipt: impl FnOnce(git::Op, git::Done) -> git::Done,
+) -> Result<Option<wire::Publication>, String> {
+    use Publication::{
+        AdmissionLost, AtProposal, Collision, Denied, Fresh, Identical, LostAfterCollision, LostAfterCreate, MovedBase,
+        Refused, WrongAnswer,
+    };
+    let mut world = write_world(seed, tooling::PUBLISH_WAYS_KIND, b"publish ways");
+    for (path, text) in
+        [(HOOK, b"deliver-script".as_slice()), (b".temper/ci.toml", b"ci"), (b".temper/areas.toml", b"areas")]
+    {
+        world.forge.advance(REMOTE, b"main", path, text);
+    }
+    if matches!(case, Identical | AtProposal) {
+        for (path, text) in BATCH {
+            world.forge.advance(REMOTE, b"main", path, text);
+        }
+    }
+    let base = world.forge.branch(REMOTE, b"main").expect("pinned main tip");
+    let main = if case == MovedBase { world.forge.advance(REMOTE, b"main", b"new", b"later tip") } else { base };
+    let unrelated = world.forge.branch(REMOTE, PUSH).expect("ordinary write branch");
+    if matches!(case, AtProposal | LostAfterCollision) {
+        world.forge.create_branch(REMOTE, PUBLISH_BRANCH, base).expect("pre-existing destination");
+    }
+    let admitted = match case {
+        Denied => Some(wire::Answer::Unadmitted { words: b"wrong branch".as_slice().into() }),
+        WrongAnswer => Some(wire::Answer::Admitted),
+        AdmissionLost => None,
+        Fresh | Identical | MovedBase | AtProposal | Collision | LostAfterCollision | LostAfterCreate | Refused => {
+            Some(wire::Answer::PublicationAdmitted)
+        }
+    };
+    world.publication_answer = admitted;
+    world.event(Event::Ready)?;
+    assert_eq!(world.report.kinds[0].kind, tooling::PUBLISH_WAYS_KIND);
+    world.event(assignment(publish_assignment(BATCH, base)))?;
+    let Some(wire::Ask::AdmitPublication { tag, branch, base: pinned, commit }) = world.publication_ask.take() else {
+        panic!("the final head and scoped target must be admitted before Git: {:?}", world.report.answer);
+    };
+    assert_eq!((tag, branch.as_ref(), pinned), (11, PUBLISH_BRANCH, translate::commit(base).raw()));
+    let proposed = translate::fake(git::Commit::new(commit));
+    check_overlay(&world, base, proposed, matches!(case, Identical | AtProposal));
+    let expected = match case {
+        Denied | WrongAnswer | AdmissionLost => {
+            assert_eq!(world.report.pushes, 0, "no Create without its own admission");
+            assert_eq!(world.forge.branch(REMOTE, PUBLISH_BRANCH), None);
+            None
+        }
+        Fresh | Identical | MovedBase | AtProposal | Collision | LostAfterCollision | LostAfterCreate | Refused => {
+            let (owner, op) = world.take_create();
+            let git::Op::Create { branch, commit: at, .. } = &op else { unreachable!("create checked above") };
+            assert_eq!((branch.as_ref(), at.raw()), (PUBLISH_BRANCH, commit));
+            if case == Collision {
+                world.forge.create_branch(REMOTE, PUBLISH_BRANCH, unrelated).expect("another writer wins the lease");
+            }
+            let before = world.forge.branch(REMOTE, PUBLISH_BRANCH);
+            let (after, expected, done) = if case == Refused {
+                (before, None, git::Done::Failed { fault: git::Fault::Refused })
+            } else {
+                let done = translate::perform(&mut world.forge, &mut world.disk, op.clone());
+                if matches!(case, LostAfterCollision | LostAfterCreate) {
+                    (before.or(Some(proposed)), None, git::Done::Failed { fault: git::Fault::Broken })
+                } else if before.is_some() {
+                    assert_eq!(done, git::Done::Exists);
+                    (before, Some(wire::Publication::Exists), done)
+                } else {
+                    assert_eq!(done, git::Done::Succeeded);
+                    (Some(proposed), Some(wire::Publication::Pushed { commit }), done)
+                }
+            };
+            world.event(Event::Done { owner, done: receipt(op, done) })?;
+            assert_eq!(world.report.pushes, 1);
+            assert_eq!(world.forge.branch(REMOTE, PUBLISH_BRANCH), after, "no subsequent operation changes the ref");
+            expected
+        }
+    };
+    let answer = world.report.answer.take().expect("publish ways answered once");
+    assert_eq!(world.publication, expected);
+    match expected {
+        Some(_) => {
+            let host::JobEnding::Finished { work, .. } = answer else { panic!("definite receipt: {answer:?}") };
+            assert_eq!((work.left, work.saved), (None, None), "publication is not a retained delivery destination");
+            assert_eq!(world.domain.job_why(RUN, ATTEMPT), None);
+            world.event(Event::Lost)?;
+            world.event(Event::Ready)?;
+            assert_eq!(world.publication, expected, "replayed answer keeps the original receipt");
+        }
+        None => {
+            let host::JobEnding::Failed { failure: host::JobFailure::Undelivered(_), .. } = answer else {
+                panic!("no definitive receipt after denied or uncertain delivery: {answer:?}");
+            };
+        }
+    }
+    assert_eq!(world.forge.branch(REMOTE, b"main"), Some(main));
+    assert_eq!(world.forge.branch(REMOTE, PUSH), Some(unrelated));
+    end(&mut world)?;
+    Ok(expected)
+}
+
+fn check_overlay(world: &World, base: u64, proposed: u64, unchanged: bool) {
+    if unchanged {
+        assert_eq!(proposed, base);
+    } else {
+        assert_eq!(world.forge.parent(proposed), Some(base));
+        assert_eq!(world.forge.merge_parent(proposed), None);
+        let mut tree = world.forge.tree(base);
+        for (path, text) in BATCH {
+            tree.insert(path.to_vec(), text.to_vec());
+        }
+        assert_eq!(world.forge.tree(proposed), tree);
+        assert_eq!(world.forge.message(proposed), MESSAGE);
+    }
+}
+
+pub fn invalid_publication() -> Result<(), String> {
+    for (case, expected) in [
+        ("ordinary writable", b"publish ways requires one create-only branch".as_slice()),
+        ("glob", b"publication branch".as_slice()),
+        ("unadmitted", b"publish ways requires one admitted create-only branch".as_slice()),
+        ("unpinned", b"publish ways requires a pinned base".as_slice()),
+        ("other job", b"create-only access requires publish ways".as_slice()),
+        ("invalid path", b"write request".as_slice()),
+    ] {
+        let mut world = write_world(718, tooling::PUBLISH_WAYS_KIND, b"publish ways");
+        let base = world.forge.branch(REMOTE, b"main").expect("base");
+        let mut event = publish_assignment(BATCH, base);
+        let Event::AssignJob { job, items: Ok(items), spec: Ok(spec) } = &mut event else { unreachable!("fixture") };
+        let item = &mut items.repositories[0];
+        match case {
+            "ordinary writable" => item.access = repository(base).access,
+            "glob" => item.access = wire::Access::CreateOnly { branch: b"ways-*".as_slice().into() },
+            "unadmitted" => item.admit = false,
+            "unpinned" => item.start = wire::Start::Branch { branch: b"main".as_slice().into() },
+            "other job" => job.kind = tooling::WRITE_KIND,
+            "invalid path" => spec.write.as_mut().expect("write").files[0].path = b"README.md".as_slice().into(),
+            _ => unreachable!("named cases"),
+        }
+        refused(&mut world, event, expected)?;
+    }
+    Ok(())
 }

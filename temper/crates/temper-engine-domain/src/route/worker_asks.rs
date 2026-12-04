@@ -77,7 +77,7 @@ pub(super) fn take_up(
             forge_route::reds::check_results(domain, env, decision, context, attempt, results);
             Answer::Kept
         }
-        ask @ (Ask::Reds | Ask::Landed { .. } | Ask::CheckOfferWay { .. }) => {
+        ask @ (Ask::Reds | Ask::Landed { .. } | Ask::CheckOfferWay { .. } | Ask::AdmitPublication { .. }) => {
             wire::answer(domain, context, attempt, ask)
         }
     };

@@ -71,7 +71,7 @@ fn repository(repository: wire::Repository) -> checkout::Repository {
     } = repository;
     let (push, expected, landing, delivered, pin, offer, prefixes): (_, _, _, _, _, _, Box<[Box<[u8]>]>) = match access
     {
-        wire::Access::ReadOnly => (None, None, None, None, None, None, Box::new([])),
+        wire::Access::ReadOnly | wire::Access::CreateOnly { .. } => (None, None, None, None, None, None, Box::new([])),
         wire::Access::Prefixes { branches } => (None, None, None, None, None, None, branches),
         wire::Access::Writable { push, expected, landing, delivered, pin, offer } => {
             let expected = match expected {

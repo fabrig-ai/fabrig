@@ -182,6 +182,8 @@ pub const FINISH_KIND: u32 = 5;
 pub const HEAD_KIND: u32 = 6;
 /// Produce a change that writes method files (temper/docs/design/domain/worker/jobs.md, 2).
 pub const WRITE_KIND: u32 = 7;
+/// Create-only publication of a batch of ways.
+pub const PUBLISH_WAYS_KIND: u32 = 8;
 /// Connector configuration (temper/docs/design/protocol/configuration/engine.md, Config).
 #[derive(Clone, Debug)]
 pub struct Config {

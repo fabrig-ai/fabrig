@@ -101,6 +101,7 @@ fn limits_take_each_bound_from_its_source_field() {
             admit_branch: 16,
             check_offer_way_branch: 16,
             check_offer_way_way_some: 32,
+            admit_publication_branch: 16,
             edited_document_name: 128,
             documents_change_files: 64,
             documents_change_patch: 16_384,

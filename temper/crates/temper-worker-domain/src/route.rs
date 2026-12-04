@@ -191,6 +191,8 @@ fn assign(
     let checked =
         if (!items.repositories.is_empty() || items.documents.is_some()) && assignment.assignment.workspace.is_none() {
             Err(&b"workstream"[..])
+        } else if crate::assignment::has_publication(&items) {
+            Err(b"create-only access requires publish ways".as_slice())
         } else if crate::assignment::has_prefixes(&items) {
             Err(b"prefixes require temper prepare".as_slice())
         } else {

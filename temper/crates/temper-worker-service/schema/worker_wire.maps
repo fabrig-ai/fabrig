@@ -58,6 +58,7 @@ enum DocumentEdit = w::DocumentEdit to record
 record EditedDocument = w::EditedDocument to record
 record DocumentsChange = w::DocumentsChange to record { files slice }
 record Admit
+record AdmitPublication
 enum DocumentsLanding by hand
 enum DocumentsSavePhase = w::DocumentsSavePhase to record
 record DocumentsEnd = w::DocumentsEnd to record

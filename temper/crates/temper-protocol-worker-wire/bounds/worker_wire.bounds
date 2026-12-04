@@ -1,5 +1,6 @@
 Access: ceilings encoded=5145 decoded=5200; at_most(3) encoded=156 decoded=57
 Admit: ceilings encoded=120537 decoded=125920; at_most(3) encoded=387 decoded=633
+AdmitPublication: ceilings encoded=1100 decoded=1024; at_most(3) encoded=79 decoded=3
 Answer: ceilings encoded=141317 decoded=147456; at_most(3) encoded=47 decoded=114
 Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=388 decoded=633
 Branch: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
@@ -44,6 +45,8 @@ OfferFacts: ceilings encoded=94488 decoded=98784; at_most(3) encoded=228 decoded
 Offered: ceilings encoded=42 decoded=32; at_most(3) encoded=13 decoded=3
 Prefixes: ceilings encoded=5144 decoded=5200; at_most(3) encoded=25 decoded=57
 Preparation: ceilings encoded=41 decoded=0; at_most(3) encoded=41 decoded=0
+Publication: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
+PublishWaysResult: ceilings encoded=35 decoded=0; at_most(3) encoded=35 decoded=0
 PushFailure: ceilings encoded=530 decoded=512; at_most(3) encoded=21 decoded=3
 PushReason: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Pushed: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0

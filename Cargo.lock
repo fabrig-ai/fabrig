@@ -9381,13 +9381,19 @@ dependencies = [
 name = "temper-worker-protocol-git-world"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-fleet",
+ "jig-protocol-worker-wire",
  "skein-checks",
  "skein-io",
  "skein-lib",
  "skein-world",
+ "temper-protocol-worker-wire",
+ "temper-worker-domain",
  "temper-worker-domain-checkout",
+ "temper-worker-domain-world",
  "temper-worker-inspect",
  "temper-worker-protocol-git",
+ "temper-worker-service",
 ]
 
 [[package]]

@@ -76,6 +76,9 @@ pub(super) struct World {
     pub(super) write_link: Option<Box<[u8]>>,
     pub(super) written_links: std::collections::BTreeSet<Vec<u8>>,
     held_push: Option<(Token, git::Op)>,
+    pub(super) publication_ask: Option<wire::Ask>,
+    pub(super) publication_answer: Option<wire::Answer>,
+    pub(super) publication: Option<wire::Publication>,
     pub(super) report: Report,
     pub(super) stops: u32,
 }
@@ -124,6 +127,9 @@ impl World {
             write_link: None,
             written_links: std::collections::BTreeSet::new(),
             held_push: None,
+            publication_ask: None,
+            publication_answer: None,
+            publication: None,
             stops: 0,
             report: Report {
                 kinds: Box::new([]),
@@ -254,7 +260,8 @@ impl World {
     fn take(&mut self, request: Request) {
         match request {
             Request::Hello(hello) => self.report.kinds = hello.jobs,
-            Request::JobAnswer { run, attempt, answer, .. } => {
+            Request::JobAnswer { run, attempt, answer, publication, .. } => {
+                self.publication = publication;
                 assert_eq!((run, attempt), (RUN, ATTEMPT));
                 assert_eq!(self.domain.checkout().idle(), self.domain.checkout().workspaces(), "release before answer");
                 assert!(self.held_push.is_none(), "push settles before answer");
@@ -275,7 +282,7 @@ impl World {
                         assert_eq!(at.repository, self.repository);
                         self.report.pushes += 1;
                     }
-                    git::Op::Push { at, .. } => {
+                    git::Op::Push { at, .. } | git::Op::Create { at, .. } => {
                         assert_eq!(at.repository, self.repository);
                         self.report.pushes += 1;
                         assert!(self.held_push.replace((owner, op)).is_none());
@@ -308,7 +315,6 @@ impl World {
                     | git::Op::Point { .. }
                     | git::Op::Fetch { .. }
                     | git::Op::Counts { .. }
-                    | git::Op::Create { .. }
                     | git::Op::CheckOut { .. }
                     | git::Op::Look { .. }
                     | git::Op::DiffPaths { .. }
@@ -338,6 +344,23 @@ impl World {
                     done => done,
                 };
                 self.owed.push_back(Event::Done { owner, done });
+            }
+            Request::AdmitAsk { client, cookie, ask: ask @ wire::Ask::AdmitPublication { .. } } => {
+                assert!(self.publication_ask.replace(ask).is_none());
+                assert!(self.held_push.is_none(), "admission precedes the Create");
+                self.owed.push_back(Event::AdmitAsk { client, cookie, bytes: b"publication".as_slice().into() });
+            }
+            Request::Link(host::LinkUp::Ask { run, attempt, number, bytes }) if bytes.as_ref() == b"publication" => {
+                assert_eq!((run, attempt), (RUN, ATTEMPT));
+                let answer = if self.publication_answer.is_some() {
+                    host::AskAnswer::Bytes(b"admission".as_slice().into())
+                } else {
+                    host::AskAnswer::Refused
+                };
+                self.owed.push_back(Event::Link(host::LinkDown::Asked { run, attempt, number, answer }));
+            }
+            Request::AdmitAnswer { client, cookie, bytes } if bytes.as_ref() == b"admission" => {
+                self.owed.push_back(Event::AdmitAnswer { client, cookie, answer: self.publication_answer.take() });
             }
             Request::PreMerge { job, op } => {
                 let answer = self.pre_merge_answer(op);
@@ -540,6 +563,12 @@ impl World {
         }
         self.event(Event::Job { owner, event: tooling::Event::Read { owner, bytes: Some(RESULT.into()) } })?;
         Ok(())
+    }
+
+    pub(super) fn take_create(&mut self) -> (Token, git::Op) {
+        let pending = self.held_push.take().expect("job delivery began");
+        assert!(matches!(pending.1, git::Op::Create { .. }), "publication must use Create, not Push");
+        pending
     }
 
     pub(super) fn refused_push(&mut self) -> Result<(), String> {

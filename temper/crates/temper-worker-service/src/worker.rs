@@ -1065,7 +1065,12 @@ impl Worker {
                 let result = worker_route::finish_answer(answer, &self.payload);
                 self.events.push(root::Event::FinishEncoded { owner, result });
             }
-            root::Request::JobAnswer { run, attempt, answer, work, preparation } => {
+            root::Request::JobAnswer { run, attempt, mut answer, work, preparation, publication } => {
+                if let Some(publication) = publication
+                    && let hub::JobEnding::Finished { result, .. } = &mut answer
+                {
+                    *result = worker_route::publication(publication);
+                }
                 self.job_answer(run, attempt, answer, &work, preparation.as_ref());
             }
             root::Request::Io { owner, op, deadline } => {

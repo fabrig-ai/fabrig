@@ -7,6 +7,11 @@ use alloc::boxed::Box;
 pub enum ForgeStart {
     /// The frozen base of a prepare round (temper/docs/design/domain/worker/jobs.md).
     Commit(skein_forge::api::Commit),
+    /// Standalone publication: fetch only the pinned base, then create this single ref.
+    PublishWays {
+        base: skein_forge::api::Commit,
+        branch: Box<[u8]>,
+    },
     Base(Box<[u8]>),
     Branch(Box<[u8]>),
     Saved(Box<[u8]>),

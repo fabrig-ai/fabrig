@@ -25,4 +25,5 @@ mod fuzzy {
     mod runtime;
     mod whole;
     mod workload;
+    mod write;
 }

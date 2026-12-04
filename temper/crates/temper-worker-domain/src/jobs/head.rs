@@ -57,7 +57,9 @@ pub(super) fn check(items: &wire::Workspace, request: &Request, limits: &crate::
     let [repository] = items.repositories.as_ref() else { return Err(b"head repository count") };
     let (push, expected) = match &repository.access {
         wire::Access::Writable { push, expected, .. } => (push, expected),
-        wire::Access::ReadOnly | wire::Access::Prefixes { .. } => return Err(b"head repository must be writable"),
+        wire::Access::ReadOnly | wire::Access::Prefixes { .. } | wire::Access::CreateOnly { .. } => {
+            return Err(b"head repository must be writable");
+        }
     };
     let Some(expected) = expected else { return Err(b"head expected tip is missing") };
     let starts = match &repository.start {

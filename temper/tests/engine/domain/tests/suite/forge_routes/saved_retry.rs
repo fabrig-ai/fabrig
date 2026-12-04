@@ -206,6 +206,7 @@ impl Workspace {
             engine::ForgeStart::Commit(commit) => {
                 checkout::Start::Commit { commit: checkout::git::Commit::new(*commit) }
             }
+            engine::ForgeStart::PublishWays { .. } => unreachable!("saved retries do not run publication jobs"),
             engine::ForgeStart::Base(branch) => checkout::Start::Base { branch: branch.clone() },
             engine::ForgeStart::Branch(branch) => checkout::Start::Branch { branch: branch.clone() },
             engine::ForgeStart::Saved(branch) => checkout::Start::Saved { branch: branch.clone() },

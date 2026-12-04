@@ -54,12 +54,46 @@ pub fn split(path: &[u8]) -> Option<(Directory, &[u8])> {
     if stem.is_empty() || stem.contains(&b'/') || stem.contains(&0) { None } else { Some((directory, name)) }
 }
 
+/// A single branch name, never a refspec, wildcard or a revision expression.
+#[must_use]
+pub fn valid_publication_branch(branch: &[u8]) -> bool {
+    !branch.is_empty()
+        && !branch.starts_with(b"-")
+        && !branch.starts_with(b"refs/")
+        && !branch.ends_with(b".")
+        && skein_lib::bytes::find(branch, b"..").is_none()
+        && skein_lib::bytes::find(branch, b"@{").is_none()
+        && crate::documents::valid_components(branch)
+}
+
 pub(crate) fn fits(repository: &crate::Repository, branch: &[u8], request: &Request, limits: &crate::Limits) -> bool {
     repository.push.as_deref() == Some(branch)
         && repository.expected.is_some()
         && repository.save.is_none()
         && !repository.copy
         && !repository.admit
+        && request.valid()
+        && skein_lib::len_u64(request.message.len()) <= u64::from(limits.message_bytes)
+}
+
+pub(crate) fn publication_fits(
+    repository: &crate::Repository,
+    branch: &[u8],
+    request: &Request,
+    limits: &crate::Limits,
+) -> bool {
+    repository.push.is_none()
+        && repository.save.is_none()
+        && repository.prefixes.is_empty()
+        && repository.expected.is_none()
+        && repository.landing.is_none()
+        && repository.delivered.is_none()
+        && repository.pin.is_none()
+        && repository.offer.is_none()
+        && !repository.copy
+        && repository.admit
+        && skein_lib::len_u64(branch.len()) <= u64::from(limits.name_bytes)
+        && valid_publication_branch(branch)
         && request.valid()
         && skein_lib::len_u64(request.message.len()) <= u64::from(limits.message_bytes)
 }

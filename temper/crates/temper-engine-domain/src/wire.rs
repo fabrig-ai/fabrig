@@ -15,6 +15,9 @@ pub fn answer(domain: &Domain, run: &RunContext, attempt: u64, ask: Ask) -> Answ
         Ask::CheckOfferWay { tag, branch, way } => {
             push_admission::check_offer_way(domain, run, attempt, tag, &branch, way.as_deref())
         }
+        Ask::AdmitPublication { .. } => {
+            Answer::Unadmitted { words: b"no publication awaits admission".as_slice().into() }
+        }
         Ask::Admit { .. } => Answer::Unadmitted { words: b"push admission requires a decision".as_slice().into() },
         Ask::Documents(..) => Answer::Unadmitted { words: b"no documents push awaits its end".as_slice().into() },
         Ask::Landed { head } => {

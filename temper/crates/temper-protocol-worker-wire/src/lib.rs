@@ -108,6 +108,7 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         admit_branch: bounds.name_bytes,
         check_offer_way_branch: bounds.name_bytes,
         check_offer_way_way_some: v1::CEILINGS.check_offer_way_way_some,
+        admit_publication_branch: bounds.name_bytes,
         edited_document_name: v1::CEILINGS.edited_document_name,
         documents_change_files: v1::CEILINGS.documents_change_files,
         documents_change_patch: v1::CEILINGS.documents_change_patch,
@@ -238,6 +239,20 @@ pub fn decode_write_request(bytes: &[u8]) -> Option<v1::WriteRequest> {
     let mut reader = skein_lib::Reader::new(bytes);
     let request = v1::WriteRequest::decode(&v1::CEILINGS, &mut reader).ok()?;
     if reader.is_empty() { Some(request) } else { None }
+}
+
+/// Encode the standalone publication receipt (temper/docs/design/domain/forge/change/written.md, 4).
+#[must_use]
+pub fn encode_publish_ways_result(value: &v1::PublishWaysResult) -> Box<[u8]> {
+    value.encode(&v1::CEILINGS).expect("fixed publication receipt")
+}
+
+/// Decode exactly one standalone publication receipt.
+#[must_use]
+pub fn decode_publish_ways_result(bytes: &[u8]) -> Option<v1::PublishWaysResult> {
+    let mut reader = skein_lib::Reader::new(bytes);
+    let value = v1::PublishWaysResult::decode(&v1::CEILINGS, &mut reader).ok()?;
+    if reader.is_empty() { Some(value) } else { None }
 }
 
 /// Encode a write request as the change's UTF-8 parameter (temper/docs/design/domain/forge/change/written.md, 4.1).

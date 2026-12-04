@@ -820,3 +820,36 @@ fn a_documents_admission_ask_reads_from_the_previous_layout() {
     assert_eq!(v1::Ask::decode(&fixtures::limits(), &mut reader).unwrap(), ask);
     assert!(reader.is_empty());
 }
+
+#[test]
+fn a_create_only_assignment_cannot_be_kept_by_a_leased_write_worker() {
+    use jig_protocol_worker_wire::layouts::{Cause, Nested};
+    use skein_codec::{layout::Mode, schema::parse};
+    let current = parse(wire::TEXT.as_bytes()).expect("current worker schema");
+    let previous = wire::TEXT.replace(", create_only: Branch", "");
+    let previous = parse(previous.as_bytes()).expect("worker without create-only access");
+    let mut older = peer(&previous);
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    let root = Nested::Carried(Carried::Items);
+    let mut items = fixtures::items(1);
+    let item = items.repositories.get_mut(0).expect("one repository");
+    item.start = v1::Start::Commit(v1::Commit { commit: [1; 32] });
+    item.access = v1::Access::Writable(v1::Writable {
+        push: b"topic".as_slice().into(),
+        expected: Some([1; 32]),
+        landing: None,
+        delivered: None,
+        pin: None,
+        offer: None,
+    });
+    older.down(root, &crate::items(&items), &mut out).expect("kind 7 needs no publication capability");
+    let bytes = transcode(Mode::Read, &previous, &current, "Items", out.as_slice());
+    assert_eq!(v1::Items::decode(&fixtures::limits(), &mut skein_lib::Reader::new(&bytes)).unwrap(), items);
+    out.clear();
+    let item = items.repositories.get_mut(0).expect("one repository");
+    item.access = v1::Access::CreateOnly(v1::Branch { branch: b"ways-1".as_slice().into() });
+    item.admit = true;
+    let refusal = older.down(root, &crate::items(&items), &mut out).expect_err("older worker cannot create");
+    assert_eq!(refusal.cause, Cause::Variant);
+    assert_eq!(out.as_slice(), []);
+}
