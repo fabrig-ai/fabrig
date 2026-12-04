@@ -354,7 +354,10 @@ fn read_visible(
         }
         crate::ForgeRead::ProposalItems { key } => {
             let items = domain.forge.proposal_settings(key);
-            crate::ForgeReadAnswer::ProposalItems { owned_approval: owned_approval(&domain.forge, &items), items }
+            crate::ForgeReadAnswer::ProposalItems {
+                owned_approval: settings_routes::owned_approval(&domain.forge, &items),
+                items,
+            }
         }
     };
     super::emit(decision, &env.limits, crate::Delivery::ForgeRead { reply, answer });
@@ -753,29 +756,4 @@ fn offer_bounds(domain: &Domain) -> settings_routes::OfferBounds<'_> {
         turn: domain.config.turn_capacity,
         limits: &domain.limits,
     }
-}
-
-fn owned_approval(forge: &forge::Domain, items: &[(settings::SettingKey, settings::Edit)]) -> bool {
-    for (key, edit) in items {
-        if key.kind != 1 && key.kind != 2 {
-            continue;
-        }
-        let settings::Edit::Set(value) = edit else { continue };
-        let settings::Value::Rule(rule) = &value.value else { continue };
-        if !rule.enforce || rule.approvals.is_empty() {
-            continue;
-        }
-        for repository in forge.writable_adoptions() {
-            if key.scope != 0 && key.scope != repository.project {
-                continue;
-            }
-            let Some(configured) = forge.configured(repository.provider.forge) else { continue };
-            if configured.mode == forge::Mode::Owned
-                && temper_engine_domain_settings::kinds::covers_repository(rule, repository)
-            {
-                return true;
-            }
-        }
-    }
-    false
 }
