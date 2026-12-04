@@ -598,12 +598,14 @@ fn a_missing_default_refuses_read_but_not_keep_at_opening() {
 fn the_workers_table_uses_worker_tags_and_known_limit_names() {
     let worker = samples::richer(&samples::older(crate::SCHEMA));
     let mut peer = judge_worker(&parse(&worker));
-    let table = peer.table(&LIMITS).expect("peer table");
-    let current = current_table();
+    // Use bounds below the schema ceilings so the remapped Output row checks both limit names.
+    let limits = v22::Limits { output_chunk_bytes: 4096, output_chunk_runs: 64, ..LIMITS };
+    let table = peer.table(&limits).expect("peer table");
+    let current = crate::schema(&limits).expect("current wire table").kinds;
     assert_eq!(table.len(), current.len().checked_sub(1).expect("one fewer kind"));
     assert!(kind_in(&table, UP).is_none(), "worker-only receipt stays out of terms");
     assert_eq!(peer.sends(Kind::PartBusy), None, "dropped send stays out of terms");
-    assert!(kind_in(&table, Kind::ModelGiven.number()).is_none(), "the last tag moved down");
+    assert!(kind_in(&table, Kind::OutputBusy.number()).is_none(), "the last tag moved down");
     for rule in KINDS {
         if rule.body == Kind::PartBusy {
             continue;

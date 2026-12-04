@@ -28,7 +28,7 @@ impl World {
             other @ (Request::Agent(_)
             | Request::Asked { .. }
             | Request::Paused { .. }
-            | Request::Job(host::ToJob::Stop { .. })
+            | Request::Job(host::ToJob::Stop { .. } | host::ToJob::OutputTaken { .. })
             | Request::DeliverJob { .. }
             | Request::ReadUsage { .. }
             | Request::ReadList { .. }
@@ -53,6 +53,17 @@ impl World {
         }
         if let Some(previous) = self.job_answers.insert((run, attempt), answer.clone()) {
             assert_eq!(&previous, answer, "a kept job answer replays unchanged");
+        }
+    }
+
+    pub(super) fn job_output(&mut self, up: LinkUp) {
+        let LinkUp::Output { run, attempt, output } = &up else { unreachable!("job output") };
+        assert!(self.admitted.contains_key(&(*run, *attempt)), "only an admitted job sends output");
+        if self.link_keeps_output_locally {
+            let event = Event::Down(host::LinkDown::OutputKept { run: *run, attempt: *attempt, output: output.number });
+            self.stage.push(super::Arrival { event, stale: false, duplicate: false });
+        } else {
+            self.send_engine(Request::Up(up));
         }
     }
 

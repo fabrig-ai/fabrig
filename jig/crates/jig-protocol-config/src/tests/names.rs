@@ -70,3 +70,49 @@ fn an_unknown_name_is_refused() {
         assert_eq!(limits, stock, "{name:?}");
     }
 }
+
+const OUTPUT_ROOM: &str = "output.room_bytes";
+
+fn room_override(value: u64) -> jig_domain_core_vocabulary::settings::Override {
+    jig_domain_core_vocabulary::settings::Override {
+        name: OUTPUT_ROOM.as_bytes().into(),
+        value,
+        reason: Box::from(&b"deployment output room"[..]),
+    }
+}
+
+#[test]
+fn output_room_is_a_next_start_byte_limit() {
+    // jig/docs/design/protocol/channel/output.md, 4.
+    const STOCK_BYTES: u64 = 1_048_576;
+    const SMALLEST_ROOM: u64 = 1;
+    let stock = crate::stock();
+    let name = names::find(OUTPUT_ROOM.as_bytes()).expect("output room is listed");
+    assert_eq!(
+        (name.unit, name.applies, (name.value)(&stock)),
+        (names::Unit::Bytes, names::Applies::NextStart, STOCK_BYTES)
+    );
+    let checked = crate::with_overrides(&stock, &[room_override(SMALLEST_ROOM)]).expect("positive room");
+    assert_eq!(checked.hub.output_room_bytes, SMALLEST_ROOM);
+}
+
+#[test]
+fn output_room_cannot_be_zero() {
+    let problems = crate::with_overrides(&crate::stock(), &[room_override(0)]).expect_err("zero output room");
+    assert_eq!(
+        problems.problems.as_slice(),
+        &[crate::Problem { path: crate::Path::root().member(OUTPUT_ROOM.as_bytes()), what: What::Override }]
+    );
+}
+
+#[test]
+fn output_chunk_bytes_is_a_positive_startup_byte_bound() {
+    let name = b"output.chunk_bytes";
+    let row = names::find(name).expect("output bound");
+    assert_eq!((row.unit, row.applies), (names::Unit::Bytes, names::Applies::NextStart));
+    let mut limits = crate::stock();
+    assert_eq!((row.value)(&limits), 65_536);
+    assert_eq!(overrides::apply(&mut limits, name, 0), Err(What::Override));
+    assert_eq!(overrides::apply(&mut limits, name, 1_024), Ok(()));
+    assert_eq!(limits.link.output_chunk_bytes, 1_024);
+}

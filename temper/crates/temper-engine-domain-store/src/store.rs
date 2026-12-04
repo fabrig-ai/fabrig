@@ -745,6 +745,8 @@ pub struct WorkerOpening {
 /// (domain/root.md, 7).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Write {
+    /// Append an output log record, without coalescing.
+    Output { task: u64, record: jig_domain_core::OutputRecord },
     /// Whole-task transcript erasure (jig/docs/design/domain/people/acts.md, 2; temper/docs/design/domain/forge/adoption-connection.md, 1; jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1).
     DropTranscript { task: u64 },
     /// Drop a task history log whole (jig/docs/design/protocol/store/logs.md, 3 and 9).
@@ -766,7 +768,14 @@ impl Write {
     /// terminal.
     #[must_use]
     pub fn key(&self) -> Key {
-        match self {
+        self.replacement_key().expect("only a keyed write names a row")
+    }
+
+    /// An append has no key to replace in this decision.
+    #[must_use]
+    pub fn replacement_key(&self) -> Option<Key> {
+        Some(match self {
+            Write::Output { .. } => return None,
             Write::CopySettingsRevision(number) => Key::Core(jig_domain_core::Key::Core(
                 jig_domain_core::CoreKey::Settings(jig_domain_core::settings::Key::History(*number)),
             )),
@@ -784,7 +793,7 @@ impl Write {
             Write::Opening(opening) => Key::Opening(opening.worker.clone()),
             Write::Save(row) => row.key(),
             Write::Erase(key) => key.clone(),
-        }
+        })
     }
 }
 
@@ -985,6 +994,7 @@ pub fn owned_bytes(write: &Write) -> Option<u64> {
     match write {
         Write::CopySettingsRevision(_) => u64::try_from(size_of::<u32>()).ok(), // The store copies the payload; only the number crosses this boundary.
         Write::DropHistory { .. } | Write::DropTranscript { .. } => Some(8),
+        Write::Output { record, .. } => Some(record.part.owned_bytes()),
         Write::Opening(opening) => {
             let mut bytes = skein_lib::len_u64(opening.worker.len())
                 .checked_add(

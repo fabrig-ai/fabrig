@@ -227,6 +227,13 @@ pub enum Delivery {
         /// The fleet's hello reason and figures; absent for malformed records or a stopping core.
         hello: Option<jig_domain_core::fleet::HelloRefused>,
     },
+    /// Root to worker: retry a numbered output record after backoff.
+    OutputBusy {
+        channel: Token,
+        task: u64,
+        attempt: u64,
+        output: u32,
+    },
     /// Root to worker: fleet lacked turn admission room; keep the body and retry after a backoff,
     /// without charging.
     PartBusy {
@@ -406,7 +413,8 @@ impl Decision {
             Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Call(row)))) => {
                 row.key.task != 0 && row.key.attempt != 0 && row.key.completion != 0
             }
-            Write::DropHistory { .. }
+            Write::Output { .. }
+            | Write::DropHistory { .. }
             | Write::DropTranscript { .. }
             | Write::Wires
             | Write::Opening(_)
@@ -479,18 +487,20 @@ impl Decision {
     #[expect(clippy::result_large_err, reason = "a refused write returns ownership")]
     fn carry_write(&mut self, limits: &Limits, write: Write) -> Result<u64, Write> {
         assert!(*limits == self.limits, "decision uses configured limits");
-        let key = write.key();
-        match &self.positions {
-            Some(positions) => {
-                if let Some(at) = positions.get(&key) {
-                    let previous = self.writes.get_mut(*at).expect("indexed decision write");
-                    return Ok(replace_write(previous, write));
-                }
-            }
-            None => {
-                for previous in self.writes.iter_mut() {
-                    if previous.key() == key {
+        let key = write.replacement_key();
+        if let Some(key) = &key {
+            match &self.positions {
+                Some(positions) => {
+                    if let Some(at) = positions.get(key) {
+                        let previous = self.writes.get_mut(*at).expect("indexed decision write");
                         return Ok(replace_write(previous, write));
+                    }
+                }
+                None => {
+                    for previous in self.writes.iter_mut() {
+                        if previous.replacement_key().as_ref() == Some(key) {
+                            return Ok(replace_write(previous, write));
+                        }
                     }
                 }
             }
@@ -502,13 +512,17 @@ impl Decision {
         }
         match &mut self.positions {
             Some(positions) => {
-                positions.insert(key, at).expect("one index entry per admitted write");
+                if let Some(key) = key {
+                    positions.insert(key, at).expect("one index entry per keyed write");
+                }
             }
             None if at == SCAN_WRITES => {
                 let mut positions = Map::with_capacity(self.writes.capacity());
                 for (index, prior) in self.writes.iter().enumerate() {
-                    let index = u32::try_from(index).expect("bounded write index");
-                    positions.insert(prior.key(), index).expect("one index entry per admitted write");
+                    if let Some(key) = prior.replacement_key() {
+                        let index = u32::try_from(index).expect("bounded write index");
+                        positions.insert(key, index).expect("one index entry per keyed write");
+                    }
                 }
                 self.positions = Some(Box::new(positions));
             }
@@ -624,6 +638,7 @@ impl Decision {
             | Delivery::Drained
             | Delivery::Refuse { .. }
             | Delivery::PartBusy { .. }
+            | Delivery::OutputBusy { .. }
             | Delivery::TurnBusy { .. }
             | Delivery::Resume(_)
             | Delivery::Load { .. } => true,

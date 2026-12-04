@@ -245,6 +245,7 @@ impl jig_conformance::Durable for Store {
                     Write::Save(Record::Forge { .. })
                     | Write::Erase(Key::Forge(_) | Key::Opening(_) | Key::Wires)
                     | Write::Opening(_)
+                    | Write::Output { .. }
                     | Write::Wires => Fact::Other,
                 })
             })
@@ -1025,7 +1026,7 @@ impl Store {
                 for write in writes {
                     match write {
                         Write::DropTranscript { task } => self.drop_transcript(task),
-                        Write::DropHistory { .. } | Write::Opening(_) | Write::Wires => {}
+                        Write::Output { .. } | Write::DropHistory { .. } | Write::Opening(_) | Write::Wires => {}
                         Write::CopySettingsRevision(number) => {
                             let held = Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Settings(
                                 jig_domain_core::settings::Key::Held(number),

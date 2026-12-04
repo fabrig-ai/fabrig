@@ -649,7 +649,7 @@ impl RequestWorld {
                     changes.push(jig_fake_store::Write::Save { key: row.key(), row });
                 }
                 root::Write::Wires => {}
-                root::Write::DropHistory { .. } | root::Write::DropTranscript { .. } => {
+                root::Write::DropHistory { .. } | root::Write::Output { .. } | root::Write::DropTranscript { .. } => {
                     panic!("no tasks in the answer workload")
                 }
             }

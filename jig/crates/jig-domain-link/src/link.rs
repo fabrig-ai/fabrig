@@ -1,7 +1,7 @@
 //! The engine link's vocabulary (domain/hosts/README.md, section 2, and domain/hosts/hub.md, section 1).
 use crate::{
-    AskAnswer, Assignment, CountKind, Grant, JobAssignment, JobEnding, ListOutcome, Login, Operation, Part, PauseMode,
-    PauseState, Phase, RunAnswer, SignOutResult, SourceName, Turn, UsageOutcome, UsageWindow,
+    AskAnswer, Assignment, CountKind, Grant, JobAssignment, JobEnding, ListOutcome, Login, Operation, Output, Part,
+    PauseMode, PauseState, Phase, RunAnswer, SignOutResult, SourceName, Turn, UsageOutcome, UsageWindow,
 };
 use alloc::boxed::Box;
 use skein_lib::{Duration, Token};
@@ -67,6 +67,11 @@ pub enum LinkDown {
         attempt: Token,
         part: u32,
     },
+    OutputKept {
+        run: Token,
+        attempt: Token,
+        output: u32,
+    },
     TurnKept {
         run: Token,
         attempt: Token,
@@ -85,6 +90,33 @@ pub enum LinkDown {
         attempt: Token,
         grant: Grant,
     },
+}
+
+impl LinkDown {
+    /// Whether this message starts work rather than settling admitted work (domain/hosts/hub.md).
+    #[must_use]
+    pub const fn new_work(&self) -> bool {
+        match self {
+            Self::ReadUsage { .. }
+            | Self::ReadList { .. }
+            | Self::Sources { .. }
+            | Self::Check { .. }
+            | Self::SignOut { .. }
+            | Self::AssignJob { .. }
+            | Self::Assign { .. }
+            | Self::Message { .. } => true,
+            Self::Asked { .. }
+            | Self::Relayed { .. }
+            | Self::ModelGiven { .. }
+            | Self::TurnKept { .. }
+            | Self::PartKept { .. }
+            | Self::OutputKept { .. }
+            | Self::Acknowledge { .. }
+            | Self::Pause { .. }
+            | Self::Cancel { .. }
+            | Self::Grant { .. } => false,
+        }
+    }
 }
 
 #[derive(PartialEq, Eq, Hash, Debug)]
@@ -168,6 +200,11 @@ pub enum LinkUp {
         attempt: Token,
         part: Part,
     },
+    Output {
+        run: Token,
+        attempt: Token,
+        output: Output,
+    },
     Turn {
         run: Token,
         attempt: Token,
@@ -216,6 +253,7 @@ impl LinkUp {
             | Self::Limited { .. }
             | Self::AccountRefused { .. }
             | Self::Part { .. }
+            | Self::Output { .. }
             | Self::Turn { .. }
             | Self::Guides { .. }
             | Self::Answer { .. } => false,

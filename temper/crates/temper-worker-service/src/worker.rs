@@ -682,6 +682,9 @@ impl Worker {
                     self.io.push(io::Request::Abort { entity });
                 }
             }
+            link::Request::ResendOutput { run, attempt, output } => {
+                self.engine.push(root::Event::ResendOutput { run, attempt, output });
+            }
             link::Request::ResendPart { run, attempt, part } => {
                 self.engine.push(root::Event::ResendPart { run, attempt, part });
             }

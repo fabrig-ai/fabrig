@@ -36,6 +36,8 @@ pub fn statement(version: u32) -> skein_lib::List<jig_protocol_worker_wire::Wire
     wires
 }
 pub const SIZES: jig_protocol_worker_wire::sizes::Sizes = jig_protocol_worker_wire::sizes::Sizes {
+    output_chunk: 32,
+    output_room: 1_000,
     application_ask: 64,
     application_answer: 64,
     program_sources: 2,
@@ -463,6 +465,8 @@ pub fn worker_without(kind: jig_protocol_worker_wire::Kind) -> skein_fake_channe
         Kind::PartBusy => ", part_busy: PartBusy",
         Kind::ReadUsage => ", read_usage: ReadUsage",
         Kind::ModelGiven => ", model_given: ModelGiven",
+        Kind::OutputKept => ", output_kept: OutputKept",
+        Kind::OutputBusy => ", output_busy: OutputBusy",
         _ => panic!("an optional responder kind"),
     };
     assert_eq!(wire::SCHEMA.matches(phrase).count(), 1);

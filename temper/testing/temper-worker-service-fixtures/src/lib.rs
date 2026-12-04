@@ -277,6 +277,7 @@ pub fn worker_settings() -> temper_worker_service::settings::Worker {
         told: 4,
         turns: 1,
         turn_queue_bytes: 65_536,
+        output_room_bytes: 65_536,
     };
     temper_worker_service::settings::Worker {
         confinement: temper_worker_service::settings::Confinement::Unconfined,

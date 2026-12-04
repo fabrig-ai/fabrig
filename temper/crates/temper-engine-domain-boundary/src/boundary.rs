@@ -1062,6 +1062,7 @@ pub fn delivery_output(delivery: Delivery) -> Request {
         | Delivery::Assigned { .. }
         | Delivery::Refuse { .. }
         | Delivery::PartBusy { .. }
+        | Delivery::OutputBusy { .. }
         | Delivery::TurnBusy { .. }) => Request::Worker(WorkerRequest::Deliver(delivery)),
         delivery @ (Delivery::Push(_)
         | Delivery::Providers(..)

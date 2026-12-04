@@ -1122,6 +1122,7 @@ fn documents_run_has_only_the_live_proofs_committed_progress() {
         1,
         RunProof {
             kept_part: 0,
+            output: None,
             worker: None,
             accounts: Box::new([]),
             placement: None,
@@ -2786,6 +2787,7 @@ fn watch_core_with_config(config: Config) -> (Core, Limits) {
         1,
         RunProof {
             kept_part: 0,
+            output: None,
             worker: None,
             accounts: Box::new([]),
             placement: None,

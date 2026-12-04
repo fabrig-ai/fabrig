@@ -32,12 +32,13 @@ mod records {
         SignedOut,
         ListRead,
     }
-    fn record(request: &Request) -> Record {
+    fn record(request: &Request) -> Option<Record> {
         use jig_domain_host::LinkUp;
-        match request {
+        Some(match request {
             Request::Hello { .. } => Record::Hello,
             Request::Up { up, .. } => match up {
                 LinkUp::Part { .. } => panic!("parts are acknowledged below the domain"),
+                LinkUp::Output { .. } => return None,
                 LinkUp::Ask { .. } => Record::Ask,
                 LinkUp::UsageRead { .. } | LinkUp::ListRead { .. } => Record::ListRead,
                 // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
@@ -71,10 +72,10 @@ mod records {
             | Request::Ended { .. }
             | Request::FiguresTaken { .. }
             | Request::Closed => panic!("an up record"),
-        }
+        })
     }
     fn observed(world: &World) -> Vec<Record> {
-        world.root().iter().map(record).collect()
+        world.root().iter().filter_map(record).collect()
     }
     #[test]
     fn an_unencodable_assignment_returns_a_terminal_refusal() {

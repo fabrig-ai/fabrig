@@ -238,6 +238,7 @@ impl Parties {
                 | root::Write::Erase(_)
                 | root::Write::CopySettingsRevision(_)
                 | root::Write::DropHistory { .. }
+                | root::Write::Output { .. }
                 | root::Write::DropTranscript { .. } => {}
             }
         }
@@ -312,7 +313,7 @@ impl Parties {
                     | Watched::Jig(_) => false,
                 },
 
-                root::Write::Save(_) | root::Write::Wires | root::Write::Erase(_) | root::Write::CopySettingsRevision(_) | root::Write::DropHistory { .. } | root::Write::DropTranscript { .. } => false,
+                root::Write::Save(_) | root::Write::Wires | root::Write::Erase(_) | root::Write::CopySettingsRevision(_) | root::Write::DropHistory { .. } | root::Write::DropTranscript { .. } | root::Write::Output { .. } => false,
             });
             if touched {
                 consumer.fence.changed(number);

@@ -61,6 +61,7 @@ pub(crate) fn submitted(store: &Store) -> Vec<r::Observed> {
                     | Write::Erase(_)
                     | Write::CopySettingsRevision(_)
                     | Write::DropHistory { .. }
+                    | Write::Output { .. }
                     | Write::DropTranscript { .. } => None,
                 })
                 .or_else(|| store.rows.values().find_map(|row| marker(row, *number, token.raw())))

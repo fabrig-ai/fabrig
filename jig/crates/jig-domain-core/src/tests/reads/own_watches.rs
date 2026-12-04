@@ -46,6 +46,7 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
                     | Write::Wires
                     | Write::CopySettingsRevision(_)
                     | Write::DropHistory { .. }
+                    | Write::Output { .. }
                     | Write::DropTranscript { .. },
                 )
                 | Request::Ask(..)

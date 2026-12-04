@@ -223,6 +223,22 @@ fn model_call() -> host::LinkUp {
     host::LinkUp::Model { run: RUN, attempt: ATTEMPT, call: MODEL_CALL.into(), model: b"fast".as_slice().into() }
 }
 
+fn output_notice() -> host::LinkUp {
+    host::LinkUp::Output {
+        run: RUN,
+        attempt: ATTEMPT,
+        output: link::Output {
+            number: 1,
+            process: 1,
+            at: 0,
+            part: link::OutputPart::Begin(link::OutputBegin {
+                label: b"check".as_slice().into(),
+                started: skein_lib::Wall::from_nanos(1_234_000_000),
+            }),
+        },
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "the fixture lists one case per worker kind together")]
 fn up_samples(world: &mut Joined, rng: &mut Rng) {
     let source = link::SourceName::new(b"source").expect("source");
@@ -341,6 +357,7 @@ fn up_samples(world: &mut Joined, rng: &mut Rng) {
         ),
         (sample(rng).part_notice(), Box::default()),
         (model_call(), Box::default()),
+        (output_notice(), Box::default()),
     ];
     for (up, parts) in up {
         world.worker_up(up, parts);
@@ -359,7 +376,9 @@ fn down_samples(world: &mut Joined, rng: &mut Rng, call: &[u8], bad_message: boo
     world.run();
     world.engine_event(engine::Event::TurnBusy { channel, run: RUN, attempt: ATTEMPT, turn: 1 });
     world.run();
-    let samples: [Down; 17] = [
+    world.engine_event(engine::Event::OutputBusy { channel, run: RUN, attempt: ATTEMPT, output: 1 });
+    world.run();
+    let samples: [Down; 18] = [
         (
             sample(rng).assignment(),
             sample(rng).workspace(0),
@@ -379,6 +398,7 @@ fn down_samples(world: &mut Joined, rng: &mut Rng, call: &[u8], bad_message: boo
         ),
         (host::LinkDown::TurnKept { run: RUN, attempt: ATTEMPT, turn: 1 }, Box::default(), Box::default()),
         (host::LinkDown::PartKept { run: RUN, attempt: ATTEMPT, part: 1 }, Box::default(), Box::default()),
+        (host::LinkDown::OutputKept { run: RUN, attempt: ATTEMPT, output: 1 }, Box::default(), Box::default()),
         (host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT }, Box::default(), Box::default()),
         (host::LinkDown::Cancel { run: RUN, attempt: ATTEMPT }, Box::default(), Box::default()),
         (host::LinkDown::Grant { run: RUN, attempt: ATTEMPT, grant }, Box::default(), sample(rng).grant()),
@@ -627,11 +647,20 @@ fn optional_kinds_absent_from_the_worker_layout_are_not_sent() {
     let mut world = start(Profile::MissingKinds);
     let channel = world.channel();
     world.engine_event(engine::Event::PartBusy { channel, run: RUN, attempt: ATTEMPT, part: 1 });
+    world.engine_event(engine::Event::OutputBusy { channel, run: RUN, attempt: ATTEMPT, output: 1 });
+    world.engine_down(host::LinkDown::OutputKept { run: RUN, attempt: ATTEMPT, output: 1 }, Box::new([]), Box::new([]));
+    world.worker_up(output_notice(), Box::new([]));
     world.worker_up(Sample(7).part_notice(), Box::new([]));
     world.worker_up(host::LinkUp::Guides { run: RUN, attempt: ATTEMPT, bytes: Box::new([0; 4]) }, Box::new([]));
     world.run();
     assert_eq!(world.engine_records(), []);
     assert_eq!(world.worker_records(), [Kind::Hello.number() + 1]);
+    assert!(
+        handed(&world)
+            .iter()
+            .any(|(down, parts)| **down == host::LinkDown::OutputKept { run: RUN, attempt: ATTEMPT, output: 1 }
+                && parts.is_empty())
+    );
     assert_eq!(heard(&world), []);
     assert!(world.engine_root.iter().all(|r| matches!(r, engine::Request::Hello { .. })));
     let answer = host::LinkUp::Answer {

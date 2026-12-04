@@ -196,6 +196,7 @@ pub struct World {
     pub assignment_transcripts: Vec<AssignedTranscript>,
     pub cancellations: Vec<(u64, u64)>,
     pub busy_turns: Vec<(u64, u64, u32)>,
+    pub output_kept: Vec<(Token, Token, Token, u32)>,
     pub busy_calls: Vec<Box<[u8]>>,
     pub busy_events: Vec<root::Event>,
     pub stop_deliveries: Vec<root::Delivery>,

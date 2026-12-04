@@ -574,6 +574,16 @@ pub fn configure_resources(world: &mut crate::world::World) {
 /// A procedure with one declared job kind (jig/docs/design/domain/engine/executors.md, 5).
 #[must_use]
 pub fn job_world(seed: u64, ceiling: bool) -> (crate::world::World, u64) {
+    job_world_with_store(seed, ceiling, jig_protocol_store::OwnerSets::NONE)
+}
+
+/// The same procedure, with its store's specified binary families.
+#[must_use]
+pub fn job_world_with_store(
+    seed: u64,
+    ceiling: bool,
+    owner_sets: jig_protocol_store::OwnerSets,
+) -> (crate::world::World, u64) {
     let (mut configuration, mut limits) = crate::faults::plan_fixture(seed);
     limits.engine.fleet.workers = 3;
     configuration.core.defaults.workers = [
@@ -605,8 +615,13 @@ pub fn job_world(seed: u64, ceiling: bool) -> (crate::world::World, u64) {
         policy.roles[0].authority.delegation.kinds = kinds;
     }
     crate::peers::journal(&mut limits);
-    let mut world =
-        crate::world::World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
+    let mut world = crate::world::World::new(Setup {
+        seed,
+        configuration: Some(configuration),
+        limits,
+        owner_sets,
+        ..Setup::default()
+    });
     world.hold_procedures = true;
     let run = world.assignments[0];
     let mut procedure = member(&world, tasks::Executor::Procedure { connector: CONNECTOR, code: 1 }, b"procedure");

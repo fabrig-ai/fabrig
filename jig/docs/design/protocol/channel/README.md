@@ -12,9 +12,10 @@ is tested; `wires.md` holds the wires its opening states,
 `layouts.md` how the engine converts between its layouts and a
 worker's,
 `figures.md` what the engine sends a worker at its opening,
-`restart.md` the restart an engine says before it stops, and
+`restart.md` the restart an engine says before it stops,
 `pause.md` how an engine asks a worker to take no new work, to drain,
-or to take work again. Every host is a worker on it, the engine's own
+or to take work again, and `output.md` how a job's output goes up to
+the engine, which keeps it. Every host is a worker on it, the engine's own
 slots too, over an in-process address (`../../domain/hosts/hub.md`, 1);
 an application with no workers, its own slots none of them, has no
 channel.

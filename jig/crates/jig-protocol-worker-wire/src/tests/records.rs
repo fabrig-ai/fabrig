@@ -11,9 +11,9 @@ fn hello_schema() -> skein_channel::Schema {
     crate::schema(&fixtures::LIMITS).expect("small schema")
 }
 
-// Wire 22 has twenty up records and twenty-one down records.
-const UP_KINDS: u32 = 20;
-const DOWN_KINDS: u32 = 21;
+// Wire 22 has twenty-one up records and twenty-three down records.
+const UP_KINDS: u32 = 21;
+const DOWN_KINDS: u32 = 23;
 const CHANNEL_KINDS: u32 = UP_KINDS + DOWN_KINDS;
 fn hello_terms(largest: u32) -> List<Term> {
     let mut terms = List::with_capacity(UP_KINDS);
@@ -43,6 +43,8 @@ fn hello_terms(largest: u32) -> List<Term> {
         (0x0111, 69),                    // Part: six numbers, kind, and bounded body.
         (0x0112, 16 + 4 + 65_536),       // Guides: task, attempt, and length-prefixed report.
         (0x0113, 16 + 4 + 16 + 4 + 128), // Model: task, attempt, call name and model.
+        // Output: envelope32 + part tag1 + two lengths4 + chunk bytes + runs of5.
+        (0x0114, 32 + 1 + 4 + 4 + fixtures::LIMITS.output_chunk_bytes + 5 * fixtures::LIMITS.output_chunk_runs),
     ] {
         terms.push(Term { kind, largest }).expect("one term per up kind");
     }
@@ -74,6 +76,8 @@ fn down_terms() -> List<Term> {
         (0x0192, 20),
         (0x0193, 20),
         (0x0194, 16 + 4 + 16 + 1 + 4 + 4096), // ModelGiven: largest answer is an LLM.
+        (0x0195, 16 + 4),                     // OutputKept: task, attempt, and output number.
+        (0x0196, 16 + 4),                     // OutputBusy: same fields as OutputKept.
     ] {
         terms.push(Term { kind, largest }).expect("one term per down kind");
     }

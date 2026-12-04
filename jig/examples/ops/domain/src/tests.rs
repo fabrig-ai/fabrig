@@ -479,6 +479,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                             record @ crate::Record::Core(core::Record::Core(core::CoreRecord::Deployment(_))),
                         ) => header = Some(record),
                         crate::Write::DropHistory { .. }
+                        | crate::Write::Output { .. }
                         | crate::Write::DropTranscript { .. }
                         | crate::Write::Wires
                         | crate::Write::Save(_)

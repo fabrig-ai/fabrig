@@ -1,5 +1,31 @@
-use super::{Membership, SourceName};
+use super::{LinkDown, LinkUp, Membership, Output, OutputBegin, OutputPart, SourceName};
 use alloc::boxed::Box;
+use skein_lib::{Token, Wall};
+
+#[test]
+fn output_report_is_not_new_work() {
+    assert!(
+        !LinkUp::Output {
+            run: Token::new(1),
+            attempt: Token::new(2),
+            output: Output {
+                number: 1,
+                process: 1,
+                at: 0,
+                part: OutputPart::Begin(OutputBegin {
+                    label: Box::from(b"job".as_slice()),
+                    started: Wall::from_nanos(100_000_000)
+                }),
+            },
+        }
+        .new_work()
+    );
+}
+
+#[test]
+fn output_receipt_is_not_new_work() {
+    assert!(!LinkDown::OutputKept { run: Token::new(1), attempt: Token::new(2), output: 1 }.new_work());
+}
 
 #[test]
 fn source_name_stored_carrier_boundaries() {

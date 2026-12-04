@@ -426,6 +426,7 @@ impl World {
                 };
                 self.owed.push_back(Event::Link(host::LinkDown::Asked { run, attempt, number, answer }));
             }
+            host::LinkUp::Output { .. } => {}
             host::LinkUp::Part { run, attempt, part } => {
                 assert_eq!((run, attempt), (self.run, self.attempt));
                 self.parts.push(part);

@@ -523,6 +523,11 @@ pub(crate) fn route_engine_requests(
                 let replaced = save(decision, &env.limits, write);
                 domain.release_bytes(replaced, "replaced write's turn body was held");
             }
+            store::Write::Output { task, record } => {
+                let write = Write::Output { task, record };
+                domain.hold_bytes(crate::budget::turn_bytes(&write));
+                save(decision, &env.limits, write);
+            }
             store::Write::DropHistory { task } => {
                 save(decision, &env.limits, Write::DropHistory { task });
             }

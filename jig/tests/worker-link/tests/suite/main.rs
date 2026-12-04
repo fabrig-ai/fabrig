@@ -15,6 +15,7 @@ mod layouts;
 mod link;
 mod liveness;
 mod memory;
+mod output;
 mod parts;
 mod pause;
 mod prepared;

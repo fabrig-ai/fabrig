@@ -1,5 +1,6 @@
 //! Hosted jobs share the run slab, names and kept answers (jig/docs/design/domain/hosts/hub.md, 9).
 use crate::hosted::Hosted;
+use crate::output::{Names, Records};
 use crate::{
     Delivery, DeliveryOutcome, FromJob, Hub, JobAssignment, JobEnd, JobEnding, JobFailure, JobInvalid, JobKind,
     JobRefusal, Limits, LinkUp, Phase, Preparation, Reason, Request, ToJob, Work,
@@ -16,6 +17,7 @@ pub(crate) struct Job {
     delivery_began: bool,
     left: Option<Token>,
     state: State,
+    pub(crate) output: Records,
 }
 
 #[derive(Debug)]
@@ -23,6 +25,7 @@ enum State {
     Preparing { kind: JobKind, spec: Box<[u8]>, deadline: Duration },
     Cancelling { reason: Reason },
     Running { workspace: Option<Token>, started: bool, ending: Option<Ending>, gone: bool, delivering: bool },
+    AwaitingOutput(JobEnding),
     Closed,
 }
 
@@ -37,7 +40,9 @@ impl Job {
     pub(crate) fn phase(&self) -> Phase {
         match &self.state {
             State::Preparing { .. } => Phase::Preparing,
-            State::Cancelling { .. } | State::Running { ending: Some(_), .. } => Phase::Ending,
+            State::Cancelling { .. } | State::Running { ending: Some(_), .. } | State::AwaitingOutput(_) => {
+                Phase::Ending
+            }
             State::Running { started: false, ending: None, .. } => Phase::Starting,
             State::Running { started: true, ending: None, .. } => Phase::Active,
             State::Closed => Phase::Answered,
@@ -98,6 +103,7 @@ pub(crate) fn assign(domain: &mut Hub, env: &Env<Limits>, job: JobAssignment, ou
         delivery_began: false,
         left: None,
         state: State::Preparing { kind, spec, deadline },
+        output: Records::new(domain.output_room_bytes),
     };
     let id = domain.hosted.insert(Hosted::job(run, attempt, job)).expect("checked slot capacity");
     domain.names.insert(run, id).expect("one name per slot");
@@ -125,7 +131,7 @@ fn run_prepared(domain: &mut Hub, id: Id<Hosted>, workspace: Option<Token>, out:
         State::Cancelling { reason } => {
             State::Running { workspace, started: false, ending: Some(cancelled(reason)), gone: true, delivering: false }
         }
-        State::Running { .. } | State::Closed => unreachable!("a prepare settles once"),
+        State::Running { .. } | State::AwaitingOutput(_) | State::Closed => unreachable!("a prepare settles once"),
     };
     conclude(domain, id, out);
 }
@@ -145,7 +151,7 @@ pub(crate) fn unprepared(
             Ending::Failed { failure: JobFailure::Unprepared(failure), detail: tail(detail, &env.limits) }
         }
         State::Cancelling { reason } => cancelled(reason),
-        State::Running { .. } | State::Closed => unreachable!("a prepare settles once"),
+        State::Running { .. } | State::AwaitingOutput(_) | State::Closed => unreachable!("a prepare settles once"),
     };
     job.state = State::Running { workspace: None, started: false, ending: Some(ending), gone: true, delivering: false };
     conclude(domain, id, out);
@@ -155,6 +161,7 @@ pub(crate) fn reported(domain: &mut Hub, env: &Env<Limits>, event: FromJob, out:
     let owner = match &event {
         FromJob::Started { owner }
         | FromJob::StartRefused { owner, .. }
+        | FromJob::Output { owner, .. }
         | FromJob::Ended { owner, .. }
         | FromJob::Gone { owner, .. } => *owner,
     };
@@ -165,6 +172,13 @@ pub(crate) fn reported(domain: &mut Hub, env: &Env<Limits>, event: FromJob, out:
         State::Running { workspace, started, ending, gone, delivering } => {
             match event {
                 FromJob::Started { .. } => *started = true,
+                FromJob::Output { process, at, part, .. } => {
+                    if !*gone {
+                        let names = Names { owner, run: entry.run, attempt: entry.attempt };
+                        job.output.told(process, at, part, domain.output_room_bytes, names, out);
+                    }
+                    return;
+                }
                 FromJob::StartRefused { why, .. } => {
                     if ending.is_none() {
                         *ending = Some(Ending::Refused { why: tail(why, &env.limits) });
@@ -211,7 +225,7 @@ pub(crate) fn reported(domain: &mut Hub, env: &Env<Limits>, event: FromJob, out:
                 }
             }
         }
-        State::Preparing { .. } | State::Cancelling { .. } | State::Closed => return,
+        State::Preparing { .. } | State::Cancelling { .. } | State::AwaitingOutput(_) | State::Closed => return,
     }
     conclude(domain, id, out);
 }
@@ -258,7 +272,7 @@ pub(crate) fn stop(domain: &mut Hub, id: Id<Hosted>, reason: Reason, out: &mut Q
                 delivering,
             }
         }
-        state @ (State::Cancelling { .. } | State::Closed) => state,
+        state @ (State::Cancelling { .. } | State::AwaitingOutput(_) | State::Closed) => state,
     };
     conclude(domain, id, out);
 }
@@ -296,7 +310,9 @@ pub(crate) fn delivered(domain: &mut Hub, owner: Token, delivery: Delivery, out:
                 }
             }
         }
-        State::Preparing { .. } | State::Cancelling { .. } | State::Closed => unreachable!("pending delivery"),
+        State::Preparing { .. } | State::Cancelling { .. } | State::AwaitingOutput(_) | State::Closed => {
+            unreachable!("pending delivery")
+        }
     }
     conclude(domain, id, out);
 }
@@ -305,15 +321,21 @@ fn conclude(domain: &mut Hub, id: Id<Hosted>, out: &mut Queue<Request>) {
     let entry = domain.hosted.get_mut(id).expect("job holds slot");
     let job = entry.job.as_mut().expect("job");
     let settled = match &job.state {
-        State::Running { gone, delivering, ending, .. } => *gone && !*delivering && ending.is_some(),
-        State::Preparing { .. } | State::Cancelling { .. } | State::Closed => false,
+        State::Running { gone: true, delivering, ending, .. } => !*delivering && ending.is_some(),
+        State::Running { gone: false, .. }
+        | State::Preparing { .. }
+        | State::Cancelling { .. }
+        | State::AwaitingOutput(_)
+        | State::Closed => false,
     };
     if !settled {
         return;
     }
     let (workspace, ending) = match mem::replace(&mut job.state, State::Closed) {
         State::Running { workspace, ending, .. } => (workspace, ending),
-        State::Preparing { .. } | State::Cancelling { .. } | State::Closed => unreachable!("settled job"),
+        State::Preparing { .. } | State::Cancelling { .. } | State::AwaitingOutput(_) | State::Closed => {
+            unreachable!("settled job")
+        }
     };
     if let Some(workspace) = workspace {
         out.push(Request::Release { workspace });
@@ -341,6 +363,38 @@ fn conclude(domain: &mut Hub, id: Id<Hosted>, out: &mut Queue<Request>) {
         }
         Ending::Refused { why } => JobEnding::Refused(JobRefusal::Invalid(JobInvalid::Start { why })),
     };
+    job.state = State::AwaitingOutput(answer);
+    entry.asks.clear();
+    domain.ready.remove(&id);
+    publish(domain, id, out);
+}
+
+pub(crate) fn output_kept(domain: &mut Hub, run: Token, attempt: Token, number: u32, out: &mut Queue<Request>) {
+    let Some(&id) = domain.names.get(&run) else { return };
+    let entry = domain.hosted.get_mut(id).expect("named attempt");
+    if entry.attempt != attempt {
+        return;
+    }
+    let Some(job) = &mut entry.job else { return };
+    job.output.acknowledge(number);
+    let names = Names { owner: id.token(), run, attempt };
+    job.output.admit(domain.output_room_bytes, names, out);
+    publish(domain, id, out);
+}
+
+fn publish(domain: &mut Hub, id: Id<Hosted>, out: &mut Queue<Request>) {
+    let entry = domain.hosted.get_mut(id).expect("job holds slot");
+    let job = entry.job.as_mut().expect("job");
+    if !job.output.is_empty() {
+        return;
+    }
+    let answer = match mem::replace(&mut job.state, State::Closed) {
+        State::AwaitingOutput(answer) => answer,
+        state @ (State::Preparing { .. } | State::Cancelling { .. } | State::Running { .. } | State::Closed) => {
+            job.state = state;
+            return;
+        }
+    };
     let refused = match &answer {
         JobEnding::Refused(_) => true,
         JobEnding::Finished { .. } | JobEnding::Failed { .. } => false,
@@ -349,9 +403,7 @@ fn conclude(domain: &mut Hub, id: Id<Hosted>, out: &mut Queue<Request>) {
         entry.answer = Some(crate::answers::Kept::Job(answer.clone()));
         domain.answers.insert((entry.run, entry.attempt), id).expect("one answer per slot");
     }
-    entry.asks.clear();
     domain.names.remove(&entry.run);
-    domain.ready.remove(&id);
     out.push(Request::Up(LinkUp::JobAnswer { run: entry.run, attempt: entry.attempt, answer }));
     if refused {
         domain.hosted.retire(id);

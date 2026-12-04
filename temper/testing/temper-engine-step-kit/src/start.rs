@@ -386,6 +386,7 @@ macro_rules! start_fixture {
                         match write {
                             engine::Write::Opening(_)
                             | engine::Write::DropHistory { .. }
+                            | engine::Write::Output { .. }
                             | engine::Write::DropTranscript { .. } => {}
                             engine::Write::Wires => self.wires = self.wires.checked_add(1).unwrap(),
                             engine::Write::Save(row) => {

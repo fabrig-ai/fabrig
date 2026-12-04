@@ -96,6 +96,7 @@ impl Referee {
         let mut keys = BTreeSet::new();
         for write in writes {
             let key = match write {
+                Write::Output { .. } => continue,
                 Write::DropHistory { .. } | Write::DropTranscript { .. } => write.key(),
                 Write::Opening(opening) => Key::Opening(opening.worker.clone()),
                 Write::Wires => Key::Wires,
@@ -153,6 +154,7 @@ impl Referee {
                 | Write::Opening(_)
                 | Write::Wires
                 | Write::DropHistory { .. }
+                | Write::Output { .. }
                 | Write::DropTranscript { .. }
                 | Write::CopySettingsRevision(_) => None,
             })
@@ -209,6 +211,7 @@ impl Referee {
                 | Write::Opening(_)
                 | Write::Wires
                 | Write::DropHistory { .. }
+                | Write::Output { .. }
                 | Write::DropTranscript { .. }
                 | Write::CopySettingsRevision(_) => None,
             })
@@ -292,6 +295,7 @@ impl Referee {
                     | Write::Opening(_)
                     | Write::Wires
                     | Write::DropHistory { .. }
+                    | Write::Output { .. }
                     | Write::DropTranscript { .. }
                     | Write::CopySettingsRevision(_) => None,
                 });
@@ -335,6 +339,7 @@ impl Referee {
         for write in writes {
             match write {
                 Write::DropHistory { .. }
+                | Write::Output { .. }
                 | Write::DropTranscript { .. }
                 | Write::Opening(_)
                 | Write::Wires
@@ -400,6 +405,7 @@ impl Referee {
         for write in writes {
             match write {
                 Write::DropHistory { .. }
+                | Write::Output { .. }
                 | Write::DropTranscript { .. }
                 | Write::Opening(_)
                 | Write::Wires

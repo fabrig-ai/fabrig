@@ -60,6 +60,7 @@ pub(super) fn parts(walk: &mut Walk<'_>, record: &mut wire::FromWorker, limits: 
         | wire::FromWorker::SignedOut(_)
         | wire::FromWorker::Usage(_)
         | wire::FromWorker::Model(_)
+        | wire::FromWorker::Output(_)
         | wire::FromWorker::UsageRead(_)
         | wire::FromWorker::ListRead(_)
         | wire::FromWorker::Paused(_)

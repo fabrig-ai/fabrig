@@ -284,9 +284,11 @@ pub(super) const HUB: host::Limits = host::Limits {
     told: 64,
     turns: 8,
     turn_queue_bytes: 524_288,
+    output_room_bytes: 65_536,
     piece_bytes: 4096,
 };
 pub(super) const LINK: Link = Link {
+    output_chunk_bytes: 65_536,
     chunk: 16_384,
     name: 32,
     secret: 256,

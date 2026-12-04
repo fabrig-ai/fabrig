@@ -1,5 +1,5 @@
 //! Ended task summaries and their next retention stage (protocol/store/retention.md, 3–4).
-use crate::{Ending, Executor, Flags, Funder, Numbers, Party, Phase, TaskRecord, TaskResult};
+use crate::{Ending, Executor, ExecutorPart, Flags, Funder, Numbers, Party, Phase, TaskRecord, TaskResult};
 use alloc::boxed::Box;
 use skein_lib::{Wall, bytes::utf8_prefix, length::usize_of};
 
@@ -23,8 +23,15 @@ pub struct RetentionRow {
 impl RetentionRow {
     #[must_use]
     pub const fn of(record: &TaskRecord) -> Self {
+        // A hosted attempt may have kept output without a turn, including an
+        // earlier attempt of this task (jig/docs/design/protocol/store/output.md, 5).
+        let may_have_output = record.attempt != 0
+            && match &record.part {
+                ExecutorPart::Agent(_) | ExecutorPart::Job(_) => true,
+                ExecutorPart::Procedure(_) | ExecutorPart::Person(_) => false,
+            };
         Self {
-            stage: if record.ever_turned() { RetentionStage::Turns } else { RetentionStage::Record },
+            stage: if record.ever_turned() || may_have_output { RetentionStage::Turns } else { RetentionStage::Record },
             since: match record.ended_at {
                 Some(at) => at,
                 None => record.changed,

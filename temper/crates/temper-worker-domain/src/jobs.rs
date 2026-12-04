@@ -281,6 +281,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, owner: Token, event:
         tooling::Event::Run { owner, .. }
         | tooling::Event::Prepared { owner, .. }
         | tooling::Event::Stop { owner }
+        | tooling::Event::OutputTaken { owner }
         | tooling::Event::Written { owner, .. }
         | tooling::Event::Spawned { owner }
         | tooling::Event::Exited { owner, .. }
@@ -291,7 +292,10 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, owner: Token, event:
     };
     if owner == inner && domain.jobs.contains_key(&owner) {
         match event {
-            tooling::Event::Run { .. } | tooling::Event::Prepared { .. } | tooling::Event::Stop { .. } => {}
+            tooling::Event::Run { .. }
+            | tooling::Event::Prepared { .. }
+            | tooling::Event::Stop { .. }
+            | tooling::Event::OutputTaken { .. } => {}
             tooling::Event::TimeCut { line, .. } => {
                 let hosting = domain.host.hosting(owner).expect("an active job has its identity");
                 domain.job_evidence.get_mut(&(hosting.run, hosting.attempt)).expect("job evidence").cut = Some(line);

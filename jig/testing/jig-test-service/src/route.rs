@@ -120,7 +120,18 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
                 ));
             }
         }
-        root::Delivery::Procedure { .. } => stop::unavailable(engine, b"procedures"),
+        root::Delivery::Procedure { connector: number, code, context, .. } => {
+            if number == 1
+                && let Some(prefix) = &engine.first_procedure
+            {
+                engine.events.push(root::Event::Connector {
+                    number,
+                    event: root::procedure_input(&context, code, prefix.clone()),
+                });
+            } else {
+                stop::unavailable(engine, b"procedures");
+            }
+        }
         root::Delivery::Party(value) => party_held(engine, value),
         root::Delivery::Assemble(value) => assemble(engine, value),
         root::Delivery::Host { channel, down } => host_notice(engine, channel, down),
@@ -336,6 +347,7 @@ fn host_notice(engine: &mut Engine, channel: core::engine::host::Channel, down: 
             }
             return;
         }
+        Down::OutputBusy { run, attempt, output } => Worker::OutputBusy { channel, run, attempt, output },
         Down::PartBusy { run, attempt, part } => Worker::PartBusy { channel, run, attempt, part },
         Down::TurnBusy { run, attempt, turn } => Worker::TurnBusy { channel, run, attempt, turn },
         Down::Refuse { .. } => Worker::NotAdmitted { channel, text: b"not admitted".as_slice().into() },

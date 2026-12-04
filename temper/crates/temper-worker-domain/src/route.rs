@@ -83,6 +83,11 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
             host_step(domain, env, opened);
         }
         Event::Lost => host_step(domain, env, host::Event::LinkLost),
+        Event::ResendOutput { run, attempt, output } => {
+            if let Some(output) = domain.host.output(run, attempt, output) {
+                out.push(Request::Link(host::LinkUp::Output { run, attempt, output }));
+            }
+        }
         Event::ResendPart { run, attempt, part } => {
             if let Some(part) = domain.host.part(run, attempt, part) {
                 out.push(Request::Link(host::LinkUp::Part { run, attempt, part }));
@@ -343,6 +348,11 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
                     out.push(Request::Link(turn));
                 }
             }
+            for index in 0..domain.host.retained_outputs() {
+                if let Some(output) = domain.host.output_at(index) {
+                    out.push(Request::Link(output));
+                }
+            }
             for index in 0..domain.host.kept_answers() {
                 if let Some(guides) = domain.host.guides_at(index) {
                     out.push(Request::Link(guides));
@@ -367,6 +377,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
                         | host::LinkUp::Usage { .. }
                         | host::LinkUp::Limited { .. }
                         | host::LinkUp::AccountRefused { .. }
+                        | host::LinkUp::Output { .. }
                         | host::LinkUp::Part { .. }
                         | host::LinkUp::Turn { .. }
                         | host::LinkUp::Ask { .. }
@@ -400,6 +411,9 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
             if !jobs::finish::stop(domain, env, owner, out) {
                 jobs::step(domain, env, tooling::Event::Stop { owner });
             }
+        }
+        host::Request::Job(host::ToJob::OutputTaken { owner }) => {
+            jobs::step(domain, env, tooling::Event::OutputTaken { owner });
         }
         host::Request::DeliverJob { owner, workspace, delivery } => {
             jobs::deliver(domain, env, owner, workspace, &delivery);

@@ -762,6 +762,7 @@ pub(crate) fn place_core_run_proof(
 ) {
     let proof = core::RunProof {
         kept_part: 0,
+        output: None,
         worker,
         task,
         attempt,

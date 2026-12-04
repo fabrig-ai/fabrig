@@ -34,6 +34,7 @@ pub fn core_write(write: &root::Write) -> conformance::Write<'_> {
         root::Write::Erase(root::Key::Core(key)) => conformance::Write::Erase(key.clone()),
         root::Write::Save(root::Record::Connector { .. })
         | root::Write::Erase(root::Key::Connector { .. })
+        | root::Write::Output { .. }
         | root::Write::Wires => conformance::Write::Other,
         root::Write::CopySettingsRevision(_) => conformance::Write::Refresh,
         root::Write::DropHistory { task } => conformance::Write::DropHistory { task: *task },

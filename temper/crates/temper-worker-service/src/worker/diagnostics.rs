@@ -22,7 +22,9 @@ impl Worker {
         }
         let mut events = List::with_capacity(self.events.len());
         for event in &self.events {
-            events.push(event_tag(event)).expect("one tag per queued event");
+            if let Some(tag) = event_tag(event) {
+                events.push(tag).expect("at most one tag per queued event");
+            }
         }
         diagnostics::Worker {
             work_pending: self.work_pending(now),
@@ -62,6 +64,7 @@ pub(super) fn cancelling(event: &root::Event) -> Option<crate::worker_alone::Not
             | hub::LinkDown::Relayed { .. }
             | hub::LinkDown::ModelGiven { .. }
             | hub::LinkDown::PartKept { .. }
+            | hub::LinkDown::OutputKept { .. }
             | hub::LinkDown::TurnKept { .. }
             | hub::LinkDown::Acknowledge { .. }
             | hub::LinkDown::Grant { .. } => None,
@@ -79,6 +82,7 @@ pub(super) fn cancelling(event: &root::Event) -> Option<crate::worker_alone::Not
         | root::Event::Lost
         | root::Event::GracePassed
         | root::Event::ResendPart { .. }
+        | root::Event::ResendOutput { .. }
         | root::Event::Resend { .. }
         | root::Event::RelayCancelled { .. }
         | root::Event::Process(_)
@@ -96,8 +100,8 @@ pub(super) fn cancelling(event: &root::Event) -> Option<crate::worker_alone::Not
     }
 }
 
-fn event_tag(event: &root::Event) -> WorkerEvent {
-    match event {
+fn event_tag(event: &root::Event) -> Option<WorkerEvent> {
+    Some(match event {
         root::Event::RedsAsk { .. }
         | root::Event::RedsAnswer { .. }
         | root::Event::AdmitAsk { .. }
@@ -117,6 +121,7 @@ fn event_tag(event: &root::Event) -> WorkerEvent {
             hub::LinkDown::Message { .. } => WorkerEvent::Link(LinkEvent::Message),
             hub::LinkDown::Relayed { .. } | hub::LinkDown::ModelGiven { .. } => WorkerEvent::Link(LinkEvent::Relayed),
             hub::LinkDown::PartKept { .. } => WorkerEvent::Link(LinkEvent::PartKept),
+            hub::LinkDown::OutputKept { .. } => return None,
             hub::LinkDown::TurnKept { .. } => WorkerEvent::Link(LinkEvent::TurnKept),
             hub::LinkDown::Acknowledge { .. } => WorkerEvent::Link(LinkEvent::Acknowledge),
             hub::LinkDown::Cancel { .. } => WorkerEvent::Link(LinkEvent::Cancel),
@@ -125,7 +130,9 @@ fn event_tag(event: &root::Event) -> WorkerEvent {
         root::Event::Ready => WorkerEvent::Ready,
         root::Event::Lost => WorkerEvent::Lost,
         root::Event::GracePassed => WorkerEvent::GracePassed,
-        root::Event::ResendPart { .. } | root::Event::Resend { .. } => WorkerEvent::Resend,
+        root::Event::ResendPart { .. } | root::Event::ResendOutput { .. } | root::Event::Resend { .. } => {
+            WorkerEvent::Resend
+        }
         root::Event::RelayCancelled { .. } => WorkerEvent::RelayCancelled,
         root::Event::Process(_) | root::Event::Job { .. } => WorkerEvent::Process,
         root::Event::Live { .. } => WorkerEvent::Live,
@@ -136,5 +143,5 @@ fn event_tag(event: &root::Event) -> WorkerEvent {
         root::Event::Activity { .. } => WorkerEvent::Activity,
         root::Event::Done { .. } | root::Event::PreMerge { .. } => WorkerEvent::Done,
         root::Event::Shutdown { .. } => WorkerEvent::Shutdown,
-    }
+    })
 }
