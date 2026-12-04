@@ -21,6 +21,40 @@ use temper_engine_forge_world::{self as forge_world, translate};
 
 const CANCEL_TICKS: u32 = 1000; // The forge world's bound for cancellation and hold release.
 
+#[test]
+fn turn_and_tier_worlds_keep_their_project_charters() {
+    use temper_engine_domain_world::tier_runs::Tier;
+
+    const PROJECT: u32 = 1; // The forge world's seeded project.
+    const CI_PASSES: u32 = 1000; // The fake forge's always-passing rate.
+    let cases = [
+        ("turn", StoryLimits { turn: true, ..StoryLimits::default() }),
+        ("tier", StoryLimits { tier: Some(Tier::default()), ..StoryLimits::default() }),
+    ];
+    for (case, limits) in cases {
+        let mut world = World::configured_limits(true, true, false, CI_PASSES, Gate::default(), None, limits);
+        world.tick();
+        let key = Key::Core(jig_domain_core::Key::People(people::Key::Policy(PROJECT)));
+        let Some(Record::Core(jig_domain_core::Record::People(people::Stored::Policy { value, .. }))) =
+            world.store.rows.get(&key)
+        else {
+            panic!("{case}: seeded project policy missing");
+        };
+        let [role] = value.roles.as_ref() else { panic!("{case}: expected the seeded project role") };
+        let charters: Vec<_> = role
+            .authority
+            .delegation
+            .kinds
+            .iter()
+            .filter_map(|kind| match kind {
+                people::Executor::Charter(number) => Some(*number),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(charters, [1, 2, 4], "{case}: seeded role's charter delegation");
+    }
+}
+
 fn cancel_task(world: &mut World, task: u64) {
     cancel_task_with_key(world, task, 96);
 }

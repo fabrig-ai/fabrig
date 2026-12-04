@@ -1171,17 +1171,17 @@ impl World {
                         }
                     }
                     rules.ceiling.grants = grants.into_boxed();
-                    // Keep stock's job and procedure ceiling; this world offers three charters and one role.
-                    rules.ceiling.delegation.kinds = temper_engine_service_stock::stock::DELEGATED_EXECUTORS
-                        .iter()
-                        .copied()
-                        .filter(|kind| match kind {
-                            authority::Executor::Charter(number) => [1, 2, 4].contains(number),
+                    // The world's charters are independent of stock's job, procedure and role entries.
+                    let stock_kinds = temper_engine_service_stock::stock::DELEGATED_EXECUTORS.iter().copied().filter(
+                        |kind| match kind {
+                            authority::Executor::Charter(_) => false,
                             authority::Executor::Role(number) => *number == 0,
                             authority::Executor::Job(number) if *number == 1 => !refuse_prepare,
                             authority::Executor::Procedure(_) | authority::Executor::Job(_) => true,
-                        })
-                        .collect();
+                        },
+                    );
+                    rules.ceiling.delegation.kinds =
+                        [1, 2, 4].into_iter().map(authority::Executor::Charter).chain(stock_kinds).collect();
                     limits.authority.executors = crate::kinds::STOCK_EXECUTORS;
                     limits.tasks.executor_kinds = crate::kinds::STOCK_EXECUTORS;
                     policy.ceiling = rules.ceiling.clone();
