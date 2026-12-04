@@ -724,7 +724,7 @@ impl<'a> Delegates<'a> {
         if row.line == Some(goal::Line::Running) {
             b.style(look::GOAL_LINE_RUNNING);
         }
-        let title = crate::common::chat::row_title(row.chip.title.bytes());
+        let title = crate::common::chat::task_row_title(row.chip, words);
         crate::bindings::link(b, &title, bindings.insert(Act::Go { address: Address::Task { task: row.chip.task } }));
         b.text(Run::Plain, &title);
         b.close();
@@ -748,14 +748,16 @@ impl<'a> Delegates<'a> {
             b.close();
         }
         b.close();
+        super::task::held_output_link(b, row.chip, words, bindings);
     }
 
     fn line_words(&self, words: &Words, line: goal::Line, ended: Option<Wall>, times: &mut Times) -> Box<[u8]> {
         match line {
             goal::Line::Running => words.say(Word::Running, &[]),
             goal::Line::WaitsOn(task) => match self.rows.get(&task) {
-                Some(row) if row.line.is_some() => words
-                    .say(Word::GoalWaitsTitle, &[Hole::Name(crate::common::chat::row_title(row.chip.title.bytes()))]),
+                Some(row) if row.line.is_some() => {
+                    words.say(Word::GoalWaitsTitle, &[Hole::Name(crate::common::chat::task_row_title(row.chip, words))])
+                }
                 Some(_) | None => words.say(Word::GoalWaitsTask, &[Hole::Number(task)]),
             },
             goal::Line::WaitsOnTasks(count) => words.say(Word::GoalWaitsTasks, &[Hole::Number(u64::from(count))]),

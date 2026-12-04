@@ -1221,6 +1221,7 @@ pub enum Word {
     TasksJobHead,
     TasksJobWrite,
     TasksJobNumber,
+    ItsOutput,
     TasksLoading,
     TasksCatchingUp,
     TasksUnavailable,
@@ -2603,7 +2604,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
-const PHRASES: u32 = 3180;
+const PHRASES: u32 = 3181;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2638,10 +2639,10 @@ const PHRASES: u32 = 3180;
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
 // Close-check attention adds five literal and hole segments.
-const SEGMENTS: u32 = 5963;
+const SEGMENTS: u32 = 5964;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73770;
-const ALL: [Word; 2416] = [
+const ENGLISH_BYTES: u32 = 73780;
+const ALL: [Word; 2417] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3797,6 +3798,7 @@ const ALL: [Word; 2416] = [
     Word::TasksJobHead,
     Word::TasksJobWrite,
     Word::TasksJobNumber,
+    Word::ItsOutput,
     Word::TasksLoading,
     Word::TasksCatchingUp,
     Word::TasksUnavailable,
@@ -6267,6 +6269,7 @@ impl Word {
             Self::TasksJobHead => 11053,
             Self::TasksJobWrite => 11054,
             Self::TasksJobNumber => 11055,
+            Self::ItsOutput => 11200,
             Self::TasksLoading => 11056,
             Self::TasksCatchingUp => 11057,
             Self::TasksUnavailable => 11058,
@@ -9212,6 +9215,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksJobHead => (&[b"Head: prepare the landing head"], &[]),
         Word::TasksJobWrite => (&[b"Write: commit the changed files"], &[]),
         Word::TasksJobNumber => (&[b"Job ", b""], &[Number]),
+        Word::ItsOutput => (&[b"Its output"], &[]),
         Word::TasksLoading => (&[b"Reading tasks\xe2\x80\xa6"], &[]),
         Word::TasksCatchingUp => (&[b"Catching up on tasks\xe2\x80\xa6"], &[]),
         Word::TasksUnavailable => (&[b"Tasks are unavailable."], &[]),

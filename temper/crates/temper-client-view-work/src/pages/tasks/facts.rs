@@ -35,30 +35,15 @@ impl Title {
 }
 
 pub(super) fn title(chip: &c::Chip, w: &Words) -> Title {
-    if let c::ChipExecutor::Job { kind } = chip.executor {
-        return Title { words: job(kind, w), untitled: false };
+    let words = crate::common::chat::task_row_title(chip, w);
+    if let c::ChipExecutor::Job { .. } = chip.executor {
+        return Title { words, untitled: false };
     }
-    let words = crate::common::chat::row_title(chip.title.bytes());
     if words.is_empty() {
         Title { words: w.say(Word::TasksUntitled, &[Hole::Number(chip.task)]), untitled: true }
     } else {
         Title { words, untitled: false }
     }
-}
-
-// The connector's job kinds (temper/docs/design/domain/worker/jobs.md, opening table).
-pub(super) fn job(kind: u32, w: &Words) -> Box<[u8]> {
-    let word = match kind {
-        1 => Word::TasksJobPrepare,
-        2 => Word::TasksJobKey,
-        3 => Word::TasksJobMerge,
-        4 => Word::TasksJobClose,
-        5 => Word::TasksJobFinish,
-        6 => Word::TasksJobHead,
-        7 => Word::TasksJobWrite,
-        0 | 8..=u32::MAX => return w.say(Word::TasksJobNumber, &[Hole::Number(u64::from(kind))]),
-    };
-    w.say(word, &[])
 }
 
 pub(super) fn age(w: &Words, elapsed: Duration) -> Box<[u8]> {

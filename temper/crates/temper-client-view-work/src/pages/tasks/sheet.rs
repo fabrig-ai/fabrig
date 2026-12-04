@@ -134,8 +134,8 @@ impl Sheet<'_> {
             fact(b, w, Word::TasksAskedBy, &by, false);
         }
         match task.chip.executor {
-            c::ChipExecutor::Job { kind } => {
-                fact(b, w, Word::TasksJob, &facts::job(kind, w), false);
+            c::ChipExecutor::Job { .. } => {
+                fact(b, w, Word::TasksJob, &crate::common::chat::task_row_title(&task.chip, w), false);
                 fact(b, w, Word::TasksDeadline, &w.say(Word::TasksNotAvailable, &[]), false);
             }
             c::ChipExecutor::Agent { .. } => {
