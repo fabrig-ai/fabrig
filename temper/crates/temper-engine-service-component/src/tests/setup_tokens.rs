@@ -136,6 +136,7 @@ fn owner_with(settings: crate::settings::Engine) -> (crate::Service, Box<[u8]>) 
     let mut service = crate::Service::engine(settings, &fixtures::seeds(), None, List::with_capacity(0)).unwrap();
     service.engine.as_mut().unwrap().store = store;
     restore_local(&mut service);
+    fixtures::discard_drafter_notes(service.notes());
     assert!(service.engine.as_ref().unwrap().domain.forges().rows.is_empty());
     let link = service.links().pop().unwrap();
     let engine = service.engine.as_mut().unwrap();

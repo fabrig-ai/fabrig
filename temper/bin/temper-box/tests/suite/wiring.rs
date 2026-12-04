@@ -13,10 +13,10 @@ fn a_scratch_binary_answers_one_chat_and_drains() {
     file.reach.scratch = Some(run_files.path().to_str().expect("fixture parent").into());
     support::write_private(&scratch.path().join(temper_config_shell::FILE), &temper_config_shell::render(&file, shape));
     support::stock_agent(scratch.path());
-    let peer = support::fake_llm(Box::new([support::chat_script(support::ANSWER)]));
+    let peer = support::fake_llm(Box::new([support::ask_script(support::ANSWER)]));
     let seen = support::run(
         scratch.path(),
-        support::person::answered_chat(b"Hello", support::ANSWER),
+        support::person::answered_ask(b"Hello", support::ANSWER),
         Some(peer),
         support::WITHIN,
     );

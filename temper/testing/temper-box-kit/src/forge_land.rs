@@ -73,10 +73,27 @@ pub struct Plan<'a> {
     pub words: &'a [u8],
     /// The unique README line, without its trailing newline.
     pub line: &'a [u8],
-    /// The first repository's resource, its packed tag (`temper_engine_domain_forge::tag(forge, first.id)`).
-    pub repository: u64,
     /// README.md on main before the change.
     pub readme: &'a [u8],
+}
+
+/// Retarget the walking fixture's chat offer to the stock copy charter.
+pub fn stock_chat_policy(core: &mut jig_domain_core::Config) {
+    use jig_domain_core::{authority::Executor, people::TemplateExecutor};
+    let kinds = [Executor::Charter(17)];
+    core.defaults.rules.ceiling.delegation.kinds = Box::new(kinds);
+    for project in &mut core.seed_projects {
+        let policy = &mut project.policy.policy;
+        policy.ceiling.delegation.kinds = Box::new(kinds);
+        for role in &mut policy.roles {
+            role.authority.delegation.kinds = Box::new(kinds);
+        }
+    }
+    for template in &mut core.defaults.templates {
+        if template.executor == TemplateExecutor::Charter(1) {
+            template.executor = TemplateExecutor::Charter(17);
+        }
+    }
 }
 
 /// The first box's reply, once the change has landed.
@@ -84,7 +101,7 @@ pub const LANDED: &str = "The change landed.";
 /// The chat's answer to a held change's escalation.
 pub const HELD: &str = "The change is held: its coder could not make it.";
 
-/// Delegate, wait, then reply as an Open chat.
+/// Offer a change, wait for the person to start it, then reply in the chat.
 #[must_use]
 pub fn plan_scripts(plan: &Plan<'_>) -> Box<[Script]> {
     let line = std::str::from_utf8(plan.line).expect("README line UTF-8");
@@ -103,15 +120,7 @@ pub fn plan_scripts(plan: &Plan<'_>) -> Box<[Script]> {
     // distinct from the chat cue.
     assert!(!coding.as_bytes().windows(plan.words.len()).any(|part| part == plan.words), "distinct chat cue");
     let edit = format!("{line}\n");
-    let mut scripts = temper_real_loop_world::landing::change_scripts(
-        temper_real_loop_world::landing::ChangeAuthority { coding_kind: 2, scope: None },
-        plan.repository,
-        plan.readme,
-        edit.as_bytes(),
-        plan.words,
-        &coding,
-    )
-    .into_vec();
+    let mut scripts = super::forgejo::offer_scripts(plan.words, plan.readme, edit.as_bytes(), &coding, LANDED);
     // Keep the first repository's proof that the worker cloned the starter workflow.
     let workflow = Turn {
         lines: Box::new([Line::Call {
@@ -124,19 +133,7 @@ pub fn plan_scripts(plan: &Plan<'_>) -> Box<[Script]> {
     let mut coder = std::mem::take(&mut scripts[1].turns).into_vec();
     coder.insert(1, workflow);
     scripts[1].turns = coder.into_boxed_slice();
-    let text =
-        |bytes: &[u8]| Turn { lines: Box::new([Line::Text { text: bytes.into() }]), finish: Finish::Stop, tokens: 20 };
-    let chat = &mut scripts[0];
-    chat.turns[0].lines = Box::new([Line::Call {
-        name: b"change".as_slice().into(),
-        arguments: serde_json::to_vec(&serde_json::json!({"words": coding, "repository": "work/hello"}))
-            .expect("change tool JSON")
-            .into_boxed_slice(),
-    }]);
-    // An Open chat replies with text and keeps listening (domain/agent/charter.md, 5).
-    // The first box stops without Close; no finish request or closing turn runs here.
-    chat.turns[2] = text(LANDED.as_bytes());
-    scripts.into_boxed_slice()
+    scripts
 }
 
 /// The coder fails at once, so the change holds and escalates to the chat, which

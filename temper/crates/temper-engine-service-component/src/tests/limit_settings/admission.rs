@@ -250,6 +250,7 @@ pub(in crate::tests) fn owned_with_held(held: bool) -> Box<crate::Service> {
     let state = store.resolve_settings(input, held).unwrap();
     let mut service = build(store, state);
     fixtures::restart(&mut service);
+    fixtures::discard_drafter_notes(service.notes());
     assert_eq!(
         service.engine.as_ref().unwrap().limits_in_force().unwrap().revision,
         1,

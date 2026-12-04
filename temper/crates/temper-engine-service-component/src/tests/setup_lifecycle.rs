@@ -657,6 +657,7 @@ fn a_real_reconcile_prunes_accepted_after_kept_and_never_connects_or_writes_orig
         keep_next(&mut service, Item::Accepted);
         assert_person(service.engine.as_ref().unwrap(), Some(expected));
         assert!(let_done(terminal(&mut service)), "Lacking is a successful reconcile");
+        fixtures::discard_drafter_notes(service.notes());
         let Some(crate::Note::ForgeLacking { number, names }) = service.engine.as_mut().expect("engine").notes.pop()
         else {
             panic!("Lacking names logged")

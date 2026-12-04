@@ -1,5 +1,5 @@
 //! The shared revision race through temper's worker and party boundaries.
-use super::{World, ask, authority};
+use super::{World, ask};
 use jig_conformance::referee::Violation;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -18,7 +18,7 @@ fn target(world: &World) -> u64 {
         .find_map(|answer| {
             if let engine::CallAnswer::Delegated(tasks) = answer { tasks.first().map(|made| made.task) } else { None }
         })
-        .expect("race delegate admitted")
+        .unwrap_or_else(|| panic!("race delegate admitted: {:?}", world.systems.state.answers))
 }
 fn call(world: &mut World, name: u64, completion: u32, tool: engine::Tool) {
     let assignment = &world.systems.state.assignments[0];
@@ -28,30 +28,7 @@ fn spec(words: &[u8]) -> tasks::Spec {
     tasks::Spec { job: None, asks: false, words: words.into(), parameters: Box::new([]), inputs: Box::new([]) }
 }
 pub(super) fn party_amend(world: &mut World) -> Result<(), Violation> {
-    let mut authority = authority(world);
-    authority.budget.spend = 20;
-    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    call(
-        world,
-        DELEGATE_CALL,
-        1,
-        engine::Tool::Delegate {
-            batch: Box::new([engine::Delegate {
-                recipe: None,
-                recipes: None,
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                executor: tasks::Executor::Agent { charter: 1 },
-                spec: spec(b"race target"),
-                contract: tasks::Contract::Report { words: 128 },
-                authority,
-                symbolic_grants: Box::new([]),
-                dependencies: Box::new([]),
-                wake: Some(tasks::WakePolicy::DEFAULT),
-                ..temper_engine_domain_world::fixtures::report_delegate(b"fixture", Box::new([]))
-            }]),
-        },
-    );
+    call(world, DELEGATE_CALL, 1, engine::Tool::Start { batch: Box::new([super::recipe(b"leaf", b"race target")]) });
     world.drain()?;
     ask(
         world,

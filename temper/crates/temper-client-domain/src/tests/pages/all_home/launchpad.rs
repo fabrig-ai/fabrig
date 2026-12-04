@@ -745,7 +745,7 @@ fn no_value(event: Up, why: c::ReadNone) -> Up {
 #[test]
 fn launchpad_start_waits_for_each_answer() {
     use StartCase::{Empty, EndedWatch, FailedRead, Hold, LeaveHome, NoTaskValue, NotLaunchpad, Nothing, ToBegin};
-    use StartRead::{Approvals, AskingTask, Card, Chats, Findings, Goals, Inbox, Now, Project, Roles, Status, Ways};
+    use StartRead::{Approvals, AskingTask, Card, Chats, Findings, Goals, Inbox, Now, Project, Roles, Status};
     use pages::launchpad::answered;
 
     for (case, expected) in [
@@ -760,7 +760,6 @@ fn launchpad_start_waits_for_each_answer() {
         (Hold(Project), true),
         (Hold(Now), true),
         (Hold(Findings), true),
-        (Hold(Ways), true),
         (Nothing, false),
         (Empty, true),
         (EndedWatch, false),

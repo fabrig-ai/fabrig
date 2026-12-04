@@ -2488,7 +2488,7 @@ fn only_current_project_landing_and_gates_reads_carry_the_ways_files() {
     crate::route::ways::tests::file_rows_fixture(&mut domain, &env);
     let expected = temper_engine_domain_translate::project_ways::repository_files(&domain.forge, PROJECT);
     assert_eq!(expected.len(), 3);
-    for kind in [4, 5, 7] {
+    for kind in [4, 5, 6] {
         let answer = read_forge(
             &mut domain,
             &env,
@@ -2499,7 +2499,7 @@ fn only_current_project_landing_and_gates_reads_carry_the_ways_files() {
         let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { files, .. }, .. } = answer else {
             panic!("project setting read: {answer:?}")
         };
-        assert_eq!(files.as_ref(), if kind == 7 { &[] } else { expected.as_ref() }, "kind {kind}");
+        assert_eq!(files.as_ref(), if kind == 6 { &[] } else { expected.as_ref() }, "kind {kind}");
     }
 }
 

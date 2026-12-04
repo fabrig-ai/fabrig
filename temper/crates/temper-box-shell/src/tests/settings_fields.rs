@@ -257,7 +257,7 @@ fn walk(shape: Shape, value: Json) {
 
 #[test]
 fn every_member_ctl_prints_for_the_stock_is_a_field() {
-    // The fixture has one model, the stock charters, seven templates, one policy and the rules.
+    // The fixture has one model, the stock charters, five templates, one policy and the rules.
     let (charters, _) = temper_service::stock::counts();
     let llm = llm();
     let models = models(&llm);
@@ -282,7 +282,7 @@ fn every_member_ctl_prints_for_the_stock_is_a_field() {
     }
     walk(Shape::Rules, printed(&StockValue::Rules(Box::new(stock.rules)), &models));
     checked += 1;
-    assert_eq!(checked, 1 + charters + 7 + 1 + 1, "every stock value checked");
+    assert_eq!(checked, 1 + charters + 5 + 1 + 1, "every stock value checked");
 }
 
 fn setting_paths(text: &str) -> Vec<&str> {

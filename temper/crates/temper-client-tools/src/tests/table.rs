@@ -156,7 +156,7 @@ const CANONICAL_STOP: &[&str] = &["task", "stop", "41", "Parking the task", "--k
 const ACTS: &[&[&str]] = &[
     &["hold", "lift", "12", "--rev", "1", "--with-tasks"],
     &["hold", "lift", "12", "--rev", "1", "--key", "lift-12"],
-    &["chat", "start", "hello", "--project", "shop", "--template", "chat", "--key", "start-chat"],
+    &["chat", "start", "hello", "--project", "shop", "--template", "ask-temper", "--key", "start-chat"],
     &["task", "message", "41", "hello", "--key", "say-hello"],
     &["task", "message", "41", "-", "--key", "stdin"],
     &["chat", "close", "41", "--move", "2", "--move", "3", "--reason", "done", "--key", "close-chat"],
@@ -186,7 +186,7 @@ fn each_act_parses_into_its_call_and_prints_back() {
 const KEY_REQUIRED: &[&[&str]] = &[
     &["repository", "make", "--project", "shop", "team/widget"],
     &["repository", "copy", "--project", "shop", "source.invalid/team/widget"],
-    &["chat", "start", "--template", "chat", "hello", "--project", "shop"],
+    &["chat", "start", "--template", "ask-temper", "hello", "--project", "shop"],
     &["task", "message", "41", "hello"],
     &["chat", "close", "41"],
     &["repository", "adopt", "--project", "shop", "--owner", "o", "--name", "n", "--landing", "main"],
@@ -357,7 +357,7 @@ fn a_text_flag_keeps_json_as_its_value() {
 
 const LITERAL_TEXT: &[&[&str]] = &[
     &["task", "message", "41", "--key", "literal", "--", "--json"],
-    &["chat", "start", "--template", "chat", "--project", "shop", "--key", "literal", "--", "--words"],
+    &["chat", "start", "--template", "ask-temper", "--project", "shop", "--key", "literal", "--", "--words"],
     &["task", "decide", "41", "leave", "--hold", "2", "--", "--reason"],
 ];
 #[test]

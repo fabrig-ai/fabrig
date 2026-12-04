@@ -45,6 +45,38 @@ pub struct FakeForge {
     pub generation: u64,
     pub head: api::Commit,
 }
+const WAYS: &[u8] = b"offer = ['caller', 'tracked']\n";
+const CALLER: &[u8] = br"headline = 'Conformance caller'
+start = 'caller'
+[tasks.caller]
+executor = { agent = 'story-agent' }
+contract = 'report'
+delegates = { change = {}, leaf = {} }
+[tasks.leaf]
+executor = { agent = 'story-agent' }
+contract = 'report'
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = []
+[tasks.build]
+executor = { agent = 'story-agent' }
+contract = 'change'
+";
+const TRACKED: &[u8] = br"headline = 'Projected conformance goal'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'story-agent' }
+contract = 'report'
+holds = ['branch']
+tracked = true
+delegates = { milestone = {} }
+[tasks.milestone]
+executor = { agent = 'story-agent' }
+contract = 'report'
+";
+
 impl FakeForge {
     #[must_use]
     pub fn new(seed: u64) -> Self {
@@ -52,7 +84,15 @@ impl FakeForge {
     }
     #[must_use]
     pub fn new_with_ci(seed: u64, passes: u32) -> Self {
+        Self::with_method(seed, passes, false)
+    }
+
+    pub(crate) fn with_method(seed: u64, passes: u32, work: bool) -> Self {
         let mut config = temper_engine_forge_world::fake_config();
+        if work {
+            config.limits.files = 5; // Four method files and the producer’s file.
+            config.limits.content_bytes = u32::try_from(CALLER.len().max(TRACKED.len())).expect("way file size");
+        }
         config.latency_min = Duration::ZERO;
         config.latency_max = Duration::ZERO;
         let mut domain = fake::Domain::new(&config, seed);
@@ -64,7 +104,21 @@ impl FakeForge {
                 id: 2,
                 name: b"org/repo".as_slice().into(),
                 default: b"main".as_slice().into(),
-                tree: Box::new([]),
+                tree: if work {
+                    Box::new([
+                        raw::File {
+                            path: b".temper/charters/story-agent.md".as_slice().into(),
+                            content: b"+++\nsettings = 'story-agent'\n+++\nComplete the task within its authority.\n"
+                                .as_slice()
+                                .into(),
+                        },
+                        raw::File { path: b".temper/ways.toml".as_slice().into(), content: WAYS.into() },
+                        raw::File { path: b".temper/ways/caller.toml".as_slice().into(), content: CALLER.into() },
+                        raw::File { path: b".temper/ways/tracked.toml".as_slice().into(), content: TRACKED.into() },
+                    ])
+                } else {
+                    Box::new([])
+                },
                 labels: Box::new([]),
                 checks: raw::Checks {
                     cues: Box::new([]),
@@ -132,6 +186,9 @@ impl FakeForge {
                     _ => None,
                 })
                 .expect("released write has a durable forge entry");
+            if let api::Write::DeleteBranch { branch } = write {
+                check_branch_release(store, entry.task, entry.number, repository, branch);
+            }
             let key = observations::key(store, entry);
             let attempt = entry.attempt.expect("released write has a durable attempt");
             self.new_observations.borrow_mut().push(r::Observed::Released {
@@ -352,7 +409,7 @@ impl FakeForge {
                 },
                 false,
             ),
-            raw::Write::DeleteBranch { branch } => (
+            raw::Write::CreateBranch { branch, .. } | raw::Write::DeleteBranch { branch } => (
                 self.domain.branch(b"org/repo", branch).map(|head| observations::value(&translate::commit(head))),
                 self.owners.get(branch.as_ref()).is_some_and(|by| matches!(by, 1 | 2)),
             ),
@@ -501,6 +558,21 @@ impl FakeForge {
         std::mem::take(&mut self.new_observations.borrow_mut())
     }
 }
+fn check_branch_release(store: &Store, task: u64, entry: u64, repository: api::Repository, branch: &[u8]) {
+    let name = forge::Name {
+        forge: repository.forge,
+        repository: repository.repository,
+        what: forge::What::Branch(branch.split(|b| *b == b'/').map(Box::from).collect()),
+    };
+    assert!(matches!(store.rows.get(&engine::Key::Forge(forge::Key::Release(task))),
+        Some(engine::Record::Forge { row }) if matches!(row.as_ref(), forge::Stored::Release(release)
+            if release.releasing && release.pending.as_ref().is_some_and(|(number, resource)|
+                *number == entry && resource.as_ref() == Some(&name)))));
+    assert!(matches!(store.rows.get(&engine::Key::Forge(forge::Key::Hold(name))),
+        Some(engine::Record::Forge { row }) if matches!(row.as_ref(), forge::Stored::Hold(hold)
+            if hold.task == task && hold.writer.is_none())));
+}
+
 fn raw_parts(write: &raw::Write) -> (u16, Vec<r::Name>, Option<u64>, u64) {
     let mut name = observations::repository();
     let (kind, condition, target) = match write {
@@ -529,7 +601,14 @@ fn raw_parts(write: &raw::Write) -> (u16, Vec<r::Name>, Option<u64>, u64) {
             (4, Some(observations::value(&translate::commit(*head))), *number)
         }
         raw::Write::OpenPull { title, body, head, base, opens_empty: _ } => {
+            name.path.push(b"branch".to_vec());
+            name.path.extend(head.split(|byte| *byte == b'/').map(<[u8]>::to_vec));
             (3, None, observations::value(format!("{title:?}:{body:?}:{head:?}:{base:?}").as_bytes()))
+        }
+        raw::Write::CreateBranch { branch, commit } => {
+            name.path.push(b"branch".to_vec());
+            name.path.extend(branch.split(|byte| *byte == b'/').map(<[u8]>::to_vec));
+            (9, None, observations::value(&translate::commit(*commit)))
         }
         raw::Write::DeleteBranch { branch } => {
             name.path.push(b"branch".to_vec());

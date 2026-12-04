@@ -468,6 +468,8 @@ fn live_settings_world() -> (SettingsWorld, jig_client_kit::harness::ClientId) {
     limits.loads.transcript_bytes = page_bytes;
     let configs = std::array::from_fn(|_| {
         let mut config = walking::config(fixtures::SEED);
+        temper_box_kit::forge_land::stock_chat_policy(&mut config.core);
+        config.kinds_stock = temper_engine_domain::landing_stock(&[], &skein_lib::Map::with_capacity(0), 2, 4);
         config.core.owners = Box::new([
             config.core.owners[0].clone(),
             jig_domain_people::InitialOwner { project: 0, identity: config.core.owners[0].identity.clone() },
@@ -479,7 +481,7 @@ fn live_settings_world() -> (SettingsWorld, jig_client_kit::harness::ClientId) {
             .charters
             .into_vec()
             .into_iter()
-            .filter(|charter| matches!(charter.number, 1 | 2 | 4 | 17))
+            .filter(|charter| matches!(charter.number, 2 | 4 | 17))
             .collect();
         config.core.defaults.providers = core.defaults.providers;
         config.core.fixed_providers = core.fixed_providers;

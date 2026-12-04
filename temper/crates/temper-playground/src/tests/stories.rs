@@ -107,7 +107,7 @@ fn harness_forge_keeps_its_settings() {
     };
     assert_eq!(forge, documents::settings::forge(&document));
     let change = forge.iter().find(|item| item.kind == 3 && item.number == 1).expect("change charter");
-    assert_eq!(change.value.value, temper_engine_domain_forge::settings::Value::Charter(1));
+    assert_eq!(change.value.value, temper_engine_domain_forge::settings::Value::Charter(2));
 }
 
 #[test]

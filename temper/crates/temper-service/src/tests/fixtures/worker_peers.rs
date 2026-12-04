@@ -516,7 +516,7 @@ impl AskingChat {
         let mut value = self.read_chat_charter(run);
         value["instructions"] = serde_json::json!("Push early and report the result.");
         let input = serde_json::json!({"against":1_u32,"reason":"Explain running work",
-            "items":[{"setting":{"kind":"charter","number":1_u32},"set":value}]});
+            "items":[{"setting":{"kind":"charter","number":17_u32},"set":value}]});
         let (body, error) = host_tool(&mut self.driver, run, 100, b"propose_settings", input.to_string().as_bytes());
         assert!(!error, "proposal: {:?}", ::core::str::from_utf8(&body));
         let proposal = self
@@ -557,7 +557,7 @@ impl AskingChat {
     )]
     fn read_chat_charter(&mut self, run: &engine::Assignment) -> serde_json::Value {
         let mut from = 0;
-        let mut address = String::from("settings charter 1");
+        let mut address = String::from("settings charter 17");
         let mut text = Vec::new();
         for completion in 2..100 {
             let input = serde_json::json!({"address":address});
