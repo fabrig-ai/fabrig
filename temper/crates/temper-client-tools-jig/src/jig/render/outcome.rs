@@ -454,6 +454,7 @@ fn text(
             restored_text(operation, *proposal, *to, left_out, out);
         }
         c::Answer::Done(c::Outcome::MovedToNewest(value)) => moved_text(operation, value, out),
+        c::Answer::Done(c::Outcome::BudgetsSet(value)) => super::budgets_text(value.budgets, out),
         c::Answer::Done(c::Outcome::SettingsChanged(changed)) => {
             if let Some(worker) = &operation.worker {
                 out.put(b"worker ");
@@ -560,7 +561,8 @@ fn done_text(done: &c::Outcome, operation: &Operation, out: &mut Text) {
         c::Outcome::Made { what: c::Made::Tasks { tasks } } => tasks.get(0).copied(),
         c::Outcome::Document(c::DocumentOutcome::Created { first, .. }) => Some(*first),
         c::Outcome::Document(c::DocumentOutcome::Said { task, .. }) => Some(*task),
-        c::Outcome::WorkerPauseAsked { .. } | c::Outcome::BudgetsSet(_) => None,
+        c::Outcome::BudgetsSet(_) => unreachable!("budgets answer handled above"),
+        c::Outcome::WorkerPauseAsked { .. } => None,
         c::Outcome::Account(_) | c::Outcome::Document(_) | c::Outcome::Made { .. } => operation.task,
     };
     if let Some(task) = task {
@@ -689,6 +691,10 @@ fn encode(
     me: Option<&c::Me>,
     limits: &Limits,
 ) {
+    if !kept && let Outcome::Answered(Answered::Jig(c::Answer::Done(c::Outcome::BudgetsSet(value)))) = outcome {
+        super::budgets_json(value.budgets, out);
+        return;
+    }
     if !kept && let Outcome::Answered(Answered::Jig(c::Answer::Done(c::Outcome::MovedToNewest(value)))) = outcome {
         moved_json(value, out);
         return;
@@ -1030,6 +1036,7 @@ pub(crate) fn act_tool(tool: u8) -> &'static crate::jig::table::Tool {
         rows::WORKER_RESUME_AT => &rows::WORKER_RESUME,
         rows::PROPOSE_SETTINGS_AT => &rows::PROPOSE_SETTINGS,
         rows::MOVE_TO_NEWEST_AT => &rows::MOVE_TO_NEWEST,
+        rows::SET_BUDGETS_AT => &rows::SET_BUDGETS,
         rows::RESTORE_AT => &rows::RESTORE,
         rows::PROJECT_MAKE_AT => &rows::PROJECT_MAKE,
         rows::PARTY_MAKE_AT => &rows::PARTY_MAKE,
