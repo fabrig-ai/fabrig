@@ -19,7 +19,6 @@
   undecodable body. For application parts, a failure of their own decoder
   is instead counted and the event forwarded without its parts, leaving
   the channel open.
-- **Not yet:** 5.2: `output_kept` and `output_busy` are no kinds of the channel. [in flight: change 33347]
 - **Not yet:** 8: the opening tests do not check the *too deep* refusal
   or its text, whether deriving the plan or fitting its workspace.
 - **Not yet:** 8: the wire tests do not check the `absent` refusal and

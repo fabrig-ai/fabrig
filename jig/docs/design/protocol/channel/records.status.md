@@ -15,9 +15,6 @@
   that would fit at the worker's layout once cut is refused as invalid,
   and one that grows past the room is refused without the cuts that
   would fit it.
-- **Not yet:** 1 and 2: no `output`, `output kept` or `output busy` crosses. [in flight: change 33347]
-- **Not yet:** 3: no output record goes again after a redial. [in flight: change 33348]
-- **Not yet:** 1 and 4: a job's answer is sent as soon as the job is gone, its output never sent. [in flight: change 33348]
 - **Not yet:** 3: on redial, the application's worker emits its hello and
   replays its retained answers in one step, before forwarding the hub's
   `draining` notice.
