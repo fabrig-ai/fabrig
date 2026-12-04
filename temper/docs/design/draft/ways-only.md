@@ -135,7 +135,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
   - an offer whose way is no longer offered is refused at its accept, naming the ways offered now, and the chat delivers again; one whose way still stands but changed is offered again in that way, as today (`../domain/copies/offers.md`, 3); 3.2's carry-over of `hand-it-over` to `change` is the one way found from another's name, until dev.fabrig.ai has passed it;
   - an offer of the build before ways names none, and none is stored (section 9).
 - **One live landing per chat:** a chat's copy holds one change at a time (`../domain/copies/offers.md`, 3). An accept in the way of its live change moves that change to the new offer's commit, as today; one in another way taking `diff` is refused until that change lands or ends, naming it.
-- **Save on the ways page** starts the first way `offer` names that takes `diff`, its change produced by the write job as today (`../domain/forge/change/written.md`, 5). Where the project offers none, the write job writes the branch alone, outside the repository's prefix, and stops; the page names the branch and how to land it: ``Pushed to ways-3. acme offers no way that lands code you hand in: land it with temper ctl work start --from ways-3 --way NAME once one is offered, or on your forge`` (the user, 2026-12-04). The branch is the person's, as a pushed branch is. One merged on the forge lands outside temper, with no check before landing and no owners' sign-off; the read after its landing still judges `.temper/`, and a fault keeps the last good revision (`../domain/forge/temper-dir.md`, 3).
+- **Save on the ways page** starts the first way `offer` names that takes `diff`, its change produced by the write job as today (`../domain/forge/change/written.md`, 5). Where the project offers none, the write job writes the branch alone, outside the repository's prefix, and stops, the branch named `ways-N`, N one past the highest `ways-N` the repository holds, so a second save never writes over the first (the user, 2026-12-04); the page names the branch and how to land it: ``Pushed to ways-3. acme offers no way that lands code you hand in: land it with temper ctl work start --from ways-3 --way NAME once one is offered, or on your forge`` (the user, 2026-12-04). The branch is the person's, as a pushed branch is. One merged on the forge lands outside temper, with no check before landing and no owners' sign-off; the read after its landing still judges `.temper/`, and a fault keeps the last good revision (`../domain/forge/temper-dir.md`, 3).
 
 ## 5. The parties
 
@@ -249,4 +249,4 @@ O1 to O4 are the engine's, the wires' and `temper ctl`'s; O5 takes the old doors
 
 ## 11. Open questions
 
-- **The name of Save's pushed branch** where no way takes `diff` (4.5). Recommendation: `ways-N`, N one past the highest such branch the repository holds, so a second save never writes over the first.
+None.

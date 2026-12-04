@@ -17,4 +17,4 @@
   - 4.5: `../domain/forge/change/written.md`, 1 and 4: Save makes the person's own change of no way, and a project offering no landing exit gets one too.
   - 4.5, 5.4: `../domain/copies/offers.md`, 2 and 3: a `deliver` naming no way is offered for the landing exit; an offer whose way is gone is offered again in the landing exit; an offer of no way reads as the landing exit's.
 - **Design departs:** none.
-- **Open:** section 11's question: the name of Save's pushed branch.
+- **Open:** none.
