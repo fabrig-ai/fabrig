@@ -63,6 +63,7 @@ record Looked { project: u32 act: LookAct = look }
 # Away and decisions (temper/docs/design/client/forge/records.md).
 enum ReachKind { wording, retry, implementation, tests, dependency, departure, money, irreversible, rules, other, findings }
 enum ReachClass { decide, ask, must_ask was ask_away, wait }
+enum ReachDial { hands_on, as_set, hands_off }
 record ReachSet { number: u8 name: bytes 32 = 0x }
 record ReachKindOf { kind: ReachKind }
 enum ClassSubject { kind: ReachKindOf, set: ReachSet }
@@ -75,11 +76,11 @@ enum PersonFact { to_begin: ToBegin goal_from: GoalFrom keep_asking: KeepAsking 
 record Dismiss { what: PersonFact }
 versioned record Dismissals { dismissed: list 8192 PersonFact }
 enum ReachReason { kind, set: ReachSet, always }
-record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool words: bytes 120 = 0x }
-record SetAway { project: u32 on: bool until: option u64 }
+record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 words: bytes 120 = 0x dial: ReachDial = as_set }
+record SetDial { project: u32 position: ReachDial }
 record Overturn { project: u32 number: u32 }
-record AwayRow { project: u32 since: u64 until: option u64 landed: u64 off: option u64 main: u64 = 0 }
-versioned record Aways { rows: list 1024 AwayRow }
+record DialRow { project: u32 position: ReachDial }
+versioned record Dials { rows: list 1024 DialRow }
 record ChangeFrom { task: u64 title: bytes 256 }
 record DecidedEnd { at: u64 done: bool }
 record DecidedTask { title: bytes 256 milestone: option ChangeFrom ended: option DecidedEnd }
@@ -218,7 +219,7 @@ record BatchFile { path: text 256 text: bytes 16609 }
 record WaysBatchRead { project: u32 offer: list 64 text 32 default: option text 32 = none files: list 62 BatchFile }
 record WriteWays { batch: WaysBatchRead }
 # The reserved request tag carries no act. Keep the following request bytes stable for keyed replay.
-enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_away: SetAway, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat }
+enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_dial was set_away: SetDial, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat }
 versioned record Requesting { request: Request }
 enum ForgeTable { forges, setup_runs }
 record ForgeFull { table: ForgeTable figure: u32 }
@@ -508,7 +509,7 @@ record DecidedSubject { project: u32 }
 record FollowsSubject { project: u32 }
 record CopySubject { task: u64 }
 record ChatsSubject { project: option u32 }
-enum Watch { change: ChangeSubject, forges, landing: LandingSubject, landings: LandingsSubject, dismissed, changes: ChangesSubject, status: StatusSubject, away, decided: DecidedSubject, trials, approvals, ways: WaysSubject, follows: FollowsSubject, devices, findings: FindingsSubject, copy: CopySubject, offers, chats: ChatsSubject }
+enum Watch { change: ChangeSubject, forges, landing: LandingSubject, landings: LandingsSubject, dismissed, changes: ChangesSubject, status: StatusSubject, dial was away, decided: DecidedSubject, trials, approvals, ways: WaysSubject, follows: FollowsSubject, devices, findings: FindingsSubject, copy: CopySubject, offers, chats: ChatsSubject }
 enum LandingPhase { waiting, preparing, proving, proved, turn, landed, held, cancelled }
 record Receipted { run: u64 number: u64 address: bytes 2048 }
 record Dispatched { attempt: u16 run: option u64 }
@@ -663,7 +664,7 @@ record CheckpointRefused { why: CheckpointWhy }
 
 record WaysPushed { branch: bytes 1024 commit: fixed 32 }
 record WaysRefused { faults: list 16 text 1024 past: u32 }
-enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused, ways_pushed: WaysPushed }
+enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, dial was away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused, ways_pushed: WaysPushed }
 versioned record Answer { outcome: Outcome }
 
 # Values of temper's settings kinds (temper/docs/design/domain/routing.md, 6;

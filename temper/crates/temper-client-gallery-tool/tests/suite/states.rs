@@ -52,8 +52,7 @@ fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
         ))) = temper_client_view::act(view, node, skein_ui::Act::Press)
         {
             assert!(
-                matches!(sample.address, temper_client_domain::Address::Home { .. })
-                    || matches!(sample.name, "rail-away-on" | "rail-away-off"),
+                matches!(sample.address, temper_client_domain::Address::Home { .. }),
                 "{}: needs link address",
                 sample.name
             );
@@ -103,8 +102,8 @@ enum Part {
     After { first: skein_ui::Style, then: skein_ui::Style },
     Links { style: skein_ui::Style, names: &'static [&'static str] },
     NoStyle { style: skein_ui::Style },
+    SelectedOption { select: &'static str, option: &'static str },
     Selected { name: &'static str },
-    NotPressed { name: &'static str },
     Pressed { name: &'static str },
     Text { text: &'static str },
     Named { role: Role, name: &'static str },
@@ -190,11 +189,13 @@ const HOW_REACHES_ASK: Part = Part::GroupLines {
 };
 const HOW_REACHES_NOTE: Part = Part::Named {
     role: Role::Paragraph,
-    name: "While you’re away, all but changes to vsr’s protocol core are decided with the recommended choice and listed.",
+    name: "On hands-off, all but changes to vsr’s protocol core are decided with the recommended choice and listed.",
 };
-const HOW_DECIDE_NOTE: Part =
-    Part::Named { role: Role::Paragraph, name: "Listed in Decided for you for 24 hours, to overturn." };
-const HOW_WAIT_NOTE: Part = Part::Named { role: Role::Paragraph, name: "Away or not." };
+const HOW_DECIDE_NOTE: Part = Part::Named {
+    role: Role::Paragraph,
+    name: "Listed in Decided for you for 24 hours, to overturn. On hands-on, they ask you.",
+};
+const HOW_WAIT_NOTE: Part = Part::Named { role: Role::Paragraph, name: "Whatever your dial." };
 const HOW_RULES_TABLE: Part = Part::StyledText {
     style: temper_client_view::look::HOW_TABLE,
     text: &[
@@ -881,11 +882,12 @@ static HOLDS: [Holds; samples::N] = [
             HOW_DECIDE_NOTE,
             Part::Named {
                 role: Role::Paragraph,
-                name: "While you’re away, they are decided with the recommended choice and listed.",
+                name: "On hands-off, they are decided with the recommended choice and listed.",
             },
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
-            Part::Named { role: Role::Select, name: "Away until" },
+            Part::SelectedOption { select: "Your dial", option: "As set" },
+            Part::Absent { role: Role::Select, name: "Away until" },
             Part::Text { text: "the way: its own" },
             Part::StyledText { style: temper_client_view::look::WAY_LINE, text: &["Hello runs settings of its own."] },
             Part::Named { role: Role::Link, name: "Ask temper to change this" },
@@ -926,10 +928,11 @@ static HOLDS: [Holds; samples::N] = [
                 ],
             },
             HOW_WAIT,
-            Part::Named { role: Role::Paragraph, name: "They ask even while you’re away." },
+            Part::Named { role: Role::Paragraph, name: "They ask whatever your dial." },
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
-            Part::Named { role: Role::Select, name: "Away until" },
+            Part::SelectedOption { select: "Your dial", option: "As set" },
+            Part::Absent { role: Role::Select, name: "Away until" },
             Part::Text { text: "the way: its own" },
             Part::Named { role: Role::Link, name: "Ask temper to change this" },
             Part::OwnWay,
@@ -1148,7 +1151,8 @@ static HOLDS: [Holds; samples::N] = [
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
             Part::Named { role: Role::Select, name: "Questions a goal can answer from its plan" },
-            Part::Named { role: Role::Select, name: "Away until" },
+            Part::SelectedOption { select: "Your dial", option: "As set" },
+            Part::Absent { role: Role::Select, name: "Away until" },
         ],
     },
     Holds {
@@ -1166,7 +1170,8 @@ static HOLDS: [Holds; samples::N] = [
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
             Part::Named { role: Role::Select, name: "Questions a goal can answer from its plan" },
-            Part::Named { role: Role::Select, name: "Away until" },
+            Part::SelectedOption { select: "Your dial", option: "As set" },
+            Part::Absent { role: Role::Select, name: "Away until" },
             Part::Pressed { name: "Night mode" },
         ],
     },
@@ -1782,64 +1787,6 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[Part::Named { role: Role::Region, name: "Only you · 2" }],
     },
     Holds {
-        name: "home-away",
-        heading: "57 pieces of work landed. Four things were decided for you.",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
-            Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
-            Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
-        ],
-    },
-    Holds {
-        name: "home-away-quiet",
-        heading: "57 pieces of work landed.",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
-            Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
-            Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
-            Part::Named { role: Role::Paragraph, name: "While you were away · Mon 23:10 to now" },
-        ],
-    },
-    Holds {
-        name: "home-away-overturned",
-        heading: "57 pieces of work landed. Four things were decided for you.",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
-            Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
-            Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
-        ],
-    },
-    Holds {
-        name: "home-away-one",
-        heading: "57 pieces of work landed. One thing was decided for you.",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
-            Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
-            Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
-        ],
-    },
-    Holds {
-        name: "rail-away-off",
-        heading: "41 pieces of work landed.",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Away: off" },
-            Part::Text { text: "Away is off: questions wait for you again." },
-        ],
-    },
-    Holds {
-        name: "rail-away-on",
-        heading: "41 pieces of work landed.",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Away until 08:00" },
-            Part::Text { text: "Away until 08:00: agents decide within Hello’s limits." },
-            Part::Named { role: Role::Button, name: "Limits" },
-        ],
-    },
-    Holds {
         name: "goal-sending",
         heading: "Six of nine tasks landed. The store task is split in two after two size failures, and needs about 8 more to finish.",
         parts: &[
@@ -2374,7 +2321,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named {
                 role: Role::Paragraph,
-                name: "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless you’re away.",
+                name: "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless your dial is hands-off.",
             },
             Part::Absent { role: Role::Button, name: "Keep asking" },
             Part::Absent { role: Role::Button, name: "Stop asking: let agents decide implementation choices" },
@@ -2457,10 +2404,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "all-home",
         heading: "31 pieces of work landed across three projects. Two things need you.",
         parts: &[
-            Part::Named {
-                role: Role::Paragraph,
-                name: "Sunday, 08:04 · you last looked 9 hours ago · away 23:10 to 08:00",
-            },
+            Part::Named { role: Role::Paragraph, name: "Sunday, 08:04 · you last looked 9 hours ago" },
             Part::StyledText {
                 style: temper_client_view::look::HOME_LEDE,
                 text: &[
@@ -2545,30 +2489,6 @@ static HOLDS: [Holds; samples::N] = [
             Part::Absent { role: Role::Region, name: "Projects" },
             Part::StyleCount { style: temper_client_view::look::DECISION, count: 1 },
             Part::Named { role: Role::TextField, name: "Ask temper" },
-        ],
-    },
-    Holds {
-        name: "all-home-away",
-        heading: "31 pieces of work landed across three projects. Two things need you.",
-        parts: &[
-            Part::Named {
-                role: Role::Paragraph,
-                name: "Each project's brief, its first line · the newest, vsr's, by the status agent at 07:52",
-            },
-            Part::Named { role: Role::Button, name: "Away on 2 of 4" },
-            Part::NotPressed { name: "Away on 2 of 4" },
-        ],
-    },
-    Holds {
-        name: "all-home-away-on",
-        heading: "31 pieces of work landed across three projects. Two things need you.",
-        parts: &[
-            Part::Named {
-                role: Role::Paragraph,
-                name: "Each project's brief, its first line · the newest, vsr's, by the status agent at 07:52",
-            },
-            Part::Pressed { name: "Away until 08:00" },
-            Part::Text { text: "Away turned on for 2 projects: agents decide within their limits." },
         ],
     },
     Holds {
@@ -5105,6 +5025,16 @@ fn states(project_home: bool) {
         let root = samples::domain(&sample);
         let (mut view, bounds, _) = built_root(&sample, inputs, &root);
         let tree = view.tree();
+        if matches!(sample.name, "home-decided" | "how" | "how-approve" | "how-reaches" | "night-how-reaches") {
+            assert!(
+                !tree.nodes().iter().any(|node| {
+                    matches!(node.role, Role::Button | Role::Select)
+                        && node.name.as_deref().is_some_and(|name| name.starts_with(b"Away"))
+                }),
+                "{}: no Away control",
+                sample.name
+            );
+        }
         let mut main = TreeFace::new(tree);
         let level = if matches!(
             root.pages().address(),
@@ -5464,19 +5394,22 @@ fn states(project_home: bool) {
                     "{}: absent style",
                     sample.name
                 ),
+                Part::SelectedOption { select, option } => {
+                    let options = descendants(tree, Role::Select, select, sample.name);
+                    let selected: Vec<_> = options
+                        .iter()
+                        .filter(|node| {
+                            node.role == Role::Option && node.states.as_slice().contains(&skein_ui::State::Selected)
+                        })
+                        .map(|node| node.name.as_deref().expect("option name"))
+                        .collect();
+                    assert_eq!(selected, [option.as_bytes()], "{}: {select} selection", sample.name);
+                }
                 Part::Selected { name } => {
                     let id = find(tree, Role::Choice, name, sample.name);
                     assert!(
                         tree.find(id).expect("source choice").states.as_slice().contains(&skein_ui::State::Selected),
                         "{}: {name} selected",
-                        sample.name
-                    );
-                }
-                Part::NotPressed { name } => {
-                    let id = find(tree, Role::Button, name, sample.name);
-                    assert!(
-                        !tree.find(id).expect("mode button").states.as_slice().contains(&skein_ui::State::Pressed),
-                        "{}: {name} not pressed",
                         sample.name
                     );
                 }

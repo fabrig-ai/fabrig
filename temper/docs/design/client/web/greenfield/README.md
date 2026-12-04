@@ -31,9 +31,10 @@ filters, How work runs and Deployment (`../../view-navigation.md`, 1); and its
 **How work runs** is the whole story's `../whole-story/how.html`
 (`../../pages/settings.md`, 2, *The page*): this mock's `settings.html` leads its
 How work runs tab only for the rows the page keeps, What the project shows
-and Ways of working at its foot, and its question route and "Away until",
-which What reaches you holds under its columns; its Status, Funds and
-Telling you rows, and its checks of what Away decides, are not drawn.
+and Ways of working at its foot, and its question route, which What
+reaches you holds under its columns beside the dial; its Status, Funds
+and Telling you rows, and its Away, which the dial replaced, are not
+drawn.
 
 Open a page from a checkout; it needs no server. Budgets are drawn here
 but matter least: the flow, look and mechanics come first (the user,

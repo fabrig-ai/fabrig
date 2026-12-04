@@ -151,7 +151,7 @@ is judged at its end by the tier that filed it. What waits is section
   `decided` takes them, `forge/attention.md`, section 6) for
   kind `findings`, `under` the routine-repair item (below), no paths,
   for the person `decided` would have found for the caller, with their
-  Away at the decision's wall and the caller's `Asks: always`
+  dial for the project and the caller's `Asks: always`
   (`forge/attention.md`, section 5). A party's `repair` is its person's
   own act: no class is judged and no row written.
   - *Decided:* the work is started, and in the same decision a

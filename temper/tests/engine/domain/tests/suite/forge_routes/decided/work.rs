@@ -45,7 +45,7 @@ fn a_way_supplies_the_kinds_but_always_ask_still_applies() {
             false,
             b"Review the tests".as_slice(),
             reach(Kind::Tests, Class::Ask, false),
-            "tests asks your person while they are here",
+            "tests asks your person unless their dial is hands-off",
         ),
         (true, b"Review the tests", reach(Kind::Tests, Class::Decide, false), ""),
         (
@@ -79,7 +79,7 @@ fn missing_or_invalid_work_classes_ask_by_the_project_and_name_the_work() {
         restore_work(&mut world, run.task, text);
         let answer = world.scripted_call(&run, CALL, tool(Kind::Tests));
         let expected = Some(reach(Kind::Tests, Class::Ask, false));
-        assert_answer(&world, &answer, expected, "tests asks your person while they are here");
+        assert_answer(&world, &answer, expected, "tests asks your person unless their dial is hands-off");
         assert_row(&world, &run, expected);
         assert_eq!(
             world.root.pop_fact(),
@@ -115,7 +115,7 @@ fn a_named_decision_replays_after_the_work_classes_change() {
         &world,
         &fresh,
         Some(reach(Kind::Tests, Class::Ask, false)),
-        "tests asks your person while they are here",
+        "tests asks your person unless their dial is hands-off",
     );
     world.close();
 }

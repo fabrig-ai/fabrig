@@ -24,29 +24,18 @@
   browser history remains unrecorded. The decoder's 512-byte field bound and a
   malformed answer treated as unreachable account for that chain, so its cause
   is no longer unknown.
-- **Design departs:** `pages/README.md`, *Away*, `pages/goal.md`, 2, and `view.md`, 6, and `pages/settings.md`, 2, from the request `ui-away`
+- **Design departs:** `pages/goal.md`, 2, `view.md`, 6, and `pages/settings.md`, 2, from the request `ui-away`
   of 2026-11-05, each decided by its plan's cut, for the user to see:
   - 6: every clock in the browser reads in the person's zone, where the request
-    asks it of Away's 08:00, because `TimeForm::Clock` is one form and read
-    universal it would say "Away until 06:00". The offset is read once, at start,
-    so a change of daylight saving shows at the next load, and
-    `forge::away::next_eight` takes that one offset, so the night the clocks change
-    its 08:00 can be an hour off. The terminal stays universal (`README.md`, section 5).
-  -  the chip is a second button in the rail, the phone's top bar, where the
-    request has it in the banner: a project's page has no banner (3). The
-    terminal's is the rail's button, where the request has its `navigation`, which
-    a project's page does not draw.
-  -  "Limits" focuses the section's heading, by a count in `Pages`, and a
+    asks it of one clock, because `TimeForm::Clock` is one form. The offset is read once, at start,
+    so a change of daylight saving shows at the next load. The terminal stays universal (`README.md`, section 5).
+  -  "Limits" focuses What reaches you's heading, by a count in `Pages`, and a
     browser brings it into view. `#away` is no anchor: `Address` holds none, so no
     address reaches the section.
-  -  the toast names the project, where the request's words have "fabrig’s".
-    "Away: agents decide within PROJECT’s limits.", "Away didn’t change. Try
-    again." and "That was overturned already." are words the request does not name.
+  -  "That was overturned already." is words the request does not name.
   -  a row whose task has ended says "landed…" or "ended…", overturned or not,
     its took still struck, where the request's list has "Overturned: it asks you
     again" first: a refused message leaves the row marked, and its task won't ask.
-  -  Home's away form is not drawn while To begin shows, where the request has
-    it with any row showing.
 
 - **Design departs:** 1, from the request `ui-small-1` of 2026-11-06,
   item 1's unconditional used-link explanation: the engine remembers the

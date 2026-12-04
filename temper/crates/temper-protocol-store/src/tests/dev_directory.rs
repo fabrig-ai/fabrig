@@ -6,6 +6,7 @@
     reason = "ordinary Rust directory-store fixtures"
 )]
 use super::{
+    away_dial::{self, JOB as AWAY_DIAL},
     dev_layouts::{self as dev, DEV, Dev},
     directory_jobs::{SETS, component, disk::Disk, header},
     fixtures,
@@ -41,7 +42,7 @@ const fn dev_types() -> [store::ValueType; crate::OWNER_SET.families[0].types.le
     let mut written = 0;
     while read < types.len() {
         if !after_dev(types[read].keys[0].from) {
-            kept[written] = types[read];
+            kept[written] = away_dial::previous_type(types[read]);
             written = written.checked_add(1).unwrap();
         }
         read = read.checked_add(1).unwrap();
@@ -137,6 +138,10 @@ fn dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
     let draft = dev.row(&landed_draft(B, b"draft.md"), "landed_draft");
     let draft_key = draft.key.clone();
     rows.push(draft);
+    let dials = [(7, 1, None, d::DialPosition::HandsOff), (7, 2, Some(99), d::DialPosition::AsSet)];
+    for (party, project, off, _) in dials {
+        rows.push(away_dial::away_row(DEV, party, project, None, off));
+    }
     seed_dev(&mut disk, rows);
     assert_eq!(disk.bytes(b"active"), b"1\n");
     let source = disk.snapshot(b"generations/1");
@@ -162,6 +167,8 @@ fn dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
                 assert_eq!(counts.iter().map(|count| count.name.as_ref()).collect::<Vec<_>>(), declaration.counts);
                 if job.as_ref() == LANDED_DRAFTS {
                     assert_eq!(&*counts, [store::JobCount { name: "dropped".into(), count: 1 }]);
+                } else if job.as_ref() == AWAY_DIAL {
+                    assert_eq!(&*counts, [store::JobCount { name: "hands-off".into(), count: 1 }]);
                 } else {
                     assert!(counts.iter().all(|count| count.count == 0), "{job}: {counts:?}");
                 }
@@ -180,7 +187,15 @@ fn dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
     assert!(current.introduced_value_type("temper-store", 53));
     assert_eq!(
         ran.iter().map(AsRef::as_ref).collect::<Vec<&str>>(),
-        ["test-ids-landing", "test-ids-receipt", "test-ids-tier", "test-ids-verification", JOB, LANDED_DRAFTS,]
+        [
+            "test-ids-landing",
+            "test-ids-receipt",
+            "test-ids-tier",
+            "test-ids-verification",
+            JOB,
+            LANDED_DRAFTS,
+            AWAY_DIAL
+        ]
     );
     let events = disk.request(&mut current, Request::Switch { owner: Token::new(1) });
     let [Event::Switched { .. }] = events.as_slice() else { panic!("switch: {events:?}") };
@@ -188,7 +203,11 @@ fn dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
     let events = disk.request(&mut current, Request::Get { owner: Token::new(1), key: Get::Application(draft_key) });
     let [Event::Got { row: None, .. }] = events.as_slice() else { panic!("dev's landed draft is gone: {events:?}") };
     unchanged_except_recovery(&source, &disk.snapshot(b"generations/1"), b"generations/1/store/log-");
-    let expected: Vec<_> = cases.into_iter().map(|(_, expected)| expected).collect();
+    let expected: Vec<_> = cases
+        .into_iter()
+        .map(|(_, expected)| expected)
+        .chain(dials.map(|(party, project, _, position)| d::Stored::Dial(d::Dial { party, project, position })))
+        .collect();
     read_rows(&mut disk, &mut current, &expected);
     let opened = disk.snapshot(b"generations");
     drop(current);

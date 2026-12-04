@@ -88,7 +88,7 @@ impl Harness {
             | w::Request::StartPlayground
             | w::Request::AddDevice(_)
             | w::Request::RemoveDevice(_)
-            | w::Request::SetAway(_)
+            | w::Request::SetDial(_)
             | w::Request::Overturn(_)
             | w::Request::Looked(_)
             | w::Request::FileFinding(_)

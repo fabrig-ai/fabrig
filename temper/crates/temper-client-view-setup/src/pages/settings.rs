@@ -16,7 +16,7 @@ use temper_client_domain::{
         self, listed,
         ways::{self, Route},
     },
-    pages::{Act, away::Act as Away},
+    pages::Act,
 };
 
 pub(super) fn main(b: &mut Builder) {
@@ -50,7 +50,6 @@ pub fn how_work_runs(
     bindings: &mut Bindings,
     forge: &mut ForgeBindings,
     project: u32,
-    wall: skein_lib::Wall,
 ) {
     main(b);
     open(b, root, w, bindings, project, Tab::HowWorkRuns);
@@ -59,7 +58,7 @@ pub fn how_work_runs(
         b.style(look::SETTINGS_BODY);
         super::how::path(b, root, w, bindings, project);
         super::ways_edit::draw(b, root, w, bindings, project);
-        super::how::reaches(b, root, w, bindings, forge, project, wall);
+        super::how::reaches(b, root, w, bindings, forge, project);
         super::how::rules(b, root, w, bindings, project);
         super::how::follows(b, root, w, project);
         super::how::files(b, root, w, project);
@@ -130,42 +129,32 @@ pub(super) fn questions(b: &mut Builder, root: &Domain, w: &Words, bindings: &mu
     refused(b, root, w);
     b.close();
 }
-/// The duration stays editable while Away is off (client/pages/settings.md, 2, *Its rows*).
-pub(super) fn away_until(
-    b: &mut Builder,
-    root: &Domain,
-    w: &Words,
-    bindings: &mut Bindings,
-    project: u32,
-    wall: skein_lib::Wall,
-) {
-    if let Some(refused) = root.forge().away_too_large(root.client()) {
-        crate::common::too_large::part(b, w, &w.say(Word::AwaySettingsUntil, &[]), refused);
-    } else if root.away_shown(project, wall) {
-        let row_value = root.forge().away(project);
-        let eight = match row_value {
-            Some(row) => row.until.is_some(),
-            None => true,
-        };
-        let disabled = root.pages().away_busy();
-        row(b, w, &w.say(Word::AwaySettingsUntil, &[]), Some(Word::AwayUntilLine));
-        b.open(Role::Select);
-        b.name(&w.say(Word::AwaySettingsUntil, &[]));
-        if disabled {
-            b.state(State::Disabled);
+pub(super) fn dial(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
+    use temper_client_domain::pages::how::{self, ReachDial};
+    let Some(choice) = how::dial_choice(root, project) else { return };
+    let label = w.say(Word::DialLabel, &[]);
+    let detail = w.say(Word::DialDetail, &[Hole::Name(project_name(root, w, project))]);
+    row_line(b, &label, &detail);
+    b.open(Role::Select);
+    b.name(&label);
+    if choice.sending {
+        b.state(State::Disabled);
+    }
+    for (position, word) in [
+        (ReachDial::HandsOn, Word::DialHandsOn),
+        (ReachDial::AsSet, Word::DialAsSet),
+        (ReachDial::HandsOff, Word::DialHandsOff),
+    ] {
+        b.open(Role::Option);
+        b.name(&w.say(word, &[]));
+        if choice.position == position {
+            b.state(State::Selected);
         }
-        for (choice, word) in [(true, Word::AwayEight), (false, Word::AwayByHand)] {
-            b.open(Role::Option);
-            b.name(&w.say(word, &[]));
-            b.bind(bindings.insert(Act::Away(Away::Until { project, eight: choice })));
-            if choice == eight {
-                b.state(State::Selected);
-            }
-            b.close();
-        }
-        b.close();
+        b.bind(bindings.insert(Act::SetDial { project, position }));
         b.close();
     }
+    b.close();
+    b.close();
 }
 pub fn repositories(
     b: &mut Builder,

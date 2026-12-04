@@ -211,7 +211,6 @@ pub(super) fn shown(root: &Domain, words: &Words) -> Tree {
             &mut bindings,
             &mut crate::forge::bindings::Bindings::new(128, 16, wire::FORGE, 512),
             PROJECT,
-            f::NOW,
         ),
         Address::Accounts => {
             pages::accounts::main(&mut b, root, words, &mut accounts_bindings(), &mut bindings, None, 512, &mut times);

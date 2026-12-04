@@ -121,7 +121,7 @@ it names as the repair, lets one `repair` of them start on that answer
   With `decision`, or by a party, no class is judged and no row
   written: a group whose `decided` call asked has its row already.
 - **Why the caller's person for the class:** `repair` and `escalate`
-  judge the same person's Away and `Asks: always`, so one never sends
+  judge the same person's dial and `Asks: always`, so one never sends
   the triager to the other and back.
 
 ## 4. Held while open

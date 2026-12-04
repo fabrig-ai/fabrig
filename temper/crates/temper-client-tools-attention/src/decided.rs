@@ -1,7 +1,7 @@
 //! Decided for you (temper/docs/design/client/ctl/tools-reads.md, 1; tools-acts.md, 1).
 mod print;
 
-use crate::{family, finish, jig};
+use crate::{family, finish, forge_answer, jig};
 use alloc::boxed::Box;
 use jig::{
     Limits,
@@ -13,12 +13,9 @@ use jig::{
 use jig_client::{
     Answered, Ask, Client, Event, Handle, Key, Latest, Outcome, Readable, Readout, State, Told, Why, contract as c,
 };
-use skein_lib::{Decimal, Map, Queue, Reader, RequestKey, Rng, bytes::concat, sha256::Sha256};
+use skein_lib::{Decimal, Map, Queue, RequestKey, Rng, bytes::concat, sha256::Sha256};
 use temper_client_domain_forge::{Limits as DomainLimits, forge, forge::decided, owner::Owner};
-use temper_client_protocol_wire::{
-    self as wire,
-    v1::{self as w, Record},
-};
+use temper_client_protocol_wire::v1 as w;
 
 const PROJECT: jig::table::Argument =
     flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project's Decided for you");
@@ -382,17 +379,6 @@ fn overturn_failed(called: Called, outcome: &Outcome, limits: &Limits, diagnosti
             finish(called, printed, out);
         }
     }
-}
-
-fn forge_answer(outcome: &Outcome, forge_limits: forge::Limits) -> Option<w::Outcome> {
-    let Outcome::Answered(Answered::Family(record)) = outcome else { return None };
-    if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
-        return None;
-    }
-    let bounds = forge::wire_limits(&forge_limits)?;
-    let mut reader = Reader::new(&record.bytes);
-    let answer = w::Answer::decode(&bounds, &mut reader).ok()?;
-    reader.is_empty().then_some(answer.outcome)
 }
 
 fn tell_task(state: &mut Decisions, act: Overturn, name: RequestKey, out: &mut Queue<Out>) {

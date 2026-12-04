@@ -12,8 +12,7 @@ First:
   [9] Work
   [10] How work runs
   [11] New change
-  [12] Away
-  [13] Deployment
+  [12] Deployment
   * Pat
 First · Team
 One person.

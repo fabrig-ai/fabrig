@@ -521,7 +521,7 @@ client starts one, and a session on the record reads as an ended chat.
 - **A real model asking its person** (`agents.md`, 2; the request `ui-goal-asks`):
   the client world's person-task question story supplies a typed `delegate`
   call, and the stock and host-answer tests hold the instructions. They
-  do not establish a real model choosing that call, with Away on or off or with always-ask words. Default: those
+  do not establish a real model choosing that call, at any dial position or with always-ask words. Default: those
   instructions and focused stories; real-model observation follows landing.
 
 - **A real model revising a proposal** (`agents.md`, 1; the request `ui-proposal-2`

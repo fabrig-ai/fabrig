@@ -101,7 +101,7 @@ pub fn activity_root_at_limits(
     state: ProposalState,
     limits: d::Limits,
 ) -> d::Domain {
-    let (mut root, me_watch, watch, _, _, _, _, _, _) = f::root_at_with_values(
+    let (mut root, me_watch, watch, _, _, _, _, _) = f::root_at_with_values(
         d::Address::Chat { task: TASK },
         &limits,
         b"Shop",

@@ -1,6 +1,5 @@
 //! A task's named decision is live and durable (temper/docs/design/domain/forge/attention.md, 5).
 use super::*;
-use skein_lib::Wall;
 use temper_protocol_reaches::{Class, Kind, Reach, Reason};
 
 #[path = "decided/work.rs"]
@@ -95,14 +94,13 @@ fn tracked_world_with_classes(
     (world, run)
 }
 
-pub(super) fn away(world: &mut World, on: bool, until: Option<Wall>) {
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::SetAway {
+pub(super) fn set_dial(world: &mut World, position: forge_top::DialPosition) {
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::SetDial {
         request: Token::new(301),
         token: Token::new(302),
         party: 1,
         project: 1,
-        on,
-        until,
+        position,
     })));
     world.until(Until::Ready);
 }
@@ -170,7 +168,7 @@ pub(super) fn reach(
         under: 0,
         sets: 0,
         matched: 0,
-        away,
+        dial: if away { temper_protocol_reaches::Dial::HandsOff } else { temper_protocol_reaches::Dial::AsSet },
         words: None,
     }
 }
@@ -199,7 +197,6 @@ struct Case {
     away: bool,
     words: &'static [u8],
     custom: bool,
-    expired: bool,
     paths: &'static [&'static [u8]],
     under: u8,
     reach: Option<Reach>,
@@ -215,7 +212,6 @@ fn case(name: &'static str, caller: Caller, kind: Kind, class: Class, away: bool
         away,
         words: b"Make a small fix",
         custom: false,
-        expired: false,
         paths: &[],
         under: 0,
         reach: Some(reach(kind, class, away)),
@@ -498,6 +494,34 @@ fn overturn(world: &mut World, run: &engine::Assignment) {
 }
 
 #[test]
+fn decided_reads_the_dial_with_the_stock_table() {
+    use forge_top::DialPosition;
+    for (dial, implementation, wording) in [
+        (DialPosition::AsSet, false, true),
+        (DialPosition::HandsOn, false, false),
+        (DialPosition::HandsOff, true, true),
+    ] {
+        let (mut world, run) = start(true, b"Make a small fix");
+        if dial != DialPosition::AsSet {
+            set_dial(&mut world, dial);
+        }
+        for (number, kind, class, decides) in [
+            (CALL, Kind::Implementation, Class::Ask, implementation),
+            (CALL + 1, Kind::Wording, Class::Decide, wording),
+            (CALL + 2, Kind::Money, Class::Wait, false),
+        ] {
+            let answer = world.scripted_call(&run, number, tool(kind));
+            let engine::CallAnswer::Decided { took, reach: Some(reach), feedback: None } = answer else {
+                panic!("{dial:?} on {kind:?}: {answer:?}");
+            };
+            assert_eq!(reach, Reach { dial, ..self::reach(kind, class, false) });
+            assert_eq!(took.as_deref(), decides.then_some(b"Small".as_slice()), "{dial:?} on {kind:?}");
+        }
+        world.close();
+    }
+}
+
+#[test]
 #[expect(clippy::too_many_lines, reason = "one table holds each caller and reach story without another world test")]
 fn each_callers_person_and_reach_are_kept() {
     let set_reach = Reach {
@@ -519,27 +543,15 @@ fn each_callers_person_and_reach_are_kept() {
             Kind::Implementation,
             Class::Ask,
             false,
-            "implementation asks your person while they are here",
+            "implementation asks your person unless their dial is hands-off",
         ),
-        Case {
-            away: true,
-            expired: true,
-            ..case(
-                "past until",
-                Caller::Goal,
-                Kind::Implementation,
-                Class::Ask,
-                false,
-                "implementation asks your person while they are here",
-            )
-        },
         case(
             "findings here",
             Caller::Goal,
             Kind::Findings,
             Class::Ask,
             false,
-            "findings asks your person while they are here",
+            "findings asks your person unless their dial is hands-off",
         ),
         case("findings away", Caller::Goal, Kind::Findings, Class::Ask, true, ""),
         Case {
@@ -550,7 +562,7 @@ fn each_callers_person_and_reach_are_kept() {
                 Kind::Findings,
                 Class::MustAsk,
                 true,
-                "findings asks your person, even when away",
+                "findings asks your person, whatever their dial",
             )
         },
         case("goal away", Caller::Goal, Kind::Implementation, Class::Ask, true, ""),
@@ -606,7 +618,7 @@ fn each_callers_person_and_reach_are_kept() {
                 Kind::Implementation,
                 Class::MustAsk,
                 true,
-                "changes to core ask your person, even when away",
+                "changes to core ask your person, whatever their dial",
             )
         },
         Case {
@@ -624,7 +636,7 @@ fn each_callers_person_and_reach_are_kept() {
                 Kind::Dependency,
                 Class::MustAsk,
                 true,
-                "dependency asks your person, even when away",
+                "dependency asks your person, whatever their dial",
             )
         },
         Case {
@@ -635,7 +647,7 @@ fn each_callers_person_and_reach_are_kept() {
                 Kind::Implementation,
                 Class::Ask,
                 false,
-                "implementation asks your person while they are here",
+                "implementation asks your person unless their dial is hands-off",
             )
         },
         Case { after: After::Overturn, ..case("overturn chat", Caller::Chat, Kind::Wording, Class::Decide, false, "") },
@@ -649,8 +661,9 @@ fn each_callers_person_and_reach_are_kept() {
         },
     ] {
         let (mut world, run) = caller(&case);
-        let until = case.expired.then_some(world.env.wall);
-        away(&mut world, case.away, until);
+        if case.away {
+            set_dial(&mut world, forge_top::DialPosition::HandsOff);
+        }
         let engine::Tool::Decided(mut call) = tool(case.kind) else { panic!("decided") };
         call.paths = case.paths.iter().map(|path| Box::from(*path)).collect();
         call.under = case.under;
@@ -738,7 +751,7 @@ contract = 'change'
                 matched: 1,
                 ..reach(Kind::Tests, Class::MustAsk, false)
             },
-            "changes to budgets ask your person, even when away",
+            "changes to budgets ask your person, whatever their dial",
         ),
         (CALL + 1, b"src/lib.rs".as_slice(), reach(Kind::Tests, Class::Decide, false), ""),
     ] {
@@ -875,10 +888,10 @@ fn unrendered_decision(
 }
 
 #[test]
-fn a_replay_answers_the_same_after_the_switch_moved() {
+fn a_replay_answers_the_same_after_the_dial_moved() {
     for first in [false, true] {
         let (mut world, run) = start(true, b"Make a small fix");
-        away(&mut world, first, None);
+        set_dial(&mut world, if first { forge_top::DialPosition::HandsOff } else { forge_top::DialPosition::AsSet });
         let call =
             engine::Call { completion: 1, position: 1, tool: tool(temper_protocol_reaches::Kind::Implementation) };
         let event = world.protocol.call(CHANNEL, run.task, run.attempt, CALL, call.clone());
@@ -886,7 +899,7 @@ fn a_replay_answers_the_same_after_the_switch_moved() {
         world.until(Until::Ready);
         let original = world.answers.last().unwrap().clone();
         let before = rows(&world);
-        away(&mut world, !first, None);
+        set_dial(&mut world, if first { forge_top::DialPosition::AsSet } else { forge_top::DialPosition::HandsOff });
         let answers = world.answers.len();
         let event = world.protocol.call(CHANNEL, run.task, run.attempt, CALL + 1, call);
         world.send(event);
@@ -919,13 +932,15 @@ fn a_milestones_goal_judges_for_its_maker_or_no_person() {
         );
         world.restart_same();
         world.until(Until::Ready);
-        away(&mut world, away_on, None);
+        if away_on {
+            set_dial(&mut world, forge_top::DialPosition::HandsOff);
+        }
         let answer = world.scripted_call(&run, CALL, tool(kind));
         assert_eq!(last_how(&world), engine::AskHow::Message);
         let reason = if expected.is_none() {
             "no person is asked through you"
         } else {
-            "implementation asks your person while they are here"
+            "implementation asks your person unless their dial is hands-off"
         };
         assert_answer(&world, &answer, expected, reason);
         assert_row(&world, &run, expected);
@@ -951,7 +966,7 @@ fn an_advisor_is_beyond_authority() {
     };
     world.until(Until::SecondAssignment);
     let run = world.assigned.iter().find(|run| run.task == made[0].task).expect("child assignment").clone();
-    away(&mut world, true, None);
+    set_dial(&mut world, forge_top::DialPosition::HandsOff);
     let answer = world.scripted_call(&run, CALL, tool(temper_protocol_reaches::Kind::Implementation));
     assert!(matches!(answer, engine::CallAnswer::ToolDenied { .. }), "{answer:?}");
     let rendered =
@@ -964,7 +979,7 @@ fn an_advisor_is_beyond_authority() {
 #[test]
 fn decided_answers_in_its_decision() {
     let (mut world, run) = start(true, b"Make a small fix");
-    away(&mut world, true, None);
+    set_dial(&mut world, forge_top::DialPosition::HandsOff);
     world.scripted_read_inbox(&run);
     world.until(Until::Ready);
     let event = world.protocol.call(

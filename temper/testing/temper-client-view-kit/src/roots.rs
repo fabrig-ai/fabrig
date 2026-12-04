@@ -123,7 +123,7 @@ pub fn root_at_with_dismissals(
     forge_rows: Option<List<w::ForgeRow>>,
     dismissed: Option<&[u32]>,
 ) -> (temper_client_domain::Domain, Token, Option<Token>, Option<Token>, Option<Token>, Option<Token>) {
-    let (root, me, page, tree, accounts, forges, _, _, _) =
+    let (root, me, page, tree, accounts, forges, _, _) =
         root_at_with_values(address, limits, project_name, playground, activity, forge_rows, dismissed, true);
     (root, me, page, tree, accounts, forges)
 }
@@ -139,7 +139,7 @@ pub fn root_at_with_dismissals_and_needs(
     forge_rows: Option<List<w::ForgeRow>>,
     dismissed: Option<&[u32]>,
 ) -> (temper_client_domain::Domain, Token, Option<Token>, Option<Token>, Option<Token>, Option<Token>, Option<Token>) {
-    let (root, me, page, tree, accounts, forges, _, needs, _) =
+    let (root, me, page, tree, accounts, forges, _, needs) =
         root_at_with_values(address, limits, project_name, playground, activity, forge_rows, dismissed, true);
     (root, me, page, tree, accounts, forges, needs)
 }
@@ -154,8 +154,8 @@ pub fn home_root(
     limits: &Limits,
     rows: List<w::ForgeRow>,
     dismissed: Option<&[u32]>,
-) -> (temper_client_domain::Domain, Token, Token, Token, Token, Token) {
-    let (root, me, _, _, accounts, _, settings, needs, away) = root_at_with_values(
+) -> (temper_client_domain::Domain, Token, Token, Token, Token) {
+    let (root, me, _, _, accounts, _, settings, needs) = root_at_with_values(
         temper_client_domain::Address::Models { project: PROJECT },
         limits,
         b"Shop",
@@ -171,7 +171,6 @@ pub fn home_root(
         accounts.expect("accounts watch"),
         settings.expect("session settings watch"),
         needs.expect("standing needs watch"),
-        away.expect("away watch"),
     )
 }
 
@@ -190,7 +189,6 @@ pub fn root_at_with_values(
 ) -> (
     temper_client_domain::Domain,
     Token,
-    Option<Token>,
     Option<Token>,
     Option<Token>,
     Option<Token>,
@@ -227,7 +225,6 @@ pub fn root_at_with_classes(
 ) -> (
     temper_client_domain::Domain,
     Token,
-    Option<Token>,
     Option<Token>,
     Option<Token>,
     Option<Token>,
@@ -274,7 +271,6 @@ fn root_at_with_documents(
 ) -> (
     temper_client_domain::Domain,
     Token,
-    Option<Token>,
     Option<Token>,
     Option<Token>,
     Option<Token>,
@@ -372,7 +368,6 @@ fn root_at_with_documents(
     let mut account_watch = None;
     let mut activity_read = None;
     let mut dismissed_watch = None;
-    let mut away_watch = None;
     for _ in 0..out.len() {
         let request = out.pop();
         if let Some(watch) = ways_open(request.as_ref(), ways_subject.as_ref()) {
@@ -384,13 +379,6 @@ fn root_at_with_documents(
             && Some(subject.clone()) == forge::dismissed::watch(&limits.forge)
         {
             dismissed_watch = Some(*watch);
-        }
-        if let Some(Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
-        }) = request.as_ref()
-            && Some(subject.clone()) == forge::away::watch(&limits.forge)
-        {
-            away_watch = Some(*watch);
         }
         if let Some(read) = activity_token(request.as_ref()) {
             activity_read = Some(read);
@@ -476,13 +464,6 @@ fn root_at_with_documents(
             && Some(subject.clone()) == forge::dismissed::watch(&limits.forge)
         {
             dismissed_watch = Some(*watch);
-        }
-        if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
-        } = &request
-            && Some(subject.clone()) == forge::away::watch(&limits.forge)
-        {
-            away_watch = Some(*watch);
         }
         out.push(request);
     }
@@ -651,7 +632,7 @@ fn root_at_with_documents(
     if let (Some(classes), Some(project)) = (classes, classes_project) {
         deliver_classes(&mut root, &env, ways_watch.expect("settings watches ways"), project, classes, &mut out);
     }
-    (root, watch, inbox_watch, tree_watch, account_watch, forges, settings_watch, needs_watch, away_watch)
+    (root, watch, inbox_watch, tree_watch, account_watch, forges, settings_watch, needs_watch)
 }
 pub fn empty_session(root: &mut temper_client_domain::Domain, read: Token, watch: Token) {
     deliver_no_playground(root, read);
@@ -1844,89 +1825,6 @@ fn deliver_classes(
             out,
         );
     }
-}
-/// The party's Away watch and project frame, without an optimistic row.
-#[must_use]
-pub fn away_root(until: Option<Wall>, off: Option<Wall>) -> temper_client_domain::Domain {
-    away_frame(until, off).0
-}
-#[must_use]
-pub fn away_frame(until: Option<Wall>, off: Option<Wall>) -> (temper_client_domain::Domain, Token) {
-    let (mut root, me, _, _, _, _, _, _, watch) = root_at_with_values(
-        temper_client_domain::Address::Home { project: PROJECT },
-        &domain_limits(),
-        b"Shop",
-        None,
-        None,
-        None,
-        Some(&[]),
-        true,
-    );
-    let row = w::AwayRow {
-        project: PROJECT,
-        since: 0,
-        until: match until {
-            Some(wall) => Some(wall.as_nanos()),
-            None => None,
-        },
-
-        landed: 0,
-        main: 0,
-        off: match off {
-            Some(wall) => Some(wall.as_nanos()),
-            None => None,
-        },
-    };
-    root_event(
-        &mut root,
-        temper_client_domain::Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::FamilyDelivered {
-                    watch: watch.expect("Away watch"),
-                    record: jig_client::Family {
-                        family: wire::FORGE,
-                        version: wire::CLIENT_VERSION,
-                        bytes: wire::aways(&w::Aways { rows: List::from_boxed(Box::new([row])) }),
-                    },
-                    digest: [0; 32],
-                },
-            },
-        },
-    );
-    (root, me)
-}
-/// Send the switch's act through the domain and return its transport attempt.
-pub fn away_toggle(root: &mut temper_client_domain::Domain) -> Token {
-    root_event(
-        root,
-        temper_client_domain::Event::Client {
-            event: jig_client::Event::Up { up: jig_client::Up::FamilyServed { family: wire::FORGE, served: true } },
-        },
-    );
-    let mut out = Queue::uncapped();
-    temper_client_domain::step(
-        root,
-        &Env { now: Time::ZERO, wall: NOW, limits: domain_limits() },
-        temper_client_domain::Event::Act {
-            action: temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Away(
-                temper_client_domain::pages::away::Act::Toggle { project: PROJECT },
-            )),
-        },
-        &mut out,
-    );
-    while let Some(request) = out.pop() {
-        if let temper_client_domain::Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Send { attempt, request: jig_client::Ask::Family { record, .. }, .. },
-                },
-        } = request
-            && let w::Request::SetAway(_) = &wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request
-        {
-            return attempt;
-        }
-    }
-    panic!("Away request sent")
 }
 /// A page whose watches open but whose list reads remain under the test's control.
 pub struct ReadPage {

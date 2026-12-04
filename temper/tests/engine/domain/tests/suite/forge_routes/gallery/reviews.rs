@@ -101,7 +101,7 @@ fn careful_newcomer_asks_its_person_even_away_and_lands() {
         .people
         .sign_in_person(world.signed_in.expect("owner session"))
         .expect("owner");
-    decided::away(&mut world, true, None);
+    decided::set_dial(&mut world, forge_top::DialPosition::HandsOff);
 
     let producer = producer_for(&mut world, change);
     let reach = decided::reach(Kind::Implementation, Class::MustAsk, true);

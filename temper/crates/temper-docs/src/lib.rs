@@ -91,7 +91,7 @@ pub const HOW_TEMPER_BUILDS_TEMPER: Page = Page {
 
 /// `index`, then the concepts, walks, recipes, ways and reference pages, each by name.
 #[expect(clippy::disallowed_macros, reason = "pages compile their single Markdown source as static data")]
-pub static PAGES: [Page; 84] = [
+pub static PAGES: [Page; 85] = [
     Page {
         name: "index",
         kind: Kind::Index,
@@ -435,6 +435,13 @@ pub static PAGES: [Page; 84] = [
         title: "temper ctl decided",
         summary: "Decided for you: read or overturn a decision.",
         text: include_str!("../help/reference/ctl-decided.md"),
+    },
+    Page {
+        name: "ctl-dial",
+        kind: Kind::Reference,
+        title: "temper ctl dial",
+        summary: "Dials: read or set your position on a project.",
+        text: include_str!("../help/reference/ctl-dial.md"),
     },
     Page {
         name: "ctl-work",

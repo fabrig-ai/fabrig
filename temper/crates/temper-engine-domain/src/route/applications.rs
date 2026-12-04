@@ -75,7 +75,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         | Application::Forge(forge::Ask::DismissMaking { into: Some(project), .. })
         | Application::Follow { project, .. }
         | Application::Looked { project, .. }
-        | Application::SetAway { project, .. }
+        | Application::SetDial { project, .. }
         | Application::Overturn { project, .. }
         | Application::FileFinding(forge::FileFinding { project, .. })
         | Application::HandFinding(forge::HandFinding { project, .. })
@@ -99,7 +99,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         | Application::Forge(_)
         | Application::Dismiss { .. }
         | Application::Looked { .. }
-        | Application::SetAway { .. }
+        | Application::SetDial { .. }
         | Application::Overturn { .. }
         | Application::AddDevice(_)
         | Application::LinkAccount(_)
@@ -146,7 +146,7 @@ fn named_tasks(domain: &Domain, request: &Application) -> Box<[u64]> {
         | Application::Forge(_)
         | Application::Dismiss { .. }
         | Application::Looked { .. }
-        | Application::SetAway { .. }
+        | Application::SetDial { .. }
         | Application::Overturn { .. }
         | Application::Try { .. }
         | Application::AddDevice(_)
@@ -303,8 +303,8 @@ pub(super) fn admitted(
         Application::RemoveDevice { number } => {
             domain.work.push(Work::Forge(forge::Event::RemoveDevice { request, token, party: person, number }));
         }
-        Application::SetAway { project, on, until } => {
-            domain.work.push(Work::Forge(forge::Event::SetAway { request, token, party: person, project, on, until }));
+        Application::SetDial { project, position } => {
+            domain.work.push(Work::Forge(forge::Event::SetDial { request, token, party: person, project, position }));
         }
         Application::Overturn { project, number } => {
             domain.work.push(Work::Forge(forge::Event::Overturn { request, token, party: person, project, number }));
@@ -457,7 +457,7 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
         Some(forge::Answered::Dismiss(answer)) => Some(ApplicationAnswer::Dismiss(answer)),
         Some(forge::Answered::Attend(answer)) => Some(ApplicationAnswer::Attend(answer)),
         Some(forge::Answered::Looked(answer)) => Some(ApplicationAnswer::Looked(answer)),
-        Some(forge::Answered::SetAway(answer)) => Some(ApplicationAnswer::SetAway(answer)),
+        Some(forge::Answered::SetDial(answer)) => Some(ApplicationAnswer::SetDial(answer)),
         Some(forge::Answered::Overturn(answer)) => Some(ApplicationAnswer::Overturn(answer)),
         Some(forge::Answered::Device(answer)) => Some(ApplicationAnswer::Device(answer)),
         Some(forge::Answered::FileFinding(answer)) => Some(ApplicationAnswer::FileFinding(answer)),

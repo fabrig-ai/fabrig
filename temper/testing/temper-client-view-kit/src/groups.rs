@@ -117,7 +117,7 @@ fn at_with(
     address: Address,
     person: bool,
 ) -> d::Domain {
-    let (mut root, me_watch, _, _, _, _, _, standing, _) = f::root_at_with_values(
+    let (mut root, me_watch, _, _, _, _, _, standing) = f::root_at_with_values(
         Address::Settings { project: PROJECT },
         &limits(),
         b"Shop",

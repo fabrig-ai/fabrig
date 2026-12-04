@@ -61,6 +61,7 @@ record Approvals by hand
 enum LookAct = f::LookAct to domain
 enum ReachKind = reach::Kind to record
 enum ReachClass = reach::Class
+enum ReachDial = reach::Dial both ways
 record ReachSet { name via reach::set_name }
 enum ClassSubject by hand
 record ToBegin
@@ -71,8 +72,8 @@ enum PersonFact = f::PersonFact both ways
 
 enum ReachReason = reach::Reason
 record Reach = reach::Reach { words via reach::reach_words }
-record AwayRow by hand
-record Aways = f::AwaysView { rows slice }
+record DialRow by hand
+record Dials = f::DialsView { rows slice }
 record ChangeFrom = f::ChangeFrom
 record DecidedEnd = f::DecidedEnd { at via s::wall }
 record DecidedTask = f::DecidedTask

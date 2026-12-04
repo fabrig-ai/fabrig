@@ -13,22 +13,21 @@ demo:
   [10] Work
   [11] How work runs (current)
   [12] New change
-  [13] Away
-  [14] Set up temper
-  [15] Deployment
+  [13] Set up temper
+  [14] Deployment
   * Pat
 demo · how work runs
 demo runs settings of its own, drawn below. Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.
 How work runs:
-  [16] How work runs (current)
-  [17] Repositories
+  [15] How work runs (current)
+  [16] Repositories
 ## The path of a change
 the way: its own
 demo runs settings of its own.
 The way a change goes:
-  - [18] you ask, a person
-  - [19] produce, an agent
-  - [20] review, an agent
+  - [17] you ask, a person
+  - [18] produce, an agent
+  - [19] review, an agent
   - main, a branch
 agent, when needed, person, code; no merge tool above
 ## What reaches you
@@ -38,33 +37,28 @@ Agents decide, then tell you
 - retrying or splitting a task
 - test-only changes
 - starting work on findings: a goal for them, the backlog or a hand-off under “routine repairs after landing”
-Listed in Decided for you for 24 hours, to overturn.
+Listed in Decided for you for 24 hours, to overturn. On hands-on, they ask you.
 Asks you
 - implementation choices a spec leaves open
 - a new dependency
 - a departure from a landed design
 - starting work on findings: a goal for them, the backlog or a hand-off
-While you’re away, all but implementation choices are decided with the recommended choice and listed.
+On hands-off, all but implementation choices are decided with the recommended choice and listed.
 Always waits for you
 - money past a budget
 - what can’t be undone: rewriting history, a force-push, deleting unlanded work
 - changes to this page
 - anything an agent can’t place
-Away or not.
+Whatever your dial.
 Written in .temper/ways.toml; a change there changes it.
 Questions a goal can answer from its plan
 Questions a goal can answer from its plan:
-  [21] ( ) Asked of me too
-  [22] (*) Not asked: each agent decides alone
-Away until
-When it isn’t turned off by hand.
-Away until:
-  [23] (*) 08:00, the end of quiet hours
-  [24] ( ) I turn it off
-[25] Limits
-[26] Delete project
+  [20] ( ) Asked of me too
+  [21] (*) Not asked: each agent decides alone
+[22] Limits
+[23] Delete project
 Delete demo?
   ## Delete demo?
   demo leaves every list, and its chats, goals and notes are deleted. Its repositories stay on their forges. This can’t be undone.
-  [27] Keep it
-  [28] Delete project
+  [24] Keep it
+  [25] Delete project

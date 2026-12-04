@@ -33,8 +33,8 @@ impl Domain {
                     Some(Document::Dismissals(self.dismissals(party)))
                 } else if subject == crate::DEVICES_SUBJECT {
                     Some(Document::Devices(self.devices_view(party)))
-                } else if subject == crate::AWAY_SUBJECT {
-                    Some(Document::Aways(self.aways_view(party)))
+                } else if subject == crate::DIAL_SUBJECT {
+                    Some(Document::Dials(self.dials_view(party)))
                 } else {
                     None
                 };

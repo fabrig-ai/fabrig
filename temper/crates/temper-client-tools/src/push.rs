@@ -240,7 +240,7 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 | w::Request::MakeRepository(_)
                 | w::Request::DismissMaking(_)
                 | w::Request::Looked(_)
-                | w::Request::SetAway(_)
+                | w::Request::SetDial(_)
                 | w::Request::Reserved24
                 | w::Request::WriteWays(_)
                 | w::Request::Attend(_)
@@ -402,7 +402,7 @@ fn answer(request: &Ask, outcome: &Outcome, number: u32, json: bool, limits: &Li
         | w::Outcome::MakeKept
         | w::Outcome::MakeRefused(_)
         | w::Outcome::Looked
-        | w::Outcome::Away
+        | w::Outcome::Dial
         | w::Outcome::Overturned
         | w::Outcome::OverturnRefused(_)
         | w::Outcome::Tried

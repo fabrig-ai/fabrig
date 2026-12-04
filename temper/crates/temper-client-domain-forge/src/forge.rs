@@ -3,13 +3,13 @@ use alloc::boxed::Box;
 use skein_lib::{Env, Queue, Time};
 pub mod admin;
 pub mod approvals;
-pub mod away;
 pub mod change;
 pub mod changes;
 pub mod connect;
 pub mod decided;
 pub mod deployment;
 pub mod devices;
+pub mod dial;
 pub mod dismissed;
 pub mod family;
 pub mod findings;
@@ -95,8 +95,6 @@ pub struct Side {
     pub trials: trials::Trials,
     approvals: approvals::Approvals,
     approvals_open: bool,
-    away: away::State,
-    away_open: bool,
     set_up: Option<Box<forges::SetUp>>,
     setup_form: forges::Draft,
     admin_form: admin::Draft,
@@ -136,8 +134,6 @@ impl Side {
             trials: trials::Trials::new(),
             approvals: approvals::Approvals::default(),
             approvals_open: false,
-            away: away::State::Unknown,
-            away_open: false,
             set_up: None,
             setup_form: forges::Draft::new(),
             admin_form: admin::Draft::new(),
@@ -252,11 +248,6 @@ impl Side {
     }
 
     #[must_use]
-    pub fn away_too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
-        client.document(away::handle())?.too_large
-    }
-
-    #[must_use]
     pub fn approvals_too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
         client.document(approvals::handle())?.too_large
     }
@@ -270,7 +261,6 @@ impl Side {
     pub fn held_refusal(&mut self, client: &jig_client::Client, told: &jig_client::Told) -> bool {
         let jig_client::Told::Changed { handle } = told else { return false };
         let held = *handle == forges::handle()
-            || *handle == away::handle()
             || *handle == dismissed::handle()
             || *handle == approvals::handle()
             || *handle == trials::handle();
