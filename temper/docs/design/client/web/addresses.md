@@ -180,7 +180,9 @@ The browser's addresses and navigation are split from [the browser overview](REA
   browser's, and the client keeps no record of its own.
 - **The Tasks sheet's address** changes in place for the same project.
   Opening or closing it does not scroll to the main heading or mount a
-  new list, including on back or forward between those addresses.
+  new list, including on back or forward between those addresses. An
+  explicit open or close is a history entry, not a traversal, even
+  when the sheet was opened directly from a link.
 - **A heading drawn after its page** (the answer of 2026-11-06 to the
   `ui-composer-focus` task `composer-focus`): a new entry whose level-1 heading
   isn't drawn yet, as a chat's isn't until its task is read, has the focus on the

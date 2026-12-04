@@ -47,6 +47,10 @@ A row opens the sheet (as `../root.md`, 1.6, *The sheet*) over the unchanged lis
 - **Agent:** "Calls, as each turn commits". Follow `jig_client::thread` with the selected task's activity as the task page does (`task.md`, 2), but don't open a live run or draw agent words. Show entries in committed turn and call order. Each has the turn's HH:MM:SS, tool and input on one ellipsized line, and the committed call outcome below in signal ink if failed. Do not draw the call's output. Open at the end of the calls, follow while the end is in view, and let "Earlier calls" read further back without moving the current anchor. While running, the last line says "now", what the task is observed doing and since when, from its task line.
 - **Job:** "Result", then "Once it ends: its result, or why it failed." until an ending arrives. Use the task page's result or failure words when supplied. For either executor, a task ending while open keeps its place in the sheet even after its list row goes away. The terminal prints the facts, then the calls or the job's result.
 
-## 4. Later
+## 4. Checks
+
+Focused worlds check the census against an independent expectation for each task in a world holding all phases, and against Jig's summary of that same world. They follow a cut watch to its end, check stable keyed row order under an observation change, and check the sheet's URL, Escape and retained list and viewport at the client and shell boundaries. Titles (jobs and untitled tasks), the stuck sentence and the tile link are view checks. A fuzzy client world varies paging and late answers across navigation and checks the settled list and its handle ownership.
+
+## 5. Later
 
 Call output, hook console output and words being written. Actual hook paths, the worker's deadline and opaque job success results would need facts the task read doesn't supply.
