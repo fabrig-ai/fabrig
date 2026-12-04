@@ -1,5 +1,8 @@
 //! Finite waits at a turn boundary preserve work for a fresh activation.
 use super::*;
+use crate::HeldJobs;
+
+const JOBS: Option<HeldJobs> = Some(HeldJobs { first: 1, count: 1 });
 
 #[test]
 fn finite_wait_on_the_last_reserved_turn_parks_and_leaves_queued_words_unread() {
@@ -28,6 +31,7 @@ fn finite_wait_on_the_last_reserved_turn_parks_and_leaves_queued_words_unread() 
         assert!(crate::settle_reservation(&mut h.domain, main, Token::new(500), 0));
         drop(h.step(Event::Used { conversation: main, spend: Spend { turns: 1, ..Spend::ZERO } }));
         let emitted = h.step(Event::Delegated {
+            jobs: JOBS,
             conversation: main,
             call: Token::new(20),
             name: crate::CallName { activation: 1, completion: 3, position: 0 },
@@ -70,6 +74,7 @@ fn finite_wait_keeps_hard_money_and_wall_limits_even_on_the_last_turn() {
             h.after(BUDGET.time);
         }
         let emitted = h.step(Event::Delegated {
+            jobs: JOBS,
             conversation: main,
             call: Token::new(20),
             name: crate::CallName { activation: 1, completion: 3, position: 0 },

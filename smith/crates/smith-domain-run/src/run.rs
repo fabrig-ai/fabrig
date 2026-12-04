@@ -103,8 +103,8 @@ use skein_lib::{Deadlines, Duration, Env, Id, Queue, ReplyTo, Slab, Time, Token}
 use crate::Workspace;
 use crate::agent;
 use crate::boundary::{
-    Answer, Ask, AskRefusal, End, Fault, Hooks, Invalid, Policy, Ran, Read, Refusal, Request, Returned, RunFailure,
-    Stop, Window,
+    Answer, Ask, AskRefusal, End, Fault, HeldJobs, Hooks, Invalid, Policy, Ran, Read, Refusal, Request, Returned,
+    RunFailure, Stop, Window,
 };
 use crate::budget::{Exhausted, Spend};
 use crate::call::{Call, Calls, Withdrawal, Work};
@@ -965,6 +965,7 @@ pub(crate) fn delegated(
     name: CallName,
     ask: Ask,
     deadline: Time,
+    jobs: Option<HeldJobs>,
     out: &mut Queue<Request>,
 ) {
     let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls: _, alarms: _, facts, ready: _ } =
@@ -1003,13 +1004,13 @@ pub(crate) fn delegated(
             State::Winding { reply_to, ending }
         }
         State::Working { reply_to, main } => {
-            let serving = Serving { reply_to, main, conversation: id, made };
+            let serving = Serving { reply_to, main, conversation: id, made, jobs };
             serve(domain, env, run_id, serving, ask, out)
         }
 
         State::Waiting { reply_to, main, call, until } => {
             assert!(id != main, "a withheld wait blocks main's next call");
-            let serving = Serving { reply_to, main, conversation: id, made };
+            let serving = Serving { reply_to, main, conversation: id, made, jobs };
             match serve(domain, env, run_id, serving, ask, out) {
                 State::Working { reply_to, main } => State::Waiting { reply_to, main, call, until },
                 State::Preparing { .. }
@@ -1042,6 +1043,7 @@ struct Serving {
     main: Id<Conversation>,
     conversation: Id<Conversation>,
     made: Asking,
+    jobs: Option<HeldJobs>,
 }
 
 fn serve(
@@ -1055,10 +1057,10 @@ fn serve(
     let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls, alarms, facts: _, ready: _ } =
         domain;
     let run = runs.get_mut(run_id).expect("the served call retains its run");
-    let Serving { reply_to, main, conversation, made } = serving;
+    let Serving { reply_to, main, conversation, made, jobs } = serving;
     match ask {
         Ask::Wait => {
-            return wait(run, conversations, Serving { reply_to, main, conversation, made }, env.now, out);
+            return wait(run, conversations, Serving { reply_to, main, conversation, made, jobs }, env.now, out);
         }
         Ask::Host { tool, effect, input } => {
             host_call(run, run_id, conversations, calls, alarms, conversation, made, tool, effect, input, env, out);
@@ -1113,7 +1115,7 @@ fn wait(
     now: Time,
     out: &mut Queue<Request>,
 ) -> State {
-    let Serving { reply_to, main, conversation, made } = serving;
+    let Serving { reply_to, main, conversation, made, jobs } = serving;
     let exhausted = run.charter.budget.exhausted(run.spent);
     let result = if main != conversation || !run.charter.grants.wait {
         Returned::Refused { refusal: AskRefusal::NotGranted }
@@ -1122,6 +1124,12 @@ fn wait(
         || (exhausted.is_some() && run.wind_down.is_none())
     {
         Returned::Refused { refusal: AskRefusal::Over }
+    } else if !run.draining
+        && run.wind_down.is_none()
+        && !run.inbox.has_queued()
+        && let Some(jobs) = jobs
+    {
+        Returned::Refused { refusal: AskRefusal::JobsHeld { instruction: prompt::collect_jobs(jobs) } }
     } else if run.wind_down.is_some() || (run.charter.waiting == Duration::ZERO && !run.inbox.has_queued()) {
         out.push(Request::Waiting { host_run: run.host_name, read: run.inbox.fence() });
         out.push(Request::Return { spent: 0, call: made.call, result: Returned::Withheld });

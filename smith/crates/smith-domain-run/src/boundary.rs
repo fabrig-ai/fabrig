@@ -156,7 +156,13 @@ pub enum Event {
     JobsCancelled { conversation: Token },
     /// The LLM stopped calling tools, `text` being its last message. The
     /// conversation waits for `Say` or `Close`, and its time keeps running.
-    Yielded { conversation: Token, stop: Stop, text: Box<[u8]> },
+    Yielded {
+        conversation: Token,
+        stop: Stop,
+        text: Box<[u8]>,
+        /// The yielding main session's uncollected jobs, if any.
+        jobs: Option<HeldJobs>,
+    },
     /// Session-priced cumulative own and inclusive subtree units. Own deltas
     /// are counted globally once; subtree totals are only terminal child bills.
     /// Unknown/stale conversations are inert.
@@ -214,6 +220,8 @@ pub enum Event {
         call: Token,
         ask: Ask,
         deadline: Time,
+        /// For a delegated wait, the session's uncollected jobs at dispatch.
+        jobs: Option<HeldJobs>,
     },
     /// The conversation abandons its call `call`: it is closing. Its `Return`
     /// still comes, once what the call was doing has settled.
@@ -234,6 +242,15 @@ pub enum Event {
     /// Constructor-sealed owned evidence is revalidated against admitted writable
     /// mounts; stale callback generations are inert.
     Delivered { owner: Token, delivery: Delivery },
+}
+
+/// A session's nonempty job table as seen at dispatch or yield, not process liveness.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct HeldJobs {
+    /// A job number whose terminal the session has not returned yet.
+    pub first: u32,
+    /// Number of jobs whose terminals have not been returned, including `first`.
+    pub count: u32,
 }
 
 /// Why the run refuses a host message at its entrance (smith/docs/design/domain/run-messages.md, section 1).
@@ -588,6 +605,8 @@ pub enum AskRefusal {
     Unworkable,
     /// The run has spent past its budget.
     Over,
+    /// Main can collect local jobs instead of waiting for a message.
+    JobsHeld { instruction: Box<[u8]> },
 }
 
 /// The two checks found in a writable workspace's hooks directory.

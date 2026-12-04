@@ -18,7 +18,7 @@ use crate::budget::{Budget, Granted};
 use crate::charter::{Brief, Mode, Reserve};
 use skein_lib::{Duration, Writer};
 
-use crate::boundary::{Hook, Hooks, Stop};
+use crate::boundary::{HeldJobs, Hook, Hooks, Stop};
 use crate::charter::{Charter, Families, HostTool, Llm, Tools};
 use crate::conventions;
 use crate::outcome::{FieldRule, OutcomeSpec, TextSpec, VerdictRule};
@@ -142,6 +142,26 @@ pub(crate) fn crossed() -> Box<[u8]> {
 /// The retained wait settles only when work has arrived.
 pub(crate) fn waited() -> Box<[u8]> {
     skein_lib::bytes::copy_of(b"Messages arrived. Read them before continuing.")
+}
+
+/// Recovery from an ordinary idle transition blocked by the session's jobs.
+pub(crate) fn collect_jobs(jobs: HeldJobs) -> Box<[u8]> {
+    let mut measured = Text::measuring();
+    render_collect_jobs(&mut measured, jobs);
+    let mut written = measured.writing();
+    render_collect_jobs(&mut written, jobs);
+    written.finish()
+}
+
+fn render_collect_jobs(text: &mut Text, jobs: HeldJobs) {
+    text.put(b"Cannot wait: collect job ");
+    text.put_decimal(jobs.first);
+    text.put(b" with `job` first. Use `stop: true` to stop it.");
+    if jobs.count > 1 {
+        text.put(b" Jobs left to collect: ");
+        text.put_decimal(jobs.count);
+        text.put(b".");
+    }
 }
 
 /// A brief has work when any literal title or text is present.

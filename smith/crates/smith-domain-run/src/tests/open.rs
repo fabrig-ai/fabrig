@@ -7,13 +7,16 @@
 )]
 
 use super::*;
-use crate::Mode;
+use crate::{HeldJobs, Mode};
 
 const HOST: u64 = 1;
 const PEER: u64 = 9;
 const FIRST: Token = Token::new(99);
 const NEXT: Token = Token::new(0);
 const IDLE: Duration = Duration::from_secs(30); // The shared charter's shipped test interval.
+const JOBS: Option<HeldJobs> = Some(HeldJobs { first: 3, count: 2 });
+const COLLECT: &[u8] =
+    b"Cannot wait: collect job 3 with `job` first. Use `stop: true` to stop it. Jobs left to collect: 2.";
 
 fn policy() -> Charter {
     Charter { mode: Mode::Open, ..charter() }
@@ -63,7 +66,11 @@ fn admitted_finish_request_wakes_listening_and_next_reply_parks() {
 }
 
 fn reply(main: Token, stop: Stop, text: &[u8]) -> Event {
-    Event::Yielded { conversation: main, stop, text: bytes(text) }
+    reply_with_jobs(main, stop, text, None)
+}
+
+fn reply_with_jobs(main: Token, stop: Stop, text: &[u8], jobs: Option<HeldJobs>) -> Event {
+    Event::Yielded { conversation: main, stop, text: bytes(text), jobs }
 }
 
 fn message(run: Token, name: Token, text: &[u8]) -> Event {
@@ -334,13 +341,13 @@ fn listening_words_continue_once_and_advance_the_told_fence() {
 }
 
 #[test]
-fn queued_words_win_before_implicit_listening() {
+fn queued_words_win_before_implicit_listening_with_jobs() {
     let mut harness = Harness::new(LIMITS);
     let (run, main) = harness.running_on(HOST, PEER, policy());
     drop(harness.step(message(run, FIRST, b"One")));
     drop(harness.step(message(run, NEXT, b"Two")));
     assert_eq!(
-        harness.step(reply(main, Stop::EndTurn, b"Hello")).as_ref(),
+        harness.step(reply_with_jobs(main, Stop::EndTurn, b"Hello", JOBS)).as_ref(),
         &[Request::Say { peer: Token::new(PEER), text: bytes(b"person: One\n\nperson: Two") }]
     );
     drop(harness.step(told(main, 1)));
@@ -365,7 +372,7 @@ fn wind_down_reply_parks_and_keeps_unread_words_for_later() {
     drop(harness.fire());
     final_note(&mut harness, main);
     assert_eq!(
-        harness.step(reply(main, Stop::EndTurn, b"Last reply")).as_ref(),
+        harness.step(reply_with_jobs(main, Stop::EndTurn, b"Last reply", JOBS)).as_ref(),
         &[
             Request::Waiting { host_run: Token::new(HOST), read: Some(FIRST) },
             Request::Close { peer: Token::new(PEER) }
@@ -396,12 +403,70 @@ fn zero_waiting_text_reply_parks_without_a_call() {
 }
 
 fn wait(main: Token) -> Event {
+    wait_with_jobs(main, None)
+}
+
+fn wait_with_jobs(main: Token, jobs: Option<HeldJobs>) -> Event {
     Event::Delegated {
+        jobs,
         conversation: main,
         call: Token::new(20),
         name: crate::CallName { activation: 1, completion: 1, position: 0 },
         ask: Ask::Wait,
         deadline: EXPIRY,
+    }
+}
+
+#[test]
+fn ordinary_wait_with_uncollected_jobs_returns_recoverable_feedback() {
+    for waiting in [Duration::ZERO, IDLE] {
+        let mut harness = Harness::new(LIMITS);
+        let (_, main) = harness.running_on(HOST, PEER, Charter { waiting, ..policy() });
+        let emitted = harness.step(wait_with_jobs(main, JOBS));
+        assert_eq!(
+            emitted.as_ref(),
+            &[returned(20, Returned::Refused { refusal: AskRefusal::JobsHeld { instruction: bytes(COLLECT) } })]
+        );
+    }
+}
+
+#[test]
+fn queued_words_win_before_explicit_wait_with_jobs() {
+    let mut harness = Harness::new(LIMITS);
+    let (run, main) = harness.running_on(HOST, PEER, Charter { waiting: Duration::ZERO, ..policy() });
+    drop(harness.step(message(run, FIRST, b"New instructions")));
+    assert_eq!(
+        harness.step(wait_with_jobs(main, JOBS)).as_ref(),
+        &[returned(20, Returned::Waited { text: crate::prompt::waited() })]
+    );
+}
+
+#[test]
+fn ordinary_reply_keeps_working_with_uncollected_jobs() {
+    for waiting in [Duration::ZERO, IDLE] {
+        let mut harness = Harness::new(LIMITS);
+        let (_, main) = harness.running_on(HOST, PEER, Charter { waiting, ..policy() });
+        for _ in 0..=LIMITS.nudges {
+            let emitted = harness.step(reply_with_jobs(main, Stop::EndTurn, b"Hello", JOBS));
+            assert_eq!(emitted.as_ref(), &[Request::Say { peer: Token::new(PEER), text: bytes(COLLECT) }]);
+        }
+    }
+}
+
+#[test]
+fn drain_keeps_its_immediate_park_and_cancellation_paths_with_jobs() {
+    let park = [
+        Request::Waiting { host_run: Token::new(HOST), read: None },
+        returned(20, Returned::Withheld),
+        Request::Close { peer: Token::new(PEER) },
+    ];
+    let cancel = [returned(20, Returned::Cancelled)];
+    for (waiting, expected) in [(Duration::ZERO, park.as_slice()), (IDLE, cancel.as_slice())] {
+        let mut harness = Harness::new(LIMITS);
+        let (run, main) = harness.running_on(HOST, PEER, Charter { waiting, ..policy() });
+        crate::resume_answer(&mut harness.domain, main, harness.env.now);
+        assert!(harness.step(Event::Drain { run, grace: None }).is_empty());
+        assert_eq!(harness.step(wait_with_jobs(main, JOBS)).as_ref(), expected);
     }
 }
 
