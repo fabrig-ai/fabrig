@@ -251,7 +251,7 @@ fn plus(at: Wall, span: Duration) -> Wall {
     Wall::from_nanos(at.as_nanos() + span.as_nanos())
 }
 
-fn fire_at(world: &mut World, at: Wall) {
+pub(super) fn fire_at(world: &mut World, at: Wall) {
     let (now, wall) = world.clocks();
     world.fire_due(now.saturating_add(Duration::from_nanos(at.as_nanos() - wall.as_nanos())), at);
 }

@@ -71,6 +71,11 @@ pub enum In {
         carrying: Option<Carrying>,
         models: Box<[Box<[u8]>]>,
     },
+    /// Release a conversation's question to its requester, if held.
+    ReleaseQuestion {
+        conversation: u64,
+        question: u64,
+    },
     /// One page of scope index lines.
     Index {
         owner: Token,
@@ -97,6 +102,7 @@ impl In {
         match self {
             Self::Act { .. }
             | Self::Period { .. }
+            | Self::ReleaseQuestion { .. }
             | Self::StartRecurring { .. }
             | Self::Index { .. }
             | Self::Recall { .. }

@@ -5,7 +5,7 @@ use crate::{
     Hint, Limits, MessageFamily, MessageKind, NewsClass, Party, Phase, QuestionCredit, Refusal, Request, Spoken, Word,
 };
 use alloc::boxed::Box;
-use skein_lib::{Env, List, Queue, ReplyTo};
+use skein_lib::{Env, List, Queue, ReplyTo, Wall};
 
 /// The three ways a whole message enters a bounded inbox (domain/tasks/messages.md, 2).
 #[derive(Clone, Copy)]
@@ -367,6 +367,7 @@ pub(crate) struct MessagePlan {
     pub(crate) answer: Option<Answering>,
     pub(crate) asked_by: Option<u64>,
     pub(crate) notice: Option<NoticeChange>,
+    pub(crate) held_until: Option<Wall>,
 }
 
 #[derive(Clone, Copy)]
@@ -659,7 +660,7 @@ fn check(
             None => None,
         },
     };
-    Ok(MessagePlan { number, prepared, answer, asked_by, notice })
+    Ok(MessagePlan { number, prepared, answer, asked_by, notice, held_until: None })
 }
 
 pub(crate) fn apply_message(
@@ -668,7 +669,7 @@ pub(crate) fn apply_message(
     plan: MessagePlan,
     out: &mut Queue<Request>,
 ) -> (u64, Word) {
-    let MessagePlan { number, prepared, answer, asked_by, notice } = plan;
+    let MessagePlan { number, prepared, answer, asked_by, notice, held_until } = plan;
     let task = task_mut(domain, number).expect("admitted task still live");
     task.record.last_activity = env.wall;
     task.record.last_message = prepared.word.number;
@@ -677,6 +678,11 @@ pub(crate) fn apply_message(
         crate::notice_room::update(&mut task.record, &env.limits, change);
     }
     crate::activity::message(&mut task.record, &prepared.activity_word, env.limits.inbox_messages, out);
+    if let Some(until) = held_until {
+        let line = task.record.question_lines.first_mut().expect("admitted held question position");
+        assert_eq!(line.message, prepared.word.number, "newest unanswered question first");
+        line.held_until = Some(until);
+    }
     if let Some(answer) = answer {
         let mut selected = None;
         let mut credits = List::with_capacity(env.limits.inbox_messages);
@@ -694,6 +700,9 @@ pub(crate) fn apply_message(
         crate::questions::settle(domain, env, &selected, answer, heard, &prepared.word, out);
     } else {
         crate::context::messaged(domain, number, &prepared.word, out);
+    }
+    if let Some(until) = held_until {
+        crate::questions::holds::arm(&mut domain.question_hold_alarms, env, (number, prepared.word.number), until);
     }
     publish(domain, env, number, out);
     if let Some(source) = asked_by {

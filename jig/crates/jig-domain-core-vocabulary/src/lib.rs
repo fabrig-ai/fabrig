@@ -164,8 +164,17 @@ pub struct Config {
     pub procedure_takes: Box<[jig_domain_tasks::ProcedureTakes]>,
     /// Whether people answer directly in their inbox.
     pub person_answers: bool,
+    /// Per-charter bounds for judging questions before they enter the requester's inbox.
+    pub question_holds: Box<[QuestionHold]>,
     /// Application task-row parts (domain/engine/views.md, 2).
     pub parts: Box<[PartKind]>,
+}
+
+/// A charter's question judgement bound (jig/docs/design/domain/people/held-questions.md, 2).
+#[derive(Clone, Copy, Hash, Debug)]
+pub struct QuestionHold {
+    pub charter: u32,
+    pub bound: skein_lib::Duration,
 }
 
 /// Deployment and current catalogue settings used by core decisions.

@@ -85,6 +85,8 @@ impl Core {
                     for credit in &row.questions {
                         outgoing |= credit.line == line.line;
                     }
+                    // Held lines still need their asking activity for the eventual release.
+                    // The waiting projection skips them until the hold clears.
                     if line.answer.is_none() && !outgoing && questions.push((row.number, line.line)).is_err() {
                         self.start_room(
                             LiveSet::Census,

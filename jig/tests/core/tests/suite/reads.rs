@@ -314,7 +314,7 @@ fn end_sign_in(world: &mut jig_core_world::world::World) {
     })));
 }
 
-fn chat_task(world: &jig_core_world::world::World) -> u64 {
+pub(super) fn chat_task(world: &jig_core_world::world::World) -> u64 {
     world.assigned.as_ref().expect("chat").task
 }
 
@@ -338,7 +338,7 @@ fn message(
     }
 }
 
-fn question(world: &mut jig_core_world::world::World, target: u64, completion: u32) -> u64 {
+pub(super) fn question(world: &mut jig_core_world::world::World, target: u64, completion: u32) -> u64 {
     message(world, chat_task(world), target, completion, tasks::MessageKind::Question, b"original question?")
 }
 
@@ -541,7 +541,7 @@ fn reply(world: &mut jig_core_world::world::World, source: u64, target: u64, que
     message(world, source, target, completion, tasks::MessageKind::Answer { question }, b"answer")
 }
 
-fn run_key(world: &jig_core_world::world::World, task: u64, completion: u32) -> core::CallKey {
+pub(super) fn run_key(world: &jig_core_world::world::World, task: u64, completion: u32) -> core::CallKey {
     let (_, attempt) = world.assignments.iter().rev().find(|(number, _)| *number == task).expect("assigned task");
     core::CallKey { task, attempt: *attempt, completion, position: 0 }
 }
@@ -584,19 +584,21 @@ fn question_world_with_switch(
     text: Option<u32>,
     enabled: bool,
 ) -> (jig_core_world::world::World, u64) {
-    question_world_with_obligation(seed, bound, text, enabled, false, None)
+    question_world_with_obligation(seed, bound, text, enabled, false, None, Box::new([]))
 }
 
-fn question_world_with_obligation(
+pub(super) fn question_world_with_obligation(
     seed: u64,
     bound: Option<u32>,
     text: Option<u32>,
     enabled: bool,
     asks: bool,
     party_wait: Option<skein_lib::Duration>,
+    question_holds: Box<[core::QuestionHold]>,
 ) -> (jig_core_world::world::World, u64) {
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
     configuration.core.person_answers = enabled;
+    configuration.core.question_holds = question_holds;
     if let Some(party_wait) = party_wait {
         limits.engine.waits.party = party_wait;
         limits.engine.waits.question = party_wait;
@@ -1004,8 +1006,15 @@ struct QuestionStory {
 
 impl QuestionStory {
     fn new(direct: bool) -> Self {
-        let (mut world, director) =
-            question_world_with_obligation(PASSED_QUESTION_SEED, None, None, direct, false, Some(PARTY_WAIT));
+        let (mut world, director) = question_world_with_obligation(
+            PASSED_QUESTION_SEED,
+            None,
+            None,
+            direct,
+            false,
+            Some(PARTY_WAIT),
+            Box::new([]),
+        );
         let asker = chat_task(&world);
         let message = question(&mut world, director, 1);
         Self { world, asked: director, asker, message }
@@ -1246,7 +1255,7 @@ fn assert_inbox_wait(row: &documents::InboxEntry, wait: &core::Wait) {
     assert_eq!(at, row.at);
 }
 
-fn inbox_needs(
+pub(super) fn inbox_needs(
     world: &mut jig_core_world::world::World,
     request: u64,
     group: reads::Group,
@@ -1348,9 +1357,9 @@ fn a_task_answering_for_its_person_is_refused_by_name() {
     assert_eq!(jig_core_world::fixtures::live_row(&world, delegate).questions.len(), 1);
 }
 
-const APPLICATION_ANSWER: &[u8] = b"proceed with the work";
+pub(super) const APPLICATION_ANSWER: &[u8] = b"proceed with the work";
 
-fn application_answer(
+pub(super) fn application_answer(
     world: &mut jig_core_world::world::World,
     key: core::CallKey,
     asker: u64,
@@ -1531,7 +1540,7 @@ fn enabling_direct_answers_accepts_an_open_relay_question_after_restart() {
 
 #[test]
 fn an_owing_delegates_early_finish_commits_the_reminder_and_resumes() {
-    let (mut world, parent) = question_world_with_obligation(809, None, None, true, true, None);
+    let (mut world, parent) = question_world_with_obligation(809, None, None, true, true, None, Box::new([]));
     let delegate = chat_task(&world);
     world.turn(1, 1, None, b"prepared a plan");
     let attempt = run_key(&world, delegate, 0).attempt;
