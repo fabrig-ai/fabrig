@@ -98,6 +98,44 @@ fn a_compound_makes_its_operations_in_order_in_one_step() {
 }
 
 #[test]
+fn compound_authority_checks_the_staged_bound_choice() {
+    const LOW: u8 = 0;
+    let mut test = effort_amendment(HELD_LEVELS, CURRENT_LEVELS, settings_choice(OTHER_MODEL));
+    let choice = effort_choices(Some(LOW))[0].clone();
+    let old = test.domain.task(EFFORT_TASK).unwrap().clone();
+    let operations = |models| {
+        let mut authority = old.authority.clone();
+        authority.models = models;
+        let amendment_at = |message, amendment| {
+            Operation::Amend(crate::Amend {
+                funder: None,
+                task: EFFORT_TASK,
+                message,
+                stop_run: false,
+                amendment: Box::new(amendment),
+            })
+        };
+        vec![
+            amendment_at(FIRST_MESSAGE, Amendment { llm: Some(choice.clone()), ..amendment() }),
+            amendment_at(SECOND_MESSAGE, Amendment { authority: Some(authority), ..amendment() }),
+        ]
+    };
+    let stored = test.stored.clone();
+    let out = compound(&mut test, operations(Models::Named(1 << OTHER_MODEL)), 1_000);
+    refused(out, 1, EFFORT_TASK, Refusal::Llm { model: EFFORT_MODEL, why: crate::LlmFault::Authority });
+    assert_eq!(test.stored, stored);
+    assert_eq!(test.domain.task(EFFORT_TASK), Some(&old));
+
+    let allowed = Models::Named(1 << EFFORT_MODEL);
+    let out = compound(&mut test, operations(allowed), 1_000);
+    assert!(out.iter().any(|request| if let Request::Done { .. } = request { true } else { false }), "{out:?}");
+    let row = test.domain.task(EFFORT_TASK).unwrap();
+    assert_eq!(row.authority.models, allowed);
+    assert_eq!(row.llm(), Some(&choice));
+    assert_eq!(row.effort_names(), Some(&[selected_effort(LOW, b"low")][..]));
+}
+
+#[test]
 fn an_operation_on_a_task_an_earlier_cancel_closed_is_refused() {
     let mut test = chat::cohort();
     let before = test.stored.clone();

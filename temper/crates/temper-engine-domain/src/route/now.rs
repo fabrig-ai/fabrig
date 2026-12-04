@@ -4,7 +4,10 @@ use super::{Domain, Env, Limits, List, Request, forge, forge_route};
 use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
 use jig_domain_contract::parts;
-use jig_domain_core::engine::party;
+use jig_domain_core::engine::{
+    application::{Facts, Read},
+    party,
+};
 
 fn workspace_facts_waiting(domain: &Domain, context: &parts::Preparation) -> bool {
     if domain.forge.workspace_reads_waiting() {
@@ -73,7 +76,20 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
         }
         None => parts::Workspace::Unprepared,
     };
-    finish_brief_plan(domain, env, &context, workspace, design, documents);
+    let start = start_brief(domain, env, &context);
+    finish_brief_plan(domain, env, &context, workspace, design, documents, start);
+}
+
+fn start_brief(domain: &mut Domain, env: &Env<Limits>, plan: &parts::Preparation) -> Option<forge::BriefSource> {
+    let policy = plan.workspace_policy?;
+    if policy.tools.0 & jig_domain_core::ToolFamilies::JIG.delegate.0 == 0 {
+        return None;
+    }
+    let Facts::TaskContext(Some(task)) = super::application::facts(domain, env, Read::TaskContext { task: plan.task })
+    else {
+        return None;
+    };
+    temper_engine_domain_procedures::work_tools::start_brief(&task, policy.tools, domain.config.forge_connector)
 }
 
 fn keep_workspace(

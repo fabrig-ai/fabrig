@@ -114,7 +114,11 @@ fn about(rng: &mut Rng) -> (Option<About>, Option<u64>) {
         5 => (Address::Team { project: 1, role: None }, None),
         6 => (Address::Inbox { filter: Filter::ALL }, None),
         7 => (Address::Chats { filter: ChatsFilter::All }, None),
-        8 => (Address::NewChat { draft: rng.chance(500) }, None),
+        8 => {
+            // Preserve the stream for the remaining fuzzy choices.
+            let _retired_draft = rng.chance(500);
+            (Address::NewChat, None)
+        }
         9 => (Address::Accounts, None),
         10 => (Address::Forges, None),
         11 => (Address::ConnectForge { forge: None }, None),

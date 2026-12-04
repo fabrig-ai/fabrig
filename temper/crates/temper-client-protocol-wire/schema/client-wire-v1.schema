@@ -98,12 +98,7 @@ enum MakeFrom { empty, copy: MakeCopy }
 record MakeInto { project: u32 home: bool }
 record MakeRepository { forge: u16 org: bytes 1024 name: bytes 1024 from: MakeFrom into: option MakeInto }
 record DismissMaking { forge: u16 org: bytes 1024 name: bytes 1024 into: option u32 }
-# Landed drafts (temper/docs/design/client/forge/records.md; domain/forge/drafts.md, 2-3).
 record DraftRepository { owner: bytes 1024 name: bytes 1024 }
-record ReadyDraft { chat: option u64 }
-record StartedDraft { goal: u64 }
-record LandedDraft { forge: u16 owner: bytes 1024 name: bytes 1024 path: bytes 1024 branch: bytes 1024 commit: bytes 64 title: bytes 200 writer: u64 at: u64 chat: option u64 goal: option u64 ready: bool }
-record DraftsSubject { project: u32 }
 
 record FollowAt { after: fixed 32 }
 record FollowReasonAct { after: fixed 32 reason: bytes 8192 }
@@ -122,10 +117,6 @@ record FindingsFull { count: u32 }
 record FindingWords { field: text 1024 }
 record FindingRead { project: u32 number: u32 }
 
-enum DraftChange { ready: ReadyDraft, not_ready, started: StartedDraft }
-record SetDraft { project: u32 repository: option DraftRepository path: bytes 1024 change: DraftChange }
-enum DraftRefusal { no_repository, path, missing, not_a_file, unreachable, unknown, full }
-record DraftRefused { reason: DraftRefusal }
 enum FollowAct { start: FollowAt, hold: FollowReasonAct, skip: FollowReasonAct, merge: FollowMergeAct }
 record FollowActRequest { project: u32 follow: u32 act: FollowAct }
 # A person's devices (client/forge/records.md; domain/forge/being-told.md, 1).
@@ -164,7 +155,7 @@ record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
 record BlamedLanding { commit: fixed 32 goals: list 64 BlamedGoal }
 record FindingBlame { strength: BlameStrength landings: list 256 BlamedLanding }
 record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame outlook: text 1024 = "" }
-record FindingRepair { more: list 15 u32 words: text 4096 answered: option u64 = none }
+record FindingRepair { more: list 15 u32 words: text 4096 answered: option u64 = none way: option text 32 = none }
 enum EscalateBecause { class, decision }
 record Escalate { more: list 15 u32 question: text 400 context: text 4096 choices: list 6 text 120 noun: text 64 phrase: text 180 repair: option u8 because: EscalateBecause }
 record FindingBlameAct { landing: option bytes 32 why: text 200 }
@@ -194,7 +185,6 @@ record NamePast { bound: u32 }
 enum OpenRefusal { several: SeveralRepositories, no_repository, not_a_repository, under_prefix: UnderPrefix, name_past: NamePast, copy_ref: CopyRef }
 record OpenRefused { reason: OpenRefusal }
 # Starts and moves of work (temper/docs/design/domain/ways/README.md, 11).
-enum Command { chat, change, goal, milestone }
 record WorkBudgetAmount { amount: u64 = 0 }
 record WorkBudgetAllowed { cap: option u64 = none }
 enum WorkBudget { amount: WorkBudgetAmount, as_allowed: WorkBudgetAllowed }
@@ -204,8 +194,9 @@ enum WorkDeadline { named, span: WorkDeadlineSpan, at: WorkDeadlineAt, none }
 record WorkLlm { model: option text 4096 = none effort: option text 32 = none speed: option text 32 = none }
 enum WorkFreshness { exact, clean }
 record WorkApproval { role: u32 = 0 people: u32 = 0 freshness: WorkFreshness = clean }
-record StartWork { project: u32 = 0 command: Command = goal way: option text 32 = none words: text 16384 = "" repository: option DraftRepository = none milestone: option u64 = none budget: option WorkBudget = none deadline: option WorkDeadline = none priority: option u32 = none llm: option WorkLlm = none ci: option bool = none up_to_date: option bool = none approvals: option list 4 WorkApproval = none after: list 32 u64 = [] }
+record StartWork { project: u32 = 0 way: option text 32 = none words: text 16384 = "" repository: option DraftRepository = none into was milestone: option u64 = none budget: option WorkBudget = none deadline: option WorkDeadline = none priority: option u32 = none llm: option WorkLlm = none ci: option bool = none up_to_date: option bool = none approvals: option list 4 WorkApproval = none after: list 32 u64 = [] }
 record MoveWork { task: u64 = 0 }
+record StartChat { project: u32 = 0 words: text 16384 = "" budget: option WorkBudget = none deadline: option WorkDeadline = none llm: option WorkLlm = none after: list 32 u64 = [] }
 record Started { task: u64 = 0 way: text 32 = "" source: text 256 = "" ignored: list 3 text 4608 = [] }
 record WorkRefused { words: text 4608 = "" }
 record WorkMoved { revision: u64 = 0 }
@@ -223,11 +214,10 @@ record RecipeChanged { way: text 32 offered_revision: u64 current_revision: u64 
 record OfferRefusalWords { words: bytes 1024 }
 enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy, head_moved: CopyBusy, way_not_exit: WayNotExit, recipe_changed: RecipeChanged, delegate_not_accepted, started: OfferWork, words: OfferRefusalWords }
 record LandRefused { task: u64 offer: u32 reason: LandRefusal }
-record WaysDefault { command: Command way: text 32 }
 record BatchFile { path: text 256 text: bytes 16609 }
-record WaysBatchRead { project: u32 offer: list 64 text 32 default: list 3 WaysDefault files: list 62 BatchFile }
+record WaysBatchRead { project: u32 offer: list 64 text 32 default: option text 32 = none files: list 62 BatchFile }
 record WriteWays { batch: WaysBatchRead }
-enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_away: SetAway, overturn: Overturn, try_account: TryAccount, set_draft: SetDraft, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, open_change: OpenChange, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays }
+enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_away: SetAway, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, open_change: OpenChange, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat }
 versioned record Requesting { request: Request }
 enum ForgeTable { forges, setup_runs }
 record ForgeFull { table: ForgeTable figure: u32 }
@@ -432,7 +422,7 @@ versioned record LimitHoldsAnswer { rows: list 32 LimitHold next: option u64 }
 record WaysRead { project: u32 = 0 }
 record OwnWays { revision: u64 = 0 source: text 256 = "" }
 enum WaysState { unread, stock, own: OwnWays }
-record OfferedWay { name: text 32 = "" command: option Command = none headline: text 120 = "" line: option text 160 = none default: bool = false ignored: list 8 text 480 = [] }
+record OfferedWay { name: text 32 = "" start: option text 16 = none inputs: list 2 text 16 = [] headline: text 120 = "" line: option text 160 = none default: bool = false ignored: list 8 text 480 = [] }
 versioned record Ways { state: WaysState = unread refused: option text 1024 = none offered: list 64 OfferedWay = [] ignored: list 8 text 480 = [] }
 
 record CopyRead { task: u64 }
@@ -510,7 +500,7 @@ record DecidedSubject { project: u32 }
 record FollowsSubject { project: u32 }
 record CopySubject { task: u64 }
 record ChatsSubject { project: option u32 }
-enum Watch { change: ChangeSubject, forges, landing: LandingSubject, landings: LandingsSubject, dismissed, changes: ChangesSubject, status: StatusSubject, away, decided: DecidedSubject, trials, approvals, ways: WaysSubject, drafts: DraftsSubject, follows: FollowsSubject, devices, findings: FindingsSubject, copy: CopySubject, offers, chats: ChatsSubject }
+enum Watch { change: ChangeSubject, forges, landing: LandingSubject, landings: LandingsSubject, dismissed, changes: ChangesSubject, status: StatusSubject, away, decided: DecidedSubject, trials, approvals, ways: WaysSubject, follows: FollowsSubject, devices, findings: FindingsSubject, copy: CopySubject, offers, chats: ChatsSubject }
 enum LandingPhase { waiting, preparing, proving, proved, turn, landed, held, cancelled }
 record Receipted { run: u64 number: u64 address: bytes 2048 }
 record Dispatched { attempt: u16 run: option u64 }
@@ -568,7 +558,7 @@ record ChangesLanded { signed: list 8 ChangesSigned task: u64 title: bytes 256 a
 # A party's project status (temper/docs/design/client/forge/records.md).
 record StatusPurpose { name: bytes 80 pieces: list 16 u64 }
 record StatusBrief { dropped sentence: bytes 200 = 0x dropped lede: bytes 600 = 0x points: list 4 bytes 200 = [] purposes: list 4 StatusPurpose = [] at: u64 landed: u64 main: u64 = 0 }
-versioned record ProjectStatus { project: u32 landed: u64 last_landed: option u64 brief: option StatusBrief previous: option u64 seen: u64 queued: u32 red: bool branch: bytes 1024 unpaid: bool main: u64 = 0 last_main: option u64 = none seen_main: u64 = 0 read: option u64 = none read_main: u64 = 0 writing: bool = false recent_main: list 512 u64 = [] writing_since: option u64 = none }
+versioned record ProjectStatus { project: u32 landed: u64 last_landed: option u64 brief: option StatusBrief previous: option u64 seen: u64 queued: u32 red: bool branch: bytes 1024 unpaid: bool main: u64 = 0 last_main: option u64 = none seen_main: u64 = 0 read: option u64 = none read_main: u64 = 0 writing: bool = false recent_main: list 512 u64 = [] writing_since: option u64 = none brief_deferred: bool = false }
 versioned record Watching { watch: Watch }
 record Queued { place: u32 ahead: list 64 u64 }
 record GateReason { gate: u64 }
@@ -661,7 +651,7 @@ enum CheckpointWhy { not_owner, in_progress, unavailable, files, unrecognized: C
 record CheckpointRefused { why: CheckpointWhy }
 
 record WaysRefused { faults: list 16 text 1024 past: u32 }
-enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, drafted: LandedDraft, draft_refused: DraftRefused, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused }
+enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused }
 versioned record Answer { outcome: Outcome }
 
 # Values of temper's settings kinds (temper/docs/design/domain/routing.md, 6;
@@ -682,11 +672,7 @@ enum SettingsLandingWay { queue, turn }
 enum SettingsLandingWait { cleared, landed }
 record SettingsFlakeRerun { processes: u32 }
 enum SettingsFlakes { never, rerun: SettingsFlakeRerun }
-record NamedModel { model: bytes 4096 effort: option bytes 32 speed: option bytes 32 = none }
-record NamedLater { main: NamedModel subagents: list 64 NamedModel }
-record NamedLlm { account: option u32 main: NamedModel subagents: list 64 NamedModel later: option NamedLater }
-record RepairGoalSettings { charter: u32 llm: option NamedLlm priority: u32 budget: u64 }
-record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 goal: RepairGoalSettings }
+record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 }
 record ProjectLanding { by: SettingsLandingWay batch: u16 combine_main: SettingsCombine combine_other: SettingsCombine landing_attempts: u8 gate_retries: u8 gate_timeout_ms: u64 tier_retries: u8 verification_bound_ms: u64 wait: SettingsLandingWait repairs: option RepairSettings flakes: option SettingsFlakes = none hook_timeout_max_seconds: u32 = 3600 temper_dir_sign_off: bool = true copy_idle_ask_seconds: u32 = 259200 live_copies_per_person: u16 = 16 }
 enum SettingsReportFormat { junit, lines }
 record SettingsGateReport {
@@ -710,7 +696,6 @@ record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass act:
 record PathSet { number: u8 name: bytes 40 patterns: list 6 bytes 80 }
 record ProjectClasses { items: list 20 ClassItem sets: list 6 PathSet }
 
-versioned record DraftsPanel { project: u32 drafts: list 64 LandedDraft }
 # A project's follows (temper/docs/design/domain/forge/follows.md, 2).
 record Dependency { project: u32 }
 record DependencyView { number: u32 project: u32 }
@@ -735,7 +720,7 @@ enum FollowOwner { person: FollowPerson task: FollowOwnerTask }
 enum FollowStart { owner, code }
 enum FollowFormat { junit, lines }
 record FollowCheck { workflow: bytes 256 artifact: bytes 256 format: FollowFormat }
-record Follow { source: FollowSource target: FollowTarget owner: FollowOwner start: FollowStart producer: option bytes 8192 verification: FollowCheck }
+record Follow { source: FollowSource target: FollowTarget owner: FollowOwner start: FollowStart dropped producer: option bytes 8192 = none verification: FollowCheck way: option text 32 = none }
 enum FollowState { not_made, waits_word, held_by_owner: FollowWords, waits_for: FollowWait, producing, held: FollowWords, ended: FollowWords }
 record FollowEntry { after: fixed 32 change: option u64 state: FollowState }
 enum FollowVerdict { passed, failing: FollowFailing, many }

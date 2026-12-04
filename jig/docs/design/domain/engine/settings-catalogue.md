@@ -95,7 +95,13 @@ models and a charter name.
   - *What named the own model follows the name.* A choice of it, a
     template's or a task's, its `later` too, becomes a choice of the stock
     model: at its effort by name where the stock model declares it, else at
-    the stock model's default effort, none where it declares none; at its
+    the stock model's default effort, none where it declares none. For an
+    admitted choice the source is its saved **name**, never the latest
+    occupant of its position. The returning decision records the new name
+    or absence; where a staying task's held record cannot take it, the
+    choice explicitly permits that record's own effort until a compatible
+    move. This exception is not admission of a different level at an
+    ordinary move (`settings.md`, 4). The choice takes its
     speed where the stock model declares it, `standard` and none kept,
     else none. A mask naming it names the stock model. The decision moves
     live work so, as a restart would read it: each live task's choice,
@@ -112,9 +118,9 @@ models and a charter name.
     (`settings.md`, 4). A charter names models by name, so its resolution
     takes the stock model at once, each charter whose resolution it
     changes making its next version (below).
-  - *Nothing stored moves.* The stored defaults, the changes and the
-    rows keep their forms; a build before this one reads the store as
-    it reads one after any reset of a model with a default.
+  - *No catalogue format change.* A return writes the same settings
+    forms as a reset; task choices use the task family's ordinary
+    admitted-choice layout (`../../protocol/store/records.md`, 1).
 - **A charter's models are names, resolved.** A charter names its first
   choices, in order, and whether **the rest** follow
   (`../../protocol/configuration-engine.md`, section 1). Its resolution is each

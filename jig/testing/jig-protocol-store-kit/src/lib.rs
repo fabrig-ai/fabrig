@@ -296,6 +296,7 @@ pub fn task_settings() -> jig_domain_tasks::Settings {
         dependencies: Box::new([17]),
         authority: task_authority(),
         llm: Some(task_llm()),
+        effort_names: None,
     }
 }
 #[must_use]

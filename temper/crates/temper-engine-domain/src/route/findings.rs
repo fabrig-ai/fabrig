@@ -20,7 +20,7 @@ pub(super) mod escalating;
 pub(crate) mod holdings;
 mod outlook;
 mod repairing;
-pub(super) use repairing::{GoalDraft, seeded as repair_seeded};
+pub(super) use repairing::{RepairDraft, seeded as repair_seeded};
 
 pub(super) fn record_decision(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, row: forge::Decided) {
     let mut out = Queue::uncapped();
@@ -435,11 +435,20 @@ pub(super) fn triager(domain: &Domain, project: u32) -> Option<u64> {
     repairing::triager(domain, project)
 }
 
-pub(super) fn triager_funds(domain: &Domain, project: u32, named: &[NamedTask]) -> Option<u64> {
+pub(super) fn triager_funds(
+    domain: &Domain,
+    env: &Env<Limits>,
+    project: u32,
+    named: &[NamedTask],
+    roster: Option<&Roster>,
+) -> temper_engine_domain_reporting::outlook::Funds {
     let triager = triager(domain, project)?;
     for task in named {
         if task.task == triager {
-            return Some(repairing::funds_left(task.handed_down.as_ref()?.numbers));
+            let left = repairing::funds_left(task.handed_down.as_ref()?.numbers);
+            let standing = task.context.as_ref()?;
+            let triager = super::work::repair::Triager { requester: standing.requester, words: &standing.spec.words };
+            return Some((left, super::work::repair::budget(domain, env, project, triager, roster, left)));
         }
     }
     None
@@ -473,7 +482,7 @@ pub(super) fn read_by(
     by: Filer,
     roster: Option<&Roster>,
     caller: Option<&tasks::RunContext>,
-    available: Option<u64>,
+    available: temper_engine_domain_reporting::outlook::Funds,
 ) -> Option<forge::FindingAnswer> {
     let row = domain.forge.finding(project, number)?;
     let held = holder(domain, project, row.area.as_deref(), roster);

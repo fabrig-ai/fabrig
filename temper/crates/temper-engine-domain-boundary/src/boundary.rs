@@ -37,6 +37,8 @@ pub struct Assignment {
     pub charter: u32,
     /// Root-owned charter policy and task result contract for this activation.
     pub run: Box<RunCharter>,
+    /// Whether this task belongs to a work with recorded recipes.
+    pub in_work: bool,
     /// Owned task, attempt and transcript-tail sections, at most brief `sections` and
     /// `brief_bytes`. Task/deployment lineage awaits its root route.
     pub sections: Box<[BriefSection]>,
@@ -83,6 +85,8 @@ pub enum ForgeBriefKind {
     Home,
     Exits,
     Documents,
+    Ways,
+    Recipes,
 }
 
 /// Bytes handed to the worker, or why a section was unavailable.
@@ -100,7 +104,7 @@ pub use temper_engine_domain_store::{DocumentAction, FindingToolAnswer, FollowTo
 pub use temper_engine_domain_translate::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, EscalationDecision,
     FindingCall, FollowCall, KindValue, MessageForm, ProposalDecision, ProposedAction, RedCall, RememberAction,
-    RoleWork, Tool, asking, no_workspace,
+    RoleWork, StartCall, Tool, asking, no_workspace,
 };
 
 /// A setup result contains no credential (protocol/credentials.md, 1).
@@ -481,6 +485,7 @@ pub enum Application {
     AcceptOffer(forge::AcceptOffer),
     Attend(forge::Attend),
     StartWork(Box<StartWork>),
+    StartChat(Box<StartChat>),
     MoveWork { task: u64 },
     Tier(forge::TierActRequest),
     Follow { project: u32, follow: u32, act: forge::follows::FollowAct },
@@ -498,7 +503,7 @@ pub enum Application {
     TriageFinding(forge::TriageFinding),
 }
 pub use temper_engine_domain_ways::work::{
-    OfferedWorkWay, StartWork, WorkApproval, WorkCommand, WorkFreshness, WorkLlm, WorkWays, WorkWaysState,
+    OfferedWorkWay, StartChat, StartWork, WorkApproval, WorkFreshness, WorkLlm, WorkWays, WorkWaysState,
 };
 
 /// The family's terminal answer (client/forge/records.md).
@@ -525,7 +530,6 @@ pub enum ApplicationAnswer {
     Attend(forge::AttendAnswer),
     Looked(forge::LookedAnswer),
     SetAway(forge::SetAwayAnswer),
-    SetDraft(forge::SetDraftAnswer),
     Overturn(forge::OverturnAnswer),
     Device(forge::DeviceAnswer),
     FileFinding(forge::FileFindingAnswer),
@@ -608,14 +612,8 @@ pub enum ForgeRead {
 pub struct WaysBatchRead {
     pub project: u32,
     pub offer: Box<[Box<[u8]>]>,
-    pub default: Box<[WaysDefault]>,
+    pub default: Option<Box<[u8]>>,
     pub files: Box<[forge::DotTemperFile]>,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct WaysDefault {
-    pub command: WorkCommand,
-    pub way: Box<[u8]>,
 }
 
 /// The drawing and judgement of a batch, with nothing retained by the read.

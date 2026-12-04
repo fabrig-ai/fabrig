@@ -59,6 +59,9 @@ pub fn tasks_document() -> d::Lines {
         },
         lines: List::from_boxed(Box::new([d::TaskLine {
             parts: List::with_capacity(0),
+            work: 0,
+            recipe: None,
+            recipes: None,
             chip: chip(),
             project: 7,
             requester: t::Party::Person(23),

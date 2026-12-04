@@ -1,5 +1,5 @@
-//! Read a managed forge's landed change across a crash (temper/docs/design/testing/tiers.md, 1.5).
-use super::{MERGE_PULL, PLAN_REQUEST, see};
+//! Read an adopted home's landed change across a crash (temper/docs/design/testing/tiers.md, 1.5).
+use super::{CHANGE_TASK, MERGE_PULL, PLAN_REQUEST, PLAN_TASK, see};
 use crate::{
     fixtures,
     referee::client::Landing,
@@ -11,11 +11,7 @@ use skein_ui::Role;
 use skein_world::{Inherited, StartupRoot, World};
 use std::cell::{Cell, RefCell};
 use temper_client_domain::Address;
-use temper_playground::{fakes, machine::Machine, programs};
-
-// The adoption fixture's planning chat delegates one change.
-const PLAN: u64 = 1;
-const CHANGE: u64 = 2;
+use temper_playground::{machine::Machine, programs};
 
 thread_local! {
     static MERGE_GRANTED: Cell<bool> = const { Cell::new(false) };
@@ -37,21 +33,21 @@ pub(crate) fn merge_granted() -> bool {
     MERGE_GRANTED.get()
 }
 
-pub(crate) fn person(after_crash: bool) -> Vec<Step<Address>> {
-    let mut steps = if after_crash {
-        vec![Step::Go { address: Address::Chat { task: PLAN } }, see(Find::text(PLAN_REQUEST))]
+pub(crate) fn person(after_crash: bool) -> (Vec<Step<Address>>, Option<usize>) {
+    let (mut steps, open_chat_step) = if after_crash {
+        (vec![Step::Go { address: Address::Chat { task: PLAN_TASK } }, see(Find::text(PLAN_REQUEST))], None)
     } else {
-        let mut steps = super::person();
-        steps.push(see(Find::exactly_named(Role::Link, b"Task 2")));
-        steps
+        let (mut steps, open_chat_step) = super::person();
+        steps.push(see(Find::exactly_named(Role::Link, format!("Task {CHANGE_TASK}").as_bytes())));
+        (steps, open_chat_step)
     };
     steps.extend([
-        Step::Go { address: Address::Task { task: CHANGE } },
+        Step::Go { address: Address::Task { task: CHANGE_TASK } },
         see(Find::exactly_named(Role::Status, b"Completed")
             .within(Box::new([Target::Role { role: Role::Region, name: b"Task details".as_slice().into() }]))),
         see(Find::text("Landed · merge commit ".as_bytes())),
     ]);
-    steps
+    (steps, open_chat_step)
 }
 
 pub(crate) fn grant_merge(document: &mut temper_playground::documents::Configuration) {
@@ -80,7 +76,7 @@ fn provider(inherited: &Inherited) -> Proc {
 }
 
 fn forge_peer(inherited: &Inherited) -> Proc {
-    let mut peer = fakes::forge_peer(&programs::parameters().forge, fixtures::SEED);
+    let mut peer = super::forge_peer(&programs::parameters().forge);
     if let Some(image) = FORGE_IMAGE.with_borrow_mut(Option::take) {
         peer.restore(&image).expect("restore the retained forge");
     }
@@ -98,7 +94,7 @@ pub(crate) fn keep_forge(other: &[Proc]) -> Result<(), String> {
 pub(crate) fn check_landing(landing: Landing, ledger: &[Observation]) -> Result<(), String> {
     let mut merges = ledger.iter().filter(|row| matches!(row, Observation::Merged { .. }));
     if let (Some(Observation::Merged { number, commit, .. }), None) = (merges.next(), merges.next())
-        && landing.task == CHANGE
+        && landing.task == CHANGE_TASK
         && landing.pull == *number
         && landing.merge == skein_fake_forge_forgejo::routes::object(*commit).bytes
     {

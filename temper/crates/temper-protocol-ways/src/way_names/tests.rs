@@ -306,7 +306,7 @@ fn samples(place: Place) -> &'static [Sample] {
                     "",
                     &[
                         OFFER,
-                        "format = 1\ndefault = {}\ndefaults = {}\ntasks = {}\nchat = { executor = { agent = 'chat' }, holds = ['copy'], conversation = true }\n",
+                        "format = 1\ndefault = 'example'\ndefaults = {}\ntasks = {}\nchat = { executor = { agent = 'chat' }, holds = ['copy'], conversation = true }\n",
                     ],
                     "",
                 )]
@@ -320,15 +320,6 @@ fn samples(place: Place) -> &'static [Sample] {
                         "!executor = { agent = 'guide' }\n!holds = ['copy']\n!conversation = true\ncontract = 'report'\nwakes = ['words']\n",
                         LIMITS,
                     ],
-                    "",
-                )]
-            }
-        }
-        Place::Command => {
-            const {
-                &[sample(
-                    "offer = ['example']\n[default]\n",
-                    &["change = 'example'\ngoal = 'example'\nmilestone = 'example'\n"],
                     "",
                 )]
             }
@@ -415,7 +406,6 @@ fn toml(place: Place, body: &str) -> Result<(), Box<[Fault]>> {
             read_way(b"example", body.as_bytes())?;
         }
         Place::Offer
-        | Place::Command
         | Place::Defaults
         | Place::Combine
         | Place::LandingTarget
@@ -463,7 +453,7 @@ fn every_way_file_row_reads_in_its_place() {
             }
             match row.name {
                 Name::GrantLine(_) | Name::GrantValue(_) => grant_row(row, name),
-                Name::Key(_) | Name::Command(_) | Name::Kind(_) => assert!(exercised, "no example of {place:?} {name}"),
+                Name::Key(_) | Name::Kind(_) => assert!(exercised, "no example of {place:?} {name}"),
             }
             if let Name::Kind(kind) = row.name {
                 let (before, after) = (
@@ -500,7 +490,7 @@ fn grant_row(row: &Row, name: &str) {
                 assert_eq!(check(&format!("Ways: example\nMay tighten: {name}\n")).gives(value), Some(true));
             }
         }
-        Name::Key(_) | Name::Command(_) | Name::Kind(_) => unreachable!("this row is not part of a grant"),
+        Name::Key(_) | Name::Kind(_) => unreachable!("this row is not part of a grant"),
     }
 }
 
@@ -510,7 +500,7 @@ fn an_unlisted_way_file_name_keeps_its_fault_and_line() {
         for sample in samples(place) {
             let (body, line) = sample.writing(None);
             let faults = toml(place, &body).expect_err("an unlisted name is refused");
-            let key = if let Place::Command = place { "default.unlisted" } else { "unlisted" };
+            let key = "unlisted";
             let why = format!("unknown key `{key}`");
             assert_eq!(faults.len(), 1, "{place:?} in:\n{body}\n{faults:?}");
             let fault = faults.first().expect("the unknown-key fault");

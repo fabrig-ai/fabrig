@@ -34,8 +34,7 @@ Chats and their documents' look is split from [the browser's look](look.md).
   the document's act, Pause or Resume, and Close, before the hidden spend, on a
   chat with a document or a live offer and on `NewChat` while drafts are offered.
   Choosing Split or Draft without a document opens the empty pane, sending
-  nothing; its button alone asks the write-up. The sheet to start a goal
-  is the mock's `dialog.sheet`, `.option`, `.field` and `.text`, and `Ctrl+\` steps
+  nothing; its button alone asks the write-up, and `Ctrl+\` steps
   through the modes. The empty pane's acts, `.temper-doc-acts`, stand 16 px under
   its words, and "Write it up from this chat", `.temper-doc-write-up`, has the
   bar's quiet bordered look: an inline flex button at least 34 px high, 5 px by

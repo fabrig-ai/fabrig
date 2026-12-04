@@ -2091,7 +2091,7 @@ fn person_chat(host: &mut Host) {
 const REPLY_TURN: jig_client::contract::TurnName = jig_client::contract::TurnName { attempt: 44, number: 1 };
 
 fn reply_host() -> Host {
-    reply_host_draft(false)
+    reply_host_draft(true)
 }
 fn pane_document() -> w::NotePage {
     draft_note(format!("# Draft\n\n{}", "line\n\n".repeat(40)).into_bytes().into())
@@ -2128,7 +2128,7 @@ fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
     let mut reader = Reader::new(&project.templates);
     let template = skein_codec::piece::split(&mut reader).unwrap().unwrap();
     let mut template = w::Template::decode(&w::CEILINGS, &mut Reader::new(&template)).unwrap();
-    template.number = 6;
+    template.number = 5;
     let template = template;
     let mut writer = Writer::new(
         usize::try_from(template.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),
@@ -2144,13 +2144,14 @@ fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
     let activity = read_exchange(&duties, "activity");
     let mut task = records::task_record();
     task.project = 3;
-    task.chip = reply_chip();
+    task.chip = reply_chip(7, b"Choices");
     task.activity = 1;
     task.result = None;
     task.waits_on = w::WaitsOn::News;
     task.acts = message_offer();
     let duties = delivery(&mut host, task_watch, &w::DeliveryValue::Task(Box::new(task)));
     let duties = admit_watches(&mut host, duties);
+    let has_draft = draft.is_some();
     if let Some(page) = draft {
         let read = read_exchange(&duties, "notes");
         read_reply(&mut host, read, &w::ReadValue::Notes(page));
@@ -2174,12 +2175,14 @@ fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
     page.cut = false;
     read_reply(&mut host, activity, &w::ReadValue::Activity(page));
     host.frame();
-    assert_eq!(temper_client_tui::reply_number(&host.view, b"3"), Some(Event::ReplyAside { turn: REPLY_TURN }));
+    if has_draft {
+        assert_eq!(temper_client_tui::reply_number(&host.view, b"3"), Some(Event::ReplyAside { turn: REPLY_TURN }));
+    }
     host
 }
 
-fn reply_chip() -> w::Chip {
-    let chip = chat_chip(7, b"Choices");
+fn reply_chip(task: u64, title: &[u8]) -> w::Chip {
+    let chip = chat_chip(task, title);
     let mut reader = Reader::new(chip.rows.as_ref());
     let mut rows = Vec::new();
     while let Some(bytes) = skein_codec::piece::split(&mut reader).unwrap() {
@@ -2719,7 +2722,6 @@ fn sent_ask(duties: &Duties) -> Vec<(skein_lib::Token, w::Ask)> {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table holds the host's look, navigation and closing rules")]
 fn the_host_goes_to_the_launchpad_and_follows_the_root() {
-    goal::navigation();
     let mut failures = Vec::new();
     for row in [
         "first project once",
@@ -2961,6 +2963,7 @@ enum LaunchWant {
     Copy,
     Started { label: u32, words: &'static [u8], from: Address },
     Place(Own),
+    Unknown,
     Brief,
     Reply,
     Walk,
@@ -2972,18 +2975,10 @@ enum LaunchWant {
 #[expect(clippy::too_many_lines, reason = "one table checks launchpad commands and the words they send")]
 fn the_launchpad_takes_its_own_words() {
     for (words, at, want) in [
-        (
-            b"/draft Design an export".as_slice(),
-            LaunchAt::Home,
-            LaunchWant::Started {
-                label: 8,
-                words: b"Design an export\n\nWrite this up as a draft beside us.",
-                from: Address::NewChat { draft: true },
-            },
-        ),
-        (b"/draft", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
-        (b"/d", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
-        (b"/", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
+        (b"/draft Plan raft".as_slice(), LaunchAt::Home, LaunchWant::Unknown),
+        (b"/draft", LaunchAt::Home, LaunchWant::Unknown),
+        (b"/d", LaunchAt::Home, LaunchWant::Unknown),
+        (b"/", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/ask", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/tell", LaunchAt::Home, LaunchWant::Place(Own::Tell)),
         (b"/a", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
@@ -3014,7 +3009,7 @@ fn the_launchpad_takes_its_own_words() {
             one_chat_host(matches!(&want, LaunchWant::Brief))
         };
         if matches!(at, LaunchAt::NewChat) {
-            host.went(Address::NewChat { draft: false });
+            host.went(Address::NewChat);
             let duties = host.report(Report::Due);
             admit(&mut host, duties);
         }
@@ -3055,6 +3050,12 @@ fn the_launchpad_takes_its_own_words() {
             LaunchWant::Place(command) => {
                 assert!(host.words().is_empty(), "{words:?}");
                 assert_eq!(host.state().place(), Some(command), "{words:?}");
+            }
+            LaunchWant::Unknown => {
+                assert!(duties.asked.is_empty(), "the removed command starts nothing");
+                assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
+                assert_eq!(host.state().place(), None);
+                assert_eq!(host.state().notice(), Some(&temper_client_tui::Notice::Unknown { words: words.into() }));
             }
             LaunchWant::Brief => assert!(host.state().brief_shown(), "{words:?}"),
             LaunchWant::Walk => {
@@ -3931,6 +3932,7 @@ fn brief_document() -> w::Owned {
         writing: false,
         recent_main: List::with_capacity(0),
         writing_since: None,
+        brief_deferred: false,
         previous: Some(0),
         seen: 0,
         seen_main: 0,
@@ -4076,6 +4078,18 @@ fn pane_keys_preserve_words_and_choose_the_visible_mode() {
 }
 
 #[test]
+fn draft_is_unknown_even_on_ask_temper() {
+    let mut host = reply_host_draft(true);
+    typed(&mut host, b"/draft");
+    host.frame();
+    host.report(Report::Key(Key::Enter));
+    assert!(text(&mut host).contains("Unknown command /draft · /help lists them"));
+    let chat = host.root.pages().chat().unwrap();
+    assert!(chat.draft.is_some());
+    assert_eq!(chat.mode, root::pages::chat::document::Mode::Chat);
+}
+
+#[test]
 fn a_pane_switch_changes_follow_and_starts_drafts_at_the_head() {
     use root::pages::chat::document::Mode;
     let mut host = reply_host_draft(true);
@@ -4103,6 +4117,7 @@ fn a_pane_switch_changes_follow_and_starts_drafts_at_the_head() {
 #[test]
 fn resizing_the_pane_starts_drafts_then_follows_the_chat() {
     let mut host = reply_host_draft(true);
+    give(&mut host, Event::Act { act: Act::Mode { mode: root::pages::chat::document::Mode::Split } });
     host.report(Report::Resize(Size { columns: 80, rows: 24 }));
     host.frame();
     host.focus.scroll = 10;

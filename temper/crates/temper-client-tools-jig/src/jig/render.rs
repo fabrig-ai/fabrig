@@ -2,7 +2,6 @@
 mod activity;
 pub mod acts;
 pub mod document;
-pub mod goal_title;
 pub mod holds;
 pub mod lists;
 mod notes;

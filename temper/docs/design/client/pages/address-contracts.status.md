@@ -3,8 +3,6 @@
 2026-12-03. Where the tree's code lags or departs from [address-contracts.md](address-contracts.md).
 
 
-- **Not yet:** `Work { project, filter }`'s row: the subject `drafts` is
-  not read, and no landed draft's card starts a goal [in flight: change 664].
 - **Departs:** *A chat's terminal*: the quiet line says "N spent · of B",
   because `temper-client-view`'s `pages/terminal.rs`, `under`, reuses
   `Word::ChatbarSpend`, including the budget, rather than own spend alone.
@@ -173,11 +171,6 @@
   as Forge's has, where the request's pages have the same words, because the terminal reads
   them. A line with nothing yet keeps its "Forge" or "Model" label, as the request's words say.
 
-- **Not yet:** *A chat's bar*: on that walk "Start goal…" went once from a first
-  chat's restored document, at 420, after a round trip through working notes, with no
-  error and no setting, repository or goal changed in between. Eight other fresh boxes
-  kept it, at each width, and `a_page_of_working_notes_does_not_hide_a_later_document`
-  and `start_goal_shows_when_it_may` pass, so the cause is unknown and nothing is fixed.
 
 - **Not yet:** *Needs you*: an accepted proposal of settings stays the flow's
   card, the rail's count gone, where an answered card leaves the open ones and the

@@ -220,8 +220,10 @@ fn numbered_question() {
 fn start_goal(spec: &[u8]) -> (Ctl, u64) {
     let (front, root) = fixtures::person_task_tools(fixtures::SEED);
     let mut ctl = Ctl::new(front, root);
-    let started =
-        ctl.call(&[b"goal", b"start", b"--project", b"1", b"--template", b"4", spec, b"--key", b"goal"], None);
+    let started = ctl.call(
+        &[b"work", b"start", b"--project", b"1", b"--way", b"goal", b"--as-allowed", spec, b"--key", b"goal"],
+        None,
+    );
     assert_eq!(started.status, 0, "{started:?}");
     let goal = fixtures::done_task(&started);
     (ctl, goal)

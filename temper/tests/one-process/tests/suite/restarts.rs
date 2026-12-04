@@ -5,7 +5,11 @@ use temper_one_process_world::{fixtures, restarts};
 
 #[test]
 fn a_unit_signal_interrupts_the_held_chat_and_reopens_the_same_disk() {
-    let outcome = restarts::unit_signalled(fixtures::calm(fixtures::SEED), 0);
+    let mut settings = fixtures::calm(fixtures::SEED);
+    // Give I/O a tick so a drain and cold opening cannot share the signal's instant.
+    settings.config.faults.latency = 1_000;
+    settings.config.faults.latency_max = skein_lib::Duration::from_nanos(1);
+    let outcome = restarts::unit_signalled(settings, 0);
     let signal = outcome.signal.expect("unit signalled");
     assert_eq!(signal.iteration, 0);
     assert!(signal.members.contains(&"service"));
@@ -29,6 +33,7 @@ fn a_unit_signal_interrupts_the_held_chat_and_reopens_the_same_disk() {
     assert!(run.drained, "service and every program drained");
     assert_eq!(run.restarts, 1);
     let stopped = run.stopped.expect("held run at the signal");
+    assert_eq!((stopped.interrupted, stopped.tries[1].lost), (1, 0), "interrupted, not lost");
     assert!(stopped.next.is_some_and(|next| next > stopped.attempt), "the next start takes the run again");
 }
 

@@ -19,7 +19,7 @@ pub type Files = BTreeMap<String, Vec<u8>>;
 
 const SETTINGS_ROOT: &str = "temper/crates/temper-client-tools/formats/settings/";
 
-/// One edit in a fold: a path relative to `settings/` and its SHA-256 digests.
+/// One edit in an exception: a path relative to `settings/` and its SHA-256 digests.
 pub struct FixtureEdit {
     pub path: &'static str,
     pub before: &'static str,
@@ -46,6 +46,14 @@ pub const SETTINGS_FOLD: &[FixtureEdit] = &[
         after: None,
     },
 ];
+
+/// The pre-release rewrite of the follow fixture (`producer` to `way`),
+/// decided by the owner on 2026-12-03 (file-formats.status.md, Departs 7).
+pub const FOLLOW_WAY_REWRITE: &[FixtureEdit] = &[FixtureEdit {
+    path: "1/sets.json",
+    before: "bca779c2a7261227640218b0fad9e77213f6235c8d5c83d4cef80ade43056569",
+    after: Some("f2752660f4aef9e2add4508d3276eca3c3f963e4230e6fa4ace1dc26b74da1f3"),
+}];
 
 /// Run Git at `root` and return its stdout unchanged.
 ///
@@ -129,8 +137,8 @@ fn has_digest(bytes: &[u8], digest: &str) -> bool {
     format!("{:x}", Sha256::digest(bytes)) == digest
 }
 
-fn matches_fold(base: &Files, tree: &Files, fold: &[FixtureEdit]) -> bool {
-    fold.iter().all(|edit| {
+fn matches_exception(base: &Files, tree: &Files, edits: &[FixtureEdit]) -> bool {
+    edits.iter().all(|edit| {
         let path = format!("{SETTINGS_ROOT}{}", edit.path);
         base.get(&path).is_some_and(|bytes| has_digest(bytes, edit.before))
             && match (edit.after, tree.get(&path)) {
@@ -142,10 +150,14 @@ fn matches_fold(base: &Files, tree: &Files, fold: &[FixtureEdit]) -> bool {
 }
 
 /// Find any released fixture whose bytes or path did not survive, except
-/// edits in a fold matched in full against the base and the tree.
+/// edits in a named exception matched in full against the base and the tree.
 #[must_use]
-pub fn check(base: &Files, tree: &Files, fold: &[FixtureEdit]) -> Vec<String> {
-    let fold_matches = matches_fold(base, tree, fold);
+pub fn check(base: &Files, tree: &Files, exceptions: &[&[FixtureEdit]]) -> Vec<String> {
+    let exempt: Vec<_> = exceptions
+        .iter()
+        .filter(|edits| matches_exception(base, tree, edits))
+        .flat_map(|edits| edits.iter().map(|edit| edit.path))
+        .collect();
     let mut failures = Vec::new();
     for (path, bytes) in base {
         if !FORMATS.iter().any(|root| path.starts_with(root)) {
@@ -156,9 +168,7 @@ pub fn check(base: &Files, tree: &Files, fold: &[FixtureEdit]) -> Vec<String> {
             Some(_) => "changed",
             None => "removed",
         };
-        if fold_matches
-            && path.strip_prefix(SETTINGS_ROOT).is_some_and(|name| fold.iter().any(|edit| edit.path == name))
-        {
+        if path.strip_prefix(SETTINGS_ROOT).is_some_and(|name| exempt.contains(&name)) {
             continue;
         }
         failures.push(format!("{path}: {change} since its release; a format's fixtures are never edited"));

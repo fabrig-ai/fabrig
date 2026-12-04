@@ -1,4 +1,5 @@
 //! Budget routing and advisory work in the queries supplied to Smith.
+use jig_domain_core_vocabulary::documents::task_tree::{TaskLlm, TaskLlmGroup, TaskModel};
 use jig_domain_tasks as tasks;
 use serde_json::json;
 use skein_fake_llm_domain::api::{Part, Query, Script, Turn};
@@ -231,7 +232,17 @@ fn one_advisor_reads_the_report_and_returns_its_cause_once() {
     assert_eq!(agent.prompts()[0].model.as_ref(), b"owner");
     each_query(&agent, b::REPORT, 1);
     let document = b::document(&mut root, advisor.task);
-    assert_eq!(document.llm, Some(b::choice(1, 0)));
+    assert_eq!(
+        document.llm,
+        Some(TaskLlm {
+            account: None,
+            first: TaskLlmGroup {
+                main: TaskModel { model: 1, effort: skein_lib::Name::from_checked(b"medium"), speed: None },
+                subagents: Box::new([]),
+            },
+            later: None,
+        })
+    );
     assert_eq!(document.requester, tasks::Party::Task(owner.task));
     assert!(matches!(document.result, Some(jig_domain_core::documents::Ending::Done(
         jig_domain_core::documents::ResultValue::Report(ref text)

@@ -212,7 +212,7 @@ fn move_authority(mapping: &ModelMoves, models: authority::Models) -> authority:
     authority::Models::from_parts(models.bits(), models.is_all())
 }
 
-/// The returns that change positions, in ascending order by source position.
+/// Stock returns in ascending order by source position, including same-number returns.
 #[must_use]
 pub fn model_moves(current: &Current, items: &[Item]) -> Option<ModelMoves> {
     if current.left_out.is_empty() {
@@ -225,14 +225,11 @@ pub fn model_moves(current: &Current, items: &[Item]) -> Option<ModelMoves> {
         else {
             continue;
         };
-        if from == to {
-            continue;
-        }
         let own = changed.value.as_ref().expect("return's change").as_model().expect("return's holder");
         let default = current.left_out.get(&Setting::Model(to)).expect("return's stock default");
         let stock = default.value.as_model().expect("left-out model");
         moves
-            .push(model_move(&own.model, &stock.model, position(from)?, position(to)?))
+            .push(model_move(&own.model, &stock.model, position(from)?, position(to)?)?)
             .expect("one move per stock model");
     }
     if moves.is_empty() { None } else { Some(ModelMoves { moves: moves.into_boxed() }) }
@@ -242,7 +239,7 @@ fn position(number: u32) -> Option<u8> {
     u8::try_from(number.checked_sub(1)?).ok()
 }
 
-fn model_move(own: &Model, stock: &Model, from: u8, to: u8) -> ModelMove {
+fn model_move(own: &Model, stock: &Model, from: u8, to: u8) -> Option<ModelMove> {
     let unset = match &stock.effort {
         Some(name) => effort(stock, name),
         None if stock.efforts.is_empty() => None,
@@ -257,7 +254,18 @@ fn model_move(own: &Model, stock: &Model, from: u8, to: u8) -> ModelMove {
         let Some(name) = Name::from_checked(&speed.name) else { continue };
         speeds.push(name).expect("supplied speed count");
     }
-    ModelMove { from, to, efforts: efforts.into_boxed(), unset, speeds: speeds.into_boxed() }
+    let mut stock_efforts = List::with_capacity(crate::EFFORTS);
+    for name in &stock.efforts {
+        stock_efforts.push(Name::from_checked(name)?).expect("supplied effort count");
+    }
+    Some(ModelMove {
+        from,
+        to,
+        efforts: efforts.into_boxed(),
+        unset,
+        stock_efforts: stock_efforts.into_boxed(),
+        speeds: speeds.into_boxed(),
+    })
 }
 
 fn effort(stock: &Model, name: &[u8]) -> Option<u8> {

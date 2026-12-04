@@ -113,15 +113,17 @@ description. The root decides a chat's `goal` without
 change, and the change lands, at a goal's run more than the chat's own
 `change` would take.
 
-In a way's work, `goal` takes `recipe`, the agent recipe its caller's
-recipe `delegates`, and makes the task from it; an advisor is no way's
-and is made as here (`../ways/README.md`, 6).
-
-A standing role's `goal` takes `way`, `ci`, `up_to_date` and
-`approvals`, as its `change` does (`tools-change.md`, 1), within its
-grant, and starts the way's work, the role its requester; a way whose
-`start` is a gathering it proposes to its person, and the answer names
-the proposal (`../ways/README.md`, 10).
+A standing role and an agent in a way's work are declared `start` in
+`goal`'s place (`tools-start.md`, 1), which makes an advisor as here and
+an agent's task from its recipe (4 there). A run of the build before
+still calls `goal` there, answered as before: in a way's work it takes
+`recipe`, the agent recipe its caller's recipe `delegates`, and makes
+the task from it, an advisor being no way's and made as here
+(`../ways/README.md`, 6); a standing role's takes `way`, `ci`,
+`up_to_date` and `approvals`, as its `change` does (`tools-change.md`,
+1), within its grant, and starts the way's work, the role its
+requester, a way whose `start` is a gathering proposed to its person
+(`../ways/README.md`, 10).
 
 ## 2. Open questions
 

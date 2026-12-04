@@ -14,7 +14,7 @@ fn follow(number: u32, owner: w::FollowOwner, source: &[u8], entries: List<w::Fo
         target: w::FollowTarget { repository, branch: b"main".as_slice().into() },
         owner,
         start: w::FollowStart::Owner,
-        producer: None,
+        way: None,
         verification: w::FollowCheck {
             workflow: b".forgejo/workflows/check.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),

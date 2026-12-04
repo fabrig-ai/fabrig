@@ -284,13 +284,20 @@ pub enum Up {
     Wake { task: u64 },
     /// The connector's translation of a task or tree control.
     Control { reply: ReplyTo, by: Party, control: Control },
-    /// Make a batch that the connector translated in the root.
+    /// Make a batch translated in the root, waiting whole if it lacks resource reports.
     Make {
-        /// None for a seeded goal: the engine supplies its internal admission reply.
+        /// None lets the engine supply an internal admission reply.
         reply: Option<ReplyTo>,
         reads_project: bool,
         maker: Option<u64>,
         places: Box<[DependencyPlace]>,
+        creator: Party,
+        batch: Box<[New]>,
+    },
+    /// Make work an application's own writes depend on. Refuse rather than wait for reports.
+    MakeSameDecision {
+        /// None lets the engine supply an internal admission reply.
+        reply: Option<ReplyTo>,
         creator: Party,
         batch: Box<[New]>,
     },
@@ -525,10 +532,7 @@ impl RepairSeed {
             return Err(TaskRefusal::Funding);
         }
         authority.budget.spend = goal.budget;
-        Ok(Up::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
+        Ok(Up::MakeSameDecision {
             reply: None,
             creator: Party::Task(task),
             batch: Box::new([New {
@@ -554,6 +558,85 @@ impl RepairSeed {
                 wake: WakePolicy::DEFAULT,
                 recurring: None,
                 tracked: goal.tracked,
+            }]),
+        })
+    }
+
+    /// Make a single work root beneath a task, with the start's narrowed authority and named spend
+    /// (jig/docs/design/domain/authority.md, 6.3).
+    pub fn work(
+        self,
+        task: u64,
+        context: &DelegationContext,
+        mut delegate: Delegate,
+        symbols: Box<[crate::recipes::Symbol]>,
+        holdings: Box<[Holding]>,
+        wall: skein_lib::Wall,
+    ) -> Result<Up, TaskRefusal> {
+        if self.project != context.project {
+            return Err(TaskRefusal::Project);
+        }
+        if context.tasks_left == 0 {
+            return Err(TaskRefusal::Tree);
+        }
+        let depth = context.authority.delegation.depth.checked_sub(1).ok_or(TaskRefusal::Depth)?;
+        if delegate.recipe.is_none()
+            || delegate.recipes.is_none()
+            || delegate.budget != Budget::Named
+            || !delegate.dependencies.is_empty()
+            || !delegate.symbolic_grants.is_empty()
+        {
+            return Err(TaskRefusal::Batch);
+        }
+        let available = context
+            .numbers
+            .budget
+            .saturating_sub(context.numbers.spent)
+            .saturating_sub(context.numbers.spent_below)
+            .saturating_sub(context.numbers.reserved);
+        let budget = delegate.authority.budget.spend;
+        if budget > available {
+            return Err(TaskRefusal::Funding);
+        }
+        let kind = match delegate.executor {
+            Executor::Agent { charter } => crate::ops::AuthorityExecutor::Charter(charter),
+            Executor::Procedure { code, .. } => crate::ops::AuthorityExecutor::Procedure(code),
+            Executor::Person(_) | Executor::Job { .. } => return Err(TaskRefusal::Executor),
+        };
+        if !context.authority.delegation.kinds.contains(&kind) {
+            return Err(TaskRefusal::Executor);
+        }
+        delegate.authority.delegation.depth = delegate.authority.delegation.depth.min(depth);
+        if let Deadline::Span(span) = delegate.deadline {
+            delegate.authority.budget.deadline =
+                Some(skein_lib::Wall::from_nanos(wall.as_nanos().saturating_add(span.as_nanos())));
+        }
+        Ok(Up::MakeSameDecision {
+            reply: None,
+            creator: Party::Task(task),
+            batch: Box::new([New {
+                recipe: delegate.recipe,
+                recipes: delegate.recipes,
+                symbols,
+                charter: delegate.charter,
+                charter_scope: delegate.charter_scope,
+                number: self.number,
+                project: self.project,
+                executor: delegate.executor,
+                spec: delegate.spec,
+                contract: delegate.contract,
+                numbers: Numbers { budget, spent: 0, spent_below: 0, reserved: 0 },
+                authority: delegate.authority,
+                funder: Funder::Task(task),
+                deadline: Deadline::Named,
+                label: delegate.label,
+                flags: delegate.flags,
+                llm: delegate.llm,
+                dependencies: Box::new([]),
+                holdings,
+                wake: delegate.wake.unwrap_or(WakePolicy::DEFAULT),
+                recurring: None,
+                tracked: delegate.tracked,
             }]),
         })
     }

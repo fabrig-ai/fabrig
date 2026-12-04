@@ -53,7 +53,7 @@ fn unadopted_milestone() -> World {
 
 fn offer_in(mut world: World, wait: bool) -> Offered {
     host_stock(&mut world);
-    let (chat, _, _) = started(start(&mut world, 180, chat_request()), b"chat");
+    let (chat, _, _) = started(begin_chat(&mut world, 180, chat_request()), b"chat");
     let mut run = first_turn(&mut world, chat);
     if wait {
         deliver_exit(&mut world, &run, b"land", b"Separate draft to land");

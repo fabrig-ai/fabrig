@@ -17,15 +17,16 @@ const REVIEW: &str = "Review the change with read-only authority.\n\n## Task\n\n
 const CSV: &str = "Add CSV export to widget";
 const COPY_CSV: &str =
     "Add CSV export to widget\n[Report: at most 128 bytes]\n[This task: 2, in project 1]\n[Requested by person 1]\n";
-const COPY_CSV_CUE: &str = "## Task\n\nAdd CSV export to widget\n[Report: at most ";
-const COPY_CSV_REPLY: &str = "I can plan CSV export in this copy of widget.";
-const BRIEFS: [(&str, &str, usize, run::Mode); 6] = [
+const BRIEFS: [(&str, &str, usize, run::Mode); 8] = [
     (CSV, "asked", 0, run::Mode::Open),
     ("Add a dark theme to widget", "asked", 1, run::Mode::Open),
     ("Fix widget's empty search state", "asked", 2, run::Mode::Open),
     (CODING, "cued", 0, run::Mode::Finite),
     (REVIEW, "cued", 1, run::Mode::Finite),
-    (COPY_CSV, "cued", 2, run::Mode::Open),
+    // A copy's brief is carried in the system text, not the user request.
+    (COPY_CSV, "cued", 2, run::Mode::Finite),
+    ("Add a dark theme to widget\n[Report: at most 128 bytes]", "cued", 3, run::Mode::Finite),
+    ("Fix widget's empty search state\n[Report: at most 128 bytes]", "cued", 4, run::Mode::Finite),
 ];
 
 #[test]
@@ -144,23 +145,67 @@ fn story_as_documents_hold_the_product_change_and_review() {
     }
 }
 
+fn csv_change_exit() -> Box<[u8]> {
+    use temper_engine_domain::ways::work::offers::{Catalog, exit_views};
+    use temper_engine_domain_forge::CopyExitKind;
+
+    let llm: Value = serde_json::from_slice(A.llm).expect("story LLM");
+    let script = llm["cued"]
+        .as_array()
+        .expect("copy scripts")
+        .iter()
+        .find(|script| {
+            script["cue"].as_str().is_some_and(|cue| cue.starts_with("## Task\n\nAdd CSV export to widget\n"))
+        })
+        .expect("CSV copy chat script");
+    let mut offers = script["turns"]
+        .as_array()
+        .expect("CSV chat turns")
+        .iter()
+        .flat_map(|turn| turn["lines"].as_array().expect("turn lines"))
+        .filter(|line| line["call"] == "deliver");
+    let way =
+        offers.next().expect("the copy chat offers work")["arguments"]["fields"]["way"].as_str().expect("offered way");
+    assert_eq!(way, "change");
+    assert!(offers.next().is_none(), "one offer to accept");
+    exit_views(&Catalog::Stock)
+        .into_iter()
+        .find(|exit| exit.name.as_ref() == way.as_bytes())
+        .filter(|exit| exit.kind == CopyExitKind::Delegate)
+        .expect("accepting the offered stock way makes a delegate")
+        .name
+}
+
 #[test]
 fn story_as_stock_authority_funds_its_scripted_delegate() {
-    // The tree includes the chat and its immediate delegate as well as the delegate's descendants.
-    const CREATORS: u64 = 2;
+    use temper_engine_domain::ways::work::offers::{Catalog, select};
+
     let (engine, defaults) = story_a_stock();
-    let llm: Value = serde_json::from_slice(A.llm).expect("story LLM");
-    let authority = &llm["asked"][0]["turns"][0]["lines"][1]["arguments"]["batch"][0]["authority"];
-    let spend = authority["budget"]["spend"].as_u64().expect("delegate spend");
+    let exit = csv_change_exit();
+    let way = select(b"playground/widget", &Catalog::Stock, Some(&exit)).expect("the offered stock change way");
+    let charters = [b"implementer".as_slice(), b"reviewer".as_slice()];
+    let spend: u64 = charters
+        .iter()
+        .map(|name| {
+            defaults
+                .charters
+                .iter()
+                .find(|charter| charter.name.as_deref() == Some(*name))
+                .expect("stock change charter")
+                .spend
+        })
+        .sum();
+    // Acceptance asks to spend as allowed by the owner. It must fund a run
+    // for both the change's producer and its reviewer, and leave them room.
     let policy = &defaults.policies.get(&1).expect("playground policy").policy;
-    assert!(playground_owner(&defaults).budget.spend >= spend, "the chat funds its delegate");
-    assert!(policy.ceiling.budget.spend >= spend, "the policy funds the delegate");
-    assert!(defaults.rules.ceiling.budget.spend >= spend, "the rules fund the delegate");
-    assert!(
-        u64::from(engine.limits.core.tasks.tree_tasks)
-            >= authority["delegation"]["tasks"].as_u64().expect("delegate task count") + CREATORS,
-        "the task tree holds the delegate's authority"
-    );
+    let owner = playground_owner(&defaults);
+    let members = u32::try_from(way.tasks.len()).expect("stock recipe count");
+    for authority in [owner, &policy.ceiling, &defaults.rules.ceiling] {
+        assert!(authority.budget.spend >= spend, "the accepted change can fund its agents");
+        assert!(authority.delegation.tasks >= members, "the accepted change fits in delegated authority");
+    }
+    let tree_tasks = members + 1; // The copy chat holds the accepted work.
+    assert!(engine.limits.core.tasks.tree_tasks >= tree_tasks, "the tree holds the chat and the change's tasks");
 }
 
 #[test]
@@ -176,30 +221,25 @@ fn story_as_stock_runs_fit_the_hosted_agents_bounds() {
 
 #[test]
 fn story_as_project_has_room_for_the_chat_and_its_delegate() {
-    // The chat and the script's immediate batch coexist in the same project.
-    const CHAT: u64 = 1;
-    let llm: Value = serde_json::from_slice(A.llm).expect("story LLM");
-    let batch = llm["asked"][0]["turns"][0]["lines"][1]["arguments"]["batch"].as_array().expect("delegate batch");
-    let tasks = CHAT + u64::try_from(batch.len()).expect("batch size");
-    let document = A.configuration();
-    let engine = documents::settings::configuration(&document);
-    assert!(u64::from(engine.limits.core.tasks.project_tasks) >= tasks);
+    const COPY_CHAT: u32 = 1;
+    const ACCEPTED_DELEGATE: u32 = 1;
+    let _exit = csv_change_exit();
+    let engine = documents::settings::configuration(&A.configuration());
+    assert!(engine.limits.core.tasks.project_tasks >= COPY_CHAT + ACCEPTED_DELEGATE);
 }
 
 #[test]
 fn story_as_delegates_fit_the_result_contract_bound() {
-    let llm: Value = serde_json::from_slice(A.llm).expect("story LLM");
-    let contract = &llm["asked"][0]["turns"][0]["lines"][1]["arguments"]["batch"][0]["contract"];
-    for (engine, _) in configured_deployments() {
-        assert!(jig_domain_tasks::valid_contract(
-            &engine.limits.core.tasks,
-            &jig_domain_tasks::Contract::Change {
-                connector: contract["connector"].as_u64().expect("connector").try_into().expect("connector fits"),
-                kind: contract["change_kind"].as_u64().expect("change kind").try_into().expect("kind fits"),
-                words: contract["words"].as_u64().expect("words").try_into().expect("words fit"),
-                choices: Box::new([])
-            }
-        ));
+    use jig_domain_tasks::Contract;
+
+    let _exit = csv_change_exit();
+    for (engine, defaults) in configured_deployments() {
+        // The stock change start uses the goal shape's result words for the
+        // forge's procedure contract (not the producer's change contract).
+        let shape = defaults.templates.iter().find(|shape| shape.number == 2).expect("change start shape");
+        let Contract::Report { words } = shape.contract else { panic!("start shape supplies the result byte bound") };
+        let contract = Contract::Change { connector: 1, kind: 1, words, choices: Box::new([]) };
+        assert!(jig_domain_tasks::valid_contract(&engine.limits.core.tasks, &contract));
     }
 }
 
@@ -259,24 +299,7 @@ fn story_as_scripts_are_the_binarys() {
     let story: Value = serde_json::from_slice(A.llm).expect("story LLM");
     let template: Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("binary scripts");
     for scripts in ["asked", "cued"] {
-        let templates = template[scripts].as_array().expect("template scripts");
-        for script in story[scripts].as_array().expect("story scripts") {
-            let matching = templates.iter().find(|candidate| candidate["cue"] == script["cue"]).expect("template cue");
-            let mut expected = matching.clone();
-            if scripts == "asked" && script["cue"] == CSV {
-                // The standalone story prices its delegate with its own model.
-                expected["turns"][0]["lines"][1]["arguments"]["batch"][0]["authority"]["budget"]["spend"] =
-                    json!(21_140_u64);
-                expected["turns"][0]["tokens"] = json!(269_u32);
-            } else if scripts == "cued" && script["cue"] == COPY_CSV_CUE {
-                // The native playground walk waits for a text reply; the box
-                // walk uses the same brief to write and hand over a change.
-                expected["turns"] = json!([
-                    {"lines":[{"text":COPY_CSV_REPLY}],"finish":"stop","tokens":COPY_CSV_REPLY.len().div_ceil(4)}
-                ]);
-            }
-            assert_eq!(script, &expected, "{scripts}");
-        }
+        assert_eq!(story[scripts], template[scripts], "{scripts}");
     }
     assert_eq!(
         story["otherwise"],
@@ -288,7 +311,7 @@ fn story_as_scripts_are_the_binarys() {
 fn story_as_cues_are_matched_apart() {
     let value: Value = serde_json::from_slice(A.llm).expect("story LLM");
     assert_eq!(value["asked"].as_array().expect("asked scripts").len(), 3);
-    assert_eq!(value["cued"].as_array().expect("cued scripts").len(), 3);
+    assert_eq!(value["cued"].as_array().expect("cued scripts").len(), 5);
     for (own, list, index, _) in BRIEFS {
         let script = &value[list][index];
         let cue = script["cue"].as_str().expect("cue").as_bytes();
@@ -300,12 +323,9 @@ fn story_as_cues_are_matched_apart() {
             llm::Document::decode(&serde_json::to_vec(&only).expect("isolated script")).expect("script document");
         for (words, _, _, mode) in BRIEFS {
             let opening = opening(words, mode);
-            // The bare CSV cue is also inside the copy brief. In isolation it
-            // answers both; with all scripts present the copy cue wins below.
-            let matches = words == own || (own == CSV && words == COPY_CSV);
-            let has_cue = skein_lib::bytes::find(&opening.system, cue).is_some()
-                || skein_lib::bytes::find(&opening.prompt, cue).is_some();
-            assert_eq!(has_cue, matches, "{list}[{index}] against {words:?}");
+            let matches = words == own;
+            let place = if list == "asked" { &opening.prompt } else { &opening.system };
+            assert_eq!(skein_lib::bytes::find(place, cue).is_some(), matches, "{list}[{index}] against {words:?}");
             let answer = answer(&document, opening);
             if matches {
                 assert_first_line(script, &answer);

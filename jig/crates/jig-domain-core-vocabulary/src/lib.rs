@@ -171,6 +171,8 @@ pub struct Config {
 #[derive(Clone, Hash, Debug)]
 pub struct Settings {
     pub endpoints: Box<[EndpointFacts]>,
+    /// Deployment-wide startup overrides for names in project summaries.
+    pub agent_kind_marks: Box<[documents::summary::AgentKindMark]>,
     /// Provider number for the application's services.
     pub deployment_provider: u16,
     /// The current catalogue by number: row `i` is setting `i + 1`, including holes

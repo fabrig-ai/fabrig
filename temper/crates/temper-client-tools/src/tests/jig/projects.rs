@@ -605,9 +605,9 @@ fn adopt_second_repository(root: &mut f::Harness, json: bool) {
 }
 
 #[test]
-fn a_reserved_goal_pool_names_as_allowed_and_how_to_leave_room() {
+fn a_reserved_pool_names_as_allowed_and_how_to_leave_room() {
     for reserved in [Some(13000), Some(0), None] {
-        let mut me = super::goal_template::goal_me();
+        let mut me = f::chat_me(f::CHAT_BUDGET);
         let held = me.projects.get_mut(0).unwrap();
         held.role = c::HeldRole::Owner;
         held.pool = if let Some(reserved) = reserved {
@@ -619,19 +619,7 @@ fn a_reserved_goal_pool_names_as_allowed_and_how_to_leave_room() {
             None
         };
         let mut root = f::choice_root(me);
-        let call = root.submit(&[
-            "goal",
-            "start",
-            "--project",
-            "1",
-            "--charter",
-            "1",
-            "--as-allowed",
-            "--no-deadline",
-            "Work",
-            "--key",
-            "pool",
-        ]);
+        let call = root.submit(f::CREATE_CHAT_CALL);
         root.answered(call, spent_pool_refusal());
         let answer = root.answer(call).unwrap();
         assert_eq!(answer.status, 2);
@@ -640,6 +628,6 @@ fn a_reserved_goal_pool_names_as_allowed_and_how_to_leave_room() {
         } else {
             ""
         };
-        assert_eq!(answer.stderr.as_ref(), format!("goal start: refused: your pool in project 1 had 0.00 left, 0.01 needed\n{reservation}read it: project show 1\nraise it: project fund 1 AMOUNT --role 0, and first the project's if its period has no room: project fund 1 AMOUNT\n").as_bytes());
+        assert_eq!(answer.stderr.as_ref(), format!("chat start: refused: your pool in project 1 had 0.00 left, 0.01 needed\n{reservation}read it: project show 1\nraise it: project fund 1 AMOUNT --role 0, and first the project's if its period has no room: project fund 1 AMOUNT\n").as_bytes());
     }
 }

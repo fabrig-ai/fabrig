@@ -2,6 +2,7 @@
 //! (`jig/docs/design/domain/engine/vocabulary.md`, 2.6).
 
 mod call_facts;
+mod efforts;
 
 use super::{Engine, Event, Request, SEED, config, engine, environment, fresh_engine};
 use crate::engine::Class;
@@ -1042,6 +1043,7 @@ fn a_restored_gathering_hold_tells_its_recipe_and_executor() {
     recipe.parameters = Box::new([jig_domain_contract::ops::Parameter::Number { name: 1, value: 42 }]);
     let recipes = tasks::Recipes {
         name: b"sample".as_slice().into(),
+        shown: Box::new([]),
         source: Box::new([]),
         revision: 2,
         parameters: Box::new([]),

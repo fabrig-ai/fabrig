@@ -59,8 +59,7 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, numbe
         return refused(to, Some(number), Refusal::State, out);
     }
     if moves && task.record.settings.task != newest {
-        crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Rules, out);
-        task.record.settings.task = newest;
+        crate::settings_moves::advance(&mut task.record, newest, env, out);
     }
     task.record.settings.run = Some(task.record.settings.task);
     task.record.phase = Phase::Active(Active::Preparing);
@@ -103,7 +102,10 @@ pub(crate) fn claim(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, claimin
             budget == 0
         }
         crate::Executor::Agent { .. } => {
-            match crate::funders::available(crate::closer::claim_numbers(domain, number).expect("live claim")) {
+            let Some(numbers) = crate::closer::claim_numbers(domain, number) else {
+                return refused(to, Some(number), Refusal::Funding, out);
+            };
+            match crate::funders::available(numbers) {
                 Some(left) => budget != 0 && budget <= left,
                 None => false,
             }

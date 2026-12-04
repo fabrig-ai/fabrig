@@ -529,61 +529,6 @@ pub fn hand_finding_to_domain(record: temper_client_protocol_wire::v1::HandFindi
 }
 
 #[must_use]
-pub fn draft_change_to_domain(record: temper_client_protocol_wire::v1::DraftChange) -> temper_engine_domain_forge::DraftChange {
-    match record {
-        temper_client_protocol_wire::v1::DraftChange::Ready(held) => {
-            let temper_client_protocol_wire::v1::ReadyDraft { chat: field_000000 } = held;
-            temper_engine_domain_forge::DraftChange::Ready {
-                chat: match field_000000 {
-                    Some(item) => {
-                        let converted = item;
-                        Some(converted)
-                    }
-                    None => None,
-                }
-            }
-        },
-        temper_client_protocol_wire::v1::DraftChange::NotReady => temper_engine_domain_forge::DraftChange::NotReady,
-        temper_client_protocol_wire::v1::DraftChange::Started(held) => {
-            let temper_client_protocol_wire::v1::StartedDraft { goal: field_000000 } = held;
-            temper_engine_domain_forge::DraftChange::Started {
-                goal: field_000000
-            }
-        },
-    }
-}
-
-#[must_use]
-pub fn set_draft_to_domain(record: temper_client_protocol_wire::v1::SetDraft) -> temper_engine_domain_forge::SetDraft {
-    let temper_client_protocol_wire::v1::SetDraft { project: field_000000, repository: field_000001, path: field_000002, change: field_000003 } = record;
-    temper_engine_domain_forge::SetDraft {
-        project: field_000000,
-        repository: match field_000001 {
-            Some(item) => {
-                let converted = draft_repository_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        path: field_000002,
-        change: draft_change_to_domain(field_000003)
-    }
-}
-
-#[must_use]
-pub fn draft_refusal_to_record(value: &temper_engine_domain_forge::DraftRefusal) -> temper_client_protocol_wire::v1::DraftRefusal {
-    match value {
-        temper_engine_domain_forge::DraftRefusal::NoRepository => temper_client_protocol_wire::v1::DraftRefusal::NoRepository,
-        temper_engine_domain_forge::DraftRefusal::Path => temper_client_protocol_wire::v1::DraftRefusal::Path,
-        temper_engine_domain_forge::DraftRefusal::Missing => temper_client_protocol_wire::v1::DraftRefusal::Missing,
-        temper_engine_domain_forge::DraftRefusal::NotAFile => temper_client_protocol_wire::v1::DraftRefusal::NotAFile,
-        temper_engine_domain_forge::DraftRefusal::Unreachable => temper_client_protocol_wire::v1::DraftRefusal::Unreachable,
-        temper_engine_domain_forge::DraftRefusal::Unknown => temper_client_protocol_wire::v1::DraftRefusal::Unknown,
-        temper_engine_domain_forge::DraftRefusal::Full => temper_client_protocol_wire::v1::DraftRefusal::Full,
-    }
-}
-
-#[must_use]
 pub fn follow_act_to_domain(record: temper_client_protocol_wire::v1::FollowAct) -> temper_engine_domain_forge::follows::FollowAct {
     match record {
         temper_client_protocol_wire::v1::FollowAct::Start(held) => {
@@ -997,7 +942,7 @@ pub fn finding_detail_to_record(value: &temper_engine_domain_forge::FindingAnswe
 
 #[must_use]
 pub fn finding_repair_to_domain(record: temper_client_protocol_wire::v1::FindingRepair) -> temper_engine_domain_forge::RepairAct {
-    let temper_client_protocol_wire::v1::FindingRepair { more: field_000000, words: field_000001, answered: field_000002 } = record;
+    let temper_client_protocol_wire::v1::FindingRepair { more: field_000000, words: field_000001, answered: field_000002, way: field_000003 } = record;
     temper_engine_domain_forge::RepairAct {
         more: {
             let source = field_000000;
@@ -1011,6 +956,13 @@ pub fn finding_repair_to_domain(record: temper_client_protocol_wire::v1::Finding
         },
         words: field_000001,
         answered: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        way: match field_000003 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
@@ -1236,26 +1188,6 @@ pub fn open_refusal_to_record(value: &temper_engine_domain_forge::OpenRefusal) -
 }
 
 #[must_use]
-pub fn command_to_record(value: &temper_engine_domain::WorkCommand) -> temper_client_protocol_wire::v1::Command {
-    match value {
-        temper_engine_domain::WorkCommand::Chat => temper_client_protocol_wire::v1::Command::Chat,
-        temper_engine_domain::WorkCommand::Change => temper_client_protocol_wire::v1::Command::Change,
-        temper_engine_domain::WorkCommand::Goal => temper_client_protocol_wire::v1::Command::Goal,
-        temper_engine_domain::WorkCommand::Milestone => temper_client_protocol_wire::v1::Command::Milestone,
-    }
-}
-
-#[must_use]
-pub fn command_to_domain(record: temper_client_protocol_wire::v1::Command) -> temper_engine_domain::WorkCommand {
-    match record {
-        temper_client_protocol_wire::v1::Command::Chat => temper_engine_domain::WorkCommand::Chat,
-        temper_client_protocol_wire::v1::Command::Change => temper_engine_domain::WorkCommand::Change,
-        temper_client_protocol_wire::v1::Command::Goal => temper_engine_domain::WorkCommand::Goal,
-        temper_client_protocol_wire::v1::Command::Milestone => temper_engine_domain::WorkCommand::Milestone,
-    }
-}
-
-#[must_use]
 pub fn attend_to_domain(record: temper_client_protocol_wire::v1::Attend) -> temper_engine_domain_forge::Attend {
     let temper_client_protocol_wire::v1::Attend { chat: field_000000, leave: field_000001 } = record;
     temper_engine_domain_forge::Attend {
@@ -1337,15 +1269,6 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge::LandRefusal) -
 }
 
 #[must_use]
-pub fn ways_default_to_domain(record: temper_client_protocol_wire::v1::WaysDefault) -> temper_engine_domain::WaysDefault {
-    let temper_client_protocol_wire::v1::WaysDefault { command: field_000000, way: field_000001 } = record;
-    temper_engine_domain::WaysDefault {
-        command: command_to_domain(field_000000),
-        way: field_000001
-    }
-}
-
-#[must_use]
 pub fn batch_file_to_domain(record: temper_client_protocol_wire::v1::BatchFile) -> temper_engine_domain_forge::DotTemperFile {
     let temper_client_protocol_wire::v1::BatchFile { path: field_000000, text: field_000001 } = record;
     temper_engine_domain_forge::DotTemperFile {
@@ -1369,15 +1292,12 @@ pub fn ways_batch_read_to_domain(record: temper_client_protocol_wire::v1::WaysBa
             }
             Box::from(translated)
         },
-        default: {
-            let source = field_000002;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
-                let converted = ways_default_to_domain(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
+        default: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
             }
-            Box::from(translated)
+            None => None,
         },
         files: {
             let source = field_000003;
@@ -3978,7 +3898,7 @@ pub fn status_purpose_to_record(value: &temper_engine_domain_forge::Purpose) -> 
 }
 
 pub fn project_status_to_record(value: &temper_engine_domain_forge::StatusView) -> Result<temper_client_protocol_wire::v1::ProjectStatus, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::StatusView { project: field_000000, landed: field_000001, last_landed: field_000002, brief: field_000003, previous: field_000004, seen: field_000005, queued: field_000006, red: field_000007, branch: field_000008, unpaid: field_000009, main: field_000010, last_main: field_000011, seen_main: field_000012, read: field_000013, read_main: field_000014, writing: field_000015, recent_main: field_000016, writing_since: field_000017 } = value;
+    let temper_engine_domain_forge::StatusView { project: field_000000, landed: field_000001, last_landed: field_000002, brief: field_000003, previous: field_000004, seen: field_000005, queued: field_000006, red: field_000007, branch: field_000008, unpaid: field_000009, main: field_000010, last_main: field_000011, seen_main: field_000012, read: field_000013, read_main: field_000014, writing: field_000015, recent_main: field_000016, writing_since: field_000017, brief_deferred: field_000018 } = value;
     Ok(temper_client_protocol_wire::v1::ProjectStatus {
         project: *field_000000,
         landed: *field_000001,
@@ -4042,7 +3962,8 @@ pub fn project_status_to_record(value: &temper_engine_domain_forge::StatusView) 
                 Some(converted)
             }
             None => None,
-        }
+        },
+        brief_deferred: *field_000018
     })
 }
 
@@ -4477,23 +4398,6 @@ pub fn checkpoint_why_to_record(value: &temper_engine_domain::CheckpointWhy) -> 
     }
 }
 
-pub fn drafts_panel_to_record(value: &temper_engine_domain_forge::DraftsView) -> Result<temper_client_protocol_wire::v1::DraftsPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::DraftsView { project: field_000000, rows: field_000001 } = value;
-    Ok(temper_client_protocol_wire::v1::DraftsPanel {
-        project: *field_000000,
-        drafts: {
-            let source = field_000001;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::DRAFTS_PANEL_DRAFTS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = crate::family::landed_draft_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        }
-    })
-}
-
 #[must_use]
 pub fn dependency_view_to_record(value: &temper_engine_domain_forge::DependencyView) -> temper_client_protocol_wire::v1::DependencyView {
     let temper_engine_domain_forge::DependencyView { number: field_000000, project: field_000001 } = value;
@@ -4583,20 +4487,20 @@ pub fn follow_check_to_record(value: &temper_engine_domain_forge::settings::Foll
 }
 
 pub fn follow_to_record(value: &temper_engine_domain_forge::settings::Follow) -> Result<temper_client_protocol_wire::v1::Follow, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::settings::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, producer: field_000004, check: field_000005 } = value;
+    let temper_engine_domain_forge::settings::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, check: field_000004, way: field_000005 } = value;
     Ok(temper_client_protocol_wire::v1::Follow {
         source: follow_source_to_record(field_000000)?,
         target: follow_target_to_record(field_000001),
         owner: follow_owner_to_record(field_000002),
         start: follow_start_to_record(field_000003),
-        producer: match field_000004 {
+        verification: follow_check_to_record(field_000004),
+        way: match field_000005 {
             Some(item) => {
                 let converted = item.clone();
                 Some(converted)
             }
             None => None,
-        },
-        verification: follow_check_to_record(field_000005)
+        }
     })
 }
 

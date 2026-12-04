@@ -35,7 +35,7 @@ pub(crate) fn banner(usable: Option<bool>) -> (d::Domain, Token) {
             })),
         );
     }
-    fixtures::root_event(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat { draft: false }) });
+    fixtures::root_event(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat) });
     (root, watch)
 }
 

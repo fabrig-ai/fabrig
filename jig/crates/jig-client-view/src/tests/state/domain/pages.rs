@@ -332,6 +332,9 @@ fn goal_line(number: u64, priority: u32, phase: Phase, changed: u64) -> TaskLine
     *chip.details = super::objects::phase_details(phase);
     TaskLine {
         parts: List::with_capacity(0),
+        work: 0,
+        recipe: None,
+        recipes: None,
         chip,
         tracked: Some(priority),
         phases: PhaseCounts::ZERO,

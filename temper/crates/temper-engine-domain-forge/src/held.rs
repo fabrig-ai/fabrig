@@ -57,9 +57,9 @@ pub(crate) fn gather(
     }
     domain
         .brief_pending
-        .insert(section, Pending { source, partner, unread: false, budget: bytes, dropped: false })
+        .insert(section, Pending { source: source.clone(), partner, unread: false, budget: bytes, dropped: false })
         .expect("section room checked");
-    brief::gather(domain, section, source, parts, bytes, max_job_bytes, limit, out);
+    brief::gather(domain, section, &source, parts, bytes, max_job_bytes, limit, out);
 }
 
 /// Route a finished forge read to either the token owner or the old caller.
@@ -72,7 +72,7 @@ pub(crate) fn ready(domain: &mut Domain, section: Token, read: BriefRead, out: &
         return;
     }
     let words = match read {
-        BriefRead::Got { bytes, left } => render(pending.source, bytes, left, pending.budget).ok_or(bounds()),
+        BriefRead::Got { bytes, left } => render_edge(bytes, left, pending.budget, false).ok_or(bounds()),
         BriefRead::Failed(unread) => Err(unread),
     };
     match words {
@@ -190,7 +190,7 @@ pub(crate) fn cut(domain: &mut Domain, section: Token, bytes: u32, out: &mut Que
         Some(document) => document.render(bytes),
         None => match &held.ci {
             Some(ci) => ci.render(bytes),
-            None => render(held.source, held.words.clone(), 0, bytes),
+            None => render_edge(held.words.clone(), 0, bytes, false),
         },
     };
     match rendered {
@@ -232,11 +232,6 @@ pub(crate) fn drop_section(domain: &mut Domain, section: Token) {
     if let Some(pending) = domain.brief_pending.get_mut(&section) {
         pending.dropped = true;
     }
-}
-
-fn render(_source: BriefSource, text: Box<[u8]>, left: u64, budget: u32) -> Option<Box<[u8]>> {
-    // CI is rendered from its retained check/log structure in ready_ci.
-    render_edge(text, left, budget, false)
 }
 
 pub(crate) const LOG_CUT: &[u8] = b"[log bytes cut]\n";
@@ -314,7 +309,9 @@ pub(crate) fn stand_on_partner(domain: &mut Domain, section: Token, at_cutoff: b
             | BriefSource::Document
             | BriefSource::Documents { .. }
             | BriefSource::Home { .. }
-            | BriefSource::Exits { .. } => false,
+            | BriefSource::Exits { .. }
+            | BriefSource::Ways { .. }
+            | BriefSource::Recipes { .. } => false,
         };
     let readable = match domain.brief_pending.get(&partner) {
         Some(pending) => {
@@ -331,9 +328,13 @@ pub(crate) fn stand_on_partner(domain: &mut Domain, section: Token, at_cutoff: b
     readable
 }
 
-fn source_repository(d: &Domain, source: BriefSource, repository: skein_forge::api::Repository) -> bool {
-    match source {
-        BriefSource::Document | BriefSource::Documents { .. } | BriefSource::Exits { .. } => false,
+fn source_repository(d: &Domain, source: &BriefSource, repository: skein_forge::api::Repository) -> bool {
+    match *source {
+        BriefSource::Document
+        | BriefSource::Documents { .. }
+        | BriefSource::Exits { .. }
+        | BriefSource::Ways { .. }
+        | BriefSource::Recipes { .. } => false,
         BriefSource::Home { repository: owner, .. } => owner == repository,
         BriefSource::Ci { item, .. }
         | BriefSource::Reviews { item, .. }
@@ -357,7 +358,7 @@ pub(crate) fn release_repository(d: &mut Domain, repository: skein_forge::api::R
     }
     let mut keys = skein_lib::List::with_capacity(d.brief_planned.len());
     for (key, row) in &d.brief_planned {
-        if documents.as_slice().contains(key) || source_repository(d, row.source, repository) {
+        if documents.as_slice().contains(key) || source_repository(d, &row.source, repository) {
             keys.push(*key).expect("bounded brief sections");
         }
     }
@@ -366,7 +367,7 @@ pub(crate) fn release_repository(d: &mut Domain, repository: skein_forge::api::R
     }
     let mut keys = skein_lib::List::with_capacity(d.brief_pending.len());
     for (key, row) in &d.brief_pending {
-        if documents.as_slice().contains(key) || source_repository(d, row.source, repository) {
+        if documents.as_slice().contains(key) || source_repository(d, &row.source, repository) {
             keys.push(*key).expect("bounded brief sections");
         }
     }
@@ -375,7 +376,7 @@ pub(crate) fn release_repository(d: &mut Domain, repository: skein_forge::api::R
     }
     let mut keys = skein_lib::List::with_capacity(d.brief_held.len());
     for (key, row) in &d.brief_held {
-        if documents.as_slice().contains(key) || source_repository(d, row.source, repository) {
+        if documents.as_slice().contains(key) || source_repository(d, &row.source, repository) {
             keys.push(*key).expect("bounded brief sections");
         }
     }

@@ -5,20 +5,13 @@
     clippy::disallowed_methods,
     reason = "ordinary fixtures and UTF-8 output assertions in step tests"
 )]
-use crate::{
-    jig::{
-        call::{Value, Values},
-        rows,
-    },
-    tests::fixtures as f,
-};
+use crate::{jig::rows, tests::fixtures as f};
 use jig_client::{contract as c, shapes};
 use skein_lib::{List, Wall};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
-const NEW: &[&str] = &["milestone", "new", "--project", "1", "--budget", "4.00", "Store shape", "--key", "store-shape"];
 const WHOLE: &[&str] = &["milestone", "whole", "812", "--key", "whole"];
-pub(super) const KEYED: &[&[&str]] = &[NEW, WHOLE];
+pub(super) const KEYED: &[&[&str]] = &[WHOLE];
 fn me() -> c::Me {
     let mut me = super::goal_template::goal_me();
     let project = me.projects.get_mut(0).unwrap();
@@ -48,99 +41,6 @@ fn milestone() -> c::Task {
     task.concluded = Some(c::Concluded { by: 1, at: Wall::from_nanos(60_000_000_000) });
     task.budget.numbers.budget = 400;
     task
-}
-fn created(root: &mut f::Harness, call: u32) {
-    root.done(call, c::Outcome::Document(c::DocumentOutcome::Created { first: 812, last: 812, given: None }));
-}
-#[test]
-fn milestone_new_fills_a_gathering_with_name_words_and_controls() {
-    for (words, expected) in
-        [(None, b"Store shape".as_slice()), (Some("The store's new shape"), b"Store shape\n\nThe store's new shape")]
-    {
-        for stdin in [false, true] {
-            let mut root = f::choice_root(me());
-            let mut argv = f::extended(NEW, &["--priority", "7", "--deadline", "1970-01-01T00:01Z"]);
-            if let Some(words) = words {
-                argv.push("--words").unwrap();
-                argv.push(if stdin { "-" } else { words }).unwrap();
-            }
-            let mut call = f::call(argv.as_slice());
-            if stdin && let Some(words) = words {
-                assert_eq!(call.values.get(2), Some(&Some(Values::One(Value::Stdin))));
-                *call.values.get_mut(2).unwrap() = Some(Values::One(Value::Text(Box::from(words.as_bytes()))));
-            }
-            let number = root.submit_prepared(call.clone(), false, None);
-            let c::Ask::Create { project, tasks } = f::act_ask(&root, number) else { panic!("create") };
-            assert_eq!((*project, tasks.len()), (1, 1));
-            let task = tasks.get(0).unwrap();
-            assert_eq!(task.executor, c::Executor::Procedure { connector: u16::MAX, code: 2 });
-            assert_eq!(task.spec.words.bytes(), expected);
-            assert_eq!(
-                (task.authority.spend, task.authority.deadline, task.tracked, task.label),
-                (400, Some(Wall::from_nanos(60_000_000_000)), Some(7), 4)
-            );
-            assert_eq!(task.flags.ended_by, c::EndedBy::Requester);
-            let ask = f::act_ask(&root, number).clone();
-            created(&mut root, number);
-            assert_eq!(root.answer(number).unwrap().stdout.as_ref(), b"done: task 812, milestone\n");
-            let replay = root.submit_prepared(call, false, None);
-            assert_eq!(f::act_ask(&root, replay), &ask);
-            assert_eq!(root.sent_name(replay), Some(f::named("store-shape")));
-            created(&mut root, replay);
-            assert_eq!(root.answer(replay).unwrap().stdout.as_ref(), b"done: task 812, milestone\n");
-        }
-    }
-    assert_eq!(rows::MILESTONE_NEW.result, b"milestone_create");
-}
-#[test]
-fn milestone_names_are_checked_before_any_input_or_request() {
-    for name in [String::new(), "a".repeat(61), "two\nlines".to_owned(), "a\tb".to_owned(), "a\u{7f}b".to_owned()] {
-        let argv = ["milestone", "new", "--project", "1", "--words", "-", name.as_str(), "--key", "bad-name"];
-        let why = f::parse(&argv).expect_err("name refused before reading stdin");
-        let mut out = skein_lib::Writer::new(b"milestone new: NAME is 1 to 60 characters on one line".len());
-        let bytes: Vec<&[u8]> = argv.iter().map(|word| word.as_bytes()).collect();
-        crate::table::refusal(why, &bytes, &mut out).unwrap();
-        assert_eq!(out.finish().as_ref(), b"milestone new: NAME is 1 to 60 characters on one line");
-    }
-    for name in ["é".repeat(60), "a".to_owned()] {
-        f::parse(&["milestone", "new", "--project", "1", &name, "--key", "valid"]).unwrap();
-    }
-}
-#[test]
-fn milestone_controls_keep_required_budget_and_jigs_proposal_judgement() {
-    let mut root = f::choice_root(me());
-    let call = root.submit(&["milestone", "new", "--project", "1", "Store shape", "--key", "missing"]);
-    assert!(root.sends.is_empty());
-    assert_eq!(
-        root.answer(call).unwrap().stderr.as_ref(),
-        b"template 8 needs: --budget AMOUNT or --as-allowed; help milestone new\n"
-    );
-    for json in [false, true] {
-        let mut offered = me();
-        offered.projects.get_mut(0).unwrap().creating.as_mut().unwrap().within.budget = 399;
-        let mut root = f::choice_root(offered);
-        let call = root.submit_prepared(f::call(NEW), json, None);
-        let c::Ask::Propose { project, action: c::ProposeAction::Batch { tasks }, .. } = f::act_ask(&root, call) else {
-            panic!("proposal")
-        };
-        assert_eq!((*project, tasks.get(0).unwrap().authority.spend), (1, 400));
-        root.done(call, c::Outcome::Document(c::DocumentOutcome::Proposed { proposal: 17, to: 1 }));
-        let answer = root.answer(call).unwrap();
-        assert_eq!(answer.status, 0);
-        if !json {
-            assert!(answer.stdout.starts_with(b"proposed: "));
-        }
-    }
-    let mut root = f::choice_root(me());
-    let call = root.submit(&["milestone", "new", "--project", "1", "--as-allowed", "Store shape", "--key", "allowed"]);
-    assert_eq!(f::chat_task(&root, call).budget, c::NewBudget::AsAllowed { cap: None });
-    let mut root = f::choice_root(me());
-    let call =
-        root.submit(&["milestone", "new", "--project", "1", "--budget", "5.01", "Store shape", "--key", "ceiling"]);
-    assert!(root.sends.is_empty());
-    assert_eq!(root.answer(call).unwrap().status, 1);
-    f::parse(f::extended(NEW, &["--as-allowed"]).as_slice()).unwrap_err();
-    f::parse(f::extended(NEW, &["--deadline", "2026-02-30T00:00Z"]).as_slice()).unwrap_err();
 }
 #[test]
 fn milestone_whole_sends_conclude_under_the_same_key_on_replay() {
@@ -449,18 +349,7 @@ fn has(bytes: &[u8], text: &[u8]) -> bool {
 }
 
 #[test]
-fn milestone_budget_argv_and_totals_share_the_amount() {
-    for (amount, spend) in [("130", 13000), ("1.25", 125), ("0.5", 50), ("0", 0), ("130.00", 13000)] {
-        let mut offered = me();
-        let bounds = &mut offered.projects.get_mut(0).unwrap().creating.as_mut().unwrap().within;
-        bounds.budget = 13000;
-        bounds.maximum_budget = 13000;
-        bounds.pool_left = 13000;
-        bounds.authority.authority.spend = 13000;
-        let mut root = f::choice_root(offered);
-        let call = root.submit(&["milestone", "new", "--project", "1", "--budget", amount, "Work", "--key", "amount"]);
-        assert_eq!(f::chat_task(&root, call).authority.spend, spend, "{amount}");
-    }
+fn milestone_totals_print_the_budget_in_hundredths() {
     let mut task = milestone();
     task.budget.numbers.budget = 13000;
     let w::MilestoneResult::Totals(totals) = totals(false) else { panic!("totals") };

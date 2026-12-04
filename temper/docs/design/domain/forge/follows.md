@@ -1,7 +1,9 @@
 # Follows
 
 Provisional, 2026-11-11, revised 2026-11-12 for a standing role as
-owner, from `../../draft/follows.md`, sections 2 to 6.
+owner, from `../../draft/follows.md`, sections 2 to 6, and revised
+2026-12-03 from `../../draft/ways-only.md`, 5.5: a follow's changes start
+its way.
 A project may follow a branch of a repository another project writes:
 each landing there that touches the paths it names becomes a change in
 a repository of its own, made by code, ordered as the source landed,
@@ -17,8 +19,7 @@ follow's a change in another repository. What is still open is `follows.md`, sec
   (a repository its project adopts as context, a branch, path
   prefixes), a target (a repository it owns, a branch), an owner (a
   person of the project, or one of its standing roles), how its changes
-  start (`owner` or `code`), its producer's charter and LLM choices, and
-  its check.
+  start (`owner` or `code`), the way they start in, and its check.
 - **The forge hears the source's landings** (section 3): every move of
   the source branch's tip, by temper or by anyone, is compared from the
   follow's cursor; a landing that touches the paths, or whose files are
@@ -26,8 +27,8 @@ follow's a change in another repository. What is still open is `follows.md`, sec
 - **A follow task makes the changes** (section 4): a procedure task of
   the forge's, `follow`, made with the setting, makes one follow change
   per queued landing, in order, each depending on the one before it,
-  its words made by code from the landing, and parameter 18 naming the
-  landings it follows. A follow change never starts early; under
+  each a start of the follow's way, its words made by code from the
+  landing, and parameter 18 naming the landings it follows. A follow change never starts early; under
   `owner` it waits for its owner's word. A standing role's follow task
   is its delegate, so its producers' questions and its changes' holds
   reach the role; a person's is the deployment's.
@@ -63,7 +64,7 @@ every setting is, its decision that project's owners'. Its value, a
 | `target` | a repository the project owns and temper writes (`adoption.md`); `branch`, the branch its follow changes land into | `branch`: the repository's landing branch |
 | `owner` | `person`: a person of the project, by number, with any role in it; or `task`: a standing role of the project (`../agent/standing.md`), by its task's number, a live task of the project labelled 3 | refused |
 | `start` | `owner`, each follow change waiting for its owner's word; or `code`, each starting once the one before it has landed | `owner` |
-| `producer` | the charter and LLM choices a follow change runs its producer under, spelled as `change`'s parameter 11 is (`change/README.md`, 1) | the forge's change charter and the charter's defaults |
+| `way` | the name of a way the project offers whose start is a change and that isn't a landing exit (`../ways/README.md`, 2), 1 to 32 bytes: its change recipe gives the follow changes' producer, models, gates and the work's own rule (section 4) | the project's default way, which must then be one such |
 | `check` | `workflow`, a workflow file of the target, as a tier names one; `artifact`, the name of the artifact its run uploads; `format`, `junit` or `lines` (`../after-landing-runs.md`, 1) | refused |
 
 - **Its form in a settings file,** binding for `temper ctl` and the
@@ -71,11 +72,12 @@ every setting is, its decision that project's owners'. Its value, a
   ```json
   {"source": {"forge": 1, "repository": 12, "branch": "main", "paths": ["src", "include"]},
    "target": {"forge": 1, "repository": 13, "branch": ""},
-   "owner": {"person": 4}, "start": "owner", "producer": "6;3.1;",
+   "owner": {"person": 4}, "start": "owner", "way": "change",
    "check": {"workflow": ".forgejo/workflows/vsr-tests.yml", "artifact": "results", "format": "junit"}}
   ```
-  `branch`, `paths`, `start` and `producer` may be left out, as the
-  table's last column says. A standing role's owner is `"owner":
+  `branch`, `paths`, `start` and `way` may be left out, as the
+  table's last column says. A `producer` member is refused as an
+  unknown member: the way's change recipe names the producer. A standing role's owner is `"owner":
   {"task": 52}`, spelled as an area's `task` owner is
   (`../../protocol/configuration/settings.md`, kind 14), never `role`,
   which there names a role of the project's people.
@@ -84,7 +86,12 @@ every setting is, its decision that project's owners'. Its value, a
   `FollowOwner` is `Person(FollowPerson { person: u64 })`, tag 0, or
   `Task(FollowOwnerTask { task: u64 })`, tag 1; the engine's
   `settings::FollowOwner` is `Person(u64)` or `Task(u64)`. An added
-  variant: every stored follow still decodes.
+  variant: every stored follow still decodes. `Follow` gains `way`,
+  `option text 32 = none`, an added field, and `producer` leaves it,
+  its tombstone `dropped producer: option bytes 8192 = none` in the
+  store's and the client wire's texts (`AGENTS.md`, 2), until
+  dev.fabrig.ai runs a layout without it. A follow stored with a
+  producer reads with no way, so it takes the project's default.
 - **Judged as any kind is:** the forge's structural judgement first, then
   the root's checks across domains (`change/gates.md`, 3), each refusal
   naming the follow and what fails, and the whole change refused with
@@ -97,14 +104,20 @@ every setting is, its decision that project's owners'. Its value, a
     the project labelled 3: `follow N: its owner task T is not a live
     standing role of project P`;
   - paths past `follow_paths`, or one malformed;
-  - a producer that doesn't spell parameter 11, or a charter the
-    settings don't offer;
+  - its way, named or the default, at the project's newest revision, as
+    a start's: not offered, ``follow N: way `fast` isn't offered in
+    project P; it offers change, goal, milestone``; a landing exit, or
+    a start that is no change, ``follow N: way `goal` starts with an
+    agent; a follow's changes start a way whose start is a change``;
+    `follow N: project P's ways are not read yet`; and one that doesn't
+    resolve, in `../ways/README.md`, 4's words, `follow N: ` before
+    them. No grant bounds it: a follow is its owners' setting;
   - a check with an empty member, or one past 256 bytes;
   - a source or a target other than an existing follow's: `follow N: its
     source and target are fixed; remove it and add another`.
 - **Accepted,** in the decision that keeps it, the forge saves the
   follow's record (section 9) and asks for its task (section 4). An edit
-  of its start, producer, paths or check, or of its owner from one
+  of its start, way, paths or check, or of its owner from one
   person to another, applies from the follow task's next step: the
   queue keeps what it held, a new path list keeps the landings heard
   after it, and a check names the workflow its changes dispatch after
@@ -196,15 +209,32 @@ every setting is, its decision that project's owners'. Its value, a
   the record says is due: jig's procedure step, its batch, amendments,
   cancels and messages one decision (jig's `domain/connectors-procedures.md`, 1.6).
   A step that can't make a follow change for want of spend holds the
-  follow task, saying so, for the project's escalation role.
+  follow task, saying so, for the project's escalation role; so does one
+  whose way no longer starts (below), saying `follow N's way: WORDS`,
+  WORDS the refusal 2 would give; whoever the hold reaches releases it
+  once an edit of the follow or a landing on the project's home lets the
+  way start. While the project's ways are unread
+  the step makes nothing and is due again at their next good read.
 - **One follow change per entry,** made in queue order: a change
   (`change/README.md`, 1) into the target's branch, depending on the
   follow change before it while that one lives (jig's
-  `domain/tasks/lifecycle-endings.md`, 1), on none when none does. Its
-  parameters: 1, the target; 2, its branch; 11, where the follow names a
-  producer; and 18, the landings it follows. It carries no parameter 14:
-  parameter 18 makes its question route `up`, to the follow task, and
-  keeps it within small's four parameters a task.
+  `domain/tasks/lifecycle-endings.md`, 1), on none when none does.
+- **A start of the follow's way** (`../../draft/ways-only.md`, 5.5):
+  each step resolves the follow's way, named or the project's default,
+  at the project's newest revision, as a start does
+  (`../ways/README.md`, 4), and makes each follow change from its start
+  recipe, carrying the way's recipes, the root of a work of its own
+  beneath the follow task (jig's `domain/tasks/recipes.md`, 3), the
+  follow task its requester as before. The way gives what its change
+  text gives (`../ways/README.md`, 6): the producer's charter and models,
+  its gates and the work's own rule, its landing values, priority and
+  share. The follow fixes the rest, whatever the text says: the
+  target's repository and branch, in place of the recipe's `into`; its
+  words (below); and its questions' route, `up` to the follow task, by
+  parameter 18. Its parameters: 1, the target; 2, its branch; 18, the
+  landings it follows; and 21, the way's change text, in place of 11.
+  It carries no parameter 14 and no title of its own, its words opening
+  with one, so it stays within small's four parameters a task.
 - **Parameter 18,** bytes, `N:COMMIT[,COMMIT]...`: the follow's number in
   decimal, a colon, then the `after` of each landing the change follows,
   oldest first, each 40 or 64 lowercase hexadecimal digits, at most
@@ -219,6 +249,8 @@ every setting is, its decision that project's owners'. Its value, a
   - its start keeps it, the follow's number and its commits, with the
     change (`follows`), and a value outside the text form refuses the
     start as a malformed parameter;
+  - its questions go `up` to its follow task, whatever route its way's
+    change text names;
   - **it never starts early:** it produces once its dependencies are
     done, never from a prerequisite's pushed head (`change/questions.md`,
     1, *Early starts*), so no dependency of a follow change is ever
@@ -621,6 +653,15 @@ adopting the source's as context, and a follow owned by a person:
 - a follow of a repository its project hasn't adopted as context is
   refused; the second project's context adoption of the first's
   repository is read by its runs and its follow.
+- its way: a follow naming the stock `change` in a target project with
+  no `.temper/`, and one naming none there, make each follow change in
+  that way, its recipes kept on it beneath the follow task, parameter
+  21 its change text and its question going `up`; one of a project's own
+  ways takes its producer's charter and models; a way not offered, one
+  whose start is an agent, and a `producer` member are refused in
+  section 2's words; a way that stops starting after a landing on the
+  home holds the follow task, saying why; a follow stored with a
+  producer reads at the layout after with no way.
 
 And with a follow owned by a scripted standing role, started from
 template 7 (`../agent/standing.md`, section 2):

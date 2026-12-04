@@ -478,12 +478,15 @@ impl Core {
         if let tasks::Executor::Person(_) = row.executor() {
             return RunAdmission::Wait(crate::RunWait::Host);
         }
+        let Some(numbers) = self.tasks.claim_numbers(number) else {
+            return RunAdmission::Hold(tasks::Hold::Budget);
+        };
         let choice = self.run_choice(number);
         let reserve = match &choice {
             Ok(choice) => reserve_floor(&choice.policy).unwrap_or(u64::MAX),
             Err(_) => self.run_reserve(number),
         };
-        let Some(mut ask) = self.run_ask(number, row, reserve, (self.decision.now(), wall), writes) else {
+        let Some(mut ask) = self.run_ask(row, numbers, reserve, (self.decision.now(), wall), writes) else {
             return RunAdmission::Hold(tasks::Hold::Effects);
         };
         if let Ok(choice) = &choice {
@@ -506,11 +509,11 @@ impl Core {
         }
     }
 
-    /// Read the current facts once for this admission, before any account choice.
+    /// Build the authority ask using the balance available to the claim.
     fn run_ask(
         &self,
-        number: u64,
         row: &tasks::TaskRecord,
+        numbers: tasks::Numbers,
         reserve: u64,
         (now, wall): (Time, Wall),
         writes: Box<[authority::Write]>,
@@ -525,9 +528,9 @@ impl Core {
             write.effect = crate::effects::resources::effect(self, row.project, write.effect);
             current.push(write).expect("checked write bound");
         }
-        let numbers = translate::authority_numbers(self.tasks.claim_numbers(number).unwrap_or(row.numbers));
+        let numbers = translate::authority_numbers(numbers);
         let mut authority = translate::run_authority(&row.authority, limits, count != 0)?;
-        authority.budget.deadline = self.tasks.deadline(number, wall);
+        authority.budget.deadline = self.tasks.deadline(row.number, wall);
         let budget = authority::run_spend(self.authority.rules(), &authority, numbers);
         Some(authority::RunAsk {
             project: row.project,
@@ -538,7 +541,7 @@ impl Core {
             wall,
             main_provider: 0,
             accounts: Box::new([]),
-            credentials: self.run_credentials_check(number, now),
+            credentials: self.run_credentials_check(row.number, now),
             writes: current.into_boxed(),
         })
     }
@@ -547,9 +550,11 @@ impl Core {
     /// (domain/engine/executors.md, 1), asking the cheaper checks first.
     pub(crate) fn agent_ready(&self, task: u64, needs_load: bool, now: Time, wall: Wall) -> bool {
         let Some(row) = self.tasks.task(task) else { return false };
+        // A budget hold is ready to be applied even without an account.
+        let Some(numbers) = self.tasks.claim_numbers(task) else { return true };
         let policy = self.chosen_policy(task);
         let reserve = reserve_floor(&policy).unwrap_or(u64::MAX);
-        let Some(mut ask) = self.run_ask(task, row, reserve, (now, wall), Box::new([])) else { return true };
+        let Some(mut ask) = self.run_ask(row, numbers, reserve, (now, wall), Box::new([])) else { return true };
         let mut findings = Queue::uncapped();
         match authority::check_run(&self.authority, &ask, &mut findings) {
             authority::RunAnswer::Allow { .. } => unreachable!("no accounts cannot allow a run"),

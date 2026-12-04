@@ -20,8 +20,6 @@ pub struct Operation {
     /// The declaration's provider and program name, retained from its durable ask.
     pub declaration: Option<(u32, Box<[u8]>)>,
     pub task: Option<u64>,
-    /// The funder of a goal start beneath a milestone (client/ctl/milestones.md, 3).
-    pub milestone: Option<u64>,
     pub ended_task: Option<c::Phase>,
     pub read: Option<ActRead>,
     pub to: Option<c::Recipient>,
@@ -88,20 +86,7 @@ pub struct Account {
 impl Operation {
     #[must_use]
     pub fn for_call(ask: &Ask, tool: &'static crate::jig::table::Tool) -> Self {
-        let mut operation = if tool.name == crate::jig::rows::GOAL_START.name {
-            Self::with_words(ask, b"goal", None)
-        } else {
-            Self::of(ask)
-        };
-        if tool.name == crate::jig::rows::GOAL_START.name
-            && let Ask::Jig(ask) = ask
-            && let c::Ask::Delegate { task, .. } = ask.as_ref()
-        {
-            operation.milestone = Some(*task);
-        }
-        if tool.name == crate::jig::rows::MILESTONE_NEW.name {
-            operation.word = b"milestone";
-        }
+        let mut operation = Self::of(ask);
         if tool.name == crate::jig::rows::MILESTONE_WHOLE.name {
             operation.word = b"whole";
         }
@@ -250,7 +235,6 @@ impl Operation {
             account: None,
             declaration: None,
             task,
-            milestone: None,
             ended_task: None,
             read: None,
             to: None,
@@ -1011,8 +995,6 @@ pub(crate) fn act_tool(tool: u8) -> &'static crate::jig::table::Tool {
     use crate::jig::rows;
     match tool {
         rows::CHAT_CREATE_AT => &rows::CHAT_CREATE,
-        rows::GOAL_START_AT => &rows::GOAL_START,
-        rows::MILESTONE_NEW_AT => &rows::MILESTONE_NEW,
         rows::MILESTONE_WHOLE_AT => &rows::MILESTONE_WHOLE,
         rows::ROLE_START_AT => &rows::ROLE_START,
         rows::NEED_ASK_AT => &rows::NEED_ASK,
@@ -1267,9 +1249,6 @@ fn refused_text(
         ceiling::text(project, *holder, *dimension, *value, limits.application, out);
         return;
     }
-    if milestone_budget_refusal(operation, refusal, out) {
-        return;
-    }
     if let (Some(project), c::Refusal::Authority { lacking: c::Lacking::Budget { needed, left }, .. }) =
         (operation.project, refusal)
         && operation.word == b"project fund"
@@ -1409,23 +1388,6 @@ fn worker_refusal(operation: &Operation, refusal: &c::Refusal, out: &mut Text) -
         | c::Refusal::LiveTasks { .. } => return false,
     }
     true
-}
-
-fn milestone_budget_refusal(operation: &Operation, refusal: &c::Refusal, out: &mut Text) -> bool {
-    if let (Some(milestone), c::Refusal::Authority { lacking: c::Lacking::Budget { needed, left }, .. }) =
-        (operation.milestone, refusal)
-    {
-        out.put(operation.tool_name());
-        out.put(b": refused: milestone ");
-        out.number(milestone);
-        out.put(b" had ");
-        super::amount(*left, out);
-        out.put(b" left, ");
-        super::amount(*needed, out);
-        out.put(b" needed; give each goal in it --budget AMOUNT");
-        return true;
-    }
-    false
 }
 
 /// Account refusals with one actionable meaning (client/ctl/areas.md).

@@ -1291,11 +1291,14 @@ fn a_wait_still_seen_at_its_bound_is_found_on_the_next_move() {
 }
 
 fn completed_follow_gate() -> (World, u64, Time, Time) {
-    let mut world = super::forge_routes::follow_changes::world(forge::settings::FollowStart::Code);
-    let after = super::forge_routes::follow_changes::push(&mut world, b"Port for the gate bound");
-    let change = super::forge_routes::follow_changes::change(&world, after);
-    let producer = super::forge_routes::follow_changes::next_delegate(&mut world, change, 0);
-    super::forge_routes::follow_changes::produce(&mut world, change, &producer);
+    use super::forge_routes::follow_changes;
+
+    let mut world = follow_changes::world(forge::settings::FollowStart::Code);
+    let after = follow_changes::push(&mut world, b"Port for the gate bound");
+    let change = follow_changes::change(&world, after);
+    let producer = follow_changes::next_delegate(&mut world, change, 0);
+    follow_changes::produce(&mut world, change, &producer);
+    follow_changes::pass_review(&mut world, change);
     for _ in 0..1000 {
         world.tick();
         let row = world.root.forge().change(change).expect("follow change");

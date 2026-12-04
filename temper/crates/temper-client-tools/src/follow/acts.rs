@@ -221,7 +221,6 @@ fn restored(request: &Ask) -> bool {
         | w::Request::Looked(_)
         | w::Request::SetAway(_)
         | w::Request::Overturn(_)
-        | w::Request::SetDraft(_)
         | w::Request::AddDevice(_)
         | w::Request::RemoveDevice(_)
         | w::Request::FileFinding(_)
@@ -234,6 +233,7 @@ fn restored(request: &Ask) -> bool {
         | w::Request::TriageFinding(_)
         | w::Request::Checkpoint
         | w::Request::StartWork(_)
+        | w::Request::StartChat(_)
         | w::Request::MoveWork(_)
         | w::Request::TryAccount(_) => false,
     }

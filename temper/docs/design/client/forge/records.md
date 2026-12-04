@@ -415,22 +415,9 @@
   repairing step, or its hold's cause or its repair's reason changes, so
   that `attending` marks a change as it starts and clears.
 ## 10. Landed drafts
-- **A project's landed drafts, the subject `drafts`:** of the project's
-  scope, for a party with a role there, its window unused
-  (`../../domain/forge/drafts.md`, 3); on the wire `Watching`'s `drafts`,
-  `DraftsSubject`: `project`, appended after the family's last subject.
-  Work watches it while open, as it does `changes` (`../pages/work.md`,
-  1). Its document, `DraftsPanel`: `project`; and `drafts`, at most 64,
-  newest `at` first, then the lower path, each a `LandedDraft`:
-  - `forge`, u16; `owner` and `name`, its repository's, at most 1024
-    bytes each; `path`, at most 1024 bytes;
-  - `branch`, at most 1024 bytes, and `commit`, at most 64 bytes, the
-    commit's id as the forge names it;
-  - `title`, at most 200 bytes, empty with none;
-  - `writer`, the party, u64; `at`, nanoseconds since the epoch;
-  - `chat` and `goal`, optional u64s; `ready`, bool.
+- **Gone,** with landed drafts (`../../domain/forge/drafts.md`, 3): no
+  subject `drafts`, `DraftsSubject` or `DraftsPanel` on the wire.
 
-  It is marked at each row written or erased.
 ## 11. What changed
 - **What changed since the person last looked, the subject `status`:** of
   the project's scope, for a party with a role there, its window unused;
@@ -473,7 +460,8 @@
     into main in the 26 hours before the read, oldest first;
   - `writing_since`, option, none when absent: the wall at which that
     run began, none where `writing` is false, so that Home says how long
-    the brief has been written (`../pages/home-writing.md`, 1).
+    the brief has been written (`../pages/home-writing.md`, 1);
+  - `brief_deferred`, bool, a brief deferred by cooldown for this sitting.
 
   Times are nanoseconds since the epoch. It is marked with the subject
   `changes`, and at a look, a run asked and a brief. A field moved here
@@ -712,9 +700,8 @@
   words (`../pages/settings.md`, 2).
 - **A batch of ways drawn, the read `WaysBatch`:** `WaysBatchRead`:
   `project`; `offer`, at most 64 names of at most 32 bytes, and
-  `default`, at most 3, each a `WaysDefault { command, way }`, `command`
-  a `Command`, `change`, `goal` or `milestone`, and `way` at most 32
-  bytes: the batch's `ways.toml` `offer` and `default`; and `files`, at
+  `default`, a way's name of at most 32 bytes or none: the batch's
+  `ways.toml` `offer` and `default`; and `files`, at
   most 62, each a `BatchFile { path, text }`, `path` at most 256 bytes,
   `.temper/ways/NAME.toml` or `.temper/charters/NAME.md`, and `text` at
   most 16,609 bytes, each new or changed way's and charter's text. Read

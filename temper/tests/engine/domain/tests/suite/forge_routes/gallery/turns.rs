@@ -18,7 +18,7 @@ use temper_protocol_reaches::{Class, Kind};
 
 const HOTFIX: &[u8] = b"hotfix";
 const NIGHT_BATCH: &[u8] = b"night-batch";
-const HAND: &[u8] = b"hand-it-over";
+const HAND: &[u8] = b"change";
 const MAIN: &[u8] = b"main";
 const CHANGE_BUDGET: u64 = 95_000;
 const GOAL_BUDGET: u64 = 148_632;
@@ -106,14 +106,14 @@ fn night_batch_squashes_four_whole_goals_and_stops_at_hand_it_over() {
         assert_taken(&world, first, owner, &[goal.change, change]);
     }
 
-    // A, B, Hand it over, D: the incompatible change must stop packing, not get skipped.
+    // A, B, Change, D: the incompatible change must stop packing, not get skipped.
     let second = gathering(&mut world, 106, NIGHT_BATCH, NIGHT_TURN - 1);
     let [a, b, d] = [(107, b"examples/e.md".as_slice()), (108, b"examples/f.md"), (109, b"examples/g.md")]
         .map(|(key, file)| build_goal(&mut world, second, key, file));
     let [a_branch, b_branch, (last, last_review)] = [&a, &b, &d].map(|goal| open_goal_branch(&mut world, goal));
     world.root.hold_landings(true);
     let first_two = [a_branch, b_branch].map(|(change, review)| approve_and_wait(&mut world, change, &review));
-    // Let the first two wait a queue window so the third slot is Hand it over's,
+    // Let the first two wait a queue window so the third slot is Change's,
     // without editing its priority or any of the ways' priorities.
     world.advance_to(world.env.now.saturating_add(world.env.limits.forge.queue_window));
     let hand = start_change(&mut world, 110, HAND, b"Fix an unrelated example");
@@ -192,14 +192,13 @@ fn start(world: &mut World, key: u8, request: wire::StartWork, expected: &[u8]) 
 }
 
 fn gathering(world: &mut World, key: u8, way: &[u8], goals: u16) -> u64 {
-    let mut request =
-        ways::start_request(wire::Command::Milestone, u64::from(goals) * GOAL_BUDGET, b"Polish the examples");
+    let mut request = ways::start_request(u64::from(goals) * GOAL_BUDGET, b"Polish the examples");
     request.way = Some(way.into());
     start(world, key, request, way)
 }
 
 fn start_change(world: &mut World, key: u8, way: &[u8], words: &[u8]) -> u64 {
-    let mut request = ways::start_request(wire::Command::Change, CHANGE_BUDGET, words);
+    let mut request = ways::start_request(CHANGE_BUDGET, words);
     request.way = Some(way.into());
     start(world, key, request, way)
 }
@@ -212,8 +211,8 @@ struct Goal {
 }
 
 fn build_goal(world: &mut World, gathering: u64, key: u8, file: &'static [u8]) -> Goal {
-    let mut request = ways::start_request(wire::Command::Goal, GOAL_BUDGET, b"Polish one example");
-    request.milestone = Some(gathering);
+    let mut request = ways::start_request(GOAL_BUDGET, b"Polish one example");
+    request.into = Some(gathering);
     let at = world.assigned.len();
     let goal = start(world, key, request, NIGHT_BATCH);
     let run = reviews::next_assignment(world, at);

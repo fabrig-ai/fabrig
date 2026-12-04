@@ -34,6 +34,9 @@ pub(crate) fn line<'a>(
     }
     TaskLine {
         parts: skein_lib::List::with_capacity(0),
+        work: task.work,
+        recipe: task.recipe.clone(),
+        recipes: task.recipes.clone(),
         chip: task.chip.clone(),
         project: task.project,
         requester: task.requester,

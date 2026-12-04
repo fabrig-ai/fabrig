@@ -571,18 +571,6 @@ fn the_open_samples_open_only_their_named_disclosure() {
 }
 
 #[test]
-fn the_rail_menu_sample_opens_the_menu() {
-    let sample = samples::samples().into_iter().find(|s| s.name == "rail-new-menu").unwrap();
-    let html = page(&sample, &skein_ui_bundle::Digest(*b"0123456789abcdef"));
-    assert!(html.contains("aria-expanded=\"true\""));
-    let menu = html.split("role=\"menu\"").nth(1).unwrap().split('>').next().unwrap();
-    assert!(!menu.contains("hidden"), "{menu}");
-    assert!(html.contains("Ask for one change."));
-    assert!(html.contains("Ask about this project, or change how its work runs."));
-    assert!(html.contains("A design session that ends in a goal, best had in the terminal."));
-}
-
-#[test]
 fn the_person_menu_sample_opens_above_its_row() {
     let sample = samples::samples().into_iter().find(|s| s.name == "rail-person-menu").unwrap();
     let html = page(&sample, &skein_ui_bundle::Digest(*b"0123456789abcdef"));

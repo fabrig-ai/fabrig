@@ -74,33 +74,17 @@ A goal is a tracked task: work given a numeric priority, which orders the goals'
 
 ## Acting on it
 
-- **ctl:** `goal start --project PROJECT --template TEMPLATE TEXT --key KEY`
-  starts one from an offered template, defaulting to template 2 without
-  `--template`. The template supplies its charter, contract, tracking,
-  label, flags, models and symbolic resources. For a creator-chosen
-  executor, name `--charter CHARTER`; for a fixed charter, omit it.
-  A template with budget given needs `--budget AMOUNT` or `--as-allowed`;
-  one with deadline given needs `--deadline TIME`, UTC to the minute,
-  as `2026-10-24T17:00Z`. `--priority` overrides its tracked priority.
-  `--model MODEL [--effort EFFORT]` replaces the template's model choice,
-  its later choice included, for every run, keeping its first choice's
-  sub-agents unless `--sub-agent MODEL[:EFFORT]` replaces them.
-  `--effort` and `--sub-agent` need `--model`; omitted efforts take each
-  model's default. Without `--model` the template's choice holds whole.
-  `--speed SPEED` sets how fast the main model generates its reply and
-  needs `--model`. Use `--sub-agent-speed MODEL:SPEED` for a model named
-  by `--sub-agent`, once per model. A faster speed costs more. See
-  `model list` for the names, or choose `standard`. When a choice names
-  no speed, it uses the charter's speed or the model's default.
-  A model flag a bound refuses is named with its value and the bound,
-  and nothing is made. Read `temper help ctl-goal` for the controls.
-  Within your creating bounds the goal is made; beyond them, when
-  offered, a proposal asks the named recipient first. An executor not
-  offered or a goal past the project's ceilings sends nothing.
-  A refused executor names the template, its required charter and the
-  offered charters; a budget or deadline past the ceiling says so
-  separately. With no creating offer, check your role and the deployment's
-  `documents.lines` receiving bound for charter and procedure lists.
+- **ctl:** `work start --project PROJECT --way goal --as-allowed TEXT`
+  starts in the offered way named `goal`. Use `way list --project PROJECT`
+  to see which ways the project offers and what they take. Give a named
+  budget with `--budget AMOUNT` to leave room for other starts.
+  To start beneath a gathering, give `--into TASK` instead of `--way`;
+  the gathering's recipe decides what it adds. The first line of TEXT
+  is the title, warned past 60 characters. See `temper help ctl-work`
+  for deadlines, priority, model choice, dependencies and landing values.
+  `--speed SPEED` needs `--model`; choose a speed from `model list` or
+  `standard`. A faster speed costs more. Omit it to use the charter's
+  speed or the model's default.
   `task list` lists a project's goals, tracked alone and
   ordered by priority; `task show` reads one; `task amend` changes its
   priority or its tracking; `proposal decide` accepts a proposal that
@@ -115,6 +99,6 @@ A goal is a tracked task: work given a numeric priority, which orders the goals'
 
 For the configuration members that need a restart, read `temper help configuration`.
 
-- ctl goal creation offers charter executors; procedures have no control here.
+- The selected way, not ctl, chooses the executor.
 - temper has no board to reorder goals: each changes by its own
   amendment.

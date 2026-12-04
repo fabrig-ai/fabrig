@@ -11,7 +11,6 @@ mod builders;
 mod changes;
 mod chat;
 mod chat_name;
-mod chat_sheet;
 mod chats;
 mod composer;
 mod connect_model;
@@ -29,7 +28,6 @@ mod project_pages;
 mod rail;
 mod ready_adoption;
 mod remembered;
-mod start_goal;
 mod switcher;
 mod talk;
 mod task;
@@ -179,11 +177,9 @@ fn leaving_a_page_unwatches_its_handles_and_drops_their_tells() {
 fn arriving_at_chats_sets_its_address_filter() {
     let limits = fixtures::limits();
     let root = crate::unlinked(&limits, fixtures::SEED);
-    for address in [
-        Address::NewChat { draft: false },
-        Address::Chats { filter: ChatsFilter::Live },
-        Address::Chats { filter: ChatsFilter::Closed },
-    ] {
+    for address in
+        [Address::NewChat, Address::Chats { filter: ChatsFilter::Live }, Address::Chats { filter: ChatsFilter::Closed }]
+    {
         let mut pages = Pages::new();
         pages::step(
             &mut pages,

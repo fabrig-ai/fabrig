@@ -27,21 +27,18 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"chat", line: b"Chats: start, read, attend or close one" },
     Group { name: b"offer", line: b"Offers: read your chats' standing offers" },
     Group { name: b"decided", line: b"Decided for you: read or overturn a decision" },
-    Group { name: b"milestone", line: b"Milestones: make one, say whole, list and show its goals" },
-    Group {
-        name: b"goal",
-        line: b"Goals: start one in a way or from a template, or read one and its reds after landing",
-    },
+    Group { name: b"work", line: b"Work: start a piece of work in one of the project's ways" },
+    Group { name: b"milestone", line: b"Milestones: say whole, list and show their goals" },
+    Group { name: b"goal", line: b"Goals: read one and its reds after landing" },
     Group { name: b"role", line: b"Standing roles: start, list, read their Now or report, and talk" },
     Group { name: b"proposal", line: b"Proposals: read, decide or withdraw one" },
     Group { name: b"hold", line: b"Placed holds: lift one you may lift" },
-    Group { name: b"change", line: b"Changes: start or open one, or read its way to landing" },
+    Group { name: b"change", line: b"Changes: open one or read its way to landing" },
     Group { name: b"finding", line: b"Findings: file, read, hand on and triage them" },
     Group { name: b"need", line: b"Needs: ask a person with choices and why" },
     Group { name: b"tier", line: b"Tiers: hold or release a repository's after-landing tier" },
     Group { name: b"follow", line: b"Follows: read a project's follows and their lag and parity" },
     Group { name: b"landing", line: b"Landings: read one or a project's landings" },
-    Group { name: b"draft", line: b"Landed drafts: say ready or not ready, list them" },
     Group { name: b"repository", line: b"Repositories: make, copy or adopt one into a project" },
     Group {
         name: b"forge",
@@ -132,7 +129,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::forges::REMOVE,
     &crate::forges::PLAYGROUND_END,
     &rows::TASK_TEXT,
-    &rows::GOAL_START,
+    &crate::way::args::START,
     &rows::RESTORE,
     &rows::PROJECT_AMEND,
     &crate::making::MAKE,
@@ -146,9 +143,6 @@ pub const TOOLS: &[&Tool] = &[
     &rows::ROLE_LIST,
     &rows::ROLE_SHOW,
     &rows::ROLE_TALK,
-    &crate::drafts::READY,
-    &crate::drafts::NOT_READY,
-    &crate::drafts::LIST,
     &crate::follow::LIST,
     &crate::follow::SHOW,
     &crate::follow::START,
@@ -171,7 +165,6 @@ pub const TOOLS: &[&Tool] = &[
     &rows::DEPLOYMENT_CENSUS,
     &crate::tier::HOLD,
     &crate::tier::RELEASE,
-    &rows::MILESTONE_NEW,
     &rows::MILESTONE_WHOLE,
     &rows::MILESTONE_LIST,
     &rows::MILESTONE_SHOW,
@@ -197,7 +190,6 @@ pub const TOOLS: &[&Tool] = &[
     &crate::charter::CHARTER_COPY,
     &rows::TASK_RUNS,
     &WAY_COPY,
-    &crate::way::args::START,
     &crate::way::args::LIST,
     &crate::way::args::UPDATE,
     &crate::change::open::ACCEPT,
@@ -214,8 +206,11 @@ pub const TOOLS: &[&Tool] = &[
     &crate::decided::OVERTURN,
 ];
 
+/// The work start row in the tools table.
+pub const WORK_START_AT: u8 = 62;
+
 /// Local copy command (temper/docs/design/client/ctl/ways.md, 3).
-pub const WAY_COPY_AT: u8 = 126;
+pub const WAY_COPY_AT: u8 = 122;
 const WAY_COPY: Tool = Tool {
     name: b"way copy",
     line: b"Copy a way of temper's gallery and its missing charters into a project",
@@ -298,6 +293,9 @@ pub fn refusal(why: Usage, words: &[&[u8]], out: &mut skein_lib::Writer) -> Resu
             let args = row.forms.get(usize::from(form)).ok_or(skein_lib::Overflow)?;
             let first = args.get(usize::from(first)).ok_or(skein_lib::Overflow)?;
             let second = args.get(usize::from(second)).ok_or(skein_lib::Overflow)?;
+            if row.name == crate::way::args::START.name && first.name == b"way" && second.name == b"into" {
+                return out.put(b"work start: --into's way decides; give no --way beside it");
+            }
             out.put(row.name)?;
             out.put(b": --")?;
             out.put(first.name)?;
@@ -305,28 +303,40 @@ pub fn refusal(why: Usage, words: &[&[u8]], out: &mut skein_lib::Writer) -> Resu
             out.put(second.name)
         }
         Usage::AmendmentRevision => out.put(b"task amend needs --rev REV"),
-        Usage::Unknown { at } => out.put(unsupported_start_flag(words, at).unwrap_or(USAGE)),
+        Usage::Unknown { at } => unknown_flag(words, at, out),
         Usage::Tool | Usage::Extra { .. } | Usage::Stdin | Usage::Key | Usage::Condition | Usage::Json => {
             out.put(USAGE)
         }
     }
 }
-// Explain the selectors these starts do not take.
-fn unsupported_start_flag(words: &[&[u8]], at: u16) -> Option<&'static [u8]> {
-    let (first, rest) = words.split_first()?;
-    let command = if *first == b"--json" { rest } else { words };
-    let flag = *command.get(2..)?.get(usize::from(at))?;
-    match (command.get(..2)?, flag) {
-        ([b"chat", b"start"], b"--way") => Some(b"chat start takes no --way: a chat's exits are the project's ways"),
-        ([b"chat", b"start"], b"--charter") => Some(b"chat start takes no --charter; --template chooses the template"),
-        ([b"change", b"start"] | [b"milestone", b"new"], b"--charter") => {
-            Some(b"this start takes no --charter; --way takes its charter from the recipe")
+fn unknown_flag(words: &[&[u8]], at: u16, out: &mut skein_lib::Writer) -> Result<(), skein_lib::Overflow> {
+    let command = if let [b"--json", command @ ..] = words { command } else { words };
+    if let [group, verb, args @ ..] = command
+        && let Some(flag) = args.get(usize::from(at))
+    {
+        match (*group, *verb, *flag) {
+            (b"chat", b"start", b"--way") => {
+                return out.put(b"chat start takes no --way: a chat's exits are the project's ways");
+            }
+            (b"chat", b"start", b"--charter") => {
+                return out.put(b"chat start takes no --charter; --template chooses the template");
+            }
+            (b"work", b"start", flag) if flag.len() <= 64 && flag_name(flag) => {
+                out.put(b"work start: unknown flag ")?;
+                return out.put(flag);
+            }
+            _ => {}
         }
-        ([b"milestone", b"new"] | [b"change", b"start"], b"--template") => {
-            Some(b"this start takes no --template; --way supplies its recipes")
-        }
-        _ => None,
     }
+    out.put(USAGE)
+}
+fn flag_name(flag: &[u8]) -> bool {
+    for byte in flag {
+        if !byte.is_ascii_alphanumeric() && *byte != b'-' && *byte != b'_' {
+            return false;
+        }
+    }
+    true
 }
 #[derive(Clone, Copy)]
 enum ArgumentRule {
@@ -343,19 +353,13 @@ fn argument_refusal(
     out: &mut skein_lib::Writer,
 ) -> Result<(), skein_lib::Overflow> {
     let row = TOOLS.get(usize::from(tool)).ok_or(skein_lib::Overflow)?;
-    if row.name == b"milestone new"
-        && argument == 1
-        && let ArgumentRule::Value { .. } = rule
-    {
-        return out.put(b"milestone new: NAME is 1 to 60 characters on one line");
-    }
     let args = row.forms.get(usize::from(form)).ok_or(skein_lib::Overflow)?;
     let spec = args.get(usize::from(argument)).ok_or(skein_lib::Overflow)?;
     if row.name == crate::way::args::START.name
         && spec.name == b"budget"
         && let ArgumentRule::Missing = rule
     {
-        return out.put(b"change start needs --budget AMOUNT or --as-allowed; temper ctl help change start");
+        return out.put(b"work start needs --budget AMOUNT or --as-allowed; temper ctl help work start");
     }
     // The prefix and final newline leave 227 of the error's 240 bytes.
     let mut measured = skein_lib::Writer::new(227);

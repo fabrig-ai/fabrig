@@ -11,43 +11,39 @@ First:
   [8] Needs you
   [9] Work
   [10] How work runs (current)
-  New draft or change:
-    [11] Draft
-      A design session that ends in a goal, best had in the terminal.
-    [12] Change
-      Ask for one change.
-  [13] Away
-  [14] Deployment
+  [11] New change
+  [12] Away
+  [13] Deployment
   * Pat
 First · how work runs
 The repositories chats and goals in First read and change.
 How work runs:
-  [15] How work runs
-  [16] Repositories (current)
+  [14] How work runs
+  [15] Repositories (current)
 ## Repositories
-[17] Add repositories
+[16] Add repositories
 Add repositories to First:
   Find by name:
-    [18] Find by name: (empty)
+    [17] Find by name: (empty)
   Repositories:
     - Reading repositories…
   0 so far · more as you scroll
   Not listed:
-    [19] Owner: (empty)
-    [20] Name: (empty)
+    [18] Owner: (empty)
+    [19] Name: (empty)
   More: · Owned, it runs CI
     What temper does with it
     Role:
-      [21] (*) Owned
+      [20] (*) Owned
       temper pushes, opens pull requests and lands
-      [22] ( ) Fork
+      [21] ( ) Fork
       temper contributes through a fork
-      [23] ( ) Context
+      [22] ( ) Context
       temper only reads
-    [24] Branch prefix: temper/
-    [25] Landing branch: (empty)
-    [26] Checks: gate numbers, separated by spaces or commas: (empty)
-    [27] [x] It runs CI
-    [28] [x] Make it the project's home
-  [29] Cancel
+    [23] Branch prefix: temper/
+    [24] Landing branch: (empty)
+    [25] Checks: gate numbers, separated by spaces or commas: (empty)
+    [26] [x] It runs CI
+    [27] [x] Make it the project's home
+  [28] Cancel
   [-] Adopt (disabled)

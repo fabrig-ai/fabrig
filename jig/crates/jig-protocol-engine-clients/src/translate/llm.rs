@@ -1,5 +1,5 @@
-//! A task's LLM choice and `me`'s models: the core names a model and its effort by index in
-//! configuration's order, the client by name. Both keep the speed by name
+//! LLM choices and `me`'s models. Request and preview indices use the catalogue's order;
+//! task documents supply the resolved effort's name. Speeds are always named
 //! (client/domain/contract/requests.md, 2; client/domain/contract/documents.md, 1; domain/tasks/README.md, 3).
 use super::w;
 use crate::Model;
@@ -7,6 +7,7 @@ use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::authority::Models;
+use jig_domain_core_vocabulary::documents as d;
 use jig_domain_core_vocabulary::people as p;
 use jig_domain_core_vocabulary::tasks as t;
 use skein_lib::{List, Reader, bytes};
@@ -306,8 +307,38 @@ fn has_speed(speeds: &[jig_domain_core_vocabulary::Speed], name: &[u8]) -> bool 
     false
 }
 
-/// A kept choice by its names; a model or effort past configuration is a problem, as the core
-/// keeps only configured ones.
+/// A task document already names each resolved effort; only the model number needs translation.
+pub(super) fn task_choice(
+    value: Option<&d::task_tree::TaskLlm>,
+    models: &[Model],
+) -> Result<Option<w::LlmChoice>, w::Problem> {
+    let Some(value) = value else { return Ok(None) };
+    let first = task_group(&value.first, models)?;
+    let later = match &value.later {
+        Some(later) => Some(task_group(later, models)?),
+        None => None,
+    };
+    Ok(Some(w::LlmChoice { account: value.account, main: first.main, subagents: first.subagents, later }))
+}
+
+fn task_group(value: &d::task_tree::TaskLlmGroup, models: &[Model]) -> Result<w::LlmLater, w::Problem> {
+    let mut subagents = List::with_capacity(u32::try_from(value.subagents.len()).expect("bounded sub-agents"));
+    for item in &value.subagents {
+        subagents.push(task_model(*item, models)?).expect("same capacity");
+    }
+    Ok(w::LlmLater { main: task_model(value.main, models)?, subagents })
+}
+
+fn task_model(value: d::task_tree::TaskModel, models: &[Model]) -> Result<w::ModelEffort, w::Problem> {
+    let model = configured_model(value.model, models)?;
+    Ok(w::ModelEffort {
+        model: bytes::copy_of(&model.name),
+        effort: name_bytes(value.effort),
+        speed: name_bytes(value.speed),
+    })
+}
+
+/// A positional preview or proposed choice by its names in the current catalogue.
 pub fn choice(value: Option<&t::LlmChoice>, models: &[Model]) -> Result<Option<w::LlmChoice>, w::Problem> {
     let Some(value) = value else {
         return Ok(None);
@@ -334,25 +365,33 @@ fn later_choice(value: &t::LlmLater, models: &[Model]) -> Result<w::LlmLater, w:
     Ok(w::LlmLater { main: model_effort(value.main, models)?, subagents })
 }
 fn model_effort(value: t::ModelEffort, models: &[Model]) -> Result<w::ModelEffort, w::Problem> {
-    let unknown = w::Problem { path: w::paths::MODEL_EFFORT_MODEL, reason: skein_codec::Reason::Bound };
-    let Some(model) = models.get(usize::from(value.model)) else {
-        return Err(unknown);
-    };
-    if model.name.is_empty() {
-        return Err(unknown);
-    }
+    let model = configured_model(value.model, models)?;
     let effort = match value.effort {
         Some(effort) => match model.efforts.get(usize::from(effort)) {
             Some(name) => Some(bytes::copy_of(name)),
-            None => return Err(unknown),
+            None => return Err(unknown_model()),
         },
         None => None,
     };
-    let speed = match value.speed {
+    Ok(w::ModelEffort { model: bytes::copy_of(&model.name), effort, speed: name_bytes(value.speed) })
+}
+
+fn name_bytes(name: Option<skein_lib::Name<32>>) -> Option<Box<[u8]>> {
+    match name {
         Some(name) => Some(bytes::copy_of(name.as_bytes())),
         None => None,
-    };
-    Ok(w::ModelEffort { model: bytes::copy_of(&model.name), effort, speed })
+    }
+}
+
+fn configured_model(model: u8, models: &[Model]) -> Result<&Model, w::Problem> {
+    match models.get(usize::from(model)) {
+        Some(model) if !model.name.is_empty() => Ok(model),
+        Some(_) | None => Err(unknown_model()),
+    }
+}
+
+fn unknown_model() -> w::Problem {
+    w::Problem { path: w::paths::MODEL_EFFORT_MODEL, reason: skein_codec::Reason::Bound }
 }
 
 /// A choice naming a model or an effort configuration lacks is refused before the core sees the

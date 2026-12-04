@@ -107,6 +107,16 @@ impl Call {
     pub fn in_directory(self, name: &str) -> Self {
         Self { client: Some(name.as_bytes().into()), ..self }
     }
+    /// Wait for a standing offer on a copy chat.
+    #[must_use]
+    pub fn wait_for_offer(chat: &str) -> Self {
+        Self::new(&["task", "show", chat, "--until", "offered", "--json"])
+    }
+    /// Accept the first offer using the person's available budget.
+    #[must_use]
+    pub fn accept_first_offer(chat: &str, key: &str) -> Self {
+        Self::new(&["task", "accept", chat, "1", "--as-allowed", "--key", key, "--json"])
+    }
     #[must_use]
     pub fn sign_in() -> Self {
         Self { stdin: Stdin::Link, ..Self::new(&["sign-in", "-"]) }

@@ -405,7 +405,7 @@ fn added(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings) {
         b.open(Role::Paragraph);
         b.style(look::CONNECT_CONFIRM);
         b.text(Run::Plain, &named(w, word, name));
-        if let Some(to) = bindings.insert(Meaning::Go(temper_client_domain::Address::NewChat { draft: false })) {
+        if let Some(to) = bindings.insert(Meaning::Go(temper_client_domain::Address::NewChat)) {
             b.open(Role::Link);
             b.style(look::CONNECT_QUIET);
             b.name(&words::say(w, W::StartChat, &[]));

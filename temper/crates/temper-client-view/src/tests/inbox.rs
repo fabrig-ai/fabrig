@@ -106,6 +106,93 @@ fn a_partys_amendment_draws_its_target_specification_authorities_and_offered_wit
     }
 }
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the test locates the proposal's read, controls and send")]
+fn withdrawing_an_open_amendment_confirms_then_leaves_no_sheet_when_its_row_goes() {
+    use jig_client::{Down, UnlinkedRequest, Up};
+    use skein_lib::{List, Wall};
+    use skein_ui::Shortcut;
+    use temper_client_domain::{
+        Action, Request,
+        pages::{self, needs},
+    };
+
+    const AMEND: &[u8] = b"Amend task 9";
+    let (key, document) = party_amendment(true);
+    let object = c::ObjectKey::Proposal(key);
+    let mut page = fixtures::ReadPage::new(Address::Inbox { filter: Filter::ALL });
+    let rows = List::from_boxed(Box::new([super::documents::entry(object, fixtures::PROJECT, 1, Wall::EPOCH, None)]));
+    page.up(Up::Watched {
+        watch: page.inbox.unwrap(),
+        event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(super::documents::inbox(
+            rows,
+            1,
+            c::Count { value: 0, limited: false },
+            0,
+            false,
+        )))),
+    });
+    page.collect();
+    let read = page.reads.iter().find(|(_, what)| *what == c::Read::Proposal { proposal: key }).unwrap().0;
+    page.answer(read, c::ReadResult::Value(document));
+    page.event(Event::Act { action: Action::Pages(pages::Act::Needs(needs::Act::Open { object })) });
+
+    let mut view = fixtures::browser_page_view(&page.root);
+    assert!(skein_lib::bytes::find(&fixtures::text(view.tree()), AMEND).is_some());
+    let close = fixtures::find(view.tree(), Role::Button, b"Close").unwrap();
+    assert_eq!(view.tree().find(close).unwrap().shortcut, Some(Shortcut::ESCAPE));
+    let withdraw = fixtures::find(view.tree(), Role::Button, b"Withdraw").unwrap();
+    page.event(Event::Act { action: crate::act(&mut view, withdraw, Act::Press).unwrap() });
+
+    let mut view = fixtures::browser_page_view(&page.root);
+    let nodes = view.tree().nodes();
+    let dialog = nodes
+        .iter()
+        .position(|node| node.role == Role::Dialog && node.name.as_deref() == Some(b"Withdraw this proposal?"))
+        .expect("withdraw confirmation over the need");
+    assert_eq!(skein_ui::outline::check(view.tree()), None);
+    let dialog = subtree(view.tree(), dialog);
+    let escape = dialog.iter().find(|node| node.shortcut == Some(Shortcut::ESCAPE)).unwrap();
+    assert_eq!(escape.name.as_deref(), Some(b"Keep it".as_slice()));
+    let withdraw =
+        dialog.iter().find(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Withdraw")).unwrap().id;
+    page.event(Event::Act { action: crate::act(&mut view, withdraw, Act::Press).unwrap() });
+    let attempt = page
+        .out
+        .iter()
+        .find_map(|request| {
+            if let Request::Unlinked {
+                request: UnlinkedRequest::Down { down: Down::Send { attempt, request: jig_client::Ask::Jig(ask), .. } },
+            } = request
+            {
+                assert_eq!(**ask, c::Ask::Withdraw { project: fixtures::PROJECT, proposal: key.number });
+                Some(*attempt)
+            } else {
+                None
+            }
+        })
+        .expect("the confirm button sends Withdraw");
+    page.up(Up::Answer {
+        attempt,
+        envelope: skein_lib::RequestEnvelope::Final,
+        answer: Some(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Withdrawn {
+            proposal: key.number,
+        })))),
+        why: None,
+    });
+    let view = fixtures::browser_page_view(&page.root);
+    let close = fixtures::find(view.tree(), Role::Button, b"Close").unwrap();
+    assert_eq!(view.tree().find(close).unwrap().shortcut, Some(Shortcut::ESCAPE), "the card stays open with its row");
+
+    page.refresh_inbox();
+    let inbox = page.root.pages().inbox().unwrap();
+    let open = page.root.pages().needs().open_all(inbox, page.root.forge().approvals());
+    assert!(open.is_none());
+    let view = fixtures::browser_page_view(&page.root);
+    assert!(!view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::NEED_NAV)));
+    assert!(skein_lib::bytes::find(&fixtures::text(view.tree()), AMEND).is_none());
+}
+
+#[test]
 fn a_refused_card_draws_withdraw_for_the_signed_in_maker_alone() {
     for proposer in [
         c::Proposer::Party(fixtures::chat::PARTY),

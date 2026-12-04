@@ -354,7 +354,7 @@ fn a_replaced_row_has_store_v25_golden_bytes() {
     assert_eq!(records::decode(bytes, &bounds), Ok(row));
 }
 
-fn follow_value() -> d::Follow {
+pub(super) fn follow_value() -> d::Follow {
     d::Follow {
         source: d::FollowSource {
             repository: skein_forge::api::Repository { forge: 1, repository: 12 },
@@ -367,7 +367,7 @@ fn follow_value() -> d::Follow {
         },
         owner: d::FollowOwner::Person(4),
         start: d::FollowStart::Code,
-        producer: Some(b"6;3.1;".as_slice().into()),
+        way: Some(b"change".as_slice().into()),
         check: d::FollowCheck {
             workflow: b"tests.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),
@@ -539,69 +539,73 @@ fn agents_setting_round_trips_and_accounts_for_owned_bytes() {
 }
 
 #[test]
-fn repair_settings_with_the_whole_named_llm_round_trip() {
-    let main = d::NamedModel {
-        model: b"catalogue-model".as_slice().into(),
-        effort: Some(b"high".as_slice().into()),
-        speed: Some(b"fast".as_slice().into()),
+fn kind_four_reads_an_earlier_repair_goal_by_skipping_it() {
+    use skein_codec::{
+        layout::{Plan, Workspace},
+        schema,
     };
-    let subagent =
-        d::NamedModel { model: b"helper".as_slice().into(), effort: None, speed: Some(b"standard".as_slice().into()) };
-    let landing = d::ProjectLanding {
-        wait: temper_engine_domain_forge_change::Wait::Landed,
-        flakes: Some(d::Flakes::Never),
-        repairs: Some(d::RepairSettings {
-            goals: 16,
-            attempts: 8,
-            deadline_ms: 604_800_000,
-            goal: d::RepairGoalSettings {
-                charter: 5,
-                priority: u32::MAX,
-                budget: u64::MAX,
-                llm: Some(d::NamedLlm {
-                    account: Some(u32::MAX),
-                    main: main.clone(),
-                    subagents: Box::new([subagent.clone()]),
-                    later: Some(d::NamedLater { main: subagent, subagents: Box::new([main]) }),
-                }),
-            },
-        }),
-        ..d::ProjectLanding::default()
-    };
-    let row = forge::Stored::Setting(d::SettingRow {
+    let repairs = d::RepairSettings { goals: 16, attempts: 8, deadline_ms: 604_800_000 };
+    let stored = forge::Stored::Setting(d::SettingRow {
         key: d::SettingKey { kind: 4, scope: 7, number: 1, slot: d::SettingSlot::Change },
         edit: d::Edit::Set(d::SizedValue {
-            size: d::landing_record(&landing)
-                .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                .expect("within ceilings"),
-            value: d::Value::Landing(landing),
+            value: d::Value::Landing(d::ProjectLanding {
+                wait: temper_engine_domain_forge_change::Wait::Landed,
+                repairs: Some(repairs),
+                ..d::ProjectLanding::default()
+            }),
+            size: 123,
         }),
     });
-    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
-    assert_eq!(records::decode(&records::encode(&row), &bounds), Ok(row.clone()));
-
     let current = fixtures::layouts::BINARY;
     let previous = current.replace(
-        "record NamedModel { model: bytes 4096 effort: option bytes 32 speed: option bytes 32 = none }",
-        "record NamedModel { model: bytes 4096 effort: option bytes 32 }",
+        "record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 }",
+        concat!(
+            "record NamedModel { model: bytes 4096 effort: option bytes 32 speed: option bytes 32 = none }\n",
+            "record NamedLater { main: NamedModel subagents: list 64 NamedModel }\n",
+            "record NamedLlm { account: option u32 main: NamedModel subagents: list 64 NamedModel later: option NamedLater }\n",
+            "record RepairGoalSettings { charter: u32 llm: option NamedLlm priority: u32 budget: u64 }\n",
+            "record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 goal: RepairGoalSettings }",
+        ),
     );
-    assert_ne!(current, previous);
-    let mut earlier = super::dev_layouts::Dev::with_layout(&previous);
-    let old = earlier.row(&row, "setting");
-    let restored = earlier.read(&old, "setting");
-    let named = |row: forge::Stored| {
-        let forge::Stored::Setting(row) = row else { panic!("setting row") };
-        let d::Edit::Set(set) = row.edit else { panic!("set") };
-        let d::Value::Landing(landing) = set.value else { panic!("landing settings") };
-        landing.repairs.unwrap().goal.llm.unwrap()
-    };
-    let mut expected = named(row);
-    expected.main.speed = None;
-    expected.subagents[0].speed = None;
-    let later = expected.later.as_mut().unwrap();
-    later.main.speed = None;
-    later.subagents[0].speed = None;
-    assert_eq!(named(restored), expected);
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let new = schema::parse(current.as_bytes()).unwrap();
+    let plan = Plan::derive(
+        &old,
+        old.root(b"Row", Some(b"setting")).unwrap(),
+        &[],
+        &new,
+        new.root(b"Row", Some(b"setting")).unwrap(),
+        &[],
+    )
+    .unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let bytes = records::encode(&stored);
+    let prefix =
+        w::RepairSettings { goals: repairs.goals, attempts: repairs.attempts, deadline_ms: repairs.deadline_ms }
+            .encode(&w::CEILINGS)
+            .unwrap();
+    let mut end = None;
+    for (at, part) in bytes.windows(prefix.len()).enumerate() {
+        if part == prefix.as_ref() {
+            assert!(end.is_none(), "one repair record");
+            end = at.checked_add(prefix.len());
+        }
+    }
+    let (head, tail) = bytes.split_at_checked(end.expect("repair record")).unwrap();
+    // The old record followed the same three limits with charter, no LLM, priority and budget.
+    let earlier = skein_lib::bytes::concat(&[
+        head,
+        &5u32.to_be_bytes(),
+        &[0],
+        &42u32.to_be_bytes(),
+        &100_000u64.to_be_bytes(),
+        tail,
+    ]);
+    let mut out = skein_lib::Buffer::with_capacity(4096);
+    plan.convert(&earlier, &mut out, &mut work).unwrap();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(records::decode(out.as_slice(), &bounds), Ok(stored));
 }
 
 #[test]
@@ -653,6 +657,7 @@ fn numeric_area_and_triager_owners_read_from_the_preceding_store_layout() {
         layout::{Mode, Plan, Workspace},
         schema::parse,
     };
+    // No deployed layout has repairs.goal, so this fixture uses the current kind 4 shape.
     let before = include_bytes!("fixtures/store-before-named-owners.schema");
     let old = parse(before).unwrap();
     let new = parse(crate::OWNER_SET.families.first().unwrap().current.as_bytes()).unwrap();

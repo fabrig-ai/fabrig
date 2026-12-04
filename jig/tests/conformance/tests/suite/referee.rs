@@ -74,6 +74,43 @@ fn a_named_person_executor_uses_its_stored_project_role() {
 }
 
 #[test]
+fn a_task_requested_work_root_projects_only_its_person_funder() {
+    use jig_conformance::{Durable, core as evidence, referee::Source};
+    use jig_domain_core as core;
+    use jig_domain_tasks as tasks;
+    use std::collections::BTreeMap;
+
+    let mut world = actions::world(31, false);
+    world.drain().expect("faithful startup");
+    let store = world.store.view(true);
+    let mut task = store
+        .rows
+        .iter()
+        .find_map(|(_, row)| match row {
+            core::Record::Tasks(tasks::Stored::Live(task)) => Some(task.clone()),
+            _ => None,
+        })
+        .expect("live caller");
+    let requester = task.number;
+    let person = 3;
+    task.number += 1;
+    task.work = task.number;
+    task.requester = tasks::Party::Task(requester);
+    for (funder, party_work) in [
+        (tasks::Funder::Pool { project: task.project, person, period: 1 }, BTreeMap::from([(task.number, person)])),
+        (tasks::Funder::Task(requester), BTreeMap::new()),
+    ] {
+        task.funder = funder;
+        let row = core::Record::Tasks(tasks::Stored::Live(task.clone()));
+        let records = BTreeMap::from([(row.key(), &row)]);
+        let snapshot = evidence::Projection::default().snapshot(1, &records);
+        assert_eq!(snapshot.tasks[&task.number].source, Source::Task(requester));
+        assert_eq!(snapshot.party_work, party_work, "{funder:?}");
+        assert_eq!(snapshot, evidence::snapshot(&records));
+    }
+}
+
+#[test]
 fn an_observer_finding_reaches_the_harness_with_seed_and_trace() {
     use jig_domain_core as core;
     use jig_domain_tasks as tasks;

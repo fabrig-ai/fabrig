@@ -8,6 +8,7 @@ use skein_lib::{List, Queue};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 const PROVIDER: u32 = 17;
 const CUE: &[u8] = b"Change the title";
+const CSV: &[u8] = b"Add CSV export to widget";
 const DRAFT: &[u8] = b"My draft";
 pub(super) fn answer(cue: &[u8]) -> Box<[u8]> {
     let mut cues = List::with_capacity(1);
@@ -176,13 +177,33 @@ fn act(root: &mut crate::Domain, act: Act) -> Queue<crate::Request> {
 fn opened(cue: &[u8]) -> (crate::Domain, skein_lib::Token) {
     let mut root = crate::unlinked(&f::limits(), f::SEED);
     let me = f::start(&mut root, List::with_capacity(0));
+    let mut party = f::chats::me();
+    party.projects.get_mut(0).unwrap().models = List::from_boxed(Box::new([c::MeModel {
+        new_until: None,
+        number: 1,
+        source: c::ModelSource::Stock,
+        estimated: false,
+        effort: Some(f::acts::text(b"low")),
+        picker: true,
+        accounts: List::with_capacity(0),
+        shown: None,
+        prices: c::ModelPrices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1000 },
+        description: None,
+        name: f::acts::text(b"demo"),
+        provider: Some(PROVIDER),
+        window: 1024,
+        output: 128,
+        efforts: List::from_boxed(Box::new([f::acts::text(b"low"), f::acts::text(b"high")])),
+        speeds: List::with_capacity(0),
+        speed: None,
+    }]));
     let out = event(
         &mut root,
         crate::Event::Client {
             event: jig_client::Event::Up {
                 up: jig_client::Up::Watched {
                     watch: me,
-                    event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(f::chats::me()))),
+                    event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(party))),
                 },
             },
         },
@@ -204,23 +225,24 @@ fn opened(cue: &[u8]) -> (crate::Domain, skein_lib::Token) {
         },
     );
     deliver_playground_read(&mut root, Readout::Family { family: wire::FORGE, record: Some(answer(cue)) });
-    event(&mut root, crate::Event::Went { place: crate::Place::Address(crate::Address::NewChat { draft: false }) });
+    event(&mut root, crate::Event::Went { place: crate::Place::Address(crate::Address::NewChat) });
     act(&mut root, Act::ChatWords { words: DRAFT.into() });
     (root, account)
 }
 #[test]
-fn a_suggestion_starts_one_chat_with_its_cue_and_preserves_the_draft() {
+fn a_suggestion_starts_one_copy_with_its_cue_and_preserves_the_draft() {
     let mut at_bound = skein_lib::bytes::zeroed(usize::try_from(wire::CUE_BYTES).unwrap());
     at_bound.fill(b'a');
     let above_receiving_fixture = [b'a'; 33];
-    for (row, words, pending, project, model, cue, count) in [
-        ("playground project", CUE, false, f::PROJECT, true, 0, 1),
-        ("at the composer's bound", &at_bound, false, f::PROJECT, true, 0, 1),
-        ("above the receiving fixture", &above_receiving_fixture, false, f::PROJECT, true, 0, 1),
-        ("pending", CUE, true, f::PROJECT, true, 0, 0),
-        ("other project", CUE, false, f::PROJECT + 1, true, 0, 0),
-        ("another provider", CUE, false, f::PROJECT, false, 0, 1),
-        ("past cues", CUE, false, f::PROJECT, true, 1, 0),
+    for (row, words, pending, project, model, cue, picked, count) in [
+        ("playground project", CSV, false, f::PROJECT, true, 0, false, 1),
+        ("picked model and effort", CSV, false, f::PROJECT, true, 0, true, 1),
+        ("at the cue bound", &at_bound, false, f::PROJECT, true, 0, false, 1),
+        ("independent of typed words' bound", &above_receiving_fixture, false, f::PROJECT, true, 0, false, 1),
+        ("pending", CSV, true, f::PROJECT, true, 0, false, 0),
+        ("other project", CSV, false, f::PROJECT + 1, true, 0, false, 0),
+        ("another provider", CSV, false, f::PROJECT, false, 0, false, 1),
+        ("past cues", CSV, false, f::PROJECT, true, 1, false, 0),
     ] {
         let (mut root, account) = opened(words);
         if pending {
@@ -250,34 +272,85 @@ fn a_suggestion_starts_one_chat_with_its_cue_and_preserves_the_draft() {
                 },
             );
         }
+        let choice = if picked {
+            use crate::pages::choice;
+            act(&mut root, Act::Choice(choice::Act::Model { index: 0, account: None }));
+            act(&mut root, Act::Choice(choice::Act::Effort { index: 1 }));
+            Some(w::WorkLlm {
+                model: Some(b"demo".as_slice().into()),
+                effort: Some(b"high".as_slice().into()),
+                speed: None,
+            })
+        } else {
+            None
+        };
         let mut out = act(&mut root, Act::Suggest { cue });
         let mut sent = List::with_capacity(1);
         while let Some(request) = out.pop() {
             if let crate::Request::Unlinked {
-                request:
-                    jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Send { request: jig_client::Ask::Jig(ask), .. },
-                    },
+                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { request, .. } },
             } = request
             {
-                sent.push(*ask).expect("one chat start");
+                let jig_client::Ask::Family { scope, record } = request else {
+                    panic!("a suggestion never sends Jig Create")
+                };
+                assert_eq!(scope, c::Scope::Project(f::PROJECT));
+                assert_eq!((record.family, record.version), (wire::FORGE, wire::CLIENT_VERSION));
+                sent.push(wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request).expect("one start");
             }
         }
-        assert_eq!(usize::try_from(sent.len()).unwrap(), count, "{row}");
+        assert_eq!(sent.len(), count, "{row}");
         if count == 1 {
             assert_eq!(
                 sent.as_slice(),
-                [jig_client::shapes::chat(
-                    &f::chats::me(),
-                    f::PROJECT,
-                    c::Text::new(words.into(), wire::CUE_BYTES).unwrap()
-                )
-                .unwrap()],
+                [w::Request::StartChat(w::StartChat {
+                    project: f::PROJECT,
+                    words: words.into(),
+                    budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: None })),
+                    deadline: None,
+                    llm: choice,
+                    after: List::with_capacity(0),
+                })],
                 "{row}"
             );
+            let key = root.pages().chats().unwrap().start.expect("copy start pending");
+            assert!(act(&mut root, Act::Suggest { cue }).is_empty(), "no second suggestion while pending");
+            assert!(act(&mut root, Act::StartChat).is_empty(), "no composer send while pending");
+            answer_copy_start(&mut root, key);
         }
         assert_eq!(root.pages().chats().unwrap().words.as_ref(), DRAFT, "{row}");
     }
+}
+
+fn answer_copy_start(root: &mut crate::Domain, key: jig_client::Key) {
+    let mut out = Queue::uncapped();
+    crate::route::told(
+        root,
+        &f::env(&f::limits()),
+        Told::Answered {
+            key,
+            outcome: jig_client::Outcome::Answered(jig_client::Answered::Family(jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::answer(&w::Answer {
+                    outcome: w::Outcome::Started(w::Started {
+                        task: 9,
+                        way: b"chat".as_slice().into(),
+                        source: b"stock".as_slice().into(),
+                        ignored: List::with_capacity(0),
+                    }),
+                }),
+            })),
+        },
+        &mut out,
+    );
+    let mut shown = false;
+    for request in &out {
+        if let crate::Request::Show { address: crate::Address::Chat { task: 9 }, replace: true } = request {
+            shown = true;
+        }
+    }
+    assert!(shown, "the copy chat opens on success");
 }
 
 #[test]

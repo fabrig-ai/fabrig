@@ -140,6 +140,20 @@ fn phase(value: &tasks::Phase) -> r::Phase {
     }
 }
 
+/// Project the person funding a work root requested by another task.
+/// The requesting task still receives results, but the funder supplies authority.
+#[must_use]
+pub fn party_work_funder(value: &tasks::TaskRecord) -> Option<u64> {
+    if value.work == value.number
+        && let tasks::Party::Task(_) = value.requester
+        && let tasks::Funder::Pool { person, .. } = value.funder
+    {
+        Some(person)
+    } else {
+        None
+    }
+}
+
 /// Translate a durable task row, resolving a named executor from stored project roles.
 #[must_use]
 pub fn task(value: &tasks::TaskRecord, records: &BTreeMap<core::Key, &core::Record>) -> r::Task {

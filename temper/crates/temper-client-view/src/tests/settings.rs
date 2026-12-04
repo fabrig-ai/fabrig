@@ -394,7 +394,10 @@ fn repositories_says_none_with_a_quiet_band() {
         find(view.tree(), Role::Heading { level: 2 }, "Repositories · 0".as_bytes());
         let band = styled(view.tree(), look::SETTINGS_QUIET_BAND);
         assert!(band[0].styles.as_slice().contains(&look::SETTINGS_BAND));
-        assert_eq!(f::nodes_text(band).as_ref(), b"No repository yetChats in Shop talk and plan, but change no code until a repository is in.Add repositories");
+        assert_eq!(
+            f::nodes_text(band).as_ref(),
+            b"No repository yetA chat in Shop starts once a repository is in, in its own copy of it.Add repositories"
+        );
         let links: Vec<_> = main(view.tree())
             .iter()
             .filter(|n| n.role == Role::Link && n.name.as_deref() == Some(b"Add repositories"))

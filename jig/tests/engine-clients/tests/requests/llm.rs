@@ -279,3 +279,116 @@ fn an_amend_naming_a_choice_changes_the_one_the_task_s_next_run_takes() {
         );
     }
 }
+
+#[test]
+fn a_held_effort_reaches_the_provider_and_the_task_document_after_removal() {
+    use jig_core_kit::fixtures::finish_chat;
+    use jig_domain_core::settings as s;
+    let mut world = jig_core_kit::stories::offers::world(371, None);
+    let mut peer = super::Peer::started(&super::real_core_settings());
+    let bearer = super::bearer(&mut peer, world.sign_in.expect("signed-in owner"), 1);
+    let expected = choice((b"scripted", Some(b"high")), &[]);
+    let socket = peer.post(b"/jig/v1/request", keyed([62; 16], &create(expected.clone())), Some(&bearer));
+    assert_eq!(route_real_core(&mut peer, &mut world), [[62; 16]]);
+    let w::Final::Done(done) = final_answer(&peer, socket) else { panic!("done") };
+    let w::Outcome::Document(owner) = done.outcome else { panic!("owner outcome") };
+    let w::DocumentOutcome::Created(created) = owner.value else { panic!("created: {:?}", owner.value) };
+    let task = created.first;
+    for (against, levels) in [(1, &[b"high".as_slice(), b"low"][..]), (2, &[b"low".as_slice()][..])] {
+        let Some(s::Value::Model(model)) = world.domain.settings().value(s::Setting::Model(1)) else {
+            panic!("configured model")
+        };
+        let mut model = model.clone();
+        model.model.efforts = levels.iter().copied().map(Box::from).collect();
+        change_model(&mut world, against, model);
+        let Some(s::Value::Model(model)) = world.domain.settings().value(s::Setting::Model(1)) else {
+            panic!("updated model")
+        };
+        let models = jig_protocol_engine_clients::translate::llm::catalogue(std::slice::from_ref(model));
+        peer.event(jig_protocol_engine_clients::Event::Catalogue { models });
+        assert_eq!(live_row(&world, task).settings.task, 1);
+        let shown = read_value(&mut peer, &mut world, &bearer, task);
+        let w::ReadValue::Task(shown) = shown else { panic!("task document: {shown:?}") };
+        assert_eq!(shown.llm, Some(expected.clone()));
+    }
+    assert_ne!(world.task(), task, "the first task still holds the worker");
+    finish_chat(&mut world, 0, b"done");
+    assert_eq!(world.task(), task);
+    assert_eq!(
+        world.assigned.as_ref().expect("chosen task assigned").run.policy.model.effort.as_deref(),
+        Some(b"high".as_slice())
+    );
+    finish_chat(&mut world, 0, b"high was used");
+    let shown = read_value(&mut peer, &mut world, &bearer, task);
+    let w::ReadValue::Ended(shown) = shown else { panic!("ended document: {shown:?}") };
+    let w::EndedValue::Task(shown) = shown.value else { panic!("ended agent") };
+    assert_eq!(shown.document.llm, Some(expected));
+}
+
+fn change_model(
+    world: &mut jig_core_kit::world::World,
+    against: u32,
+    model: Box<jig_domain_core::settings::CatalogueModel>,
+) {
+    use jig_domain_contract::{ops, requests::ApplicationScope};
+    use jig_domain_core::{self as core, settings as s};
+    use jig_domain_people as people;
+    let key = [u8::try_from(against).expect("small fixture revision"); 16];
+    let change = s::Change {
+        against,
+        items: Box::new([s::Item { setting: s::Setting::Model(1), edit: s::Edit::Set(s::Value::Model(model)) }]),
+        running: s::Running::Stays,
+    };
+    world.send(jig_test_domain::Event::Engine(core::Event::Party(core::engine::party::In::Act {
+        act: Box::new(ops::Act::one(
+            ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(skein_lib::Token::new(77)),
+                sign_in: world.sign_in.expect("signed-in owner"),
+                key,
+            },
+            ApplicationScope::Deployment,
+            ops::Op::ChangeSettings {
+                against,
+                digest: [key, key].concat().try_into().expect("digest width"),
+                projects: s::application::projects(&change.items),
+            },
+        )),
+        carrying: Some(core::Carrying::Settings(Box::new(change))),
+        models: Box::new([]),
+    })));
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::SettingsChanged { revision: against + 1 }))
+    );
+}
+
+fn read_value(
+    peer: &mut super::Peer,
+    world: &mut jig_core_kit::world::World,
+    bearer: &[u8],
+    task: u64,
+) -> w::ReadValue {
+    use jig_core_kit::reads;
+    use jig_domain_core as core;
+    use skein_lib::Reader;
+    let limits = fixtures::limits().wire;
+    let read = w::Read::Task(w::ReadTask { task });
+    let mut out = Writer::new(skein_lib::length::usize_of(read.measure(&limits).expect("bounded task read")));
+    read.write(&limits, &mut out).expect("task read bytes");
+    let envelope = w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: out.finish() };
+    let mut out = Writer::new(skein_lib::length::usize_of(envelope.measure(&limits).expect("bounded read envelope")));
+    envelope.write(&limits, &mut out).expect("read envelope bytes");
+    let socket = peer.post(b"/jig/v1/read", out.finish(), Some(bearer));
+    let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply, sign_in }, read }) =
+        peer.take_party()
+    else {
+        panic!("authenticated read")
+    };
+    assert_eq!(Some(sign_in), world.sign_in);
+    reads::ask(world, 92, read);
+    peer.answer_read(reply, reads::latest(world).clone());
+    let answer = w::ReadAnswer::decode(&limits, &mut Reader::new(peer.answered(socket).expect("wire read")))
+        .expect("read answer envelope");
+    let w::ReadAnswer::Value(answer) = answer else { panic!("task read: {answer:?}") };
+    w::ReadValue::decode(&limits, &mut Reader::new(&answer.record)).expect("task document bytes")
+}

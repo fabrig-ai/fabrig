@@ -574,7 +574,7 @@ impl StockBox {
     }
 
     fn main(&self, document: &core::documents::Task) -> &[u8] {
-        let main = document.llm.as_ref().expect("agent LLM in document").main;
+        let main = document.llm.as_ref().expect("agent LLM in document").first.main;
         &self.models.get(usize::from(main.model)).expect("document model index").name
     }
 

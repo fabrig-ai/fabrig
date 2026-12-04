@@ -96,7 +96,8 @@
     its old funder is given back what the task had left and keeps what
     it spent, and the giver reserves the task's new budget less what the
     task spent. Its requester, its tree and its delegates' funding stay
-    as they were.
+    as they were. A closer so funded anew keeps its funds apart from
+    its task's runs (`tasks/lifecycle-endings.md`, 3).
 
   An amendment that only narrows a task's authority, or changes none,
   leaves its funder as it was, a lower budget giving the difference back

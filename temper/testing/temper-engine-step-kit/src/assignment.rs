@@ -9,6 +9,7 @@ use temper_engine_domain_boundary::{Assignment, BriefBody, BriefKind, BriefSecti
 #[must_use]
 pub fn held_assignment() -> Assignment {
     Assignment {
+        in_work: false,
         task: 1,
         attempt: 1,
         conversation: 1,

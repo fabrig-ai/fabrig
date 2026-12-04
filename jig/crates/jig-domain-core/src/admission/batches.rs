@@ -24,12 +24,15 @@ impl PreparedPartyPerson {
 }
 
 impl Core {
-    /// Read-only admission for an application Make, after its resource reports
+    /// Read-only admission for a translated batch, after its resource reports
     /// and without a party's held dependency loads (domain/authority.md, 6.3).
     pub fn check_make(&self, limits: &crate::Limits, make: &procedures::Up) -> Result<(), tasks::Refusal> {
         let (creator, origin, batch, places) = match make {
             procedures::Up::Make { creator, maker, batch, places, .. } => {
                 (*creator, tasks::MakeOrigin::Ordinary(*maker), batch, places.as_ref())
+            }
+            procedures::Up::MakeSameDecision { creator, batch, .. } => {
+                (*creator, tasks::MakeOrigin::Ordinary(None), batch, [].as_slice())
             }
             procedures::Up::MakeApplicationDelegate { task, batch, .. } => {
                 (tasks::Party::Task(*task), tasks::MakeOrigin::ApplicationDelegate, batch, [].as_slice())
@@ -209,8 +212,8 @@ impl Core {
         Ok(())
     }
 
-    /// Give a seeded making an internal reply right when it names no reply of its own.
-    pub(crate) fn bind_seeded_goal(&mut self, reply: Option<ReplyTo>) -> ReplyTo {
+    /// Give a translated making an internal reply right when it names no reply of its own.
+    pub(crate) fn bind_make_reply(&mut self, reply: Option<ReplyTo>) -> ReplyTo {
         match reply {
             Some(reply) => reply,
             None => {

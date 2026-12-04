@@ -79,6 +79,7 @@ pub struct Looked {
     pub next_seen_main: u64,
     pub read: Option<Wall>,
     pub read_main: u64,
+    pub brief_deferred: Option<bool>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LookAct {
@@ -92,6 +93,7 @@ pub enum LookedAnswer {
     TooLarge,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "the status document projects separate facts for Home")]
 pub struct StatusView {
     pub project: u32,
     pub landed: u64,
@@ -111,6 +113,7 @@ pub struct StatusView {
     pub writing: bool,
     pub recent_main: Box<[Wall]>,
     pub writing_since: Option<Wall>,
+    pub brief_deferred: bool,
 }
 /// The subject status, beside `changes_subject`.
 #[must_use]

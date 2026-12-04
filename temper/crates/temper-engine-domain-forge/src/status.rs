@@ -100,11 +100,9 @@ pub(crate) fn looked(
             next_seen_main: main,
             read: None,
             read_main: 0,
+            brief_deferred: Some(false),
         },
     };
-    row.latest = now;
-    row.next_seen = landed;
-    row.next_seen_main = main;
     let refresh = match act {
         LookAct::Look => false,
         LookAct::Read => {
@@ -121,11 +119,42 @@ pub(crate) fn looked(
             None => false,
         },
     };
+    let check = if sitting || refresh {
+        true
+    } else {
+        // A legacy decision uses the counts at the stored latest look, not this look.
+        let pending = deferred(d, &row, now, env.limits.sitting);
+        row.brief_deferred = Some(pending);
+        act != LookAct::Read && pending && brief_due(d, key, now)
+    };
+    let attempt = if check {
+        let (findings, mark) = words::findings(d, project);
+        let decision = run_decision(d, key, now, refresh, mark);
+        row.brief_deferred = Some(decision.is_deferred());
+        Some((decision, findings, mark))
+    } else {
+        None
+    };
+    row.latest = now;
+    row.next_seen = landed;
+    row.next_seen_main = main;
     out.push(Request::Save { record: Stored::Looked(row.clone()), release: None, read_afresh: None });
     out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
     d.looked.insert(key, row).expect("looked room checked");
-    if sitting || refresh {
-        ask_run(d, env, party, project, refresh, out);
+    if let Some((decision, findings, mark)) = attempt {
+        if mark.is_some()
+            && !d.project_facts.contains_key(&project)
+            && d.project_facts.len() < d.project_facts.capacity()
+        {
+            let row = empty_facts(project, now);
+            out.push(Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None });
+            out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
+            d.project_facts.insert(project, row).expect("project facts room checked");
+        }
+        match decision {
+            RunDecision::Start => ask_run(d, key, now, findings, mark, out),
+            RunDecision::Skip | RunDecision::Defer => {}
+        }
     }
     d.connect.answer(request, token, Answered::Looked(LookedAnswer::Looked), out);
 }
@@ -242,6 +271,7 @@ impl Domain {
             writing: false,
             recent_main: Box::default(),
             writing_since: None,
+            brief_deferred: false,
         };
         if let Some(row) = self.project_facts.get(&project) {
             view.landed = row.landed;
@@ -267,10 +297,16 @@ impl Domain {
                 view.previous = Some(row.latest);
                 view.seen = row.next_seen;
                 view.seen_main = row.next_seen_main;
+                let key = (party, project);
+                if !brief_due(self, key, now) {
+                    let (_, mark) = words::findings(self, project);
+                    view.brief_deferred = run_decision(self, key, now, false, mark).is_deferred();
+                }
             } else {
                 view.previous = row.previous;
                 view.seen = row.seen;
                 view.seen_main = row.seen_main;
+                view.brief_deferred = deferred(self, row, now, limits.sitting);
             }
             view.read = row.read;
             view.read_main = row.read_main;
@@ -305,67 +341,118 @@ fn old(now: Wall, then: Wall) -> bool {
 fn save(row: &PersonBrief, out: &mut Queue<Request>) {
     out.push(Request::Save { record: Stored::PersonBrief(row.clone()), release: None, read_afresh: None });
 }
+enum RunDecision {
+    Skip,
+    Defer,
+    Start,
+}
+
+impl RunDecision {
+    const fn is_deferred(&self) -> bool {
+        match self {
+            Self::Defer => true,
+            Self::Skip | Self::Start => false,
+        }
+    }
+}
+
+fn brief_due(d: &Domain, key: (u64, u32), now: Wall) -> bool {
+    if let Some(row) = d.person_briefs.get(&key)
+        && let Some(brief) = &row.brief
+    {
+        old(now, brief.at)
+    } else {
+        true
+    }
+}
+
+fn run_decision(d: &Domain, key: (u64, u32), now: Wall, waive_brief_hour: bool, mark: Option<[u8; 32]>) -> RunDecision {
+    let (_, project) = key;
+    let person = d.person_briefs.get(&key);
+    let (covered, previous) = if let Some(person) = person {
+        if let Some(run) = &person.running
+            && !old(now, run.since)
+        {
+            return RunDecision::Skip;
+        }
+        match &person.brief {
+            Some(brief) => (brief.main, brief.findings),
+            None => (0, None),
+        }
+    } else {
+        if d.person_briefs.len() == d.person_briefs.capacity() {
+            return RunDecision::Skip;
+        }
+        (0, None)
+    };
+    let main = match d.project_facts.get(&project) {
+        Some(facts) => facts.main,
+        None if mark.is_some() && d.project_facts.len() < d.project_facts.capacity() => 0,
+        None => return RunDecision::Skip,
+    };
+    if main <= covered && mark == previous {
+        RunDecision::Skip
+    } else if !waive_brief_hour && !brief_due(d, key, now) {
+        RunDecision::Defer
+    } else {
+        RunDecision::Start
+    }
+}
+
+fn deferred(d: &Domain, row: &Looked, now: Wall, sitting: Duration) -> bool {
+    if let Some(pending) = row.brief_deferred {
+        return pending;
+    }
+    let Some(previous) = row.previous else { return false };
+    let Some(person) = d.person_briefs.get(&(row.party, row.project)) else { return false };
+    let Some(brief) = &person.brief else { return false };
+    if brief.at > previous || brief.main > row.seen_main {
+        return false;
+    }
+    // The earliest normal boundary is one sitting after the preceding look.
+    if !at_least(row.latest, previous, sitting) {
+        return false;
+    }
+    let boundary =
+        Wall::from_nanos(previous.as_nanos().checked_add(sitting.as_nanos()).expect("boundary at or before latest"));
+    if old(boundary, brief.at) {
+        return false;
+    }
+    if let Some(run) = &person.running
+        && (!old(now, run.since) || run.since > previous)
+    {
+        return false;
+    }
+    if person.unpaid > Some(previous) {
+        return false;
+    }
+    row.next_seen_main > brief.main || words::findings(d, row.project).1 != brief.findings
+}
+
 fn ask_run(
     d: &mut Domain,
-    env: &Env<Limits>,
-    party: u64,
-    project: u32,
-    waive_brief_hour: bool,
+    key: (u64, u32),
+    now: Wall,
+    findings: Box<[u8]>,
+    mark: Option<[u8; 32]>,
     out: &mut Queue<Request>,
 ) {
-    let (findings, mark) = words::findings(d, project);
-    if !d.project_facts.contains_key(&project) {
-        if mark.is_none() || d.project_facts.len() == d.project_facts.capacity() {
-            return;
-        }
-        let row = empty_facts(project, env.wall);
-        out.push(Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None });
-        out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
-        d.project_facts.insert(project, row).expect("project facts room checked");
-    }
+    let (party, project) = key;
     let facts = d.project_facts.get(&project).expect("held facts");
-    let key = (party, project);
-    if !d.person_briefs.contains_key(&key) && d.person_briefs.len() == d.person_briefs.capacity() {
-        return;
-    }
-    let mut row = d.person_briefs.get(&key).cloned().unwrap_or(PersonBrief {
+    let mut row = d.person_briefs.remove(&key).unwrap_or(PersonBrief {
         party,
         project,
         brief: None,
         running: None,
         unpaid: None,
     });
-    let covered = match &row.brief {
-        Some(brief) => brief.main,
-        None => 0,
-    };
-    let previous = match &row.brief {
-        Some(brief) => brief.findings,
-        None => None,
-    };
-    let fresh = facts.main > covered;
-    let changed = mark != previous;
-    if !fresh && !changed {
-        return;
-    }
-    if !waive_brief_hour
-        && let Some(brief) = &row.brief
-        && !old(env.wall, brief.at)
-    {
-        return;
-    }
-    if let Some(running) = &row.running
-        && !old(env.wall, running.since)
-    {
-        return;
-    }
     let since = match &row.brief {
         Some(brief) => brief.at,
         None => Wall::EPOCH,
     };
-    let (words, signers) = words::specification(d, facts, row.brief.as_ref(), since, env.wall);
+    let (words, signers) = words::specification(d, facts, row.brief.as_ref(), since, now);
     row.running =
-        Some(StatusRunning { task: None, landed: facts.landed, since: env.wall, findings: mark, main: facts.main });
+        Some(StatusRunning { task: None, landed: facts.landed, since: now, findings: mark, main: facts.main });
     save(&row, out);
     d.person_briefs.insert(key, row).expect("person brief room checked");
     out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });

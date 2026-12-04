@@ -3,6 +3,7 @@ use jig_domain_core::{
     documents as d,
     reads::{Answer, EndedGroup, TaskPage},
 };
+use jig_domain_core_vocabulary::documents::task_tree::{TaskLlm, TaskLlmGroup, TaskModel};
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Wall};
 use smith_transcript::Record;
@@ -55,6 +56,9 @@ fn chip() -> d::Chip {
 fn row() -> d::TaskLine {
     d::TaskLine {
         parts: List::with_capacity(0),
+        work: 0,
+        recipe: None,
+        recipes: None,
         chip: chip(),
         project: 7,
         requester: tasks::Party::Person(9),
@@ -339,10 +343,9 @@ fn task() -> d::Task {
         words: text(b"Add CSV export\nsecret metadata stays off the summary"),
         parameters: List::uncapped(),
         instructions: None,
-        llm: Some(tasks::LlmChoice {
+        llm: Some(TaskLlm {
             account: None,
-            main: tasks::ModelEffort { model: 1, effort: None, speed: None },
-            subagents: Box::new([]),
+            first: TaskLlmGroup { main: TaskModel { model: 1, effort: None, speed: None }, subagents: Box::new([]) },
             later: None,
         }),
         kept_account: None,

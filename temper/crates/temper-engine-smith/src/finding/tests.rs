@@ -92,9 +92,9 @@ fn repair_and_blame_answers_use_only_the_kept_reply_context() {
             f::FindingDone::Repaired(40),
             [5, 7].as_slice().into(),
             None,
-            "Repair goal 40 made for findings 3/12, 3/5, 3/7.",
+            "Repair started for findings 3/12, 3/5, 3/7: task 40.",
         ),
-        (f::FindingDone::Repaired(40), Box::default(), None, "Repair goal 40 made for findings 3/12."),
+        (f::FindingDone::Repaired(40), Box::default(), None, "Repair started for findings 3/12: task 40."),
         (f::FindingDone::Escalated(41), [5].as_slice().into(), None, "Escalation 41 made for findings 3/12, 3/5."),
         (
             f::FindingDone::Blamed,
@@ -146,6 +146,7 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
             Call::Triage {
                 number: 3,
                 act: f::Triage::Repair(f::RepairAct {
+                    way: None,
                     answered: None,
                     more: Box::new([5]),
                     words: b"fix these".as_slice().into(),
@@ -258,6 +259,7 @@ fn finding_forms() {
         b"mine",
         b"numbers",
         b"words",
+        b"way",
         b"commit",
     ] {
         assert!(properties.field(field).unwrap().is_some());
@@ -405,21 +407,47 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
     assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nfiler: task 2\nat: 19\nwhy: flake\ntier nightly, no longer run\n\nreproduce".as_bytes());
 }
 
-#[test]
-fn finding_show_separates_the_body_and_outlook() {
-    let shown = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
+fn show_red(blame: Option<f::FindingBlame>, body: &[u8], outlook: &[u8]) -> smith_domain_run::HostAnswer {
+    let finding =
+        f::FindingAnswer { row: row(12), body: body.into(), filer: f::Filer::Task(2), blame, outlook: outlook.into() };
+    answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
         project: 3,
         number: 12,
-        finding: Some(Box::new(f::FindingAnswer {
-            row: row(12),
-            body: b"reproduce".as_slice().into(),
-            filer: f::Filer::Task(2),
-            blame: None,
-            outlook: b"Repair: you decide\nAttempts: 0 of 2".as_slice().into(),
-        })),
-    })));
+        finding: Some(Box::new(finding)),
+    })))
+}
+
+#[test]
+fn finding_show_separates_the_body_and_outlook() {
+    let shown = show_red(None, b"reproduce", b"Repair: you decide\nAttempts: 0 of 2");
     assert!(!shown.error());
     assert!(shown.text().ends_with(b"\n\nreproduce\n\nRepair: you decide\nAttempts: 0 of 2"));
+}
+
+#[test]
+fn finding_show_distinguishes_current_blame_from_the_filing_body() {
+    const CULPRIT: u64 = 91;
+    let landing = f::BlamedLanding {
+        commit: [0xab; 32],
+        goals: Box::new([f::BlamedGoal { goal: CULPRIT, milestone: None, person: None }]),
+    };
+    let moved = f::BlameMove { by: f::Filer::Task(40), why: b"better evidence".as_slice().into() };
+    let body = b"Suspected: 2 landings.";
+    let shown = show_red(
+        Some(f::FindingBlame { strength: f::BlameStrength::Moved, landings: Box::new([landing]), moved: Some(moved) }),
+        body,
+        b"",
+    );
+    assert!(!shown.error());
+    assert!(
+        shown.text().ends_with(
+            concat!(
+                "\nblame: moved, landing abababababababababababababababababababababababababababababababab: goal 91",
+                "\n\nSuspected: 2 landings.",
+            )
+            .as_bytes()
+        )
+    );
 }
 
 #[test]
@@ -659,5 +687,26 @@ fn finding_show_and_list_print_every_delivery_state() {
             "triager (-, {holder_words})\n2/174 new red high - {holder_words} {short}: Red after landing on main: tier slow"
         );
         assert_eq!(core::str::from_utf8(list.text()).unwrap(), expected);
+    }
+}
+
+#[test]
+fn repair_way_is_optional_and_bounded_in_bytes() {
+    for (name, fits) in [("", false), ("goal", true), ("éééééééééééééééé", true), ("ééééééééééééééééx", false)]
+    {
+        let input = skein_lib::bytes::concat(&[
+            br#"{"act":"repair","numbers":[4],"words":"fix","way":""#,
+            name.as_bytes(),
+            br#""}"#,
+        ]);
+        let decoded = decided(b"finding", &input);
+        if fits {
+            let engine::Tool::Finding(Call::Triage { act: f::Triage::Repair(act), .. }) = decoded.unwrap().tool else {
+                panic!("a repair")
+            };
+            assert_eq!(act.way.as_deref(), Some(name.as_bytes()));
+        } else {
+            assert!(decoded.is_err(), "name outside the byte bounds");
+        }
     }
 }

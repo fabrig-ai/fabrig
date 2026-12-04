@@ -5,7 +5,7 @@ use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::List;
 
 // T1 names every decoder shape, including the alternative-only objects.
-const SHAPES: [Shape; 102] = [
+const SHAPES: [Shape; 101] = [
     Shape::File,
     Shape::Item,
     Shape::Setting,
@@ -89,7 +89,6 @@ const SHAPES: [Shape; 102] = [
     Shape::ProjectLanding,
     Shape::LandingFlakes,
     Shape::RepairSettings,
-    Shape::RepairGoalSettings,
     Shape::ProjectGates,
     Shape::LandingCombineSettings,
     Shape::RepositoryGatesSettings,
@@ -559,8 +558,7 @@ fn optional_worker(field: &Field) -> bool {
 
 fn optional_landing(field: &Field) -> bool {
     field.shape == Shape::ProjectLanding
-        || (field.shape == Shape::RepairSettings && field.name != b"goal")
-        || (field.shape == Shape::RepairGoalSettings && field.name == b"llm")
+        || field.shape == Shape::RepairSettings
         || field.shape == Shape::LandingCombineSettings
         || (field.shape == Shape::RepositoryGatesSettings && [b"gates".as_slice(), b"tiers"].contains(&field.name))
         || (field.shape == Shape::GateCheckSettings
@@ -572,7 +570,7 @@ fn optional_landing(field: &Field) -> bool {
 }
 
 fn optional_follow(field: &Field) -> bool {
-    (field.shape == Shape::Follow && [b"start".as_slice(), b"producer"].contains(&field.name))
+    (field.shape == Shape::Follow && [b"start".as_slice(), b"way"].contains(&field.name))
         || (field.shape == Shape::FollowSource && [b"branch".as_slice(), b"paths"].contains(&field.name))
         || (field.shape == Shape::FollowTarget && field.name == b"branch")
 }

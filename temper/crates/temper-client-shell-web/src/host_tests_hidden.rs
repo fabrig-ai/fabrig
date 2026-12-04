@@ -282,9 +282,6 @@ fn initial_document(
                     attending: List::with_capacity(0),
                     attending_more: 0,
                 }),
-                f::Watch::Drafts(_) => {
-                    wire::drafts_panel(&f::DraftsPanel { project: PLAYGROUND_PROJECT, drafts: List::with_capacity(0) })
-                }
                 // Home waits for this answer before drawing a question from the project inbox.
                 f::Watch::Decided(_) => wire::decisions(&f::Decisions {
                     project: PLAYGROUND_PROJECT,
@@ -326,6 +323,7 @@ fn status() -> f::ProjectStatus {
         writing: false,
         recent_main: List::with_capacity(0),
         writing_since: None,
+        brief_deferred: false,
         brief: Some(f::StatusBrief {
             points: List::from_boxed(Box::new([b"The first box is ready to pack.".as_slice().into()])),
             purposes: List::from_boxed(Box::new([f::StatusPurpose {

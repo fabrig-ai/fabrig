@@ -56,9 +56,6 @@ impl Domain {
         if subject == crate::status_subject(project) {
             return Some(Document::Status(self.status_view(project, party, now, limits)));
         }
-        if subject == crate::drafts_subject(project) {
-            return Some(Document::Drafts(self.drafts_view(project)));
-        }
         if subject == changes_subject(project) {
             return Some(Document::Changes(self.changes_view(project, now, limits)?));
         }

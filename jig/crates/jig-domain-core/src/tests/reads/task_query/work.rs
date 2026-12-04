@@ -1,0 +1,221 @@
+//! Work membership in query rows and the root's names across retention.
+use super::all;
+use crate::engine::{Peer, application, store};
+use crate::reads::{Answer, EndedGroup, EndedValue, Read};
+use crate::tests::{request_context::recipe, *};
+
+const ROOT: u64 = 1;
+const MEMBER: u64 = 2;
+const LEAF: u64 = 3;
+const PLAIN: u64 = 4;
+const PARTY: tasks::Party = tasks::Party::Person(1);
+const PERIOD: tasks::Funder = tasks::Funder::Period { project: 1, period: 1 };
+
+fn work(core: &mut Core, limits: &Limits, names: &tasks::WorkRecipes) -> tasks::Recipes {
+    let agent = tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1));
+    let edge = tasks::recipes::Edge { recipe: b"child".as_slice().into(), at_most: Some(1) };
+    let mut start = recipe(b"start", agent.clone(), Box::new([edge]));
+    start.template.flags.listed = true;
+    let set = tasks::Recipes {
+        name: names.name.clone(),
+        shown: names.shown.clone(),
+        source: names.source.clone(),
+        revision: names.revision,
+        parameters: Box::new([]),
+        recipes: Box::new([start, recipe(b"child", agent, Box::new([]))]),
+    };
+    let mut root = new_row(core, ROOT, PERIOD, None);
+    root.flags.listed = true;
+    root.recipe = Some(b"start".as_slice().into());
+    root.recipes = Some(Box::new(set.clone()));
+    fixtures::make_batch(core, limits, PARTY, Box::new([root]));
+    let mut child = new_row(core, MEMBER, tasks::Funder::Task(ROOT), None);
+    child.authority.delegation.depth =
+        core.tasks.task(ROOT).unwrap().authority.delegation.depth.checked_sub(1).unwrap();
+    child.recipe = Some(b"child".as_slice().into());
+    fixtures::make_batch(core, limits, tasks::Party::Task(ROOT), Box::new([child]));
+    assert!(core.tasks.task(MEMBER).is_some());
+    set
+}
+
+fn original() -> tasks::WorkRecipes {
+    tasks::WorkRecipes {
+        name: b"sample".as_slice().into(),
+        shown: b"Starting work".as_slice().into(),
+        source: Box::new([255, 0]),
+        revision: 1,
+    }
+}
+
+#[test]
+fn live_query_lines_name_their_work_and_only_roots_name_its_recipes() {
+    let (mut core, mut limits) = tree_core();
+    limits.documents.rows = 4;
+    let original = original();
+    work(&mut core, &limits, &original);
+    let mut leaf = new_row(&core, LEAF, tasks::Funder::Task(ROOT), None);
+    leaf.authority.delegation.depth = 0;
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Task(ROOT), Box::new([leaf]));
+    let plain = new_row(&core, PLAIN, PERIOD, None);
+    fixtures::make_batch(&mut core, &limits, PARTY, Box::new([plain]));
+
+    let rows = lines(&core, &limits, 1, &all(), &Window { rows: 4, after: None }).unwrap().lines;
+    let [root, child, leaf, plain] = rows.as_slice() else { panic!("four live rows: {rows:?}") };
+    assert_eq!((root.chip.number, root.work, root.recipe.as_deref()), (ROOT, ROOT, Some(b"start".as_slice())));
+    assert_eq!(root.recipes.as_ref(), Some(&original));
+    assert_eq!((child.chip.number, child.work, child.recipe.as_deref()), (MEMBER, ROOT, Some(b"child".as_slice())));
+    assert_eq!(child.recipes, None);
+    assert_eq!((leaf.chip.number, leaf.work, &leaf.recipe, &leaf.recipes), (LEAF, ROOT, &None, &None));
+    assert_eq!((plain.chip.number, plain.work, &plain.recipe, &plain.recipes), (PLAIN, 0, &None, &None));
+}
+
+fn end(core: &mut Core, limits: &Limits, task: u64) -> (Box<tasks::TaskRecord>, Box<tasks::TaskSummary>) {
+    send_task(
+        core,
+        limits,
+        tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(1)),
+            by: PARTY,
+            operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
+        },
+    );
+    send_task(core, limits, tasks::Event::EffectsSettled { task });
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits };
+    let mut child = Queue::uncapped();
+    tasks::step(&mut core.tasks, &env.with(limits.tasks), tasks::Event::Settled { task }, &mut child);
+    let mut saved = crate::routing::task::tag_task_outputs(core, &env, child);
+    let (mut record, mut summary) = (None, None);
+    while let Some(output) = saved.pop() {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(stored)))) = output {
+            if let tasks::Stored::Ended(row) = stored {
+                record = Some(row);
+            } else if let tasks::Stored::Summary(row) = stored {
+                summary = Some(row);
+            }
+        }
+    }
+    assert!(core.tasks.task(task).is_none());
+    (record.expect("ended record"), summary.expect("summary"))
+}
+
+fn retained(core: &mut Core, limits: &Limits, read: Read, row: crate::reads::Row) -> Answer {
+    core.reclaim();
+    let Peer::Store(store::Out::Load { load, .. }) = read_start(core, limits, 10, read) else {
+        panic!("retained read loads")
+    };
+    loaded_answer(core, limits, load, store::Answer::Rows(store::Rows::Read { rows: Box::new([row]), next: None }))
+        .unwrap()
+}
+
+fn ended_line(
+    core: &mut Core,
+    limits: &Limits,
+    root: &tasks::TaskRecord,
+    owner: Option<tasks::TaskRecord>,
+    summary: Option<Box<tasks::TaskSummary>>,
+) -> TaskLine {
+    let query = TaskQuery { phase: Some(PhaseClass::Ended), ..all() };
+    let index = tasks::EndedByProject {
+        project: root.project,
+        label: root.label,
+        ended_at: root.ended_at.unwrap(),
+        task: root.number,
+    };
+    let mut row = stored_row(Record::Tasks(tasks::Stored::EndedByProject(index)), owner);
+    row.summary = summary;
+    let Answer::Tasks(page) = retained(core, limits, Read::Tasks { query, live: None, ended: None }, row) else {
+        panic!("query page")
+    };
+    let EndedGroup::Rows { rows, .. } = page.ended else { panic!("ended rows") };
+    rows.get(0).expect("ended root line").clone()
+}
+
+fn assert_root_names(core: &mut Core, limits: &Limits, root: &tasks::TaskRecord, names: Option<&tasks::WorkRecipes>) {
+    let row = stored_row(Record::Tasks(tasks::Stored::Ended(Box::new(root.clone()))), None);
+    let Answer::Ended(read) = retained(core, limits, Read::Task { task: ROOT }, row) else { panic!("ended root read") };
+    let EndedValue::Task { document, .. } = read.value else { panic!("task document") };
+    assert_eq!((document.work, document.recipe.as_deref()), (ROOT, Some(b"start".as_slice())));
+    assert_eq!(document.recipes.as_ref(), names);
+    let line = ended_line(core, limits, root, Some(root.clone()), None);
+    assert_eq!((line.work, line.recipe.as_deref(), line.recipes.as_ref()), (ROOT, Some(b"start".as_slice()), names));
+}
+
+fn restore_member(core: &mut Core, limits: &Limits) {
+    let work = core.tasks.work_record(ROOT).unwrap().clone();
+    let member = core.tasks.task(MEMBER).unwrap().clone();
+    let stub = *core.tasks.stub(ROOT).unwrap();
+    let period = *core.tasks.funding(PERIOD).unwrap();
+    let pool = *core.tasks.funding(member.funder).unwrap();
+    core.tasks = fixtures::fresh_tasks(core, limits);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.tasks };
+    let mut out = Queue::uncapped();
+    for record in [
+        tasks::Stored::Ledger(period),
+        tasks::Stored::Ledger(pool),
+        tasks::Stored::Work(Box::new(work)),
+        tasks::Stored::Live(Box::new(member)),
+        tasks::Stored::Stub(stub),
+    ] {
+        tasks::step(&mut core.tasks, &env, tasks::Event::Restore { record }, &mut out);
+    }
+    tasks::step(&mut core.tasks, &env, tasks::Event::Check, &mut out);
+    tasks::step(&mut core.tasks, &env, tasks::Event::Restored, &mut out);
+    assert_eq!(core.tasks.restore_failure(), None, "restore detached member");
+}
+
+#[test]
+fn ended_root_reads_and_lines_use_live_names_then_the_names_kept_at_its_end() {
+    let (mut core, limits) = tree_core();
+    core.people = watch_core().0.people;
+    let initial = original();
+    let mut set = work(&mut core, &limits, &initial);
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Move {
+            operation: tasks::Move { task: MEMBER, reason: Box::new([]) },
+            reply_to: ReplyTo::new(Token::new(1)),
+            person: 1,
+            period: 1,
+            pool_budget: 500,
+            period_budget: 1000,
+        },
+    );
+    let (root, summary) = end(&mut core, &limits, ROOT);
+    let newer = tasks::WorkRecipes {
+        name: b"newer".as_slice().into(),
+        shown: b"Moved work".as_slice().into(),
+        source: Box::new([255, 1]),
+        revision: 2,
+    };
+    set.name = newer.name.clone();
+    set.shown = newer.shown.clone();
+    set.source = newer.source.clone();
+    set.revision = newer.revision;
+    let out = watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::Application(application::In::MoveRecipes { root: ROOT, recipes: Box::new(set) }),
+    );
+    let mut moved = None;
+    for output in &out {
+        if let Output::Port(Request::Now(Peer::Application(application::Out::RecipesMoved { root, result }))) = output {
+            moved = Some((*root, result));
+        }
+    }
+    assert_eq!(moved, Some((ROOT, &Ok(2))));
+    assert_root_names(&mut core, &limits, &root, Some(&newer));
+    restore_member(&mut core, &limits);
+    assert_root_names(&mut core, &limits, &root, Some(&newer));
+
+    drop(end(&mut core, &limits, MEMBER));
+    assert!(core.work(ROOT).is_none());
+    assert_root_names(&mut core, &limits, &root, Some(&initial));
+    let line = ended_line(&mut core, &limits, &root, None, Some(summary));
+    assert_eq!((line.work, line.recipe.as_deref(), line.recipes), (ROOT, Some(b"start".as_slice()), Some(initial)));
+
+    // A previous-layout ended root names the work and recipe, but kept no names.
+    let mut old = root;
+    old.kept_recipes = None;
+    assert_root_names(&mut core, &limits, &old, None);
+}

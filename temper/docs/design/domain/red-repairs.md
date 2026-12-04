@@ -1,15 +1,16 @@
 # Red repairs
 
 Provisional, 2026-11-19, from `../draft/after-landing-repairs.md`,
-sections 7 and 8, and revised 2026-11-30 from the triager-acts draft:
-the triager judges, code checks. A red finding (`red-findings.md`) is
+sections 7 and 8, revised 2026-11-30 from the triager-acts draft:
+the triager judges, code checks; and revised 2026-12-03 from
+`../draft/ways-only.md`, 5.5: a repair starts a way. A red finding (`red-findings.md`) is
 the project's triager's (`areas.md`, section 6) to sort: a routine one
-gets a repair goal with no one asked, one that needs a product decision
+gets a repair with no one asked, one that needs a product decision
 is escalated to a person (`escalations.md`), a flake is dropped and
-wrong blame is moved. A repair goal is made by one act for the findings
-it settles, which judges in its own decision whether the project's
+wrong blame is moved. A repair is one act for the findings
+it settles, starting a piece of work in a way (`ways/README.md`), which judges in its own decision whether the project's
 classes let an agent start it, at most `repair_goals` live at once and
-`repair_attempts` a finding, and every goal a red finding is routed to
+`repair_attempts` a finding, and every task a red finding is routed to
 is judged at its end by the tier that filed it. What waits is section
 11.
 
@@ -22,21 +23,22 @@ is judged at its end by the tier that filed it. What waits is section
 - **`blame`** (section 3) moves a finding's blame to a landing the
   landing log holds on the tier's branch, or to none, with why; its
   strength becomes `moved`.
-- **`repair`** (section 4) makes one goal for one or more red findings
-  of one repository, of kind 4's `repairs.goal` shape, as the triager's
-  delegate, in one decision that judges the project's routine-repair
-  class, routes each finding to the goal, counts its attempt and writes
+- **`repair`** (section 4) starts one piece of work for one or more red
+  findings of one repository, in the way its `way` names or the
+  triager's default, as the triager's delegate, in one decision that
+  judges the project's routine-repair class, routes each finding to the
+  work's root, counts its attempt and writes
   the decision under Decided for you; refused as 4.2 lists, each
   refusal saying what to do. With `answered`, it starts on a person's
   answer instead (4.1).
 - **What it would meet** is shown to the finding's holder as it reads
   the finding (`red-findings.md`, section 4, *Read by its holder*), so
   the triager sees a refusal coming.
-- **Judged at its end** (section 5): every goal a red finding is routed
-  to, a repair goal or any other, is judged by its finding's tier. A
+- **Judged at its end** (section 5): every task a red finding is routed
+  to, a repair's root or any other, is judged by its finding's tier. A
   finding the run passes is cleared; one it still fails goes back to its
-  holder `new`, with its tests and why; a cancelled goal's go back at
-  once. A repair goal past `repair_deadline` ends failed.
+  holder `new`, with its tests and why; a cancelled task's go back at
+  once. A repair's root past `repair_deadline` ends failed.
 - **Then a person** (section 6): where the classes ask, past
   `repair_attempts`, or after a cancel, `repair` refuses the finding,
   and the triager escalates it.
@@ -74,18 +76,20 @@ is judged at its end by the tier that filed it. What waits is section
   - It carries the answer out with the finding's acts: `repair` with
     `answered` where the answer took the repair choice, its words
     carrying the decision; otherwise `backlog`, `drop` or `hand`, as the
-    answer's words say. A repair goal's own question that needs a
+    answer's words say. A repair's own question that needs a
     product decision goes the same way.
 - **On a refusal** it does what the refusal's words say (4.2): escalate,
-  wait for a repair goal's end or an escalation's answer, or move the
+  wait for a repair's end or an escalation's answer, or move the
   blame first. A refused act changes nothing, so a retry after a
   correction is a new act.
 - **A flake,** a failure of load or of the machine that failed again
   alone: dropped, saying so. It stays uncleared, so it files nothing
   more until a run passes it (`red-findings.md`, section 7).
 - **Blamed wrongly:** moved with `blame` (section 3), then sorted as
-  above. Suspected blame is confirmed or moved before any repair: the
-  charter says so; `repair` doesn't refuse it.
+  above. The triager reads the finding's current blame, not just its
+  filing body. It keeps `owned` or `moved` blame if still right and
+  confirms or moves `suspected` blame on evidence before any repair:
+  the charter says so; `repair` doesn't refuse it.
 - **A culprit still live,** a goal whose changes land straight into
   main, may have its red routed to it (`findings.md`, section 6), as
   news would have reached it; it is judged at its end (section 5).
@@ -100,7 +104,11 @@ is judged at its end by the tier that filed it. What waits is section
   section 1) holds as a landing of the finding's repository on the
   branch its tier follows. The finding's blame then names that landing
   alone, with its members' goals, milestones and persons as filing
-  takes them (`red-findings.md`, section 3).
+  takes them (`red-findings.md`, section 3). If the log no longer holds
+  the commit, the act can name it only when it is the finding's sole
+  `owned` or `moved` landing. It then keeps that landing's recorded goals,
+  milestones and persons. A tier must still follow a branch, and a
+  landing the log holds on another branch is refused.
 - **To none:** no landing.
 - **Either way** its strength becomes `moved`, and the move's author
   (the acting task or party) and its why, 1 to 200 bytes in a line, are
@@ -119,24 +127,25 @@ is judged at its end by the tier that filed it. What waits is section
 - **A many finding** given ids later keeps a moved blame as moved
   (`red-findings.md`, section 5 turns only filed blame suspected).
 
-## 4. Repair goals
+## 4. Repairs
 
 ### 4.1 The act
 
 - **`repair`,** an act of the `finding` tool and of `temper ctl finding
   repair FINDING... TEXT`, by the findings' holder or a project owner:
   one to 16 findings of one project and the triager's words, 1 to
-  4,096 bytes; and optionally `answered`, below.
+  4,096 bytes; optionally `way`, the name of the way it starts (4.3);
+  and optionally `answered`, below.
 - **One decision:** the root checks the act (4.2), judging the class
-  among its checks, makes the goal (4.3) and, in the same decision,
-  writes each finding: `routed`, its `goal` the new goal, and its
-  repair (section 8): the goal, its attempts one more, not cancelled,
-  its deadline the goal's. Each finding's goal hears it as a route's
+  among its checks, starts the way (4.3) and, in the same decision,
+  writes each finding: `routed`, its `goal` the work's root, and its
+  repair (section 8): the root, its attempts one more, not cancelled,
+  its deadline the root's. Each finding's root hears it as a route's
   news (`findings.md`, section 6). A restart replays the act's answer,
-  through the tool call's key or ctl's `--key`, and makes no second
-  goal.
-- **Its answer** names the goal: `Repair goal G made for findings P/N,
-  P/M.`
+  through the tool call's key or ctl's `--key`, and starts nothing
+  twice.
+- **Its answer** names the root, whatever the way made: `Repair started
+  for findings P/N, P/M: task G.`
 - **The class, judged in the act:** for a task's `repair` without
   `answered`, the root judges the project's classes (kind 8, or its
   stock, as `decided` takes them, `forge/attention.md`, section 6) for
@@ -145,17 +154,17 @@ is judged at its end by the tier that filed it. What waits is section
   Away at the decision's wall and the caller's `Asks: always`
   (`forge/attention.md`, section 5). A party's `repair` is its person's
   own act: no class is judged and no row written.
-  - *Decided:* the goal is made, and in the same decision a
+  - *Decided:* the work is started, and in the same decision a
     Decided-for-you row is written for that person, as `decided` writes
     one: its question the words' title line (4.4) and `?`, "Repair 10
     tests that broke when handed-work tracking landed?", or `Start a
-    repair goal for findings P/N, P/M?` for words with no title line;
-    its options `A repair goal` and `Ask you`, `took` the first; its
+    repair for findings P/N, P/M?` for words with no title line;
+    its options `Start the repair` and `Ask you`, `took` the first; its
     `why` the line after the title line's empty line, since the title
     is the question, or the words' first line where they have no title
     line, cut on a character to 400 bytes, a carriage return ending it
     dropped, and empty where no line follows; its reach the
-    judgement's, and `goal` the new goal. Room for the row is
+    judgement's, and `goal` the work's root. Room for the row is
     checked before anything is made: where the project's rows leave
     none (`forge.decided_per_project`), the act is refused as asked and
     nothing is made.
@@ -173,19 +182,19 @@ is judged at its end by the tier that filed it. What waits is section
   named a repair choice and whose answer took it (`escalations.md`,
   section 5), made by the caller and holding every finding of the call.
   The class isn't judged, nor `repair_attempts`, the cancel's refusal or
-  `repair_goals`, since the person decided: the goal counts in no cap,
+  `repair_goals`, since the person decided: the work counts in no cap,
   its findings' repair marked `answered`. Repairs off, the funds and
   what jig refuses still refuse it, and no row is written. The act
   consumes the escalation in its decision, so a second `answered`
   naming it is refused.
 - **Overturned:** a repair's row is overturned as any row is
   (`forge/attention.md`, section 5), and the client's message to the
-  triager names the row's goal and quotes its question, so a titled
+  triager names the row's root and quotes its question, so a titled
   repair's says what broke: "I overturn your decision. Repair 10 tests
-  that broke when handed-work tracking landed? You took A repair goal.
-  Cancel goal G if it is still live; …". The triager cancels it where it is
-  live, and its findings come back as a cancelled goal's do (5.3), so
-  their next `repair` is refused and the triager escalates them; a goal
+  that broke when handed-work tracking landed? You took Start the
+  repair. Cancel task G if it is still live; …". The triager cancels it where it is
+  live, and its findings come back as a cancelled task's do (5.3), so
+  their next `repair` is refused and the triager escalates them; a root
   already ended has its judging stand.
 
 ### 4.2 Refused
@@ -193,7 +202,7 @@ is judged at its end by the tier that filed it. What waits is section
 Refused, naming why, in these words, checked in this order, a refusal
 changing nothing. Each says what the triager does next, as its charter
 says (section 9): a class's refusal, `ask before repairing`, and the
-funds' are escalated; the cap's waits for a repair goal's end, which
+funds' are escalated; the cap's waits for a repair's end, which
 wakes it; an open escalation's waits for its answer, or for its
 withdrawal; `authorizes no repair` carries the escalation's answer out
 as its words say; any other is done as its words say. The class's
@@ -203,9 +212,8 @@ place matches the holder's read (`red-findings.md`, section 4, *Read by
 its holder*).
 
 - `repairs are off in project P`, where kind 4 has no `repairs`, and
-  `repairs are off in project P: FIELD`, where a start found them
-  incomplete (section 7), FIELD the first it found: `goal.charter`,
-  `goal.llm` or `tasks.spec_bytes`;
+  `repairs are off in project P: tasks.spec_bytes`, where a start found
+  the deployment's bound too small (section 7);
 - `no triager stands in project P`, where kind 15 resolves to no
   standing task (`areas.md`, section 4);
 - `finding P/N is not yours: its owner is HOLDER`, as any act is;
@@ -213,6 +221,15 @@ its holder*).
   finding of another kind, one with no blame, or one cleared;
 - `finding P/N is STATE, not new`;
 - `findings P/N and P/M are in two repositories`;
+- the way's (4.3), in the words a standing role's start meets them
+  (`ways/README.md`, 2 and 10), in their order: for a task, a grant
+  that doesn't read, `way` named where the triager has no grant, and a
+  way its grant doesn't name; then `project P's ways are not read yet;
+  repair again once they are`; then a way not offered, no default, a
+  landing exit named and a way that doesn't resolve; then a way whose
+  start is neither an agent nor a change, ``way `milestone` starts with
+  a gathering; a repair starts a way whose start is an agent or a
+  change``, `a person` in place of `a gathering` for a person's start;
 - without `answered`: `ask before repairing finding P/N again`, where a
   finding's attempts reached `repair_attempts`, or its last goal was
   cancelled;
@@ -224,39 +241,59 @@ its holder*).
 - without `answered`, by a task: `routine repairs ask in project P:
   escalate findings P/N, P/M`, where the class asks or its row has no
   room (4.1);
-- without `answered`: `project P has its K repair goals live: goal G,
-  goal H`, where `repair_goals` are live (section 6);
-- `the triager's period has L left, short of the repair goal's budget
-  B`, L what its numbers leave (budget less spent, spent below and
+- without `answered`: `project P has its K repairs live: task G, task
+  H`, where `repair_goals` are live (section 6);
+- `the triager's period has L left, short of the repair's budget B`,
+  B its budget (4.3), L what its numbers leave (budget less spent, spent below and
   reserved), since money waits for its person (`agent/standing.md`,
   section 5);
 - a making jig refuses (a model, the delegation's room or depth), in
   its refusal's words.
 
-### 4.3 The goal
+### 4.3 The work
 
-- **Its shape** is kind 4's `repairs.goal` (section 7): an agent of its
-  `charter`, its `llm` (none: the charter's default), its tracked
-  `priority` and its `budget`. Its label and flags are the deployment's
-  goal template's (template 2, as the `goal` tool takes them,
-  `route/goal.rs`), ended by its closer, procedure 6 of the forge's
-  connector, as template 4's goal is; it holds its own branch as a goal
-  `goal start` makes does (`forge/branches-closer.md`, section 1;
-  `GOAL_BRANCH_SYMBOL`), so it lands as any goal does, ending at
-  landing.
+- **Its way** (`../draft/ways-only.md`, 5.5): the act's `way`, else the
+  triager's default, the first way its grant names that the project
+  offers and that isn't a landing exit, or with no grant the project's
+  default (`ways/README.md`, 2 and 10). The ways offered are the
+  project's, or the stock's where its revision holds no `ways.toml` or
+  it has no home, so a repair always starts a way, in any project. The
+  triager's grant bounds a task's act alone: a party's act may name any
+  way the project offers, the work still the triager's.
+- **Resolved as a start resolves it** (`ways/README.md`, 4), at the
+  project's newest revision, the triager's person its person requester.
+  Its start is an agent or a change: a gathering, which jig admits only
+  as a party's root, and a person, whom an escalation asks instead
+  (`escalations.md`), are refused (4.2). Its inputs: the findings'
+  repository as `repository`, where the start takes one (a change, or an
+  agent holding a branch, as `ways/README.md`, 2 refuses it elsewhere);
+  4.4's words; no values of its own, so its charter, models, priority,
+  tracking, closer, branch and gates are the way's through the layers
+  (`ways/README.md`, 3). The stock `goal` makes an agent holding its own
+  branch that lands whole (`forge/branches-closer.md`, section 1); the
+  stock `change`, one change into the repository's landing branch.
+- **Its budget:** the way's where the layers give one, refused where
+  the triager's period leaves less (4.2), never cut; else as the
+  triager's own call starting it takes one: half of what the period
+  leaves for an agent (`agent/tools-goal.md`, 1), a change's spend for
+  a change (`agent/tools-change.md`, 1).
 - **The triager's delegate,** whoever acted: made by the root for the
   standing triager, funded from its period's budget (`Funder::Task`),
-  its authority the triager's narrowed as the `goal` tool narrows a
-  goal's (forge read and change grants, no role kinds, one level
-  shallower), its contract a report within `tasks.result_bytes`. The
-  goal's questions and result reach the triager as its own delegate's;
-  each result wakes it, and it starts what waits.
-- **Made as jig makes a root-made goal** (jig's
+  its authority the triager's narrowed as a role's start narrows it, one
+  level shallower, its contract the start recipe's. Its questions and
+  result reach the triager as its own delegate's; each result wakes it,
+  and it starts what waits.
+- **A work of its own beneath the triager:** it carries the way's
+  recipes and is made from the start recipe, the root of a work started
+  beneath the triager (jig's `domain/tasks/recipes.md`, 3), so whatever
+  it starts follows the way's edges.
+- **Made as jig makes an application's goal for a task** (jig's
   `domain/authority.md`, 6.3): a number allocated as a follow's task
-  is, then `RepairSeed::goal`, in the decision that takes the act.
+  is, then the seed's making with the recipes, checked first
+  (`Core::check_make`), in the decision that takes the act.
 - **Its deadline** is `repair_deadline` after its making, kept on its
   findings' repair. The forge wakes at it (as it wakes for a change's
-  wait, `next_wall_deadline`) and asks the root to end the goal failed,
+  wait, `next_wall_deadline`) and asks the root to end the work's root failed,
   once, through jig's failing by the application (jig's
   `domain/tasks/lifecycle.md`, section 13), its reason `past its repair
   deadline of H hours`. jig's own deadline is not set on it, so jig
@@ -278,7 +315,7 @@ Fixes-finding: M
 
 Finding P/N: TITLE
 Attempt A of R.
-Still failing after goal G: K of its tests.
+Still failing after task G: K of its tests.
 ID
 BODY
 ```
@@ -309,8 +346,8 @@ BODY
   answer. Where nothing follows the title line's empty line, WORDS and
   the empty line after them are left out.
 - **Each finding,** oldest first: its number and title, its attempt
-  (this goal's, of `repair_attempts`), where it was tried before the
-  goal before and the tests still failing then, one id a line, then its
+  (this repair's, of `repair_attempts`), where it was tried before the
+  task before and the tests still failing then, one id a line, then its
   body.
 - **Cut** to the bound from the last finding back, whole findings
   dropped, then `and more: finding P/N, finding P/M` naming the rest;
@@ -343,7 +380,7 @@ is at its size's mark:
   document's row and the client wire's, none in a row from before. The
   client's row names it.
 - **Overturning a row with a goal:** the client's message to the task
-  ends `Cancel goal G if it is still live; its findings come back to
+  ends `Cancel task G if it is still live; its findings come back to
   you, and their next repair asks me.` in place of asking again, within
   the message's 512 bytes as the question is cut.
 
@@ -351,7 +388,8 @@ is at its size's mark:
 
 ### 5.1 What is judged
 
-- **Any goal a red is routed to,** by `repair`, by `route` (the
+- **Any task a red is routed to,** a repair's root, a goal or a change,
+  by `repair`, by `route` (the
   culprit's live goal included), by a goal started on a person's
   answer, or as its red is filed under `wait: cleared`
   (`red-findings.md`, 2): at its end, each uncleared blamed red finding
@@ -367,7 +405,8 @@ is at its size's mark:
 
 - **Ended done or failed, having landed:** its last landing is the
   newest the landing log holds of the findings' repository whose members
-  name the goal. It is judged by the first judged run of the tier whose
+  name the task: as their goal, or as the change itself where the task
+  is a change, as the stock `change` way's root is. It is judged by the first judged run of the tier whose
   range holds that landing, as the log's verdict of that tier on it
   marks it. Where that tier already judged it, at once, by the tier's
   last judged run.
@@ -397,13 +436,13 @@ is at its size's mark:
 - **Back to its holder:** each finding the run still fails goes back
   `new`, its goal none, its holder's again by the rule (`areas.md`,
   section 4), with its tests still failing on its repair and why kept as
-  a hand-off's is, its hander none: `repair goal G ended and TIER run M
-  still fails K of its tests` (`goal G ended…` for a goal `repair`
-  didn't make; `TIER's last run` where the tier's record keeps no run
+  a hand-off's is, its hander none: `repair task G ended and TIER run M
+  still fails K of its tests` (`task G ended…` for a task `repair`
+  didn't start; `TIER's last run` where the tier's record keeps no run
   number, one from before it kept one). Its holder hears it as a
   hand-off (`areas.md`, section 5), the news's third line `Back: WHY`.
-- **Cancelled:** a cancelled goal's findings go back at once, the same
-  way, with why `repair goal G was cancelled` (`goal G was cancelled`),
+- **Cancelled:** a cancelled task's findings go back at once, the same
+  way, with why `repair task G was cancelled` (`task G was cancelled`),
   and their repair marks the cancel.
 
 ## 6. Then a person, and the cap
@@ -411,12 +450,12 @@ is at its size's mark:
 - **Then a person:** where the classes ask, past `repair_attempts`, or
   after a cancel, `repair` refuses the finding (4.2). The triager then
   escalates it (`escalations.md`), or backlogs or drops it. A repair the
-  answer chose is `repair` with `answered` (4.1): made as any repair
-  goal, judged at its end as one, and counting in no cap.
-- **The cap:** a repair goal is live from its making to its end; the
-  live ones are the distinct goals the project's findings' repairs name
+  answer chose is `repair` with `answered` (4.1): started as any
+  repair, judged at its end as one, and counting in no cap.
+- **The cap:** a repair's root is live from its making to its end; the
+  live ones are the distinct roots the project's findings' repairs name
   with a deadline kept and not `answered`, at most `repair_goals`. The
-  forge clears a goal's deadline from its findings at its end.
+  forge clears a root's deadline from its findings at its end.
 
 ## 7. Kind 4's `repairs`
 
@@ -428,42 +467,25 @@ is at its size's mark:
   | `repair_goals` | 2 | 1 to 16 |
   | `repair_attempts` | 2 | 1 to 8 |
   | `repair_deadline_ms` | 86,400,000 (24 hours) | one hour to 7 days |
-  | `goal` | none: required | its members all required but `llm` |
 
-  `goal`'s members: `charter`, a charter number; `llm`, the `llm` form
-  a template takes (`../../../crates/temper-docs/help/reference/settings-fields.md`, *llm*),
-  or `null` for the charter's default; `priority`, a tracked priority,
-  `u32`; `budget`, the goal's spend, above the rules'
-  `minimum_run_spend`.
-- **`llm` is kept as written,** by the catalogue's names, in the
-  setting, the store and the client's wire: the root resolves it to
-  the catalogue's numbers when it judges a proposal and at each start
-  (below), and the act reads the resolved one. Nothing renumbers an
-  application kind's value when the catalogue changes, as jig does its
-  templates', so a kept number could name another model after a
-  redeploy; a kept name is resolved or found gone. A proposal and a
-  rendering need no catalogue: the entrances that decode kind 4 hold
-  none.
+  What a repair starts, and its charter, models, priority and budget,
+  are its way's (4.3): `goal`, the shape of a repair goal the member
+  held before ways, is retired (`../draft/ways-only.md`, 5.5).
 - **In a settings file** as kind 4's other members, `{"wait":
-  "landed", "repairs": {"repair_goals": 2, "goal": {"charter": 5,
-  "llm": null, "priority": 0, "budget": 2000000}}}`, absent members at
-  their defaults; rendered omitting defaults.
+  "landed", "repairs": {"repair_goals": 2}}`, absent members at their
+  defaults; rendered omitting defaults. A `goal` member is refused as
+  an unknown member, as kind 4's other retired members are.
 - **Judged when proposed:** refused without `wait: landed` (`repairs:
-  needs wait landed`); a member out of bounds; `goal` missing or a
-  member of it missing; a charter the deployment lacks or that runs no
-  agent (every charter jig holds is an agent's, `Executor::Agent`'s, so
-  a charter held is one that runs an agent); an `llm` whose names the
-  deployment's catalogue or the charter lacks.
-- **Checked at each start** complete again, against the deployment's
-  charters, models and limits as they then stand: a charter or model
-  gone, or `tasks.spec_bytes` below 8,192, turns the project's repairs
-  off until a save makes them whole and a start takes it. The start
+  needs wait landed`), and a member out of bounds.
+- **Checked at each start:** `tasks.spec_bytes` below 8,192 turns the
+  project's repairs off until a start finds it whole. The start
   goes on: it refuses nothing for it. Its report is `repair`'s
   refusal, naming the project and the field (4.2), since a start has
   no report of its own for a setting it can't honour. The root checks
-  it where the forge's records are restored (`route.rs`'s
-  `ForgeRestored`), and the forge holds which projects are off, in
-  memory, until the next start.
+  it as the engine opens, at its first revision (`route/kinds.rs`),
+  and the forge holds which projects are off, in memory, until the
+  next start. A way that no longer resolves turns nothing off: the
+  repair naming it is refused (4.2).
 - **Findings on:** the draft also refuses `repairs` without findings
   on; kind 4's `findings` member isn't built (`landing-settings.md`,
   1.1), so the check waits for that member.
@@ -491,27 +513,17 @@ is at its size's mark:
   - `BlameMove { by: Filer, why: Box<[u8]> }` and `FindingBlame`'s
     `moved: Option<BlameMove>`;
   - the setting as written: `RepairSettings { goals: u8, attempts: u8,
-    deadline_ms: u64, goal: RepairGoalSettings }`,
-    `RepairGoalSettings { charter: u32, llm: Option<NamedLlm>,
-    priority: u32, budget: u64 }`, `NamedLlm { account: Option<u32>,
-    main: NamedModel, subagents: Box<[NamedModel]>, later:
-    Option<NamedLater> }`, `NamedLater { main: NamedModel, subagents:
-    Box<[NamedModel]> }` and `NamedModel { model: Box<[u8]>, effort:
-    Option<Box<[u8]>>, speed: Option<Box<[u8]>> }`, its speed by name,
-    `standard` or none (jig's `domain/tasks/README.md`, section 3), its
-    store and wire records' `speed` an added field whose default is
-    none, a template's file form's members, and
-    `ProjectLanding`'s `repairs: Option<RepairSettings>`; in the store
-    and the client's wire, records of the same members;
+    deadline_ms: u64 }` and `ProjectLanding`'s `repairs:
+    Option<RepairSettings>`; in the store and the client's wire, records
+    of the same members;
   - the setting resolved at a start (section 7): `Repairs { goals: u8,
-    attempts: u8, deadline_ms: u64, goal: RepairGoal }`, `RepairGoal {
-    charter: u32, llm: Option<LlmChoice>, priority: u32, budget: u64
-    }`, `LlmChoice` jig's (`jig_domain_tasks`), in the forge's memory
+    attempts: u8, deadline_ms: u64 }`, in the forge's memory
     only, which `Domain::project_repairs(project) -> Result<&Repairs,
     Box<[u8]>>` answers, its `Err` 4.2's first refusal's words;
   - `Triage`'s variants `Repair(RepairAct)` and `Blame(BlameAct)`,
-    `RepairAct { more: Box<[u32]>, words: Box<[u8]> }` (the findings
-    past `TriageFinding`'s `number`) and `BlameAct { landing:
+    `RepairAct { more: Box<[u32]>, words: Box<[u8]>, way:
+    Option<Box<[u8]>> }` (the findings
+    past `TriageFinding`'s `number`, and the way named, 1 to 32 bytes) and `BlameAct { landing:
     Option<Commit>, why: Box<[u8]> }`; `FindingDone`'s `Repaired(u64)`
     and `Blamed`, and `TriageFindingAnswer`'s `Repaired(u64)`, the goal
     a repair made, beside `Triaged`. New refusals are
@@ -527,7 +539,7 @@ is at its size's mark:
   gains `answered: bool`, whether `repair` made its goal with
   `answered`, an added field, false in a repair from before; `RepairAct`
   gains `answered: Option<u64>`, which no answer's words need, so the
-  stored reply keeps none of it. The
+  stored reply keeps none of it, nor of `way`. The
   Decided-for-you row's `goal` is `forge/attention.md`, section 5's. The
   holder's read of a finding carries the lines of `red-findings.md`,
   section 4, *Read by its holder*, as words, stored nowhere.
@@ -542,20 +554,32 @@ is at its size's mark:
   version, as `findings` moved `decided`'s, the previous version's
   adapter handing its `finding` calls on unchanged. `answered`, an
   escalation's number, for `repair`, came with `escalate`
-  (`escalations.md`, section 6).
+  (`escalations.md`, section 6). `way`, a string of 1 to 32 bytes, for
+  `repair`, moves the host tools' contract to its next version
+  (`../protocol/wires.md`, 7), the version before's `finding` calls
+  handed on with no way.
+- **Retired with `goal`** (section 7): `RepairGoalSettings`, `NamedLlm`,
+  `NamedLater` and `NamedModel`, which nothing else reads, leave the
+  code and the store's and the client wire's texts with no tombstone:
+  a record takes none (`skein/docs/design/data/codec/README.md`, 3),
+  and no layout dev.fabrig.ai runs holds kind 4's `repairs`
+  (`temper/tests/codecs/deployed/`), so no plan toward one needs it. A
+  value written with `goal` reads at the layout after, `goal` skipped.
 - **ctl** (`../client/ctl/tools.md`): `finding repair FINDING...
-  TEXT [--answered E] --key KEY` (`../client/ctl/findings.md`, section
+  TEXT [--way NAME] [--answered E] --key KEY` (`../client/ctl/findings.md`, section
   5) and `finding blame FINDING (--landing COMMIT |
   --none) TEXT --key KEY`, FINDING as `P/N`, all of one project, COMMIT
-  40 or 64 hex digits, TEXT the act's words or the blame's why. They
-  send `TriageFinding` with the act and print `repair goal G made for
-  P/N, P/M`, or `blamed: P/N on landing COMMIT` (its first twelve
+  40 or 64 hex digits, TEXT the act's words or the blame's why, NAME the
+  way. They
+  send `TriageFinding` with the act, the wire's repair gaining `way`, an
+  added field, and print `repair started for
+  P/N, P/M: task G`, or `blamed: P/N on landing COMMIT` (its first twelve
   digits) or `blamed: P/N on no landing`; a refusal prints its words,
   exit 2.
 - **The client's wire** (`../client/forge/records.md`): `Triage` gains
-  `repair` and `blame`, and the triage answer the goal a repair made,
+  `repair` and `blame`, and the triage answer the root a repair started,
   in its next layout, unbridged (`../protocol/wires.md`, section 9).
-- **The worker** sees a repair goal as any goal.
+- **The worker** sees a repair's work as any work.
 
 ## 9. The stock
 
@@ -579,9 +603,11 @@ is at its size's mark:
   the red surfaces, calls `escalate`; a flake is dropped; wrong blame
   is moved first. They carry an answer out with `repair` and
   `answered`, `backlog`, `drop` or `hand`; on a refusal, do what its
-  words say; on an overturned repair, cancel its goal where it is live.
+  words say; on an overturned repair, cancel its task where it is live.
   They call no `decided` before a repair and build no person task by
-  hand. A routine `repair`'s words, and an answered one's, open with a
+  hand. A repair starts their default way, the first their grant names;
+  they name `way` for another way their grant names where its words fit
+  the repair better. A routine `repair`'s words, and an answered one's, open with a
   title line (4.4) saying in plain words what broke and since what,
   the culprit goal read from the red's blame: "Repair 10 tests that
   broke when handed-work tracking landed". What a person reads, the
@@ -596,27 +622,36 @@ Focused, each failing first, in the forge domain's library tests and
 the root's world (`temper-engine-domain-world`):
 
 - settings: kind 4's `repairs` round-trips a settings file with its
-  defaults; is refused without `wait: landed`, without `goal`, and with
-  an unknown charter or model; a start with a charter gone turns repairs
-  off;
-- repair: `repair` makes one goal of `repairs.goal`'s shape for two
-  findings, its title line within 60 characters, its words naming each
-  finding by `Fixes-finding: n`, each finding routed with attempt 1;
-  words opening with a title line give the goal that title, the rest
-  of the words below it; words with none, or with a first line past 60
-  characters, keep the code's title and the words whole;
+  defaults; is refused without `wait: landed`, and with a `goal` member
+  as unknown; a start with `tasks.spec_bytes` below 8,192 turns repairs
+  off; a stored value with `goal` reads at the layout after, `goal`
+  skipped;
+- repair: a party's `repair` in a project with no `.temper/` naming
+  `goal`, and a triager granted `goal` first naming none, each start the stock `goal`
+  for two findings: an agent holding its own branch, carrying the way's
+  recipes beneath the triager, its title line within 60 characters, its
+  words naming each finding by `Fixes-finding: n`, each finding routed
+  to it with attempt 1; a triager with no grant there starts the stock
+  `change`, a change into the findings' repository; a project's own way
+  named; words opening with a title line give the root that title, the
+  rest of the words below it; words with none, or with a first line
+  past 60 characters, keep the code's title and the words whole;
   refused at `repair_goals` live, past `repair_attempts`, after a
-  cancel, across two repositories and with `repairs` off; a restart
-  mid-decision makes the goal once;
-- judging: a repair goal that landed, whose run still fails its tests,
-  sends its finding back `new` with its why; one ended without landing
-  is judged at once; a cancelled one's findings go back at once; a goal
-  past `repair_deadline` ends failed and is judged; a finding routed by
-  `route` is judged at its goal's end;
+  cancel, across two repositories, with `repairs` off, and by each of
+  the way's refusals in 4.2's words, a gathering's and a way outside
+  the grant's among them; a restart mid-decision starts the work once;
+- judging: a repair's root that landed, a goal and a change, whose run
+  still fails its tests, sends its finding back `new` with its why; one
+  ended without landing is judged at once; a cancelled one's findings go
+  back at once; a root past `repair_deadline` ends failed and is judged;
+  a finding routed by `route` is judged at its goal's end;
 - blame: `blame` moves a finding's blame to another landing or to
-  none, its strength `moved`, its mover and why kept;
-- the class: on the stock tables, the triager's `repair` makes its goal
-  and writes its Decided-for-you row naming the goal, with no `decided`
+  none, its strength `moved`, its mover and why kept; after the log
+  drops a commit, confirming its `owned` or `moved` attribution keeps
+  the finding's recorded goals, but suspected or changed attribution
+  to a dropped commit is refused;
+- the class: on the stock tables, the triager's `repair` starts its work
+  and writes its Decided-for-you row naming the root, with no `decided`
   called, its question the words' title line and `?` and its `why` the
   line after the title's empty line, or with no title line the code's
   question and the words' first line, and Overturn's message quoting
@@ -624,18 +659,18 @@ the root's world (`temper-engine-domain-world`):
   always`, or with no room for the row, it is refused saying to
   escalate, nothing made; a party's `repair` judges nothing;
 - answered: `repair` with `answered` of an escalation whose answer took
-  the repair choice makes the goal past `repair_attempts` and the cap,
+  the repair choice starts the work past `repair_attempts` and the cap,
   counted in no cap, and consumes it; a second, one of another task's
   escalation, and one naming a finding it doesn't hold are refused;
 - stock: the Agents review and Draft first tables hold the
   routine-repair item at Decide with its `act` and its words, and
   charter 14 names the sorts, `repair` and `escalate`, a repair's title
-  line, and words a person reads written for someone who knows
+  line, its `way`, and words a person reads written for someone who knows
   software but not the code, within its room.
 
-Fuzzy: random runs, landings, goal ends, restarts, triage acts and
+Fuzzy: random runs, landings, task ends, restarts, triage acts and
 blame moves keep every failing id in at most one uncleared red finding
-of its tier, live repair goals within `repair_goals`, and each
+of its tier, live repairs within `repair_goals`, and each
 finding's attempts within `repair_attempts`.
 
 ## 11. Later

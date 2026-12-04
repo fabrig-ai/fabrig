@@ -19,6 +19,8 @@ use temper_engine_domain_world::{
 
 pub(super) fn limits() -> engine::Limits {
     let mut limits = kinds::limits();
+    // Task, Holdings, Now and Ways fit beside one another.
+    limits.brief.sections = 4;
     limits.people.requests = 512;
     limits.forge.applications = 512;
     limits.people.people = 4;

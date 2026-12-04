@@ -6,7 +6,7 @@ use skein_lib::{Env, List, Queue, Time, Wall};
 use temper_engine_domain_forge as forge;
 
 pub use super::step_start_fixture::{StartStore, Until, config, config_with_project_room, limits};
-pub use temper_engine_step_kit::start::{charter, models};
+pub use temper_engine_step_kit::start::charter;
 
 // A bounded empty retention pass.
 const RETENTION_PASSES: u32 = 20;

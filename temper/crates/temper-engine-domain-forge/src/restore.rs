@@ -580,17 +580,6 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
             room(K::Device, Rows(K::Device), held, crate::DEVICES, replacing)?;
             room(K::Device, Rows(K::Device), total, l.devices(), replacing)
         }
-        Stored::LandedDraft(row) => {
-            let replacing = crate::drafts::held(d, &(row.repository, row.path.clone())).is_some();
-            room(K::LandedDraft, Rows(K::LandedDraft), crate::drafts::count(d, row.project), crate::DRAFTS, replacing)?;
-            room(
-                K::LandedDraft,
-                Rows(K::LandedDraft),
-                crate::drafts::len(d),
-                crate::DRAFTS.saturating_mul(l.judge_projects),
-                replacing,
-            )
-        }
         Stored::Away(row) => room(
             K::Away,
             Rows(K::Away),
@@ -781,7 +770,8 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
         | Stored::HistoryLast(_)
         | Stored::ForgeNumber { .. }
         | Stored::Playground(_)
-        | Stored::Client(_) => Ok(()),
+        | Stored::Client(_)
+        | Stored::LandedDraft(_) => Ok(()),
     }
 }
 

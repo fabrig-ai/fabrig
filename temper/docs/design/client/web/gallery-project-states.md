@@ -68,7 +68,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `home-begin-settings-left` | hand-made Home deliveries: a way of working accepted, the repository alone left; its act stays in How work runs; its Ask temper chat delivered and not drawn: no Chats under the card |
 | `night-home` | `home-begin-ask-left` with the night switch pressed: the night look, the switch a sun (the look request `night-mode`'s page 01) |
 | `night-ask` | `ask-first-run` with the night switch pressed: Ask temper as "Start" opens it on the first run's project, template 5 listed, at night (its page 02) |
-| `night-chat-split` | `chat-draft-split` at night: a chat beside its draft (its page 03) |
+| `night-chat-split` | `ask-chat-document-split` at night: Ask temper beside its document |
 | `goals-solo` | hand-made Goals deliveries: a small project's rows, one in each state, the mock's words where the client holds its facts |
 | `goals-reference` | hand-made Goals deliveries: the reference's rows, a goal of a hundred tasks among them, and its ways in the lede |
 | `goals-none` | hand-made Goals deliveries: "No goals yet."; the rail keeps Goals since the page is Goals |
@@ -196,13 +196,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `chat-started-model-changing` | a started chat with a change sent, its picker open: "Changing…" |
 | `chat-started-model-refused` | a started chat with a change refused, its picker open: why |
 | `ask-model-open` | Ask temper's page, its picker open |
-| `chat-draft-chat` | a chat with a document, in Chat: its group and tool line |
-| `chat-draft-split` | the same chat in Split: the strip, the pane and a tinted section |
-| `chat-draft-draft` | the same chat in Draft: the composer at the foot on white |
-| `chat-draft-empty` | Split chosen, nothing written: the empty pane and Write it up from this chat |
-| `chat-new-draft` | `NewChat { draft: true }`: the empty pane in Split |
-| `chat-start-goal` | a chat's sheet to start a goal, open |
-| `chat-terminal` | the `chat-draft` chat with `terminal::Act::Enter` applied, not through a page control: the terminal, dark, DejaVu Sans Mono (the request's page 02) |
+| `chat-terminal` | the Ask temper chat with a document, with `terminal::Act::Enter` applied, not through a page control: the terminal, dark, DejaVu Sans Mono (the request's page 02) |
 | `chat-terminal-draft` | the same with the draft beside it (page 03) |
 | `chat-terminal-commands` | the same with "/" in the box: the commands' list (page 04) |
 | `chat-terminal-model` | the same with `/model`'s list (page 05) |
@@ -211,20 +205,16 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `chat-terminal-closed` | a closed chat in the terminal: the box for commands, "/new starts another chat" |
 | `chat-terminal-question` | a chat whose goal asked the person: the question's list under the box |
 | `chat-terminal-proposal` | an Ask temper chat's proposal in the terminal: its one line and its acts |
-| `chat-start-goal-refused` | the same sheet, refused in jig's words |
-| `chat-goal-linked` | a chat with its goal started: "Goal TITLE →", and its line |
-| `chats-drafts` | the Chats page under Drafts: "writes away-mode.md" |
+| `chat-goal-linked` | a chat with its goal started: its "Started goal" line |
 | `ask-chat-document` | an Ask temper chat in Chat, its document written |
 | `ask-chat-document-split` | the same chat in Split, its pane's line and "Start over" |
 | `ask-chat-draft-empty` | an Ask temper chat in Split with no document: "TN · no draft yet", Write it up from this chat, and Start over in the bar |
-| `rail-new-menu` | the rail's "+ New draft or change" with its menu open: Draft, Change and Ask temper |
 | `rail-person-menu` | the rail's person with its menu open |
 | `rail-new-change` | a project offering no drafts, as at Pair: the rail's "+ New change", a link, no menu |
 | `rail-all-projects` | a person in two projects, the switcher open: "All projects", "2 projects", first; on a wide page its acts end at "Rename PROJECT" and "New project"; at 760 px and under "Team for PROJECT" where Team shows, "How work runs for PROJECT" and "Deployment" follow, in that order (`../view-navigation.md`, 1) |
 | `rail-across` | *Needs you* across projects, a need in each of two projects: the switcher names "All projects"; the rail's "Needs you 2", current, counting both, its Home to `AllHome`, and the phone's Home and "Needs 2" the same; its Work and How work runs the project last open (`../view-navigation.md`, 1, *All projects*) |
-| `work` | hand-made deliveries after the whole story's `work.html`: two live goals, one with a change checking and one landed on its card; a change of its own, queued; a chat with its change; two drafts, as `work.html`'s, a design session's being written and the witness catch-up, landed and ready, with "Start a goal: WAY", WAY its project's way as `../pages/work.md`, 1, *Ways*, names it, and "Another way"; four changes landed this week |
+| `work` | hand-made deliveries after the whole story's `work.html`: two live goals, one with a change checking and one landed on its card; a change of its own, queued; a chat with its change; four changes landed this week |
 | `work-pair` | hand-made deliveries after `pair/work.html`: chats and their changes alone, drafts not offered; no Drafts or Goals filter, the rail's "+ New change" |
-| `work-drafts` | `work` under Drafts: the drafts' cards alone, the landed draft's among them |
 | `work-goals` | `work` under Goals: Work's head and filters, the goals' list under them, its heading at level 2 |
 | `work-changes` | `work` under Changes: Work's head and filters, the queue and what landed under them |
 | `work-empty` | hand-made deliveries with nothing listed: "Nothing in flight yet.", All alone among the filters |

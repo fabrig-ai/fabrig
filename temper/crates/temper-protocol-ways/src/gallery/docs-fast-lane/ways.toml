@@ -1,9 +1,5 @@
 format = 1
-offer = ["hand-it-over", "milestone"]
-
-[default]
-change = "hand-it-over"
-milestone = "milestone"
+offer = ["change", "milestone"]
 
 [[defaults.sets]]
 name = "docs"

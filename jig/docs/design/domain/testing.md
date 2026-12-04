@@ -112,6 +112,13 @@ testing, against fakes that share none of its types:
 - **restarts,** cold, at drawn moments or at one a scenario chooses, from
   the store's last durable commit.
 
+For model effort edits the referee compares an admitted **name**, never
+just a valid position. Across edits, advances, preparation and cold
+restart it checks which tasks actually moved and what their runs can
+take. The expected selection comes from creation or a documented
+migration, not from resolving the saved position in the edited list
+(`engine/settings.md`, 4; `tasks/README.md`, 3).
+
 Its root holds the engine as every root does (`root.md`, 3), and what
 drives that root drives the engine as a root does: the core world's
 kit, the reference service and the conformance harness step and fire

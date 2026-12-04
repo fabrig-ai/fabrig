@@ -21,6 +21,7 @@ fn arrival(task: u64, attempt: u64, tool: &[u8], decoded: Tool) -> Event {
     Event::Worker(WorkerInput::Call {
         channel: CHANNEL,
         call: Box::new(IncomingCall {
+            start_contract: false,
             run: Token::new(task),
             attempt: Token::new(attempt),
             name: CALL.into(),

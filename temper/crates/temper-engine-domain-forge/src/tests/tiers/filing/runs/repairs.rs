@@ -1,18 +1,13 @@
 //! Seeded filing, triage and judging in one tier (domain/red-repairs.md, 10).
 use super::*;
 use crate::findings::{BlameAct, Escalation, FindingRepair, RepairAct, RepairJudging};
-use crate::settings::{RepairGoal, Repairs};
+use crate::settings::Repairs;
 use alloc::collections::{BTreeMap, BTreeSet};
 use skein_lib::Rng;
 
 const PROJECT: u32 = 5;
 const TRIAGER: Filer = Filer::Task(40);
-const REPAIRS: Repairs = Repairs {
-    goals: 2,
-    attempts: 2,
-    deadline_ms: 86_400_000,
-    goal: RepairGoal { charter: 1, llm: None, priority: 7, budget: 20 },
-};
+const REPAIRS: Repairs = Repairs { goals: 2, attempts: 2, deadline_ms: 86_400_000 };
 const TURNS: u64 = 128;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -207,7 +202,7 @@ impl World {
     }
 
     fn repair(&mut self, number: u32, goal: u64, answered: Option<u64>) -> Option<Move> {
-        let act = RepairAct { answered, more: Box::new([]), words: b"Fix what is red.".as_slice().into() };
+        let act = RepairAct { answered, way: None, more: Box::new([]), words: b"Fix what is red.".as_slice().into() };
         let mut writes = self.d.prepare_repair_findings(PROJECT, number, &act, TRIAGER, &[]).ok()?.into_vec();
         if answered.is_none() {
             self.d.check_repair_cap(PROJECT, REPAIRS.goals).ok()?;

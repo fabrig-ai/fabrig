@@ -74,8 +74,8 @@
   | `tui-header` | top | lines | none | 1 | the header: a blank row, its mark and two lines, a blank row under it (`pages/README.md`, 3) |
   | `tui-top` | top | lines | `╭ ╮ ╰ ╯`, `─`, `│`, faint, its title in it, with sides | 1 | signing in's lines; a talk's head |
   | `tui-sections` | body | lines | none | 1 | the launchpad's sections and notes |
-  | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | a chat's draft at half (`pages/design-session.md`, 1) |
-  | `tui-working` | bottom | lines | none | 0 | a blank row, then the working row, on a chat, a design session and a talk (`pages/chat.md`, 1, *The working row*) |
+  | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | an Ask temper chat's document at half (`pages/design-session.md`, 1) |
+  | `tui-working` | bottom | lines | none | 0 | a blank row, then the working row, on a chat and a talk (`pages/chat.md`, 1, *The working row*) |
   | `tui-box` | bottom | lines | `─`, faint, no sides: a rule above, its title in it, one below | 0 | the box, and a send's refusal under it; on a chat, the chat's title, drawn in its rule |
   | `tui-list` | bottom | lines | none | 0 | a list in the quiet line's place |
   | `tui-bottom` | bottom | spread | none | 1 | signing in's bottom row; the quiet line |

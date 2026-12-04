@@ -22,7 +22,7 @@
               "call": "deliver",
               "arguments": {
                 "fields": {
-                  "way": "hand-it-over",
+                  "way": "change",
                   "title": "Choose the CSV export delimiter.",
                   "body": "Ask the person to choose Comma or Semicolon before proceeding."
                 }

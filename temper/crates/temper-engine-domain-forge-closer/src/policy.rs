@@ -93,6 +93,7 @@ pub enum Child {
 pub enum CloseJob {
     Undeclared,
     Declared,
+    InspectRepair { head: Commit },
 }
 
 /// The fresh landing check, including the plan names from the source listing only.
@@ -100,8 +101,17 @@ pub enum CloseJob {
 pub enum LandingCheck {
     Contained,
     HeldBranch,
-    Prepared { files: Box<[Box<[u8]>]>, others: u32 },
-    OnlyPlan { head: Commit },
+    Prepared {
+        files: Box<[Box<[u8]>]>,
+        others: u32,
+    },
+    OnlyPlan {
+        head: Commit,
+    },
+    /// A repair's first close can report only if its unchanged head is contained.
+    Repair {
+        unchanged: Option<Commit>,
+    },
 }
 
 #[derive(Debug)]
@@ -128,6 +138,7 @@ pub enum Decision {
     ReadReport,
     HoldReport,
     Check,
+    CheckRepair { head: Commit },
     Wait,
     Make(Step),
     Supersede { change: u64 },
@@ -168,6 +179,7 @@ pub fn step(closer: &Closer, facts: &Facts) -> Stepped {
         // An ended landing may still need containment to judge its ending.
         Decision::Check if facts.pending => stepped,
         Decision::Check
+        | Decision::CheckRepair { .. }
         | Decision::Make(Step::Close | Step::Land | Step::CatchUp)
         | Decision::Supersede { .. }
         | Decision::SkipClose { .. }
@@ -204,7 +216,7 @@ fn closing_step(mut closer: Closer, facts: &Facts) -> Stepped {
                 if running.step == Step::Land
                     && !facts.pending
                     && facts.goal_branch
-                    && facts.close_job == CloseJob::Declared
+                    && facts.close_job != CloseJob::Undeclared
                     && closer.closed.as_deref() != Some(facts.landed.as_ref())
                 {
                     closer.running = None;
@@ -216,11 +228,11 @@ fn closing_step(mut closer: Closer, facts: &Facts) -> Stepped {
                 let decision = if facts.pending || running.step != Step::Close {
                     Decision::Wait
                 } else if closer.closed.as_deref() != Some(facts.landed.as_ref()) {
-                    if facts.close_job == CloseJob::Declared {
+                    if facts.close_job == CloseJob::Undeclared {
+                        Decision::SkipClose { change: running.change }
+                    } else {
                         closer.running = None;
                         Decision::Supersede { change: running.change }
-                    } else {
-                        Decision::SkipClose { change: running.change }
                     }
                 } else if held {
                     Decision::Wait
@@ -255,7 +267,7 @@ fn closing_step(mut closer: Closer, facts: &Facts) -> Stepped {
                 }
             },
             // Retain the catch-up as the running step until its replacement is admitted.
-            Child::Done if running.step == Step::CatchUp && facts.close_job == CloseJob::Declared => {
+            Child::Done if running.step == Step::CatchUp && facts.close_job != CloseJob::Undeclared => {
                 return Stepped { closer, decision: close(facts) };
             }
             Child::Done => closer.running = None,
@@ -264,7 +276,7 @@ fn closing_step(mut closer: Closer, facts: &Facts) -> Stepped {
     let decision = if facts.pending {
         Decision::Wait
     } else if facts.goal_branch
-        && facts.close_job == CloseJob::Declared
+        && facts.close_job != CloseJob::Undeclared
         && closer.closed.as_deref() != Some(facts.landed.as_ref())
     {
         close(facts)
@@ -296,7 +308,21 @@ fn outdated(closer: &mut Closer, facts: &Facts, running: Running) -> Decision {
 }
 
 fn close(facts: &Facts) -> Decision {
-    if facts.close_job == CloseJob::Declared { Decision::Make(Step::Close) } else { land(facts) }
+    match facts.close_job {
+        CloseJob::Undeclared => land(facts),
+        CloseJob::Declared => Decision::Make(Step::Close),
+        CloseJob::InspectRepair { head } => match facts.landing {
+            None => Decision::CheckRepair { head },
+            Some(LandingCheck::Repair { unchanged: Some(found) }) if found == head => Decision::Report,
+            Some(
+                LandingCheck::Repair { .. }
+                | LandingCheck::Contained
+                | LandingCheck::OnlyPlan { .. }
+                | LandingCheck::HeldBranch
+                | LandingCheck::Prepared { .. },
+            ) => Decision::Make(Step::Close),
+        },
+    }
 }
 
 fn land(facts: &Facts) -> Decision {
@@ -304,7 +330,7 @@ fn land(facts: &Facts) -> Decision {
         return Decision::Report;
     }
     match &facts.landing {
-        None => Decision::Check,
+        None | Some(LandingCheck::Repair { .. }) => Decision::Check,
         Some(LandingCheck::Contained | LandingCheck::OnlyPlan { .. }) => Decision::Report,
         Some(LandingCheck::HeldBranch | LandingCheck::Prepared { .. }) => Decision::Make(Step::Land),
     }
@@ -338,7 +364,7 @@ fn retry_step(closer: &mut Closer, facts: &Facts, kind: Step) -> Decision {
         }
     };
     match decision {
-        Decision::ReadReport | Decision::HoldReport | Decision::Check => {}
+        Decision::ReadReport | Decision::HoldReport | Decision::Check | Decision::CheckRepair { .. } => {}
         Decision::Make(Step::Close | Step::Land | Step::CatchUp)
         | Decision::Supersede { .. }
         | Decision::SkipClose { .. }
@@ -379,6 +405,7 @@ fn ended_landing(closer: &mut Closer, facts: &Facts, change: u64, branch: bool) 
         }
         Decision::ReadReport
         | Decision::HoldReport
+        | Decision::CheckRepair { .. }
         | Decision::Make(Step::Close | Step::CatchUp)
         | Decision::Supersede { .. }
         | Decision::SkipClose { .. }

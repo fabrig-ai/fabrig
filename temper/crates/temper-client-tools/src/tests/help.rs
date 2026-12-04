@@ -2,7 +2,6 @@ use super::fixtures;
 use crate::{jig, table};
 use skein_lib::List;
 const GOLDENS: &[(Option<u8>, &str)] = &[
-    (Some(jig::rows::MILESTONE_NEW_AT), "help_milestone_new"),
     (Some(jig::rows::MILESTONE_WHOLE_AT), "help_milestone_whole"),
     (Some(jig::rows::MILESTONE_LIST_AT), "help_milestone_list"),
     (Some(jig::rows::MILESTONE_SHOW_AT), "help_milestone_show"),
@@ -23,7 +22,7 @@ const GOLDENS: &[(Option<u8>, &str)] = &[
     (Some(65), "help_repository_make"),
     (Some(66), "help_repository_copy"),
     (Some(jig::rows::PROJECT_AMEND_AT), "help_project_amend"),
-    (Some(jig::rows::GOAL_START_AT), "help_goal_start"),
+    (Some(table::WORK_START_AT), "help_work_start"),
     (Some(jig::rows::GOAL_SHOW_AT), "help_goal_show"),
     (Some(jig::rows::ROLE_START_AT), "help_role_start"),
     (Some(jig::rows::ROLE_LIST_AT), "help_role_list"),
@@ -544,10 +543,6 @@ fn the_finding_reference_is_what_the_table_renders() {
     reference_matches(b"finding", b"ctl-finding");
 }
 #[test]
-fn the_draft_reference_is_what_the_table_renders() {
-    reference_matches(b"draft", b"ctl-draft");
-}
-#[test]
 fn the_documents_reference_is_what_the_table_renders() {
     reference_matches(b"documents", b"ctl-documents");
 }
@@ -620,34 +615,22 @@ fn the_goal_reference_is_what_the_table_renders() {
     reference_matches(b"milestone", b"ctl-milestone");
     for name in [b"goal".as_slice(), b"task"] {
         let page = temper_docs::find(name).expect("choice help page");
-        for phrase in [
-            "--speed SPEED",
-            "--sub-agent-speed",
-            "A faster speed costs more",
-            "`model list`",
-            "the charter's speed or the model's default",
-        ] {
+        for phrase in ["--speed SPEED", "A faster speed costs more", "`model list`", "speed or the model's default"] {
             assert!(page.text.contains(phrase), "{}: {phrase}", page.name);
         }
     }
+    let task = temper_docs::find(b"task").expect("task help");
+    assert!(task.text.contains("--sub-agent-speed"));
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_types,
-    clippy::disallowed_methods,
-    reason = "the help test collapses whitespace to check the goal title's guidance"
-)]
-fn goal_start_help_explains_the_title_line() {
-    let help = fixtures::help(Some(jig::rows::GOAL_START_AT));
-    let text = core::str::from_utf8(&help).expect("goal start help is UTF-8");
-    let text: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    assert!(text.contains("The goal's words; the first line, at most 60 characters, is its title"));
-    assert!(text.contains(concat!(
-        "TEXT's first line is the goal's title, as Home and Work show it: ",
-        "at most 60 characters naming the work for a person, ",
-        "as \"Store shape: history in task logs\"; the rest of TEXT follows on the lines below."
-    )));
+fn work_start_help_explains_the_title_line() {
+    let help = fixtures::help(Some(table::WORK_START_AT));
+    assert!(
+        skein_lib::bytes::find(&help, b"The work's words; the first line is its title, warned past 60 characters")
+            .is_some()
+    );
+    reference_matches(b"work", b"ctl-work");
 }
 
 #[test]
@@ -790,27 +773,15 @@ fn the_change_reference_is_what_the_table_renders() {
 
 #[test]
 fn budget_help_names_the_amount_and_all_as_allowed_reserves() {
-    for (tool, words) in [
-        (
-            jig::rows::GOAL_START_AT,
-            "  --as-allowed: a switch. Take all you may give from your pool, or with --milestone all the milestone has left, instead of a named budget: none is left for the next start while this goal is live\n",
-        ),
-        (
-            jig::rows::MILESTONE_NEW_AT,
-            "  --as-allowed: a switch. Take all you may give from your pool instead of a named budget: none is left for your next start while this milestone is live\n",
-        ),
+    let help = fixtures::help(Some(table::WORK_START_AT));
+    for words in [
+        b"Take all you may give from your pool, or all the gathering has left with --into".as_slice(),
+        b"--budget AMOUNT: an amount with at most two decimals, as 130 or 1.25; optional.",
+        b"Give --budget AMOUNT or --as-allowed.",
     ] {
-        let help = fixtures::help(Some(tool));
-        assert!(skein_lib::bytes::find(&help, words.as_bytes()).is_some());
-        assert!(
-            skein_lib::bytes::find(
-                &help,
-                b"--budget AMOUNT: an amount with at most two decimals, as 130 or 1.25; optional."
-            )
-            .is_some()
-        );
-        let row = table::TOOLS.get(usize::from(tool)).unwrap();
-        let json = jig::json::write_tool(row, &crate::limits::tools()).unwrap();
-        assert!(skein_lib::bytes::find(&json, br#""kind":"amount""#).is_some());
+        assert!(skein_lib::bytes::find(&help, words).is_some());
     }
+    let row = table::TOOLS.get(usize::from(table::WORK_START_AT)).unwrap();
+    let json = jig::json::write_tool(row, &crate::limits::tools()).unwrap();
+    assert!(skein_lib::bytes::find(&json, br#""kind":"amount""#).is_some());
 }

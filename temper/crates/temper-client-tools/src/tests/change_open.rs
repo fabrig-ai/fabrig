@@ -407,6 +407,29 @@ fn task_accept_requires_exactly_one_budget() {
 }
 
 #[test]
+fn task_accept_names_the_stock_replacement_for_hand_it_over() {
+    let mut root = f::started(List::with_capacity(0));
+    let mut me = f::me(f::PARTY);
+    me.projects.get_mut(0).expect("the sole project").name = f::document_text(b"acme");
+    root.deliver(c::Delivery::Me(Box::new(me)));
+    let call = root.submit(&["task", "accept", "5", "3", "--as-allowed", "--key", "accept-offer"]);
+    let reason = w::LandRefusal::WayNotExit(w::WayNotExit {
+        way: b"hand-it-over".as_slice().into(),
+        exits: List::from_boxed(Box::new([
+            b"land".as_slice().into(),
+            b"change".as_slice().into(),
+            b"goal".as_slice().into(),
+            b"milestone".as_slice().into(),
+        ])),
+        again: Some(4),
+    });
+    root.adoption_answer(call, w::Outcome::LandRefused(w::LandRefused { task: 5, offer: 3, reason }));
+    let answer = root.answer(call).expect("the refusal prints");
+    assert_eq!(answer.status, 2);
+    assert_eq!(answer.stderr.as_ref(), b"way `hand-it-over` is no longer an exit in acme; its exits: land, change, goal, milestone; offer 4 stands for the same commit\n");
+}
+
+#[test]
 fn task_accept_prints_its_ordered_refusal_vocabulary() {
     for (reason, words) in [
         (w::LandRefusal::NoCopy, "task 5 is no chat\n"),

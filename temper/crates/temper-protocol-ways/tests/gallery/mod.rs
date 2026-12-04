@@ -16,14 +16,15 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
     type Entry = (&'static str, GalleryKind, Option<&'static str>, &'static [&'static str]);
     const EXPECTED: &[Entry] = &[
         ("land", Way, None, &[".temper/ways/land.toml"]),
-        ("hand-it-over", Way, None, &[".temper/ways/hand-it-over.toml"]),
+        ("change", Way, None, &[".temper/ways/change.toml"]),
+        ("goal", Way, None, &[".temper/ways/goal.toml"]),
         ("milestone", Way, None, &[".temper/ways/milestone.toml"]),
         ("owner-approved-milestone", Way, None, &[".temper/ways/owner-approved-milestone.toml"]),
         (
             "docs-fast-lane",
             Defaults,
             None,
-            &[".temper/ways.toml", ".temper/ways/hand-it-over.toml", ".temper/ways/milestone.toml", "settings.json"],
+            &[".temper/ways.toml", ".temper/ways/change.toml", ".temper/ways/milestone.toml", "settings.json"],
         ),
         ("sensitive-paths", Floor, None, &["settings.json"]),
         (

@@ -38,6 +38,7 @@ pub fn host_tool(
     driver.send(Event::Worker(engine::WorkerInput::Call {
         channel: Token::new(7),
         call: Box::new(engine::IncomingCall {
+            start_contract: false,
             run: Token::new(run.task),
             attempt: Token::new(run.attempt),
             name: name.clone(),

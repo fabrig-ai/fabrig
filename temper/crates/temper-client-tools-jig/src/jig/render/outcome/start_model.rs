@@ -24,7 +24,7 @@ struct ModelFlags {
 }
 impl Start {
     pub(super) fn of(ask: &Ask, word: &[u8]) -> Option<Self> {
-        if word != b"goal" && word != b"chat" {
+        if word != b"chat" {
             return None;
         }
         if let Ask::Jig(ask) = ask
@@ -38,13 +38,10 @@ impl Start {
         None
     }
     pub(super) fn flags(&mut self, call: &Call) {
-        let flags = if call.tool == rows::GOAL_START_AT {
-            rows::GOAL_CHOICE
-        } else if call.tool == rows::CHAT_CREATE_AT {
-            rows::CHAT_CHOICE
-        } else {
+        if call.tool != rows::CHAT_CREATE_AT {
             return;
-        };
+        }
+        let flags = rows::CHAT_CHOICE;
         let main = if let Some(Value::Text(model)) = value(call, flags.model) { Some(model.clone()) } else { None };
         let speed = if let Some(Value::Text(speed)) = value(call, flags.speed) { Some(speed.clone()) } else { None };
         let capacity = match &self.choice {
@@ -126,7 +123,6 @@ pub(super) fn refusal(operation: &Operation, refusal: &c::Refusal, out: &mut Tex
     let c::Refusal::Llm { model, why } = refusal else { return false };
     out.put(match operation.tool {
         Some(tool) => tool.name,
-        None if operation.word == b"goal" => b"goal start",
         None => b"chat start",
     });
     out.put(b": ");

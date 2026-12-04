@@ -12,18 +12,46 @@ use temper_client_protocol_wire::v1 as w;
 const PROJECT: crate::jig::table::Argument =
     flag(b"project", b"PROJECT", Kind::Project { empty: false }, Occurs::Required, b"The project");
 pub(crate) const START: Tool = Tool {
-    name: b"change start",
-    line: b"Start a change for a producer to write",
-    prints: b"`done: task N, change`, the way and any ignored values",
-    result: b"change_start",
+    name: b"work start",
+    line: b"Start a piece of work in one of the project's ways",
+    prints: b"`done: task N`, the way and any ignored values",
+    result: b"work_start",
     forms: &[&[
         PROJECT,
-        positional(b"text", b"TEXT", Kind::Text, Occurs::Required, b"The change's words; the first line is its title"),
-        flag(b"repository", b"OWNER/NAME", Kind::Literal, Occurs::Optional, b"Required if the project has more than one writable repository"),
-        rows::WAY,
+        positional(
+            b"text",
+            b"TEXT",
+            Kind::Text,
+            Occurs::Required,
+            b"The work's words; the first line is its title, warned past 60 characters",
+        ),
+        flag(
+            b"repository",
+            b"OWNER/NAME",
+            Kind::Literal,
+            Occurs::Optional,
+            b"For ways that hold a branch or make a change; required with several writable repositories",
+        ),
+        flag(b"way", b"NAME", Kind::Literal, Occurs::Optional, b"An offered way, at most 32 bytes; no --into"),
+        flag(
+            b"into",
+            b"TASK",
+            Kind::Number,
+            Occurs::Optional,
+            b"Add to this work using its gathering's recipe; no --way",
+        ),
         rows::WORK_BUDGET,
-        rows::WORK_ALLOWED,
-        repeated(b"after", b"TASK", Kind::Number, w::CEILINGS.start_work_after, b"Wait on this task; repeatable, each task once, in order"),
+        crate::jig::table::Argument {
+            line: b"Take all you may give from your pool, or all the gathering has left with --into",
+            ..rows::WORK_ALLOWED
+        },
+        repeated(
+            b"after",
+            b"TASK",
+            Kind::Number,
+            w::CEILINGS.start_work_after,
+            b"Wait on this task; repeatable, each task once, in order",
+        ),
         rows::WORK_DEADLINE,
         rows::WORK_NO_DEADLINE,
         rows::WORK_PRIORITY,
@@ -36,7 +64,9 @@ pub(crate) const START: Tool = Tool {
     ]],
     keyed: Keyed::Optional,
     area: 6,
-    notes: b"Give --budget AMOUNT or --as-allowed. With no --way, the project chooses its default; with stock ways, Hand it over.\n",
+    notes: b"Give --budget AMOUNT or --as-allowed. With neither --way nor --into, the project chooses its default.
+Use way list to see the project's ways and the inputs each takes.
+--effort and --speed need --model.\n",
 };
 pub(crate) const LIST: Tool = Tool {
     name: b"way list",
@@ -62,12 +92,15 @@ pub(crate) const UPDATE: Tool = Tool {
 pub(super) fn row(call: &Call) -> &Tool {
     crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool")
 }
-pub(super) fn command(row: &Tool) -> Option<w::Command> {
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Start {
+    Chat,
+    Work,
+}
+pub(super) fn starting(row: &Tool) -> Option<Start> {
     match row.name {
-        b"chat start" => Some(w::Command::Chat),
-        b"goal start" => Some(w::Command::Goal),
-        b"milestone new" => Some(w::Command::Milestone),
-        b"change start" => Some(w::Command::Change),
+        b"chat start" => Some(Start::Chat),
+        b"work start" => Some(Start::Work),
         _ => None,
     }
 }
@@ -104,7 +137,7 @@ fn number(call: &Call, name: &[u8]) -> Option<u64> {
     let Value::Number(number) = one(call, name)? else { return None };
     Some(*number)
 }
-fn text<'a>(call: &'a Call, name: &[u8]) -> Option<&'a [u8]> {
+pub(super) fn text<'a>(call: &'a Call, name: &[u8]) -> Option<&'a [u8]> {
     let Value::Text(text) = one(call, name)? else { return None };
     Some(text)
 }
@@ -165,45 +198,18 @@ fn approvals(call: &Call) -> Result<Option<List<w::WorkApproval>>, Usage> {
     Ok(Some(rows))
 }
 
-#[cfg(test)]
 pub(crate) fn selects_ways(call: &Call) -> bool {
-    command(row(call)).is_some() && !has(call, b"way") && !has(call, b"template") && milestone(call).is_none()
+    match starting(row(call)) {
+        Some(Start::Work) => !has(call, b"way") && !has(call, b"into"),
+        Some(Start::Chat) => !template(call),
+        None => false,
+    }
 }
 pub(super) fn template(call: &Call) -> bool {
     has(call, b"template")
 }
-pub(super) fn milestone(call: &Call) -> Option<u64> {
-    number(call, b"milestone")
-}
-pub(super) fn named_way(call: &Call) -> bool {
-    has(call, b"way")
-}
-pub(super) fn way_conflict(call: &Call) -> Option<&'static [u8]> {
-    for (flag, why) in [
-        (b"template".as_slice(), b"the way chooses its recipe; omit --template".as_slice()),
-        (b"charter", b"the way chooses its charter; use --template for a charter override"),
-        (b"sub-agent", b"a way does not take --sub-agent; leave it out or use --template"),
-        (b"sub-agent-speed", b"a way does not take --sub-agent-speed; leave it out or use --template"),
-    ] {
-        if has(call, flag) {
-            return Some(why);
-        }
-    }
-    None
-}
-pub(super) fn legacy_conflict(call: &Call) -> Option<&'static [u8]> {
-    if has(call, b"ci") || has(call, b"up-to-date") || has(call, b"approval") {
-        return Some(b"--ci, --up-to-date and --approval apply to starts in a way, not templates");
-    }
-    if call.tool == rows::MILESTONE_NEW_AT
-        && (has(call, b"no-deadline") || has(call, b"model") || has(call, b"effort") || has(call, b"speed"))
-    {
-        return Some(b"a milestone needs a way for --no-deadline or model overrides");
-    }
-    None
-}
 
-pub(super) fn after(call: &Call) -> Result<List<u64>, Usage> {
+fn after(call: &Call) -> Result<List<u64>, Usage> {
     let mut after = List::with_capacity(w::CEILINGS.start_work_after);
     if let Some(values) = many(call, b"after") {
         for value in values {
@@ -221,10 +227,8 @@ pub(super) fn after(call: &Call) -> Result<List<u64>, Usage> {
 }
 
 pub(crate) fn check(call: &Call) -> Result<(), Usage> {
-    let Some(command) = command(row(call)) else { return Ok(()) };
-    for other in [b"template".as_slice(), b"charter", b"milestone", b"sub-agent", b"sub-agent-speed"] {
-        pair(call, b"way", other)?;
-    }
+    let Some(start) = starting(row(call)) else { return Ok(()) };
+    pair(call, b"way", b"into")?;
     if template(call) {
         for flag in [
             b"ci".as_slice(),
@@ -236,9 +240,7 @@ pub(crate) fn check(call: &Call) -> Result<(), Usage> {
             b"deadline",
             b"priority",
         ] {
-            if call.tool == rows::CHAT_CREATE_AT || flag == b"ci" || flag == b"up-to-date" || flag == b"approval" {
-                pair(call, b"template", flag)?;
-            }
+            pair(call, b"template", flag)?;
         }
     }
     pair(call, b"budget", b"as-allowed")?;
@@ -255,7 +257,7 @@ pub(crate) fn check(call: &Call) -> Result<(), Usage> {
     {
         return Err(invalid(call, b"deadline"));
     }
-    if command == w::Command::Change && !has(call, b"budget") && !has(call, b"as-allowed") {
+    if start == Start::Work && !has(call, b"budget") && !has(call, b"as-allowed") {
         return Err(require(call, b"budget"));
     }
     if let Some(name) = text(call, b"repository") {
@@ -284,22 +286,12 @@ pub(crate) fn check(call: &Call) -> Result<(), Usage> {
         }
     }
     approvals(call)?;
-    if named_way(call) || command == w::Command::Change {
-        after(call)?;
-    }
+    after(call)?;
     Ok(())
 }
 
-pub(super) fn request(call: &Call, command: w::Command, project: u32) -> Result<w::StartWork, Usage> {
-    let words = if command == w::Command::Milestone {
-        let name = text(call, b"name").expect("milestone name");
-        match text(call, b"words") {
-            Some(body) if !body.is_empty() => bytes::concat(&[name, b"\n\n", body]),
-            Some(_) | None => Box::from(name),
-        }
-    } else {
-        Box::from(text(call, b"text").unwrap_or(b""))
-    };
+pub(super) fn request(call: &Call, start: Start, project: u32) -> Result<w::Request, Usage> {
+    let words = owned(call, b"text").expect("parsed text");
     let budget = if let Some(amount) = number(call, b"budget") {
         Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount }))
     } else if has(call, b"as-allowed") {
@@ -320,16 +312,19 @@ pub(super) fn request(call: &Call, command: w::Command, project: u32) -> Result<
     } else {
         None
     };
-    Ok(w::StartWork {
+    let after = after(call)?;
+    if start == Start::Chat {
+        return Ok(w::Request::StartChat(w::StartChat { project, words, budget, deadline, llm, after }));
+    }
+    Ok(w::Request::StartWork(w::StartWork {
         project,
-        command,
         way: owned(call, b"way"),
         words,
         repository: match text(call, b"repository") {
             Some(name) => repository(name),
             None => None,
         },
-        milestone: milestone(call),
+        into: number(call, b"into"),
         budget,
         deadline,
         priority: match number(call, b"priority") {
@@ -340,8 +335,8 @@ pub(super) fn request(call: &Call, command: w::Command, project: u32) -> Result<
         ci: yes(call, b"ci"),
         up_to_date: yes(call, b"up-to-date"),
         approvals: approvals(call)?,
-        after: after(call)?,
-    })
+        after,
+    }))
 }
 fn owned(call: &Call, name: &[u8]) -> Option<Box<[u8]>> {
     Some(Box::from(text(call, name)?))

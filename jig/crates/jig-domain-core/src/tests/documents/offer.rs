@@ -449,7 +449,7 @@ fn an_omitted_tasks_run_takes_the_previews_main_model() {
     host(&mut core, &limits, HOST, &[b"scripted", b"same", b"other"]);
     let row = core.tasks.task(TASK).unwrap();
     assert_eq!(row.llm(), None);
-    assert_eq!(core.next_llm(row).unwrap().main, preview.main);
+    assert_eq!(core.next_llm(row).unwrap().main.model, preview.main.model);
     assert_eq!(core.run_choice(TASK).unwrap().accounts[0].account, OWN);
 }
 
@@ -465,9 +465,18 @@ fn documents_omit_only_an_unserved_implicit_choice_and_keep_the_empty_wait() {
     key(&mut core, &limits, OWN, SOURCE, PROVIDER);
     account(&mut core, &limits, accounts::Event::Limited { account: SOURCE, reset: None });
     let mut row = core.tasks.task(TASK).unwrap().clone();
-    assert_eq!(task_from_row(&core, &limits, PARTY, &row, Wall::EPOCH).unwrap().llm.unwrap().main.model, 1);
-    row.agent_mut().expect("agent fixture").llm = Some(choice(2, 1));
-    assert_eq!(task_from_row(&core, &limits, PARTY, &row, Wall::EPOCH).unwrap().llm, row.llm().cloned());
+    assert_eq!(task_from_row(&core, &limits, PARTY, &row, Wall::EPOCH).unwrap().llm.unwrap().first.main.model, 1);
+    let agent = row.agent_mut().expect("agent fixture");
+    agent.llm = Some(choice(2, 1));
+    agent.effort_names = Some(Box::new([tasks::SavedEffort {
+        model: 2,
+        position: Some(1),
+        name: skein_lib::Name::from_checked(b"high"),
+        held_default: false,
+    }]));
+    let shown = task_from_row(&core, &limits, PARTY, &row, Wall::EPOCH).unwrap().llm.unwrap().first;
+    assert_eq!(shown.main.model, 2);
+    assert_eq!(shown.main.effort.unwrap().as_bytes(), b"high");
 }
 
 fn watching() -> (Core, Limits) {

@@ -1,4 +1,4 @@
-//! Repair goals keep the act whole and omit only whole findings (domain/red-repairs.md, 4.4).
+//! Repair specs keep the act whole and omit only whole findings (domain/red-repairs.md, 4.4).
 use super::{Finding, FindingWrite};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Set, bytes};
@@ -159,7 +159,7 @@ fn finding(row: &Finding, attempts: u8) -> Box<[u8]> {
     append(&mut out, Decimal::of(u64::from(attempts)).as_bytes());
     append(&mut out, b".\n");
     if let Some(repair) = &row.repair {
-        append(&mut out, b"Still failing after goal ");
+        append(&mut out, b"Still failing after task ");
         append(&mut out, Decimal::of(repair.goal).as_bytes());
         append(&mut out, b": ");
         append(&mut out, Decimal::of(skein_lib::len_u64(repair.failing.len())).as_bytes());
@@ -192,6 +192,6 @@ fn address(out: &mut List<u8>, row: &Finding) {
 }
 fn append(out: &mut List<u8>, words: &[u8]) {
     for &byte in words {
-        out.push(byte).expect("repair goal words");
+        out.push(byte).expect("repair words");
     }
 }

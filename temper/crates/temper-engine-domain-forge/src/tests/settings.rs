@@ -589,7 +589,7 @@ pub(super) fn follow() -> crate::settings::Follow {
         },
         owner: FollowOwner::Person(4),
         start: FollowStart::Owner,
-        producer: None,
+        way: None,
         check: FollowCheck {
             workflow: b".forgejo/workflows/tests.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),
@@ -599,7 +599,7 @@ pub(super) fn follow() -> crate::settings::Follow {
 }
 
 #[test]
-fn follows_judge_numbers_paths_producers_and_checks_at_their_bounds() {
+fn follows_judge_numbers_paths_ways_and_checks_at_their_bounds() {
     use crate::settings::FollowStart;
     let base = follow();
     let item = Item { kind: 12, scope: PROJECT, number: 1, value: Some(Value::Follow(base.clone())) };
@@ -632,30 +632,16 @@ fn follows_judge_numbers_paths_producers_and_checks_at_their_bounds() {
             "{path:?}"
         );
     }
-    for (producer, good) in [
-        (b"".as_slice(), true),
-        (b";;", true),
-        (b"6;3.1 0.0 2;3.0", true),
-        (b"6;3.1@fast 0.0 2;3@standard", true),
-        (b"6;3.1@;", false),
-        (b"6;3.1@fast@standard;", false),
-        (b"6;3.1@Fast;", false),
-        (b"6;3.1@abcdefghijklmnopqrstuvwxyz0123456;", false),
-        (b"6;3.1;", true),
-        (b"6", false),
-        (b"0;;", false),
-        (b"6;256;", false),
-        (b"6;3.256;", false),
-        (b"6;3  ;", false),
-        (b"6;;;", false),
-    ] {
+    for (way, good) in
+        [(b"".as_slice(), false), (b"change", true), (&[b'a'; 32], true), (&[b'a'; 33], false), (b"\xff", false)]
+    {
         let mut value = base.clone();
-        value.producer = Some(producer.into());
+        value.way = Some(way.into());
         value.start = FollowStart::Code;
         assert_eq!(
             judge(&Item { value: Some(Value::Follow(value)), ..item.clone() }, &BOUNDS),
-            if good { Ok(()) } else { Err(Refusal::FollowProducer) },
-            "{producer:?}"
+            if good { Ok(()) } else { Err(Refusal::FollowWay) },
+            "{way:?}"
         );
     }
     for workflow in [true, false] {
@@ -997,7 +983,7 @@ fn limits_have_one_deployment_value_and_judge_shape_not_names_or_figures() {
 
 #[test]
 fn repair_settings_need_landed_and_bounded_counts_and_deadline() {
-    use crate::settings::{ProjectLanding, RepairGoalSettings, RepairSettings};
+    use crate::settings::{ProjectLanding, RepairSettings};
     use temper_engine_domain_forge_change::Wait;
     for (wait, goals, attempts, deadline_ms, expected) in [
         (Wait::Cleared, 2, 2, 86_400_000, Some(b"repairs: needs wait landed".as_slice())),
@@ -1012,12 +998,7 @@ fn repair_settings_need_landed_and_bounded_counts_and_deadline() {
     ] {
         let value = ProjectLanding {
             wait,
-            repairs: Some(RepairSettings {
-                goals,
-                attempts,
-                deadline_ms,
-                goal: RepairGoalSettings { charter: 5, llm: None, priority: 0, budget: 2_000_000 },
-            }),
+            repairs: Some(RepairSettings { goals, attempts, deadline_ms }),
             ..ProjectLanding::default()
         };
         let judged = judge(&Item { kind: 4, scope: PROJECT, number: 1, value: Some(Value::Landing(value)) }, &BOUNDS);

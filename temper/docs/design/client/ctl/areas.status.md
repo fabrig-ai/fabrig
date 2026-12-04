@@ -1,9 +1,8 @@
 # areas: status
 
-2026-11-21. Where the tree's code lags or departs from [areas.md](areas.md).
+2026-12-03. Where the tree's code lags or departs from [areas.md](areas.md).
 
 
-- **Not yet:** area 7: no `draft` group or tool [in flight: change 665].
 - **Not yet:**  the absent command groups remain `tools.status.md`, 1.
    the absent read commands remain `tools-reads.status.md`, 1.  the absent deciding commands remain `tools-acts.status.md`, 1.
   the whole document: area 2's procedure executor choice for `goal start`

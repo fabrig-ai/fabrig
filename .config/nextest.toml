@@ -81,7 +81,8 @@ default-filter = """
   & not binary(/^browser_/)
   & not (
     (binary_id(=temper-engine-domain-world::suite) & not (
-      test(=forge_routes::goal_changes::a_rest_goal_reads_its_unnamed_model_offers)
+      test(=forge_routes::fabrig_ways::fabrigs_home_ways_start_work_and_offer_chat_exits)
+      | test(=forge_routes::goal_changes::a_rest_goal_reads_its_unnamed_model_offers)
       | test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time)
       | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_added_run_after_the_switch)
       | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_dropped_run_after_the_switch)
@@ -89,6 +90,9 @@ default-filter = """
       | test(=forge_routes::landing::a_landing_completes_with_production_owner_sets)
       | test(=forge_routes::landing::a_receipt_from_before_the_switch_reads_at_the_current_layout)
       | test(=forge_routes::landing::restarts::a_landing_released_while_its_prepare_lives_waits_then_asks_once)
+      | test(=forge_routes::raised_closer::a_raised_closer_lands_in_the_same_period)
+      | test(=forge_routes::raised_closer::a_raised_closer_lands_after_the_period_renews)
+      | test(=forge_routes::raised_closer::a_raised_closer_lands_after_restart)
     ))
     | binary_id(=temper-one-process-world::suite)
     | (binary_id(=temper-client-world::suite) & not test(=asking_chat::a_wide_charter_proposal_keeps_project_work_and_needs_live))

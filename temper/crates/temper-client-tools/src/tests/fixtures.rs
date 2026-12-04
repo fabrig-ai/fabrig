@@ -411,8 +411,7 @@ impl Harness {
         if json {
             self.json_calls.insert(self.next);
         }
-        let count = if (call.tool == crate::jig::rows::GOAL_START_AT && crate::jig::call::number(&call, 11).is_some())
-            || crate::way::args::selects_ways(&call)
+        let count = if crate::way::args::selects_ways(&call)
             || crate::table::TOOLS[usize::from(call.tool)].name == b"way list"
             || crate::table::TOOLS[usize::from(call.tool)].name == b"change show"
             || crate::table::TOOLS[usize::from(call.tool)].name == b"landing history"
@@ -690,6 +689,3 @@ pub(crate) fn offer_programs(root: &mut Harness) {
     me.providers = provider_offers();
     root.deliver(c::Delivery::Me(Box::new(me)));
 }
-
-mod drafts;
-pub(crate) use drafts::*;

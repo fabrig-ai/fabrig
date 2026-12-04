@@ -10,6 +10,7 @@ fn a_staged_read_refusal_names_the_call_before_rendering() {
     let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
     let key = CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 };
     let staged = Staged {
+        start_contract: false,
         task,
         attempt: ATTEMPT,
         name: b"one read".as_slice().into(),

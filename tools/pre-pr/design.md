@@ -742,6 +742,8 @@ failure, when observed, in the Git directory’s `temper/repair-trial-result.jso
      `HEAD`. It is the delivery's own, never inherited (section 5).
    - **Passed:** none of these; a delivery whose own paths are written files
      alone among them.
+   - **At a goal's close:** only the whole-tree overlay rule applies;
+     neither mixed paths nor a deleted walk is judged again.
 9. **The merge job's tests,** where section 3's changed paths include
    `.temper/hooks/merge` or a path under `tools/merge/` other than its
    `README.md` and `codecs.txt`: `python3 -I -B tools/merge/test_merge.py`

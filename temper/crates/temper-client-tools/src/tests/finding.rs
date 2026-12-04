@@ -339,11 +339,13 @@ fn finding_escalate_usage_names_bounds_the_parser_checks() {
 }
 
 #[test]
-fn finding_repair_sends_the_group_and_prints_the_committed_goal() {
+fn finding_repair_sends_the_group_and_prints_the_committed_task() {
     for json in [false, true] {
         let mut root = root_at(2);
-        let call = root
-            .submit_call(f::call(&["finding", "repair", "2/3", "shop/5", "repair together", "--key", "repair"]), json);
+        let call = root.submit_call(
+            f::call(&["finding", "repair", "2/3", "shop/5", "repair together", "--way", "goal", "--key", "repair"]),
+            json,
+        );
         assert_eq!(root.sends.len(), 1);
         assert_eq!(
             triage(&root, call),
@@ -354,6 +356,7 @@ fn finding_repair_sends_the_group_and_prints_the_committed_goal() {
                     more: List::from_boxed(Box::new([5])),
                     words: b"repair together".as_slice().into(),
                     answered: None,
+                    way: Some(b"goal".as_slice().into()),
                 })
             }
         );
@@ -364,7 +367,7 @@ fn finding_repair_sends_the_group_and_prints_the_committed_goal() {
             f::unique_keys(&printed.stdout).unwrap();
             assert!(f::has(&printed, br#""goal":90,"more":[5]"#));
         } else {
-            assert_eq!(printed.stdout.as_ref(), b"repair goal 90 made for 2/3, 2/5\n");
+            assert_eq!(printed.stdout.as_ref(), b"repair started for 2/3, 2/5: task 90\n");
         }
         assert!(root.family_reads.is_empty(), "triage answers need no further read");
     }
@@ -376,11 +379,12 @@ fn finding_repair_sends_the_group_and_prints_the_committed_goal() {
         w::Triage::Repair(w::FindingRepair {
             more: List::uncapped(),
             words: b"2/5".as_slice().into(),
-            answered: Some(31)
+            answered: Some(31),
+            way: None
         })
     );
     root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: Some(91), escalation: None }));
-    assert_eq!(root.answer(call).unwrap().stdout.as_ref(), b"repair goal 91 made for 2/4\n");
+    assert_eq!(root.answer(call).unwrap().stdout.as_ref(), b"repair started for 2/4: task 91\n");
 }
 
 #[test]

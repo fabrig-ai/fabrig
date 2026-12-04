@@ -642,10 +642,7 @@ fn the_chat_entry_has_the_shared_hint_after_message_and_send() {
     let row = styled(tree, crate::look::FOOT_ROW);
     assert_eq!(row, entry + usize::try_from(tree.nodes()[entry].size).unwrap());
     assert_eq!(hint, row + 1);
-    assert_eq!(
-        tree.nodes()[hint].name.as_deref(),
-        Some("Enter sends · Shift+Enter for a new line · Ctrl+\\ switches the draft".as_bytes())
-    );
+    assert_eq!(tree.nodes()[hint].name.as_deref(), Some("Enter sends · Shift+Enter for a new line".as_bytes()));
 }
 
 #[test]
@@ -1647,20 +1644,27 @@ fn every_chat_bar_orders_its_byline_allowed_acts_group_and_spend_and_links_its_p
                 assert_eq!(byline.is_some(), browser);
                 assert!(named_position(controls, Role::Status, None).is_none());
                 assert!(named_position(controls, Role::Button, Some(b"+ Draft")).is_none());
-                let group = named_position(controls, Role::Group, Some(b"The draft")).expect("group");
-                let chat = named_position(controls, Role::Button, Some(b"Chat")).unwrap();
-                assert!(controls[chat].states.as_slice().contains(&skein_ui::State::Pressed));
+                let group = named_position(controls, Role::Group, Some(b"The draft"));
+                assert_eq!(group.is_some(), asking);
+                let chat = named_position(controls, Role::Button, Some(b"Chat"));
+                assert_eq!(chat.is_some(), asking);
+                if let Some(chat) = chat {
+                    assert!(controls[chat].states.as_slice().contains(&skein_ui::State::Pressed));
+                }
                 let spend =
                     named_position(controls, Role::Paragraph, Some("7 spent · of 7".as_bytes())).expect("spend");
+                let end_of_acts = group.unwrap_or(spend);
                 if let Some(byline) = byline {
-                    assert!(byline < group);
+                    assert!(byline < end_of_acts);
                 }
                 assert!(named_position(controls, Role::Button, Some(b"Terminal, full screen")).is_none());
-                assert!(group < spend);
+                if let Some(group) = group {
+                    assert!(group < spend);
+                }
                 let start_over = named_position(controls, Role::Button, Some(b"Start over"));
                 assert_eq!(start_over.is_some(), asking);
                 if let Some(start) = start_over {
-                    assert!(start < group);
+                    assert!(start < end_of_acts);
                     let tag = style_position(controls, look::CHATS_TAG).unwrap();
                     assert!(tag < start);
                 }
@@ -1670,7 +1674,7 @@ fn every_chat_bar_orders_its_byline_allowed_acts_group_and_spend_and_links_its_p
                 if allowed {
                     let stop = named_position(controls, Role::Button, Some(b"Pause")).unwrap();
                     let close = named_position(controls, Role::Button, Some(b"Close")).unwrap();
-                    assert!(stop < close && close < group);
+                    assert!(stop < close && close < end_of_acts);
                     if let Some(start) = start_over {
                         assert!(start < stop);
                     }
@@ -2600,9 +2604,7 @@ fn bounded_composers(browser: bool) -> Box<[temper_client_domain::Domain]> {
     let goal_root = fixtures::task::supplied_root(agent, false);
     let mut roots = List::with_capacity(5);
     roots.push(messaging_root()).expect("five composers");
-    roots
-        .push(fixtures::root_at(Address::NewChat { draft: false }, &fixtures::domain_limits()).0)
-        .expect("five composers");
+    roots.push(fixtures::root_at(Address::NewChat, &fixtures::domain_limits()).0).expect("five composers");
     roots.push(agent_root).expect("five composers");
     roots.push(goal_root).expect("five composers");
     if browser {

@@ -5680,7 +5680,7 @@ fn a_follow_entry_keeps_the_account_from_its_changes_held_notice() {
         target: settings::FollowTarget { repository, branch: b"main".as_slice().into() },
         owner: settings::FollowOwner::Person(1),
         start: settings::FollowStart::Code,
-        producer: None,
+        way: None,
         check: settings::FollowCheck {
             workflow: b"checks".as_slice().into(),
             artifact: b"results".as_slice().into(),

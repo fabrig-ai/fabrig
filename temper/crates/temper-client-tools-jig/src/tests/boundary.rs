@@ -8,9 +8,9 @@ fn no_file_under_jig_names_temper_or_an_item_outside_jig() {
             names
                 .replace("see temper help settings for held revisions", "")
                 .replace("temper/docs/design/client/ctl/results.md, 1", "")
-        } else if path == &std::path::PathBuf::from("src/jig/render/goal_title.rs") {
-            // The goal title warning names the application's help page (client/ctl/areas.md), area 2.
-            names.replace("temper ctl help goal start", "")
+        } else if path == &std::path::PathBuf::from("src/jig/render/document.rs") {
+            // The task show way lines follow client/ctl/ways.md, 4.
+            names.replacen("temper/docs/design/client/ctl/ways.md, 4", "", 1)
         } else if path == &std::path::PathBuf::from("src/jig/render/lists.rs") {
             // The waits read-on names the whole command (temper/docs/design/client/ctl/results.md, 1).
             names.replacen("b\"temper ctl \"", "", 1)
@@ -27,14 +27,8 @@ fn no_file_under_jig_names_temper_or_an_item_outside_jig() {
             names
         };
         // Milestone identity is shared with the pages (client/pages/milestone.md, 1).
-        // These three call sites name only its template and chip predicate.
-        let names = if [
-            std::path::PathBuf::from("src/jig/runner/milestone.rs"),
-            std::path::PathBuf::from("src/jig/runner/acts/milestone.rs"),
-            std::path::PathBuf::from("src/jig/runner/acts/goal.rs"),
-        ]
-        .contains(path)
-        {
+        // This module names only its chip predicate.
+        let names = if [std::path::PathBuf::from("src/jig/runner/milestone.rs")].contains(path) {
             names
                 .replace("temper_client_domain_forge::milestones::template", "")
                 .replace("temper_client_domain_forge::milestones::is", "")

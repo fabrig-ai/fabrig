@@ -55,12 +55,18 @@ fn configuration(list: bool) -> temper_engine_domain::Config {
     config
 }
 
-fn model_world(configs: [temper_engine_domain::Config; 2]) -> World<Temper, Joint> {
-    let mut limits = Joint::new(fixtures::SEED, fixtures::domain_limits()).engine.env.limits;
+fn model_world(mut configs: [temper_engine_domain::Config; 2]) -> World<Temper, Joint> {
+    let mut limits = temper_client_world::front::engine_limits();
     limits.people.initial_owners = 2;
-    let mut store = Store::new();
+    for config in &mut configs {
+        fixtures::configure_copy_chat_run(config, &mut limits);
+    }
+    // Adoption adds one retained key to the chat start, three refreshes, and picker switch.
+    limits.people.requests += 1;
+    let mut store = Store::with_limits(&limits);
     if configs[0].core.settings.llm_providers.providers[0].list.is_some() {
-        store = temper_engine_domain_world::fixtures::restored_store(configuration(true), &limits);
+        let bootstrap = temper_engine_domain_world::oracle::config::copy(&configs[0]);
+        store = temper_engine_domain_world::fixtures::restored_over(store, bootstrap, &limits);
         let mut rows = temper_engine_domain_world::fixtures::account_rows(&configs[0].core.settings.llm_providers);
         for record in &mut rows {
             if let temper_engine_domain::Record::Core(jig_domain_core::Record::Accounts(
@@ -72,7 +78,8 @@ fn model_world(configs: [temper_engine_domain::Config; 2]) -> World<Temper, Join
         }
         store.seed(rows, Box::new([]));
     }
-    let front = Joint::with_engine(fixtures::SEED, &fixtures::domain_limits(), store, configs, &limits, 1);
+    let mut front = Joint::with_engine(fixtures::SEED, &fixtures::domain_limits(), store, configs, &limits, 1);
+    fixtures::adopt_change_repository(&mut front);
     let mut world = World::<Temper, Joint>::new(
         Settings { seed: fixtures::SEED, words: fixtures::decision_words(), iterations: 4096, ..Settings::default() },
         front,
@@ -88,7 +95,7 @@ fn a_switch_turned_off_and_back_holds_across_a_reload() {
     super::model::follow(
         &mut world,
         chat,
-        fixtures::start_change(false)
+        fixtures::start_change()
             .into_iter()
             .chain([
                 super::model::see(Role::Button, b"Sonnet 5.5"),
@@ -98,6 +105,7 @@ fn a_switch_turned_off_and_back_holds_across_a_reload() {
                     words: b"Hello".as_slice().into(),
                 },
                 Step::Send { find: Find::named(Role::TextArea, b"What do you want done?") },
+                super::model::see(Role::Heading { level: 1 }, "T1 · Hello".as_bytes()),
                 super::model::see(Role::Disclosure, b"Model"),
             ])
             .collect(),
@@ -236,7 +244,7 @@ fn a_model_added_by_name_is_on_the_picker() {
             &mut world,
             owner,
             vec![
-                Step::Go { address: Address::NewChat { draft: false } },
+                Step::Go { address: Address::NewChat },
                 super::model::see(Role::Button, b"Sonnet 5.5"),
                 super::model::press(Role::Button, b"Sonnet 5.5"),
                 super::model::see(Role::Button, b"claude-haiku-5-5"),
@@ -255,7 +263,7 @@ fn a_model_added_by_name_is_on_the_picker() {
             reloaded,
             vec![
                 super::model::see(Role::Text, "claude-haiku-5-5 · added by you · estimated prices".as_bytes()),
-                Step::Go { address: Address::NewChat { draft: false } },
+                Step::Go { address: Address::NewChat },
                 super::model::see(Role::Button, b"Sonnet 5.5"),
                 super::model::press(Role::Button, b"Sonnet 5.5"),
                 super::model::see(Role::Button, b"claude-haiku-5-5"),
@@ -276,7 +284,7 @@ fn a_models_list_arrives_fails_narrows_and_keeps_the_persons_switch() {
     super::model::follow(
         &mut world,
         chat,
-        fixtures::start_change(false)
+        fixtures::start_change()
             .into_iter()
             .chain([
                 super::model::see(Role::Button, b"Sonnet 5.5"),
@@ -286,6 +294,7 @@ fn a_models_list_arrives_fails_narrows_and_keeps_the_persons_switch() {
                     words: b"Hello".as_slice().into(),
                 },
                 Step::Send { find: Find::named(Role::TextArea, b"What do you want done?") },
+                super::model::see(Role::Heading { level: 1 }, "T1 · Hello".as_bytes()),
                 super::model::see(Role::Disclosure, b"Model"),
             ])
             .collect(),
@@ -427,7 +436,7 @@ fn a_models_list_arrives_fails_narrows_and_keeps_the_persons_switch() {
                 &mut world,
                 owner,
                 vec![
-                    Step::Go { address: Address::NewChat { draft: false } },
+                    Step::Go { address: Address::NewChat },
                     super::model::see(Role::Button, b"Opus 5.5"),
                     super::model::press(Role::Button, b"Opus 5.5"),
                 ],

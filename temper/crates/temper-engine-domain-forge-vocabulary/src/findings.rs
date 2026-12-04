@@ -382,6 +382,7 @@ pub enum Triage {
 pub struct RepairAct {
     pub more: Box<[u32]>,
     pub words: Box<[u8]>,
+    pub way: Option<Box<[u8]>>,
     pub answered: Option<u64>,
 }
 /// A finding holder's question to a person (domain/escalations.md, 2).

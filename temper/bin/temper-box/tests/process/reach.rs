@@ -43,7 +43,10 @@ fn a_runs_reach_holds() {
 }
 
 fn story() -> Result<(), String> {
-    let scratch = support::Scratch::new("cluster-reach");
+    // Cargo also reads .cargo/config.toml in ancestors of its working
+    // directory. Neither the build directory nor TMPDIR need be outside the
+    // caller's home, so put this Linux fixture directly under /tmp.
+    let scratch = skein_scratch::Scratch::new_in(Path::new("/tmp"), "cluster-reach");
     let root = scratch.path();
     let toolchain = Rust::find();
     let forge_scratch = support::Scratch::new("reach-forge");
@@ -89,7 +92,6 @@ fn story() -> Result<(), String> {
     forge.stop();
     result?;
     forge_scratch.remove();
-    scratch.remove();
     Ok(())
 }
 
@@ -298,8 +300,19 @@ enum Want {
 }
 
 fn setup_calls(members: &Members, files: &WorkerFiles, paste: &Path, api: SocketAddr, git: &str) -> Vec<Ctl> {
+    // The change way uses the implementer's charter. Grant Bash so the
+    // probes reach the kernel rather than stopping at the permission prompt.
+    let charter = files.directory.join("reach-charter.json");
+    support::cluster_turn::write(
+        &charter,
+        &json!({"items": [{"setting": {"kind": "charter", "number": 2}, "overlay": {"shell": true}}]}),
+    );
     let mut steps = vec![
         Ctl::Run(Call::sign_in()),
+        Ctl::Run(Call::new(&["settings", "show", "--json"])),
+        Ctl::Then(Box::new(move |calls| {
+            ctl::settings_change(calls.last().expect("settings inventory"), &charter, "reach-shell")
+        })),
         Ctl::Run(files.login()),
         Ctl::Run(Call::new(&[
             "forge",
@@ -361,8 +374,10 @@ fn run_calls() -> Vec<Ctl> {
         })),
         Ctl::Run(Call::new(&["account", "list", "--until", "usable", "--json"])),
         Ctl::Run(Call::new(&[
-            "change",
+            "work",
             "start",
+            "--way",
+            "change",
             "Check this run's reach",
             "--project",
             PROJECT,
@@ -443,7 +458,7 @@ impl Judge {
             }
             Stage::StartRun if client.is_empty() => {
                 let calls = completed(client)?;
-                let change = ctl::json(calls.ends().last().ok_or("change start")?);
+                let change = ctl::json(calls.ends().last().ok_or("work start")?);
                 let task = change["outcome"]["done"]["document"]["created"]["first"]
                     .as_u64()
                     .ok_or_else(|| format!("change was not started: {change}"))?;

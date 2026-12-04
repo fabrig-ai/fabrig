@@ -1632,7 +1632,8 @@ fn a_cut_text_says_nothing() {
         thread.page(c::ActivityPage { rows, before: None, after: None, cut: false });
         let tree = answer_tree(&thread, &fixtures::words(), projected);
         assert!(fixtures::find(&tree, Role::Status, b"Earlier text omitted").is_none());
-        assert!(fixtures::find(&tree, Role::Button, b"Show").is_some());
+        assert!(fixtures::find(&tree, Role::Button, b"Show").is_none());
+        assert!(skein_lib::bytes::find(&fixtures::text(&tree), b"A long reply, also cut").is_some());
     }
 }
 

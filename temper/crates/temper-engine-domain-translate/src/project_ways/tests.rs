@@ -40,7 +40,8 @@ fn a_way_row_describes_its_exit_and_derives_its_path() {
     let defaults = stock_ways_toml();
     for (name, exit, takes) in [
         (b"land".as_slice(), Some(CopyExitKind::Landing), [Diff].as_slice()),
-        (b"hand-it-over", Some(CopyExitKind::Delegate), [Words, Documents].as_slice()),
+        (b"change", Some(CopyExitKind::Delegate), [Words, Documents].as_slice()),
+        (b"goal", Some(CopyExitKind::Delegate), [Words, Documents].as_slice()),
         (b"careful-newcomer", None, [].as_slice()),
     ] {
         let way = fixture(name);
@@ -57,7 +58,7 @@ fn a_way_row_describes_its_exit_and_derives_its_path() {
 
 #[test]
 fn an_agent_start_without_a_landing_has_no_path() {
-    let mut way = fixture(b"hand-it-over");
+    let mut way = fixture(b"change");
     // Use the stock agent recipe as the start. It produces but delegates no change.
     way.start = b"build".as_slice().into();
     way.takes = Box::default();
@@ -119,7 +120,7 @@ fn gallery_rows_draw_ways_and_list_the_other_entries() {
                         files,
                         [
                             b".temper/ways.toml".as_slice(),
-                            b".temper/ways/hand-it-over.toml",
+                            b".temper/ways/change.toml",
                             b".temper/ways/milestone.toml",
                             b"settings.json",
                         ]

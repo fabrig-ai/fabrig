@@ -12,7 +12,7 @@ use jig_client::{
     Client, Handle, Key, Told,
     contract::{Me, MeProject},
 };
-use skein_lib::{Env, List, Map, Queue, Wall, bytes};
+use skein_lib::{Env, List, Map, Queue, Time, Wall, bytes};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 pub const ACROSS: u32 = 16;
@@ -267,10 +267,11 @@ impl AllHome {
         told: &Told,
         client: &Client,
         limits: forge::Limits,
+        now: Time,
         out: &mut Queue<Request>,
     ) -> bool {
         for (_, home) in self.homes.iter_mut() {
-            if home.told(told, client, limits, out) {
+            if home.told(told, client, limits, now, out) {
                 return true;
             }
         }
@@ -309,7 +310,7 @@ fn reads(root: &dyn Root) -> Option<&AllHome> {
         crate::Address::Inbox { .. } => root.pages().needs_decided.as_ref(),
         crate::Address::Team { .. }
         | crate::Address::Ask { .. }
-        | crate::Address::NewChat { .. }
+        | crate::Address::NewChat
         | crate::Address::Chats { .. }
         | crate::Address::Work { .. }
         | crate::Address::Told

@@ -34,6 +34,7 @@ pub fn checked_call(mut body: Call, limits: &tasks::Limits, notes: &notes::Limit
             | Tool::Settings { .. }
             | Tool::ProposeSettings { .. }
             | Tool::ProposeSettingsNote { .. }
+            | Tool::Start { .. }
             | Tool::Change { .. }
             | Tool::Delegate { .. }
             | Tool::MarkRead { .. }
@@ -80,6 +81,7 @@ fn note_shape(tool: &Tool, limits: &notes::Limits) -> Option<notes::Refusal> {
         | Tool::Settings { .. }
         | Tool::ProposeSettings { .. }
         | Tool::ProposeSettingsNote { .. }
+        | Tool::Start { .. }
         | Tool::Change { .. }
         | Tool::Delegate { .. }
         | Tool::Message { .. }
@@ -210,6 +212,9 @@ fn call_shape(tool: &Tool, limits: &tasks::Limits) -> Option<tasks::Refusal> {
             }
             None
         }
+        Tool::Start { batch } => {
+            (batch.is_empty() || batch.len() > skein_lib::usize_of(limits.batch)).then_some(tasks::Refusal::Batch)
+        }
         Tool::Delegate { batch } => {
             if batch.len() > skein_lib::usize_of(limits.batch) {
                 return Some(tasks::Refusal::Batch);
@@ -289,6 +294,7 @@ pub fn tool_kind(tool: &Tool) -> Option<jig_domain_core::ToolKind> {
         | Tool::Finding(_)
         | Tool::Red(_)
         | Tool::Goal { .. }
+        | Tool::Start { .. }
         | Tool::Change { .. }
         | Tool::Delegate { .. } => jig_domain_core::ToolKind::Delegate,
         Tool::MarkRead { .. } => jig_domain_core::ToolKind::MarkRead,
@@ -380,6 +386,7 @@ fn call_mode(tool: &Tool) -> (bool, bool) {
         | Tool::Decide { .. }
         | Tool::Withdraw { .. }
         | Tool::DecideEscalation { .. }
+        | Tool::Start { .. }
         | Tool::Change { .. }
         | Tool::Amend { .. }
         | Tool::Cancel { .. }

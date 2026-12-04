@@ -129,11 +129,6 @@ pub fn draw_roles(
             push(forge, facts, &mut roles, charter.number, b"For each standing role", b"Standing role", false);
         }
     }
-    for (_, follow) in forge.follows(project).as_ref() {
-        let Some(producer) = &follow.producer else { continue };
-        let Some(Some(number)) = settings::producer_charter(producer) else { continue };
-        push(forge, facts, &mut roles, number, b"For each follow change", b"Follow's coding agent", false);
-    }
     ways::View::Roles(roles.into_boxed())
 }
 

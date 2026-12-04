@@ -237,36 +237,33 @@ fn exit(name: &[u8], kind: w::ExitKind, headline: &[u8]) -> w::ChatExit {
 }
 
 #[test]
-fn a_launchpad_chat_watches_its_copy_for_the_life_of_the_page() {
-    let mut plain = Harness::new(false, CHAT);
-    assert!(copy_watches(&plain.out).is_empty());
-    assert_eq!(plain.chat().copy(), Copy::Unknown);
-    assert!(plain.act(Act::AcceptOffer { offer: OFFER }).is_empty());
-    assert_eq!(plain.chat().accepts(), []);
-
-    let mut h = Harness::new(true, CHAT);
-    let (handle, watch) = h.open_copy();
-    assert_eq!(h.chat().copy(), Copy::Unknown);
-    assert!(h.act(Act::AcceptOffer { offer: OFFER }).is_empty());
-    let mut copy = record();
-    h.deliver(watch, Some(&copy));
-    assert_eq!(h.chat().copy(), Copy::Held(&copy));
-    copy.attended = true;
-    copy.head = [4; 32];
-    h.deliver(watch, Some(&copy));
-    assert_eq!(h.chat().copy(), Copy::Held(&copy));
-    h.deliver(watch, None);
-    assert_eq!(h.chat().copy(), Copy::None);
-    assert!(h.act(Act::AcceptOffer { offer: OFFER }).is_empty());
-    h.went(Address::AllHome);
-    let unwatch = Request::Client(jig_client::Event::Unwatch { handle });
-    let mut unwatched = 0_u32;
-    for request in &h.out {
-        if *request == unwatch {
-            unwatched += 1;
+fn a_chat_watches_its_copy_for_the_life_of_the_page() {
+    for launchpad in [false, true] {
+        let mut h = Harness::new(launchpad, CHAT);
+        let (handle, watch) = h.open_copy();
+        assert_eq!(h.chat().copy(), Copy::Unknown);
+        assert!(h.act(Act::AcceptOffer { offer: OFFER }).is_empty());
+        assert_eq!(h.chat().accepts(), []);
+        let mut copy = record();
+        h.deliver(watch, Some(&copy));
+        assert_eq!(h.chat().copy(), Copy::Held(&copy));
+        copy.attended = true;
+        copy.head = [4; 32];
+        h.deliver(watch, Some(&copy));
+        assert_eq!(h.chat().copy(), Copy::Held(&copy));
+        h.deliver(watch, None);
+        assert_eq!(h.chat().copy(), Copy::None);
+        assert!(h.act(Act::AcceptOffer { offer: OFFER }).is_empty());
+        h.went(Address::AllHome);
+        let unwatch = Request::Client(jig_client::Event::Unwatch { handle });
+        let mut unwatched = 0_u32;
+        for request in &h.out {
+            if *request == unwatch {
+                unwatched += 1;
+            }
         }
+        assert_eq!(unwatched, 1);
     }
-    assert_eq!(unwatched, 1);
 }
 
 #[test]

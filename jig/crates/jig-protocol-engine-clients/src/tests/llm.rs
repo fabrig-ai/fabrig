@@ -5,6 +5,7 @@ use alloc::boxed::Box;
 use jig_client_domain::contract as c;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
+use jig_domain_core_vocabulary::documents::task_tree::{TaskLlm, TaskLlmGroup, TaskModel};
 use jig_domain_people as p;
 use jig_domain_tasks as t;
 use skein_lib::{Queue, Reader, Writer};
@@ -21,6 +22,16 @@ fn choice() -> t::LlmChoice {
         account: None,
         main: t::ModelEffort { model: 0, effort: Some(1), speed: None },
         subagents: Box::new([t::ModelEffort { model: 1, effort: None, speed: None }]),
+    }
+}
+fn task_choice() -> TaskLlm {
+    TaskLlm {
+        account: None,
+        first: TaskLlmGroup {
+            main: TaskModel { model: 0, effort: skein_lib::Name::from_checked(b"high"), speed: None },
+            subagents: Box::new([TaskModel { model: 1, effort: None, speed: None }]),
+        },
+        later: None,
     }
 }
 /// The choice as `choice()` names it: `careful` at `high`, with `quick` for sub-agents.
@@ -102,11 +113,27 @@ fn a_template_s_and_a_task_s_choice_are_named_by_configuration() {
     assert_named(template.llm.as_ref().unwrap());
 
     let mut task = fixtures::task_with_hold();
-    task.llm = Some(choice());
+    task.llm = Some(task_choice());
     let record = translate::task::document(&task, &models, &w::CEILINGS).unwrap();
     assert_named(record.llm.as_ref().unwrap());
     task.llm = None;
     assert_eq!((&translate::task::document(&task, &models, &w::CEILINGS).unwrap().llm), &None);
+}
+
+#[test]
+fn an_ended_tasks_unnameable_model_does_not_hide_its_result() {
+    use jig_domain_core_vocabulary::{documents::PhaseLine, reads::EndedValue};
+
+    let models = fixtures::models();
+    let models = &models[..1]; // The archived choice still names its missing subagent's number.
+    let mut ended = fixtures::ended_task();
+    let EndedValue::Task { document, .. } = &mut ended.value else { panic!("ended task fixture") };
+    document.chip.phase = PhaseLine::Ended;
+    let expected = translate::objects::ended(&ended, models, &w::CEILINGS).unwrap();
+
+    let EndedValue::Task { document, .. } = &mut ended.value else { panic!("ended task fixture") };
+    document.llm = Some(task_choice());
+    assert_eq!(translate::objects::ended(&ended, models, &w::CEILINGS).unwrap(), expected);
 }
 
 #[test]
@@ -411,7 +438,7 @@ fn an_explicit_account_reaches_the_people_child() {
 fn task_documents_keep_the_claimed_account_separate_from_the_preference() {
     let l = fixtures::wire();
     let mut task = fixtures::task_with_hold();
-    let mut preferred = choice();
+    let mut preferred = task_choice();
     preferred.account = Some(42);
     task.llm = Some(preferred);
     task.kept_account = Some(41);

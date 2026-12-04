@@ -176,10 +176,8 @@ switches change no entry of the rail and the tab bar
 hide Work's filters of those names alone.
 The fresh-project flow's browser check is deferred in `README.md`, section 3.
 
-`look.md` and `gallery.md`, section 2 have no known implementation gap in Goals opening
-the Start goal sheet with its Draft field: `start-goal` draws that sheet
-over Goals. The shared view draws whole person-task questions and their
-choices, the cut notice and link, zero-funding words and change-only
+The shared view draws whole person-task questions and their
+choices, the cut notice and link, and change-only
 landings. Browser, walk and render checks of these rules remain `README.md`, section 3
 's after-landing work; this plan adds no browser story.
 

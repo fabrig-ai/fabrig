@@ -418,6 +418,9 @@ fn engine_over_and_stock(
     }
     let mut engine =
         config::engine_over(document, at, directories, config::Defaults::PassedProviders, &fixed(directories)?, base)?;
+    if engine.agent_kind_marks.is_none() {
+        engine.agent_kind_marks = Some(crate::stock::agent_kind_marks());
+    }
     let running = given.running();
     let fixed = given.fixed();
     let mut providers = List::uncapped();

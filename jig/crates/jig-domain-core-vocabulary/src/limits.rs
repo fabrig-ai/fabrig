@@ -235,6 +235,7 @@ fn context_carrier(limits: &Limits) -> Option<u64> {
     let task = &limits.tasks;
     task_carrier(limits)?
         .checked_add(sizeof(size_of::<tasks::RunContext>())?)?
+        .checked_add(bytes(tasks::SAVED_EFFORTS, sizeof(size_of::<tasks::SavedEffort>())?)?)?
         .checked_add(bytes(task.dependencies, sizeof(size_of::<tasks::Added>())?.checked_add(8)?)?)?
         .checked_add(bytes(task.inbox_messages, sizeof(size_of::<tasks::Word>())?)?)?
         .checked_add(u64::from(task.inbox_bytes))?

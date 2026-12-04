@@ -244,20 +244,17 @@ requester link. Domain tables cover choice, reply, Undo, refusal and the
 shown revision surviving a refresh; the terminal's Answer sends words too.
 The focused sheet-to-answer stories check a question past the document's
 text bound, its whole `TaskText` read, a choice's press and those words
-reaching the resumed goal, from a chat's sheet and from Goals. `README.md` and `goal.md`, section 2
+reaching the resumed goal. `README.md` and `goal.md`, section 2
  have no known implementation gap in the whole question's
 context, evidence and choices, or the cut notice and link when the read
 ends short. The inbox filter remains person tasks;
 role-addressed tasks and other contracts keep their ordinary cards. Browser,
 walk and render checks remain `../README.md`, section 5's after-landing work.
 
-The document and `goal.md`, sections 2 and 3 have no known implementation gap in Goals'
-Start goal sheet, its typed Draft path and following Name, its zero-funding
-refusal and open-chat explanation, or counting only landed change results
-in the goal's task bar and fold. Fixed-amount ways still use the funding
-judgement. The funds card offers a waiting budget proposal conditionally,
-otherwise closing and starting again once the pool has room. Domain and
-view tables hold these rules; the gallery's `start-goal` draws the sheet.
+The document and `goal.md`, section 2 have no known implementation gap in
+counting only landed change results in the goal's task bar and fold. The
+funds card offers a waiting budget proposal conditionally, otherwise closing
+and starting again once the pool has room. Domain and view tables hold these rules.
 
 - **Departs:** *the words being written*. Before its first word the page and the
   dots ask only whether the text is empty (`temper-client-view`'s `pages/chat.rs`,
@@ -375,8 +372,7 @@ Ask temper chat's draft offer regardless of kind 7, or drafts on for a
 fresh project. The draft offer follows the first message and retains its
 document and end conditions. The view tables cover the draft offer and
 its act in both shells.
-Stored drafts-off values still govern other chats. The fake-model journey
-is `chat-draft`; the after-landing check is `../README.md`, section 5's later work.
+Stored drafts-off values still govern other chats.
 
 The document and `settings.md`, section 2 have no known implementation gap in replacing a
 proposal through "Change something", drawing live application rows from

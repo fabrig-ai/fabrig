@@ -110,7 +110,7 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
 
 - **A goal joins at its start,** and belongs to one milestone at most:
   a party's `Delegate` beneath the milestone, with one task, a goal
-  filled from template 2 (`goal start --milestone`,
+  made from its way's `gathers` recipe (`work start --into`,
   `../client/ctl/milestones.md`, 3). jig refuses a batch beneath a
   milestone once it is whole, naming when (*concluded*), and never moves
   a goal into or out of one (jig's `domain/tasks/gatherings.md`, 3).
@@ -372,8 +372,8 @@ Focused stories, each where its owner's are:
   done with its report, its last landing its own and its counts its
   goals' alone; a closer ending failed holding it, a release landing it.
 - **The client's tools' harness and the joined client world**
-  (`temper/tests/client`): `temper ctl`'s milestone commands and `goal
-  start`'s flags (`../client/ctl/milestones.md`, section 5).
+  (`temper/tests/client`): `temper ctl`'s milestone commands and `work
+  start`'s `--into` (`../client/ctl/milestones.md`, section 5).
 - **The client domain's focused tests:** `milestones::facts` and
   `milestones::of`; a way never template 8.
 

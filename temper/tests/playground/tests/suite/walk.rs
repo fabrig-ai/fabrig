@@ -1,7 +1,7 @@
 //! Story A through the web host, with its kept log replayed (temper/docs/design/playground.md, 9).
 
 use skein_fake_forge_domain::api;
-use skein_fake_person::Person;
+use skein_fake_person::{Person, Step};
 use skein_lib::{Duration, Wall};
 use skein_ui_web::log;
 use temper_client_walk_world::web::{Page, Walked};
@@ -73,7 +73,10 @@ fn doubled_byte_bounds(mut deployment: documents::Configuration) -> documents::C
 #[test]
 fn story_a_walks_from_the_welcome_to_the_csv_change_landed() {
     let mut page = Page::start(A.start(SEED, Wall::EPOCH), b"a").expect("story A starts");
-    let script = stories::a();
+    let mut script = stories::a();
+    // Landing follows green CI at the change's head. The fake also runs CI on
+    // main's new head, at the story's 4-second pace (playground.md, 5.2).
+    script.push(Step::Pause { span: Duration::from_secs(4) });
     let steps = u32::try_from(script.len()).expect("a finite story");
     let mut person = Person::new(script.into_boxed_slice());
     let walked = page.walk(&mut person, BOUND);
@@ -151,6 +154,6 @@ fn assert_main<H: programs::Harness>(
     };
     assert!(
         !checks.is_empty() && checks.iter().all(|check| check.status.state == api::Check::Passed),
-        "every check passed at main's head"
+        "every check passed at main's head: {checks:?}"
     );
 }

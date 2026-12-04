@@ -88,10 +88,10 @@ each whole, as before:
 - **Between units, never inside one:** a unit's own changes land
   together whatever their shares say of each other.
 - **An example,** at `batch` 4, waiting in this order: night-batch goals
-  A and B, each `with = ["night-batch"]` and `at_most = 4`; C, a Hand it
-  over change with no share; night-batch goal D. The landing takes A and
-  B; C admits them, but their ways don't admit `hand-it-over`, so the
-  packing ends. The next landing takes C first, and D, whose ways don't
+  A and B, each `with = ["night-batch"]` and `at_most = 4`; C, a change of
+  the stock way `change`, with no share; night-batch goal D. The landing
+  takes A and B; C admits them, but their ways don't admit `change`, so
+  the packing ends. The next landing takes C first, and D, whose ways don't
   admit C's, waits for the one after.
 - **Judged as forming is,** from stored state alone, whenever forming is
   judged (`landing-turn.md`, section 2): no fact of a share wakes forming

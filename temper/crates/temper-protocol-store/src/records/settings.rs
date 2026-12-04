@@ -112,7 +112,7 @@ fn encode_value(value: &d::Value) -> w::SettingValue {
     match value {
         d::Value::Gates(value) => w::SettingValue::ProjectGates(project_gates_to_record(value).expect(FITS)),
         d::Value::Landing(value) => {
-            w::SettingValue::ProjectLanding(crate::generated::store::project_landing_to_record(value).expect(FITS))
+            w::SettingValue::ProjectLanding(crate::generated::store::project_landing_to_record(value))
         }
         d::Value::Classes(value) => w::SettingValue::Classes(project_classes_to_record(value).expect(FITS)),
         d::Value::Dependency(value) => {

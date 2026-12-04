@@ -72,7 +72,7 @@ choices under the box):
   role's earlier activity, only words being sent. Under the head's frame,
   a blank row, as on the launchpad. The rule above the box has no title,
   as the launchpad's: the head names the talk.
-- **The role's choices,** as a design session's (`design-session.md`,
+- **The role's choices,** as an Ask temper chat's (`design-session.md`,
   section 1, *A reply's choices*), on every talk: a reply ending in a
   numbered list whose last item is "Tell it something else" stands as a
   prompt under the box, its first choice active, taken by Enter or its
@@ -87,8 +87,7 @@ choices under the box):
   stands (`chat.md`, section 2): its head the card's line
   (`shared::proposal_line`), then "1. Accept it" and "2. Not now".
   - *Accept it:* the root's `Act::Decide { object, revision, act:
-    Accept }` then `Act::Confirm` for the confirmation it raises, two acts
-    as `/goal`'s way chosen sends (`design-session.md`, section 1), so that
+    Accept }` then `Act::Confirm` for the confirmation it raises, so that
     the role takes the rule at its next run (`../../pages/talk.md`, 1, *A
     proposal accepted in place*); a refusal is drawn under the box in the
     view's words, and the prompt goes once the card leaves the talk.
@@ -150,7 +149,7 @@ choices under the box):
     which no picker of the person's changes;
   - the role asks "Add it to my rules?", its own words, where the mockup
     has "Add it to Porter's rules?"; and its choices stand under the box
-    as well as in its reply, as a design session's do;
+    as well as in its reply, as an Ask temper chat's do;
   - "Yes, add it" is the role's proposal, and accepting it in place is
     the proposal's own prompt after it, where the mockup's one answer adds
     the rule: an owner decides a proposal of settings, which the role

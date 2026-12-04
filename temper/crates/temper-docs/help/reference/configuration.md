@@ -40,6 +40,7 @@ S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys 
 | `[push]` | S E | public | a table | no push | the deployment's push |
 | `push.key` | S E | public | a nonempty data path, no NUL or relative .. component, at most 4096 bytes | required | the push key's file in the data directory |
 | `push.subject` | S E | public | a mailto: or https: subject, at most 256 visible ASCII bytes | required | where a push service may reach the operator |
+| `[agent_kind_marks]` | S E | public | a table of up to 256 charter names (not job) mapped to integers 1 to 5 | stock kind marks | marks for agent kind names; a present table replaces the whole stock map |
 | `[programs]` | S W | public | a table | found or fetched | programs by their paths |
 | `programs.git` | S W | public | an absolute path, no NUL, at most 1048576 bytes | found on PATH | the git executable |
 | `programs.claude` | S W | public | an absolute path, no NUL, at most 1048576 bytes | found on PATH or fetched | the Claude executable |
@@ -111,6 +112,7 @@ S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys 
 - `application.push` → `[push]`.
 - `application.push.key` → `push.key`.
 - `application.push.subject` → `push.subject`.
+- `engine.agent_kind_marks` → `[agent_kind_marks]`.
 - `application.environment` → `[environment]`.
 - `application.clients.bundle` → `internal.bundle`.
 - `application.test.github` → `[test.github]`.

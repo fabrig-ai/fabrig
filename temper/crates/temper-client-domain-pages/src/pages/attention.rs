@@ -64,7 +64,6 @@ pub(super) fn join(card: &Card, facts: &Facts) -> Option<Attention> {
         Item::Milestone(task) | Item::Goal(task) | Item::Chat(task) => (task, part(&facts.part_attention, task)),
         // A lone change's fact comes from the changes watch rather than a task part.
         Item::Change(task) => (task, change_part(facts, task)),
-        Item::Draft(_) | Item::Landed(_) => return None,
     };
     if let Some(part) = part
         && part_order(part).0 < 3

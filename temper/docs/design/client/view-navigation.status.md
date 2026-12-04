@@ -1,6 +1,6 @@
 # view-navigation: status
 
-2026-11-22. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
+2026-12-03. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
 
 - **Not yet:** 1: the rename's form asks the focus, and so does an open reply:
   `temper-client-view`'s `pages/ask.rs`, `reply_form`, calls `b.focus(0)` with no

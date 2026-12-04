@@ -53,8 +53,8 @@ digest: task 7c1e09a2b44f0d13
   then at most a point and one or two digits, `130`, `1.25`, `0.5`.
   Anything else, a third decimal among them, or spend units past jig's
   integer, is usage, exit 1, nothing sent, naming the argument:
-  `goal start: --budget AMOUNT takes an amount with at most two
-  decimals, as 130 or 1.25; temper ctl help goal start`. Help names the
+  `work start: --budget AMOUNT takes an amount with at most two
+  decimals, as 130 or 1.25; temper ctl help work start`. Help names the
   type in the same words, `--budget AMOUNT: an amount with at most two
   decimals, as 130 or 1.25`, with no bound. JSON keeps jig's integers,
   spend units (2); so do a settings document, as `settings show` prints

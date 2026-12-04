@@ -83,7 +83,7 @@ fn back_picks_the_older_chat_and_enter_reopens_it_with_its_words() {
 
 fn design_rows() -> w::Tasks {
     let mut row = records::task_line_record();
-    row.chip = reply_chip();
+    row.chip = reply_chip(7, b"Choices");
     row.project = 3;
     row.last_activity = 1;
     row.ended_at = None;
@@ -103,7 +103,7 @@ fn back_picks_the_design_session_and_typing_resumes_the_launchpad_box() {
     assert!(text(&mut host).contains("Reading Project…"));
     assert_eq!(host.view.picked(), None);
     finish_launchpad_wait(&mut host);
-    picked(&mut host, DESIGN, "Choices, a design session", b"");
+    picked(&mut host, DESIGN, "Choices, a chat", b"");
     host.report(Report::Key(Key::Char('x')));
     assert_eq!(host.view.picked(), None);
     assert_eq!(host.words(), b"x");

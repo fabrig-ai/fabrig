@@ -1,6 +1,6 @@
 //! Durable task values translated exhaustively (protocol/store/records.md, 1).
 use super::Context;
-use super::{phase, state, value};
+use super::{efforts, phase, state, value};
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as wire;
 use alloc::boxed::Box;
@@ -537,6 +537,7 @@ fn task_definition(
         depth: source.depth,
         executor: mapped::executor_to_record(&source.executor()),
         llm: value::llm(source.llm())?,
+        effort_names: efforts::encode(source.llm(), source.effort_names(), wire::paths::TASK_DEFINITION_EFFORT_NAMES)?,
         kept_account: source.kept_account(),
         taken_by: source.taken_by(),
         person_answer: optional_person_answer(source.person_answer().as_ref()),
@@ -657,6 +658,8 @@ fn read_before_talk_at(
         agent.scope = read_scope(history.scope, history.composed_scope, layout)?;
         agent.instructions = history.instructions;
         agent.llm = value::read_llm(definition.llm)?;
+        let path = layout.path(wire::paths::TASK_DEFINITION_EFFORT_NAMES, wire::paths::HOT_DEFINITION_EFFORT_NAMES);
+        agent.effort_names = efforts::decode(agent.llm.as_ref(), definition.effort_names, path)?;
         agent.kept_account = definition.kept_account;
         agent.llm_changed = run.llm_changed;
         agent.run_spent = run.run_spent;
@@ -723,6 +726,7 @@ fn read_before_talk_at(
     Ok(domain::TaskRecord {
         work: 0,
         recipe: None,
+        kept_recipes: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
         closer,
@@ -932,6 +936,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
     let domain::TaskRecord {
         work: _,
         recipe: _,
+        kept_recipes: _,
         recipe_counts: _,
         application_delegate,
         closer,
@@ -1027,6 +1032,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         depth: *depth,
         executor: mapped::executor_to_record(&source.executor()),
         llm: value::llm(source.llm())?,
+        effort_names: efforts::encode(source.llm(), source.effort_names(), wire::paths::HOT_DEFINITION_EFFORT_NAMES)?,
         kept_account: source.kept_account(),
         taken_by: source.taken_by(),
         person_answer: optional_person_answer(source.person_answer().as_ref()),
@@ -1236,6 +1242,7 @@ pub(super) fn read_live(
         depth,
         executor,
         llm,
+        effort_names,
         kept_account,
         taken_by,
         person_answer,
@@ -1256,6 +1263,7 @@ pub(super) fn read_live(
         depth,
         executor,
         llm,
+        effort_names,
         kept_account,
         taken_by,
         person_answer,
@@ -1323,13 +1331,25 @@ fn work_stamp(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<Opti
             return Err(wire::Problem { path: wire::paths::WORK_STAMP_COUNTS, reason: skein_codec::Reason::Bound });
         }
     }
-    Ok(Some(wire::WorkStamp { work: source.work, recipe: source.recipe.clone(), counts }))
+    Ok(Some(wire::WorkStamp {
+        work: source.work,
+        recipe: source.recipe.clone(),
+        counts,
+        recipes: match source.kept_recipes.as_deref() {
+            Some(recipes) => Some(wire::KeptWorkRecipes::Names(Box::new(mapped::work_recipes_to_record(recipes)))),
+            None => None,
+        },
+    }))
 }
 
 fn restore_work(row: &mut domain::TaskRecord, stamp: Option<wire::WorkStamp>) {
     if let Some(stamp) = stamp {
         row.work = stamp.work;
         row.recipe = stamp.recipe;
+        row.kept_recipes = match stamp.recipes {
+            Some(wire::KeptWorkRecipes::Names(recipes)) => Some(Box::new(mapped::work_recipes_to_domain(*recipes))),
+            None => None,
+        };
         let mut counts = List::with_capacity(stamp.counts.len());
         for count in stamp.counts.into_boxed() {
             counts.push(mapped::recipe_count_to_domain(count)).expect("one count per stored count");

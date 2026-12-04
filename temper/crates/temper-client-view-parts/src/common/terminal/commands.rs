@@ -2,9 +2,9 @@
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use temper_client_domain::{
-    Address, Domain,
+    Domain,
     pages::{
-        chat, chats, home,
+        chat, chats,
         terminal::{self, Command, Note},
     },
 };
@@ -18,7 +18,6 @@ pub(crate) fn description(command: Command) -> &'static [u8] {
         Command::Pause => b"Pause this chat; a message resumes it",
         Command::Close => b"Close this chat; it stays in Chats",
         Command::StartOver => b"Start a new Ask temper chat",
-        Command::Goal => b"Start a goal from the draft",
         Command::New => b"Start a new chat",
         Command::Chats => b"Open another chat",
         Command::Theme => b"Dark or light",
@@ -49,10 +48,6 @@ fn speeds(root: &Domain) -> bool {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one command match keeps chat permissions and the talk's exclusions together"
-)]
 pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -> bool {
     if let Some(chat) = root.pages().chat()
         && chat.talk().is_some()
@@ -64,8 +59,7 @@ pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -
             | Command::Draft
             | Command::Pause
             | Command::Close
-            | Command::StartOver
-            | Command::Goal => false,
+            | Command::StartOver => false,
             Command::New | Command::Chats | Command::Theme | Command::Font | Command::Help | Command::Exit => true,
         };
     }
@@ -73,60 +67,13 @@ pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -
         Command::Model => crate::choice::changeable(root, task),
         Command::Effort => crate::choice::changeable(root, task) && efforts(root),
         Command::Speed => crate::choice::changeable(root, task) && speeds(root),
-        Command::Draft => {
-            if let Some(chat) = root.pages().chat() {
-                chat.draft.is_some()
-                    || chat.writing
-                    || match task {
-                        Some(task) => {
-                            task.result.is_none()
-                                && !chats::ended(&task.chip)
-                                && temper_client_domain::pages::chat_offers_draft(root, task)
-                        }
-                        None => false,
-                    }
-            } else {
-                match root.pages().address() {
-                    Address::NewChat { draft } => {
-                        *draft
-                            || match root.pages().project() {
-                                Some(project) => temper_client_domain::pages::drafts_offered(root, project),
-                                None => false,
-                            }
-                    }
-                    Address::Chat { .. }
-                    | Address::Talk { .. }
-                    | Address::Ask { .. } | Address::Tell { .. }
-                    | Address::AllHome
-                    | Address::Inbox { .. }
-                    | Address::Chats { .. }
-                    // page-view: draw Remembered.
-                    | Address::Told
-                    | Address::Remembered
-                    | Address::Members
-                    | Address::Limits
-                    | Address::Accounts
-                    | Address::Forges
-                    | Address::ConnectForge { .. }
-                    | Address::ConnectModel { .. }
-                    | Address::Welcome { .. }
-                    | Address::Task { .. }
-                    | Address::Work { .. }
-                    | Address::Goals { .. }
-                    | Address::Waits { .. }
-                    | Address::Home { .. }
-                    | Address::Changes { .. }
-                    | Address::Team { .. }
-                    | Address::Settings { .. }
-                    | Address::Models { .. }
-                    | Address::Builders { .. }
-                    | Address::Role { .. }
-                    | Address::Rule { .. }
-                    | Address::Repositories { .. }
-                    | Address::Adopt { .. } => false,
-                }
+        Command::Draft => match (root.pages().chat(), task) {
+            (Some(chat), Some(task)) => {
+                temper_client_domain::pages::chat_offers_draft(root, task)
+                    && (chat.draft.is_some() || chat.writing || (task.result.is_none() && !chats::ended(&task.chip)))
             }
-        }
+            (Some(_), None) | (None, _) => false,
+        },
         Command::Pause => match (task, root.pages().me(root.client())) {
             (Some(task), Some(me)) => !chat::paused(&task.chip, me) && chat::allowed(task, c::ActKind::Stop),
             (Some(task), None) => chat::allowed(task, c::ActKind::Stop),
@@ -145,30 +92,6 @@ pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -
             }
             (Some(_), None) | (None, _) => false,
         },
-        Command::Goal => {
-            if crate::common::chat::asking(root) {
-                return false;
-            }
-            let Some(chat) = root.pages().chat() else { return false };
-            let Some(task) = task else { return false };
-            let Some(draft) = &chat.draft else { return false };
-            let repository = match home::repository(root, task.project) {
-                home::Repository::In { .. } => true,
-                home::Repository::Unknown
-                | home::Repository::Copying { .. }
-                | home::Repository::CopiesIn { .. }
-                | home::Repository::CopyOffer { .. }
-                | home::Repository::Add { .. }
-                | home::Repository::Adopting(_)
-                | home::Repository::Offer { .. }
-                | home::Repository::GitHub { .. }
-                | home::Repository::None => false,
-            };
-            chat.goal_from(root).is_none()
-                && !draft.body.trim_ascii().is_empty()
-                && temper_client_domain::pages::drafts_offered(root, task.project)
-                && repository
-        }
         Command::New | Command::Chats | Command::Theme | Command::Font | Command::Help | Command::Exit => true,
     }
 }

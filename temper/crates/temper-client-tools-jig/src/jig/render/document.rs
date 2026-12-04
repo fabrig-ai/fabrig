@@ -1,5 +1,6 @@
 //! Step-local document rendering; no borrowed document survives a step.
 //! Creating bounds follow jig/docs/design/client/domain/contract/documents.md, 3.
+//! A task's way fields follow temper/docs/design/client/ctl/ways.md, 4.
 use super::amount;
 mod account_lines;
 mod account_programs;
@@ -405,20 +406,7 @@ fn task_with_specification(
             clock::deadline(wall, out);
         }
     }
-    if let (Some(way), Some(recipe)) = (&task.recipes, &task.recipe) {
-        // A chat's recipes use the reserved work name `chat`.
-        if way.name.as_ref() == b"chat" {
-            out.put(b"\nchat: ");
-            out.put(&way.source);
-        } else {
-            out.put(b"\nway: ");
-            out.put(&way.name);
-            out.put(b" (");
-            out.put(&way.source);
-            out.put(b"), recipe: ");
-            out.put(recipe);
-        }
-    }
+    task_way(task, out);
     placed_hold::text(task, me, out);
     if let Some(instructions) = &task.instructions {
         instruction_words::text(instructions, out);
@@ -435,6 +423,37 @@ fn task_with_specification(
     waits::text(task, me, vocabulary, out);
     waits::received_text(task, me, vocabulary, out);
     task_details(task, me, book, vocabulary, out);
+}
+fn task_way(task: &Task, out: &mut Text) {
+    if task.work == 0 {
+        return;
+    }
+    if let Some(way) = &task.recipes {
+        // A chat's recipes use the reserved work name `chat`.
+        if way.name.as_ref() == b"chat" {
+            out.put(b"\nchat: ");
+            out.put(&way.source);
+            return;
+        }
+        out.put(b"\nway: ");
+        out.put(&way.name);
+        if !way.shown.is_empty() {
+            out.put(b" \xc2\xb7 ");
+            out.put(&way.shown);
+        }
+        out.put(b" \xc2\xb7 ");
+        out.put(&way.source);
+        out.put(b" \xc2\xb7 revision ");
+        out.number(way.revision);
+    }
+    if let Some(recipe) = &task.recipe {
+        out.put(b"\nrecipe: ");
+        out.put(recipe);
+        if task.work != task.chip.task {
+            out.put(b" \xc2\xb7 work: task ");
+            out.number(task.work);
+        }
+    }
 }
 fn task_details(
     task: &Task,

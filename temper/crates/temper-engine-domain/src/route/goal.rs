@@ -96,7 +96,7 @@ pub(crate) fn goal(
     })
 }
 
-fn goal_spend(context: &tasks::DelegationContext) -> Result<u64, tasks::Refusal> {
+pub(super) fn goal_spend(context: &tasks::DelegationContext) -> Result<u64, tasks::Refusal> {
     let spend = context
         .numbers
         .budget
@@ -130,11 +130,12 @@ pub(super) fn standing(
 ) -> Result<Standing, ChangeRefused> {
     let super::tools::GoalTool { words, work, agree, .. } = goal;
     let context = &caller.delegation;
-    let mut call = work::tool::creation(context.project, crate::WorkCommand::Goal, words);
+    let mut call = work::tool::creation(context.project, words);
     work::tool::apply(&mut call, &work);
-    let mut member = work::tool::prepare(domain, env, decision, caller, &mut call, grant)?;
-    if call.command == crate::WorkCommand::Milestone {
-        let reason = milestone_reason(&member, skein_lib::usize_of(env.limits.tasks.message_bytes))?;
+    let selected = work::tool::select(domain, caller, &call, grant)?;
+    let mut member = work::tool::prepare(domain, env, decision, caller, &call, grant, selected)?;
+    if tasks::gathering::executor(member.executor) {
+        let reason = gathering_reason(&member, skein_lib::usize_of(env.limits.tasks.message_bytes))?;
         return Ok(Standing::Propose { batch: Box::new([member]), reason });
     }
     if agree {
@@ -145,9 +146,9 @@ pub(super) fn standing(
     Ok(Standing::Delegate(Box::new(work::tool::task_member(member, spend))))
 }
 
-fn milestone_reason(member: &Delegate, bound: usize) -> Result<Box<[u8]>, ChangeRefused> {
+pub(super) fn gathering_reason(member: &Delegate, bound: usize) -> Result<Box<[u8]>, ChangeRefused> {
     use skein_lib::bytes;
-    let recipes = member.recipes.as_ref().expect("a milestone way carries its recipes");
+    let recipes = member.recipes.as_ref().expect("a gathering way carries its recipes");
     let revision = Decimal::of(recipes.revision);
     let prefix = bytes::concat(&[
         b"Start `",
@@ -216,12 +217,12 @@ pub(super) fn member(
         Ok(words) => words,
         Err(why) => return Err(ChangeRefused::Refusal(why)),
     };
-    let mut call = work::tool::creation(context.project, crate::WorkCommand::Goal, brief);
+    let mut call = work::tool::creation(context.project, brief);
     let spend = goal_spend(context).or(Err(ChangeRefused::Refusal(tasks::Refusal::Funding)))?;
     call.values.budget = Some(tasks::TemplateBudget::Amount(spend));
     let values =
         work::Making { call: &call, requester: work::Requester::Task(row.task), offer: None, caller: Some(context) };
-    match work::make(domain, env.wall, row, recipe, values) {
+    match work::make(domain, env.wall, row, recipe, values, work::Delegates::Agent) {
         Ok(mut member) => {
             member.delegate.spec.asks = agreed;
             Ok(member.delegate)

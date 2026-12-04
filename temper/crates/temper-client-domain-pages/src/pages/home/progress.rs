@@ -84,7 +84,7 @@ pub fn progress(root: &dyn Root, project: u32, wall: Wall, home: &Facts) -> Prog
         return Progress::TooLarge(refused);
     }
     let Some(facts) = work::facts(root, project) else { return Progress::Unknown };
-    if !facts.known.in_flight() {
+    if !facts.known.all() {
         return Progress::Unknown;
     }
     let work = work::placements(&facts, wall);
@@ -225,7 +225,6 @@ impl Sources<'_> {
             Item::Milestone(task) => self.milestone(task)?,
             Item::Change(task) => (self.change(task)?, Units::change(false, false).shares),
             Item::Chat(task) => (self.chat(task)?.chip.title.bytes(), Units::change(false, false).shares),
-            Item::Draft(_) | Item::Landed(_) => unreachable!("only In flight cards have Progress rows"),
         };
         Some((name, shares, w::GoalClosing::None))
     }
@@ -372,12 +371,7 @@ impl Sources<'_> {
                     let chat = self.chat(task)?;
                     return Some((chat.chip.title.bytes(), Units::change(false, false)));
                 }
-                Item::Milestone(_)
-                | Item::Goal(_)
-                | Item::Change(_)
-                | Item::Chat(_)
-                | Item::Draft(_)
-                | Item::Landed(_) => {}
+                Item::Milestone(_) | Item::Goal(_) | Item::Change(_) | Item::Chat(_) => {}
             }
         }
         None

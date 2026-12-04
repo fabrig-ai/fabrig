@@ -17,7 +17,7 @@ choice. `/new` returns to the launchpad; `/needs` walks the question, and
 Enter takes Comma. Nothing lands.
 
 - `01.html` and `01.txt`: the launchpad with “Add a CSV export to the
-  report” typed in the composer. Start offers `/draft` and `/ask`; the
+  report” typed in the composer. Start offers `/ask`; the
   foot says Live, Hello and fake. Enter sends the request. The next mark
   is after accepting the hand-over.
 - `02.html` and `02.txt`: the copy chat after the hand-over is accepted
@@ -25,7 +25,7 @@ Enter takes Comma. Nothing lands.
   hint below. Enter links to `03.html`.
 - `03.html` and `03.txt`: the launchpad with "One thing needs you.",
   the unnumbered chat under Where you left off, its question under
-  Needs you, and Start's `/draft` and `/ask`. The quiet line
+  Needs you, and Start's `/ask`. The quiet line
   says "1 needs you · /needs". Type `/needs` and press Enter to open
   the walk shown in `04.html`.
 - `04.html` and `04.txt`: that launchpad with the question's prompt

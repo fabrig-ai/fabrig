@@ -67,12 +67,20 @@ pub struct Script {
 }
 #[must_use]
 pub fn answered_chat(words: &[u8], answer: &[u8]) -> Script {
+    read_answer(Address::NewChat, b"What do you want done?", words, answer)
+}
+
+pub(crate) fn answered_ask(words: &[u8], answer: &[u8]) -> Script {
+    read_answer(Address::Ask { project: 1 }, b"Ask temper, or tell it how you work", words, answer)
+}
+
+fn read_answer(address: Address, entry: &[u8], words: &[u8], answer: &[u8]) -> Script {
     Script {
         begin: Begin::LinkWithKey,
         steps: Box::new([
-            Step::Go { address: Address::NewChat { draft: false } },
-            Step::See { find: Find::named(skein_ui::Role::TextArea, b"What do you want done?"), within: START_WITHIN },
-            Step::Type { find: Find::named(skein_ui::Role::TextArea, b"What do you want done?"), words: words.into() },
+            Step::Go { address },
+            Step::See { find: Find::named(skein_ui::Role::TextArea, entry), within: START_WITHIN },
+            Step::Type { find: Find::named(skein_ui::Role::TextArea, entry), words: words.into() },
             Step::Gone { find: Find::text(b"No model yet"), within: START_WITHIN },
             Step::Press { find: Find::named(skein_ui::Role::Button, b"Send") },
             Step::See { find: Find::text(answer), within: START_WITHIN },
@@ -172,7 +180,7 @@ pub fn demo_chat(task: u64, cue: &[u8], text: &[u8]) -> Script {
             Step::Go { address: Address::Chats { filter: ChatsFilter::All } },
             Step::See { find: Find::exactly_named(Role::Status, b"Ready"), within: START_WITHIN },
             Step::Gone { find: Find::exactly_named(Role::Status, b"Starting"), within: START_WITHIN },
-            Step::Go { address: Address::NewChat { draft: false } },
+            Step::Go { address: Address::NewChat },
             Step::See { find: Find::named(Role::TextArea, b"What do you want done?"), within: START_WITHIN },
             Step::Press { find: Find::exactly_named(Role::Button, b"Scripted model") },
             Step::Type { find: Find::named(Role::TextArea, b"What do you want done?"), words: cue.into() },
@@ -260,7 +268,7 @@ fn playground_opening(conversation: impl Fn() -> Box<[Target; 1]>) -> [Step<Addr
         Step::Go { address: Address::Chats { filter: ChatsFilter::All } },
         Step::See { find: Find::exactly_named(Role::Status, b"Starting"), within: START_WITHIN },
         Step::See { find: Find::exactly_named(Role::Status, b"Ready"), within: START_WITHIN },
-        Step::Go { address: Address::NewChat { draft: false } },
+        Step::Go { address: Address::NewChat },
         Step::Press { find: Find::exactly_named(Role::Button, b"Scripted model") },
         Step::Go { address: Address::Chats { filter: ChatsFilter::All } },
         // client/forge/family.md, 7: a suggested request starts and opens its chat.
@@ -330,6 +338,10 @@ pub struct Person {
     submissions: Queue<Submit>,
 }
 impl Person {
+    pub(crate) fn script_at(&self) -> u32 {
+        self.actor.at()
+    }
+
     /// Start the native sign-in's bound once the box's serve has listened.
     #[must_use]
     pub fn with_serve_data(mut self, data: &std::path::Path) -> Self {
@@ -820,7 +832,7 @@ fn select_project(client: &mut NativeClient, selection: &mut ProjectSelection) -
             return true;
         }
         ProjectStep::Offer => {
-            client.go(Address::NewChat { draft: false });
+            client.go(Address::NewChat);
             *selection = ProjectSelection::Offering;
         }
         ProjectStep::Make { field } => {
@@ -846,7 +858,7 @@ pub fn a_new_project_waits_for_its_applied_home() {
     let mut patches = Queue::with_capacity(limits.tree.patches);
     view.finish(builder, 1, &mut patches);
     assert_eq!(
-        project_step(view.tree(), &Address::NewChat { draft: false }, ProjectSelection::Making),
+        project_step(view.tree(), &Address::NewChat, ProjectSelection::Making),
         ProjectStep::Wait,
         "membership is not the creation's applied navigation"
     );
@@ -854,10 +866,7 @@ pub fn a_new_project_waits_for_its_applied_home() {
     let button =
         view.tree().nodes().iter().find(|node| node.role == skein_ui::Role::Button).expect("project button").id;
     for selection in [ProjectSelection::Pending, ProjectSelection::Offering] {
-        assert_eq!(
-            project_step(view.tree(), &Address::NewChat { draft: false }, selection),
-            ProjectStep::Keep { node: button }
-        );
+        assert_eq!(project_step(view.tree(), &Address::NewChat, selection), ProjectStep::Keep { node: button });
     }
 }
 impl Host for Person {
@@ -905,11 +914,9 @@ impl Host for Person {
     }
 }
 
-#[must_use]
-pub fn adopt_and_change(_forgejo: &super::forgejo::Throwaway) -> Script {
+fn adopt() -> Vec<Step<Address>> {
     use skein_ui::Role;
-    let mut steps = answered_chat(b"Hello", super::ANSWER).steps.into_vec();
-    steps.extend([
+    vec![
         Step::Go { address: Address::Forges },
         // The Account slot of this row is rendered only for Connected.
         Step::See {
@@ -939,9 +946,16 @@ pub fn adopt_and_change(_forgejo: &super::forgejo::Throwaway) -> Script {
         Step::Type { find: Find::named(Role::TextField, b"Landing branch"), words: b"main".as_slice().into() },
         Step::Press { find: Find::named(Role::Button, b"Adopt") },
         Step::See { find: Find::text(b"acme/widget"), within: super::WITHIN },
-    ]);
+    ]
+}
+
+#[must_use]
+pub fn adopt_and_change(_forgejo: &super::forgejo::Throwaway) -> Script {
+    use skein_ui::Role;
+    let mut steps = answered_chat(b"Hello", super::ANSWER).steps.into_vec();
+    steps.extend(adopt());
     steps.extend([
-        Step::Go { address: Address::NewChat { draft: false } },
+        Step::Go { address: Address::NewChat },
         Step::See { find: Find::named(Role::TextArea, b"What do you want done?"), within: super::WITHIN },
         Step::Type {
             find: Find::named(Role::TextArea, b"What do you want done?"),
@@ -968,16 +982,26 @@ pub fn adopt_and_start_change(forge: &super::forgejo::Throwaway) -> Script {
     script
 }
 
-/// A person's live sitting keeps the native stories, allowing real completions their budget.
-#[must_use]
-pub fn live_adopt_and_change(forge: &super::forgejo::Throwaway) -> Script {
-    let mut script = adopt_and_change(forge);
-    for step in &mut script.steps {
+/// Adopt in the native client, then watch the replies to the two copy chats
+/// started by ctl after the home is in place.
+pub(crate) fn live_adopt_and_change() -> (Script, u32, u32) {
+    let mut steps = adopt();
+    let adopted = u32::try_from(steps.len()).expect("bounded adoption script");
+    let inbox = Address::Inbox { filter: temper_client_domain::address::Filter::ALL };
+    steps.extend([
+        Step::Go { address: inbox.clone() },
+        inbox_reply(b"Reply from T1"),
+        Step::Go { address: Address::Chat { task: 1 } },
+        Step::See { find: Find::text(super::ANSWER), within: super::WITHIN },
+    ]);
+    let greeted = u32::try_from(steps.len()).expect("bounded greeting script");
+    steps.extend([Step::Go { address: inbox }, inbox_reply(FORGE_CHAT_REPLY)]);
+    for step in &mut steps {
         if let Step::See { within, .. } | Step::Gone { within, .. } = step {
             *within = skein_lib::Duration::from_secs(1_740);
         }
     }
-    script
+    (Script { steps: steps.into_boxed_slice(), begin: Begin::LinkWithKey }, adopted, greeted)
 }
 
 #[must_use]

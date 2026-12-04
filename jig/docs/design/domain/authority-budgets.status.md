@@ -1,6 +1,6 @@
 # authority-budgets: status
 
-2026-11-29. Where the tree's code lags or departs from [authority-budgets.md](authority-budgets.md).
+2026-12-03. Where the tree's code lags or departs from [authority-budgets.md](authority-budgets.md).
 
 - **Not yet:** 1: when the funders table (`tasks.funders`) has no place
   to archive a standing task's old allotment, renewal leaves it in place

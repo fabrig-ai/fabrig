@@ -1,4 +1,4 @@
-//! A launchpad chat's copy, accepts and attendance (temper/docs/design/client/tui/pages/copy.md, 2, 5 and 8).
+//! A chat's copy, accepts and attendance (temper/docs/design/client/tui/pages/copy.md, 2, 5 and 8).
 use super::{Chat, Request, handle, unwatch};
 use crate::{forge, owner::Owner};
 use alloc::boxed::Box;
@@ -55,7 +55,7 @@ pub(super) struct Watching {
 }
 
 impl Chat {
-    /// The latest copy answer; only a launchpad chat watches for one.
+    /// The latest copy answer.
     #[must_use]
     pub fn copy(&self) -> Copy<'_> {
         let Some(copy) = &self.copy else { return Copy::Unknown };

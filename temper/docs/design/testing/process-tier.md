@@ -56,6 +56,14 @@
   world's `moves` tests; HTTP routes, listener refusal and handover-file
   bounds use the service and host's step tests. The `temper-box` package has
   no QA binary or QA-named test group.
+- **A story's chat is in its own copy** (`../draft/ways-only.md`, 7): it
+  is started with `chat start` and no template, and a story that needs a
+  delegate has its scripted chat offer the stock way `change` and the
+  person accept it (`task show CHAT --until offered`, then `task accept`),
+  the change's build and review agents scripted as its producer and
+  reviewer were; a story with no home repository in its project adopts
+  one first, or talks with Ask temper's chat where it would otherwise
+  need a forge of its own. No story starts a chat of a template.
 
 ## 2. Owned setup and process stories
 

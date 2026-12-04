@@ -34,6 +34,14 @@ section 17; the records are `../../protocol/store/keys.md`, 1.4.
   defaults it gives the connectors that own them, never the core
   (5). An application that passes none has `jig-protocol-config`
   read them from the document (7).
+- **Agent kind marks are startup settings,** one map for the deployment,
+  not revisioned or stored. `agent_kind_marks` in the engine configuration
+  (`../../protocol/configuration-engine.md`, 1) replaces the application's
+  stock map if present, even if empty. Keys are the names counted in the
+  project summary (`views.md`, 7), not charter numbers. The same exact
+  bytes get the same mark in every project. An absent key takes
+  `(FNV-1a 32(name) mod 5) + 1`: start at 2166136261, then for each byte
+  XOR and multiply by 16777619 modulo 2³². `job` always has mark 0.
 - **The current settings are the defaults with the stored changes over
   them.** A change sets a setting's value whole, or removes a default,
   so that it is no longer offered; a charter's change may instead set
@@ -327,9 +335,16 @@ charter, template, policy or model numbered
 
 - **A move** sets a live agent task's revision to the newest. A task moves
   only when the newest offers its charter and allows its LLM choice, its
-  models and each speed it names by name among those its models declare
-  there (../tasks/README.md, section 3); one that cannot stays on its revision and
-  finishes there. A move takes effect at the task's next run: a live
+  models and the **saved effort names** and speeds each model declares
+  there (../tasks/README.md, section 3), including every later choice.
+  A model chosen without levels needs a destination model without levels;
+  work given no LLM choice may still take the destination defaults. A
+  reorder alone changes no name. A missing effort, even one used only by
+  a later sub-agent, keeps the whole task on its held revision, where it
+  can finish. Holder preflight, an owner's advance, a change that moves
+  work and a conversation's next preparation all judge the same fit. A
+  stock return judges the migrated choice (`settings-catalogue.md`, 1).
+  A move takes effect at the task's next run: a live
   run goes on with the version it was prepared under, until it ends or
   an owner cancels it, and holds that revision until then.
 - **A conversation moves at its next run.** A task flagged

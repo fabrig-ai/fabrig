@@ -26,6 +26,13 @@ impl Limits {
         let follows_nodes = follows_boxes.checked_mul(24)?.checked_add(receiving.rows.checked_mul(7)?)?;
         let follows_text = follows_boxes.checked_mul(8)?.checked_mul(follows_phrase)?;
         let wire = temper_client_protocol_wire::v1::CEILINGS;
+        // A region and list, with one landing offer and every other standing offer.
+        // Each row has a title, optional prompt and Accept. The last answer can
+        // repeat a prompt's sentence, or carry the engine's refusal words.
+        let offers = wire.copy_answer_offers.checked_add(1)?;
+        let offer_prompt = wire.standing_offer_prompt_some.checked_mul(3)?;
+        let offer_answer = crate::words::copy_accept_bytes(&wire)?
+            .max(wire.offer_refusal_words_words.checked_mul(3)?.checked_add(14)?);
         // A file row can show its name, source, pending revision and refusal, with text leaves.
         let file_nodes = wire.ways_panel_files.checked_mul(9)?.checked_add(6)?;
         // Home draws every follow and dependency of its first four answered panels
@@ -213,6 +220,7 @@ impl Limits {
             .checked_add(16)?
             // Chat rename: form, field, two buttons and refusal with its text (client/pages/chat/README.md, 1).
             .checked_add(6)?
+            .checked_add(offers.checked_mul(6)?.checked_add(4)?)?
             // A chat log holds its inner column and the working indicator with three dots.
             .checked_add(5)?
             // Start a chat heading and its text outside the playground start (2), and
@@ -234,8 +242,6 @@ impl Limits {
                     .checked_mul(temper_client_domain::forge::forges::INSTALLATIONS)?
                     .checked_mul(2)?,
             )?
-            // Each landed draft has its from line, title and two choices, one with a small byline.
-            .checked_add(temper_client_protocol_wire::v1::CEILINGS.drafts_panel_drafts.checked_mul(24)?)?
             // The toast holds a refusal, its Look again sentence and button (six nodes),
             // or a proposal's lead and at most rows role recipients (two nodes each).
             .checked_add(receiving.rows.checked_mul(2)?.checked_add(3)?.max(6))?;
@@ -244,6 +250,8 @@ impl Limits {
             .checked_add(structural.checked_mul(text)?)?
             .checked_add(window_text)?
             .checked_add(live_text)?
+            .checked_add(offers.checked_mul(offer_prompt)?)?
+            .checked_add(offer_answer.checked_mul(2)?)?
             .checked_add(skein_ui::markdown::max_text_bytes(receiving.long_text)?)?
             // One chat request, one composer and the Start goal request, each at long_text.
             .checked_add(receiving.long_text.checked_mul(3)?)?
@@ -275,6 +283,7 @@ impl Limits {
                 .max(classes_phrase.checked_mul(2)?)
                 .max(turn.checked_mul(2)?)
                 .max(builder_name)
+                .max(offer_answer)
                 .max(
                     temper_client_protocol_wire::v1::CEILINGS
                         .deployment_answer_program_login_some

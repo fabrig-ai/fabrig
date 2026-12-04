@@ -300,8 +300,8 @@ mod settings_tests {
         wire.project_summary_names = 4;
         wire.project_summary_groups = 4;
         wire.summary_name_name = NAME_BYTES;
-        // Tag, four fixed u32 fields, four 40-byte names and four 23-byte groups.
-        wire.owned_record = 1 + 16 + 4 * (40 + 23);
+        // Tag, four fixed u32 fields, four 41-byte names and four 23-byte groups.
+        wire.owned_record = 1 + 16 + 4 * (41 + 23);
         let mut problems = Problems::empty();
         check_settings(&limits, &mut problems);
         assert!(problems.is_empty(), "the smaller live limit fits exactly: {problems:?}");

@@ -6,7 +6,7 @@ use skein_lib::length::{len_u64, usize_of};
 fn empty(limits: &crate::Limits) -> Harness {
     let mut cold = Harness::new();
     cold.env.limits = *limits;
-    cold.domain = Domain::new(limits, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]));
+    cold.domain = Domain::new(limits, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
     cold.stored.clear();
     assert_eq!(cold.domain.restore_failure(), None);
     cold
@@ -256,6 +256,8 @@ fn placed_aggregate_names_the_inspected_hold_and_applies_party_cases() {
 
 #[test]
 fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
+    use crate::tests::effort_levels;
+    const LEVELS: [&[u8]; 2] = [b"low", b"high"];
     for (chosen, why, efforts, models) in [
         (crate::ModelEffort { model: 7, effort: Some(3), speed: None }, Why::Unconfigured, vec![0], vec![0]),
         (crate::ModelEffort { model: 1, effort: None, speed: None }, Why::Charter, vec![0, 0], vec![0]),
@@ -293,14 +295,19 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
                 choice.subagents = Box::new([]);
             }
             let mut cold = empty(&LIMITS);
-            cold.domain.efforts = efforts.clone().into_boxed_slice();
-            cold.domain.charters = Box::new([crate::CharterModels {
-                resumes: false,
-                number: 1,
-                revision: 1,
-                models: Some(models.clone().into_boxed_slice()),
-                speeds: Box::default(),
-            }]);
+            let efforts: Box<[_]> = efforts.iter().map(|count| effort_levels(&LEVELS[..*count])).collect();
+            cold.send(Event::Charters {
+                newest: 1,
+                charters: Box::new([crate::CharterModels {
+                    resumes: false,
+                    number: 1,
+                    revision: 1,
+                    models: Some(models.clone().into_boxed_slice()),
+                    efforts: models.iter().map(|&model| efforts[usize::from(model)].clone()).collect(),
+                    speeds: Box::default(),
+                }]),
+                efforts,
+            });
             for record in source.stored.values().filter(|row| row.key().live()) {
                 assert_eq!(cold.send(Event::Restore { record: record.clone() }).len(), 0);
             }
@@ -311,6 +318,43 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
             );
         }
     }
+}
+
+#[test]
+fn a_subagent_without_effort_restores_after_the_catalogue_adds_efforts() {
+    use crate::tests::effort_levels;
+    const BASE: u32 = 1;
+    const NEWEST: u32 = 2;
+    const MAIN: u8 = 0;
+    const SUBAGENT: u8 = 1;
+    let mut source = one_task();
+    let choice = crate::LlmChoice {
+        account: None,
+        main: crate::ModelEffort { model: MAIN, effort: Some(0), speed: None },
+        subagents: Box::new([crate::ModelEffort { model: SUBAGENT, effort: None, speed: None }]),
+        later: None,
+    };
+    let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("live task") };
+    row.agent_mut().expect("agent fixture").llm = Some(choice.clone());
+    let held = crate::CharterModels {
+        number: 1,
+        resumes: false,
+        revision: BASE,
+        models: Some(Box::new([MAIN, SUBAGENT])),
+        efforts: Box::new([effort_levels(&[b"low"]), crate::EffortLevels::empty()]),
+        speeds: Box::default(),
+    };
+    let efforts = Box::new([effort_levels(&[b"low"]), effort_levels(&[b"low", b"high"])]);
+    let newest = crate::CharterModels { revision: NEWEST, efforts: efforts.clone(), ..held.clone() };
+    let mut restored = cold(&source);
+    restored.send(Event::Charters { newest: NEWEST, charters: Box::new([held, newest]), efforts });
+    let [Request::Save { record: Stored::Live(row) }] = &*restored.send(Event::Check) else {
+        panic!("one bound hot save: {:?}", restored.domain.restore_failure());
+    };
+    assert_eq!(row.llm(), Some(&choice));
+    assert_eq!(row.effort_names(), Some(&[saved(MAIN, Some(0), Some(b"low"), false)][..]));
+    assert_eq!(restored.send(Event::Check), []);
+    assert!(restored.domain.check_llm(1, crate::Models::All, &choice).is_err());
 }
 
 #[test]
@@ -330,14 +374,20 @@ fn a_retained_speed_restores_under_its_held_charter() {
         resumes: false,
         revision: HELD,
         models: Some(Box::new([MODEL])),
+        efforts: crate::tests::efforts(),
         speeds: Box::new([crate::DeclaredSpeed { model: MODEL, name: speed }]),
     };
     let newest = crate::CharterModels { revision: NEWEST, speeds: Box::default(), ..held.clone() };
     let mut restored = cold(&source);
-    restored.send(Event::Charters { newest: NEWEST, charters: Box::new([held, newest]), efforts: Box::new([0]) });
+    restored.send(Event::Charters {
+        newest: NEWEST,
+        charters: Box::new([held, newest]),
+        efforts: crate::tests::efforts(),
+    });
     let checked = restored.send(Event::Check);
-    assert_eq!(checked.len(), 0, "{:?}", restored.domain.restore_failure());
-    assert_eq!(restored.domain.task(DUE).unwrap().llm(), Some(&choice));
+    let [Request::Save { record: Stored::Live(row) }] = checked.as_slice() else { panic!("{checked:?}") };
+    assert_eq!(row.llm(), Some(&choice));
+    assert_eq!(row.effort_names(), Some(&[][..]));
 }
 
 #[test]
@@ -565,15 +615,102 @@ fn retained_choices_do_not_rejudge_authority_or_duplicate_models() {
     row.agent_mut().expect("agent fixture").llm =
         Some(crate::LlmChoice { later: None, account: None, main: chosen, subagents: Box::new([chosen, chosen]) });
     row.authority.models = crate::Models::Named(0);
+    let expected = row.llm().unwrap().clone();
     let mut restored = cold(&source);
-    assert_eq!(restored.send(Event::Check).len(), 0);
+    assert_eq!(restored.send(Event::Check).len(), 1);
     assert!(restored.domain.checked());
     assert_eq!(restored.domain.restore_failure(), None);
-    assert_eq!(
-        restored.domain.task(DUE),
-        match &source.stored[&Key::Live(DUE)] {
-            Stored::Live(row) => Some(row.as_ref()),
-            _ => panic!("live row"),
+    let row = restored.domain.task(DUE).unwrap();
+    assert_eq!(row.llm(), Some(&expected));
+    assert_eq!(row.authority.models, crate::Models::Named(0));
+    assert_eq!(row.effort_names(), Some(&[][..]));
+}
+
+fn saved(model: u8, position: Option<u8>, name: Option<&[u8]>, held_default: bool) -> crate::SavedEffort {
+    crate::SavedEffort { model, position, name: name.map(|n| skein_lib::Name::from_checked(n).unwrap()), held_default }
+}
+
+#[test]
+fn a_bound_vocabulary_must_be_complete_ordered_and_fit_the_held_version() {
+    const MODEL: u8 = 0;
+    let low = saved(MODEL, Some(0), Some(b"low"), false);
+    let high = saved(MODEL, Some(1), Some(b"high"), false);
+    let wrong = saved(MODEL, Some(1), Some(b"unknown"), false);
+    let extra = saved(MODEL, None, None, true);
+    for (names, refused) in [
+        (vec![low, high], false),
+        (vec![high, low], true),
+        (vec![low], true),
+        (vec![low, high, high], true),
+        (vec![low, high, extra], true),
+        (vec![low, wrong], true),
+        (vec![low, crate::SavedEffort { held_default: true, ..wrong }], false),
+    ] {
+        let mut source = one_task();
+        let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("row") };
+        let main = crate::ModelEffort { model: MODEL, effort: Some(0), speed: None };
+        let agent = row.agent_mut().expect("agent fixture");
+        agent.llm = Some(crate::LlmChoice {
+            main,
+            subagents: Box::default(),
+            later: Some(crate::LlmLater {
+                main: crate::ModelEffort { effort: Some(1), ..main },
+                subagents: Box::default(),
+            }),
+            account: None,
+        });
+        agent.effort_names = Some(names.into_boxed_slice());
+        let held = super::super::effort_levels(&[b"low", b"high"]);
+        let mut restored = cold(&source);
+        // A bound choice checks its saved names against the held declaration, not the catalogue order.
+        restored.send(Event::Charters {
+            newest: 2,
+            charters: Box::new([crate::CharterModels {
+                number: 1,
+                revision: 1,
+                resumes: false,
+                models: Some(Box::new([MODEL])),
+                efforts: Box::new([held]),
+                speeds: Box::default(),
+            }]),
+            efforts: crate::tests::efforts(),
+        });
+        let checked = restored.send(Event::Check);
+        if refused {
+            refusal(&checked, Refusal::Restore);
+            let Some(RestoreFailure { key: Key::Live(DUE), cause: C::LlmChoice { why: Why::Effort, .. } }) =
+                restored.domain.restore_failure()
+            else {
+                panic!("saved effort refused")
+            };
+        } else {
+            assert_eq!(checked, []);
+            assert!(restored.domain.checked());
         }
-    );
+    }
+}
+
+#[test]
+fn an_unbound_choice_with_no_effort_can_keep_the_held_default() {
+    let mut source = one_task();
+    let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("row") };
+    let main = crate::ModelEffort { model: 0, effort: None, speed: None };
+    row.agent_mut().expect("agent fixture").llm =
+        Some(crate::LlmChoice { main, subagents: Box::default(), later: None, account: None });
+    let mut restored = cold(&source);
+    restored.send(Event::Charters {
+        newest: 2,
+        charters: Box::new([crate::CharterModels {
+            number: 1,
+            revision: 1,
+            resumes: false,
+            models: Some(Box::new([0])),
+            efforts: Box::new([super::super::effort_levels(&[b"low"])]),
+            speeds: Box::default(),
+        }]),
+        efforts: crate::tests::efforts(),
+    });
+    let [Request::Save { record: Stored::Live(row) }] = &*restored.send(Event::Check) else { panic!("one hot save") };
+    assert_eq!(row.effort_names(), Some(&[saved(0, None, None, true)][..]));
+    assert_eq!(restored.send(Event::Check), []);
 }

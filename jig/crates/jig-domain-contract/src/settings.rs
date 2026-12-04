@@ -8,7 +8,7 @@ mod charters;
 mod projects;
 pub mod rules;
 
-pub use catalogue::{CatalogueModel, Model, ModelSource, Speed};
+pub use catalogue::{CatalogueModel, EFFORT_BYTES, EFFORTS, Model, ModelSource, Speed};
 pub use charters::{Charter, CharterPart, HostKinds, Overlay, RunPolicy, parts_owned_bytes};
 pub use projects::{ComposedCharter, ProjectCharter, ProjectCharters, Template};
 
@@ -241,6 +241,7 @@ pub struct Member {
 pub struct Task {
     pub number: u64,
     pub project: u32,
+    pub requester: crate::ops::Party,
     pub label: u32,
     pub phase: crate::ops::Phase,
     /// Names the executor charter for standing tasks.

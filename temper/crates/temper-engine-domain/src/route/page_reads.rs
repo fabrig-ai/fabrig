@@ -281,15 +281,18 @@ pub(super) fn answered(
             super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
         }
         TaskFlight::Finding { party, project, number, reply } => {
+            let roster = super::findings::roster(domain, env, project);
             let available = if let Answer::Document(document) = answer
                 && let documents::Document::Task(row) = document.as_ref()
                 && row.project == project
             {
-                Some(row.budget.left)
+                let left = row.budget.left;
+                let triager = super::work::repair::Triager { requester: row.requester, words: &row.words.bytes };
+                let spend = super::work::repair::budget(domain, env, project, triager, roster.as_ref(), left);
+                Some((left, spend))
             } else {
                 None
             };
-            let roster = super::findings::roster(domain, env, project);
             let by = super::forge::Filer::Party(party);
             let finding = super::findings::read_by(domain, env, project, number, by, roster.as_ref(), None, available);
             super::kinds::finding_reply(env, decision, ReplyTo::new(reply), finding);

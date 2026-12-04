@@ -1,7 +1,7 @@
 //! Production setup, cuts and the next start on the same store.
 use super::{
-    HarnessProcess, Links, Machine, Maps, Person, Proc, STATE, STORE, SignalHost, State, Story, Upgrade, ctl, cuts,
-    fixtures, forge_peer, golden, image, judge::Judge, machine, mutations, programs, referee, stories, world,
+    HarnessProcess, Links, Machine, Maps, Proc, STATE, STORE, SignalHost, State, Story, Upgrade, ctl, cuts, fixtures,
+    forge_peer, golden, image, judge::Judge, machine, mutations, programs, referee, stories, world,
 };
 use std::{cell::RefCell, path::Path, rc::Rc};
 /// The service stops settled, then starts with the production registry and job sets.
@@ -67,6 +67,7 @@ fn setup() {
 
 fn story() -> World {
     let start = temper_playground::stories::A.start(fixtures::SEED, skein_sim::Config::calm().wall);
+    super::scenario::publish_ways(&start.fakes.forge, start.wall);
     let mut configuration = golden::configuration(&start.deployment);
     // The lost-write recovery and settling fit this story's sixty-second bound.
     configuration.temper_over("forge.client.lifetime_ms", 10_000);
@@ -247,7 +248,7 @@ fn phase(
             if !upgrade {
                 world.spawn_root(skein_sim::Handle::new(client.expect("first client").raw()), |root| {
                     Proc::Other(HarnessProcess::Client(Box::new(SignalHost::new(
-                        Person::welcome(root, golden::person_steps()).with_account_after(7),
+                        golden::person(root, golden::CodingWay::Recovery),
                         None,
                     ))))
                 });

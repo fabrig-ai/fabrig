@@ -133,8 +133,8 @@ This document holds LLM accounts through ctl, split from [`areas.md`](areas.md).
      name is declared again by the person who held it, as jig's
      `domain/accounts-sources.md`, 1, has it, and is answered as a first
      declaration is.
-   - **The task's model** is chosen with this area: `chat start` and area
-     2's `goal start` take `--model MODEL [--effort EFFORT]`, the task's
+   - **The task's model** is chosen with this area: `chat start` and
+     `work start` take `--model MODEL [--effort EFFORT]`, the task's
      LLM choice, the template's choice or what each run's check takes without them (jig's
      `domain/tasks/README.md`, section 3), and area 2's `task amend` changes it.
      Both take `--sub-agent MODEL[:EFFORT]` too, repeatable, each one of
@@ -175,13 +175,13 @@ This document holds LLM accounts through ctl, split from [`areas.md`](areas.md).
      rest of its choice, so no run after the task's first activation
      takes the template's models in place of the flags'. Without
      `--model` the task takes the template's choice whole, its `later`
-     with it. `help goal start` and `help chat start` say which wins: a
+     with it. `help work start` and `help chat start` say which wins: a
      flag wins over the template, whose choice holds only where no flag
      is given; and that a model flag a bound refuses is named, with
      nothing made.
    - **A model flag refused names itself:** its flag, its value as given
      and the bound that refused it, and nothing is made. Before anything
-     is sent, every act taking these flags (`chat start`, `goal start`,
+     is sent, every act taking these flags (`chat start`, `work start`,
      `task amend`) checks the offer in `me`, the models the party may
      choose in the project as its authority allows them, and each
      model's declared efforts, refusing as usage, exit 1, with JSON's
@@ -209,7 +209,7 @@ This document holds LLM accounts through ctl, split from [`areas.md`](areas.md).
      jig checks the rest when the start is asked: each model one the
      task's charter allows and within the task's authority (jig's
      `domain/tasks/README.md`, section 4), refusing the batch whole as
-     `Llm`, naming the model and its fault. A start, `goal start` or
+     `Llm`, naming the model and its fault. A start, `work start` or
      `chat start`, prints that refusal, exit 2, as `TOOL: NAMED: WHY`.
      NAMED is `--model MODEL` where the call's `--model` named the
      refused model, `--sub-agent VALUE` where one of its `--sub-agent`
@@ -233,7 +233,7 @@ This document holds LLM accounts through ctl, split from [`areas.md`](areas.md).
      | `Procedure` | `the task's executor runs no model` |
      | `Repeated` | `named twice among the sub-agents` |
 
-     As `goal start: --model claude-sonnet-5-5: not one of charter 17's
+     As `work start: --model claude-sonnet-5-5: not one of charter 17's
      models`. JSON keeps the refusal's record and, where a flag named
      the model, adds `flag` (`--model` or `--sub-agent`) and `value`, as
      a refused account act adds `next`. Other acts keep jig's words for

@@ -672,6 +672,7 @@ fn answer_text(answer: &CallAnswer, tool: &[u8], task: Option<u64>, forge: Forge
             | Problem::Type(_)
             | Problem::Range(_)
             | Problem::Beside(_)
+            | Problem::BesideStart(_)
             | Problem::ActMember { .. }
             | Problem::UnknownTool,
         ) => HostAnswer::new(bytes::copy_of(b"The recorded answer cannot be rendered as text."), true)
@@ -1307,7 +1308,11 @@ pub(crate) fn authority_findings(
         text.add(b". Your brief's [Requested by ...] line names your requester; [This task: N] is you. If it says [Requested by person N], they have no task to message: ask with delegate, a person task addressed to person N.")?;
     }
     if change_hint {
-        text.add(b". For a change to a repository, call change with what to change.")?;
+        text.add(if tool == b"start" {
+            b". To start work, call start."
+        } else {
+            b". For a change to a repository, call change with what to change."
+        })?;
     }
     Ok(())
 }
@@ -1315,7 +1320,7 @@ pub(crate) fn authority_findings(
 fn tool_family(tool: &[u8]) -> Option<&'static [u8]> {
     Some(match tool {
         b"decided" | b"amend" | b"cancel" | b"release" | b"measure" => b"control",
-        b"goal" | b"change" | b"delegate" => b"delegate",
+        b"start" | b"goal" | b"change" | b"delegate" => b"delegate",
         b"message" | b"introduce" => b"message",
         b"decide" | b"withdraw" | b"decide_escalation" => b"decide",
         b"propose" => b"propose",

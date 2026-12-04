@@ -1,11 +1,14 @@
 //! Moving live agent tasks to the newest settings (domain/engine/settings.md, 4).
 use crate::domain::{Domain, task_mut};
-use crate::{CharterModels, Executor, Limits, Request, Stored, TaskRecord};
+use crate::{
+    CharterModels, Executor, Limits, LlmChoice, LlmLater, ModelEffort, Request, SAVED_EFFORTS, SavedEffort, Stored,
+    TaskRecord, stored::models::Mapping,
+};
 use alloc::boxed::Box;
-use jig_domain_contract::ModelMoves;
-use skein_lib::{Env, List, Map, Queue};
+use jig_domain_contract::{ModelMoves, ops::LlmGroup};
+use skein_lib::{Env, List, Map, Name, Queue};
 
-fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels], moves: Option<&ModelMoves>) -> bool {
+pub(crate) fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels], moves: Option<&ModelMoves>) -> bool {
     let Executor::Agent { charter } = task.executor() else { return false };
     let Some(version) = crate::llm::version(charters, charter, newest) else { return false };
     let Some(models) = version.models.as_deref() else { return false };
@@ -16,44 +19,34 @@ fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels], moves: Option
         };
         return crate::llm::any_allowed(models, allowed);
     };
-    if !takes_choices(version, models, choice.main, &choice.subagents, moves) {
-        return false;
-    }
-    match &choice.later {
-        Some(later) => takes_choices(version, models, later.main, &later.subagents, moves),
-        None => true,
-    }
-}
-
-fn takes_choices(
-    version: &CharterModels,
-    models: &[u8],
-    main: crate::ModelEffort,
-    subagents: &[crate::ModelEffort],
-    moves: Option<&ModelMoves>,
-) -> bool {
-    if !takes_choice(version, models, main, moves) {
-        return false;
-    }
-    for subagent in subagents {
-        if !takes_choice(version, models, *subagent, moves) {
-            return false;
+    let Some(names) = task.effort_names() else { return false };
+    for group in choice.groups().into_iter().flatten() {
+        for chosen in group.selections() {
+            let name = effort_name(SavedEffort::entry(names, chosen));
+            let movement = match moves {
+                Some(moves) => moves.returning(chosen.model),
+                None => None,
+            };
+            let (chosen, name) = match movement {
+                Some(movement) => movement.bound_choice(chosen, name),
+                None => (chosen, name),
+            };
+            let Some(levels) = version.efforts_for(chosen.model) else { return false };
+            // A held-default marker permits only the held record's own effort,
+            // not a move to a destination that cannot take the saved selection.
+            if !crate::llm::takes_name(levels, name) || !version.takes_speed(chosen) {
+                return false;
+            }
         }
     }
     true
 }
 
-fn takes_choice(
-    version: &CharterModels,
-    models: &[u8],
-    choice: crate::ModelEffort,
-    moves: Option<&ModelMoves>,
-) -> bool {
-    let choice = match moves {
-        Some(moves) => moves.choice(choice),
-        None => choice,
-    };
-    models.contains(&choice.model) && version.takes_speed(choice)
+const fn effort_name(saved: Option<&SavedEffort>) -> Option<Name<32>> {
+    match saved {
+        Some(saved) => saved.name,
+        None => None,
+    }
 }
 
 fn selected(task: &TaskRecord, from: Option<u32>, newest: u32) -> bool {
@@ -102,8 +95,8 @@ impl Domain {
     }
 }
 
-/// A number's return changes choices in the live part. Authorities in cold rows
-/// already follow their name when read, as do authorities in stored project policies.
+/// A stock return rekeys live choices and advances eligible tasks in one step.
+/// Authorities in cold rows and stored project policies already follow their name on read.
 pub(crate) fn models_moved(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -111,24 +104,8 @@ pub(crate) fn models_moved(
     moving: bool,
     out: &mut Queue<Request>,
 ) {
-    use crate::stored::models::Mapping;
-    let newest = domain.newest();
     let mapping = Mapping::Returning(moves);
-    let Mapping::Returning(moves) = &mapping else { unreachable!("returning mapping") };
-    for (_, &id) in &domain.names {
-        let task = domain.tasks.get_mut(id).expect("live task name");
-        if !mapping.returning_task(&mut task.record) {
-            continue;
-        }
-        if moving && selected(&task.record, None, newest) && may(&task.record, newest, &domain.charters, None) {
-            // Its destination already takes this choice. The old version can have been
-            // dropped from the new table; MoveToNewest publishes the final row once.
-            continue;
-        }
-        trim_speeds(&mut task.record, &domain.charters, moves);
-        crate::changed::observe(task, env.wall);
-        out.push(Request::Save { record: Stored::Live(Box::new(task.record.clone())) });
-    }
+    apply_moves(domain, env, None, moving, Some(&mapping), out);
     let mut proposals = List::with_capacity(domain.person_proposals.len());
     for (&number, _) in &domain.person_proposals {
         proposals.push(number).expect("bounded person proposals");
@@ -141,59 +118,194 @@ pub(crate) fn models_moved(
     }
 }
 
-fn trim_speeds(record: &mut TaskRecord, charters: &[CharterModels], moves: &ModelMoves) {
+fn return_task_choice(record: &mut TaskRecord, charters: &[CharterModels], moves: &ModelMoves, going: bool) -> bool {
     let revision = record.settings.task;
-    let Some(agent) = record.agent_mut() else { return };
-    let Some(choice) = &mut agent.llm else { return };
-    let version = crate::llm::version(charters, agent.charter, revision).expect("staying task holds its version");
-    trim_speed(&mut choice.main, version, moves);
-    for subagent in &mut choice.subagents {
-        trim_speed(subagent, version, moves);
+    let Some(agent) = record.agent_mut() else { return false };
+    let Some(choice) = &agent.llm else { return false };
+    let held = if going { None } else { crate::llm::version(charters, agent.charter, revision) };
+    let names = agent.effort_names.as_deref().expect("admitted live choice is bound");
+    let Some(returned) = returned_choice(choice, names, moves, held) else { return false };
+    if returned.choice == *choice && returned.names.as_ref() == names {
+        return false;
     }
-    if let Some(later) = &mut choice.later {
-        trim_speed(&mut later.main, version, moves);
-        for subagent in &mut later.subagents {
-            trim_speed(subagent, version, moves);
-        }
-    }
+    agent.llm = Some(returned.choice);
+    agent.effort_names = Some(returned.names);
+    true
 }
 
-fn trim_speed(choice: &mut crate::ModelEffort, version: &CharterModels, moves: &ModelMoves) {
-    for movement in &moves.moves {
-        if movement.to == choice.model && !version.takes_speed(*choice) {
-            choice.speed = None;
-            return;
+struct ReturnedChoice {
+    choice: LlmChoice,
+    names: Box<[SavedEffort]>,
+}
+
+/// Rekey only the returned selections, taking their admitted names where stock
+/// declares them. With no staying version, there is no held fallback to mark.
+fn returned_choice(
+    choice: &LlmChoice,
+    names: &[SavedEffort],
+    moves: &ModelMoves,
+    held: Option<&CharterModels>,
+) -> Option<ReturnedChoice> {
+    if !crate::stored::models::names_move(choice, moves, false) {
+        return None;
+    }
+    let [first, later] = choice.groups();
+    let selection = ReturnSelection { names, moves, held };
+    let mut names = List::with_capacity(SAVED_EFFORTS);
+    let first = selection.group(first.expect("choice has a first group"), &mut names);
+    let mut next = None;
+    if let Some(later) = later {
+        next = Some(selection.group(later, &mut names));
+    }
+    Some(ReturnedChoice {
+        choice: LlmChoice { main: first.main, subagents: first.subagents, later: next, account: choice.account },
+        names: names.into_boxed(),
+    })
+}
+
+struct ReturnSelection<'a> {
+    names: &'a [SavedEffort],
+    moves: &'a ModelMoves,
+    held: Option<&'a CharterModels>,
+}
+
+impl ReturnSelection<'_> {
+    fn group(&self, group: LlmGroup<'_>, names: &mut List<SavedEffort>) -> LlmLater {
+        let main = self.select(group.main, names);
+        let mut subagents = List::with_capacity(u32::try_from(group.subagents.len()).expect("bounded subagents"));
+        for chosen in group.subagents {
+            subagents.push(self.select(*chosen, names)).expect("one per selection");
         }
+        LlmLater { main, subagents: subagents.into_boxed() }
+    }
+
+    fn select(&self, chosen: ModelEffort, names: &mut List<SavedEffort>) -> ModelEffort {
+        let saved = SavedEffort::entry(self.names, chosen);
+        if let Some(movement) = self.moves.returning(chosen.model) {
+            let (mut stock, name) = movement.bound_choice(chosen, effort_name(saved));
+            let mut held_default = false;
+            if let Some(version) = self.held {
+                if !version.takes_speed(stock) {
+                    stock.speed = None;
+                }
+                if let Some(levels) = version.efforts_for(stock.model) {
+                    held_default = !crate::llm::takes_name(levels, name);
+                }
+            }
+            if name.is_some() || held_default {
+                crate::llm::remember(
+                    names,
+                    stock,
+                    SavedEffort { model: stock.model, position: stock.effort, name, held_default },
+                );
+            }
+            return stock;
+        }
+        if let Some(saved) = saved {
+            crate::llm::remember(names, chosen, *saved);
+        }
+        chosen
     }
 }
 
 pub(crate) fn move_tasks(domain: &mut Domain, env: &Env<Limits>, from: Option<u32>, out: &mut Queue<Request>) {
-    let mut moving = List::with_capacity(env.limits.tasks);
-    let mut stayed = 0_u32;
-    for (&number, _) in &domain.names {
-        let task = domain.task(number).expect("live task name");
-        let Executor::Agent { .. } = task.executor() else { continue };
-        if !selected(task, from, domain.newest()) {
-            continue;
-        }
-        if domain.may_move(number) {
-            moving.push(number).expect("bounded live tasks");
-        } else {
-            stayed = stayed.checked_add(1).expect("bounded live tasks");
-        }
-    }
+    apply_moves(domain, env, from, true, None, out);
+}
+
+fn apply_moves(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    from: Option<u32>,
+    moving: bool,
+    mapping: Option<&Mapping>,
+    out: &mut Queue<Request>,
+) {
     let newest = domain.newest();
-    for &number in &moving {
-        let task = task_mut(domain, number).expect("moving task");
-        crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Rules, out);
-        task.record.settings.task = newest;
+    let returning = match mapping {
+        Some(Mapping::Returning(moves)) => Some(moves.as_ref()),
+        Some(Mapping::Stored(_)) => unreachable!("stock return mapping"),
+        None => None,
+    };
+    let mut moved = List::with_capacity(if moving { env.limits.tasks } else { 0 });
+    let mut stayed = 0_u32;
+    for (&number, &id) in &domain.names {
+        let task = domain.tasks.get_mut(id).expect("live task name");
+        let candidate = moving && matches_agent(&task.record) && selected(&task.record, from, newest);
+        let going = candidate && may(&task.record, newest, &domain.charters, returning);
+        // Decide before installing any held-only fallback or dropping a speed
+        // that the staying charter cannot take.
+        let changed = if let Some(mapping) = mapping
+            && let Some(returning) = returning
+        {
+            let mut changed = mapping.returning_task(&mut task.record);
+            changed |= return_task_choice(&mut task.record, &domain.charters, returning, going);
+            changed
+        } else {
+            false
+        };
+        if going {
+            advance(&mut task.record, newest, env, out);
+            moved.push(number).expect("bounded live tasks");
+        } else {
+            if candidate {
+                stayed = stayed.checked_add(1).expect("bounded live tasks");
+            }
+            if changed {
+                save(task, env, out);
+            }
+        }
     }
-    crate::settings::recount(domain);
-    for &number in &moving {
-        crate::stuck::refresh(domain, number);
-        let task = task_mut(domain, number).expect("moving task");
-        crate::changed::observe(task, env.wall);
-        out.push(Request::Save { record: Stored::Live(Box::new(task.record.clone())) });
+    if moving {
+        crate::settings::recount(domain);
+        for &number in &moved {
+            crate::stuck::refresh(domain, number);
+            save(task_mut(domain, number).expect("moved task"), env, out);
+        }
+        out.push(Request::MovedToNewest { moved: moved.len(), stayed });
     }
-    out.push(Request::MovedToNewest { moved: moving.len(), stayed });
+}
+
+fn matches_agent(task: &TaskRecord) -> bool {
+    match task.executor() {
+        Executor::Agent { .. } => true,
+        Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => false,
+    }
+}
+
+fn save(task: &mut crate::domain::Task, env: &Env<Limits>, out: &mut Queue<Request>) {
+    crate::changed::observe(task, env.wall);
+    out.push(Request::Save { record: Stored::Live(Box::new(task.record.clone())) });
+}
+
+/// The selected destination takes every saved name or absence. Only the task's
+/// choice and revision advance; an in-flight preparation keeps its selection.
+pub(crate) fn advance(record: &mut TaskRecord, newest: u32, env: &Env<Limits>, out: &mut Queue<Request>) {
+    crate::session::end(record, env.wall, crate::SessionEnd::Rules, out);
+    record.settings.task = newest;
+    if let Some(agent) = record.agent_mut()
+        && let Some(names) = &mut agent.effort_names
+    {
+        clear_fallbacks(names);
+    }
+}
+
+fn clear_fallbacks(names: &mut Box<[SavedEffort]>) {
+    let mut omissions = 0_u32;
+    for saved in names.as_mut() {
+        if saved.name.is_some() {
+            saved.held_default = false;
+        } else {
+            omissions = omissions.checked_add(1).expect("bounded saved efforts");
+        }
+    }
+    if omissions != 0 {
+        let count = u32::try_from(names.len()).expect("bounded saved efforts");
+        let mut kept = List::with_capacity(count.checked_sub(omissions).expect("omissions counted"));
+        for saved in names.as_ref() {
+            if saved.name.is_some() {
+                kept.push(*saved).expect("counted named efforts");
+            }
+        }
+        *names = kept.into_boxed();
+    }
 }

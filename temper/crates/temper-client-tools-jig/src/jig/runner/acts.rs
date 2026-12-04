@@ -1,7 +1,5 @@
 //! Offered acts are read once, then kept by the shared client's request table.
 pub mod choice;
-mod goal;
-mod milestone;
 mod need;
 mod project_role;
 mod role;
@@ -54,9 +52,7 @@ pub fn me<'a>(runner: &Runner, client: &'a Client) -> Option<&'a c::Me> {
     }
 }
 pub(super) fn start(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut called: Called, out: &mut Queue<Out>) {
-    if (called.call.tool == rows::GOAL_START_AT
-        || called.call.tool == rows::CHAT_CREATE_AT
-        || called.call.tool == rows::ROLE_START_AT)
+    if (called.call.tool == rows::CHAT_CREATE_AT || called.call.tool == rows::ROLE_START_AT)
         && let Some(me) = me(runner, client)
         && let Err(why) = creation_names(&mut called.call, me)
     {
@@ -101,8 +97,6 @@ pub(super) fn start(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut
         return;
     }
     if called.call.tool == rows::CHAT_CREATE_AT
-        || (called.call.tool == rows::GOAL_START_AT && number(&called.call, 11).is_none())
-        || called.call.tool == rows::MILESTONE_NEW_AT
         || called.call.tool == rows::ROLE_START_AT
         || called.call.tool == rows::NEED_ASK_AT
     {
@@ -226,7 +220,6 @@ fn act_read(call: &Call) -> c::Read {
             c::Read::Proposal { proposal: *proposal }
         }
         rows::TASK_DECIDE_AT => c::Read::Escalation { task },
-        rows::GOAL_START_AT => c::Read::Task { task: number(call, 11).expect("milestone argument") },
         rows::ANSWER_AT if call.form != 0 => c::Read::PersonTask { task },
         rows::TAKE_AT | rows::HAND_BACK_AT => c::Read::PersonTask { task },
         rows::ANSWER_AT => c::Read::Question { task, message: number(call, 1).expect("question") },
@@ -265,9 +258,8 @@ fn project_fund(call: &Call, me: &c::Me) -> Prepared {
         None => Err(Failed::Fixed(b"unknown project")),
     }
 }
-/// Use `me` to resolve an explicit template before preparing an ask or reading a goal's milestone.
-pub fn resolve_creation_template(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
-    if (call.tool == rows::CHAT_CREATE_AT || call.tool == rows::GOAL_START_AT)
+fn creation_names(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
+    if call.tool == rows::CHAT_CREATE_AT
         && let Some(Value::Text(name)) = value(call, 1)
     {
         let project = super::reads::project(call, me).ok_or(Failed::Fixed(b"unknown project"))?;
@@ -276,11 +268,7 @@ pub fn resolve_creation_template(call: &mut Call, me: &c::Me) -> Result<(), Fail
         };
         names::resolved(call, 1, number);
     }
-    Ok(())
-}
-fn creation_names(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
-    resolve_creation_template(call, me)?;
-    if (call.tool == rows::GOAL_START_AT || call.tool == rows::ROLE_START_AT)
+    if call.tool == rows::ROLE_START_AT
         && let Some(Value::Text(name)) = value(call, 3)
     {
         let Some(number) = names::charter(me, name) else {
@@ -292,9 +280,7 @@ fn creation_names(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
 }
 fn creation(runner: &Runner, call: &Call, me: &c::Me, limits: &Limits) -> Prepared {
     match call.tool {
-        rows::GOAL_START_AT => goal::start(call, me, limits),
         rows::ROLE_START_AT => role::start(call, me, limits, runner.parts.expect("host vocabulary")),
-        rows::MILESTONE_NEW_AT => milestone::new(call, me, limits),
         rows::NEED_ASK_AT => need::ask(call, me, limits),
         _ => chat(call, me, limits),
     }
@@ -429,33 +415,6 @@ pub fn words(call: &Call, index: usize, limits: &Limits) -> Result<c::Text, Fail
 fn empty(limits: &Limits) -> c::Text {
     c::Text::new(Box::default(), limits.words).expect("empty words fit")
 }
-/// Fill a legacy goal using the milestone document already read by the application.
-pub fn goal_in_milestone(
-    runner: &mut Runner,
-    client: &Client,
-    env: &Env<Limits>,
-    mut called: Called,
-    page: &Readout,
-    out: &mut Queue<Out>,
-) {
-    let Some(me) = me(runner, client) else {
-        let printed = render::failure(b"signed out", called.json, 1);
-        finish(called, printed, out);
-        return;
-    };
-    let ask = match creation_names(&mut called.call, me) {
-        Err(why) => Err(why),
-        Ok(()) => match page {
-            Readout::Jig(c::ReadResult::Value(document)) => {
-                goal::beneath(&called.call, document, me, &env.limits, env.wall)
-            }
-            Readout::Limit | Readout::NotServed { .. } | Readout::Jig(_) | Readout::Family { .. } => {
-                Err(Failed::Fixed(b"milestone task unavailable"))
-            }
-        },
-    };
-    prepared(runner, client, env, called, ask, out);
-}
 pub(super) fn page(
     runner: &mut Runner,
     client: &Client,
@@ -466,10 +425,6 @@ pub(super) fn page(
 ) {
     let prefix = u32::try_from(handle.number >> 32u32).expect("high half");
     let Some(mut reading) = runner.acts.remove(&prefix) else { return };
-    if reading.called.call.tool == rows::GOAL_START_AT {
-        goal_in_milestone(runner, client, env, reading.called, &page, out);
-        return;
-    }
     if reading.called.call.tool == rows::PROJECT_ROLE_AT {
         project_role_page(runner, client, env, reading.called, &page, out);
         return;
@@ -900,7 +855,7 @@ pub fn prepared(
 }
 /// Render an act preparation refusal using the application's vocabulary.
 #[must_use]
-pub fn print_failure(why: Failed, json: bool, parts: &dyn render::Parts) -> crate::jig::Printed {
+fn print_failure(why: Failed, json: bool, parts: &dyn render::Parts) -> crate::jig::Printed {
     match why {
         Failed::Refused(why) => render::failure(why, json, 2),
         Failed::RefusedDetail(why) => render::failure(&why, json, 2),
@@ -1152,10 +1107,6 @@ pub(super) fn answered(
             &env.limits,
             runner.parts.expect("host vocabulary").diagnostic_prefix(),
         );
-        if sent.called.call.tool == rows::GOAL_START_AT && printed.status == 0 {
-            let text = words(&sent.called.call, 2, &env.limits).expect("sent goal has loaded TEXT");
-            render::goal_title::warn(text.bytes(), sent.called.json, &mut printed.stderr);
-        }
         if let Some(party) = service_party(sent.called.call.tool, outcome) {
             printed.file = super::FileEnd::Service { party };
         }
@@ -1315,8 +1266,6 @@ fn draw_name(runner: &mut Runner, called: &mut Called) {
 
 fn operation_word(tool: u8, word: &'static [u8]) -> &'static [u8] {
     match tool {
-        rows::GOAL_START_AT => b"goal",
-        rows::MILESTONE_NEW_AT => b"milestone",
         rows::MILESTONE_WHOLE_AT => b"whole",
         rows::ROLE_START_AT => b"role",
         rows::CLOSE_AT => b"close",

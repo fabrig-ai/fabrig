@@ -14,19 +14,9 @@ use core::mem::{size_of, size_of_val};
 /// Returns `None` on sum overflow; allocates/copies nothing and admits neither shape nor authority.
 /// Root separately counts inline slots and queues.
 #[must_use]
-#[expect(clippy::too_many_lines, reason = "each durable row's heap ownership is measured in one exhaustive match")]
 pub fn stored_bytes(record: &Stored) -> Option<u64> {
     match record {
-        Stored::Summary(row) => {
-            let words = match &row.result {
-                Some(result) => bytes(result.words.len())?,
-                None => 0,
-            };
-            bytes(size_of::<crate::TaskSummary>())?
-                .checked_add(bytes(row.title.len())?)?
-                .checked_add(bytes(row.reason.len())?)?
-                .checked_add(words)
-        }
+        Stored::Summary(row) => summary_bytes(row),
         Stored::PlacedHold(hold) => bytes(size_of::<crate::PlacedHold>())?
             .checked_add(bytes(hold.reason.len())?)?
             .checked_add(bytes(size_of_val(&*hold.exempt))?),
@@ -474,13 +464,8 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
         }
     }
     // The inline record includes Spec::asks and the durable asked_requester latch.
-    let mut counts = bytes(size_of_val(task.recipe_counts.as_ref()))?;
-    for count in &task.recipe_counts {
-        counts = counts.checked_add(bytes(count.recipe.len())?)?;
-    }
     bytes(size_of::<TaskRecord>())?
-        .checked_add(counts)?
-        .checked_add(bytes(task.recipe.as_deref().unwrap_or_default().len())?)?
+        .checked_add(task_work_bytes(task)?)?
         .checked_add(charter_ref_bytes(task.scope())?)?
         .checked_add(match task.open_attempt() {
             Some(open) => run_sources_bytes(open.sources.as_ref())?,
@@ -523,6 +508,7 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
             None => 0,
         })?
         .checked_add(llm_bytes(task.llm())?)?
+        .checked_add(bytes(size_of_val(task.effort_names().unwrap_or_default()))?)?
         .checked_add(authority_bytes(&task.authority)?)?
         .checked_add(contract_bytes(&task.contract)?)?
         .checked_add(phase_bytes(&task.phase)?)?
@@ -565,7 +551,8 @@ fn settings_bytes(value: &crate::Settings) -> Option<u64> {
         })?
         .checked_add(authority_bytes(&value.authority)?)?
         .checked_add(bytes(size_of_val(&*value.dependencies))?)?
-        .checked_add(llm_bytes(value.llm.as_ref())?)
+        .checked_add(llm_bytes(value.llm.as_ref())?)?
+        .checked_add(bytes(size_of_val(value.effort_names.as_deref().unwrap_or_default()))?)
 }
 
 fn amendment_bytes(amendment: &crate::Amendment) -> Option<u64> {
@@ -597,11 +584,47 @@ fn recipe_parameters(parameters: &[Parameter]) -> Option<u64> {
     Some(bytes_owned)
 }
 
+/// The boxed summary and the bytes it owns, whether stored alone or joined to an index row.
+#[must_use]
+pub fn summary_bytes(row: &crate::TaskSummary) -> Option<u64> {
+    let words = match &row.result {
+        Some(result) => bytes(result.words.len())?,
+        None => 0,
+    };
+    bytes(size_of::<crate::TaskSummary>())?
+        .checked_add(bytes(row.title.len())?)?
+        .checked_add(bytes(row.reason.len())?)?
+        .checked_add(words)?
+        .checked_add(bytes(row.name.as_deref().unwrap_or_default().len())?)?
+        .checked_add(bytes(row.recipe.as_deref().unwrap_or_default().len())?)?
+        .checked_add(match &row.kept_recipes {
+            Some(kept) => work_recipe_bytes(kept)?,
+            None => 0,
+        })
+}
+
+fn task_work_bytes(task: &TaskRecord) -> Option<u64> {
+    let mut total = bytes(task.recipe.as_deref().unwrap_or_default().len())?
+        .checked_add(bytes(size_of_val(task.recipe_counts.as_ref()))?)?;
+    for count in &task.recipe_counts {
+        total = total.checked_add(bytes(count.recipe.len())?)?;
+    }
+    if let Some(kept) = task.kept_recipes.as_deref() {
+        total = total.checked_add(bytes(size_of::<crate::WorkRecipes>())?)?.checked_add(work_recipe_bytes(kept)?)?;
+    }
+    Some(total)
+}
+
+fn work_recipe_bytes(names: &crate::WorkRecipes) -> Option<u64> {
+    bytes(names.name.len())?.checked_add(bytes(names.source.len())?)?.checked_add(bytes(names.shown.len())?)
+}
+
 fn recipes_bytes(recipes: Option<&crate::Recipes>) -> Option<u64> {
     let Some(recipes) = recipes else { return Some(0) };
     let mut owned = bytes(size_of::<crate::Recipes>())?
         .checked_add(bytes(size_of_val(recipes.recipes.as_ref()))?)?
         .checked_add(bytes(recipes.name.len())?)?
+        .checked_add(bytes(recipes.shown.len())?)?
         .checked_add(bytes(recipes.source.len())?)?
         .checked_add(recipe_parameters(&recipes.parameters)?)?;
     for recipe in &recipes.recipes {

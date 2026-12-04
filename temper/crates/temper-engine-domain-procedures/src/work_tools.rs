@@ -6,13 +6,13 @@ use jig_domain_core_vocabulary::{people, tasks};
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_boundary::{ChangeCall, ChangeLlm, RoleWork, StartWork as Start};
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_ways::work::{
-    Refusal,
-    offers::{self, Catalog},
-};
-use temper_protocol_temper_dir::Command;
+use temper_engine_domain_ways::WorkDeadline;
+use temper_engine_domain_ways::work::{Refusal, offers};
 use temper_protocol_ways::{Fault, Grant, GrantValue, read_grant};
 pub const OUTSIDE: &[u8] = b"recipe: this task has no work with a way";
+
+mod brief;
+pub use brief::start_brief;
 
 #[must_use]
 pub fn role(task: &tasks::RunContext) -> bool {
@@ -59,12 +59,18 @@ pub fn starts_way(forge: &forge::Domain, project: u32, work: &RoleWork) -> bool 
 pub fn member(work: &RoleWork) -> Option<&'static [u8]> {
     if work.way.is_some() {
         Some(b"way")
+    } else if work.into.is_some() {
+        Some(b"into")
     } else if work.ci.is_some() {
         Some(b"ci")
     } else if work.up_to_date.is_some() {
         Some(b"up_to_date")
     } else if work.approvals.is_some() {
         Some(b"approvals")
+    } else if work.priority.is_some() {
+        Some(b"priority")
+    } else if work.deadline.is_some() {
+        Some(b"deadline")
     } else {
         None
     }
@@ -93,6 +99,8 @@ pub fn check_grant(
         (work.ci.is_some(), GrantValue::Ci, b"ci".as_slice()),
         (work.up_to_date.is_some(), GrantValue::UpToDate, b"up_to_date"),
         (work.approvals.is_some(), GrantValue::Approvals, b"approvals"),
+        (work.priority.is_some(), GrantValue::Priority, b"priority"),
+        (work.deadline.is_some(), GrantValue::Deadline, b"deadline"),
     ] {
         if present {
             check_value(grant, value, name)?;
@@ -136,27 +144,16 @@ pub fn allowed(grant: Option<&Grant>, name: &[u8]) -> bool {
 }
 
 #[must_use]
-pub fn disallowed(grant: Option<&Grant>, catalog: &Catalog<'_>, name: &[u8], command: Command) -> ChangeRefused {
+pub fn disallowed(grant: Option<&Grant>, name: &[u8]) -> ChangeRefused {
     let grant = grant.expect("only a grant can exclude a way");
-    let names = offers::fitting(catalog, &grant.ways, command);
-    let mut fitting: List<&[u8]> = List::with_capacity(32);
-    for name in names {
-        if !fitting.is_empty() {
-            fitting.push(b", ").expect("one separator per fitting way");
+    let mut granted: List<&[u8]> = List::uncapped();
+    for name in &grant.ways {
+        if !granted.is_empty() {
+            granted.push(b", ").expect("one separator per granted way");
         }
-        fitting.push(name).expect("the grant bounds the fitting ways");
+        granted.push(name).expect("one entry per granted way");
     }
-    if fitting.is_empty() {
-        fitting.push(b"none").expect("one empty list label");
-    }
-    ask_person(&[
-        b"way `",
-        name,
-        b"` is not in the grant; granted ways for `",
-        command.name(),
-        b"`: ",
-        &bytes::concat(fitting.as_slice()),
-    ])
+    ask_person(&[b"way `", name, b"` is not in the grant; granted ways: ", &bytes::concat(granted.as_slice())])
 }
 
 #[must_use]
@@ -169,11 +166,17 @@ pub fn ask_person(parts: &[&[u8]]) -> ChangeRefused {
 
 pub use temper_engine_domain_ways::work::creation;
 
+#[expect(clippy::manual_map, reason = "step code matches an optional deadline without closures")]
 pub fn apply(call: &mut Start, work: &RoleWork) {
     call.way.clone_from(&work.way);
     call.values.ci = work.ci;
     call.values.up_to_date = work.up_to_date;
     call.values.approvals.clone_from(&work.approvals);
+    call.values.priority = work.priority;
+    call.values.deadline = match work.deadline {
+        Some(span) => Some(WorkDeadline::Span(span)),
+        None => None,
+    };
 }
 
 #[must_use]

@@ -1,6 +1,6 @@
 # tiers: status
 
-2026-11-27. Where the tree's code lags or departs from [tiers.md](tiers.md).
+2026-12-03. Where the tree's code lags or departs from [tiers.md](tiers.md).
 
 
 - **Not yet:** 1.5: the upgrade stories' killed in-flight write, settled image and rehearsal with going back are past the 2 s a story aims at. By the gate's CPU on 11-18, scaled by their measured gains, they come to about 8.2, 6.1 and 2.8 s. That is after the killed story stopped walking a second deployment to measure its cut, the upgrade judge read only new observations, and the layout planner's interning was indexed. What is left is the walks themselves: the service's turns are 36 to 42 per cent, the native person's 17 to 24 per cent, and in the rehearsal, seven fresh service starts and their registry openings. Each walk is what a story checks. These measurements are the user's to decide on (`skein/docs/foundation/testing-strategy.md`, 8.1).
@@ -44,14 +44,12 @@ that proof remains with the after-landing runs (11).
   `process-temper` is on record for B0's twin walk
   (`bin/temper-box/tests/proof_live.rs`) or for `managed_ready_client`'s
   fake sitting, and no CPU figure against the tier's budgets
-  (`tools/tiers/budgets.toml`). The repair `ignored-tiers/red-83`
-  changed both since the plan compiled and listed them: B0's setup
-  funds its project at the current policy or the rung's figures,
-  whichever is more, and its twin checks it at least the rung's and
-  chooses the goal's turns from fresh inputs, so that a forge
-  notification before the child's result waits for it
-  (`testing/temper-box-kit/src/forge_land/rung.rs`); the sitting
+  (`tools/tiers/budgets.toml`). B0 starts a copy, but its twin does not put
+  the plan question in the person's inbox. The opening request is in the
+  task brief, not the fresh input; even when the script reads the brief,
+  it addresses the question to the copy itself. That is not an inbox
+  route, and a copy cannot start a delegate to ask for it. The person's
+  approval and the work after it remain unproved (11). The sitting
   connects a new forge, makes its project through ctl before Ready
   adopts and renders no `policies`
-  (`bin/temper-box/tests/support/managed_sitting.rs`). The next
-  after-landing run proves them (11).
+  (`bin/temper-box/tests/support/managed_sitting.rs`).

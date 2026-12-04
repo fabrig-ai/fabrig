@@ -28,7 +28,7 @@ fn a_line_terminal_prints_a_chat_from_prefix_to_commit() {
 }
 
 fn line_chat(pieces: Option<&'static [&'static [u8]]>, reply: &'static str) {
-    let mut world = fixtures::terminal::open_chats_world(LINE_SEED);
+    let mut world = fixtures::terminal::copy_chats_world(LINE_SEED);
     if let Some(pieces) = pieces {
         world.front().reply_in_pieces(pieces);
     } else {
@@ -36,8 +36,8 @@ fn line_chat(pieces: Option<&'static [&'static [u8]]>, reply: &'static str) {
     }
     let client = fixtures::terminal::chats_client(&mut world);
     let mut terminal = LineTerminal::new(LINE_SEED);
-    read_until(&mut terminal, &mut world, client, |page| page.contains("New draft or change"));
-    let change = control(&terminal.pages.last().expect("Chats page").text, "Change").to_owned();
+    read_until(&mut terminal, &mut world, client, |page| page.contains("New change"));
+    let change = control(&terminal.pages.last().expect("Chats page").text, "New change").to_owned();
     terminal.type_line(&change);
     read_until(&mut terminal, &mut world, client, |page| page.contains(PROMPT));
     let field = control(&terminal.pages.last().expect("prompt page").text, PROMPT);

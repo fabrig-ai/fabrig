@@ -12,7 +12,11 @@ use crate::{Event, Get, Request, Restore, Row, Write, codec, commits, keys, rest
 use jig_domain_core_vocabulary::engine::store as engine_store;
 use jig_domain_core_vocabulary::{Key, Record, RestoreRange, reads};
 use jig_domain_tasks::{self as tasks, Stored};
-use skein_lib::{Reader, Token};
+use skein_codec::{
+    layout::{Misconverted, Mode, Plan, Refused, Workspace},
+    schema,
+};
+use skein_lib::{Buffer, Reader, Token};
 
 fn live() -> tasks::TaskRecord {
     let mut row = fixtures::task_record();
@@ -183,5 +187,84 @@ fn generated_live_records_split_and_join_with_each_parts_own_model_names() {
         // EndedTalk keeps the whole payload.
         let whole = codec::tasks::encode(&Stored::Ended(Box::new(row)), &wire::CEILINGS, &names).unwrap();
         assert!(hot_bytes.len() < whole.len());
+    }
+}
+
+fn assert_effort_layout(without_names: &Stored, bound: &Stored, declaration: &str, cold: &[u8]) {
+    let previous = schema::parse(include_bytes!("fixtures/dev-tasks-v13.schema")).unwrap();
+    let current = schema::parse(jig_protocol_store_tasks::SCHEMA.as_bytes()).unwrap();
+    let variant = match without_names {
+        Stored::History(_) => Some(b"history".as_slice()),
+        // Both task definitions live under the whole registered Row root.
+        _ => None,
+    };
+    let before = previous.root(b"Row", variant).unwrap();
+    let now = current.root(b"Row", variant).unwrap();
+    let keep = Plan::between(Mode::Keep, &current, now, &[], &previous, before, &[]).unwrap();
+    let upgrade = Plan::derive(&previous, before, &[], &current, now, &[]).unwrap();
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
+    let encode = |row| codec::tasks::encode(row, &limits, &names).unwrap();
+    let mut buffer = Buffer::with_capacity(65_536);
+    let mut work = Workspace::new();
+    assert!(work.fit(&keep));
+    keep.convert(&encode(without_names), &mut buffer, &mut work).expect("an absent vocabulary fits the older layout");
+    let old = buffer.as_slice().to_vec();
+    buffer.clear();
+    assert!(work.fit(&upgrade));
+    upgrade.convert(&old, &mut buffer, &mut work).expect("older bytes get the absent default");
+    let restored = if let Stored::Live(_) = without_names {
+        codec::tasks::decode_live(buffer.as_slice(), cold, &limits, &names)
+    } else {
+        codec::tasks::decode(buffer.as_slice(), &limits, &names)
+    };
+    assert_eq!(restored.as_ref(), Ok(without_names));
+
+    buffer.clear();
+    assert!(work.fit(&keep));
+    let Err(Misconverted::Refused(index)) = keep.convert(&encode(bound), &mut buffer, &mut work) else {
+        panic!("Keep must not discard {declaration}.effort_names");
+    };
+    assert_eq!(keep.refusal(index), Some((Refused::Field, declaration, "effort_names")));
+}
+
+#[test]
+fn registered_effort_members_default_on_upgrade_and_refuse_loss_on_rollback() {
+    let main = tasks::ModelEffort { model: 1, effort: Some(0), speed: None };
+    let choice = tasks::LlmChoice { main, subagents: Box::new([]), later: None, account: None };
+    let saved = [tasks::SavedEffort {
+        model: main.model,
+        position: main.effort,
+        name: skein_lib::Name::from_checked(b"medium"),
+        held_default: false,
+    }];
+    let mut row = live();
+    row.agent_mut().unwrap().llm = Some(choice.clone());
+    let Record::Tasks(cold) = fixtures::cold_task(&row) else { panic!("cold task fixture") };
+    let cold = codec::tasks::encode(&cold, &wire::CEILINGS, &[]).unwrap();
+    let mut bound = row.clone();
+    bound.agent_mut().unwrap().effort_names = Some(Box::new(saved));
+    assert_effort_layout(
+        &Stored::Live(Box::new(row.clone())),
+        &Stored::Live(Box::new(bound.clone())),
+        "HotDefinition",
+        &cold,
+    );
+    let phase = tasks::Phase::Ended(tasks::Ending::Failed { reason: Box::from(b"ended".as_slice()) });
+    row.phase = phase.clone();
+    bound.phase = phase;
+    assert_effort_layout(&Stored::Ended(Box::new(row)), &Stored::Ended(Box::new(bound)), "TaskDefinition", &[]);
+
+    let mut history = jig_protocol_store_kit::task_history();
+    let amendment = history.amendment.as_mut().unwrap();
+    amendment.before.llm = Some(choice.clone());
+    amendment.after.llm = Some(choice);
+    let without_names = Stored::History(history.clone());
+    for after in [false, true] {
+        let mut bound = history.clone();
+        let amendment = bound.amendment.as_mut().unwrap();
+        let snapshot = if after { &mut amendment.after } else { &mut amendment.before };
+        snapshot.effort_names = Some(Box::new(saved));
+        assert_effort_layout(&without_names, &Stored::History(bound), "Settings", &[]);
     }
 }

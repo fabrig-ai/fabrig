@@ -14,17 +14,21 @@ const CHANNEL: Token = Token::new(7);
 const START_ROLE: u8 = 151;
 const ACCEPT_PROPOSAL: u8 = 152;
 const CALL: u64 = 91;
-const HAND: &[u8] = b"hand-it-over";
+const HAND: &[u8] = b"change";
 const MILESTONE: &[u8] = b"milestone";
 const ROLE_BUDGET: u64 = 190_000; // The standing-role fixture in work/use_tools.rs funds a stock change.
 
 fn triager() -> (World, engine::Assignment, u64) {
+    triager_with_grant(None)
+}
+
+fn triager_with_grant(grant_override: Option<&[u8]>) -> (World, engine::Assignment, u64) {
     let mut world = gallery_world(ENTRY);
     let home = world.root.project_temper_revision(PROJECT).expect("gallery home read");
     assert!(!home.method, "the grant installs no ways.toml");
     let entry = gallery().iter().find(|entry| entry.name == ENTRY).expect("standing triage entry");
     let grant = entry.files.iter().find(|file| file.path == b"grant").expect("gallery grant");
-    let words = [b"Triage the project's findings.\n\n".as_slice(), grant.text].concat();
+    let words = [b"Triage the project's findings.\n\n".as_slice(), grant_override.unwrap_or(grant.text)].concat();
     let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, CHANNEL, 0, spend, Box::new([]));
     let charter = test_access::core(world.root.test_engine()).charter_named(b"triager").expect("stock triager charter");
@@ -143,8 +147,40 @@ fn the_triagers_refusal_names_its_granted_change_way() {
     world.until(Until::Ready);
 
     let refusal = &world.call_errors.get(before).expect("ungranted change refused").text;
-    let expected = b"way `careful-newcomer` is not in the grant; granted ways for `change`: hand-it-over;";
+    let expected = b"way `careful-newcomer` is not in the grant; granted ways: change, milestone;";
     assert!(refusal.starts_with(expected), "{}", String::from_utf8_lossy(refusal));
     assert_eq!(live_task(&world, role.task).delegates, delegates, "the refusal made no task");
     world.close();
+}
+
+#[test]
+fn a_stock_triager_starts_its_granted_ways_and_its_first_as_default() {
+    let (mut world, role, _) = triager_with_grant(Some(b"Ways: goal, change\n"));
+    for (number, way, expected) in [
+        (91, Some(b"goal".as_slice()), b"goal".as_slice()),
+        (92, Some(b"change".as_slice()), b"change".as_slice()),
+        (93, None, b"goal".as_slice()),
+    ] {
+        let call = ChangeCall {
+            work: RoleWork { way: way.map(Box::from), ..RoleWork::default() },
+            ..ChangeCall::words(b"Improve the first example".as_slice().into(), None)
+        };
+        let answer = world.scripted_call(
+            &role,
+            number,
+            Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+        );
+        let engine::CallAnswer::Delegated(made) = answer else { panic!("start: {answer:?}") };
+        let [member] = made.as_ref() else { panic!("one start: {made:?}") };
+        let row = live_task(&world, member.task);
+        assert_eq!(row.requester, tasks::Party::Task(role.task));
+        assert_eq!(row.work, member.task);
+        assert_eq!(test_access::core(world.root.test_engine()).work(member.task).unwrap().name.as_ref(), expected);
+        if expected == b"goal" {
+            assert!(matches!(row.executor(), tasks::Executor::Agent { .. }));
+        } else {
+            assert!(matches!(row.executor(), tasks::Executor::Procedure { .. }));
+        }
+    }
+    world.oracle_settle();
 }

@@ -26,6 +26,7 @@ fn restore_work(world: &mut World, task: u64, text: Option<&[u8]>) {
         start: recipe.clone(),
         recipes: Box::new(tasks::Recipes {
             name: WAY.into(),
+            shown: Box::new([]),
             source: b"stock".as_slice().into(),
             revision,
             parameters,

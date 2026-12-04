@@ -14,8 +14,8 @@ use serve::ReadingSteps;
 /// Sending keeps the focus in the composer, by a press or a key (client/pages/README.md).
 #[test]
 fn enter_starts_one_chat_and_the_composer_keeps_the_focus() {
-    let tier = Tier::new("composer").with_model().with_model_picker();
-    let mut owner = tier.project_face();
+    let tier = Tier::demo("composer");
+    let mut owner = tier.playground_face();
     let mut stories = Stories::of_person(1);
     let mut steps = signed_in_steps();
     stories.begin("composer", &steps);
@@ -73,13 +73,15 @@ const HOME: &[u8] = b"/projects/1";
 #[test]
 fn history_keeps_the_chat_focus_and_filter_across_reload_and_back() {
     const WORDS: &str = "Add CSV export to widget";
-    let tier = Tier::demo_asked(
+    let tier = Tier::demo_cued(
         "history-chat-filter-address",
-        WORDS,
+        "## Task\n\nAdd CSV export to widget\n[Report: at most ",
         serde_json::json!([
             {"lines":[{"call":"read_docs","arguments":{"topic":"hold"}}],"finish":"tool_calls","tokens":8},
             {"lines":[{"call":"read_docs","arguments":{"topic":"chat"}}],"finish":"tool_calls","tokens":8},
-            "I read the hold and chat pages."
+            "I read the hold and chat pages.",
+            // The copy's brief still selects this script when the person replies.
+            "I am the scripted model, and those pages explain holds and chats."
         ]),
     );
     let _model = tier.scripted_model();
@@ -90,7 +92,7 @@ fn history_keeps_the_chat_focus_and_filter_across_reload_and_back() {
     steps.extend(phone_ask_steps());
     stories.begin("history", &steps);
     steps.push(go(b"/chats"));
-    steps.extend(temper_client_browser_world::start_change(true));
+    steps.extend(temper_client_browser_world::start_change());
     // One browser start supplies both the replaced NewChat entry and the scripted call line.
     steps.extend([
         see(composer()),
@@ -204,7 +206,7 @@ fn night_steps() -> [Step; 8] {
 fn home_replaces(path: &[u8], previous: &[u8]) -> [Step; 8] {
     [
         go(path),
-        see(Find::exactly_named(Role::Button, b"New draft or change")),
+        see(Find::exactly_named(Role::Link, b"New change")),
         Step::Keep {
             selector: b"main.temper-home".as_slice().into(),
             attribute: Some(b"class".as_slice().into()),
@@ -222,8 +224,7 @@ fn filter_steps() -> [Step; 11] {
     const CLOSED: &[u8] = b"/chats?state=closed";
     [
         go(b"/chats"),
-        // Drafts arrives before Closed and moves it; wait for the settled row before pressing.
-        see(Find::exactly_named(Role::Button, b"Drafts")),
+        pressed(b"All"),
         press(Role::Button, b"Closed"),
         address(CLOSED),
         go(CLOSED),
@@ -294,15 +295,15 @@ fn rename_steps() -> Vec<Step> {
     let rename = || Find::exactly_named(Role::TextField, b"Rename");
     vec![
         go(HOME),
-        see(summary(b"Project 1")),
-        Step::Person(PersonStep::Press { find: summary(b"Project 1") }),
-        press(Role::Button, b"Rename Project 1"),
+        see(summary(b"Demo")),
+        Step::Person(PersonStep::Press { find: summary(b"Demo") }),
+        press(Role::Button, b"Rename Demo"),
         Step::Focused(rename()),
         Step::Key(Key::Escape),
         gone(rename()),
-        Step::Focused(summary(b"Project 1")),
+        Step::Focused(summary(b"Demo")),
         main_unfocused(),
-        press(Role::Button, b"Rename Project 1"),
+        press(Role::Button, b"Rename Demo"),
         Step::Person(PersonStep::Type { find: rename(), words: b"New name".as_slice().into() }),
         Step::Key(Key::Enter),
         see(summary(b"New name")),
@@ -419,8 +420,8 @@ fn short_steps() -> Vec<Step> {
 }
 
 fn latest_steps(tier: &Tier) -> Vec<Step> {
-    const INCOMING: &[u8] = b"New words from the other reader.";
-    const SENT: &[u8] = b"Sent while far back in the conversation.";
+    let incoming = reading::INCOMING.as_bytes();
+    let sent = reading::SENT.as_bytes();
     let composer = || Find::exactly_named(Role::TextArea, b"Message");
     let latest = || Find::exactly_named(Role::Button, b"Latest");
     let words = reading::latest_words;
@@ -443,32 +444,25 @@ fn latest_steps(tier: &Tier) -> Vec<Step> {
         keep_box(Find::named(Role::Log, b"Conversation"), "latest/log"),
         keep_box(paragraph(&words(2)), "latest/before-incoming"),
     ]);
-    steps.extend(tier.ctl(&[
-        "task",
-        "message",
-        "1",
-        std::str::from_utf8(INCOMING).expect("incoming words"),
-        "--key",
-        "history-incoming",
-    ]));
+    steps.extend(tier.ctl(&["task", "message", "1", reading::INCOMING, "--key", "history-incoming"]));
     steps.extend([
-        see(paragraph(INCOMING)),
+        see(paragraph(incoming)),
         keep_box(paragraph(&words(2)), "latest/after-incoming"),
         see(latest()),
         Step::Person(PersonStep::Press { find: latest() }),
         gone(latest()),
-        keep_box(paragraph(INCOMING), "latest/latest-words"),
+        keep_box(paragraph(incoming), "latest/latest-words"),
         Step::Person(PersonStep::Press { find: composer() }),
         Step::Key(Key::PageUp),
         Step::Key(Key::PageUp),
         see(latest()),
-        Step::Person(PersonStep::Type { find: composer(), words: SENT.into() }),
+        Step::Person(PersonStep::Type { find: composer(), words: sent.into() }),
         Step::Key(Key::Enter),
-        see(paragraph(SENT)),
+        see(paragraph(sent)),
         // The pending line gets its message number when the send answers.
         gone(Find::exactly_named(Role::Status, b"Being sent")),
         gone(latest()),
-        keep_box(paragraph(SENT), "latest/sent-words"),
+        keep_box(paragraph(sent), "latest/sent-words"),
     ]);
     steps
 }

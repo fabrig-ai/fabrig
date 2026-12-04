@@ -365,8 +365,16 @@ fn template() -> Value {
 }
 
 const CHAT: &str = "Add CSV export to widget";
+const COPY_CHAT: &str =
+    "Add CSV export to widget\n[Report: at most 128 bytes]\n[This task: 2, in project 1]\n[Requested by person 1]\n";
 
 const CODING: &str = "Read only what the change needs, then write it in its files: your turns are few. Finish with a clear change summary. You can run nothing; a file the change drops, remove once you have read it. The change has no pull request yet: once you finish, your work is committed, its pull request opened and its checks run; what fails there, or needs the pull request's number, comes back as a repair that names it. So write only files the change keeps, and no placeholder for what you can't know yet. Change only what your words ask: if what they name as broken or to fix is not in the code, write nothing and finish with a failure saying what the code has instead; never add a feature in a fix's place. Where your words describe the code otherwise than it is, build what they ask to add in the code there is, under its names; finish with a failure only when it cannot be built there.\n\n## Task\n\nExport widget's table as CSV\n[Change connector 1, kind 2, at most 4096 bytes]\n[This task: 3, in project 1]\n[Requested by task 2]\n\n";
+
+const DARK: &str = "Add a dark theme to widget";
+const SEARCH: &str = "Fix widget's empty search state";
+const DARK_COPY: &str = "Add a dark theme to widget\n[Report: at most 128 bytes]";
+const SEARCH_COPY: &str = "Fix widget's empty search state\n[Report: at most 128 bytes]";
+const REVIEW: &str = "Review the change with read-only authority.\n\n## Task\n\nReview this change at the named head\nChange words:\nExport widget's table as CSV\n[This task: 4, in project 1]\n[Requested by task 2]\n";
 
 #[test]
 fn the_binary_scripts_fit_the_fakes_bounds_and_keep_the_cues_in_order() {
@@ -375,7 +383,23 @@ fn the_binary_scripts_fit_the_fakes_bounds_and_keep_the_cues_in_order() {
         scripts.asked.iter().map(|s| s.cue.as_ref()).collect::<Vec<_>>(),
         [b"Add CSV export to widget".as_slice(), b"Add a dark theme to widget", b"Fix widget's empty search state",]
     );
-    assert_eq!(scripts.asked[0].turns.len(), 3);
+    assert_eq!(scripts.asked[0].turns.len(), 1);
+    assert_eq!(scripts.cued.len(), 5);
+    let value = template();
+    let scripts = &value["scripts"];
+    for (asked, cued) in [(1, 3), (2, 4)] {
+        assert_eq!(scripts["asked"][asked]["turns"], scripts["cued"][cued]["turns"]);
+    }
+    for turn in scripts["asked"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .chain(scripts["cued"].as_array().unwrap())
+        .flat_map(|script| script["turns"].as_array().unwrap())
+        .chain(scripts["otherwise"].as_array().unwrap())
+    {
+        assert!(turn["lines"].as_array().unwrap().iter().all(|line| line["call"] != "delegate"));
+    }
     assert!(read(&template()).unwrap().is_some());
 }
 
@@ -421,31 +445,36 @@ fn call(answer: &api::Answer, name: &[u8]) -> Value {
 }
 
 #[test]
-fn the_csv_chat_delegates_waits_and_reports_landing_before_waiting_again() {
-    let answers = answers(CHAT, run::Mode::Open, 3);
-    assert_eq!(answers[0].parts.len(), 2);
-    assert_eq!(answers[0].parts[0], Part::Text { text: "I’ll delegate this change in playground/widget. It will push a branch, open a pull request, check CI and land into main on Playground forge.".as_bytes().into() });
-    let delegate = call(&answers[0], b"delegate");
-    assert_eq!(delegate["batch"][0]["executor"], json!({"kind":"procedure","connector":1,"code":2}));
+fn the_csv_copy_chat_writes_offers_waits_and_reports_landing_before_waiting_again() {
+    let answers = answers(COPY_CHAT, run::Mode::Finite, 4);
+    assert_eq!(answers[0].parts.len(), 1);
     assert_eq!(
-        delegate["batch"][0]["authority"]["delegation"]["kinds"],
-        json!([{"kind":"agent","number":2}, {"kind":"agent","number":4}])
+        call(&answers[0], b"write"),
+        json!({
+            "path": "/documents/csv-export-plan.md",
+            "content": "Add a --csv option to print the table with a header.\n"
+        })
     );
-    assert_eq!(delegate["batch"][0]["spec"]["words"], "Export widget's table as CSV");
     assert_eq!(answers[1].parts.len(), 1);
-    assert_eq!(call(&answers[1], b"wait"), json!({}));
-    assert_eq!(answers[2].parts.len(), 2);
-    assert_eq!(answers[2].parts[0], Part::Text { text: "CSV export is available from widget’s table. The change landed on Playground forge. This was a scripted change.".as_bytes().into() });
+    assert_eq!(
+        call(&answers[1], b"deliver"),
+        json!({"fields":{
+            "way":"change", "title":"Export widget's table as CSV", "body":"Add a --csv option to widget."
+        }})
+    );
+    assert_eq!(answers[2].parts.len(), 1);
     assert_eq!(call(&answers[2], b"wait"), json!({}));
-    assert_eq!(answers.iter().map(|a| a.usage.output).collect::<Vec<_>>(), [Some(270), Some(2), Some(30)]);
+    assert_eq!(answers[3].parts.len(), 2);
+    assert_eq!(answers[3].parts[0], Part::Text { text: "CSV export is available from widget’s table. The change landed on Playground forge. This was a scripted change.".as_bytes().into() });
+    assert_eq!(call(&answers[3], b"wait"), json!({}));
 }
 
 #[test]
 fn the_csv_chat_answers_done_past_its_last_turn() {
-    let answers = answers(CHAT, run::Mode::Open, 4);
-    assert_eq!(answers[3].parts.as_ref(), &[Part::Text { text: b"done".as_slice().into() }]);
-    assert_eq!(answers[3].finish, Finish::Stop);
-    assert_eq!(answers[3].usage.output, Some(1));
+    let answers = answers(COPY_CHAT, run::Mode::Finite, 5);
+    assert_eq!(answers[4].parts.as_ref(), &[Part::Text { text: b"done".as_slice().into() }]);
+    assert_eq!(answers[4].finish, Finish::Stop);
+    assert_eq!(answers[4].usage.output, Some(1));
 }
 
 #[test]
@@ -471,31 +500,52 @@ fn the_csv_coding_agent_reads_edits_and_finishes_the_change() {
 }
 
 #[test]
-fn the_csv_cues_select_only_their_own_agents_briefs() {
+fn each_cue_selects_only_its_own_brief() {
+    // The test uses Smith's two opening placements: the template chat puts its
+    // words in the user prompt, copies and agents in the system text.
+    let briefs = [
+        ("asked", 0, CHAT, run::Mode::Open),
+        ("asked", 1, DARK, run::Mode::Open),
+        ("asked", 2, SEARCH, run::Mode::Open),
+        ("cued", 0, CODING, run::Mode::Finite),
+        ("cued", 1, REVIEW, run::Mode::Finite),
+        ("cued", 2, COPY_CHAT, run::Mode::Finite),
+        ("cued", 3, DARK_COPY, run::Mode::Finite),
+        ("cued", 4, SEARCH_COPY, run::Mode::Finite),
+    ];
     let value = template();
-    for (list, own, other, tool) in [("asked", CHAT, CODING, b"delegate".as_slice()), ("cued", CODING, CHAT, b"read")] {
-        let cue = value["scripts"][list][0]["cue"].as_str().unwrap();
-        assert!(own.contains(cue));
-        assert!(!other.contains(cue));
+    for (group, index, own, _) in briefs {
+        let script = &value["scripts"][group][index];
         let mut only = value.clone();
         only["scripts"]["asked"] = json!([]);
         only["scripts"]["cued"] = json!([]);
-        only["scripts"][list] = json!([value["scripts"][list][0]]);
+        only["scripts"][group] = json!([script]);
         let demo = read(&only).unwrap().unwrap();
-        for (words, selected) in [(own, true), (other, false)] {
-            let mode = if list == "asked" { run::Mode::Open } else { run::Mode::Finite };
+        for (_, _, words, mode) in briefs {
             let opening = opening(words, mode);
+            let cue = script["cue"].as_str().unwrap().as_bytes();
+            let place = if group == "asked" { &opening.prompt } else { &opening.system };
+            assert_eq!(
+                skein_lib::bytes::find(place, cue).is_some(),
+                words == own,
+                "{group}[{index}] against {words:?}"
+            );
             let mut query = super::query(&opening.system, &opening.prompt);
             query.model = b"demo".as_slice().into();
             query.max_tokens = 8192;
             let answer = super::answer(&demo, 23, query);
-            if selected {
-                call(&answer, tool);
-            } else {
-                // The fallback replies in text, as an Open chat's run does.
-                let [Part::Text { text }] = answer.parts.as_ref() else { panic!("the fallback's text alone") };
-                assert!(text.starts_with("I am the scripted model".as_bytes()));
+            let first = &script["turns"][0]["lines"][0];
+            if words != own {
+                let [Part::Text { text }] = answer.parts.as_ref() else {
+                    panic!("the fallback's text alone for {words:?}")
+                };
+                assert!(text.starts_with(b"I am the scripted model"));
                 assert_eq!(answer.finish, Finish::Stop);
+            } else if let Some(text) = first["text"].as_str() {
+                assert_eq!(answer.parts.as_ref(), &[Part::Text { text: text.as_bytes().into() }]);
+                assert_eq!(answer.finish, Finish::Stop);
+            } else {
+                assert_eq!(call(&answer, first["call"].as_str().unwrap().as_bytes()), first["arguments"]);
             }
         }
     }
@@ -503,8 +553,7 @@ fn the_csv_cues_select_only_their_own_agents_briefs() {
 
 #[test]
 fn the_csv_review_uses_its_verdict_script_with_the_changes_words_quoted() {
-    let review = "Review the change with read-only authority.\n\n## Task\n\nReview this change at the named head\nChange words:\nExport widget's table as CSV\n[This task: 4, in project 1]\n[Requested by task 2]\n";
-    let answers = answers(review, run::Mode::Finite, 1);
+    let answers = answers(REVIEW, run::Mode::Finite, 1);
     let verdict = call(&answers[0], b"finish");
     assert_eq!(verdict["form"], "verdict");
     assert_eq!(verdict["label"], "1");
@@ -585,13 +634,14 @@ fn opening(words: &str, mode: run::Mode) -> run::Opening {
 #[test]
 fn suggested_chats_select_their_scripts_from_smiths_opening() {
     for (words, prefix) in [
-        ("Add CSV export to widget", "I’ll delegate this change"),
-        ("Add a dark theme to widget", "I would give widget a dark theme"),
-        ("Fix widget's empty search state", "I would have widget say"),
+        (CHAT, "Start a playground chat in its own copy"),
+        (DARK, "I would give widget a dark theme"),
+        (SEARCH, "I would have widget say"),
     ] {
         let answer = answers(words, run::Mode::Open, 1).remove(0);
-        let Some(Part::Text { text }) = answer.parts.first() else { panic!("{words}: {answer:?}") };
+        let [Part::Text { text }] = answer.parts.as_ref() else { panic!("{words}: {answer:?}") };
         assert!(text.starts_with(prefix.as_bytes()), "{words}: {answer:?}");
+        assert_eq!(answer.finish, Finish::Stop);
     }
 }
 
@@ -609,48 +659,4 @@ fn a_persons_new_request_restarts_the_chat_script() {
     assert_eq!(restarted.parts, first.parts);
     assert_eq!(restarted.finish, first.finish);
     assert_eq!(restarted.usage.output, first.usage.output);
-}
-
-/// A person's draft request must reach the unsuggested script through Smith's
-/// open-chat opening (temper/docs/design/domain/agent/agents.md, 3).
-#[test]
-fn a_chat_document_request_calls_note_from_smiths_opening() {
-    let first = answers("Please write this up. Write this up as a draft beside us.", run::Mode::Open, 2);
-    let note = call(&first[0], b"note");
-    assert_eq!(note["scope"], json!({"kind": "goal", "project": 1, "goal": 1}));
-    assert_eq!(note["description"], "Away mode");
-    assert_eq!(note["body"].as_str().unwrap().lines().count(), 29);
-    assert_eq!(first[1].finish, Finish::Stop);
-    assert_eq!(
-        first[1].parts.as_ref(),
-        &[Part::Text {
-            text: b"I wrote an Away mode draft with its purpose, return flow and open questions.".as_slice().into()
-        }]
-    );
-
-    let second = answers("Add what happens to a running goal.", run::Mode::Open, 2);
-    let revised = call(&second[0], b"note");
-    assert_eq!(revised["scope"], note["scope"]);
-    assert_eq!(revised["description"], note["description"]);
-    assert_eq!(revised["name"], 1);
-    assert_eq!(revised["recalled"], 1);
-    let body = revised["body"].as_str().unwrap();
-    let (before, after) = body.split_once("## A running goal\n").unwrap();
-    let (_, after) = after.split_once("## When the person returns").unwrap();
-    assert_eq!(format!("{before}## When the person returns{after}"), note["body"].as_str().unwrap());
-    assert_eq!(body.lines().count(), 36);
-    assert_eq!(second[1].finish, Finish::Stop);
-    assert_eq!(
-        second[1].parts.as_ref(),
-        &[Part::Text { text: b"I added how a running goal continues and waits for your decisions.".as_slice().into() }]
-    );
-    let template = template();
-    let scripts = &template["scripts"];
-    let asked = scripts["asked"].as_array().unwrap();
-    let cued = scripts["cued"].as_array().unwrap();
-    assert!(asked.len() + cued.len() <= 8);
-    for cue in ["Write this up as a draft beside us.", "Add what happens to a running goal."] {
-        assert!(!asked.iter().any(|script| script["cue"] == cue), "document cue is never suggested");
-        assert!(cued.iter().any(|script| script["cue"] == cue));
-    }
 }

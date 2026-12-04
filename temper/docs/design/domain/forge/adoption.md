@@ -499,7 +499,6 @@ apart.
     the main one, and the panel's `landing` while nothing is queued
     (`../../client/forge/records.md`); the home's attention `branch`
     (`attention.md`);
-  - a landed draft's read (`drafts.md`);
   - the branch path's landing (`change/branch-path.md`).
 - **The forge's default branch is read where the forge's own is
   meant:**

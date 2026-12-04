@@ -6,147 +6,11 @@
         {
           "lines": [
             {
-              "text": "I’ll delegate this change in playground/widget. It will push a branch, open a pull request, check CI and land into main on Playground forge."
-            },
-            {
-              "call": "delegate",
-              "arguments": {
-                "batch": [
-                  {
-                    "executor": {
-                      "kind": "procedure",
-                      "connector": 1,
-                      "code": 2
-                    },
-                    "spec": {
-                      "words": "Export widget's table as CSV",
-                      "parameters": [
-                        {
-                          "name": 1,
-                          "kind": "resource",
-                          "connector": 1,
-                          "resource": 4294967297
-                        },
-                        {
-                          "name": 2,
-                          "kind": "bytes",
-                          "value": "main"
-                        }
-                      ]
-                    },
-                    "contract": {
-                      "kind": "change",
-                      "connector": 1,
-                      "change_kind": 1,
-                      "words": 128
-                    },
-                    "authority": {
-                      "tools": 1,
-                      "grants": [
-                        {
-                          "connector": 1,
-                          "kind": 2,
-                          "segments": [
-                            "forge"
-                          ],
-                          "terminal": "open",
-                          "last": ""
-                        },
-                        {
-                          "connector": 1,
-                          "kind": 3,
-                          "segments": [
-                            "forge"
-                          ],
-                          "terminal": "open",
-                          "last": ""
-                        },
-                        {
-                          "connector": 1,
-                          "kind": 4,
-                          "segments": [
-                            "forge"
-                          ],
-                          "terminal": "open",
-                          "last": ""
-                        },
-                        {
-                          "connector": 1,
-                          "kind": 10,
-                          "segments": [
-                            "forge"
-                          ],
-                          "terminal": "open",
-                          "last": ""
-                        },
-                        {
-                          "connector": 1,
-                          "kind": 11,
-                          "segments": [
-                            "forge"
-                          ],
-                          "terminal": "open",
-                          "last": ""
-                        },
-                        {
-                          "connector": 1,
-                          "kind": 12,
-                          "segments": [
-                            "forge"
-                          ],
-                          "terminal": "open",
-                          "last": ""
-                        }
-                      ],
-                      "delegation": {
-                        "kinds": [
-                          {
-                            "kind": "agent",
-                            "number": 2
-                          },
-                          {
-                            "kind": "agent",
-                            "number": 4
-                          }
-                        ],
-                        "tasks": 4,
-                        "depth": 2
-                      },
-                      "budget": {
-                        "spend": 21140
-                      },
-                      "notes": 0
-                    }
-                  }
-                ]
-              }
+              "text": "Start a playground chat in its own copy to try the CSV export change."
             }
           ],
-          "finish": "tool_calls",
-          "tokens": 269
-        },
-        {
-          "lines": [
-            {
-              "call": "wait",
-              "arguments": {}
-            }
-          ],
-          "finish": "tool_calls",
-          "tokens": 2
-        },
-        {
-          "lines": [
-            {
-              "text": "CSV export is available from widget’s table. The change landed on Playground forge. This was a scripted change."
-            },
-            {
-              "call": "wait",
-              "arguments": {}
-            }
-          ],
-          "finish": "tool_calls",
-          "tokens": 30
+          "finish": "stop",
+          "tokens": 18
         }
       ]
     },
@@ -258,11 +122,82 @@
         {
           "lines": [
             {
-              "text": "I can plan CSV export in this copy of widget."
+              "call": "write",
+              "arguments": {
+                "path": "/documents/csv-export-plan.md",
+                "content": "Add a --csv option to print the table with a header.\n"
+              }
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 28
+        },
+        {
+          "lines": [
+            {
+              "call": "deliver",
+              "arguments": {
+                "fields": {
+                  "way": "change",
+                  "title": "Export widget's table as CSV",
+                  "body": "Add a --csv option to widget."
+                }
+              }
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 28
+        },
+        {
+          "lines": [
+            {
+              "call": "wait",
+              "arguments": {}
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 2
+        },
+        {
+          "lines": [
+            {
+              "text": "CSV export is available from widget’s table. The change landed on Playground forge. This was a scripted change."
+            },
+            {
+              "call": "wait",
+              "arguments": {}
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 30
+        }
+      ]
+    },
+    {
+      "cue": "## Task\n\nAdd a dark theme to widget\n[Report: at most ",
+      "turns": [
+        {
+          "lines": [
+            {
+              "text": "I would give widget a dark theme that follows the system's preference, with its colours as variables in one place so both themes stay in step. I am the scripted model and play this from a script, so nothing is changed: connect a model from Accounts to have the work done."
             }
           ],
           "finish": "stop",
-          "tokens": 12
+          "tokens": 68
+        }
+      ]
+    },
+    {
+      "cue": "## Task\n\nFix widget's empty search state\n[Report: at most ",
+      "turns": [
+        {
+          "lines": [
+            {
+              "text": "I would have widget say when a search finds nothing, name the words searched for and offer to clear them, in place of an empty table that looks broken. I am the scripted model and play this from a script, so nothing is changed: connect a model from Accounts to have the work done."
+            }
+          ],
+          "finish": "stop",
+          "tokens": 70
         }
       ]
     }

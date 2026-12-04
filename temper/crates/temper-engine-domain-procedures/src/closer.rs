@@ -223,7 +223,10 @@ pub fn delegate(
                     (prepared_words(row.goal, words, files, *others), ChangeHead::Prepared(branch.into()))
                 }
                 Some(c::LandingCheck::HeldBranch) => (words, ChangeHead::Held(branch.into())),
-                Some(c::LandingCheck::Contained | c::LandingCheck::OnlyPlan { .. }) | None => {
+                Some(
+                    c::LandingCheck::Contained | c::LandingCheck::OnlyPlan { .. } | c::LandingCheck::Repair { .. },
+                )
+                | None => {
                     unreachable!("the land step has a fresh decision to land")
                 }
             };
@@ -666,7 +669,8 @@ pub fn decide(
             let decision = hold(forge, connector, env, task, report_hold_words(&row.closer));
             (decision, Some(forge::CloserPark::DelegateOrHeld))
         }
-        c::Decision::Check => {
+        check @ (c::Decision::Check | c::Decision::CheckRepair { .. }) => {
+            let repair = if let c::Decision::CheckRepair { head } = check { Some(head) } else { None };
             row.closer = stepped.closer;
             let base = match landing(forge, connector, env, context, goal, repository, branch.as_deref()) {
                 Ok(landing) => landing.base,
@@ -693,6 +697,7 @@ pub fn decide(
                 repository: repository.provider,
                 branch: branch.expect("only a held goal branch asks containment"),
                 base,
+                repair,
             }));
             return Next::None;
         }
@@ -709,6 +714,7 @@ pub fn decide(
                 c::Decision::ReadReport
                 | c::Decision::HoldReport
                 | c::Decision::Check
+                | c::Decision::CheckRepair { .. }
                 | c::Decision::SkipClose { .. }
                 | c::Decision::Wake { .. }
                 | c::Decision::Wait
@@ -805,7 +811,8 @@ pub fn decide(
                     c::LandingCheck::OnlyPlan { .. }
                     | c::LandingCheck::Contained
                     | c::LandingCheck::HeldBranch
-                    | c::LandingCheck::Prepared { .. },
+                    | c::LandingCheck::Prepared { .. }
+                    | c::LandingCheck::Repair { .. },
                 )
                 | None => None,
             };

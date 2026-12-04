@@ -53,7 +53,8 @@ fn expected(world: &World, triager: &engine::Assignment, repair: &str, attempts:
     let numbers = task(world, triager.task).numbers;
     let left = numbers.budget - numbers.spent - numbers.spent_below - numbers.reserved;
     format!(
-        "Repair: {repair}\nAttempts: {attempts}\nRepair goals live: {live}\nFunds: the triager's period leaves {left}, a repair takes 20"
+        "Repair: {repair}\nAttempts: {attempts}\nRepairs live: {live}\nFunds: the triager's period leaves {left}, a repair takes {}",
+        left / 2
     )
 }
 
@@ -68,8 +69,8 @@ fn a_reds_outlook_tracks_live_goals_funds_and_repairs_off() {
         &triager,
         FIRST,
         ROUTINE,
-        &format!("1 of 2; goal {first} is live"),
-        &format!("2 of 2 (goal {first}, goal {second})"),
+        &format!("1 of 2; task {first} is live"),
+        &format!("2 of 2 (task {first}, task {second})"),
     );
     assert_eq!(super::super::decided::rows(&world).len(), 2);
     let mut landing = repairs::landing();
@@ -100,15 +101,15 @@ fn a_reds_outlook_names_its_attempts_cancellation_and_last_failure() {
             FIRST,
             prior(2, false),
             "ask first, past its 2 attempts",
-            format!("2 of 2; the last, goal {LAST}, still failed 3 of its tests"),
+            format!("2 of 2; the last, task {LAST}, still failed 3 of its tests"),
         ),
         (
             SECOND,
             prior(1, true),
-            "ask first, after goal 999 was cancelled",
-            format!("1 of 2; the last, goal {LAST}, was cancelled"),
+            "ask first, after task 999 was cancelled",
+            format!("1 of 2; the last, task {LAST}, was cancelled"),
         ),
-        (6, prior(1, false), ROUTINE, format!("1 of 2; the last, goal {LAST}, still failed 3 of its tests")),
+        (6, prior(1, false), ROUTINE, format!("1 of 2; the last, task {LAST}, still failed 3 of its tests")),
     ];
     let findings = cases
         .iter()

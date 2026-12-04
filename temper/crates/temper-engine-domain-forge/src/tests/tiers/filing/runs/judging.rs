@@ -76,7 +76,7 @@ fn done_and_failed_unlanded_goals_return_only_the_ids_still_failing_and_name_the
             (repair.made, repair.attempts, repair.cancelled, repair.until, repair.judging),
             (made, if made { 2 } else { 0 }, false, None, None)
         );
-        let prefix = if made { "repair goal" } else { "goal" };
+        let prefix = if made { "repair task" } else { "task" };
         let run = if numbered { "browser run 7" } else { "browser's last run" };
         assert_eq!(
             back.why.as_deref(),
@@ -137,7 +137,7 @@ fn an_already_judged_landing_uses_the_last_run_at_once() {
     );
     let rows = end(&mut d, ReleaseEnding::Done);
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].why.as_deref(), Some(b"goal 91 ended and browser run 7 still fails 1 of its tests".as_slice()));
+    assert_eq!(rows[0].why.as_deref(), Some(b"task 91 ended and browser run 7 still fails 1 of its tests".as_slice()));
 }
 #[test]
 fn many_waits_for_the_next_enumerated_run_even_when_it_covers_the_landing() {
@@ -183,7 +183,7 @@ fn a_persons_hold_waits_until_release_and_uses_the_latest_judged_run() {
             call: TierActRequest { project: 5, repository: None, tier: TIER.into(), act: TierAct::Release },
         },
     );
-    assert!(out.iter().any(|r| matches!(r, Request::ReturnFinding(row) if row.why.as_deref() == Some(b"repair goal 91 ended and browser run 8 still fails 1 of its tests".as_slice()))), "{out:?}");
+    assert!(out.iter().any(|r| matches!(r, Request::ReturnFinding(row) if row.why.as_deref() == Some(b"repair task 91 ended and browser run 8 still fails 1 of its tests".as_slice()))), "{out:?}");
 }
 #[test]
 fn a_landing_outside_the_tiers_branch_or_let_go_waits_for_a_run_started_after_the_end() {
@@ -222,7 +222,7 @@ fn cancellation_returns_at_once_and_every_ending_releases_even_a_cleared_finding
     let mut d = one();
     let finding = routed(&mut d, true);
     let rows = end(&mut d, ReleaseEnding::Cancelled);
-    assert_eq!(rows[0].why.as_deref(), Some(b"repair goal 91 was cancelled".as_slice()));
+    assert_eq!(rows[0].why.as_deref(), Some(b"repair task 91 was cancelled".as_slice()));
     assert!(rows[0].repair.as_ref().unwrap().cancelled);
     assert_eq!(rows[0].repair.as_ref().unwrap().until, None);
     let mut cleared = finding;

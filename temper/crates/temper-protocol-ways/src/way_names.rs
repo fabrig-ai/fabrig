@@ -1,5 +1,5 @@
 //! Names and reference text for the way reader (temper/docs/design/protocol/way-file.md, 7.3).
-use crate::{Command, GrantValue, Take};
+use crate::{GrantValue, Take};
 use jig_domain_contract::ops::REASON_NAMES;
 use skein_lib::{Overflow, Writer, bytes};
 use temper_protocol_reaches::Kind;
@@ -23,7 +23,6 @@ pub(crate) enum Place {
     Reaches,
     Narrow,
     Offer,
-    Command,
     Defaults,
     Combine,
     LandingTarget,
@@ -39,7 +38,6 @@ pub(crate) enum Place {
 #[derive(Clone, Copy)]
 pub(crate) enum Name {
     Key(&'static [u8]),
-    Command(Command),
     Kind(Kind),
     GrantLine(GrantLine),
     GrantValue(GrantValue),
@@ -49,7 +47,6 @@ impl Name {
     pub(crate) const fn bytes(self) -> &'static [u8] {
         match self {
             Self::Key(bytes) => bytes,
-            Self::Command(command) => command.name(),
             Self::Kind(kind) => kind.name(),
             Self::GrantLine(line) => line.name(),
             Self::GrantValue(value) => value.name(),
@@ -87,7 +84,7 @@ impl GrantLine {
                         return Some((line, rest));
                     }
                 }
-                Name::Key(_) | Name::Command(_) | Name::Kind(_) | Name::GrantValue(_) => {}
+                Name::Key(_) | Name::Kind(_) | Name::GrantValue(_) => {}
             }
         }
         None
@@ -174,7 +171,6 @@ impl Place {
         Self::Reaches,
         Self::Narrow,
         Self::Offer,
-        Self::Command,
         Self::Defaults,
         Self::Combine,
         Self::LandingTarget,
@@ -206,7 +202,6 @@ impl Place {
             Self::Reaches => (b"A `reaches` table", REACHES),
             Self::Narrow => (b"A `reaches.narrow` entry", NARROW),
             Self::Offer => (b"The project's `ways.toml`", OFFER),
-            Self::Command => (b"The command choices in `[default]`", COMMAND),
             Self::Defaults => (b"The project's `[defaults]`", DEFAULTS),
             Self::Combine => (b"The methods in `[defaults.combine]`", COMBINE),
             Self::LandingTarget => (b"The targets in `[defaults.landing]`", LANDING_TARGET),
@@ -619,8 +614,8 @@ const OFFER: &[Row] = &[
     ),
     row(
         b"default",
-        b"A table from start command to offered way name",
-        b"No command defaults",
+        b"An offered way name that is not a landing exit",
+        b"The first offered way that is not a landing exit",
         b"Choose which way a start uses when it names none.",
     ),
     row(
@@ -655,14 +650,6 @@ const CHAT: &[Row] = &[
     Row { applies: For::ThisTable, ..WAKES },
     Row { applies: For::ThisTable, ..BUDGET },
     Row { applies: For::ThisTable, ..DEADLINE },
-];
-const fn command(command: Command, line: &'static [u8]) -> Row {
-    typed(Name::Command(command), b"A name in `offer`", b"No project default for this command", line)
-}
-const COMMAND: &[Row] = &[
-    command(Command::Change, b"Default for change starts; the way starts with a change."),
-    command(Command::Goal, b"Default for goal starts; the way starts with an agent outside a conversation."),
-    command(Command::Milestone, b"Default for milestone starts; the way starts with a gathering."),
 ];
 const DEFAULTS: &[Row] = &[
     row(
@@ -834,7 +821,7 @@ pub fn way_file_reference(out: &mut Writer) -> Result<(), Overflow> {
             Place::GrantLine => out.put(b"\nWrite grant lines once each, from the first byte of a line. A value may appear only once across both `May` lines.\n")?,
             Place::Way | Place::Takes | Place::Recipe | Place::Change | Place::Branch | Place::Delegation | Place::Agent
             | Place::Composition | Place::Later | Place::SubAgent | Place::Landing | Place::Approval
-            | Place::Reaches | Place::Narrow | Place::Offer | Place::Command | Place::Defaults | Place::Combine
+            | Place::Reaches | Place::Narrow | Place::Offer | Place::Defaults | Place::Combine
             | Place::LandingTarget | Place::GateTarget | Place::Set | Place::DefaultGate | Place::Chat | Place::GrantValue => {}
         }
         for row in section.rows {
