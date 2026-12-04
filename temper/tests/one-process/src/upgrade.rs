@@ -407,20 +407,27 @@ fn job_spec_registration(before: &maps::Maps, after: &maps::Maps, changed: &mut 
     let root = schema.root(spec.root.as_bytes(), None).expect("job spec root");
     assert_eq!(layout.layout, schema.layout(root, &[]).expect("job spec fingerprint").digest());
 
-    let mut hash = skein_lib::sha256::Sha256::new();
-    hash.update(schema.text());
-    assert_eq!(layout.text, hash.finish(), "job spec names the binary's text");
     let text_key = keys::encode_own(&keys::Own::Text(layout.text), 1024).expect("job spec text key").into_vec();
-    let text =
-        wire::Text::decode(&wire::CEILINGS, &mut Reader::new(after.store.get(&text_key).expect("job spec text")))
-            .expect("registered job spec text");
-    assert_eq!(text.text.as_ref(), schema.text());
+    let text_row = after.store.get(&text_key).expect("job spec text");
+    let text = wire::Text::decode(&wire::CEILINGS, &mut Reader::new(text_row)).expect("registered job spec text");
+    let mut hash = skein_lib::sha256::Sha256::new();
+    hash.update(&text.text);
+    assert_eq!(layout.text, hash.finish(), "job spec text matches its key");
 
     match before.store.get(key) {
         None => {
+            assert_eq!(text.text.as_ref(), schema.text(), "a new job spec layout names the binary's text");
             changed.insert(key.clone());
         }
-        Some(old) => assert_eq!(old, value, "an already registered job spec layout is unchanged"),
+        Some(old) => {
+            // Layouts are per root. Adding PublishWaysResult changes the family
+            // text, not JobSpec's fingerprint (jig/docs/design/protocol/store/layouts.md, 5.2).
+            assert_eq!(old, value, "an already registered job spec layout is unchanged");
+            assert_eq!(before.store.get(&text_key), Some(text_row), "its registered text is unchanged");
+            let kept = skein_codec::schema::parse(&text.text).expect("kept job spec schema");
+            let root = kept.root(spec.root.as_bytes(), None).expect("kept job spec root");
+            assert_eq!(kept.layout(root, &[]).expect("kept job spec fingerprint").digest(), layout.layout);
+        }
     }
     if !before.store.contains_key(&text_key) {
         changed.insert(text_key);

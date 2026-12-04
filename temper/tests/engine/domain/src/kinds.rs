@@ -11,8 +11,13 @@ use crate::{direct::Driver, store::Store, walking};
 pub const SEED: u64 = 9763;
 /// Kind 9 includes the chat's words at charter 17.
 pub const STOCK_CHARTER_NUMBER: u32 = 17;
-/// Ten charters, four procedures, six jobs and three roles.
-pub const STOCK_EXECUTORS: u32 = 23;
+/// Size current-stock fixtures independently of the stock shape assertions.
+#[expect(clippy::cast_possible_truncation, reason = "the fixture size is checked before the constant narrows")]
+pub const STOCK_EXECUTORS: u32 = {
+    let count = temper_engine_service_stock::stock::DELEGATED_EXECUTORS.len();
+    assert!(count <= u32::MAX as usize);
+    count as u32
+};
 
 /// Stock kinds, with the walking world's small agents and deterministic clock.
 #[must_use]

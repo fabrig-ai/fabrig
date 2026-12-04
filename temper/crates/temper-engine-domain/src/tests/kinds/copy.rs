@@ -7,7 +7,7 @@ use jig_domain_tasks as tasks;
 use temper_engine_domain_ways::{RECIPE_CHANGE, RECIPE_OFFERS};
 
 const PAIR: &[u8] = b"pair";
-const LAND: &[u8] = b"a-landing-recipe";
+const LAND: &[u8] = b"reviewed-land";
 const HEAD: [u8; 32] = [4; 32];
 const BASE: [u8; 32] = [5; 32];
 const TURN_FROM: [u8; 32] = [9; 32];
@@ -21,10 +21,10 @@ const NO_COPY: Delivery = Delivery::ForgeRead { reply: READ_REPLY, answer: crate
 #[test]
 fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project_readers() {
     for (text, waits) in [
-        (IMMEDIATE, b"lands at once".as_slice()),
+        (IMMEDIATE, b"It lands at once.".as_slice()),
         (
             b"landing = { ci = true, up_to_date = true, approvals = [{ role = 1, people = 2 }, { role = 2, people = 3 }] }",
-            b"lands after CI, once up to date, after 2 approvals, after 3 approvals",
+            b"It lands after CI, once up to date, after 2 approvals, after 3 approvals.",
         ),
     ] {
         let (mut domain, env, holder, change) = paired(Some(Role::Observer), text);
@@ -41,7 +41,12 @@ fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project
         assert_eq!(copy.conflicts.as_ref(), &[Box::from(b"src/button.rs".as_slice())]);
         assert_eq!(copy.saved, Some(forge::CopySaveView { at: env.wall, outcome: forge::CopySaveOutcome::Failed }));
         let offer = copy.offer.as_ref().expect("copy has a standing offer");
+        assert_eq!(offer.way.as_deref(), Some(LAND));
         assert_eq!((offer.prompt.as_deref(), offer.documents), (Some(waits), Some(DOCUMENTS)));
+        let kept = domain.forge.copy(holder).unwrap().offer(offer.number).expect("kept offer");
+        assert_eq!(kept.way.as_deref(), Some(LAND));
+        assert_eq!(kept.recipe.as_ref(), skein_lib::bytes::concat(&[CHANGE_TEXT, text]).as_ref());
+        assert_eq!(kept.prompt.as_ref(), waits);
         assert_eq!(copy.change.expect("copy has a linked change"), forge::CopyChangeView { task: change, state: b"landing".as_slice().into() });
         assert_eq!(copy.state, forge::CopyState::AsksYou);
         assert_eq!(copy.asks.len(), 2);
@@ -188,14 +193,14 @@ fn paired_in(
     turn_from: Option<[u8; 32]>,
 ) -> (Domain, Env<RootLimits>, u64, u64) {
     let text = skein_lib::bytes::concat(&[CHANGE_TEXT, text]);
-    assert!(temper_protocol_temper_dir::read_change(&text).is_ok(), "resolved change text fixture");
+    let landing = temper_protocol_temper_dir::read_change(&text).expect("resolved change text fixture");
     let (mut domain, env) = ready_reader(
         root,
         role,
         PROJECT,
         jig_domain_people::IdentityKey { provider: 0, subject: b"copy reader".as_slice().into() },
     );
-    let holder = make_pair(&mut domain, &env, &text);
+    let holder = make_pair(&mut domain, &env);
     let change = make_task(
         &mut domain,
         &env,
@@ -240,11 +245,11 @@ fn paired_in(
         body: Box::new([]),
         repairs: None,
         state: forge::CopyOfferState::Standing,
-        way: None,
-        revision: 0,
-        recipe: Box::new([]),
+        way: Some(LAND.into()),
+        revision: 1,
+        recipe: text,
         spend: None,
-        prompt: Box::new([]),
+        prompt: temper_engine_domain_ways::landing_offer_prompt(&landing, None),
         hook: None,
         recipe_digest: None,
     });
@@ -258,7 +263,7 @@ fn paired_in(
     (domain, env, holder, change)
 }
 
-fn make_pair(domain: &mut Domain, env: &Env<RootLimits>, text: &[u8]) -> u64 {
+fn make_pair(domain: &mut Domain, env: &Env<RootLimits>) -> u64 {
     let template = r::RecipeTemplate {
         executor: r::RecipeExecutor::Agent(r::RecipeCharter::Deployment(1)),
         contract: tasks::Contract::Report { words: 1 },
@@ -287,9 +292,9 @@ fn make_pair(domain: &mut Domain, env: &Env<RootLimits>, text: &[u8]) -> u64 {
         revision: 1,
         parameters: Box::new([]),
         recipes: Box::new([
-            recipe(PAIR, RECIPE_OFFERS, LAND),
-            recipe(b"land", RECIPE_CHANGE, &skein_lib::bytes::concat(&[CHANGE_TEXT, IMMEDIATE])), // The copy's recipe, not this default-looking name, decides.
-            recipe(LAND, RECIPE_CHANGE, text),
+            // The chat's own recipe cannot supply a different offer's stored prompt.
+            recipe(PAIR, RECIPE_OFFERS, b"land"),
+            recipe(b"land", RECIPE_CHANGE, &skein_lib::bytes::concat(&[CHANGE_TEXT, IMMEDIATE])),
         ]),
     };
     let task = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, Family::Task)

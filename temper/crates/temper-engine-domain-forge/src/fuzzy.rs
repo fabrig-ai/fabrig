@@ -642,6 +642,7 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
     use temper_protocol_worker_wire::v1::{self as wire, Record as _};
     use tests::fixtures::{CHANGE, HEAD, adopted_domain, opening_row};
 
+    const WAY: &[u8] = b"land";
     const HOLDER: u64 = 8;
     const CHILD: u64 = 93;
     let env = tests::env();
@@ -649,6 +650,9 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
         let mut rng = Rng::new(seed);
         let mut d = adopted_domain();
         let mut row = opening_row();
+        let mut policy = tests::standing::way::policy();
+        policy.way = Some(WAY.into());
+        row.way_policy = Some(Box::new(policy));
         row.opened_source =
             Some(crate::ChangeSource { branch: b"temper/7/o8".as_slice().into(), at: Some(HEAD), finish: None });
         row.change = c::hold_copy(row.change, HOLDER, HEAD, b"Checks failed", env.wall).change;
@@ -699,7 +703,7 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
                         body: Box::new([]),
                         state: CopyOfferState::Standing,
                         repairs: Some(CopyRepair { change: CHANGE, head: from }),
-                        way: None,
+                        way: Some(WAY.into()),
                         revision: 0,
                         recipe: Box::new([]),
                         spend: None,
