@@ -152,6 +152,7 @@ fn milestone(attention: Option<w::Attention>) -> Box<[u8]> {
         goals: List::with_capacity(0),
         more: 0,
         attention,
+        live_goals: None,
     }
     .encode(&w::CEILINGS)
     .expect("milestone part")
@@ -162,7 +163,8 @@ fn a_milestone_part_passes_through_its_optional_attention() {
     let client = limits().client;
     let link = jig_client_protocol_link::Limits::new(client.domain, client.exchanges).expect("link limits");
     let empty = milestone(None);
-    let (_, legacy) = empty.split_last().expect("old format omits the attention marker");
+    let (_, prior) = empty.split_last().expect("old format omits the live goals marker");
+    let (_, legacy) = prior.split_last().expect("oldest format also omits the attention marker");
     for (encoded, attention) in [(milestone(Some(reds())), Some(reds())), (empty.clone(), None), (legacy.into(), None)]
     {
         let decoded = parts::milestone(&row(Some(row_part(encoded))), &link).expect("decoded milestone part");

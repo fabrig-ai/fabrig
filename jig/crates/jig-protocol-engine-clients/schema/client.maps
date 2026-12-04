@@ -799,9 +799,6 @@ record ReissueService by hand
 enum Ask by hand
 enum ReadValue by hand
 record SummaryName = d::SummaryName
-record SummaryWhom stands for value
-enum SummaryOn = d::SummaryOn { whom tuple }
-record SummaryGroup = d::SummaryGroup { oldest via s::wall }
 record ProjectSummary = d::ProjectSummary
 enum DeliveryValue by hand
 enum SettingOrigin by hand

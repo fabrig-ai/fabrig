@@ -1,7 +1,7 @@
 //! Home's cold-open budget (temper/docs/design/client/pages/home.md, 1.1).
 use super::*;
 use jig_client::{Event as ClientEvent, Message, Request as WireRequest, Streamed};
-use skein_ui::{Node, Role, Style, Tree};
+use skein_ui::{Role, Tree};
 use temper_client_protocol_wire::{self as wire, v1 as f};
 use temper_client_view::look;
 use temper_client_view_kit::engine::owned;
@@ -30,13 +30,6 @@ pub(super) fn project(bounded: bool) -> Project {
     project
 }
 
-fn assert_styled_text(nodes: &[Node], style: Style, expected: &[u8]) {
-    let index = nodes.iter().position(|node| node.styles.as_slice().contains(&style)).expect("styled text is drawn");
-    let end = index.checked_add(usize::try_from(nodes[index].size).unwrap()).unwrap();
-    let text = kit::nodes_text(&nodes[index..end]);
-    assert_eq!(core::str::from_utf8(&text).unwrap(), core::str::from_utf8(expected).unwrap());
-}
-
 pub(super) fn assert_progress_piece(tree: &Tree, title: &[u8]) {
     let nodes = tree.nodes();
     assert!(
@@ -47,18 +40,6 @@ pub(super) fn assert_progress_piece(tree: &Tree, title: &[u8]) {
         }),
         "Progress shows {title:?} as a piece or a purpose's piece"
     );
-}
-
-pub(super) fn assert_blocked_count(tree: &Tree, count: usize, cut: bool) {
-    let nodes = tree.nodes();
-    let (index, tile) = nodes
-        .iter()
-        .enumerate()
-        .find(|(_, node)| node.role == Role::Link && node.name.as_deref() == Some(b"Blocked"))
-        .expect("Blocked tile");
-    let end = index.checked_add(usize::try_from(tile.size).unwrap()).unwrap();
-    let expected = format!("{count}{}", if cut { "+" } else { "" });
-    assert_styled_text(&nodes[index..end], look::HOME_TILE_NUMBER, expected.as_bytes());
 }
 
 fn delivery(event: &ClientEvent) -> Option<w::Delivery> {

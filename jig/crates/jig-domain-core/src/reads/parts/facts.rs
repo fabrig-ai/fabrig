@@ -44,6 +44,8 @@ fn related(limits: &Limits, row: &tasks::TaskRecord) -> RelatedTask {
         title: documents::chip_title(row, limits.documents.text_bytes.min(256)),
         executor: row.executor(),
         tracked: row.tracked,
+        waiting: row.phase == tasks::Phase::Waiting,
+        application_delegate: row.application_delegate,
         hold: hold(row),
         ended_at: row.ended_at,
         status: match &row.phase {
@@ -265,6 +267,8 @@ fn kept_delegate(limits: &Limits, project: u32, task: u64, row: &Row) -> Option<
         title: documents::chip_from_summary(limits, owner).title,
         executor: owner.executor,
         tracked: owner.tracked,
+        waiting: false,
+        application_delegate: false,
         hold: None,
         ended_at: Some(owner.ended_at),
         status: Some(match owner.ending {

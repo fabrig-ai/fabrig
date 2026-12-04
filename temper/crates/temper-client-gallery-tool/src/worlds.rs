@@ -5282,7 +5282,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
 
 /// Home's computed facts (client/pages/README.md), delivered by its status watch.
 pub(super) fn empty_summary() -> c::ProjectSummary {
-    c::ProjectSummary { names: List::with_capacity(0), queued: 0, idle: 0, groups: List::with_capacity(0) }
+    c::ProjectSummary { names: List::with_capacity(0), queued: 0, idle: 0, waiting: 0, closing: 0, paused: 0, stuck: 0 }
 }
 
 pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1::ProjectStatus> {

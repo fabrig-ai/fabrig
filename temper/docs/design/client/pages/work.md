@@ -240,7 +240,7 @@
       attention, joined*), none where nothing does;
     - In flight's order is what needs attention first
       (`../../draft/home-at-a-glance.md`, 7): the cards that need it, by
-      their fact in its order, held, failed, repairing, waits on you, reds,
+      their fact in its order, waits on you, held, failed, repairing, reds,
       within a fact the oldest first where the fact has a time (a hold's
       `since`, a failed goal's `at`, the oldest need's), then as the rest;
       then the rest by when the work started, newest first: by the card's

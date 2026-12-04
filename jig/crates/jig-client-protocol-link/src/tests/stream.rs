@@ -133,12 +133,10 @@ fn summary_watch_translates_its_project_and_delivers_whole_counts() {
         }])),
         queued: 3,
         idle: 1,
-        groups: skein_lib::List::from_boxed(Box::new([w::SummaryGroup {
-            held: true,
-            on: w::SummaryOn::Whom(w::SummaryWhom { value: w::Whom::Role(w::WhomRole { project: 17, role: 3 }) }),
-            count: 2,
-            oldest: 5_000_000_007,
-        }])),
+        waiting: 2,
+        closing: 4,
+        paused: 5,
+        stuck: 7,
     };
     h.stream_record(&fixtures::jig_delivery(&w::DeliveryValue::Summary(value), name));
     let expected = c::ProjectSummary {
@@ -149,12 +147,10 @@ fn summary_watch_translates_its_project_and_delivers_whole_counts() {
         }])),
         queued: 3,
         idle: 1,
-        groups: skein_lib::List::from_boxed(Box::new([c::SummaryGroup {
-            held: true,
-            on: c::SummaryOn::Whom(c::Whom::Role { project: 17, role: 3 }),
-            count: 2,
-            oldest: skein_lib::Wall::from_nanos(5_000_000_007),
-        }])),
+        waiting: 2,
+        closing: 4,
+        paused: 5,
+        stuck: 7,
     };
     let mut delivered = None;
     for request in &h.out {

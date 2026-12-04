@@ -1,0 +1,227 @@
+//! The milestone part reads the whole delegate ask, not just its lines.
+use super::*;
+use crate::parts::{Notes, d};
+use jig_domain_contract::parts::{EndedCounts, RelatedTask};
+use jig_domain_core::Core;
+use jig_domain_people as people;
+use jig_domain_tasks as task_domain;
+use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
+use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_engine_domain_forge_closer as closer;
+use temper_engine_step_kit::assignment::{funded_task, held_assignment};
+
+const MILESTONE: u64 = 1;
+const FIRST_GOAL: u64 = 2;
+const CLOSER_OFFSET: u64 = 100; // Separate the closer task numbers from their goals.
+const ALL_GOALS: usize = DELEGATE_LINES + 1;
+const PROJECT: u32 = 1;
+const PARTY: u64 = 1;
+const NOW: Wall = Wall::from_nanos(20);
+const GATHERING: tasks::Executor =
+    tasks::Executor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
+const AGENT: tasks::Executor = tasks::Executor::Agent { charter: 1 };
+const MOVING: (bool, Option<TaskHold>) = (false, None);
+const WAITING: (bool, Option<TaskHold>) = (true, None);
+const PLACED: (bool, Option<TaskHold>) = (false, Some(TaskHold { why: tasks::Hold::Placed { hold: 1 }, since: NOW }));
+const CORE_HELD: (bool, Option<TaskHold>) = (false, Some(TaskHold { why: tasks::Hold::EffectFailed, since: NOW }));
+
+fn lines() -> (TaskLine, TaskLine) {
+    let limits = jig_test_profile::limits().engine;
+    let config = jig_test_profile::config(7);
+    let declarations = config.declarations();
+    let mut core = Core::new(config.core, &declarations, &limits).expect("milestone fixture core");
+    let env = Env { now: Time::ZERO, wall: NOW, limits: limits.tasks };
+    people::step(
+        &mut core.people,
+        &env.with(limits.people),
+        people::Event::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Owner }]),
+        },
+        &mut Queue::uncapped(),
+    );
+    let mut out = Queue::uncapped();
+    let authority = held_assignment().run.authority;
+    let mut milestone = funded_task(MILESTONE, PROJECT, GATHERING, authority.clone());
+    milestone.flags.ended_by = tasks::EndedBy::Requester;
+    for event in [
+        task_domain::Event::Check,
+        task_domain::Event::Restored,
+        task_domain::Event::OpenPeriod {
+            reply_to: ReplyTo::new(Token::new(1)),
+            project: PROJECT,
+            period: 1,
+            budget: 2,
+        },
+    ] {
+        task_domain::step(&mut core.tasks, &env, event, &mut out);
+    }
+    for new in [milestone, funded_task(FIRST_GOAL, PROJECT, AGENT, authority)] {
+        task_domain::step(
+            &mut core.tasks,
+            &env,
+            task_domain::Event::Make {
+                reads_project: false,
+                maker: None,
+                places: Box::new([]),
+                reply_to: ReplyTo::new(Token::new(new.number)),
+                creator: tasks::Party::Person(PARTY),
+                batch: Box::new([new]),
+            },
+            &mut out,
+        );
+    }
+    let line = |number| {
+        let Some(row) = core.tasks.task(number) else { panic!("missing fixture task {number}: {out:?}") };
+        d::task_line(&core, &limits, PARTY, row, None).expect("visible fixture task")
+    };
+    (line(MILESTONE), line(FIRST_GOAL))
+}
+
+fn facts(live_delegates: u32, template: &TaskLine, states: &[(bool, Option<TaskHold>)]) -> (Memory, TaskFacts) {
+    let count = u32::try_from(states.len()).expect("delegate fixture count");
+    let mut memory = Memory::new();
+    let mut delegates = List::with_capacity(count);
+    let mut delegate_lines = List::with_capacity(count);
+    for (offset, &(waiting, hold)) in states.iter().enumerate() {
+        let number = FIRST_GOAL.checked_add(u64::try_from(offset).unwrap()).unwrap();
+        delegates
+            .push(RelatedTask {
+                number,
+                title: template.chip.title.clone(),
+                executor: AGENT,
+                tracked: Some(u32::try_from(offset).unwrap()),
+                waiting,
+                application_delegate: false,
+                hold,
+                ended_at: None,
+                status: None,
+            })
+            .unwrap();
+        if offset < DELEGATE_LINES {
+            let mut line = template.clone();
+            line.chip.number = number;
+            line.requester = tasks::Party::Task(MILESTONE);
+            delegate_lines.push(line).unwrap();
+            memory.entry(PROJECT, number).notes = Some(Notes { report: None, document: None });
+        }
+    }
+    (
+        memory,
+        TaskFacts {
+            task: MILESTONE,
+            root: Some(MILESTONE),
+            executor: GATHERING,
+            hold: None,
+            hold_words: None,
+            requester_name: None,
+            requester_chain: List::with_capacity(0),
+            requester_numbers: Box::new([]),
+            goal: None,
+            milestone: Some(MILESTONE),
+            concluded_at: None,
+            pending: Box::new([]),
+            delegates,
+            delegate_lines,
+            delegates_cut: false,
+            live_delegates,
+            ended: EndedCounts { done: 0, failed: 0, cancelled: Some(0) },
+            spent: 0,
+            descendants: List::with_capacity(0),
+        },
+    )
+}
+
+fn forge() -> (forge::Domain, Env<forge::Limits>) {
+    let mut limits = temper_engine_step_kit::start::limits().forge;
+    limits.tasks = u32::try_from(ALL_GOALS).unwrap();
+    let forge = forge::Domain::new(
+        &limits,
+        7,
+        forge::Config { push: None, namespace: b"root".as_slice().into(), writers: Box::new([]) },
+        &[],
+        &temper_limits_fixtures::start_forge::configured_forges(),
+        false,
+    )
+    .expect("milestone fixture forge");
+    (forge, Env { now: Time::ZERO, wall: NOW, limits })
+}
+
+fn set_closer(forge: &mut forge::Domain, env: &Env<forge::Limits>, goal: u64, step: closer::Step) {
+    let row = forge::CloserRow {
+        task: goal.checked_add(CLOSER_OFFSET).unwrap(),
+        goal,
+        closer: closer::Closer::new(),
+        making: Some(step),
+        close_changes: Box::new([]),
+        catch_up_changes: Box::new([]),
+        superseded: Box::new([]),
+        landing_changes: Box::new([]),
+        done: false,
+        relay: closer::relay::Relay::new(),
+    };
+    forge::step(forge, env, forge::Event::Closer { row }, &mut Queue::uncapped());
+}
+
+fn part(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> w::MilestonePart {
+    let Making::Made(d::MadePart::Made(bytes)) = milestone(memory, forge, row, facts) else {
+        unreachable!("milestone part from the supplied lines and cached notes")
+    };
+    assert!(bytes.len() <= usize::try_from(wire::MILESTONE_PART_BYTES).unwrap());
+    wire::decode_milestone_part(&bytes, &w::CEILINGS).expect("encoded milestone part")
+}
+
+#[test]
+fn landing_uses_the_goal_beyond_the_delegate_line_limit() {
+    let last = FIRST_GOAL.checked_add(u64::try_from(DELEGATE_LINES).unwrap()).unwrap();
+    let (row, goal) = lines();
+    let (mut memory, facts) = facts(u32::try_from(ALL_GOALS).unwrap(), &goal, &[MOVING; ALL_GOALS]);
+    let (mut forge, env) = forge();
+    for number in FIRST_GOAL..=last {
+        set_closer(&mut forge, &env, number, closer::Step::Land);
+    }
+    for (step, expected) in [(closer::Step::Land, Some(MilestoneLiveGoals::Landing)), (closer::Step::Close, None)] {
+        set_closer(&mut forge, &env, last, step);
+        let part = part(&mut memory, &forge, &row, &facts);
+        assert_eq!(usize::try_from(part.goals.len()).unwrap(), DELEGATE_LINES);
+        assert_eq!(part.more, 1, "the last goal has no drawn line");
+        assert_eq!(part.live_goals, expected);
+    }
+}
+
+#[test]
+fn waiting_needs_dependencies_or_a_placed_hold_on_every_goal() {
+    let (row, goal) = lines();
+    let (forge, _) = forge();
+    for (other, expected) in [(PLACED, Some(MilestoneLiveGoals::Waiting)), (CORE_HELD, None), (MOVING, None)] {
+        let (mut memory, facts) = facts(2, &goal, &[WAITING, other]);
+        assert_eq!(part(&mut memory, &forge, &row, &facts).live_goals, expected);
+    }
+}
+
+#[test]
+fn only_complete_nonempty_party_goals_supply_the_live_figure() {
+    let (row, goal) = lines();
+    let (forge, _) = forge();
+    for (live, states, application_last, expected) in [
+        (0, &[][..], false, None),
+        (2, &[WAITING][..], false, None),
+        (1, &[WAITING][..], true, None),
+        (1, &[WAITING, MOVING][..], true, Some(MilestoneLiveGoals::Waiting)),
+    ] {
+        let (mut memory, mut facts) = facts(live, &goal, states);
+        if application_last {
+            facts.delegates.get_mut(facts.delegates.len().checked_sub(1).unwrap()).unwrap().application_delegate = true;
+        }
+        assert_eq!(part(&mut memory, &forge, &row, &facts).live_goals, expected);
+    }
+}
+
+#[test]
+fn landing_takes_precedence_when_all_goals_also_qualify_as_waiting() {
+    let (row, goal) = lines();
+    let (mut memory, facts) = facts(1, &goal, &[PLACED]);
+    let (mut forge, env) = forge();
+    set_closer(&mut forge, &env, FIRST_GOAL, closer::Step::Land);
+    assert_eq!(part(&mut memory, &forge, &row, &facts).live_goals, Some(MilestoneLiveGoals::Landing));
+}

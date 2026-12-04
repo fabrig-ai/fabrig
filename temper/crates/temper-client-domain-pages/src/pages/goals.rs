@@ -238,6 +238,7 @@ struct Row {
     milestone: Option<u64>,
     report: Option<report::Report>,
     attention: Option<temper_client_protocol_wire::v1::Attention>,
+    closing: temper_client_protocol_wire::v1::GoalClosing,
 }
 
 #[derive(Debug)]
@@ -444,8 +445,11 @@ impl Goals {
                     }),
                     None => None,
                 };
-                rows.insert(line.chip.task, Row { milestone, report, attention: part.attention })
-                    .expect("live and ended goal rows fit");
+                rows.insert(
+                    line.chip.task,
+                    Row { milestone, report, attention: part.attention, closing: part.closing },
+                )
+                .expect("live and ended goal rows fit");
             }
         }
         self.rows = rows;
@@ -455,6 +459,9 @@ impl Goals {
     pub fn known(&self, client: &Client) -> bool {
         self.query.is_none()
             || (self.page_answered && (self.too_large(client).is_some() || super::home::delivered(client, self.live)))
+    }
+    pub(super) fn usable(&self, client: &Client) -> bool {
+        self.query.is_none() || self.ended_read.usable(client, self.live)
     }
     /// The project's needs watch has delivered or been refused.
     #[must_use]
@@ -535,6 +542,12 @@ impl Goals {
     }
     pub(super) fn attention(&self, task: u64) -> Option<&temper_client_protocol_wire::v1::Attention> {
         self.rows.get(&task)?.attention.as_ref()
+    }
+    pub(super) fn landing(&self, task: u64) -> bool {
+        if let Some(row) = self.rows.get(&task) {
+            return row.closing == temper_client_protocol_wire::v1::GoalClosing::Landing;
+        }
+        false
     }
     /// None means no part has decoded; Some(None) is a decoded absence.
     #[must_use]

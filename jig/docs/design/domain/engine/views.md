@@ -88,7 +88,7 @@ computes for them is said below (1 to 6).
     after it (2);
   - *what a task waits on moving:* the same watches of the tasks along
     its lineage (3);
-  - *a task moving between its project's summary's counts and groups:*
+  - *a task moving between its project's summary's phase counts:*
     that project's summary, at its pace (7);
   - *a party touched,* their entries, a turn of a conversation they
     requested, their read positions, their roles or pools, or a policy's
@@ -455,39 +455,25 @@ would need every live line of the project handed to it, the cost the
 summary saves, and a page of jig's own could not have it.
 
 - **Made in one pass** over the live tasks (2, *Live tasks are scanned*),
-  keeping the project's. A task counts in at most one of these:
-  - *running:* an agent or a job a worker has now, active and preparing,
-    claimed or running (`../tasks/lifecycle.md`), counted under its name:
-    an agent's binding name, its chip's scope where a project's charter
-    bound it, else its charter's name, "agent" for a charter with none;
-    every job "job". A procedure, a person or a role is never counted
-    itself, only the agents and jobs under it, which are tasks of their
-    own;
-  - *queued:* an agent or a job due or backing off;
-  - *idle:* an agent idle, waiting for a word;
+  keeping only the project's agents and jobs. Each counts exactly once,
+  by its phase (`../tasks/lifecycle.md`, 1 and 2):
+  - *running:* active and preparing, claimed or running, counted under
+    its binding name (the scope of its project's charter), else its
+    charter's name, "agent" for a charter with none; every job "job";
+  - *queued:* active and due or backing off;
+  - *idle:* active and idle;
+  - *waiting:* in phase waiting;
+  - *closing:* in phase closing;
+  - *paused:* held with a placed hold as its cause;
+  - *stuck:* held with any cause of the core's, even if a placed hold
+    also applies.
 
-  and in at most one group of blocked tasks, whatever its executor:
-  - *held:* a held task, its time its `changed`;
-  - *waiting:* a task not held whose line's first wait (`waits.md`, 4) is
-    its own and a `party`, a `question` or a `sign-off` wait (`waits.md`,
-    3), its time that wait's *since*. A wait of a delegate's names its
-    ancestors' first wait too, and counts once, on the task it is of.
-
-  A group is its tasks' class, held or waiting, and what their first
-  wait is on: the person or the role a wait at one waits at, a sign-off,
-  or other; it carries their number and the oldest's time. Its names are
-  every name with something running, the most first, a tie by name in
-  byte order. Each name carries its deployment-wide kind mark, looked up
-  by the name counted above (`settings.md`, 1); `job` carries 0. Its
-  groups are in a fixed order, so that the same tasks and settings make
-  the same document. Every count is whole: no window cuts it,
-  and the document's bound is derived from the live tasks' limits
-  (`../tasks/README.md`, section 6), so it is never too large.
-- **The reader leaves out its own needs.** A party's needs are their own
-  (`../../client/domain/contract/cards.md`), and the summary is one
-  document for every viewer, so it leaves none out: it names the person
-  or role a group waits at, and a client leaves out the groups waiting at
-  its party or at a role they hold, which their inbox counts.
+  A procedure or a person's task is not counted, but its agents and
+  jobs each are. Each running name has its count, the most first, a tie
+  by name in byte order, and its deployment-wide kind mark, looked up by
+  the name counted above (`settings.md`, 1); `job` carries 0. Every count
+  is whole: no window cuts it, and the bound on the names is derived from
+  the live task limit (`../tasks/README.md`, section 6).
 - **One snapshot per project:** the core keeps, for each project whose
   summary is watched, the document it last made, and gives it to every
   watch of it, whatever their number. A watch admitted takes it as it is,
@@ -508,17 +494,15 @@ summary saves, and a page of jig's own could not have it.
   policy with no measurement yet. Nothing of it is stored: a restart
   starts with none, as with watches (1).
 - **Marked by a move:** a task of the project entering, leaving or moving
-  between the counts and groups above, its name or its group's time
-  among them, marks its project's summary; any other change of a task, a
+  between the counts above, or changing the name counted while running,
+  marks its project's summary; any other change of a task, a
   running agent's turn committed among them, does not. The core tells a
-  move by the count or group its last making put the task in, which it
+  move by the contribution its last making counted for the task, which it
   keeps beside the snapshot, bounded by the project's live tasks and
   kept nowhere. A task of a project with no summary watched costs one
   comparison of its project.
-- **On the client's wire** the name's mark is a defaulted trailing field
-  (`../../client/domain/contract/watches.md`, 1.1); the layout changes,
-  not the family version (`../../protocol/client/versions.md`). Nothing
-  stored changes.
+- **On the client's wire** only the layout moves
+  (`../../client/domain/contract/watches.md`, 1.1). Nothing stored changes.
 
 ## 8. Later
 

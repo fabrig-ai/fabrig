@@ -1187,7 +1187,7 @@ record SummaryWhom { value: Whom }
 enum SummaryOn { whom: SummaryWhom, sign_off, other }
 record SummaryGroup { held: bool on: SummaryOn count: u32 oldest: u64 }
 # Startup checks that both lists at the configured live-task bound fit the whole Owned.record delivery.
-record ProjectSummary { names: list 266304 SummaryName queued: u32 idle: u32 groups: list 266304 SummaryGroup }
+record ProjectSummary { names: list 266304 SummaryName queued: u32 idle: u32 dropped groups: list 266304 SummaryGroup = [] waiting: u32 = 0 closing: u32 = 0 paused: u32 = 0 stuck: u32 = 0 }
 enum DeliveryValue { project: Project, me: Me, task: boxed Task, proposal: Proposal, tree: Tree, chips: Chips, inbox: Inbox, tasks: Tasks, run_state: RunState, deployment: Deployment, accounts: Accounts, settings: SettingsDocument, terminal: Terminal, summary: ProjectSummary }
 record OriginRevision { revision: u32 }
 enum SettingOrigin { default: OriginRevision, change: OriginRevision, not_offered }

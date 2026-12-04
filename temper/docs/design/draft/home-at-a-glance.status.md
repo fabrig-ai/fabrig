@@ -5,6 +5,7 @@
 - **Design lags:**
   - 10: no page design draws "All goals" with no "+".
 - **Design departs:**
+  - 7: an open need the reader can act on wins before held, failed, repairing and reds, in Work and Home (`../client/forge/parts.md`, 5). Requested by free for Home's Dashboard tiles, 2026-12-04.
   - 3, 4 and 5: a project's Home draws neither *Needs you* nor *Decided for you*, which stay on the Needs you page and on Home on All projects; its headline says what landed alone, its needs sentence left to the rail's "Needs you" count; the brief is up to four points, not a sentence and a lede; and its kicker's "you last looked" is the top line's "your last sitting ended" (`../client/pages/home.md`, 1, *Home on any project*). Decided by draft-11, 2026-12-02, the page drawn on dev.fabrig.ai and approved as a first pass.
   - 4: a finding's line offers "Backlog", the one of its four acts needing no words or choice, held with its Undo as a choice is, on Needs you too, where the draft's letter, a row with no single act, gives "Answer". Decided by draft-11, 2026-11-30.
   - 9: a goal's changes landing into main count once for the goal while the project's landing logs hold its earlier landing there (`../domain/forge/attention.md`, 2, `main`): no record of each goal is kept, so past the logs' bound a goal's late landing into main, a repair long after it landed, counts again. Decided by H1's designer, 2026-11-29.

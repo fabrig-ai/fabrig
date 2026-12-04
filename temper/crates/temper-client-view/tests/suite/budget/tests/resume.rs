@@ -184,15 +184,10 @@ fn changed_rows_and_needs_draw_from_the_resume_batch() {
         assert!(skein_lib::bytes::find(&before, TITLE).is_none());
         assert!(skein_lib::bytes::find(&before, question.as_bytes()).is_none());
         assert!(home || !work_need_drawn(page.view.tree()));
-        let blocked_after = home.then(|| {
-            let rows = project.needs.len();
-            // Each question names its own task; all the old questions share one goal.
+        if home {
             home::assert_progress_piece(page.view.tree(), b"Live goal 0");
-            home::assert_blocked_count(page.view.tree(), rows + 1, true);
-            let full = rows == usize::try_from(window).unwrap();
-            // The new goal counts even if its question displaces another visible question.
-            (rows + 2 + usize::from(!full), full)
-        });
+            assert!(!page.root.pages().goals().unwrap().needs_person(101));
+        }
         resume(
             &mut page,
             project,
@@ -204,9 +199,9 @@ fn changed_rows_and_needs_draw_from_the_resume_batch() {
         );
         let main = kit::main_text(page.view.tree());
         contains(&main, TITLE);
-        if let Some((count, cut)) = blocked_after {
+        if home {
             home::assert_progress_piece(page.view.tree(), TITLE);
-            home::assert_blocked_count(page.view.tree(), count, cut);
+            assert!(page.root.pages().goals().unwrap().needs_person(101));
         } else {
             assert!(work_need_drawn(page.view.tree()), "the nested goal draws its new needs state");
         }

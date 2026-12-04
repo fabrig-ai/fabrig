@@ -149,6 +149,7 @@ impl Domain {
     }
 }
 pub fn step(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
+    let before = shown(root);
     route::event(root, env, event, out);
     route::welcome_progress(root, env, out);
     route::welcome_model_progress(root, out);
@@ -158,8 +159,10 @@ pub fn step(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<
     crate::approve::progress(root, env, out);
     crate::asked::progress(root);
     welcome(root, out);
+    refresh_dashboard(root, env, out, before);
 }
 pub fn fire(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    let before = shown(root);
     root.copy.fire(env.now);
     let mut client = Queue::uncapped();
     if root.unlinked {
@@ -179,13 +182,23 @@ pub fn fire(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::approve::progress(root, env, out);
     crate::asked::progress(root);
     welcome(root, out);
+    refresh_dashboard(root, env, out, before);
 }
 /// Settle once after routing the iteration (jig/docs/design/client/domain/root.md, 3).
 pub fn settle(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    let before = shown(root);
     let mut client = Queue::uncapped();
     root.client.settle(env.now, env.wall, &mut client);
     route::route_client(root, env, &mut client, out);
+    refresh_dashboard(root, env, out, before);
 }
+
+fn refresh_dashboard(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>, before: u64) {
+    if shown(root) != before {
+        crate::pages::home::dashboard::refresh(&mut route::Routed { root, out }, env.now, env.wall);
+    }
+}
+
 #[must_use]
 pub fn next_deadline(root: &Domain) -> Option<Time> {
     [

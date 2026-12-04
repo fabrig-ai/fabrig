@@ -12,22 +12,23 @@ pub fn part(
     goals: &[(c::TaskLine, Option<&[u8]>)],
     more: u32,
 ) -> c::RowPart {
-    part_with_attention(whole, totals, goals, more, None)
+    part_with_facts(whole, totals, goals, more, None, None)
 }
 
-pub fn part_with_attention(
+pub fn part_with_facts(
     whole: Option<Wall>,
     totals: w::MilestoneTotals,
     goals: &[(c::TaskLine, Option<&[u8]>)],
     more: u32,
     attention: Option<w::Attention>,
+    live_goals: Option<w::MilestoneLiveGoals>,
 ) -> c::RowPart {
     let mut rows = List::with_capacity(u32::try_from(goals.len()).expect("fixture goals"));
     for (line, headline) in goals {
         rows.push(w::MilestoneGoal { line: line_bytes(line), headline: headline.map(Into::into) })
             .expect("fixture goals");
     }
-    let part = w::MilestonePart { whole: whole.map(Wall::as_nanos), totals, goals: rows, more, attention };
+    let part = w::MilestonePart { whole: whole.map(Wall::as_nanos), totals, goals: rows, more, attention, live_goals };
     let mut writer = Writer::new(
         usize::try_from(part.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
             .expect("fixture size"),

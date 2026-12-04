@@ -6,12 +6,11 @@ use skein_lib::{Decimal, List, Wall, bytes::copy_of};
 use skein_ui::{Builder, Fraction, Role, Run, phrases::Hole};
 use temper_client_domain::{
     Address, WorkFilter,
-    address::Filter,
     pages::{
         Act,
         home::{
             Status,
-            dashboard::{LandingActivity, LandingQueue, Running, Tiles, Today},
+            dashboard::{LandingActivity, LandingQueue, Running, Tiles, Today, WorkState, WorkTile},
         },
     },
 };
@@ -29,32 +28,8 @@ pub(super) fn draw(
     b.open(Role::Slot);
     b.style(look::HOME_TILES);
 
-    running(b, w, bindings, project, facts.running, facts.running_too_large);
-
-    let mut blocked = Tile::new(
-        w,
-        Word::HomeBlocked,
-        Address::Inbox { filter: Filter { project: Some(project), kind: None, goal: None } },
-    );
-    if let Some(counts) = facts.blocked {
-        blocked.number(counts.count, counts.more);
-        for (group, recent, aged) in [
-            (counts.on_you, Word::HomeTileOnYouNow, Word::HomeTileOnYou),
-            (counts.held, Word::HomeTileHeldNow, Word::HomeTileHeld),
-            (counts.on_others, Word::HomeTileOnOthersNow, Word::HomeTileOnOthers),
-        ] {
-            if let Some(group) = group {
-                let span = times.say(w, TimeForm::ShortSpan, group.oldest);
-                let count = Hole::Number(group.count);
-                blocked.line(if span.is_empty() {
-                    w.say(recent, &[count])
-                } else {
-                    w.say(aged, &[count, Hole::Name(span)])
-                });
-            }
-        }
-    }
-    blocked.draw(b, w, bindings, facts.blocked_too_large);
+    work(b, w, bindings, project, facts.work);
+    tasks(b, w, bindings, project, facts.running, facts.running_too_large);
 
     let status_too_large = match status {
         Status::TooLarge(refused) => Some(*refused),
@@ -89,7 +64,7 @@ pub(super) fn draw(
 
     let mut landed = Tile::new(w, Word::HomeLandedToday, Address::Changes { project });
     if let Some(today) = facts.today {
-        landed.number(u64::from(today.count), false);
+        landed.number(u64::from(today.count));
         if let Some(read) = &today.read {
             landed.line(w.say(Word::HomeTileSinceRead, &[Hole::Number(u64::from(read.since))]));
         }
@@ -102,7 +77,60 @@ pub(super) fn draw(
     b.close();
 }
 
-fn running(
+fn work(
+    b: &mut Builder,
+    w: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    counts: Result<Option<WorkTile>, jig_client::TooLarge>,
+) {
+    let mut tile = Tile::new(w, Word::RailWork, Address::Work { project, filter: WorkFilter::All });
+    let refused = match counts {
+        Ok(Some(counts)) => {
+            tile.number(u64::from(counts.count));
+            tile.work_signal = counts.signal;
+            for row in &counts.rows {
+                let (name, hint, style) = work_look(row.state);
+                tile.add(
+                    w.say(
+                        Word::HomeTileNamedCount,
+                        &[Hole::Name(w.say(name, &[])), Hole::Number(u64::from(row.count))],
+                    ),
+                    LineLook::Work { title: hint, style, faded: row.count == 0, wide_only: row.wide_only },
+                );
+            }
+            if counts.wide_other > 0 {
+                tile.add(w.say(Word::HomeTileOther, &[Hole::Number(u64::from(counts.wide_other))]), LineLook::WideOnly);
+            }
+            if w.shell == Shell::Browser && counts.narrow_other > 0 {
+                tile.add(
+                    w.say(Word::HomeTileOther, &[Hole::Number(u64::from(counts.narrow_other))]),
+                    LineLook::NarrowOnly,
+                );
+            }
+            None
+        }
+        Ok(None) => None,
+        Err(refused) => Some(refused),
+    };
+    tile.draw(b, w, bindings, refused);
+}
+
+fn work_look(state: WorkState) -> (Word, Word, skein_ui::Style) {
+    match state {
+        WorkState::NeedsYou => (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitle, look::HOME_TILE_WORK_SIGNAL),
+        WorkState::Stuck => (Word::HomeWorkStuck, Word::HomeWorkStuckTitle, look::HOME_TILE_WORK_SIGNAL),
+        WorkState::Failed => (Word::HomeWorkFailed, Word::HomeWorkFailedTitle, look::HOME_TILE_WORK_SIGNAL),
+        WorkState::RedOnMain => (Word::HomeWorkRedOnMain, Word::HomeWorkRedOnMainTitle, look::HOME_TILE_WORK_SIGNAL),
+        WorkState::Repairing => (Word::HomeWorkRepairing, Word::HomeWorkRepairingTitle, look::HOME_TILE_WORK_REPAIRING),
+        WorkState::Landing => (Word::HomeWorkLanding, Word::HomeWorkLandingTitle, look::HOME_TILE_WORK_LANDING),
+        WorkState::Moving => (Word::HomeWorkMoving, Word::HomeWorkMovingTitle, look::HOME_TILE_WORK_MOVING),
+        WorkState::Waiting => (Word::HomeWorkWaiting, Word::HomeWorkWaitingTitle, look::HOME_TILE_WORK_MUTED),
+        WorkState::Paused => (Word::HomeWorkPaused, Word::HomeWorkPausedTitle, look::HOME_TILE_WORK_MUTED),
+    }
+}
+
+fn tasks(
     b: &mut Builder,
     w: &Words,
     bindings: &mut Bindings,
@@ -110,9 +138,12 @@ fn running(
     counts: Option<Running>,
     refused: Option<jig_client::TooLarge>,
 ) {
-    let mut tile = Tile::new(w, Word::HomeRunning, Address::Work { project, filter: WorkFilter::All });
-    if let Some(counts) = counts {
-        tile.number(counts.count, false);
+    let mut tile = Tile::new(w, Word::HomeTasks, Address::Work { project, filter: WorkFilter::All });
+    if refused.is_none()
+        && let Some(counts) = counts
+    {
+        tile.number(counts.count);
+        tile.tasks = Some(Tasks::new(w, &counts));
         for row in counts.names.into_boxed() {
             let name = row.name;
             tile.add(
@@ -121,25 +152,95 @@ fn running(
             );
         }
         if counts.wide_other > 0 {
-            tile.add(w.say(Word::HomeTileOther, &[Hole::Number(counts.wide_other)]), LineLook::WideOther);
+            tile.add(w.say(Word::HomeTileOther, &[Hole::Number(counts.wide_other)]), LineLook::WideOnly);
         }
         if w.shell == Shell::Browser && counts.narrow_other > 0 {
-            tile.add(w.say(Word::HomeTileOther, &[Hole::Number(counts.narrow_other)]), LineLook::NarrowOther);
+            tile.add(w.say(Word::HomeTileOther, &[Hole::Number(counts.narrow_other)]), LineLook::NarrowOnly);
         }
-        let queued = Hole::Number(u64::from(counts.queued));
-        let idle = Hole::Number(u64::from(counts.idle));
-        tile.footer = match (counts.queued, counts.idle) {
-            (0, 0) => None,
-            (_, 0) => Some(w.say(Word::HomeTileQueued, &[queued])),
-            (0, _) => Some(w.say(Word::HomeTileIdle, &[idle])),
-            (_, _) => Some(w.say(Word::HomeTileQueuedIdle, &[queued, idle])),
-        };
     }
     tile.draw(b, w, bindings, refused);
 }
 
+const FOOT_LINES: u32 = 3;
+
+struct Tasks {
+    suffix: Box<[u8]>,
+    foot: List<FootLine>,
+    not_running: u64,
+}
+
+#[derive(Debug)]
+struct FootLine {
+    words: Box<[u8]>,
+    title: Option<Box<[u8]>>,
+}
+
+impl Tasks {
+    fn new(w: &Words, counts: &Running) -> Self {
+        let pairs = [
+            (
+                (counts.queued, Word::HomeTileQueued, Word::HomeTileQueuedTitle),
+                (counts.idle, Word::HomeTileIdle, Word::HomeTileIdleTitle),
+            ),
+            (
+                (counts.waiting, Word::HomeTileTaskWaiting, Word::HomeTileWaitingTitle),
+                (counts.closing, Word::HomeTileClosing, Word::HomeTileClosingTitle),
+            ),
+            (
+                (counts.paused, Word::HomeTilePaused, Word::HomeTilePausedTitle),
+                (counts.stuck, Word::HomeTileStuck, Word::HomeTileStuckTitle),
+            ),
+        ];
+        let mut foot = List::with_capacity(FOOT_LINES);
+        let mut not_running = 0_u64;
+        for ((left, left_word, left_title), (right, right_word, right_title)) in pairs {
+            let pair = u64::from(left).checked_add(u64::from(right)).expect("two u32 counts fit u64");
+            not_running = not_running.checked_add(pair).expect("six u32 counts fit u64");
+            let (words, title) = match (left, right) {
+                (0, 0) => continue,
+                (0, _) => phase(w, right, right_word, right_title),
+                (_, 0) => phase(w, left, left_word, left_title),
+                (_, _) => {
+                    let (left, left_title) = phase(w, left, left_word, left_title);
+                    let (right, right_title) = phase(w, right, right_word, right_title);
+                    let words = w.say(Word::HomeTilePhasePair, &[Hole::Name(left), Hole::Name(right)]);
+                    let title = if let (Some(left), Some(right)) = (left_title, right_title) {
+                        Some(join(&[&left, b" ", &right]))
+                    } else {
+                        None
+                    };
+                    (words, title)
+                }
+            };
+            foot.push(FootLine { words, title }).expect("one line per nonempty phase pair");
+        }
+        Self { suffix: w.say(Word::Running, &[]), foot, not_running }
+    }
+
+    fn browser_foot(&self, b: &mut Builder, w: &Words) {
+        if self.not_running == 0 {
+            return;
+        }
+        b.open(Role::Slot);
+        b.style(look::HOME_TILE_FOOT);
+        b.style(look::HOME_TILE_TASKS_FOOT);
+        for line in &self.foot {
+            browser_line(b, &line.words, LineLook::WideOnly, line.title.as_deref());
+        }
+        let total = w.say(Word::HomeTileNotRunning, &[Hole::Number(self.not_running)]);
+        browser_line(b, &total, LineLook::NarrowOnly, None);
+        b.close();
+    }
+}
+
+fn phase(w: &Words, count: u32, word: Word, title: Word) -> (Box<[u8]>, Option<Box<[u8]>>) {
+    let words = w.say(word, &[Hole::Number(u64::from(count))]);
+    let title = if w.shell == Shell::Browser { Some(w.say(title, &[])) } else { None };
+    (words, title)
+}
+
 fn landing_queue(tile: &mut Tile, w: &Words, queue: LandingQueue, times: &mut Times) {
-    tile.number(queue.count(), false);
+    tile.number(queue.count());
     let waiting = u64::from(queue.waiting);
     let behind = match queue.activity {
         Some(LandingActivity::Batch { members, step, since }) => {
@@ -203,14 +304,17 @@ fn landing_step(tile: &mut Tile, w: &Words, step: LandingStep, since: Option<Wal
 
 // A wide cut has five rows; the browser can hold the sixth, narrow overflow row.
 const RUNNING_LINES: u32 = 6;
+// Seven wide lines, plus the narrow overflow alternative.
+const WORK_LINES: u32 = 8;
 
 struct Tile {
     address: Address,
     label: Box<[u8]>,
     number: Box<[u8]>,
     lines: List<Line>,
-    running: bool,
-    footer: Option<Box<[u8]>>,
+    landed: bool,
+    work_signal: bool,
+    tasks: Option<Tasks>,
     hours: Option<Today>,
 }
 
@@ -226,34 +330,35 @@ enum LineLook {
     Signal,
     Branch { red: bool, clip: bool },
     Name { mark: u8, faded: bool, wide_only: bool },
-    WideOther,
-    NarrowOther,
-    QueueIdle,
+    Work { title: Word, style: skein_ui::Style, faded: bool, wide_only: bool },
+    WideOnly,
+    NarrowOnly,
 }
 
 impl Tile {
     fn new(w: &Words, word: Word, address: Address) -> Self {
-        let running = word == Word::HomeRunning;
         Self {
             address,
             label: w.say(word, &[]),
             number: Box::default(),
-            lines: List::with_capacity(if running {
+            lines: List::with_capacity(if word == Word::HomeTasks {
                 RUNNING_LINES
+            } else if word == Word::RailWork {
+                WORK_LINES
             } else if word == Word::HomeLandingQueue {
                 4
             } else {
                 3
             }),
-            running,
-            footer: None,
+            landed: word == Word::HomeLandedToday,
+            work_signal: false,
+            tasks: None,
             hours: None,
         }
     }
 
-    fn number(&mut self, count: u64, more: bool) {
-        let digits = Decimal::of(count);
-        self.number = if more { join(&[digits.as_bytes(), b"+"]) } else { copy_of(digits.as_bytes()) };
+    fn number(&mut self, count: u64) {
+        self.number = copy_of(Decimal::of(count).as_bytes());
     }
 
     fn line(&mut self, words: Box<[u8]>) {
@@ -261,9 +366,7 @@ impl Tile {
     }
 
     fn add(&mut self, words: Box<[u8]>, look: LineLook) {
-        self.lines
-            .push(Line { words, look })
-            .expect("at most three tile lines, four for Landing queue and six for Running");
+        self.lines.push(Line { words, look }).expect("tile lines fit their cut and its browser alternative");
     }
 
     fn draw(&self, b: &mut Builder, w: &Words, bindings: &mut Bindings, refused: Option<jig_client::TooLarge>) {
@@ -272,6 +375,9 @@ impl Tile {
         }
         let binding = bindings.insert(Act::Go { address: self.address.clone() });
         crate::bindings::link(b, &self.label, binding);
+        if self.work_signal && w.shell == Shell::Browser {
+            b.style(look::HOME_TILE_WORK_ACCENT);
+        }
         match w.shell {
             Shell::Browser if refused.is_none() => self.browser(b, w),
             Shell::Browser => super::text(b, Role::Text, &self.label, Some(look::HOME_TILE_LABEL)),
@@ -286,41 +392,58 @@ impl Tile {
 
     fn browser(&self, b: &mut Builder, w: &Words) {
         super::text(b, Role::Text, &self.label, Some(look::HOME_TILE_LABEL));
-        super::text(b, Role::Text, &self.number, Some(look::HOME_TILE_NUMBER));
+        b.open(Role::Text);
+        b.style(look::HOME_TILE_NUMBER);
+        if self.landed {
+            b.style(look::HOME_TILE_LANDED_NUMBER);
+        }
+        b.name(&self.number);
+        b.text(Run::Plain, &self.number);
+        if let Some(tasks) = &self.tasks {
+            super::text(b, Role::Text, &tasks.suffix, Some(look::HOME_TILE_TASKS_SUFFIX));
+        }
+        b.close();
         b.open(Role::Slot);
-        b.style(if self.running { look::HOME_TILE_RUNNING } else { look::HOME_TILE_FOOT });
+        b.style(if self.tasks.is_some() { look::HOME_TILE_RUNNING } else { look::HOME_TILE_FOOT });
         if let Some(today) = &self.hours {
             hours(b, w, today);
         }
         for line in &self.lines {
-            browser_line(b, &line.words, line.look);
+            let hint = if let LineLook::Work { title, .. } = line.look { Some(w.say(title, &[])) } else { None };
+            browser_line(b, &line.words, line.look, hint.as_deref());
         }
         b.close();
-        if let Some(footer) = &self.footer {
-            browser_line(b, footer, LineLook::QueueIdle);
+        if let Some(tasks) = &self.tasks {
+            tasks.browser_foot(b, w);
         }
     }
 
     fn terminal(&self) -> Box<[u8]> {
-        let mut parts: List<&[u8]> = List::with_capacity(3 + 2 * RUNNING_LINES);
+        let mut parts: List<&[u8]> = List::with_capacity(5 + 2 * (RUNNING_LINES + FOOT_LINES));
         parts.push(&self.label).expect("label fits");
         if !self.number.is_empty() {
             parts.push(b" ").expect("space fits");
             parts.push(&self.number).expect("number fits");
         }
+        if let Some(tasks) = &self.tasks {
+            parts.push(b" ").expect("space fits");
+            parts.push(&tasks.suffix).expect("suffix fits");
+        }
         for line in &self.lines {
             parts.push(b" \xc2\xb7 ").expect("separator fits");
             parts.push(&line.words).expect("line fits");
         }
-        if let Some(footer) = &self.footer {
-            parts.push(b" \xc2\xb7 ").expect("separator fits");
-            parts.push(footer).expect("queue and idle fit");
+        if let Some(tasks) = &self.tasks {
+            for line in &tasks.foot {
+                parts.push(b" \xc2\xb7 ").expect("separator fits");
+                parts.push(&line.words).expect("phase pair fits");
+            }
         }
         join(parts.as_slice())
     }
 }
 
-fn browser_line(b: &mut Builder, words: &[u8], line: LineLook) {
+fn browser_line(b: &mut Builder, words: &[u8], line: LineLook, title: Option<&[u8]>) {
     b.open(Role::Text);
     b.style(look::HOME_TILE_LINE);
     match line {
@@ -348,12 +471,21 @@ fn browser_line(b: &mut Builder, words: &[u8], line: LineLook) {
                 b.style(look::HOME_TILE_WIDE_ONLY);
             }
         }
-        LineLook::WideOther => b.style(look::HOME_TILE_WIDE_ONLY),
-        LineLook::NarrowOther => b.style(look::HOME_TILE_NARROW_ONLY),
-        LineLook::QueueIdle => {
-            b.style(look::HOME_TILE_QUEUED_IDLE);
-            b.style(look::HOME_TILE_FOOT);
+        LineLook::Work { style, faded, wide_only, .. } => {
+            b.style(look::HOME_TILE_WORK_STATE);
+            b.style(style);
+            if faded {
+                b.style(look::HOME_TILE_FADED);
+            }
+            if wide_only {
+                b.style(look::HOME_TILE_WIDE_ONLY);
+            }
         }
+        LineLook::WideOnly => b.style(look::HOME_TILE_WIDE_ONLY),
+        LineLook::NarrowOnly => b.style(look::HOME_TILE_NARROW_ONLY),
+    }
+    if let Some(title) = title {
+        b.hint(title);
     }
     b.run(Run::Plain, words);
     b.close();

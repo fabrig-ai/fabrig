@@ -192,17 +192,11 @@
     its nearest shown ancestor, including the root. There are at most
     as many folds as window rows; overflow joins the root's fold,
     retaining every phase and held count;
-  - *a project's summary:* what its live tasks are doing now, in counts
-    alone, whole and never within a window
-    (`../../../domain/engine/views.md`, 7): its names, each with the
-    number of agents and jobs a worker has now under it, every name with
-    one, the most first, a tie by name; the agents and jobs queued, due
-    or backing off, and the agents idle, two numbers; and its groups of
-    blocked tasks, each saying whether its tasks are held, what they wait
-    on (a person or a role, a sign-off, or other), their number and the
-    oldest's time. It names no task and carries no line. A party's needs
-    are theirs, so a group waiting at a person or a role names it, and a
-    client leaves out the groups that are its party's needs;
+  - *a project's summary:* the counts of its live agents and jobs, whole
+    and never within a window (`../../../domain/engine/views.md`, 7).
+    It has the running names, each with its count and kind mark, then the
+    queued, idle, waiting, closing, paused and stuck counts. It names no
+    task and carries no line;
   - *an inbox:* the party's entries, each naming its object and its
     project, in its groups, within a window, with the party's read
     positions: one over results, one per conversation over its turns.

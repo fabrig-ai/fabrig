@@ -415,7 +415,10 @@ impl Project {
                             names: List::with_capacity(0),
                             queued: 0,
                             idle: 0,
-                            groups: List::with_capacity(0),
+                            waiting: 0,
+                            closing: 0,
+                            paused: 0,
+                            stuck: 0,
                         })
                     }
                     other => panic!("unexpected jig watch (no chips or deployment on Work): {other:?}"),
