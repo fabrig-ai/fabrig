@@ -40,9 +40,6 @@ every page (`public.md`, 4), with no passing run supplied here. No focused test
 reads the rules, whose effect is rendered; that comparison is `README.md`, section 3
 's, after landing.
 
-- **Not yet:** 1, *Tasks*: changing list picks and order keeps the viewport [in flight: change 33724].
-- **Not yet:** 1, *Tasks*: list and task pages are separate history entries [in flight: change 33726].
-- **Not yet:** 1, *Tasks*: restore waits for the task's content; a fresh task opens at the transcript tail [in flight: change 33727].
 
 - **Not yet:** `addresses.md`, 1, *A heading drawn after its page*: that a focus placed while a heading
   waits keeps its place, which the answer of 2026-11-06 to the `ui-composer-focus` task
