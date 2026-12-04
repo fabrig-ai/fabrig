@@ -246,11 +246,17 @@ impl Limits {
             // The toast holds a refusal, its Look again sentence and button (six nodes),
             // or a proposal's lead and at most rows role recipients (two nodes each).
             .checked_add(receiving.rows.checked_mul(2)?.checked_add(3)?.max(6))?;
+        // A job's output and a conversation never share a page. Price the
+        // larger window, including the job's process list and a whole page
+        // that exceeds its window.
+        let output_window = u32::try_from(domain.window_bytes.unwrap_or(draw_bytes)).ok()?;
+        let (output_nodes, output_text) =
+            job_output(output_window, u32::try_from(receiving.document_bytes).ok()?, phrase)?;
+        let window_text = window_text.checked_add(live_text)?.max(output_text);
         let text_bytes = choices
             .checked_mul(crate::words::MODEL_SHOWN.checked_mul(2)?.checked_add(128)?)?
             .checked_add(structural.checked_mul(text)?)?
             .checked_add(window_text)?
-            .checked_add(live_text)?
             .checked_add(offers.checked_mul(offer_prompt)?)?
             .checked_add(offer_answer.checked_mul(2)?)?
             .checked_add(skein_ui::markdown::max_text_bytes(receiving.long_text)?)?
@@ -272,7 +278,6 @@ impl Limits {
         // name and its text leaf. Reserve both copies once, not at every node.
         let text_bytes =
             text_bytes.max(settings_text).checked_add(home_text)?.checked_add(ways_pushed.checked_mul(2)?)?;
-        let (output_nodes, output_text) = job_output(bytes, u32::try_from(receiving.document_bytes).ok()?, phrase)?;
         let nodes = choices
             .checked_add(structural)?
             .checked_add(request_nodes)?
@@ -296,7 +301,7 @@ impl Limits {
                         .checked_add(1)?,
                 ),
             // Whole builder names are held once per document row.
-            text_bytes: text_bytes.checked_add(receiving.rows.checked_mul(builder_name)?)?.checked_add(output_text)?,
+            text_bytes: text_bytes.checked_add(receiving.rows.checked_mul(builder_name)?)?,
             // Room for a flow and a 32-stop path (client/pages/chat/conversation.md, 3).
             drawing_bytes: 2048_u32.max(crate::paths::DATA),
             scene_marks: skein_ui::flow::marks(24)?.max(crate::paths::MARKS),

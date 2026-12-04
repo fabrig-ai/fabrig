@@ -1,11 +1,11 @@
-mod driver;
+pub(super) mod driver;
 
-use super::fixtures;
-use crate as domain;
+use super::task_pages;
 use domain::pages::{Act, Request, task_output::ReadState};
 use driver::*;
 use jig_client::{Event, Handle, Readout, contract as c};
 use skein_lib::{Duration, Queue, Wall};
+use temper_client_domain as domain;
 
 // A and B are successive tail cursors; HEAD is the first page's before.
 const FIRST_ATTEMPT: u64 = 1;
@@ -32,7 +32,7 @@ const PERSON: u64 = 2;
 
 impl Page {
     fn job(bytes: Option<u64>, ended: bool) -> Self {
-        let mut limits = fixtures::limits();
+        let mut limits = task_pages::domain_limits();
         limits.window_bytes = bytes;
         Self::open(limits, document(&limits, JOB, None, ended))
     }
@@ -124,7 +124,7 @@ fn other_executors_read_no_output() {
         c::ChipExecutor::Agent { charter: CHARTER, scope: None },
         c::ChipExecutor::Party { party: PERSON },
     ] {
-        let limits = fixtures::limits();
+        let limits = task_pages::domain_limits();
         let mut page =
             Page::open(limits, document(&limits, executor.clone(), Some(frontier(PROCESS, HELD_REACH, false)), false));
         assert!(page.reads().is_empty(), "{executor:?}");

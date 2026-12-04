@@ -32,7 +32,6 @@ mod remembered;
 mod switcher;
 mod talk;
 mod task;
-mod task_output;
 mod welcome;
 mod work;
 use super::fixtures;

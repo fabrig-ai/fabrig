@@ -1,10 +1,6 @@
-#[path = "../../src/tests/pages/task_output/driver.rs"]
-mod driver;
-
-use driver::*;
+use super::task_output::driver::*;
 use jig_client::contract as c;
 use skein_lib::{Rng, Wall};
-use temper_client_domain as domain;
 
 const SEEDS: u64 = 16;
 const CHUNKS: u64 = 12;
