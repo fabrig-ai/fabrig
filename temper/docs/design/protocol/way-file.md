@@ -738,34 +738,28 @@ Focused, with fuzzy where it says, in the reader's crate.
   `ways.toml` as unknown keys (`temper-dir.md`, 3.1), so the last good
   revision holds there; it judged nothing of a way's file but its
   `format`, and no project's work read one.
-- **Models, the same:** 3.1's model keys are format 1's, read first by
-  the build of W6 (`../draft/ways.execution.md`); a build before it
-  refuses each by name, so its last good revision holds. A recipe's
-  models text and a change text's models are written only by that build;
-  a record written before it holds neither, and reads as choosing none.
+- **Later keys, the same:** each key a bullet below names with a build
+  is format 1's, read first by that build; a build before refuses it by
+  name (3.2, 6), so a project landing it keeps its last good revision.
+- **3.1's models,** from W6's build (`../draft/ways.execution.md`): a
+  record written before holds no models text, and reads as choosing none.
 - **A gate's `lens`, `advisory` and `freshness`, and a rule's
-  `unless_only`,** are format 1's too: the build before the one reading
-  them refuses each by name (3.2, 6), so a project landing one keeps its
-  last good revision on that build. A change text the build before
-  wrote, holding none of them, reads as that build judged it (7.1).
-- **`share` and a change's `priority`** are format 1's too, read first by
-  the build of W12; the build before refused each by name as a later
-  build's, so its last good revision holds. A change text written before holds neither,
-  and reads as no share and no priority of its own.
-- **A gathering's `holds` and `catch_up`** are format 1's too, read
-  first by the build of W13; the build before refused each by name as a
-  later build's, so its last good revision holds. A change text written
-  before holds no `catch_up`, and reads as `"when-needed"`. A branch
+  `unless_only`,** from the build reading them: a change text written
+  before holds none, and reads as the build before judged it (7.1).
+- **`share` and a change's `priority`,** from W12's build: a change text
+  written before holds neither, and reads as no share and no priority.
+- **A gathering's `holds` and `catch_up`,** from W13's build: a change
+  text written before holds no `catch_up`, and reads as
+  `"when-needed"`. A branch
   with `into = "parent"` that a recipe holding no branch starts or
   gathers, which the build before took and whose landing its closer
   then held for want of a parent's branch, is a fault from this build:
   a project's revision holding one stays its last good revision.
 - **dev.fabrig.ai** needs no step: fabrig's `.temper/` holds no
   `ways.toml`.
-- **`[defaults] combine`** is format 1's too, read first by the build of
-  `../draft/archive/temper-dir-settings.execution.md`'s S2; a build before it
-  refuses it by name as a later build's, so a project landing it keeps
-  its last good revision there. fabrig's `ways.toml` gains it only once
+- **`[defaults] combine`,** from the build of
+  `../draft/archive/temper-dir-settings.execution.md`'s S2. fabrig's
+  `ways.toml` gains it only once
   dev.fabrig.ai runs a build that reads it
   (`../draft/archive/temper-dir-settings.md`, 8). No stored value moves: the
   train's combine is read from the revision's bytes, and a prepare
@@ -786,13 +780,11 @@ Focused, with fuzzy where it says, in the reader's crate.
   stored when the new build is deployed (`../draft/ways-only.md`, 9);
   a Pair record never supplies a way missing from a delivery or offer
   (`../domain/copies/offers.md`, 8).
-- **`takes`' `words`, `documents` and `branch`** are format 1's too, read
-  first by the build of C3 (`../draft/one-door.execution.md`); the build
-  before refused each by name as a later build's, so a project landing
-  one keeps its last good revision there. The stock Hand it over and
+- **`takes`' `words`, `documents` and `branch`,** from the build of C3
+  (`../draft/one-door.execution.md`). The stock Hand it over and
   Milestone take them from this build, in temper's own files, which no
   project's revision holds. fabrig's `.temper/` ways take `diff` alone.
-  So is `diff` beside them, from `../draft/land-first.md`, 7's build.
+  `diff` beside them comes with `../draft/land-first.md`, 7's build.
 - **`line` at most 160 bytes,** from 480, format 1's still: a file a
   project landed with a longer line keeps reading. A landing branch's
   tree is judged laid on itself (`temper-dir.md`, 8), so its revision
