@@ -2,8 +2,7 @@
 //! (temper/docs/design/protocol/floor.md, 5).
 mod frame_registry;
 pub mod log;
-
-pub use frame_registry::frame_registry_commit;
+mod operator_settings;
 use std::{
     io::Write as _,
     os::unix::{ffi::OsStrExt, fs::PermissionsExt},
@@ -24,6 +23,17 @@ pub fn copy(source: &Path, target: &Path) {
             std::fs::set_permissions(target, std::fs::Permissions::from_mode(0o600)).expect("private file");
         }
     }
+}
+
+/// The two commits to append when loading the kept floor or dev image.
+#[must_use]
+pub fn prepare_log(bytes: &[u8]) -> Box<[u8]> {
+    let (last, mut store) = log::map(bytes);
+    let registration = frame_registry::frame_registry_commit(&store, last + 1);
+    let mut suffix = log::commit(last + 1, &registration).into_vec();
+    log::apply(&mut store, registration);
+    suffix.extend_from_slice(&operator_settings::commit(&store, last + 2));
+    suffix.into_boxed_slice()
 }
 
 /// The kept deployment at the store floor.
@@ -59,9 +69,9 @@ pub fn deployment() -> (skein_scratch::Scratch, Directories) {
     let active = std::fs::read(state.join("active")).expect("active generation");
     let path = state.join(log::initial_path(&active));
     let bytes = std::fs::read(&path).expect("copied store log");
-    let commit = frame_registry_commit(&bytes);
+    let commits = prepare_log(&bytes);
     let mut log = std::fs::OpenOptions::new().append(true).open(path).expect("copied store log");
-    log.write_all(&commit).expect("append frame registry to the copy");
+    log.write_all(&commits).expect("append frame registry and operator settings to the copy");
 
     let mut file = temper_config_shell::File {
         listen: Some("127.0.0.1:7100".parse().expect("clients listener")),

@@ -7039,6 +7039,7 @@ name = "temper-deployment-fixtures"
 version = "0.0.0"
 dependencies = [
  "jig-domain-core",
+ "jig-domain-core-vocabulary",
  "jig-protocol-store",
  "serde_json",
  "skein-codec",

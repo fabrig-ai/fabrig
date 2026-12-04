@@ -8,7 +8,7 @@ use crate::{
     world::{self, HarnessProcess, Person, ServiceObserver, Story},
 };
 pub use dev::read_dev;
-use jig_domain_core::{CoreRecord, Record};
+use jig_domain_core::{CoreRecord, Record, settings as s};
 use jig_domain_tasks::{self as tasks, TaskRecord};
 use skein_fake_person::{Find, Step};
 use skein_io::kernel::{Fd, ServiceSignal};
@@ -401,18 +401,21 @@ fn assert_history(store: &Store) -> Result<(), String> {
     if task.session().is_some() {
         return Err(String::from("kept task has no session"));
     }
+    // The opening build retires the default. Live chat 1 holds the old charter by revision.
     let charter = rows
         .values()
-        .find_map(|row| {
-            let Row::Core(Record::Core(CoreRecord::Settings(jig_domain_core::settings::Record::Default {
-                setting: jig_domain_core::settings::Setting::Charter(1),
+        .find_map(|row| match row {
+            Row::Core(Record::Core(CoreRecord::Settings(s::Record::Charter { charter: 1, revision: 1, value }))) => {
+                value.charter.as_ref()
+            }
+            Row::Core(Record::Core(CoreRecord::Settings(s::Record::Default {
+                setting: s::Setting::Charter(1),
                 default,
-            }))) = row
-            else {
-                return None;
-            };
-            let jig_domain_core::settings::Value::Charter(charter) = &default.value else { return None };
-            Some(charter)
+            }))) => match &default.value {
+                s::Value::Charter(charter) => Some(charter),
+                _ => None,
+            },
+            _ => None,
         })
         .ok_or_else(|| String::from("charter model"))?;
     match (&(charter.policy.model.cache_life_ms), &(0)) {

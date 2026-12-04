@@ -251,9 +251,10 @@ fn deployment_document(directory: &Path) -> temper_playground::documents::Config
 
 /// Configured sign-in sources must not keep the rehearsal waiting for its start mark.
 pub fn accounts_check(directory: &Path) {
+    // The release retains 14 charter versions for the floor's live work.
+    const HELD_VERSIONS: u64 = 14;
     let mut document = deployment_document(directory);
-    // The configured endpoints and identity providers coexist with the floor's kept settings versions.
-    document.jig_over("core.settings.versions", 12);
+    document.jig_over("core.settings.versions", HELD_VERSIONS);
     document["world_settings"]["llm"]["endpoints"][1]["name"] = "second".into();
     document["world_settings"]["llm"]["providers"][1]["endpoint"] = "second".into();
     document["world_settings"]["llm"]["models"][1]["endpoint"] = "second".into();
@@ -271,6 +272,9 @@ pub fn accounts_check(directory: &Path) {
 }
 
 fn golden_check_with(directory: &Path, configuration: temper_playground::documents::Configuration, copy: Copy) {
+    // 298 map rows (including the two frame layouts, three settings overrides and held revision)
+    // and 10 committed turn frames. The version-1 opening is read by its head alone and does not count.
+    const FLOOR_RECORDS: u64 = 308;
     let mut disk = golden::files::load_kept(directory);
     let broken =
         jig_protocol_store::keys::encode(&jig_domain_core::Key::Core(jig_domain_core::CoreKey::Deployment), 64)
@@ -318,10 +322,8 @@ fn golden_check_with(directory: &Path, configuration: temper_playground::documen
             );
             assert_eq!(code, 0, "{lines}");
             assert!(report.restored, "{lines}");
-            // The source walk decodes 294 map rows (including both frame layouts) and 10 committed turn frames.
-            // The one version-1 opening is read by its head alone and not counted.
             assert!(
-                report.events.iter().any(|event| matches!(event, Event::Decoded { records: 304, .. })),
+                report.events.iter().any(|event| matches!(event, Event::Decoded { records: FLOOR_RECORDS, .. })),
                 "literal record count: {lines}"
             );
             assert!(lines.contains("registry commit, jobs and restores pass; opened in "), "{lines}");

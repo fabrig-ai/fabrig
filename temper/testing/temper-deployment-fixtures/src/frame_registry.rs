@@ -1,34 +1,12 @@
 //! The frame registry in loaded golden copies (temper/docs/design/protocol/floor.md, 5).
 use crate::log;
-use jig_domain_core::{CoreKey, Key};
 use jig_protocol_store::{keys, registry_v1 as registry};
 use skein_codec::Record as _;
 use skein_kv::Op;
 use skein_lib::Reader;
-use std::collections::BTreeMap;
 
-/// Build the commit to append to the kept floor or dev store's single, complete log.
-#[must_use]
-pub fn frame_registry_commit(bytes: &[u8]) -> Box<[u8]> {
-    let (frames, used) = log::frames(bytes, 0);
-    assert_eq!(used, bytes.len(), "whole kept log");
-    let mut store = BTreeMap::new();
-    let mut last = 0;
-    for (number, ops) in frames {
-        assert_eq!(number, last + 1, "consecutive kept commits");
-        for op in ops {
-            match op {
-                Op::Put { key, value } => {
-                    store.insert(key, value);
-                }
-                Op::Erase { key } => {
-                    store.remove(&key);
-                }
-                Op::Append { .. } | Op::Drop { .. } => unreachable!("decoded frames contain map operations"),
-            }
-        }
-        last = number;
-    }
+/// The map writes of the frame registry commit, including its deployment header.
+pub(crate) fn frame_registry_commit(store: &log::Map, number: u64) -> [Op; 3] {
     let ops = [("jig-store-core", "TurnRecord", 9, 6), ("smith-transcript", "Turn", 0, 7)].map(
         |(family, root, number, id)| {
             let key = keys::encode_own(&keys::Own::Layout { family: family.into(), number, id }, 64)
@@ -60,20 +38,5 @@ pub fn frame_registry_commit(bytes: &[u8]) -> Box<[u8]> {
         },
     );
     let [core, smith] = ops;
-    let key = keys::encode(&Key::Core(CoreKey::Deployment), 64).expect("deployment key");
-    let mut value = store.remove(key.as_ref()).expect("kept deployment header");
-    let number = advance_header(&mut value);
-    assert_eq!(number, last + 1, "kept header agrees with the log");
-    log::commit(number, &[core, smith, Op::Put { key, value }])
-}
-
-fn advance_header(value: &mut [u8]) -> u64 {
-    // The kept core-6 Deployment is headed by layout id and tag, then
-    // the 16-byte deployment id and eight u64 counters before `commits`.
-    const COMMITS: usize = 2 + 1 + 16 + 8 * 8;
-    assert!(value.starts_with(&[0, 6, 1]), "kept core-6 deployment layout");
-    let field = &mut value[COMMITS..COMMITS + 8];
-    let next = u64::from_be_bytes(field.try_into().expect("commit counter")) + 1;
-    field.copy_from_slice(&next.to_be_bytes());
-    next
+    [core, smith, log::deployment(store, number)]
 }

@@ -88,7 +88,7 @@ fn deployment_copy_commits_both_frame_layouts_with_its_header() {
     let bytes = std::fs::read(state.join(log::initial_path(&active))).expect("copied store log");
     let (commits, used) = log::frames(&bytes, 0);
     assert_eq!(used, bytes.len(), "the log ends on a complete commit");
-    let [previous, (number, ops)] = commits.last_chunk().expect("at least two commits");
+    let [previous, (number, ops), operator] = commits.last_chunk().expect("frame registration and operator change");
     let put = |key: &[u8], label| {
         ops.iter()
             .find_map(|op| {
@@ -100,7 +100,7 @@ fn deployment_copy_commits_both_frame_layouts_with_its_header() {
                     None
                 }
             })
-            .unwrap_or_else(|| panic!("missing {label} put in the final fixture commit"))
+            .unwrap_or_else(|| panic!("missing {label} put in the frame registry commit"))
     };
 
     for (family, root, number, id) in [("jig-store-core", "TurnRecord", 9, 6), ("smith-transcript", "Turn", 0, 7)] {
@@ -114,9 +114,10 @@ fn deployment_copy_commits_both_frame_layouts_with_its_header() {
     let key = keys::encode(&Key::Core(CoreKey::Deployment), KEY_LIMIT).expect("deployment key");
     let header = put(&key, "deployment header");
     let commits = Reader::new(&header[COMMITS_OFFSET..]).u64();
-    assert_eq!(commits, Some(*number), "the header names the final commit");
+    assert_eq!(commits, Some(*number), "the header names the frame registry commit");
     assert_eq!(*number, previous.0 + 1, "the commit is next in sequence");
     assert_eq!(ops.len(), FRAME_REGISTRY_WRITES);
+    assert_eq!(operator.0, number + 1, "the operator change follows frame registration");
 }
 
 #[test]
