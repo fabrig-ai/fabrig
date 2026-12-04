@@ -110,8 +110,7 @@
   `../../draft/ask-temper.md`, section 8, whole. Its parts but Remembering
   and Showing's first step say the draft's text shorter, as the stock's
   former 8,192 bytes had them, *Your voice* among them; and it adds what
-  later plans asked of it: `project-classes` on the `see` line and in its
-  settings paragraph, the design-first proposal guidance
+  later plans asked of it: the design-first proposal guidance
   (`../../protocol/configuration/reference.status.md`), and a paragraph on
   proposing a person's own approving role. `agents.md` is 8,750 bytes, within
   10,240 now; no record names the shortening a departure.

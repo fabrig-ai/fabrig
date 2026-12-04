@@ -140,7 +140,7 @@ otherwise teach.
   (`../../client/ctl/tools-acts.md`, 1): `charter`, `template`, `policy`, `model`,
   `rules`, `landing-rule` (with its `project`, the deployment's when left
   out), `forge-charter`, `charter-words` (with the charter's number),
-  `project-policy`, `project-questions` and `project-classes` (each with
+  `project-policy` and `project-questions` (each with
   its `project`), each named and valued as
   the file names and values it, so that a description's landing rules,
   the forge's charters and a project's own policy are proposed as its

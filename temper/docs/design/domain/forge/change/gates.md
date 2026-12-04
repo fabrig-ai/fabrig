@@ -326,12 +326,17 @@ merge, kind 4, on a pattern of landing branches (jig's
   deployment's, and never replace them; gates a plan asks for on one
   change are the change's own (1), and add to the rules', never
   replace them.
-- **A rule by path** names path sets of its project's classes (`sets`,
+- **A rule by path** names path sets (`sets`,
   `../../../protocol/configuration/engine.md`; `../attention.md`, 6) and
   covers a change into a branch its pattern covers only where the change
   touches one of them at the head judged; a rule naming none covers every
   change there, as every rule did before (`../../../draft/what-reaches-you.md`,
-  section 7). Covering is one predicate, `covers(rule, branch, touched)`
+  section 7). A setting's rule names none: a write naming sets is
+  refused, and no table holds a set for one stored with them, so it
+  covers every change of its branch
+  (`../../../protocol/configuration/settings-kinds.md`, 1). Rules by
+  path are `.temper/ways.toml`'s, recorded on each change at its start
+  (`../../ways/README.md`, 7). Covering is one predicate, `covers(rule, branch, touched)`
   in `temper-engine-domain-forge`'s `gates.rs`, for every reader of the
   rules: the procedure's waits (`requires`, below), the gates a change
   asks for (1), requirements 5 and 6 at the merge, the panel's
@@ -341,15 +346,12 @@ merge, kind 4, on a pattern of landing branches (jig's
   (`../tree-walk.md`, 2 and 3), so an update bringing the landing branch's
   own edits into the change touches nothing, and a rename touches both its
   paths. A step walks them with the change's review facts, once its base
-  and head are read, wherever a rule covering the branch, enforcing or not,
-  names a set, and nowhere else; the walk enters only the folders the
-  sets' patterns can match. The decision that reads it matches its paths
-  against the project's classes as the forge holds them then
-  (`PathSet::matched`, `temper-protocol-reaches`), giving a
+  and head are read, wherever the change's way rules need them, and
+  nowhere else; the walk enters only the folders their patterns can
+  match. The decision that reads it gives a
   `Touched { sets, way_rules, whole }`, in `gates.rs` beside `covers`:
-  - `sets`, a u8: bit `n − 1` for set `n` where one of its patterns
-    matches one of the paths, and for each number 1 to 6 at which the
-    classes hold no set (`../../../protocol/configuration/engine.md`);
+  - `sets`, a u8, every bit: no table holds a set for a setting's rule
+    (`../../../protocol/configuration/engine.md`);
   - `whole`, false where the walk didn't read every folder the patterns
     could match, past its budget (`../tree-walk.md`, 4); then `sets` has
     every bit: a change whose files temper can't read whole touches every
