@@ -103,7 +103,7 @@ impl World {
             value: codec::accounts::Installation { id: [1; 16] }.encode(),
         });
         world.lay(&items);
-        world.seed_checkpoint_map(ops.into_boxed_slice());
+        world.seed_store_map(ops.into_boxed_slice(), None);
         world.model.stage(1, &model_writes);
         world.model.acknowledge(1);
         assert_eq!(world.open(), Some(1), "mixed files open: {:?}, {:?}", world.refusal(), world.start_open_failure());
@@ -111,7 +111,7 @@ impl World {
         world.mark_if_needed();
         world
     }
-    fn seed_checkpoint_map(&mut self, ops: Box<[skein_kv::Op]>) {
+    pub(super) fn seed_store_map(&mut self, ops: Box<[skein_kv::Op]>, logs: Option<skein_kv::LogRule>) {
         let arrived = self
             .file_terminal(
                 0,
@@ -128,6 +128,9 @@ impl World {
             panic!("fixture directory");
         };
         let mut kv = skein_kv::Store::new(&self.env.limits.store);
+        if let Some(rule) = logs {
+            kv.logs(rule);
+        }
         for request in [
             skein_kv::Request::Open { owner: Token::new(72), root: fd },
             skein_kv::Request::Commit { owner: Token::new(73), ops },

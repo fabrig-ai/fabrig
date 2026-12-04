@@ -57,6 +57,111 @@ fn rehearsal_turn_log_keeps_work_pending_until_decoded() {
     );
 }
 
+#[test]
+fn rehearsal_decodes_output_at_the_binary_layout() {
+    let mut source = Disk::new(&[]);
+    let mut serving = crate::tests::dev_store::first_frame_commit(&mut source);
+    let limits = *serving.checked().limits();
+    let sets = serving.owner_sets;
+    let task = fixtures::LIVE;
+    let writes = Box::new([fixtures::header(2), fixtures::save(fixtures::attempt_row(task, 1))]);
+    let events = source.request(&mut serving, fixtures::commit(2, writes));
+    let [Event::Committed { number: 2, .. }] = events.as_ref() else { panic!("attempt commit: {events:?}") };
+    let before = rehearsal_count(&mut source, &limits, sets);
+    let writes = Box::new([
+        fixtures::header(3),
+        Write::Output { task, record: crate::tests::output::begin(0, b"binary layout") },
+    ]);
+    let events = source.request(&mut serving, fixtures::commit(3, writes));
+    let [Event::Committed { number: 3, .. }] = events.as_ref() else { panic!("output commit: {events:?}") };
+    assert_eq!(rehearsal_count(&mut source, &limits, sets), before + 1);
+}
+
+#[test]
+fn rehearsal_decodes_output_at_a_kept_layout_without_frames() {
+    use jig_test_layouts::layouts;
+    const FAMILY: crate::KeptFamily = crate::KeptFamily {
+        name: "fixture-output",
+        map: crate::KeptMap::Store,
+        keys: &[],
+        current: layouts::OUTPUT_KEPT,
+        types: &[],
+        retired: &[],
+        frames: None,
+        output: Some(crate::Frames { root: "OutputRecord", number: 10 }),
+        job_spec: None,
+    };
+    const JIG: crate::OwnerSet = crate::OwnerSet {
+        owner: crate::Owner::Jig,
+        name: jig_test_layouts::FIXTURE_JIG_OWNER,
+        families: &[FAMILY],
+        level: None,
+        jobs: &[],
+    };
+    const OLD: crate::OwnerSets = crate::OwnerSets { sets: &[JIG] };
+    const CURRENT: crate::OwnerSets = crate::OwnerSets {
+        sets: &[crate::OwnerSet {
+            families: &[crate::KeptFamily { current: layouts::OUTPUT_CURRENT, ..FAMILY }],
+            ..JIG
+        }],
+    };
+    let (mut source, mut serving) = source_with_sets(false, OLD);
+    let limits = *serving.checked().limits();
+    let number = crate::logs::OUTPUT_BASE;
+    let end = number + (1 << 62_u32);
+    let body = crate::tests::output::begin_body(6, &3_u32.to_be_bytes(), b"kept layout");
+    let frame = serving.stores.store.frame(&body).expect("kept output frame");
+    let not_output = serving.stores.store.frame(b"not output").expect("opaque log frame");
+    let header = fixtures::header_put(fixtures::DEPLOYMENT, 2);
+    let ops = Box::new([
+        header,
+        skein_kv::Op::Append { log: number - 1, frame: not_output.clone() },
+        skein_kv::Op::Append { log: number, frame: frame.clone() },
+        skein_kv::Op::Append { log: end - 1, frame },
+        skein_kv::Op::Append { log: end, frame: not_output },
+    ]);
+    let env = crate::memory_env(limits.store);
+    let mut above = Queue::uncapped();
+    let mut below = fixtures::below();
+    let kv = &mut serving.stores.store;
+    skein_kv::down(kv, &env, skein_kv::Request::Commit { owner: Token::new(1), ops }, &mut above, &mut below.store);
+    for _ in 0_u32..32 {
+        source.drive(&mut below, |io, below| {
+            let Io::Store(arrived) = io else { panic!("kv store lane") };
+            skein_kv::up(kv, &env, arrived.event, &mut above, &mut below.store);
+        });
+        if !above.is_empty() {
+            break;
+        }
+        skein_kv::fire(kv, &env, &mut above, &mut below.store);
+    }
+    let Some(skein_kv::Event::Committed { number: 2, .. }) = above.pop() else { panic!("kept layout commit") };
+    assert_eq!(rehearsal_count(&mut source, &limits, CURRENT), 2);
+}
+
+fn rehearsal_count(source: &mut Disk, limits: &crate::Limits, sets: crate::OwnerSets) -> u64 {
+    let mut disk = Disk::new(&source.items());
+    let mut store = disk.store_with_limits(limits);
+    store.owner_sets(sets);
+    let directory = disk.root();
+    let scratch = disk.scratch_root();
+    let events = disk.request(
+        &mut store,
+        Request::Rehearse {
+            owner: Token::new(1),
+            directory,
+            scratch,
+            installation: fixtures::INSTALLATION,
+            reach: crate::Reach::Whole,
+        },
+    );
+    let [Event::Rehearsing { .. }, Event::Decoded { records, .. }, rest @ ..] = events.as_ref() else {
+        panic!("output decoded before planning and opening: {events:?}");
+    };
+    assert!(rest.iter().any(|event| if let Event::Opened { .. } = event { true } else { false }), "{rest:?}");
+    *records
+}
+
 fn opened(pending: bool) -> (Disk, Store, Root, Vec<Item>) {
     let mut items = baseline_with_proof(true);
     items.push(Item::directory(b"transcripts/0000000000000000"));

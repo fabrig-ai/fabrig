@@ -1,6 +1,7 @@
 //! Independent whole-commit prefixes (protocol/store/testing.md, 1).
 use jig_domain_core as core;
-use jig_protocol_store::Write;
+use jig_domain_core_vocabulary::{OutputBegin, OutputEnd, OutputPart, OutputRecord};
+use jig_protocol_store::{OutputProcess, Write};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
@@ -8,6 +9,59 @@ pub struct State {
     pub rows: BTreeMap<core::Key, core::Record>,
     pub application: BTreeMap<Box<[u8]>, Box<[u8]>>,
     pub turns: BTreeMap<u64, Vec<core::TurnRecord>>,
+    pub output: BTreeMap<u64, TaskOutput>,
+}
+
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
+pub struct TaskOutput {
+    pub gone: bool,
+    pub processes: BTreeMap<(u64, u32), Process>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Process {
+    begin: OutputBegin,
+    length: u64,
+    gaps: u64,
+    end: Option<OutputEnd>,
+    pub records: Vec<OutputRecord>,
+}
+
+impl Process {
+    #[must_use]
+    pub fn place(&self, (attempt, process): (u64, u32)) -> OutputProcess {
+        OutputProcess {
+            attempt,
+            process,
+            label: std::str::from_utf8(&self.begin.label).expect("output label").into(),
+            started: self.begin.started.as_nanos() / 1_000_000,
+            length: self.length,
+            gaps: self.gaps,
+            end: self.end.clone(),
+        }
+    }
+}
+
+impl TaskOutput {
+    fn append(&mut self, record: &OutputRecord) {
+        let key = (record.attempt, record.process);
+        if let OutputPart::Begin(begin) = &record.part {
+            let process = Process { begin: begin.clone(), length: 0, gaps: 0, end: None, records: Vec::new() };
+            assert!(self.processes.insert(key, process).is_none());
+        }
+        let process = self.processes.get_mut(&key).expect("a process begins before it writes");
+        match &record.part {
+            OutputPart::Begin(_) => {}
+            OutputPart::Chunk(chunk) => process.length += u64::try_from(chunk.bytes.len()).expect("chunk size"),
+            OutputPart::Gap(gap) => {
+                process.length += gap.bytes;
+                process.gaps += gap.bytes;
+            }
+            OutputPart::End(end) => process.end = Some(end.clone()),
+        }
+        process.records.push(record.clone());
+        self.gone = false;
+    }
 }
 
 #[derive(Debug)]
@@ -30,8 +84,13 @@ impl Model {
         self.prefixes.retain(|staged, _| *staged < number);
         for write in writes {
             match write {
-                Write::DropHistory { .. } | Write::Wires | Write::Opening(_) => {}
-                Write::Output { .. } => unreachable!("this model does not exercise output writes"),
+                Write::Wires | Write::Opening(_) => {}
+                Write::DropHistory { task } => {
+                    if let Some(output) = state.output.get_mut(task) {
+                        output.processes.clear();
+                    }
+                }
+                Write::Output { task, record } => state.output.entry(*task).or_default().append(record),
                 Write::Save(core::Record::Core(core::CoreRecord::Turn(turn))) => {
                     state.turns.entry(turn.task).or_default().push(turn.clone());
                 }
@@ -57,6 +116,12 @@ impl Model {
                 }
                 Write::DropTranscript { task } => {
                     state.turns.remove(task);
+                    if let Some(output) = state.output.get_mut(task) {
+                        output.gone = true;
+                        for process in output.processes.values_mut() {
+                            process.records.clear();
+                        }
+                    }
                 }
                 Write::Put { key, value } => {
                     state.application.insert(key.clone(), value.clone());
