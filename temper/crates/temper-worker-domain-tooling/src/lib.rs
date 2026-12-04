@@ -18,6 +18,7 @@ mod domain;
 #[cfg(test)]
 mod fuzzy;
 mod limits;
+mod output;
 #[cfg(test)]
 mod tests;
 
@@ -32,6 +33,7 @@ pub const WRITE_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(7);
 /// The standalone publish ways job (temper/docs/design/domain/worker/jobs.md, 1).
 pub const PUBLISH_WAYS_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(8);
 pub use limits::{Invalid, Limits, valid};
+pub use output::{JobOutput, OutputBounds};
 pub use temper_protocol_hooks as hooks;
 pub use temper_protocol_hooks::{
     CONFIG, CONFIG_BYTES, Fault, Times, cut_text, hook_failure, hook_path, tail_after_line, times,
