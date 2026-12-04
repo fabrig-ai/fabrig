@@ -234,7 +234,9 @@
   reason, when the grace ends, unless it ended first. The grace's end is
   kept with the task, on a timer of the tasks child's, so a restart
   keeps it. A task that cannot finish on its own, waiting, held or kept
-  with no live run (`lifecycle-endings.md`, 1), is cancelled at once. A cancel made during a
+  with no live run (`lifecycle-endings.md`, 1), or a conversation with no
+  live turn, whose `finish` parks it rather than ending it, is cancelled
+  at once: no run is woken for a grace it cannot use. A cancel made during a
   grace ends the task no later
   than that grace would: one without a grace cancels it at once. One with
   a grace asks nothing more, since a task is asked to finish once, by

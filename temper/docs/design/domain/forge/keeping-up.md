@@ -332,8 +332,10 @@ change step's fresh read that the client refuses `Busy` at its admission
 (skein's `forge/client.md`, 5–6) is asked again a second later, that
 same read, the gather keeping every fact it has read, its step due
 meanwhile. Only what invalidates a gather (1) starts its reads again
-from its branch; the read of its paths, refused, is left unread, as
-before. A gather begun again at each refusal would lose its reads to
+from its branch. The read of its paths walks its tree a page at a time:
+a page refused for room is asked again the same way, the walk keeping
+the pages it has read and their budget, while a page the forge itself
+fails to read leaves the paths unread, as before. A gather begun again at each refusal would lose its reads to
 every other caller's while the client is full, keeping a train's
 waiting changes due for minutes (`../landing-turn.md`, 2).
 
