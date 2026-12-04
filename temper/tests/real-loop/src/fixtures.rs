@@ -102,6 +102,11 @@ pub fn documents(
     }
     value["world_settings"]["forge"] = forge.to_string().into();
     crate::settings::stage_policies(&mut value);
+    for project in value["world_settings"]["policies"].as_array_mut().expect("world policies") {
+        let kinds = serde_json::json!([{"kind":"charter","number":ASK_CHARTER}]);
+        project["policy"]["ceiling"]["delegation"]["kinds"] = kinds.clone();
+        project["policy"]["roles"][0]["authority"]["delegation"]["kinds"] = kinds;
+    }
     stock_document(&mut value);
     turn_bounds::apply(&mut value, turn_bounds::turn_body(&agent));
     (agent, value)
@@ -316,8 +321,14 @@ pub(crate) fn ctl(spawn: &skein_io::kernel::Spawn, inherited: &skein_world::Inhe
 
 /// The project supplied by the standalone engine fixture.
 pub const PROJECT: &str = "1";
+pub(crate) const COPY_CHARTER: u32 = 17;
+pub(crate) const COORDINATOR_CHARTER: u32 = 5;
+pub(crate) const ASK_CHARTER: u32 = 11;
+pub(crate) const COPY_TEMPLATE: u32 = 1;
+const ASK_TEMPLATE: u32 = 5;
+const STOCK_TEMPLATES: u64 = 5;
 
-/// A signed-in chat is the common opener for tools stories.
+/// Ask temper needs no adopted home or copy.
 #[must_use]
 pub fn signed_chat(key: &'static str) -> Vec<crate::calls::Step> {
     use crate::{
@@ -327,7 +338,10 @@ pub fn signed_chat(key: &'static str) -> Vec<crate::calls::Step> {
     };
     vec![
         sign_in(D1),
-        call(D1, argv!["chat", "start", "--template", "chat", "--project", PROJECT, "--key", key, scripts::WORDS]),
+        call(
+            D1,
+            argv!["chat", "start", "--template", "ask-temper", "--project", PROJECT, "--key", key, scripts::WORDS],
+        ),
     ]
 }
 
@@ -419,7 +433,7 @@ fn stock_document(value: &mut temper_playground::documents::Configuration) {
         ("tasks.executor_kinds", executors),
         ("notes.scopes", 32),
         ("tasks.charters", charters),
-        ("core.templates", 7),
+        ("core.templates", STOCK_TEMPLATES),
     ] {
         let row = jig_protocol_config::names::NAMES.iter().find(|row| row.name == name).expect("jig figure");
         let held = (row.value)(&value.jig);
@@ -492,7 +506,10 @@ pub fn setup_items(directory: &Path) -> Option<serde_json::Value> {
     if flags["requester"] != true {
         template["flags"]["ended_by"] = "result".into();
     }
-    let mut items = vec![crate::settings::item("charter", 1, charter), crate::settings::item("template", 1, template)];
+    let mut items = vec![
+        crate::settings::item("charter", COPY_CHARTER, charter),
+        crate::settings::item("template", COPY_TEMPLATE, template),
+    ];
     if let Some(places) = flags["local_places"].as_u64() {
         items.push(crate::settings::item(
             "worker",
@@ -575,15 +592,20 @@ fn defaults_for(values: &serde_json::Value, engine: &jig_protocol_config::Engine
         temper_service::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     defaults.providers = jig_protocol_config::llm::provider_values(&engine.llm);
     let stock_period_spend = defaults.rules.period_spend;
-    // Charter 1 also produces finite changes in this world; the Smith boundary keeps Open chats inspecting.
-    defaults.charters[0].policy.modify = true;
-    defaults.charters[0].policy.waiting = skein_lib::Duration::from_millis(1);
-    defaults.templates[0].grace = Some(skein_lib::Duration::from_millis(1));
-    // A 32-unit stock run and the stories' 20-unit delegate need at least 52.
-    defaults.templates[0].budget =
-        jig_domain_people::TemplateBudget::AsAllowed { cap: Some(flags["cap"].as_u64().unwrap_or(64)) };
-    if flags["requester"] != true {
-        defaults.templates[0].flags.ended_by = jig_domain_tasks::EndedBy::Result;
+    for charter in &mut defaults.charters {
+        if [COPY_CHARTER, ASK_CHARTER].contains(&charter.number) {
+            charter.policy.waiting = skein_lib::Duration::from_millis(1);
+        }
+    }
+    for template in &mut defaults.templates {
+        if [COPY_TEMPLATE, ASK_TEMPLATE].contains(&template.number) {
+            template.grace = Some(skein_lib::Duration::from_millis(1));
+            template.budget =
+                jig_domain_people::TemplateBudget::AsAllowed { cap: Some(flags["cap"].as_u64().unwrap_or(64)) };
+            if flags["requester"] != true {
+                template.flags.ended_by = jig_domain_tasks::EndedBy::Result;
+            }
+        }
     }
     if let Some(seed) = engine.projects.first() {
         if flags["own_policy"] == true {
@@ -706,14 +728,12 @@ mod tests {
         use std::collections::BTreeSet;
 
         const SHORT_WAIT_MS: u64 = 5;
-        const CHAT: u32 = 1;
         const IMPLEMENTER: u32 = 2;
         let deferred = ([127, 0, 0, 1], 0).into();
         let (_, config) = configured(crate::case::fixture(), deferred, deferred);
-        for (flag, value, wait, resume, brief) in [
-            ("second_wait_ms", json!(SHORT_WAIT_MS), Some(SHORT_WAIT_MS), None, None),
-            ("second_resume", json!(false), None, Some(false), None),
-            ("owner_brief", json!(true), None, None, Some(crate::case::OLD_BRIEF.as_bytes())),
+        for (flag, value, wait, resume) in [
+            ("second_wait_ms", json!(SHORT_WAIT_MS), Some(SHORT_WAIT_MS), None),
+            ("second_resume", json!(false), None, Some(false)),
         ] {
             let mut flags = config["world_settings"].clone();
             flags[flag] = value;
@@ -732,12 +752,11 @@ mod tests {
                     assert!(names.insert((kind, name.as_ref())), "{flag}: duplicate {kind} name {name:?}");
                 }
             }
-            let chat = defaults.charters.iter().find(|c| c.number == CHAT).expect("chat charter");
+            let chat = defaults.charters.iter().find(|c| c.number == COORDINATOR_CHARTER).expect("coordinator charter");
             let copy = defaults.charters.iter().find(|c| c.number == IMPLEMENTER).expect("copied charter");
             let mut expected = chat.policy.clone();
             expected.waiting = wait.map_or(expected.waiting, Duration::from_millis);
             expected.resume = resume.unwrap_or(expected.resume);
-            expected.instructions = brief.map_or(expected.instructions, skein_lib::bytes::copy_of);
             assert_eq!(copy.policy, expected, "{flag}: copied run policy");
             assert_eq!(copy.name.as_deref(), Some(b"implementer".as_slice()));
         }

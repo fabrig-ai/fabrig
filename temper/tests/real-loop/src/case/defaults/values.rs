@@ -24,7 +24,8 @@ pub fn items(defaults: &Defaults) -> Value {
     for value in &defaults.charters {
         items.push(crate::settings::item("charter", value.number, charter(value)));
     }
-    items.push(crate::settings::item("template", 1, template(&defaults.templates[0])));
+    let copy = defaults.templates.iter().find(|t| t.number == crate::fixtures::COPY_TEMPLATE).expect("copy template");
+    items.push(crate::settings::item("template", copy.number, template(copy)));
     items.push(crate::settings::item("policy", 1, policy(defaults.policies.get(&1).expect("case policy 1"))));
     assert!(defaults.rules.requirements.is_empty(), "requirements are joined from the process startup's landing rules");
     items.push(json!({"setting":{"kind":"rules"},"set":{

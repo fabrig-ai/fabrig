@@ -4,67 +4,56 @@ use serde_json::Value;
 use temper_real_loop_world::landing;
 
 #[test]
-fn a_chat_keeps_its_live_delegate_until_the_change_lands() {
-    use landing::kept::{A3, E1, REPLY};
+fn a_coordinator_keeps_its_live_delegate_until_the_change_lands() {
+    use landing::kept::{A3, E1, PERSON, REPLY};
     use temper_real_loop_world::{
         argv,
-        calls::{D1, call, number, parked_chat, sign_in, task},
-        forge, run_forge,
+        calls::{D1, call, number, sign_in, task},
+        run_forge,
     };
     const ONE_RUN: usize = 1;
-    const CHAT: usize = 2;
-    const E1_DOCUMENT: usize = 4;
-    const A3_DOCUMENT: usize = 5;
-    let ran = run_forge(
-        landing::kept::fixture(),
-        |at| landing::kept::scripts(at, u64::from(forge::ID)),
-        || {
-            vec![
-                sign_in(D1),
-                call(
-                    D1,
-                    argv![
-                        "repository",
-                        "adopt",
-                        "--project",
-                        "1",
-                        "--owner",
-                        "acme",
-                        "--name",
-                        "app",
-                        "--landing",
-                        "main",
-                        "--key",
-                        "adopt-app"
-                    ],
-                ),
-                call(
-                    D1,
-                    argv![
-                        "chat",
-                        "start",
-                        "--template",
-                        "chat",
-                        "--project",
-                        "1",
-                        "--key",
-                        "kept",
-                        "@kept_chat Add a landing wait"
-                    ],
-                ),
-                call(D1, argv!["task", "show", task(CHAT), "--until", "replied"]),
-                call(D1, argv!["task", "show", number(E1), "--until", "ended", "--json"]),
-                call(D1, argv!["task", "show", number(A3), "--until", "ended", "--json"]),
-                // Join the park after the delegates, not the initial wait.
-                parked_chat(D1, task(CHAT), REPLY),
-            ]
-        },
-    );
+    const COORDINATOR: usize = 3;
+    const E1_DOCUMENT: usize = 5;
+    const A3_DOCUMENT: usize = 6;
+    let ran = run_forge(landing::kept::fixture(), landing::kept::scripts, || {
+        vec![
+            sign_in(D1),
+            call(
+                D1,
+                argv![
+                    "repository",
+                    "adopt",
+                    "--project",
+                    "1",
+                    "--owner",
+                    "acme",
+                    "--name",
+                    "app",
+                    "--landing",
+                    "main",
+                    "--key",
+                    "adopt-app"
+                ],
+            ),
+            temper_real_loop_world::case::acts::ways_ready(),
+            call(
+                D1,
+                argv!["work", "start", "--way", "kept", "--budget", "0.60", "--project", "1", "--key", "kept", PERSON],
+            )
+            .succeeds(),
+            call(D1, argv!["task", "show", task(COORDINATOR), "--until", "replied"]),
+            call(D1, argv!["task", "show", number(E1), "--until", "ended", "--json"]),
+            call(D1, argv!["task", "show", number(A3), "--until", "ended", "--json"]),
+            call(D1, argv!["task", "show", task(COORDINATOR), "--until", "ended", "--json"]),
+        ]
+    });
     assert!(ran.forge().merged_green() && ran.forge().main_file(b"README.md").ends_with(landing::EDIT));
     let e1: Value =
         serde_json::from_slice::<Value>(&ran.calls()[E1_DOCUMENT].stdout).expect("e1 document")["task"].take();
     let a3: Value =
         serde_json::from_slice::<Value>(&ran.calls()[A3_DOCUMENT].stdout).expect("a3 document")["task"].take();
+    let director: Value = serde_json::from_slice(&ran.calls()[A3_DOCUMENT + 1].stdout).expect("coordinator document");
+    assert_eq!(director["task"]["result"]["value"]["report"]["bytes"], REPLY);
     let ended = |value: &Value| value["chip"]["details"]["owner"]["details"]["ended_at"].as_u64().expect("ended wall");
     let started = a3["chip"]["details"]["owner"]["details"]["run_since"].as_u64().expect("a3 run start");
     assert!(started >= ended(&e1), "a3 started after e1 ended");

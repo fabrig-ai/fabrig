@@ -1,7 +1,7 @@
 //! The reference case's judgements, played word for word (testing/reference-case.md).
 use super::{
     A, A_REPORT, A_SPEC, Agent, DESIGN_DELEGATED, DESIGN_DOC, DESIGN_LINE, DESIGN_SPEC, DESIGN_TITLE, DESIGN_WORDS,
-    DIRECTOR_REPORT, OWNER_EFFORT_NUMBER, OWNER_MODEL_NUMBER, REVIEWED, SCHEDULED,
+    DIRECTOR_REPORT, REVIEWED, SCHEDULED,
 };
 use serde_json::{Value, json};
 use skein_fake_llm_domain::api::{Finish, Line, Rule, Script, Turn};
@@ -70,8 +70,7 @@ pub fn step_4_6_rules() -> Box<[Box<[Rule]>]> {
         (CROSSED, 4),
         ("Person answered task", 3),
         (super::PHASE_QUESTION, 1),
-        (DELEGATED, 2),
-        (DELIVERY, 2),
+        ("delivered", 5),
         (BEGIN, 0),
         ("", 2),
     ]
@@ -108,44 +107,24 @@ fn then_wait(mut turn: Turn, words: &str) -> Turn {
 fn report(words: &str) -> Turn {
     call(b"finish", &json!({"form":"report","text":words,"fields":{}}))
 }
-fn grants(forge: SocketAddr, kinds: &[u8]) -> Value {
-    let mut grants = Vec::new();
-    for kind in kinds {
-        grants.push(
-            json!({"connector":1,"kind":kind,"segments":["forge",forge.to_string()],"terminal":"open","last":"acme"}),
-        );
-    }
-    Value::Array(grants)
+fn offer(way: &str, title: &str, body: &str) -> Turn {
+    call(b"deliver", &json!({"fields":{"title":title,"body":body,"way":way}}))
+}
+
+fn start(recipe: &str, words: &str) -> Turn {
+    call(b"start", &json!({"recipe":recipe,"words":words}))
 }
 
 #[must_use]
-pub fn step_4_1(forge: SocketAddr) -> Box<[Script]> {
-    let owner = json!({"batch":[{
-        "executor":{"kind":"agent","charter":1},"tracked":{"priority":1},
-        "spec":{"words":A_SPEC,"parameters":[]},
-        "contract":{"kind":"report","words":128},
-        "authority":{"tools":3,"grants":grants(forge, &[2,3,4,7,8,10,11,12,13]),
-            "delegation":{"kinds":[{"kind":"procedure","number":2},{"kind":"agent","number":1},{"kind":"agent","number":4}],"tasks":6,"depth":3},
-            "budget":{"spend":20},"notes":0}
-    }]});
-    let design = json!({"batch":[{
-        "executor":{"kind":"procedure","connector":1,"code":2},
-        "spec":{"words":DESIGN_SPEC,"parameters":[
-            {"name":1,"kind":"resource","connector":1,"resource":temper_engine_domain_forge::tag(1, crate::forge::ID)},
-            {"name":2,"kind":"bytes","value":"main"}]},
-        "contract":{"kind":"change","connector":1,"change_kind":1,"words":128},
-        "authority":{"tools":1,"grants":grants(forge, &[2,3,4,10,11,12]),
-            "delegation":{"kinds":[{"kind":"agent","number":1},{"kind":"agent","number":4}],"tasks":4,"depth":2},
-            "budget":{"spend":10},"notes":0}
-    }]});
+pub fn step_4_1(_forge: SocketAddr) -> Box<[Script]> {
     Box::new([
         Script {
             cue: Agent::Director.cue().into(),
-            turns: Box::new([call(b"delegate", &owner), wait(SCHEDULED), report(DIRECTOR_REPORT)]),
+            turns: Box::new([start("owner", A_SPEC), wait(SCHEDULED), report(DIRECTOR_REPORT)]),
         },
         Script {
             cue: Agent::A.cue().into(),
-            turns: Box::new([call(b"delegate", &design), wait(DESIGN_DELEGATED), report(A_REPORT)]),
+            turns: Box::new([start("change", DESIGN_SPEC), wait(DESIGN_DELEGATED), report(A_REPORT)]),
         },
         Script {
             cue: Agent::Design.cue().into(),
@@ -164,37 +143,10 @@ pub fn step_4_1(forge: SocketAddr) -> Box<[Script]> {
     ])
 }
 
-// Account stories use no forge grants and adopt no repository.
-fn owner(spec: &str, survey: bool) -> Turn {
-    call(
-        b"delegate",
-        &json!({"batch":[{
-            "executor":{"kind":"agent","charter":1},"tracked":{"priority":1},
-            "spec":{"words":spec,"parameters":[]},"contract":{"kind":"report","words":128},
-            "llm":{"main":{"model":OWNER_MODEL_NUMBER,"effort":OWNER_EFFORT_NUMBER}},
-            "authority":{"tools":3,"grants":[],
-                "delegation":{"kinds":[{"kind":"agent","number":1}],"tasks":u8::from(survey),"depth":1},
-                "budget":{"spend":20},"notes":0}
-        }]}),
-    )
-}
-
 #[must_use]
 pub fn step_4_3(_forge: SocketAddr) -> Box<[Script]> {
     use super::{B_REPORT, B_SPEC, BENCHMARK, BENCHMARK_RUNNING, BENCHMARK_SPEC, CHECK, CHECK_REASON, CHECK_REPORT};
     use skein_fake_llm_domain::api::Piece;
-    let delegate = |spec, tools, tasks, depth, spend| {
-        call(
-            b"delegate",
-            &json!({"batch":[{
-                "executor":{"kind":"agent","charter":2},
-                "spec":{"words":spec,"parameters":[]},"contract":{"kind":"report","words":128},
-                "authority":{"tools":tools,"grants":[],
-                    "delegation":{"kinds":[{"kind":"agent","number":2}],"tasks":tasks,"depth":depth},
-                    "budget":{"spend":spend},"notes":0}
-            }]}),
-        )
-    };
     let mut arm = call(b"subscribe", &json!({"kind":"timer","at":0}));
     let mut lines = vec![Line::Pieces {
         pieces: Box::new([Piece {
@@ -208,7 +160,7 @@ pub fn step_4_3(_forge: SocketAddr) -> Box<[Script]> {
         Script {
             cue: Agent::Check.cue().into(),
             turns: Box::new([
-                delegate(B_SPEC, 3, 1, 1, 20),
+                start("owner", B_SPEC),
                 wait("B scheduled; awaiting the benchmark on s2."),
                 arm,
                 wait("The two-hour check is armed."),
@@ -220,7 +172,7 @@ pub fn step_4_3(_forge: SocketAddr) -> Box<[Script]> {
         Script {
             cue: Agent::B.cue().into(),
             turns: Box::new([
-                delegate(BENCHMARK_SPEC, 2, 0, 0, 5),
+                start("benchmark", BENCHMARK_SPEC),
                 // A grandchild needs an introduction to message the director.
                 call(b"introduce", &json!({"left":CHECK,"right":BENCHMARK})),
                 wait("B's benchmark is delegated."),
@@ -253,7 +205,7 @@ pub fn step_4_6(_forge: SocketAddr) -> Box<[Script]> {
         Script {
             cue: HANG_PERSON.as_bytes().into(),
             turns: Box::new([
-                owner(PHASE_SPEC, false),
+                offer("next-phase", PHASE_SPEC, "Ask for the green light before further work."),
                 // Consult the project's phase notes before directing A. Unlike
                 // wait, the completed tool turn commits the question read.
                 {
@@ -269,6 +221,7 @@ pub fn step_4_6(_forge: SocketAddr) -> Box<[Script]> {
                 wait("The committed question waits for its answer."),
                 wait("The next phase has its answer."),
                 report(HANG_REPORT),
+                report("A's next phase is offered."),
             ]),
         },
         Script {
@@ -286,7 +239,7 @@ pub fn step_4_6(_forge: SocketAddr) -> Box<[Script]> {
 #[must_use]
 pub fn step_5_1(_forge: SocketAddr) -> Box<[Script]> {
     let director: Box<[Turn]> =
-        Box::new([owner(super::SCOPE_SPEC, false), wait(super::RULES_DELEGATED), report(super::RULES_REPORT)]);
+        Box::new([start("owner", super::SCOPE_SPEC), wait(super::RULES_DELEGATED), report(super::RULES_REPORT)]);
     Box::new([
         // Only the director remains live after A's report. Its next checkout reads the pushed guide.
         Script { cue: super::NEW_RULES.as_bytes().into(), turns: director.clone() },
@@ -309,22 +262,14 @@ pub fn step_5_1_rules() -> Box<[Box<[Rule]>]> {
 pub fn step_5_3(_forge: SocketAddr) -> Box<[Script]> {
     use super::{
         MOVER, MOVER_AMENDMENT_REVISION, MOVER_ASKED, MOVER_QUESTION, MOVER_REPORT, MOVER_SPEC, NEW_BRIEF, SHAPE,
-        SHAPE_AMENDED, SHAPE_DELEGATED, SHAPE_REASON, SHAPE_REPORT,
+        SHAPE_AMENDED, SHAPE_REASON, SHAPE_REPORT,
     };
     Box::new([
         Script {
             cue: Agent::Shape.cue().into(),
             turns: Box::new([
-                call(
-                    b"delegate",
-                    &json!({"batch":[{
-                        "executor":{"kind":"agent","charter":2},"tracked":{"priority":1},
-                        "spec":{"words":MOVER_SPEC,"parameters":[]},"contract":{"kind":"report","words":128},
-                        "authority":{"tools":3,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},
-                            "budget":{"spend":20},"notes":0}
-                    }]}),
-                ),
-                wait(SHAPE_DELEGATED),
+                offer("amend", MOVER_SPEC, "Apply the new instructions after asking about them."),
+                report("A's task is offered."),
                 call(
                     b"amend",
                     &json!({"target":MOVER,"revision":MOVER_AMENDMENT_REVISION - 1,
@@ -343,6 +288,21 @@ pub fn step_5_3(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
     ])
+}
+
+#[must_use]
+pub fn step_5_3_rules() -> Box<[Box<[Rule]>]> {
+    let director = [
+        (super::MOVER_REPORT, 4),
+        (CROSSED, 4),
+        ("Done: task", 3),
+        (super::MOVER_QUESTION, 2),
+        ("delivered", 1),
+        (BEGIN, 0),
+        ("", 3),
+    ]
+    .map(|(cue, turn)| Rule { cue: cue.as_bytes().into(), turn });
+    Box::new([Box::new(director), Box::new([])])
 }
 
 // Act 2, step 5.2 (testing/reference-case.md)
@@ -367,26 +327,9 @@ pub fn step_5_2_rules() -> Box<[Box<[Rule]>]> {
 }
 
 #[must_use]
-pub fn step_5_2(forge: SocketAddr) -> Box<[Script]> {
+pub fn step_5_2(_forge: SocketAddr) -> Box<[Script]> {
     use super::{BOWNER_REPORT, BOWNER_SPEC, H1_DOC, H1_LINE, H1_SPEC, H1_WORDS, PAUSE_REPORT, REVIEW_HOLD};
     use skein_fake_llm_domain::api::Piece;
-    let owner = json!({
-        "executor":{"kind":"agent","charter":1},"tracked":{"priority":1},
-        "spec":{"words":BOWNER_SPEC,"parameters":[]},"contract":{"kind":"report","words":128},
-        "authority":{"tools":3,"grants":grants(forge,&[2,3,4,7,8,10,11,12,13]),
-            "delegation":{"kinds":[{"kind":"agent","number":1},{"kind":"agent","number":4},{"kind":"procedure","number":2}],"tasks":4,"depth":3},
-            "budget":{"spend":40},"notes":0}
-    });
-    let change = json!({
-        "executor":{"kind":"procedure","connector":1,"code":2},
-        "spec":{"words":H1_SPEC,"parameters":[
-            {"name":1,"kind":"resource","connector":1,"resource":temper_engine_domain_forge::tag(1, crate::forge::ID)},
-            {"name":2,"kind":"bytes","value":"main"}]},
-        "contract":{"kind":"change","connector":1,"change_kind":1,"words":128},
-        "authority":{"tools":1,"grants":grants(forge,&[2,3,4,10,11,12]),
-            "delegation":{"kinds":[{"kind":"agent","number":1},{"kind":"agent","number":4}],"tasks":2,"depth":2},
-            "budget":{"spend":10},"notes":0}
-    });
     let mut verdict = call(b"finish", &json!({"form":"verdict","label":"1","text":REVIEWED,"fields":{},"items":[]}));
     let mut lines = vec![Line::Pieces {
         pieces: Box::new([Piece { text: b"h1's review is held.".as_slice().into(), hold: Some(REVIEW_HOLD.into()) }]),
@@ -396,15 +339,11 @@ pub fn step_5_2(forge: SocketAddr) -> Box<[Script]> {
     Box::new([
         Script {
             cue: Agent::Pause.cue().into(),
-            turns: Box::new([call(b"delegate", &json!({"batch":[owner]})), wait("B owns h1."), report(PAUSE_REPORT)]),
+            turns: Box::new([start("owner", BOWNER_SPEC), wait("B owns h1."), report(PAUSE_REPORT)]),
         },
         Script {
             cue: Agent::Bowner.cue().into(),
-            turns: Box::new([
-                call(b"delegate", &json!({"batch":[change]})),
-                wait("h1 is delegated."),
-                report(BOWNER_REPORT),
-            ]),
+            turns: Box::new([start("change", H1_SPEC), wait("h1 is delegated."), report(BOWNER_REPORT)]),
         },
         Script {
             cue: H1_SPEC.as_bytes().into(),
@@ -418,30 +357,6 @@ pub fn step_5_2(forge: SocketAddr) -> Box<[Script]> {
 }
 
 // Act 2, step 5.4 (testing/reference-case.md)
-fn direction_owner(forge: SocketAddr, spec: &str, spend: u64, notes: u32, tasks: u32) -> Value {
-    json!({
-        "executor":{"kind":"agent","charter":1},"tracked":{"priority":1},
-        "spec":{"words":spec,"parameters":[]},"contract":{"kind":"report","words":128},
-        "authority":{"tools":391,"notes":notes,"grants":grants(forge,&[2,3,4,10,11,12]),
-            "delegation":{"kinds":[{"kind":"agent","number":1},{"kind":"agent","number":4},{"kind":"procedure","number":2}],"tasks":tasks,"depth":3},
-            "budget":{"spend":spend}}
-    })
-}
-fn direction_change(forge: SocketAddr, spec: &str, path: &str, tasks: u32) -> Value {
-    repository_change(forge, crate::forge::ID, spec, path, tasks)
-}
-fn repository_change(forge: SocketAddr, repository: u32, spec: &str, path: &str, tasks: u32) -> Value {
-    json!({
-        "executor":{"kind":"procedure","connector":1,"code":2},
-        "spec":{"words":spec,"parameters":[
-            {"name":1,"kind":"resource","connector":1,"resource":temper_engine_domain_forge::tag(1, repository)},
-            {"name":2,"kind":"bytes","value":"main"},
-            {"name":6,"kind":"bytes","value":path}]},
-        "contract":{"kind":"change","connector":1,"change_kind":1,"words":128},
-        "authority":{"tools":1,"notes":0,"grants":grants(forge,&[2,3,4,10,11,12]),
-            "delegation":{"kinds":[{"kind":"agent","number":1},{"kind":"agent","number":4}],"tasks":tasks,"depth":2},"budget":{"spend":10}}
-    })
-}
 fn direction_held(name: &[u8], mut turn: Turn) -> Turn {
     use skein_fake_llm_domain::api::Piece;
     let mut lines = vec![Line::Pieces {
@@ -453,7 +368,7 @@ fn direction_held(name: &[u8], mut turn: Turn) -> Turn {
 }
 
 #[must_use]
-pub fn step_5_4(forge: SocketAddr) -> Box<[Script]> {
+pub fn step_5_4(_forge: SocketAddr) -> Box<[Script]> {
     use super::{
         B_DELEGATE_HOLD, B_FILE, B_WORDS, DIRECTION_REPORT, OVERLAP_OWNER_REPORT, OVERLAP_OWNER_SPEC, PLANNED,
         PLANNED_CANCEL_REASON, PLANNED_CODING_HOLD, PLANNED_SPEC, STORY_CHANGE, STORY_GREEN, STORY_OWNER_REPORT,
@@ -466,8 +381,8 @@ pub fn step_5_4(forge: SocketAddr) -> Box<[Script]> {
             turns: Box::new([
                 then_wait(
                     call(
-                        b"delegate",
-                        &json!({"batch":[direction_owner(forge, STORY_OWNER_SPEC,30,2,6),direction_owner(forge, OVERLAP_OWNER_SPEC,20,0,2)]}),
+                        b"start",
+                        &json!({"batch":[{"recipe":"owner","words":STORY_OWNER_SPEC},{"recipe":"owner","words":OVERLAP_OWNER_SPEC}]}),
                     ),
                     "A and B own kit's work.",
                 ),
@@ -478,11 +393,11 @@ pub fn step_5_4(forge: SocketAddr) -> Box<[Script]> {
         Script {
             cue: Agent::StoryOwner.cue().into(),
             turns: Box::new([
-                call(b"delegate", &json!({"batch":[direction_change(forge, X3_SPEC,X3_FILE,2)]})),
+                start("change", X3_SPEC),
                 wait("x3's review waits."),
                 call(b"cancel", &json!({"target":X3,"reason":X3_CANCEL_REASON})),
                 wait("x3's cancellation is settling before a1 starts."),
-                call(b"delegate", &json!({"batch":[direction_change(forge, STORY_SPEC,B_FILE,2)]})),
+                start("change", STORY_SPEC),
                 wait("a1 is delegated."),
                 report(STORY_OWNER_REPORT),
             ]),
@@ -492,11 +407,9 @@ pub fn step_5_4(forge: SocketAddr) -> Box<[Script]> {
             turns: Box::new([
                 direction_held(
                     B_DELEGATE_HOLD,
-                    then_wait(
-                        call(b"delegate", &json!({"batch":[direction_change(forge, PLANNED_SPEC,B_FILE,1)]})),
-                        "h1's planned path waits.",
-                    ),
+                    call(b"subscribe_forge", &json!({"topic":{"kind":"landings","branch":"main"},"paths":[B_FILE]})),
                 ),
+                then_wait(start("change", PLANNED_SPEC), "h1's planned path waits."),
                 then_wait(
                     call(b"cancel", &json!({"target":PLANNED,"reason":PLANNED_CANCEL_REASON})),
                     "h1's cancellation is settling.",
@@ -549,6 +462,7 @@ pub fn step_5_4_rules() -> Box<[Box<[Rule]>]> {
         (CROSSED, 6),
         (&format!("Result from task {STORY_CHANGE}:"), 6),
         (&format!("Result from task {X3}:"), 4),
+        ("Nothing more will come", 4),
         ("Done", 3),
         (DIRECTION_MESSAGE, 2),
         (&format!("{DELEGATED}{STORY_CHANGE}"), 5),
@@ -567,17 +481,6 @@ pub fn step_5_4_rules() -> Box<[Box<[Rule]>]> {
         Box::new([]),
         Box::new([]),
     ])
-}
-
-fn batch_member(agent: Agent, spend: u64, tasks: u32, depth: u32, deadline: u64) -> Value {
-    json!({
-        "executor":{"kind":"agent","charter":1},
-        "spec":{"words":String::from_utf8_lossy(agent.cue()),"parameters":[]},
-        "contract":{"kind":"report","words":128},
-        "authority":{"tools":if depth == 0 {0} else {3},"grants":[],"notes":0,
-            "delegation":{"kinds":[{"kind":"agent","number":1}],"tasks":tasks,"depth":depth},
-            "budget":{"spend":spend,"deadline":deadline}}
-    })
 }
 
 // Act 3, step 6.4 (testing/reference-case.md)
@@ -636,16 +539,22 @@ fn finish_change(mut work: Turn, title: &str, body: &str) -> Turn {
 
 // Act 3, step 6.6 (testing/reference-case.md)
 #[must_use]
-pub fn step_6_6(forge: SocketAddr) -> Box<[Script]> {
-    use super::waiting::{APP_ID, E1_SPEC, FILE, FIXED, KIT_ID, PIN, REPIN_HOLD, REPIN_SPEC, REPORT, pin_input};
-    let e1 = repository_change(forge, KIT_ID, E1_SPEC, FILE, 2);
-    let mut repin = repository_change(forge, APP_ID, REPIN_SPEC, PIN, 2);
-    repin["dependencies"] = json!([{"kind":"batch","number":0}]);
+pub fn step_6_6(_forge: SocketAddr) -> Box<[Script]> {
+    use super::waiting::{APP, E1_SPEC, FILE, FIXED, KIT, PIN, REPIN_HOLD, REPIN_SPEC, REPORT, pin_input};
     Box::new([
         Script {
             cue: Agent::WaitingStarter.cue().into(),
             turns: Box::new([
-                then_wait(call(b"delegate", &json!({"batch":[e1,repin]})), "Both changes delegated."),
+                then_wait(
+                    call(
+                        b"start",
+                        &json!({"batch":[
+                            {"recipe":"change","name":"e1","repository":KIT,"words":E1_SPEC},
+                            {"recipe":"change","repository":APP,"words":REPIN_SPEC,"after":["e1"]}
+                        ]}),
+                    ),
+                    "Both changes started.",
+                ),
                 report(REPORT),
                 wait("Waiting for app to land."),
             ]),
@@ -698,26 +607,17 @@ pub fn step_6_6_rules() -> Box<[Box<[Rule]>]> {
 
 // Act 3, step 6.8 (testing/reference-case.md).
 #[must_use]
-pub fn step_6_8(forge: SocketAddr) -> Box<[Script]> {
+pub fn step_6_8(_forge: SocketAddr) -> Box<[Script]> {
     use super::qa::{
         CHANGE_SPEC, DIRECTOR_REPORT, OWNER_REPORT, OWNER_SPEC, QA_TEST, QA_TEST_PATH, SUBOWNER_REPORT, SUBOWNER_SPEC,
-        T, TEST_REPORT, TESTER_SPEC,
+        TEST_REPORT, TESTER_SPEC,
     };
-    let mut owner = direction_owner(forge, OWNER_SPEC, 80, 0, 6);
-    owner["authority"]["tools"] = 3.into();
-    owner["authority"]["delegation"]["depth"] = 4.into();
-    let mut subowner = direction_owner(forge, SUBOWNER_SPEC, 50, 0, 4);
-    subowner.as_object_mut().expect("subowner").remove("tracked");
-    subowner["authority"]["tools"] = 3.into();
-    let mut tester = batch_member(Agent::QaTester, 10, 0, 0, super::A1_DEADLINE);
-    tester["spec"]["words"] = TESTER_SPEC.into();
-    let mut change = direction_change(forge, CHANGE_SPEC, QA_TEST_PATH, 2);
-    change["spec"]["inputs"] = json!([T]);
+    let change = json!({"recipe":"change", "words":format!("{CHANGE_SPEC}\n\n{TEST_REPORT}")});
     Box::new([
         Script {
             cue: Agent::QaDirector.cue().into(),
             turns: Box::new([
-                then_wait(call(b"delegate", &json!({"batch":[owner]})), "A owns QA."),
+                then_wait(start("owner", OWNER_SPEC), "A owns QA."),
                 report(DIRECTOR_REPORT),
                 wait("A is still working."),
             ]),
@@ -725,7 +625,7 @@ pub fn step_6_8(forge: SocketAddr) -> Box<[Script]> {
         Script {
             cue: Agent::QaOwner.cue().into(),
             turns: Box::new([
-                then_wait(call(b"delegate", &json!({"batch":[subowner]})), "A1 owns QA."),
+                then_wait(start("subowner", SUBOWNER_SPEC), "A1 owns QA."),
                 report(OWNER_REPORT),
                 wait("A1's QA continues."),
             ]),
@@ -733,8 +633,8 @@ pub fn step_6_8(forge: SocketAddr) -> Box<[Script]> {
         Script {
             cue: Agent::QaSubowner.cue().into(),
             turns: Box::new([
-                then_wait(call(b"delegate", &json!({"batch":[tester]})), "T tests M1."),
-                then_wait(call(b"delegate", &json!({"batch":[change]})), "c lands T's test."),
+                then_wait(start("tester", TESTER_SPEC), "T tests M1."),
+                then_wait(call(b"start", &change), "c lands T's test."),
                 report(SUBOWNER_REPORT),
                 wait("QA's change is still working."),
             ]),
@@ -760,7 +660,7 @@ pub fn step_6_8(forge: SocketAddr) -> Box<[Script]> {
 
 #[must_use]
 pub fn step_6_8_rules() -> Box<[Box<[Rule]>]> {
-    use super::qa::{C, OWNER_REPORT, SUBOWNER_REPORT, T};
+    use super::qa::{C, OWNER_REPORT, SUBOWNER_REPORT, T, TEST_REPORT};
     let table = |entries: &[(&str, u32)]| -> Box<[Rule]> {
         entries.iter().map(|(cue, turn)| Rule { cue: cue.as_bytes().into(), turn: *turn }).collect()
     };
@@ -771,6 +671,8 @@ pub fn step_6_8_rules() -> Box<[Box<[Rule]>]> {
             (&format!("Result from task {C}:"), 2),
             (CROSSED, 2),
             (&format!("Result from task {T}:"), 1),
+            (TEST_REPORT, 1),
+            ("Nothing more will come", 1),
             (DELEGATED, 3),
             (BEGIN, 0),
             ("", 3),

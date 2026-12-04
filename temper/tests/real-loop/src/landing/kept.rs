@@ -1,28 +1,53 @@
-//! A chat adds a landing dependency to a live report delegate.
+//! A coordinator adds a landing dependency to a live report delegate.
 use super::{README, admit};
+use crate::case::ways;
 use serde_json::json;
 use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
+use temper_fixtures::landing_story::CODING_WORDS;
 
-// Fresh deployment: chat T1, batch e1 T2 and a3 T3; e1's coding child follows.
+// Fresh deployment: coordinator T1, batch e1 T2 and a3 T3; e1's coding child follows.
 pub const E1: u64 = 2;
 pub const A3: u64 = 3;
 pub const REPLY: &str = "Both delegates ended.";
+pub const PERSON: &str = "@kept_director Add a landing wait";
 
 #[must_use]
 pub fn fixture() -> crate::forge::Fixture {
     crate::forge::Fixture {
-        setup: super::fixture().setup,
+        setup: || {
+            let mut setup = (super::fixture().setup)();
+            let mut recipes = vec![
+                ("director", "executor = { agent = 'owner' }\ndelegates = { change = {}, report = {} }"),
+                ("report", "executor = { agent = 'owner' }"),
+            ];
+            recipes.extend_from_slice(ways::BUILD);
+            ways::put(&mut setup, &[("kept", "Add a landing dependency", &recipes)]);
+            setup
+        },
         configure: |value, agent, forge| {
             (super::fixture().configure)(value, agent, forge);
             for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
-                project["policy"]["ceiling"]["tools"] = 5.into();
-                project["policy"]["roles"][0]["authority"]["tools"] = 5.into();
+                project["policy"]["ceiling"]["tools"] = 7.into();
+                project["policy"]["roles"][0]["authority"]["tools"] = 7.into();
             }
             for name in ["tasks.batch", "authority.batch"] {
                 value.jig_over(name, 2);
             }
             // One local place keeps the report delegate ahead of its coding dependency.
             value["world_settings"]["local_places"] = 1.into();
+            value["world_settings"]["maximum_run_spend"] = 10.into();
+            value["world_settings"]["case"] = true.into();
+            value["world_settings"]["report_words"] = 128.into();
+            value.jig_over("documents.lines", 4);
+            for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
+                let mut kinds = project["policy"]["ceiling"]["delegation"]["kinds"].clone();
+                kinds
+                    .as_array_mut()
+                    .expect("kinds")
+                    .push(json!({"kind":"charter","number":crate::fixtures::COORDINATOR_CHARTER}));
+                project["policy"]["ceiling"]["delegation"]["kinds"] = kinds.clone();
+                project["policy"]["roles"][0]["authority"]["delegation"]["kinds"] = kinds;
+            }
             crate::fixtures::own_policy(value);
             admit(value);
         },
@@ -42,37 +67,37 @@ fn call(name: &[u8], value: &serde_json::Value) -> Turn {
 }
 
 #[must_use]
-pub fn scripts(forge: std::net::SocketAddr, repository: u64) -> Box<[Script]> {
-    let mut scripts = super::scripts(forge, repository, README).into_vec();
-    let Line::Call { arguments, .. } = &scripts[0].turns[0].lines[0] else { panic!("delegate") };
-    let mut delegate: serde_json::Value = serde_json::from_slice(arguments).expect("delegate JSON");
-    delegate["batch"].as_array_mut().expect("batch").push(json!({
-        "executor":{"kind":"agent","charter":1},
-        "spec":{"words":"@kept_a3 Continue after landing","parameters":[]},
-        "contract":{"kind":"report","words":128},
-        "authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},
-            "budget":{"spend":10},"notes":0}
-    }));
-    scripts[0] = Script {
-        cue: b"@kept_chat".as_slice().into(),
-        turns: Box::new([
-            call(b"delegate", &delegate),
-            call(
-                b"amend",
-                &json!({"target":A3,"revision":0,"amendment":{
+pub fn scripts(_forge: std::net::SocketAddr) -> Box<[Script]> {
+    let mut scripts = super::scripts(README).into_vec();
+    scripts.insert(
+        0,
+        Script {
+            cue: PERSON.as_bytes().into(),
+            turns: Box::new([
+                call(
+                    b"start",
+                    &json!({"batch":[
+                        {"recipe":"change","words":CODING_WORDS},
+                        {"recipe":"report","words":"@kept_a3 Continue after landing"}
+                    ]}),
+                ),
+                call(
+                    b"amend",
+                    &json!({"target":A3,"revision":0,"amendment":{
                 "dependencies":[E1],"reason":"a3 must wait for e1 landing"}}),
-            ),
-            Turn {
-                lines: Box::new([
-                    Line::Text { text: b"Delegated and amended; waiting.".as_slice().into() },
-                    Line::Call { name: b"wait".as_slice().into(), arguments: b"{}".as_slice().into() },
-                ]),
-                finish: Finish::ToolCalls,
-                tokens: 20,
-            },
-            call(b"finish", &json!({"form":"report","text":REPLY,"fields":{}})),
-        ]),
-    };
+                ),
+                Turn {
+                    lines: Box::new([
+                        Line::Text { text: b"Started and amended; waiting.".as_slice().into() },
+                        Line::Call { name: b"wait".as_slice().into(), arguments: b"{}".as_slice().into() },
+                    ]),
+                    finish: Finish::ToolCalls,
+                    tokens: 20,
+                },
+                call(b"finish", &json!({"form":"report","text":REPLY,"fields":{}})),
+            ]),
+        },
+    );
     scripts.push(Script {
         cue: b"@kept_a3".as_slice().into(),
         turns: Box::new([call(

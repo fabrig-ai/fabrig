@@ -1,8 +1,8 @@
 //! Shared landing configuration and scripted turns (testing/real-loop.md).
 use serde_json::{Value, json};
 use std::net::SocketAddr;
-use temper_fixtures::landing_story::{CODING_WORDS, REVIEW_WORDS, change_result, delegate_input, readme_text, verdict};
-pub use temper_fixtures::landing_story::{ChangeAuthority, EDIT, LANDED, README, REQUESTED};
+use temper_fixtures::landing_story::{CODING_WORDS, REVIEW_WORDS, change_result, readme_text, verdict};
+pub use temper_fixtures::landing_story::{EDIT, README};
 
 pub mod kept;
 
@@ -60,7 +60,7 @@ pub fn fixture() -> crate::forge::Fixture {
 pub fn configure(value: &mut temper_playground::documents::Configuration, agent: &mut Value, forge: SocketAddr) {
     let grant = |kind| {
         // A program story is laid before the forge gets its loopback address;
-        // it uses the stock deployment-wide forge scope, as ChangeAuthority::scope=None does.
+        // it uses the stock deployment-wide forge scope.
         let pattern = if agent["programs"].is_object() {
             json!({"segments":["forge"],"last":"open","value":""})
         } else {
@@ -70,7 +70,7 @@ pub fn configure(value: &mut temper_playground::documents::Configuration, agent:
     };
     let grants =
         json!([grant(1), grant(2), grant(3), grant(4), grant(7), grant(8), grant(10), grant(11), grant(12), grant(13)]);
-    let authority = json!({"tools":1,"grants":grants,"delegation":{"kinds":[{"kind":"charter","number":1},{"kind":"charter","number":4},{"kind":"procedure","number":2}],"tasks":8,"depth":4},"budget":{"spend":100,"deadline_unix_seconds":null},"notes":0,"note_resources":[]});
+    let authority = json!({"tools":1,"grants":grants,"delegation":{"kinds":[{"kind":"charter","number":2},{"kind":"charter","number":4},{"kind":"charter","number":17},{"kind":"procedure","number":2}],"tasks":8,"depth":4},"budget":{"spend":100,"deadline_unix_seconds":null},"notes":0,"note_resources":[]});
     value["world_settings"]["policies"][0]["policy"]["ceiling"] = authority.clone();
     value["world_settings"]["policies"][0]["policy"]["roles"][0]["authority"] = authority;
     // The stock's 32-unit run and the reference cases' 20-unit delegate fit in 64.
@@ -86,7 +86,7 @@ pub fn configure(value: &mut temper_playground::documents::Configuration, agent:
         ("people.operations", 5),
         ("tasks.tasks", 8),
         ("tasks.exemptions", 8),
-        ("documents.lines", 2),
+        ("documents.lines", 3),
         ("documents.chips", 2),
         ("tasks.project_tasks", 8),
         ("tasks.tree_tasks", 8),
@@ -160,29 +160,7 @@ pub(crate) fn admit(value: &temper_playground::documents::Configuration) {
 }
 
 #[must_use]
-pub fn scripts(forge: SocketAddr, repository: u64, readme: &[u8]) -> Box<[skein_fake_llm_domain::api::Script]> {
-    let repository = u32::try_from(repository).expect("forge-local repository id fits u32");
-    change_scripts(
-        ChangeAuthority { coding_kind: 1, scope: Some((forge, "acme")) },
-        temper_engine_domain_forge::tag(1, repository),
-        readme,
-        EDIT,
-        b"@forge_chat",
-        CODING_WORDS,
-    )
-}
-
-/// The landing exchange with a caller's cues, grant scope and README addition;
-/// `repository` is the resource's packed tag (forge and repository).
-#[must_use]
-pub fn change_scripts(
-    authority: ChangeAuthority<'_>,
-    repository: u64,
-    readme: &[u8],
-    edit: &[u8],
-    chat_cue: &[u8],
-    coding_words: &str,
-) -> Box<[skein_fake_llm_domain::api::Script]> {
+pub fn scripts(readme: &[u8]) -> Box<[skein_fake_llm_domain::api::Script]> {
     use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
     let call = |name: &[u8], value: Value| Turn {
         lines: Box::new([Line::Call {
@@ -192,26 +170,10 @@ pub fn change_scripts(
         finish: Finish::ToolCalls,
         tokens: 20,
     };
-    let delegate = delegate_input(authority, repository, coding_words);
-    let (original, changed) = readme_text(readme, edit);
+    let (original, changed) = readme_text(readme, EDIT);
     Box::new([
         Script {
-            cue: chat_cue.into(),
-            turns: Box::new([
-                call(b"delegate", delegate),
-                Turn {
-                    lines: Box::new([
-                        Line::Text { text: REQUESTED.as_bytes().into() },
-                        Line::Call { name: b"wait".as_slice().into(), arguments: b"{}".as_slice().into() },
-                    ]),
-                    finish: Finish::ToolCalls,
-                    tokens: 20,
-                },
-                call(b"finish", json!({"form":"report","text":LANDED,"fields":{}})),
-            ]),
-        },
-        Script {
-            cue: [b"## Task\n\n".as_slice(), coding_words.as_bytes()].concat().into(),
+            cue: [b"## Task\n\n".as_slice(), CODING_WORDS.as_bytes()].concat().into(),
             turns: Box::new([
                 call(b"read", json!({"path":"README.md"})),
                 call(b"edit", json!({"path":"README.md","edits":[{"old":original,"new":changed}]})),
@@ -224,14 +186,6 @@ pub fn change_scripts(
 
 #[cfg(test)]
 mod tests {
-    use serde_json::Value;
-    use skein_fake_llm_domain::api::{Line, Turn};
-
-    fn call_arguments(turn: &Turn) -> Value {
-        let Line::Call { arguments, .. } = &turn.lines[0] else { panic!("tool call") };
-        serde_json::from_slice(arguments).expect("call JSON")
-    }
-
     #[test]
     fn landing_fallback_reconciliation_fits_the_story_clock() {
         let forge = std::net::SocketAddr::from(([127, 0, 0, 1], 41_234));
@@ -249,10 +203,11 @@ mod tests {
     #[test]
     fn the_landing_grants_name_the_forges_bound_authority() {
         let forge = std::net::SocketAddr::from(([127, 0, 0, 1], 41_234));
-        let scripts = super::scripts(forge, 2, super::README);
-        let delegate = call_arguments(&scripts[0].turns[0]);
-        let grants = delegate["batch"][0]["authority"]["grants"].as_array().expect("grants");
+        let (mut agent, mut config) = crate::fixtures::documents(std::path::Path::new("/fixture"), forge, forge);
+        super::configure(&mut config, &mut agent, forge);
+        let authority = &config["world_settings"]["policies"][0]["policy"]["roles"][0]["authority"];
+        let grants = authority["grants"].as_array().expect("grants");
         let named = serde_json::json!(["forge", forge.to_string()]);
-        assert!(!grants.is_empty() && grants.iter().all(|grant| grant["segments"] == named), "{grants:?}");
+        assert!(!grants.is_empty() && grants.iter().all(|grant| grant["pattern"]["segments"] == named), "{grants:?}");
     }
 }

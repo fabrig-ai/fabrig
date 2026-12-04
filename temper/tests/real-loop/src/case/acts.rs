@@ -13,6 +13,56 @@ fn call(at: calls::Dir, argv: calls::Argv) -> calls::Step {
     calls::call(at, argv).whole_activity()
 }
 
+fn work(way: &'static str, key: &'static str, budget: &'static str, words: &'static str) -> calls::Step {
+    call(
+        D1,
+        argv!["work", "start", "--way", way, "--project", number(PROJECT), "--budget", budget, "--key", key, words],
+    )
+    .succeeds()
+}
+
+fn chat(key: &'static str, budget: &'static str, words: &'static str) -> calls::Step {
+    call(D1, argv!["chat", "start", "--project", number(PROJECT), "--budget", budget, "--key", key, words]).succeeds()
+}
+
+fn offered(task: u64) -> calls::Step {
+    call(D1, argv!["task", "show", number(task), "--until", "offered"]).succeeds()
+}
+
+fn accept(task: u64, key: &'static str, budget: &'static str) -> calls::Step {
+    call(D1, argv!["task", "accept", number(task), "1", "--budget", budget, "--key", key]).succeeds()
+}
+
+fn adopt(name: &'static str, key: &'static str) -> calls::Step {
+    call(
+        D1,
+        argv![
+            "repository",
+            "adopt",
+            "--project",
+            number(PROJECT),
+            "--owner",
+            "acme",
+            "--name",
+            name,
+            "--landing",
+            "main",
+            "--key",
+            key
+        ],
+    )
+    .succeeds()
+}
+
+#[must_use]
+pub fn ways_ready() -> calls::Step {
+    calls::until(D1, argv!["way", "list", "--project", number(PROJECT)], b"own ways at ", b"not read yet")
+}
+
+fn ended(task: u64) -> calls::Step {
+    call(D1, argv!["task", "show", number(task), "--until", "ended"])
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Read {
     H1Held,
@@ -50,39 +100,18 @@ pub enum Read {
     QaCoderEnded,
     QaReviewerEnded,
 }
-// Sign-in, adoption, chat, the placement barrier and the director's park.
-const OPENER_CALLS: usize = 5;
+// Sign-in, adoption, ways read, start, placement barrier and the director's result.
+const OPENER_CALLS: usize = 6;
 
 #[must_use]
 pub fn step_4_1() -> Vec<calls::Step> {
     vec![
         sign_in(D1),
-        // Leave out the goal's issue: recovery of its edit holds a closing goal
-        // (M1's finding; forge_route.rs project_goal projects only in a home).
-        call(
-            D1,
-            argv![
-                "repository",
-                "adopt",
-                "--project",
-                number(PROJECT),
-                "--owner",
-                "acme",
-                "--name",
-                "app",
-                "--landing",
-                "main",
-                "--no-home",
-                "--key",
-                "adopt-kit"
-            ],
-        ),
-        call(
-            D1,
-            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "schedule", PERSON],
-        ),
+        adopt("app", "adopt-kit"),
+        ways_ready(),
+        work("schedule", "schedule", "0.64", PERSON),
         call(D1, argv!["task", "show", number(DIRECTOR), "--until", "replied"]),
-        parked_chat(D1, number(DIRECTOR), super::DIRECTOR_REPORT),
+        ended(DIRECTOR),
     ]
 }
 
@@ -103,17 +132,14 @@ pub const READS_4_3: &[(Read, usize)] = &[
 pub fn step_4_3(base: usize) -> Vec<calls::Step> {
     use super::{B, BENCHMARK, CHECK, CHECK_PERSON};
     vec![
-        call(
-            D1,
-            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "check", CHECK_PERSON],
-        ),
+        work("benchmark", "check", "0.55", CHECK_PERSON),
         // Each replied wait follows a completed delegation, admitting the
         // next task's watch without racing a not-yet-created task number.
         call(D1, argv!["task", "show", number(CHECK), "--until", "replied"]),
         call(D1, argv!["task", "show", number(B), "--until", "replied"]),
         call(D1, argv!["task", "show", number(BENCHMARK), "--until", "phase:due", "--json"]),
         calls::add_worker("s2"),
-        parked_chat(D1, number(CHECK), super::CHECK_REPORT),
+        ended(CHECK),
         call(D1, argv!["task", "show", number(BENCHMARK), "--activity", "32", "--json"]),
         call(D1, argv!["task", "show", number(CHECK), "--activity", "32", "--json"]),
         // The latest page starts after the timer: follow its supplied cursor.
@@ -167,10 +193,11 @@ pub fn step_4_6(_base: usize) -> Vec<calls::Step> {
     use super::{HANG, HANG_PERSON, HANG_READ};
     vec![
         sign_in(D1),
-        call(
-            D1,
-            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "hang", HANG_PERSON],
-        ),
+        adopt("app", "phase-home"),
+        ways_ready(),
+        chat("hang", "0.10", HANG_PERSON),
+        offered(HANG),
+        accept(HANG, "phase-accept", "0.20"),
         // ctl's predicates distinguish phase/replied, but cannot select a
         // committed turn or its text. Activity contains only committed turns;
         // chat/run can also contain the live writing, so cannot be this barrier.
@@ -191,7 +218,8 @@ pub fn step_4_6(_base: usize) -> Vec<calls::Step> {
                 "--key",
                 "phase-answer"
             ],
-        ),
+        )
+        .succeeds(),
         // Join the reply to the answer before ws can take the retry.
         parked_chat(D1, number(HANG), super::HANG_REPORT),
         calls::start_worker("ws"),
@@ -204,30 +232,9 @@ pub fn step_5_1() -> Vec<calls::Step> {
     use super::{NEW_RULES, RULES, RULES_FILE, RULES_HOLD_REVISION, RULES_PERSON, SCOPE};
     vec![
         sign_in(D1),
-        call(
-            D1,
-            argv![
-                "repository",
-                "adopt",
-                "--project",
-                number(PROJECT),
-                "--owner",
-                "acme",
-                "--name",
-                "app",
-                "--landing",
-                "main",
-                "--role",
-                "context",
-                "--no-home",
-                "--key",
-                "rules-kit"
-            ],
-        ),
-        call(
-            D1,
-            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "rules", RULES_PERSON],
-        ),
+        adopt("app", "rules-kit"),
+        ways_ready(),
+        work("read-rules", "rules", "0.50", RULES_PERSON),
         // The committed delegation creates A before its opening turn is watched.
         call(D1, argv!["task", "show", number(RULES), "--until", "replied"]),
         // A's completed opening run witnesses the old checkout before Stop.
@@ -238,26 +245,26 @@ pub fn step_5_1() -> Vec<calls::Step> {
             D1,
             argv!["task", "release", number(RULES), "--hold", number(RULES_HOLD_REVISION), "--key", "rules-release"],
         ),
-        // Release wakes the held chat; join the run that reads the pushed guide.
-        call(D1, argv!["task", "show", number(RULES), "--until", "phase:idle"]).succeeds(),
+        // Release wakes the held director; join the run that reads the pushed guide.
+        ended(RULES),
     ]
 }
 
 // Act 2, step 5.3 (testing/reference-case.md)
-const SHAPE_ENDED: usize = 3;
+const SHAPE_ENDED: usize = 6;
 pub const READS_5_3: &[(Read, usize)] =
-    &[(Read::MoverEnded, 6), (Read::ShapeReported, 7), (Read::ShapeParked, 8), (Read::ShapeEnded, SHAPE_ENDED)];
+    &[(Read::MoverEnded, 9), (Read::ShapeReported, 10), (Read::ShapeParked, 11), (Read::ShapeEnded, SHAPE_ENDED)];
 
 #[must_use]
 pub fn step_5_3() -> Vec<calls::Step> {
     use super::{MOVER, SHAPE, SHAPE_PERSON, SHAPE_REPORT};
     vec![
         sign_in(D1),
-        call(
-            D1,
-            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "shape", SHAPE_PERSON],
-        ),
-        call(D1, argv!["task", "show", number(SHAPE), "--until", "replied"]),
+        adopt("app", "shape-home"),
+        ways_ready(),
+        chat("shape", "0.20", SHAPE_PERSON),
+        offered(SHAPE),
+        accept(SHAPE, "shape-accept", "0.30"),
         start(D1, argv!["task", "show", number(SHAPE), "--until", "ended", "--json"]),
         until(D1, argv!["task", "show", number(MOVER), "--json"], super::NEW_BRIEF.as_bytes(), b"\"task\""),
         call(
@@ -271,9 +278,9 @@ pub fn step_5_3() -> Vec<calls::Step> {
                 "--key",
                 "mover-answer"
             ],
-        ),
+        )
+        .succeeds(),
         call(D1, argv!["task", "show", number(MOVER), "--until", "ended", "--json"]),
-        // Do not mistake the earlier wait for the park after the report.
         until(
             D1,
             argv!["task", "show", number(SHAPE), "--activity", "32", "--json"],
@@ -288,38 +295,19 @@ pub fn step_5_3() -> Vec<calls::Step> {
 
 // Act 2, step 5.2 (testing/reference-case.md)
 pub const READS_5_2: &[(Read, usize)] =
-    &[(Read::BHeld, 9), (Read::H1Held, 10), (Read::H1ReviewerHeld, 11), (Read::H1Ended, 14)];
+    &[(Read::BHeld, 10), (Read::H1Held, 11), (Read::H1ReviewerHeld, 12), (Read::H1Ended, 15)];
 
 #[must_use]
 pub fn step_5_2() -> Vec<calls::Step> {
-    use super::{Agent, B_HOLD, BOWNER, H1, H1_REVIEWER, PAUSE, PAUSE_PERSON, PROJECT, REVIEW_HOLD};
+    use super::{B_HOLD, BOWNER, H1, H1_REVIEWER, PAUSE, PAUSE_PERSON, REVIEW_HOLD};
     vec![
         sign_in(D1),
-        call(
-            D1,
-            argv![
-                "repository",
-                "adopt",
-                "--project",
-                number(PROJECT),
-                "--owner",
-                "acme",
-                "--name",
-                "app",
-                "--landing",
-                "main",
-                "--no-home",
-                "--key",
-                "adopt-kit"
-            ],
-        ),
-        call(
-            D1,
-            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "pause", PAUSE_PERSON],
-        ),
+        adopt("app", "adopt-kit"),
+        ways_ready(),
+        work("pause", "pause", "0.75", PAUSE_PERSON),
         call(D1, argv!["task", "show", number(PAUSE), "--until", "replied"]),
         call(D1, argv!["task", "show", number(BOWNER), "--until", "replied"]),
-        until(D1, argv!["task", "show", number(H1), "--json"], Agent::Review.cue(), b"\"task\""),
+        until(D1, argv!["task", "list", "--project", number(PROJECT), "--json"], b"\"task\":5,", b"\"tasks\""),
         calls::writing_task(D1, H1_REVIEWER),
         call(D1, argv!["task", "show", number(BOWNER), "--until", "phase:idle"]),
         call(D1, argv!["task", "stop", number(BOWNER), "Parked", "--key", "stop-b"]),
@@ -333,18 +321,18 @@ pub fn step_5_2() -> Vec<calls::Step> {
         calls::release_hold(REVIEW_HOLD),
         until(D1, argv!["task", "show", number(H1), "--json"], b"\"phase\":\"ended\"", b"\"task\""),
         call(D1, argv!["task", "show", number(BOWNER), "--until", "ended"]),
-        parked_chat(D1, number(PAUSE), super::PAUSE_REPORT),
+        ended(PAUSE),
     ]
 }
 
 // Act 2, step 5.4 (testing/reference-case.md)
 pub const READS_5_4: &[(Read, usize)] = &[
-    (Read::X3Produced, 7),
-    (Read::DirectionBHeld, 12),
-    (Read::X3Ended, 15),
-    (Read::StoryLanded, 17),
-    (Read::DirectionBPending, 18),
-    (Read::DirectionBEnded, 22),
+    (Read::X3Produced, 8),
+    (Read::DirectionBHeld, 13),
+    (Read::X3Ended, 16),
+    (Read::StoryLanded, 18),
+    (Read::DirectionBPending, 19),
+    (Read::DirectionBEnded, 23),
 ];
 #[must_use]
 pub fn step_5_4() -> Vec<calls::Step> {
@@ -355,41 +343,12 @@ pub fn step_5_4() -> Vec<calls::Step> {
     };
     vec![
         sign_in(D1),
-        call(
-            D1,
-            argv![
-                "repository",
-                "adopt",
-                "--project",
-                number(PROJECT),
-                "--owner",
-                "acme",
-                "--name",
-                "app",
-                "--landing",
-                "main",
-                "--no-home",
-                "--key",
-                "adopt-kit"
-            ],
-        ),
-        call(
-            D1,
-            argv![
-                "chat",
-                "start",
-                "--template",
-                "chat",
-                "--project",
-                number(PROJECT),
-                "--key",
-                "direction",
-                DIRECTION_PERSON
-            ],
-        ),
+        adopt("app", "adopt-kit"),
+        ways_ready(),
+        work("direction", "direction", "1.60", DIRECTION_PERSON),
         call(D1, argv!["task", "show", number(DIRECTION), "--until", "replied"]),
         call(D1, argv!["task", "show", number(STORY_OWNER), "--until", "replied"]),
-        until(D1, argv!["task", "show", number(X3), "--json"], Agent::Review.cue(), b"\"task\""),
+        until(D1, argv!["task", "list", "--project", number(PROJECT), "--json"], b"\"task\":6,", b"\"tasks\""),
         until(D1, argv!["task", "show", number(X3_REVIEWER), "--json"], b"\"work\":\"writing\"", b"\"task\""),
         call(D1, argv!["task", "show", number(X3_CODER), "--json"]),
         calls::release_hold(B_DELEGATE_HOLD),
@@ -421,7 +380,7 @@ pub fn step_5_4() -> Vec<calls::Step> {
         calls::release_hold(PLANNED_CODING_HOLD),
         call(D1, argv!["task", "show", number(OVERLAP_OWNER), "--until", "ended"]),
         call(D1, argv!["task", "show", number(OVERLAP_OWNER), "--activity", "32", "--json"]),
-        parked_chat(D1, number(DIRECTION), super::DIRECTION_REPORT),
+        ended(DIRECTION),
     ]
 }
 
@@ -506,9 +465,10 @@ pub const READS_6_6: &[(Read, usize)] = &[];
 #[must_use]
 pub fn step_6_6() -> Vec<calls::Step> {
     use super::waiting::{E1, PERSON, REPIN, REPIN_HOLD, STARTER};
-    let mut steps = vec![sign_in(D1)];
-    for name in ["app", "kit"] {
-        steps.push(call(
+    vec![
+        sign_in(D1),
+        adopt("app", "app"),
+        call(
             D1,
             argv![
                 "repository",
@@ -518,31 +478,27 @@ pub fn step_6_6() -> Vec<calls::Step> {
                 "--owner",
                 "acme",
                 "--name",
-                name,
+                "kit",
                 "--landing",
                 "main",
                 "--no-home",
                 "--key",
-                name
+                "kit"
             ],
-        ));
-    }
-    steps.extend([
-        call(
-            D1,
-            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "waiting", PERSON],
-        ),
+        )
+        .succeeds(),
+        ways_ready(),
+        work("repin", "waiting", "0.60", PERSON),
         call(D1, argv!["task", "show", number(STARTER), "--until", "replied"]),
         call(D1, argv!["task", "show", number(E1), "--until", "ended"]),
         calls::release_hold(REPIN_HOLD),
         call(D1, argv!["task", "show", number(REPIN), "--until", "ended"]),
-        parked_chat(D1, number(STARTER), super::waiting::REPORT),
-    ]);
-    steps
+        ended(STARTER),
+    ]
 }
 
 // 6.8: only the tester-to-change landing evidence is read.
-const QA_FINAL: usize = 4; // sign-in, adoption, chat start, director's park.
+const QA_FINAL: usize = 5; // sign-in, adoption, ways read, start, director's end.
 pub const READS_6_8: &[(Read, usize)] = &[
     (Read::QaSubownerEnded, QA_FINAL),
     (Read::QaTesterEnded, QA_FINAL + 1),
@@ -554,29 +510,8 @@ pub const READS_6_8: &[(Read, usize)] = &[
 #[must_use]
 pub fn step_6_8() -> Vec<calls::Step> {
     use super::qa::{A1, C, CODER, DIRECTOR, PERSON, REVIEWER, T};
-    let mut steps = vec![
-        sign_in(D1),
-        call(
-            D1,
-            argv![
-                "repository",
-                "adopt",
-                "--project",
-                number(PROJECT),
-                "--owner",
-                "acme",
-                "--name",
-                "app",
-                "--landing",
-                "main",
-                "--no-home",
-                "--key",
-                "qa-adopt"
-            ],
-        ),
-        call(D1, argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "qa", PERSON]),
-        parked_chat(D1, number(DIRECTOR), super::qa::DIRECTOR_REPORT),
-    ];
+    let mut steps =
+        vec![sign_in(D1), adopt("app", "qa-adopt"), ways_ready(), work("qa", "qa", "1.80", PERSON), ended(DIRECTOR)];
     for task in [A1, T, C, CODER, REVIEWER] {
         steps.push(call(D1, argv!["task", "show", number(task), "--activity", "32", "--json"]));
     }

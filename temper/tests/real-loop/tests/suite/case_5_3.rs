@@ -26,11 +26,11 @@ fn an_owners_amended_instructions_reach_its_next_run_without_a_deadlines_hold_or
     // a charter changes only in config, across a restart; this amends A's task.
     // Pruning A's notes into an archive is A's own work (testing/reference-case.md).
     let ran = run_cluster_forge(
-        &["ws"],
+        &["ws", "s1"],
         &[],
         case::fixture_5_3(),
         case::scripts::step_5_3,
-        || Box::new([]),
+        case::scripts::step_5_3_rules,
         case::acts::step_5_3,
     );
     for (at, called) in ran.calls().iter().enumerate() {

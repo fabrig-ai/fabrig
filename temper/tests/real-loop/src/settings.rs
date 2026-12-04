@@ -14,13 +14,21 @@ fn model(value: &jig_domain_core::Model) -> Value {
 pub fn stock(deployment: &temper_playground::documents::Configuration) -> Value {
     let engine = configuration(deployment);
     let defaults = temper_service::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    let c = &defaults.charters[0];
+    let c = defaults
+        .charters
+        .iter()
+        .find(|value| value.number == crate::fixtures::COPY_CHARTER)
+        .expect("stock copy charter");
     assert!(c.documents.is_empty(), "stock charter has no documents");
     let p = &c.policy;
     let charter = json!({"number":c.number,"rest":c.rest,"documents":[],"instructions":text(&p.instructions),"model":model(&p.model),"alternatives":p.alternatives.iter().map(model).collect::<Vec<_>>(),
         "waiting":p.waiting.as_nanos(),"resume":p.resume,"turns":p.turns,"time":p.time.as_nanos(),"reserve_turns":p.reserve_turns,"reserve_time":p.reserve_time.as_nanos(),
         "inspect":p.inspect,"modify":p.modify,"shell":p.shell,"agents":p.agents,"call_timeout":p.call_timeout.as_nanos(),"hosts":match c.hosts { jig_domain_fleet::Kinds::Workers=>"workers",jig_domain_fleet::Kinds::Engine=>"engine",jig_domain_fleet::Kinds::Both=>"both" },"spend":c.spend});
-    let t = &defaults.templates[0];
+    let t = defaults
+        .templates
+        .iter()
+        .find(|value| value.number == crate::fixtures::COPY_TEMPLATE)
+        .expect("stock copy template");
     let jig_domain_people::TemplateExecutor::Charter(executor) = t.executor else { panic!("stock chat executor") };
     let jig_domain_tasks::Contract::Report { words } = t.contract else { panic!("stock chat report") };
     let jig_domain_people::TemplateBudget::AsAllowed { cap } = t.budget else { panic!("stock chat budget") };
@@ -68,7 +76,7 @@ pub fn forge(deployment: &Value) -> Box<[temper_engine_domain_forge::settings::S
     temper_engine_domain::landing_stock(
         &deployment,
         &projects,
-        u32::try_from(flags["forge_charter"].as_u64().unwrap_or(1)).expect("world change charter"),
+        u32::try_from(flags["forge_charter"].as_u64().unwrap_or(2)).expect("world change charter"),
         4,
     )
 }

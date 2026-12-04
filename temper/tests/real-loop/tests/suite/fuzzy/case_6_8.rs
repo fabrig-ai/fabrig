@@ -28,7 +28,7 @@ fn a_testers_test_lands_only_through_its_owners_change_without_tester_forge_writ
     case::oracle::assert_met(&case::oracle::step_6_8(&observed));
     // Calibrate the Add against the successful observation, without a second run.
     for (read, path, value) in [
-        (case::acts::Read::QaChangeEnded, "/task/spec/specification/inputs", serde_json::json!([])),
+        (case::acts::Read::QaChangeEnded, "/task/spec/specification/words/bytes", serde_json::json!("other brief")),
         (case::acts::Read::QaChangeEnded, "/task/requester/task", serde_json::json!(case::qa::A)),
         (case::acts::Read::QaTesterEnded, "/task/result/value/report/bytes", serde_json::json!("other test")),
     ] {
