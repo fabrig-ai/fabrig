@@ -61,7 +61,6 @@ struct Fixture {
     changes: Token,
     away: Token,
     summary: Token,
-    approvals: Token,
 }
 fn open_home_watches(f: &mut Fixture) {
     for watch in [f.status, f.live, f.inbox, f.summary] {
@@ -81,7 +80,6 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
     let mut root = crate::unlinked(&limits, f::SEED);
     let me = f::start(&mut root, List::with_capacity(EMPTY));
     let out = deliver(&mut root, me, c::Delivery::Me(Box::new(frame)));
-    let approvals = crate::tests::approvals::opening(&out).expect("session approvals watch");
     let dismissed = opened(&out, &forge::dismissed::watch(&f::limits().forge).unwrap()).unwrap();
     let forges = opened(&out, &forge::forges::watch(&f::limits().forge).unwrap()).unwrap();
     let settings = opened(&out, &Watchable::Jig(c::Subject::Settings)).unwrap();
@@ -142,7 +140,6 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
             changes,
             away,
             summary: opened(&out, &Watchable::Jig(c::Subject::Summary { project: f::PROJECT })).unwrap(),
-            approvals,
         },
         out,
     )
@@ -3723,73 +3720,20 @@ fn dashboard_running_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
 }
 
 #[test]
-fn dashboard_attributes_each_blocked_task_to_one_group() {
-    use c::{
-        SummaryOn::{Other, SignOff, Whom},
-        Whom::{Person, Role},
-    };
-    const NEEDS: u32 = 3;
-    const NEED_AGE: u64 = 23 * 60 * TILE_MINUTE;
-    const HOLD_AGE: u64 = 4 * TILE_DAY;
-    const WAIT_AGE: u64 = 5 * TILE_MINUTE;
-    const ROLE: u32 = 7;
-    let mut me = f::chats::me();
-    let person = me.party.number;
-    me.projects.get_mut(0).unwrap().role = c::HeldRole::Policy { role: ROLE };
-    let mut f = fixture_with_me(me);
-    let mut needs = List::with_capacity(NEEDS);
-    for n in 0..NEEDS {
-        needs
-            .push(temper_fixtures::client_documents::entry(
-                c::ObjectKey::PersonTask(TILE_WORK + u64::from(n)),
-                f::PROJECT,
-                u64::from(n),
-                Wall::from_nanos(TILE_NOW - NEED_AGE + u64::from(n) * TILE_MINUTE),
-                None,
-            ))
-            .unwrap();
-    }
-    let mut approvals = [
-        crate::tests::approvals::row(TILE_WORK, f::PROJECT, None),
-        crate::tests::approvals::row(TILE_WORK + u64::from(NEEDS), f::PROJECT, None),
-        crate::tests::approvals::row(TILE_WORK + u64::from(NEEDS) + 1, OTHER_PROJECT, None),
-    ];
-    for row in &mut approvals {
-        row.since = TILE_NOW - TILE_MINUTE;
-    }
-    crate::tests::approvals::deliver(&mut f.root, f.approvals, &approvals, 0);
-    let at = |age| Wall::from_nanos(TILE_NOW - age);
-    let group = |held, on, count, age| c::SummaryGroup { held, on, count, oldest: at(age) };
-    let line = |count, age| Some(home::dashboard::Group { count, oldest: at(age) });
-    for (sign_off, total, on_others, oldest) in [(3, NEEDS, 3, WAIT_AGE), (1, NEEDS + 1, 2, TILE_MINUTE)] {
-        deliver_needs(&mut f, needs.clone(), total);
-        deliver_summary(
-            &mut f,
-            c::ProjectSummary {
-                names: List::with_capacity(0),
-                queued: 0,
-                idle: 0,
-                groups: List::from_boxed(Box::new([
-                    group(false, Whom(Person(person)), 1, TILE_NOW),
-                    group(false, SignOff, sign_off, WAIT_AGE),
-                    group(false, Other, 2, TILE_MINUTE),
-                    group(true, Whom(Role { project: f::PROJECT, role: ROLE }), 2, TILE_NOW),
-                    group(true, Whom(Role { project: OTHER_PROJECT, role: ROLE }), 1, HOLD_AGE),
-                    group(true, Other, 2, HOLD_AGE - TILE_MINUTE),
-                ])),
-            },
-        );
-        assert_eq!(
-            tile_facts(&f, Wall::from_nanos(TILE_NOW)).blocked,
-            Some(home::dashboard::Blocked {
-                count: 4 + 3 + on_others,
-                more: total > NEEDS,
-                on_you: line(4, NEED_AGE),
-                held: line(3, HOLD_AGE),
-                on_others: line(on_others, oldest),
-            }),
-        );
-    }
+fn dashboard_ignores_held_and_waiting_summary_groups() {
+    let mut f = enter_skipped();
+    let now = Wall::from_nanos(TILE_NOW);
+    let mut summary = running_summary(&[("job", 1, 0)], 2, 0);
+    deliver_summary(&mut f, summary.clone());
+    let before = tile_facts(&f, now);
+    assert_eq!(before.running.as_ref().unwrap().count, 1);
+
+    summary.groups = List::from_boxed(Box::new([
+        c::SummaryGroup { held: false, on: c::SummaryOn::SignOff, count: 2, oldest: now },
+        c::SummaryGroup { held: true, on: c::SummaryOn::Other, count: 3, oldest: now },
+    ]));
+    deliver_summary(&mut f, summary);
+    assert_eq!(tile_facts(&f, now), before);
 }
 
 #[test]

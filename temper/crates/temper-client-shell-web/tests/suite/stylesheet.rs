@@ -468,6 +468,7 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
     assert_eq!(property_values(label, "font"), ["12.5px/1.5 var(--gf-mono)"]);
     assert_eq!(property_values(number, "min-block-size"), ["1.2em"]);
     assert_eq!(property_values(label, "color"), ["var(--gf-muted)"]);
+    assert_eq!(property_values(number, "color"), ["var(--gf-ink)"]);
     assert_eq!(property_values(number, "font"), ["500 34px/1.2 var(--gf-sans)"]);
     assert_eq!(property_values(number, "font-size"), ["28px"]);
     assert_eq!(property_values(number, "font-variant-numeric"), ["tabular-nums"]);
@@ -510,16 +511,24 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
         assert_eq!(property_values(&kind, "--temper-home-kind"), [format!("var({token})")]);
         assert!(property_values(&kind, "color").is_empty(), "mark changes the dot, not the words");
     }
-    let blocked = ".temper-home-tiles > a:nth-child(2)";
-    assert_eq!(property_values(blocked, "border-color"), ["var(--gf-signal-line)"]);
-    for words in [label, number] {
-        assert_eq!(property_values(&format!("{blocked} > {words}"), "color"), ["var(--gf-signal)"]);
+    for block in CSS.split('{') {
+        let selectors = block.rsplit('}').next().unwrap().rsplit("*/").next().unwrap();
+        if selectors.contains(".temper-home-tile") {
+            for position in [
+                ":nth-",
+                ":first-child",
+                ":last-child",
+                ":only-child",
+                ":first-of-type",
+                ":last-of-type",
+                ":only-of-type",
+            ] {
+                assert!(!selectors.contains(position), "Dashboard tile styles cannot depend on position: {selectors}");
+            }
+        }
     }
     assert_eq!(property_values(".temper-home-tile-red", "color"), ["var(--gf-signal)"]);
-    assert_eq!(
-        property_values(".temper-home-tiles > a:nth-child(4) > .temper-home-tile-number", "color"),
-        ["var(--gf-good)"]
-    );
+    assert_eq!(property_values(".temper-home-tile-number.temper-home-tile-landed-number", "color"), ["var(--gf-good)"]);
     assert_eq!(property_values(".temper-home-tile-hours", "block-size"), ["36px"]);
     assert_eq!(property_values(".temper-home-tile-hour", "color"), ["var(--gf-line-2)"]);
     assert_eq!(property_values(".temper-home-tile-after-read", "color"), ["var(--gf-good)"]);

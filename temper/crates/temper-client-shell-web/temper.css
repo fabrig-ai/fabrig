@@ -1572,11 +1572,8 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-tile-kind-4 { --temper-home-kind: var(--gf-kind-4); }
 .temper-home-tile-kind-5 { --temper-home-kind: var(--gf-kind-5); }
 .temper-home-tile-faded { opacity: 0.5; }
-.temper-home-tiles > a:nth-child(2) { border-color: var(--gf-signal-line); }
-.temper-home-tiles > a:nth-child(2) > .temper-home-tile-label,
-.temper-home-tiles > a:nth-child(2) > .temper-home-tile-number,
 .temper-home-tile-red { color: var(--gf-signal); }
-.temper-home-tiles > a:nth-child(4) > .temper-home-tile-number { color: var(--gf-good); }
+.temper-home-tile-number.temper-home-tile-landed-number { color: var(--gf-good); }
 .temper-home-tile-hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; gap: 2px; block-size: 36px; margin-block-end: 4px; }
 .temper-home-tile-hour { display: flex; align-items: end; block-size: 100%; color: var(--gf-line-2); font-size: 0; line-height: 0; }
 .temper-home-tile-hour::before { content: ""; inline-size: 100%; block-size: var(--skein-ui-progress); min-block-size: 2px; border-radius: 2px 2px 0 0; background: currentColor; }

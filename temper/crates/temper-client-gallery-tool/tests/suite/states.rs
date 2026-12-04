@@ -2830,7 +2830,7 @@ static HOLDS: [Holds; samples::N] = [
                 text: &["agent 1", "goal 2", "implementer 5", "job 1", "other 2", "other 4"],
             },
             Part::Text { text: "queued 2 · idle 1" },
-            Part::Text { text: "2 on others, oldest 5 min" },
+            Part::Absent { role: Role::Link, name: "Blocked" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
         ],

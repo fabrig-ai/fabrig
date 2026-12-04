@@ -6,7 +6,6 @@ use skein_lib::{Decimal, List, Wall, bytes::copy_of};
 use skein_ui::{Builder, Fraction, Role, Run, phrases::Hole};
 use temper_client_domain::{
     Address, WorkFilter,
-    address::Filter,
     pages::{
         Act,
         home::{
@@ -30,31 +29,6 @@ pub(super) fn draw(
     b.style(look::HOME_TILES);
 
     running(b, w, bindings, project, facts.running, facts.running_too_large);
-
-    let mut blocked = Tile::new(
-        w,
-        Word::HomeBlocked,
-        Address::Inbox { filter: Filter { project: Some(project), kind: None, goal: None } },
-    );
-    if let Some(counts) = facts.blocked {
-        blocked.number(counts.count, counts.more);
-        for (group, recent, aged) in [
-            (counts.on_you, Word::HomeTileOnYouNow, Word::HomeTileOnYou),
-            (counts.held, Word::HomeTileHeldNow, Word::HomeTileHeld),
-            (counts.on_others, Word::HomeTileOnOthersNow, Word::HomeTileOnOthers),
-        ] {
-            if let Some(group) = group {
-                let span = times.say(w, TimeForm::ShortSpan, group.oldest);
-                let count = Hole::Number(group.count);
-                blocked.line(if span.is_empty() {
-                    w.say(recent, &[count])
-                } else {
-                    w.say(aged, &[count, Hole::Name(span)])
-                });
-            }
-        }
-    }
-    blocked.draw(b, w, bindings, facts.blocked_too_large);
 
     let status_too_large = match status {
         Status::TooLarge(refused) => Some(*refused),
@@ -89,7 +63,7 @@ pub(super) fn draw(
 
     let mut landed = Tile::new(w, Word::HomeLandedToday, Address::Changes { project });
     if let Some(today) = facts.today {
-        landed.number(u64::from(today.count), false);
+        landed.number(u64::from(today.count));
         if let Some(read) = &today.read {
             landed.line(w.say(Word::HomeTileSinceRead, &[Hole::Number(u64::from(read.since))]));
         }
@@ -112,7 +86,7 @@ fn running(
 ) {
     let mut tile = Tile::new(w, Word::HomeRunning, Address::Work { project, filter: WorkFilter::All });
     if let Some(counts) = counts {
-        tile.number(counts.count, false);
+        tile.number(counts.count);
         for row in counts.names.into_boxed() {
             let name = row.name;
             tile.add(
@@ -139,7 +113,7 @@ fn running(
 }
 
 fn landing_queue(tile: &mut Tile, w: &Words, queue: LandingQueue, times: &mut Times) {
-    tile.number(queue.count(), false);
+    tile.number(queue.count());
     let waiting = u64::from(queue.waiting);
     let behind = match queue.activity {
         Some(LandingActivity::Batch { members, step, since }) => {
@@ -210,6 +184,7 @@ struct Tile {
     number: Box<[u8]>,
     lines: List<Line>,
     running: bool,
+    landed: bool,
     footer: Option<Box<[u8]>>,
     hours: Option<Today>,
 }
@@ -246,14 +221,14 @@ impl Tile {
                 3
             }),
             running,
+            landed: word == Word::HomeLandedToday,
             footer: None,
             hours: None,
         }
     }
 
-    fn number(&mut self, count: u64, more: bool) {
-        let digits = Decimal::of(count);
-        self.number = if more { join(&[digits.as_bytes(), b"+"]) } else { copy_of(digits.as_bytes()) };
+    fn number(&mut self, count: u64) {
+        self.number = copy_of(Decimal::of(count).as_bytes());
     }
 
     fn line(&mut self, words: Box<[u8]>) {
@@ -286,7 +261,14 @@ impl Tile {
 
     fn browser(&self, b: &mut Builder, w: &Words) {
         super::text(b, Role::Text, &self.label, Some(look::HOME_TILE_LABEL));
-        super::text(b, Role::Text, &self.number, Some(look::HOME_TILE_NUMBER));
+        b.open(Role::Text);
+        b.style(look::HOME_TILE_NUMBER);
+        if self.landed {
+            b.style(look::HOME_TILE_LANDED_NUMBER);
+        }
+        b.name(&self.number);
+        b.text(Run::Plain, &self.number);
+        b.close();
         b.open(Role::Slot);
         b.style(if self.running { look::HOME_TILE_RUNNING } else { look::HOME_TILE_FOOT });
         if let Some(today) = &self.hours {

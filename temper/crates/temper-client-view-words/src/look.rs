@@ -1725,7 +1725,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-kind-5",
         b"temper-home-tile-faded",
         b"temper-home-tile-branch-clip",
-        b"temper-reserved-915",
+        b"temper-home-tile-landed-number",
         b"temper-reserved-916",
         b"temper-reserved-917",
         b"temper-reserved-918",
@@ -2316,6 +2316,7 @@ pub const HOME_POINTS: Style = Style { owner: owner(), token: 880 };
 pub const HOME_TILES: Style = Style { owner: owner(), token: 881 };
 pub const HOME_TILE_LABEL: Style = Style { owner: owner(), token: 890 };
 pub const HOME_TILE_NUMBER: Style = Style { owner: owner(), token: 891 };
+pub const HOME_TILE_LANDED_NUMBER: Style = Style { owner: owner(), token: 915 };
 pub const HOME_TILE_FOOT: Style = Style { owner: owner(), token: 892 };
 pub const HOME_TILE_LINE: Style = Style { owner: owner(), token: 893 };
 pub const HOME_TILE_RED: Style = Style { owner: owner(), token: 894 };

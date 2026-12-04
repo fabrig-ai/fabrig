@@ -3536,8 +3536,6 @@ fn chat_rows_stop_at_five_without_changing_the_total() {
 }
 
 const TILE_WORK: u64 = 100;
-const TILE_DAY: u64 = 24 * 60 * STATUS_MINUTE;
-const TILE_NOW: u64 = STATUS_NOW + TILE_DAY;
 
 fn dashboard_status() -> w::ProjectStatus {
     let mut status = status_parts();
@@ -3713,106 +3711,33 @@ fn dashboard_draws_idle_only_or_no_footer_when_the_summary_is_empty() {
     }
 }
 
-fn blocked_dashboard(oldest_need: u64, oldest_hold: u64, oldest_wait: u64) -> d::Domain {
-    const NEEDS: u32 = 4;
-    const HELD: u32 = 3;
-    const WAITING: u32 = 2;
-    let mut page = f::home::home_dashboard_entry();
-    f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
-    let mut needs = List::with_capacity(NEEDS);
-    for n in 0..NEEDS {
-        let at = oldest_need.checked_add(u64::from(n).checked_mul(STATUS_MINUTE).unwrap()).unwrap();
-        needs
-            .push(temper_fixtures::client_documents::entry(
-                c::ObjectKey::PersonTask(TILE_WORK + u64::from(n)),
-                f::PROJECT,
-                u64::from(n),
-                skein_lib::Wall::from_nanos(at),
-                None,
-            ))
-            .unwrap();
-    }
-    deliver(
-        &mut page.root,
-        page.needs,
-        c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
-            needs,
-            NEEDS + 1,
-            c::Count { value: 0, limited: false },
-            0,
-            true,
-        ))),
-    );
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture checks the Dashboard's ordered links")]
+fn dashboard_never_draws_the_blocked_tile() {
+    const OLDEST: u64 = STATUS_NOW - 10_000_000_000;
+    let mut page = queue_dashboard();
+    let now = skein_lib::Wall::from_nanos(OLDEST);
     tile_summary(
         &mut page,
-        &[],
+        &[(b"job", 1, 0)],
         0,
         0,
         List::from_boxed(Box::new([
-            c::SummaryGroup {
-                held: false,
-                on: c::SummaryOn::SignOff,
-                count: WAITING,
-                oldest: skein_lib::Wall::from_nanos(oldest_wait),
-            },
-            c::SummaryGroup {
-                held: true,
-                on: c::SummaryOn::Other,
-                count: HELD,
-                oldest: skein_lib::Wall::from_nanos(oldest_hold),
-            },
+            c::SummaryGroup { held: false, on: c::SummaryOn::SignOff, count: 2, oldest: now },
+            c::SummaryGroup { held: true, on: c::SummaryOn::Other, count: 3, oldest: now },
         ])),
     );
-    page.root
-}
-
-fn check_blocked_tile(view: &mut crate::View, lines: &[&str], browser: bool) {
-    check_tile(
-        view,
-        "Blocked",
-        "9+",
-        lines,
-        Address::Inbox { filter: d::address::Filter { project: Some(f::PROJECT), kind: None, goal: None } },
-        browser,
-    );
-}
-
-#[test]
-fn dashboard_links_each_blocked_group_with_its_oldest_age() {
-    const OLDEST_WAIT_MINUTES: u64 = 5;
-    const LATER: u64 = TILE_NOW + (90 - OLDEST_WAIT_MINUTES) * STATUS_MINUTE;
-    let root = blocked_dashboard(
-        TILE_NOW - 23 * 60 * STATUS_MINUTE,
-        TILE_NOW - 4 * TILE_DAY,
-        TILE_NOW - OLDEST_WAIT_MINUTES * STATUS_MINUTE,
-    );
-    for (now, lines) in [
-        (TILE_NOW, ["4 on you, oldest 23 h", "3 held, oldest 4 d", "2 on others, oldest 5 min"]),
-        (LATER, ["4 on you, oldest 1 d", "3 held, oldest 4 d", "2 on others, oldest 1 h"]),
-    ] {
-        for browser in [true, false] {
-            let mut view = home_view_at(&root, browser, skein_lib::Wall::from_nanos(now));
-            check_blocked_tile(&mut view, &lines, browser);
-        }
-    }
-}
-
-#[test]
-fn blocked_adds_each_oldest_suffix_at_the_first_minute() {
-    const SINCE: u64 = TILE_NOW + 10_000_000_000;
-    const FIRST_MINUTE: u64 = SINCE + STATUS_MINUTE;
-    let root = blocked_dashboard(SINCE, SINCE, SINCE);
     for browser in [true, false] {
-        let mut before = home_view_at(&root, browser, skein_lib::Wall::from_nanos(FIRST_MINUTE - 1));
-        check_blocked_tile(&mut before, &["4 on you", "3 held", "2 on others"], browser);
-        let tick = skein_lib::Wall::from_nanos(FIRST_MINUTE);
-        assert_eq!(before.next_change(), Some(tick));
-        let mut after = home_view_at(&root, browser, tick);
-        check_blocked_tile(
-            &mut after,
-            &["4 on you, oldest 1 min", "3 held, oldest 1 min", "2 on others, oldest 1 min"],
-            browser,
-        );
+        let view = status_view(&page.root, browser);
+        let tree = view.tree();
+        let tiles = styled(tree, crate::look::HOME_TILES);
+        let links: Box<[_]> = subtree(tree, tiles.id)
+            .iter()
+            .filter(|node| node.role == Role::Link)
+            .map(|node| node.name.as_deref().unwrap())
+            .collect();
+        assert_eq!(links.as_ref(), [b"Running".as_slice(), b"Landing queue", b"Landed today"]);
+        assert_ne!(view.next_change(), Some(skein_lib::Wall::from_nanos(OLDEST + STATUS_MINUTE)));
     }
 }
 
@@ -4180,6 +4105,9 @@ fn dashboard_draws_the_local_days_bars_since_a_same_day_read() {
             let tile = subtree(tree, main_find(tree, Role::Link, b"Landed today"));
             let bars: Box<[_]> = tile.iter().filter(|node| node.role == Role::Meter).collect();
             if browser {
+                let number = styled(tree, crate::look::HOME_TILE_LANDED_NUMBER);
+                assert!(tile.contains(number), "Landed today's number has the good look");
+                assert!(number.styles.as_slice().contains(&crate::look::HOME_TILE_NUMBER));
                 assert_eq!(bars.len(), COUNTS.len());
                 for (hour, (bar, count)) in bars.into_iter().zip(COUNTS).enumerate() {
                     assert_eq!(bar.fraction, Some(skein_ui::Fraction { done: count, total: PEAK }));
@@ -4232,6 +4160,26 @@ fn landing_queue_reports_either_documents_refusal_in_its_tile() {
 }
 
 #[test]
+fn dashboard_summary_refusal_leaves_the_other_tiles_drawn_and_linked() {
+    let mut page = queue_dashboard();
+    deliver_tile_queue(&mut page, home_queue(w::Way::Turn, 4), 0);
+    tile_summary(&mut page, &[(b"job", 1, 0)], 0, 0, List::with_capacity(0));
+    refuse_watch(&mut page.root, page.summary, "Summary.names");
+    for browser in [true, false] {
+        let mut view = status_view(&page.root, browser);
+        let tree = view.tree();
+        let tiles = styled(tree, crate::look::HOME_TILES);
+        let words = f::nodes_text(subtree(tree, tiles.id));
+        contains(&words, "Running: Summary.names passes its bound of 16.");
+        absent(&words, "job 1");
+        absent(&words, "Blocked");
+        assert_action(&mut view, Role::Link, b"Running", d::pages::Act::Go { address: RUNNING_ADDRESS });
+        check_tile(&mut view, QUEUE_LABEL, "4", &["4 waiting", "main moved 1 h ago"], QUEUE_ADDRESS, browser);
+        check_tile(&mut view, "Landed today", "0", &[], QUEUE_ADDRESS, browser);
+    }
+}
+
+#[test]
 fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
@@ -4254,12 +4202,8 @@ fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     refuse_watch(&mut page.root, page.needs, "Charter.alternatives");
     let mut view = status_view(&page.root, true);
     let line = b"This couldn't be shown: it's too large to read.";
-    main_find(view.tree(), Role::Status, line);
-    let disclosure = main_find(view.tree(), Role::Disclosure, b"Details");
-    assert_eq!(
-        f::nodes_text(subtree(view.tree(), disclosure)).as_ref(),
-        b"Blocked: Charter.alternatives passes its bound of 16."
-    );
+    let tiles = styled(view.tree(), crate::look::HOME_TILES);
+    absent(&f::nodes_text(subtree(view.tree(), tiles.id)), "Charter.alternatives");
     assert!(f::find(view.tree(), Role::Status, b"Live").is_some());
     assert!(f::find(view.tree(), Role::Link, b"Needs you").is_some());
     assert!(f::find(view.tree(), Role::Link, b"Needs you 1").is_none());

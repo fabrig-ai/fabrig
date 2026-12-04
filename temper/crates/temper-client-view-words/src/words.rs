@@ -1170,7 +1170,6 @@ pub enum Word {
     HomeWritingSeconds,
     HomeWritingMinutes,
     HomeRunning,
-    HomeBlocked,
     HomeLandingQueue,
     HomeLandedToday,
     HomeTileNamedCount,
@@ -1178,12 +1177,6 @@ pub enum Word {
     HomeTileQueued,
     HomeTileIdle,
     HomeTileQueuedIdle,
-    HomeTileOnYou,
-    HomeTileOnYouNow,
-    HomeTileHeld,
-    HomeTileHeldNow,
-    HomeTileOnOthers,
-    HomeTileOnOthersNow,
     HomeTileMoved,
     HomeTileMovedNow,
     HomeTileBatchOne,
@@ -2507,7 +2500,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3081;
+const PHRASES: u32 = 3074;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2540,10 +2533,10 @@ const PHRASES: u32 = 3081;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5842;
+const SEGMENTS: u32 = 5817;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71108;
-const ALL: [Word; 2322] = [
+const ENGLISH_BYTES: u32 = 71030;
+const ALL: [Word; 2315] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3648,7 +3641,6 @@ const ALL: [Word; 2322] = [
     Word::HomeWritingSeconds,
     Word::HomeWritingMinutes,
     Word::HomeRunning,
-    Word::HomeBlocked,
     Word::HomeLandingQueue,
     Word::HomeLandedToday,
     Word::HomeTileNamedCount,
@@ -3656,12 +3648,6 @@ const ALL: [Word; 2322] = [
     Word::HomeTileQueued,
     Word::HomeTileIdle,
     Word::HomeTileQueuedIdle,
-    Word::HomeTileOnYou,
-    Word::HomeTileOnYouNow,
-    Word::HomeTileHeld,
-    Word::HomeTileHeldNow,
-    Word::HomeTileOnOthers,
-    Word::HomeTileOnOthersNow,
     Word::HomeTileMoved,
     Word::HomeTileMovedNow,
     Word::HomeTileBatchOne,
@@ -6023,7 +6009,6 @@ impl Word {
             Self::HomeWritingSeconds => 10261,
             Self::HomeWritingMinutes => 10262,
             Self::HomeRunning => 10212,
-            Self::HomeBlocked => 10213,
             Self::HomeLandingQueue => 10214,
             Self::HomeLandedToday => 10215,
             Self::HomeTileNamedCount => 10243,
@@ -6031,12 +6016,6 @@ impl Word {
             Self::HomeTileQueued => 10251,
             Self::HomeTileIdle => 10252,
             Self::HomeTileQueuedIdle => 10253,
-            Self::HomeTileOnYou => 10245,
-            Self::HomeTileOnYouNow => 10278,
-            Self::HomeTileHeld => 10246,
-            Self::HomeTileHeldNow => 10279,
-            Self::HomeTileOnOthers => 10247,
-            Self::HomeTileOnOthersNow => 10280,
             Self::HomeTileMoved => 10248,
             Self::HomeTileMovedNow => 10281,
             Self::HomeTileBatchOne => 10269,
@@ -8811,7 +8790,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeWritingSeconds => (&[b" \xc2\xb7 ", b" s"], &[Number]),
         Word::HomeWritingMinutes => (&[b" \xc2\xb7 ", b" min"], &[Number]),
         Word::HomeRunning => (&[b"Running"], &[]),
-        Word::HomeBlocked => (&[b"Blocked"], &[]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
         Word::HomeLandedToday => (&[b"Landed today"], &[]),
         Word::HomeTileNamedCount => (&[b"", b" ", b""], &[Name, Number]),
@@ -8819,12 +8797,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeTileQueued => (&[b"queued ", b""], &[Number]),
         Word::HomeTileIdle => (&[b"idle ", b""], &[Number]),
         Word::HomeTileQueuedIdle => (&[b"queued ", b" \xc2\xb7 idle ", b""], &[Number, Number]),
-        Word::HomeTileOnYou => (&[b"", b" on you, oldest ", b""], &[Number, Name]),
-        Word::HomeTileOnYouNow => (&[b"", b" on you"], &[Number]),
-        Word::HomeTileHeld => (&[b"", b" held, oldest ", b""], &[Number, Name]),
-        Word::HomeTileHeldNow => (&[b"", b" held"], &[Number]),
-        Word::HomeTileOnOthers => (&[b"", b" on others, oldest ", b""], &[Number, Name]),
-        Word::HomeTileOnOthersNow => (&[b"", b" on others"], &[Number]),
         Word::HomeTileMoved => (&[b"", b" moved ", b" ago"], &[Name, Name]),
         Word::HomeTileMovedNow => (&[b"", b" moved just now"], &[Name]),
         Word::HomeTileBatchOne => (&[b"batch of 1 change"], &[]),
