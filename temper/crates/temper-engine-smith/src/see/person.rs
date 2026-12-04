@@ -693,6 +693,11 @@ fn task_document(answer: &Answer) -> Option<&d::Task> {
         | Answer::None(_) => None,
     }
 }
+
+fn main_model(task: &d::Task) -> Option<u8> {
+    Some(task.llm.as_ref()?.first.main.model)
+}
+
 fn task_text(
     number_value: u64,
     answer: &Answer,
@@ -742,7 +747,7 @@ fn task_text(
             b"requested by: ",
             &requester,
             b"\nexecutor: ",
-            &executor(task.executor, task.llm.as_ref(), names, catalogue),
+            &executor(task.executor, main_model(task), names, catalogue),
             b"\nspent: ",
             &words::spent(&task.budget.numbers),
             b" of ",

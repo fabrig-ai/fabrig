@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x7c, 0xc7, 0xee, 0x42, 0x8f, 0x06, 0xc0, 0x37, 0xb7, 0x4d, 0x06, 0xb7, 0x12, 0xfd, 0x55, 0x59, 0xb0, 0xe5, 0x25,
-    0x01, 0xa7, 0xc5, 0x06, 0x59, 0x6c, 0xca, 0x59, 0xa4, 0x29, 0x0d, 0x38, 0xea,
+    0xbc, 0x4c, 0x68, 0xdd, 0x0e, 0x57, 0x79, 0x4c, 0x7f, 0x8d, 0x42, 0xf6, 0xbf, 0x83, 0xb7, 0xa4, 0x5a, 0xe6, 0xf2,
+    0x52, 0xd2, 0x57, 0x75, 0xb3, 0x5f, 0x6d, 0xed, 0x72, 0x23, 0x6b, 0xdf, 0xce,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -31,6 +31,7 @@ pub struct Limits {
     pub choices_choices: u32,
     pub change_contract_choices: u32,
     pub model_effort_speed_some: u32,
+    pub saved_effort_name_some: u32,
     pub llm_later_subagents: u32,
     pub llm_choice_subagents: u32,
     pub authority_segment_bytes: u32,
@@ -95,6 +96,7 @@ pub struct Limits {
     pub settings_instructions_some: u32,
     pub settings_dependencies: u32,
     pub settings_name_some: u32,
+    pub settings_effort_names_some: u32,
     pub history_reason: u32,
     pub rejected_person_proposal_reason: u32,
     pub person_proposal_reason: u32,
@@ -132,6 +134,7 @@ pub struct Limits {
     pub task_definition_waiting_on: u32,
     pub task_definition_added: u32,
     pub task_definition_name_some: u32,
+    pub task_definition_effort_names_some: u32,
     pub task_interests_holdings: u32,
     pub task_interests_delegates: u32,
     pub task_interests_result_followups: u32,
@@ -152,6 +155,7 @@ pub struct Limits {
     pub hot_definition_waiting_on: u32,
     pub hot_definition_added: u32,
     pub hot_definition_name_some: u32,
+    pub hot_definition_effort_names_some: u32,
     pub live_hot_started_from: u32,
     pub live_hot_connector_holdings: u32,
     pub live_cold_instructions_some: u32,
@@ -187,6 +191,7 @@ pub const CEILINGS: Limits = Limits {
     choices_choices: 64,
     change_contract_choices: 64,
     model_effort_speed_some: 32,
+    saved_effort_name_some: 32,
     llm_later_subagents: 64,
     llm_choice_subagents: 64,
     authority_segment_bytes: 4_096,
@@ -251,6 +256,7 @@ pub const CEILINGS: Limits = Limits {
     settings_instructions_some: 524_288,
     settings_dependencies: 64,
     settings_name_some: 256,
+    settings_effort_names_some: 130,
     history_reason: 524_288,
     rejected_person_proposal_reason: 524_288,
     person_proposal_reason: 524_288,
@@ -288,6 +294,7 @@ pub const CEILINGS: Limits = Limits {
     task_definition_waiting_on: 64,
     task_definition_added: 64,
     task_definition_name_some: 256,
+    task_definition_effort_names_some: 130,
     task_interests_holdings: 64,
     task_interests_delegates: 256,
     task_interests_result_followups: 1_024,
@@ -308,6 +315,7 @@ pub const CEILINGS: Limits = Limits {
     hot_definition_waiting_on: 64,
     hot_definition_added: 64,
     hot_definition_name_some: 256,
+    hot_definition_effort_names_some: 130,
     live_hot_started_from: 64,
     live_hot_connector_holdings: 128,
     live_cold_instructions_some: 524_288,
@@ -343,6 +351,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "choices_choices",
     "change_contract_choices",
     "model_effort_speed_some",
+    "saved_effort_name_some",
     "llm_later_subagents",
     "llm_choice_subagents",
     "authority_segment_bytes",
@@ -407,6 +416,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "settings_instructions_some",
     "settings_dependencies",
     "settings_name_some",
+    "settings_effort_names_some",
     "history_reason",
     "rejected_person_proposal_reason",
     "person_proposal_reason",
@@ -444,6 +454,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "task_definition_waiting_on",
     "task_definition_added",
     "task_definition_name_some",
+    "task_definition_effort_names_some",
     "task_interests_holdings",
     "task_interests_delegates",
     "task_interests_result_followups",
@@ -464,6 +475,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "hot_definition_waiting_on",
     "hot_definition_added",
     "hot_definition_name_some",
+    "hot_definition_effort_names_some",
     "live_hot_started_from",
     "live_hot_connector_holdings",
     "live_cold_instructions_some",
@@ -503,6 +515,7 @@ impl Limits {
             self.choices_choices,
             self.change_contract_choices,
             self.model_effort_speed_some,
+            self.saved_effort_name_some,
             self.llm_later_subagents,
             self.llm_choice_subagents,
             self.authority_segment_bytes,
@@ -567,6 +580,7 @@ impl Limits {
             self.settings_instructions_some,
             self.settings_dependencies,
             self.settings_name_some,
+            self.settings_effort_names_some,
             self.history_reason,
             self.rejected_person_proposal_reason,
             self.person_proposal_reason,
@@ -604,6 +618,7 @@ impl Limits {
             self.task_definition_waiting_on,
             self.task_definition_added,
             self.task_definition_name_some,
+            self.task_definition_effort_names_some,
             self.task_interests_holdings,
             self.task_interests_delegates,
             self.task_interests_result_followups,
@@ -624,6 +639,7 @@ impl Limits {
             self.hot_definition_waiting_on,
             self.hot_definition_added,
             self.hot_definition_name_some,
+            self.hot_definition_effort_names_some,
             self.live_hot_started_from,
             self.live_hot_connector_holdings,
             self.live_cold_instructions_some,
@@ -664,6 +680,7 @@ impl Limits {
             choices_choices: self.choices_choices.min(most),
             change_contract_choices: self.change_contract_choices.min(most),
             model_effort_speed_some: self.model_effort_speed_some.min(most),
+            saved_effort_name_some: self.saved_effort_name_some.min(most),
             llm_later_subagents: self.llm_later_subagents.min(most),
             llm_choice_subagents: self.llm_choice_subagents.min(most),
             authority_segment_bytes: self.authority_segment_bytes.min(most),
@@ -728,6 +745,7 @@ impl Limits {
             settings_instructions_some: self.settings_instructions_some.min(most),
             settings_dependencies: self.settings_dependencies.min(most),
             settings_name_some: self.settings_name_some.min(most),
+            settings_effort_names_some: self.settings_effort_names_some.min(most),
             history_reason: self.history_reason.min(most),
             rejected_person_proposal_reason: self.rejected_person_proposal_reason.min(most),
             person_proposal_reason: self.person_proposal_reason.min(most),
@@ -765,6 +783,7 @@ impl Limits {
             task_definition_waiting_on: self.task_definition_waiting_on.min(most),
             task_definition_added: self.task_definition_added.min(most),
             task_definition_name_some: self.task_definition_name_some.min(most),
+            task_definition_effort_names_some: self.task_definition_effort_names_some.min(most),
             task_interests_holdings: self.task_interests_holdings.min(most),
             task_interests_delegates: self.task_interests_delegates.min(most),
             task_interests_result_followups: self.task_interests_result_followups.min(most),
@@ -785,6 +804,7 @@ impl Limits {
             hot_definition_waiting_on: self.hot_definition_waiting_on.min(most),
             hot_definition_added: self.hot_definition_added.min(most),
             hot_definition_name_some: self.hot_definition_name_some.min(most),
+            hot_definition_effort_names_some: self.hot_definition_effort_names_some.min(most),
             live_hot_started_from: self.live_hot_started_from.min(most),
             live_hot_connector_holdings: self.live_hot_connector_holdings.min(most),
             live_cold_instructions_some: self.live_cold_instructions_some.min(most),
@@ -833,6 +853,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHOICES_CHOICES,
     paths::CHANGE_CONTRACT_CHOICES,
     paths::MODEL_EFFORT_SPEED,
+    paths::SAVED_EFFORT_NAME,
     paths::LLM_LATER_SUBAGENTS,
     paths::LLM_CHOICE_SUBAGENTS,
     paths::AUTHORITY_SEGMENT_BYTES,
@@ -897,6 +918,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::SETTINGS_INSTRUCTIONS,
     paths::SETTINGS_DEPENDENCIES,
     paths::SETTINGS_NAME,
+    paths::SETTINGS_EFFORT_NAMES,
     paths::HISTORY_REASON,
     paths::REJECTED_PERSON_PROPOSAL_REASON,
     paths::PERSON_PROPOSAL_REASON,
@@ -934,6 +956,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TASK_DEFINITION_WAITING_ON,
     paths::TASK_DEFINITION_ADDED,
     paths::TASK_DEFINITION_NAME,
+    paths::TASK_DEFINITION_EFFORT_NAMES,
     paths::TASK_INTERESTS_HOLDINGS,
     paths::TASK_INTERESTS_DELEGATES,
     paths::TASK_INTERESTS_RESULT_FOLLOWUPS,
@@ -954,6 +977,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::HOT_DEFINITION_WAITING_ON,
     paths::HOT_DEFINITION_ADDED,
     paths::HOT_DEFINITION_NAME,
+    paths::HOT_DEFINITION_EFFORT_NAMES,
     paths::LIVE_HOT_STARTED_FROM,
     paths::LIVE_HOT_CONNECTOR_HOLDINGS,
     paths::LIVE_COLD_INSTRUCTIONS,
@@ -1081,6 +1105,11 @@ pub mod paths {
     pub const MODEL_EFFORT_EFFORT: Path = Path::new("ModelEffort.effort");
     pub const MODEL_EFFORT_SPEED: Path = Path::new("ModelEffort.speed");
     pub const MODEL_EFFORT_TAIL: Path = Path::new("ModelEffort (tail)");
+    pub const SAVED_EFFORT_MODEL: Path = Path::new("SavedEffort.model");
+    pub const SAVED_EFFORT_POSITION: Path = Path::new("SavedEffort.position");
+    pub const SAVED_EFFORT_NAME: Path = Path::new("SavedEffort.name");
+    pub const SAVED_EFFORT_HELD_DEFAULT: Path = Path::new("SavedEffort.held_default");
+    pub const SAVED_EFFORT_TAIL: Path = Path::new("SavedEffort (tail)");
     pub const LLM_LATER_MAIN: Path = Path::new("LlmLater.main");
     pub const LLM_LATER_SUBAGENTS: Path = Path::new("LlmLater.subagents");
     pub const LLM_LATER_TAIL: Path = Path::new("LlmLater (tail)");
@@ -1495,6 +1524,7 @@ pub mod paths {
     pub const SETTINGS_AUTHORITY: Path = Path::new("Settings.authority");
     pub const SETTINGS_LLM: Path = Path::new("Settings.llm");
     pub const SETTINGS_NAME: Path = Path::new("Settings.name");
+    pub const SETTINGS_EFFORT_NAMES: Path = Path::new("Settings.effort_names");
     pub const SETTINGS_TAIL: Path = Path::new("Settings (tail)");
     pub const AMENDMENT_HISTORY_BEFORE: Path = Path::new("AmendmentHistory.before");
     pub const AMENDMENT_HISTORY_AFTER: Path = Path::new("AmendmentHistory.after");
@@ -1948,6 +1978,7 @@ pub mod paths {
     pub const TASK_DEFINITION_WAITING_ON: Path = Path::new("TaskDefinition.waiting_on");
     pub const TASK_DEFINITION_ADDED: Path = Path::new("TaskDefinition.added");
     pub const TASK_DEFINITION_NAME: Path = Path::new("TaskDefinition.name");
+    pub const TASK_DEFINITION_EFFORT_NAMES: Path = Path::new("TaskDefinition.effort_names");
     pub const TASK_DEFINITION_TAIL: Path = Path::new("TaskDefinition (tail)");
     pub const INBOX_ITEM_TAG: Path = Path::new("InboxItem (tag)");
     pub const TASK_INTERESTS_HOLDINGS: Path = Path::new("TaskInterests.holdings");
@@ -2054,6 +2085,7 @@ pub mod paths {
     pub const HOT_DEFINITION_WAITING_ON: Path = Path::new("HotDefinition.waiting_on");
     pub const HOT_DEFINITION_ADDED: Path = Path::new("HotDefinition.added");
     pub const HOT_DEFINITION_NAME: Path = Path::new("HotDefinition.name");
+    pub const HOT_DEFINITION_EFFORT_NAMES: Path = Path::new("HotDefinition.effort_names");
     pub const HOT_DEFINITION_TAIL: Path = Path::new("HotDefinition (tail)");
     pub const LIVE_HOT_ACTIVATION_OPEN: Path = Path::new("LiveHot.activation_open");
     pub const LIVE_HOT_SESSION: Path = Path::new("LiveHot.session");
@@ -4444,6 +4476,70 @@ impl Record for ModelEffort {
             model: field::read(field::U8, limits, reader, paths::MODEL_EFFORT_MODEL)?,
             effort: field::read(field::Optional { item: field::U8 }, limits, reader, paths::MODEL_EFFORT_EFFORT)?,
             speed: field::read(field::Optional { item: field::Bytes { limit: limits.model_effort_speed_some.min(CEILINGS.model_effort_speed_some) } }, limits, reader, paths::MODEL_EFFORT_SPEED)?,
+        })
+    }
+}
+
+// Type: SavedEffort.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SavedEffort {
+    pub model: u8,
+    pub position: Option<u8>,
+    pub name: Option<Box<[u8]>>,
+    pub held_default: bool,
+}
+
+// Record: SavedEffort.
+impl SavedEffort {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, saved_effort_name_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for SavedEffort {
+    type Limits = Limits;
+    const TAIL: Path = paths::SAVED_EFFORT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SavedEffort")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SavedEffort")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U8, &self.model, limits, out, paths::SAVED_EFFORT_MODEL)?;
+        field::write(field::Optional { item: field::U8 }, &self.position, limits, out, paths::SAVED_EFFORT_POSITION)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.saved_effort_name_some.min(CEILINGS.saved_effort_name_some) } }, &self.name, limits, out, paths::SAVED_EFFORT_NAME)?;
+        field::write(field::Boolean, &self.held_default, limits, out, paths::SAVED_EFFORT_HELD_DEFAULT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            model: field::read(field::U8, limits, reader, paths::SAVED_EFFORT_MODEL)?,
+            position: field::read(field::Optional { item: field::U8 }, limits, reader, paths::SAVED_EFFORT_POSITION)?,
+            name: field::read(field::Optional { item: field::Bytes { limit: limits.saved_effort_name_some.min(CEILINGS.saved_effort_name_some) } }, limits, reader, paths::SAVED_EFFORT_NAME)?,
+            held_default: field::read(field::Boolean, limits, reader, paths::SAVED_EFFORT_HELD_DEFAULT)?,
         })
     }
 }
@@ -12426,6 +12522,7 @@ pub struct Settings {
     pub authority: Authority,
     pub llm: Option<LlmChoice>,
     pub name: Option<Box<[u8]>>,
+    pub effort_names: Option<List<SavedEffort>>,
 }
 
 // Record: Settings.
@@ -12448,11 +12545,14 @@ impl Settings {
         skein_codec::bounds::Node::Option { item: 13 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_name_some) },
         skein_codec::bounds::Node::Option { item: 15 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 11, 12, 14, 16] },
+        skein_codec::bounds::Node::Named("SavedEffort"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, settings_effort_names_some), item: 17, size: size_of::<SavedEffort>() },
+        skein_codec::bounds::Node::Option { item: 18 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 11, 12, 14, 16, 19] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 196;
+    pub const ENCODED_AT_ZERO: u64 = 201;
 }
 
 impl Record for Settings {
@@ -12487,6 +12587,7 @@ impl Record for Settings {
         field::write(field::Nested, &self.authority, limits, out, paths::SETTINGS_AUTHORITY)?;
         field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::SETTINGS_LLM)?;
         field::write(field::Optional { item: field::Text { limit: limits.settings_name_some.min(CEILINGS.settings_name_some) } }, &self.name, limits, out, paths::SETTINGS_NAME)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.settings_effort_names_some.min(CEILINGS.settings_effort_names_some), minimum: 4, item: field::Nested } }, &self.effort_names, limits, out, paths::SETTINGS_EFFORT_NAMES)?;
         Ok(())
     }
 
@@ -12502,6 +12603,7 @@ impl Record for Settings {
             authority: field::read(field::Nested, limits, reader, paths::SETTINGS_AUTHORITY)?,
             llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTINGS_LLM)?,
             name: field::read(field::Optional { item: field::Text { limit: limits.settings_name_some.min(CEILINGS.settings_name_some) } }, limits, reader, paths::SETTINGS_NAME)?,
+            effort_names: field::read(field::Optional { item: field::Sequence { limit: limits.settings_effort_names_some.min(CEILINGS.settings_effort_names_some), minimum: 4, item: field::Nested } }, limits, reader, paths::SETTINGS_EFFORT_NAMES)?,
         })
     }
 }
@@ -12522,7 +12624,7 @@ impl AmendmentHistory {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 392;
+    pub const ENCODED_AT_ZERO: u64 = 402;
 }
 
 impl Record for AmendmentHistory {
@@ -12590,7 +12692,7 @@ impl History {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 778;
+    pub const ENCODED_AT_ZERO: u64 = 788;
 }
 
 impl Record for History {
@@ -19744,6 +19846,7 @@ pub struct TaskDefinition {
     pub waiting_on: List<Number>,
     pub added: List<Added>,
     pub name: Option<Box<[u8]>>,
+    pub effort_names: Option<List<SavedEffort>>,
 }
 
 // Record: TaskDefinition.
@@ -19781,11 +19884,14 @@ impl TaskDefinition {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_definition_added), item: 28, size: size_of::<Added>() },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, task_definition_name_some) },
         skein_codec::bounds::Node::Option { item: 30 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 21, 22, 23, 25, 27, 29, 31] },
+        skein_codec::bounds::Node::Named("SavedEffort"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_definition_effort_names_some), item: 32, size: size_of::<SavedEffort>() },
+        skein_codec::bounds::Node::Option { item: 33 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 21, 22, 23, 25, 27, 29, 31, 34] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 373;
+    pub const ENCODED_AT_ZERO: u64 = 378;
 }
 
 impl Record for TaskDefinition {
@@ -19831,6 +19937,7 @@ impl Record for TaskDefinition {
         field::write(field::Sequence { limit: limits.task_definition_waiting_on.min(CEILINGS.task_definition_waiting_on), minimum: 8, item: field::Nested }, &self.waiting_on, limits, out, paths::TASK_DEFINITION_WAITING_ON)?;
         field::write(field::Sequence { limit: limits.task_definition_added.min(CEILINGS.task_definition_added), minimum: 21, item: field::Nested }, &self.added, limits, out, paths::TASK_DEFINITION_ADDED)?;
         field::write(field::Optional { item: field::Text { limit: limits.task_definition_name_some.min(CEILINGS.task_definition_name_some) } }, &self.name, limits, out, paths::TASK_DEFINITION_NAME)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.task_definition_effort_names_some.min(CEILINGS.task_definition_effort_names_some), minimum: 4, item: field::Nested } }, &self.effort_names, limits, out, paths::TASK_DEFINITION_EFFORT_NAMES)?;
         Ok(())
     }
 
@@ -19857,6 +19964,7 @@ impl Record for TaskDefinition {
             waiting_on: field::read(field::Sequence { limit: limits.task_definition_waiting_on.min(CEILINGS.task_definition_waiting_on), minimum: 8, item: field::Nested }, limits, reader, paths::TASK_DEFINITION_WAITING_ON)?,
             added: field::read(field::Sequence { limit: limits.task_definition_added.min(CEILINGS.task_definition_added), minimum: 21, item: field::Nested }, limits, reader, paths::TASK_DEFINITION_ADDED)?,
             name: field::read(field::Optional { item: field::Text { limit: limits.task_definition_name_some.min(CEILINGS.task_definition_name_some) } }, limits, reader, paths::TASK_DEFINITION_NAME)?,
+            effort_names: field::read(field::Optional { item: field::Sequence { limit: limits.task_definition_effort_names_some.min(CEILINGS.task_definition_effort_names_some), minimum: 4, item: field::Nested } }, limits, reader, paths::TASK_DEFINITION_EFFORT_NAMES)?,
         })
     }
 }
@@ -20447,7 +20555,7 @@ impl BeforeTalk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1599;
+    pub const ENCODED_AT_ZERO: u64 = 1604;
 }
 
 impl Record for BeforeTalk {
@@ -20587,7 +20695,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1686;
+    pub const ENCODED_AT_ZERO: u64 = 1691;
 }
 
 impl Record for TaskRecord {
@@ -20794,6 +20902,7 @@ pub struct HotDefinition {
     pub waiting_on: List<Number>,
     pub added: List<Added>,
     pub name: Option<Box<[u8]>>,
+    pub effort_names: Option<List<SavedEffort>>,
 }
 
 // Record: HotDefinition.
@@ -20828,11 +20937,14 @@ impl HotDefinition {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, hot_definition_added), item: 25, size: size_of::<Added>() },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, hot_definition_name_some) },
         skein_codec::bounds::Node::Option { item: 27 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 22, 24, 26, 28] },
+        skein_codec::bounds::Node::Named("SavedEffort"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, hot_definition_effort_names_some), item: 29, size: size_of::<SavedEffort>() },
+        skein_codec::bounds::Node::Option { item: 30 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 22, 24, 26, 28, 31] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 272;
+    pub const ENCODED_AT_ZERO: u64 = 277;
 }
 
 impl Record for HotDefinition {
@@ -20875,6 +20987,7 @@ impl Record for HotDefinition {
         field::write(field::Sequence { limit: limits.hot_definition_waiting_on.min(CEILINGS.hot_definition_waiting_on), minimum: 8, item: field::Nested }, &self.waiting_on, limits, out, paths::HOT_DEFINITION_WAITING_ON)?;
         field::write(field::Sequence { limit: limits.hot_definition_added.min(CEILINGS.hot_definition_added), minimum: 21, item: field::Nested }, &self.added, limits, out, paths::HOT_DEFINITION_ADDED)?;
         field::write(field::Optional { item: field::Text { limit: limits.hot_definition_name_some.min(CEILINGS.hot_definition_name_some) } }, &self.name, limits, out, paths::HOT_DEFINITION_NAME)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.hot_definition_effort_names_some.min(CEILINGS.hot_definition_effort_names_some), minimum: 4, item: field::Nested } }, &self.effort_names, limits, out, paths::HOT_DEFINITION_EFFORT_NAMES)?;
         Ok(())
     }
 
@@ -20898,6 +21011,7 @@ impl Record for HotDefinition {
             waiting_on: field::read(field::Sequence { limit: limits.hot_definition_waiting_on.min(CEILINGS.hot_definition_waiting_on), minimum: 8, item: field::Nested }, limits, reader, paths::HOT_DEFINITION_WAITING_ON)?,
             added: field::read(field::Sequence { limit: limits.hot_definition_added.min(CEILINGS.hot_definition_added), minimum: 21, item: field::Nested }, limits, reader, paths::HOT_DEFINITION_ADDED)?,
             name: field::read(field::Optional { item: field::Text { limit: limits.hot_definition_name_some.min(CEILINGS.hot_definition_name_some) } }, limits, reader, paths::HOT_DEFINITION_NAME)?,
+            effort_names: field::read(field::Optional { item: field::Sequence { limit: limits.hot_definition_effort_names_some.min(CEILINGS.hot_definition_effort_names_some), minimum: 4, item: field::Nested } }, limits, reader, paths::HOT_DEFINITION_EFFORT_NAMES)?,
         })
     }
 }
@@ -20959,7 +21073,7 @@ impl LiveHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1602;
+    pub const ENCODED_AT_ZERO: u64 = 1607;
 }
 
 impl Record for LiveHot {
@@ -22296,7 +22410,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1687;
+    pub const ENCODED_AT_ZERO: u64 = 1692;
 }
 
 impl Record for Value {
@@ -22450,7 +22564,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1693;
+    pub const ENCODED_AT_ZERO: u64 = 1698;
 }
 
 impl Record for Row {
@@ -26560,6 +26674,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Row", nodes: Row::SHAPE },
     skein_codec::bounds::Declaration { name: "Run", nodes: Run::SHAPE },
     skein_codec::bounds::Declaration { name: "RunSources", nodes: RunSources::SHAPE },
+    skein_codec::bounds::Declaration { name: "SavedEffort", nodes: SavedEffort::SHAPE },
     skein_codec::bounds::Declaration { name: "SavedResource", nodes: SavedResource::SHAPE },
     skein_codec::bounds::Declaration { name: "Scopes", nodes: Scopes::SHAPE },
     skein_codec::bounds::Declaration { name: "Segment", nodes: Segment::SHAPE },
@@ -26661,6 +26776,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.choices_choices,
     CEILINGS.change_contract_choices,
     CEILINGS.model_effort_speed_some,
+    CEILINGS.saved_effort_name_some,
     CEILINGS.llm_later_subagents,
     CEILINGS.llm_choice_subagents,
     CEILINGS.authority_segment_bytes,
@@ -26725,6 +26841,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.settings_instructions_some,
     CEILINGS.settings_dependencies,
     CEILINGS.settings_name_some,
+    CEILINGS.settings_effort_names_some,
     CEILINGS.history_reason,
     CEILINGS.rejected_person_proposal_reason,
     CEILINGS.person_proposal_reason,
@@ -26762,6 +26879,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.task_definition_waiting_on,
     CEILINGS.task_definition_added,
     CEILINGS.task_definition_name_some,
+    CEILINGS.task_definition_effort_names_some,
     CEILINGS.task_interests_holdings,
     CEILINGS.task_interests_delegates,
     CEILINGS.task_interests_result_followups,
@@ -26782,6 +26900,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.hot_definition_waiting_on,
     CEILINGS.hot_definition_added,
     CEILINGS.hot_definition_name_some,
+    CEILINGS.hot_definition_effort_names_some,
     CEILINGS.live_hot_started_from,
     CEILINGS.live_hot_connector_holdings,
     CEILINGS.live_cold_instructions_some,

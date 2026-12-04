@@ -562,24 +562,10 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
     own.effort = Some(b"low".as_slice().into());
     core.settings.configured_mut().models[usize::from(OWN)] = own.clone();
     core.settings.current_mut().test_charter_mut(CHARTER).policy.alternatives = Box::new([own.clone()]);
-    let main_efforts = u8::try_from(core.settings.configured().models[0].efforts.len()).unwrap();
-    let mut charter = tasks::CharterModels {
-        number: CHARTER,
-        revision: HELD,
-        resumes: false,
-        models: Some(Box::new([0, OWN])),
-        models_without_efforts: Box::default(),
-        speeds: Box::default(),
-    };
-    send_task(
-        &mut core,
-        &limits,
-        tasks::Event::Charters {
-            newest: HELD,
-            charters: Box::new([charter.clone()]),
-            efforts: Box::new([main_efforts, 2]),
-        },
-    );
+    let settings = core.settings.configured();
+    let charter = charters::one_models(core.charter(CHARTER).unwrap(), HELD, settings);
+    let efforts = charters::efforts(settings);
+    send_task(&mut core, &limits, tasks::Event::Charters { newest: HELD, charters: Box::new([charter]), efforts });
     let mut row = new_row(&core, WITH_SET, tasks::Funder::Period { project: 1, period: 1 }, None);
     row.llm = Some(tasks::LlmChoice {
         main: tasks::ModelEffort { model: OWN, effort: Some(OWN_ONLY_EFFORT), speed: None },
@@ -599,16 +585,10 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
     stock.effort = Some(b"medium".as_slice().into());
     let original_main = core.settings.configured().models[0].clone();
     core.settings.configured_mut().models = Box::new([original_main, Model::hole(), stock]);
-    charter.models = Some(Box::new([0, STOCK]));
-    send_task(
-        &mut core,
-        &limits,
-        tasks::Event::Charters {
-            newest: HELD + 1,
-            charters: Box::new([charter]),
-            efforts: Box::new([main_efforts, 0, 1]),
-        },
-    );
+    let settings = core.settings.configured();
+    let charter = charters::one_models(core.charter(CHARTER).unwrap(), HELD, settings);
+    let efforts = charters::efforts(settings);
+    send_task(&mut core, &limits, tasks::Event::Charters { newest: HELD + 1, charters: Box::new([charter]), efforts });
     send_task(
         &mut core,
         &limits,
@@ -619,6 +599,7 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
                     to: STOCK,
                     efforts: Box::new([Some(STOCK_DEFAULT), Some(STOCK_DEFAULT)]),
                     unset: Some(STOCK_DEFAULT),
+                    stock_efforts: Box::new([skein_lib::Name::from_checked(b"medium").expect("fixture effort")]),
                     speeds: Box::default(),
                 }]),
             }),
@@ -644,4 +625,8 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
     );
     assert_eq!(core.tasks.task(WITH_SET).expect("parked task").settings.run, None);
     assert_eq!(core.chosen_policy(WITH_SET).model, own);
+    let row = core.tasks.task(WITH_SET).unwrap();
+    let shown = core.document_llm(row).unwrap().first.main;
+    assert_eq!(shown.model, STOCK);
+    assert_eq!(shown.effort.unwrap().as_bytes(), b"low");
 }

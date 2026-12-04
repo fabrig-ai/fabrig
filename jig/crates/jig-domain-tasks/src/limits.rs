@@ -197,7 +197,7 @@ pub fn valid(limits: &Limits, kept: crate::Kept) -> bool {
         && crate::activity::line_bytes_limit(limits).is_some()
         && crate::waits::valid(limits)
         && limits.tasks.checked_mul(4).is_some()
-        && charter_capacity(limits, kept).is_some()
+        && effort_tables_bound(limits, kept).is_some()
 }
 
 pub(crate) fn timer_capacity(limits: &Limits) -> Option<u32> {
@@ -206,6 +206,19 @@ pub(crate) fn timer_capacity(limits: &Limits) -> Option<u32> {
 
 pub(crate) fn charter_capacity(limits: &Limits, kept: crate::Kept) -> Option<u32> {
     limits.charters.checked_mul(2)?.checked_add(kept.versions)
+}
+
+/// The nested effort allocations, including both tables during replacement (domain/engine/settings.md, 8).
+fn effort_tables_bound(limits: &Limits, kept: crate::Kept) -> Option<usize> {
+    use alloc::boxed::Box;
+    use jig_domain_contract::settings::{EFFORT_BYTES, EFFORTS};
+    use skein_lib::Name;
+
+    const _: () = assert!(EFFORT_BYTES == 32, "effort names fit their inline capacity");
+    let row = size_of::<Box<[Name<32>]>>()
+        .checked_add(skein_lib::length::usize_of(EFFORTS).checked_mul(size_of::<Name<32>>())?)?;
+    let tables = usize::try_from(charter_capacity(limits, kept)?).ok()?.checked_add(1)?;
+    tables.checked_mul(skein_lib::length::usize_of(crate::MODELS))?.checked_mul(row)?.checked_mul(2)
 }
 
 #[cfg(test)]

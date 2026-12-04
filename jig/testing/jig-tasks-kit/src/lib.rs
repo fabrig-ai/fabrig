@@ -12,7 +12,7 @@ pub mod stories;
 pub mod trace;
 mod world;
 pub use world::{
-    EFFORTS, Frozen, LIMITS, RETRY, Reply, World, authority, charters, domain, run_story, run_story_choices,
+    Frozen, LIMITS, RETRY, Reply, World, authority, charters, domain, efforts, run_story, run_story_choices,
     run_story_facts, run_story_traced, task,
 };
 

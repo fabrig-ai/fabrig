@@ -89,21 +89,35 @@ pub fn authority() -> Authority {
     }
 }
 
+fn levels(names: &[&[u8]]) -> tasks::EffortLevels {
+    let names: Box<[_]> = names.iter().map(|name| Box::from(*name)).collect();
+    tasks::EffortLevels::new(&names)
+}
+
 /// The configured models' declared efforts, in configuration's order: model 0 declares two,
 /// model 1 none, model 2 one and model 3 none (domain/tasks/README.md, section 3).
-pub const EFFORTS: [u8; 4] = [2, 0, 1, 0];
+#[must_use]
+pub fn efforts() -> Box<[tasks::EffortLevels]> {
+    Box::new([
+        levels(&[b"low", b"high"]),
+        tasks::EffortLevels::empty(),
+        levels(&[b"low"]),
+        tasks::EffortLevels::empty(),
+    ])
+}
 
 /// The configured charters and their models: charter 1 lists models 0, 1 and 2, in that order,
 /// and charter 2 model 3.
 #[must_use]
 pub fn charters() -> Box<[CharterModels]> {
+    let efforts = efforts();
     Box::new([
         CharterModels {
             resumes: false,
             number: 1,
             revision: 1,
             models: Some(Box::new([0, 1, 2])),
-            models_without_efforts: Box::default(),
+            efforts: efforts[..3].into(),
             speeds: Box::default(),
         },
         CharterModels {
@@ -111,16 +125,16 @@ pub fn charters() -> Box<[CharterModels]> {
             number: 2,
             revision: 1,
             models: Some(Box::new([3])),
-            models_without_efforts: Box::default(),
+            efforts: efforts[3..].into(),
             speeds: Box::default(),
         },
     ])
 }
 
-/// A tasks domain configured with `charters` and `EFFORTS`.
+/// A tasks domain configured with `charters` and `efforts`.
 #[must_use]
 pub fn domain(limits: &Limits, seed: u64) -> Domain {
-    Domain::new(limits, jig_domain_tasks::Kept { revisions: 4, versions: 8 }, seed, 1, charters(), Box::new(EFFORTS))
+    Domain::new(limits, jig_domain_tasks::Kept { revisions: 4, versions: 8 }, seed, 1, charters(), efforts())
 }
 
 #[must_use]

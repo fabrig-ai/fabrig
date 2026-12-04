@@ -40,6 +40,19 @@ fn exponential_equal_jitter_saturates_without_overflow_and_replays() {
     }
 }
 
+fn effort_levels(names: &[&[u8]]) -> crate::EffortLevels {
+    let mut declared = skein_lib::List::with_capacity(u32::try_from(names.len()).expect("fixture effort count"));
+    for &name in names {
+        declared.push(Box::from(name)).expect("one per fixture effort");
+    }
+    crate::EffortLevels::new(declared.as_slice())
+}
+
+/// The one configured test model declares no effort.
+pub(crate) fn efforts() -> Box<[crate::EffortLevels]> {
+    Box::new([crate::EffortLevels::empty()])
+}
+
 /// One configured charter, number 1, with the one configured model, which declares no effort.
 pub(crate) fn charters() -> Box<[crate::CharterModels]> {
     Box::new([crate::CharterModels {
@@ -47,7 +60,7 @@ pub(crate) fn charters() -> Box<[crate::CharterModels]> {
         number: 1,
         revision: 1,
         models: Some(Box::new([0])),
-        models_without_efforts: Box::default(),
+        efforts: efforts(),
         speeds: Box::default(),
     }])
 }
@@ -154,7 +167,7 @@ fn valid_refuses_each_unrepresentable_limit() {
 fn revision_holders_are_sized_by_the_core_retention() {
     // Four retained revisions plus the newest (domain/engine/settings.md, 8).
     const HOLDERS: u32 = 5;
-    let domain = crate::Domain::new(&revisions::LIMITS, KEPT, 91, 1, charters(), Box::new([0]));
+    let domain = crate::Domain::new(&revisions::LIMITS, KEPT, 91, 1, charters(), efforts());
     assert_eq!(domain.holders.capacity(), HOLDERS);
 }
 

@@ -6,7 +6,7 @@ use crate::{
     Active, Closing, Executor, Limits, Party, Phase, Problem, Refusal, Request, Stage, Stored, TaskRecord, Was,
 };
 use alloc::boxed::Box;
-use skein_lib::{Env, Queue};
+use skein_lib::{Env, List, Queue};
 
 pub(crate) mod failure;
 pub(crate) mod fit;
@@ -300,11 +300,17 @@ pub(crate) fn check(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Requ
     if let Err(failure) = crate::funders::restore_fits(domain) {
         return failed(domain, failure, out);
     }
-    for (number, _) in &domain.names {
-        let task = record(domain, *number).expect("name indexes task");
-        let checked = linked_fit(domain, &env.limits, task);
-        if let Err(cause) = checked {
-            return failed(domain, crate::RestoreFailure { key: crate::Key::Live(*number), cause }, out);
+    let mut bindings = List::with_capacity(domain.names.len());
+    for (&number, _) in &domain.names {
+        let task = record(domain, number).expect("name indexes task");
+        let checked = match linked_fit(domain, &env.limits, task) {
+            Ok(()) => fit::choice(domain, task),
+            Err(cause) => Err(cause),
+        };
+        match checked {
+            Ok(Some(names)) => bindings.push((number, names)).expect("one binding per live task"),
+            Ok(None) => {}
+            Err(cause) => return failed(domain, crate::RestoreFailure { key: crate::Key::Live(number), cause }, out),
         }
     }
     for (&root, _) in &domain.works {
@@ -316,8 +322,29 @@ pub(crate) fn check(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Requ
             );
         }
     }
+    let mut migrated = List::with_capacity(bindings.len());
+    for (number, names) in bindings.into_boxed() {
+        let task = task_mut(domain, number).expect("linked live task");
+        task.record.agent_mut().expect("only agents have choices").effort_names = Some(names);
+        migrated.push(number).expect("one save candidate per binding");
+    }
     crate::waits::restore(domain, env, out);
+    for number in migrated.into_boxed() {
+        save_migrated(domain, number, out);
+    }
     domain.startup = Startup::Checked;
+}
+
+fn save_migrated(domain: &mut Domain, number: u64, out: &mut Queue<Request>) {
+    let task = task_mut(domain, number).expect("migrated live task");
+    let published = task.published.as_mut().expect("restore caches the loaded row");
+    if published.effort_names().is_some() {
+        return; // A wait repair already saved the bound row.
+    }
+    published.agent_mut().expect("only agents have choices").effort_names =
+        Some(Box::from(task.record.effort_names().expect("migration installed the binding")));
+    // Binding does not change the task's revision or last-change clock.
+    out.push(Request::Save { record: Stored::Live(Box::new(task.record.clone())) });
 }
 
 fn linked_fit(domain: &Domain, limits: &Limits, task: &TaskRecord) -> Result<(), crate::RestoreCause> {
@@ -344,8 +371,7 @@ fn linked_fit(domain: &Domain, limits: &Limits, task: &TaskRecord) -> Result<(),
     }
     fit::bound(crate::RestoreBound::ProjectTasks, tasks, u64::from(limits.project_tasks))?;
     fit::bound(crate::RestoreBound::ProjectGoals, goals, u64::from(limits.project_goals))?;
-    fit::linked_inbox(domain, limits, task)?;
-    fit::choice(domain, task)
+    fit::linked_inbox(domain, limits, task)
 }
 
 pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {

@@ -6,7 +6,9 @@
 )]
 
 use jig_domain_core_vocabulary::{Model, Speed};
-use jig_domain_tasks::{CharterModels, DeclaredSpeed, Domain, Kept, LlmChoice, LlmLater, ModelEffort, Models};
+use jig_domain_tasks::{
+    CharterModels, DeclaredSpeed, Domain, EffortLevels, Kept, LlmChoice, LlmLater, ModelEffort, Models,
+};
 use skein_lib::Name;
 use temper_engine_domain_ways::work::models::{Offers, recipe_choice};
 use temper_protocol_temper_dir::read_llm;
@@ -42,11 +44,12 @@ impl Fixture {
             charter.policy.model.effort = Some(b"high".as_slice().into());
         }
         charter.policy.alternatives = extra.into_iter().map(|i| catalogue[usize::from(i)].clone()).collect();
+        let levels = |model: &Model| EffortLevels::new(&model.efforts);
         let version = CharterModels {
             number: CHARTER,
             revision: 2,
             resumes,
-            models_without_efforts: Box::default(),
+            efforts: configured.iter().map(|&i| levels(&catalogue[usize::from(i)])).collect(),
             speeds: configured
                 .iter()
                 .flat_map(|i| {
@@ -66,7 +69,7 @@ impl Fixture {
             1,
             2,
             Box::new([version]),
-            Box::new(catalogue.each_ref().map(|model| u8::try_from(model.efforts.len()).unwrap())),
+            Box::new(catalogue.each_ref().map(levels)),
         );
         let mut charters = Offers::new();
         charters.push(&charter);

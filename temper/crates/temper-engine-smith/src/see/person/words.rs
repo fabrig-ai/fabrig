@@ -56,7 +56,7 @@ pub(super) fn kind(label: u32, contract: Option<&d::ContractLine>, executor: tas
 }
 pub(super) fn executor(
     value: tasks::Executor,
-    llm: Option<&tasks::LlmChoice>,
+    main_model: Option<u8>,
     names: &SeeNames,
     catalogue: &[CatalogueModel],
 ) -> Box<[u8]> {
@@ -69,8 +69,8 @@ pub(super) fn executor(
                     break;
                 }
             }
-            if let Some(llm) = llm {
-                let wanted = u32::from(llm.main.model).checked_add(1).expect("model index fits");
+            if let Some(main_model) = main_model {
+                let wanted = u32::from(main_model).checked_add(1).expect("model index fits");
                 for model in catalogue {
                     if model.number == wanted {
                         text = join(&[&text, b", on ", &short(&model.model.name, false)]);

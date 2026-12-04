@@ -59,8 +59,7 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, numbe
         return refused(to, Some(number), Refusal::State, out);
     }
     if moves && task.record.settings.task != newest {
-        crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Rules, out);
-        task.record.settings.task = newest;
+        crate::settings_moves::advance(&mut task.record, newest, env, out);
     }
     task.record.settings.run = Some(task.record.settings.task);
     task.record.phase = Phase::Active(Active::Preparing);

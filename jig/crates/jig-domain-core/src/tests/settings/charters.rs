@@ -172,6 +172,7 @@ pub(in crate::tests) fn context(task: u64, charter: u32) -> Box<tasks::RunContex
         added: Box::new([]),
         pending: Box::new([]),
         llm: None,
+        effort_names: None,
         payer: tasks::Payer::Party(1),
         task,
         root: task,

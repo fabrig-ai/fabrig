@@ -16,6 +16,8 @@ use jig_test_domain as root;
 use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, Queue, ReplyTo, Token};
 
+pub(super) mod effort_replay;
+
 fn configured(count: u32) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = configuration();
     limits.engine.settings.alternatives = 7;
@@ -742,6 +744,119 @@ fn a_reordered_speed_list_keeps_the_runs_named_speed() {
     assert_eq!(assigned.task, task);
     assert_eq!(assigned.run.policy.model.run_speed(), Some(&expected));
     fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+fn effort_fixture() -> (root::Config, root::Limits) {
+    let (mut config, limits) = configured(2);
+    let model = &mut config.core.defaults.models[1].model;
+    model.efforts = Box::new([Box::from(b"high".as_slice()), Box::from(b"low".as_slice())]);
+    model.effort = Some(Box::from(b"high".as_slice()));
+    let charter = &mut config.core.defaults.charters[0];
+    charter.policy.alternatives = Box::new([model.clone()]);
+    charter.policy.resume = false;
+    charter.policy.reserve_turns = 0;
+    config.core.settings.models = s::catalogue::rows(&config.core.defaults.models);
+    (config, limits)
+}
+
+fn choose_high() -> people::LlmChoice {
+    let mut choice = model_choice(1, &[]);
+    choice.main.effort = Some(0);
+    choice
+}
+
+#[test]
+fn reordering_efforts_moves_the_task_without_rebinding_its_token() {
+    let (config, limits) = effort_fixture();
+    let (mut world, signed) = start_with(jig_core_world::clone_configuration(&config), &limits);
+    let choice = choose_high();
+    let task = make_choice(&mut world, signed, 90, Some(choice.clone()));
+    let admitted = fixtures::live_row(&world, task).llm().cloned();
+    let saved = [tasks::SavedEffort {
+        model: choice.main.model,
+        position: choice.main.effort,
+        name: skein_lib::Name::from_checked(b"high"),
+        held_default: false,
+    }];
+    assert_eq!(fixtures::live_row(&world, task).effort_names(), Some(saved.as_slice()));
+    let mut reordered = entry(&world, 2);
+    reordered.model.efforts.reverse();
+    apply(&mut world, signed, set(reordered));
+    let reply = ask(
+        &mut world,
+        signed,
+        91,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MoveToNewest { revision: 1 },
+        ),
+    );
+    assert_eq!(reply, people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved: 1, stayed: 0 }));
+    restart(&mut world, config);
+    let core = domain_test::core_mut(&mut world.domain);
+    let row = core.tasks.task(task).expect("restored task");
+    assert_eq!(row.settings, tasks::SettingsRevision { task: 2, run: None });
+    assert_eq!(row.llm(), admitted.as_ref());
+    assert_eq!(row.effort_names(), Some(saved.as_slice()));
+    let signed = sign_in(&mut world);
+    let document = super::settings::settings_task_document(&mut world, signed, task);
+    assert_eq!(document.settings.expect("task revision").task, 2);
+    assert_eq!(document.llm.expect("admitted choice").first.main.effort, skein_lib::Name::from_checked(b"high"));
+}
+
+#[test]
+fn running_moves_keep_revisions_held_by_a_later_effort_and_by_absence() {
+    use super::settings::moving_change;
+
+    let (config, limits) = effort_fixture();
+    let (mut world, signed) = start_with(config, &limits);
+    let mut choice = choose_high();
+    choice.later = Some(people::LlmLater {
+        main: choice.main,
+        subagents: Box::new([people::ModelEffort { effort: Some(1), ..choice.main }]),
+    });
+    let later = make_choice(&mut world, signed, 90, Some(choice));
+    host(&mut world);
+    let old = world.assigned.as_ref().expect("first run");
+    assert_eq!((old.task, old.run.revision), (later, 1));
+    let old_policy = old.run.policy.clone();
+    let sibling = make_choice(&mut world, signed, 91, Some(choose_high()));
+    let absent = make_choice(&mut world, signed, 92, Some(model_choice(0, &[])));
+
+    let mut without_low = entry(&world, 2);
+    without_low.model.efforts = Box::new([Box::from(b"high".as_slice())]);
+    moving_change(&mut world, signed, 93, 1, set(without_low));
+    for (number, revision) in [(later, 1), (sibling, 2), (absent, 2)] {
+        assert_eq!(fixtures::live_row(&world, number).settings.task, revision);
+    }
+    let mut introduced = entry(&world, 1);
+    introduced.model.efforts = Box::new([Box::from(b"low".as_slice())]);
+    introduced.model.effort = Some(Box::from(b"low".as_slice()));
+    moving_change(&mut world, signed, 94, 2, set(introduced));
+    for (number, revision, run) in [(later, 1, Some(1)), (absent, 2, None), (sibling, 3, None)] {
+        assert_eq!(fixtures::live_row(&world, number).settings, tasks::SettingsRevision { task: revision, run });
+    }
+    let held = inventory(&mut world, signed).held;
+    assert_eq!(held.iter().map(|row| (row.head.number, row.holders)).collect::<Vec<_>>(), [(1, 1), (2, 1), (3, 1)]);
+    assert_eq!(versions(&world), 2);
+    let still_running = world.assigned.as_ref().expect("the held run continued");
+    assert_eq!((still_running.task, still_running.run.revision), (later, 1));
+    assert_eq!(still_running.run.policy, old_policy);
+    let held = super::settings::settings_task_document(&mut world, signed, later).llm.expect("held choice");
+    assert_eq!(held.later.expect("later choice").subagents[0].effort, skein_lib::Name::from_checked(b"low"));
+    fixtures::finish_chat(&mut world, 0, b"Done under the held charter");
+    for (task, revision, effort) in [(sibling, 3, Some(b"high".as_slice())), (absent, 2, None)] {
+        let prepared = world.assigned.as_ref().expect("next assignment");
+        assert_eq!((prepared.task, prepared.run.revision), (task, revision));
+        assert_eq!(prepared.run.policy.model.effort.as_deref(), effort);
+        let document = super::settings::settings_task_document(&mut world, signed, task);
+        assert_eq!(document.settings.expect("task revision").task, revision);
+        assert_eq!(
+            document.llm.expect("explicit choice").first.main.effort,
+            effort.and_then(skein_lib::Name::from_checked)
+        );
+        fixtures::finish_chat(&mut world, 0, b"Done");
+    }
 }
 
 #[test]

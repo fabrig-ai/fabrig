@@ -2,6 +2,8 @@
 pub mod activity;
 pub use activity::{message_kind_to_domain, message_kind_to_record};
 pub mod carried;
+mod efforts;
+pub(crate) use efforts::{effort_name_to_domain, effort_name_to_record};
 mod lifecycle;
 mod models;
 pub mod phase;
@@ -23,6 +25,10 @@ use skein_lib::Reader;
 /// Fixed item sizes without any collection or byte payload (protocol/store/records.md, 1).
 #[cfg(test)]
 pub(crate) const EMPTY: wire::Limits = wire::Limits {
+    hot_definition_effort_names_some: 0,
+    task_definition_effort_names_some: 0,
+    settings_effort_names_some: 0,
+    saved_effort_name_some: 0,
     charter_project_value: 0,
     charter_composed_way: 0,
     charter_composed_recipe: 0,
@@ -241,6 +247,7 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         run_sources_source: wire::CEILINGS.run_sources_source,
         run_sources_guides_some: wire::CEILINGS.run_sources_guides_some,
         model_effort_speed_some: wire::CEILINGS.model_effort_speed_some,
+        saved_effort_name_some: jig_domain_core_vocabulary::EFFORT_BYTES,
         question_relay_words: domain.message_bytes,
         deferral_words: wire::CEILINGS.deferral_words,
         question_answer_notice_words: wire::CEILINGS.question_answer_notice_words,
@@ -340,6 +347,7 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         proposal_reason: domain.message_bytes,
         settings_instructions_some: domain.message_bytes,
         settings_name_some: wire::CEILINGS.settings_name_some,
+        settings_effort_names_some: domain::SAVED_EFFORTS,
         settings_dependencies: domain.dependencies,
         history_reason: domain.result_bytes.max(domain.message_bytes),
         rejected_person_proposal_reason: domain.message_bytes,
@@ -374,8 +382,10 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         hot_definition_waiting_on: domain.dependencies,
         task_definition_added: domain.dependencies,
         task_definition_name_some: wire::CEILINGS.task_definition_name_some,
+        task_definition_effort_names_some: domain::SAVED_EFFORTS,
         hot_definition_added: domain.dependencies,
         hot_definition_name_some: wire::CEILINGS.hot_definition_name_some,
+        hot_definition_effort_names_some: domain::SAVED_EFFORTS,
         circle_tasks: domain.circle,
         kept_line_pending: domain.dependencies,
         stood_line_words: jig_domain_core_vocabulary::tasks::STOOD_WORDS,
@@ -423,7 +433,10 @@ pub fn encode_with_specs(
         domain::Stored::ClosedLedger(row) => wire::Value::ClosedLedger(mapped::funding_record_to_record(row)),
         domain::Stored::Writer(row) => wire::Value::Writer(mapped::writer_slot_to_record(row, context)?),
         domain::Stored::Pool(row) => wire::Value::Pool(mapped::pool_slots_to_record(row, context)?),
-        domain::Stored::History(row) => wire::Value::History(Box::new(mapped::history_to_record(row, context)?)),
+        domain::Stored::History(row) => {
+            efforts::check_history(row)?;
+            wire::Value::History(Box::new(mapped::history_to_record(row, context)?))
+        }
         domain::Stored::Attempt(row) => wire::Value::Attempt(mapped::attempt_row_to_record(row)?),
         domain::Stored::Hold(row) => wire::Value::Hold(mapped::hold_row_to_record(row, context)?),
         domain::Stored::PersonProposal(row) => {
@@ -488,7 +501,11 @@ pub fn decode_with_specs(
         wire::Value::Ended(row) => domain::Stored::Ended(Box::new(record::read_before_talk(row, context)?)),
         wire::Value::Stub(row) => domain::Stored::Stub(mapped::stub_to_domain(row)),
         wire::Value::Ledger(value) => domain::Stored::Ledger(mapped::funding_record_to_domain(value)),
-        wire::Value::History(value) => domain::Stored::History(mapped::history_to_domain(*value, context)?),
+        wire::Value::History(value) => {
+            let row = mapped::history_to_domain(*value, context)?;
+            efforts::check_history(&row)?;
+            domain::Stored::History(row)
+        }
         wire::Value::Attempt(row) => domain::Stored::Attempt(mapped::attempt_row_to_domain(row)?),
         wire::Value::Hold(row) => domain::Stored::Hold(mapped::hold_row_to_domain(row, context)?),
         wire::Value::PersonProposal(value) => {
