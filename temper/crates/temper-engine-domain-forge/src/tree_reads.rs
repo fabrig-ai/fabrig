@@ -1,7 +1,7 @@
 //! Working-set walks shared by readiness and a landing (temper/docs/design/domain/forge/tree-walk.md, 2 and 5).
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
-use skein_lib::{Env, List, Map, Queue, Reader as Bytes, Set, Token, Writer};
+use skein_lib::{Deadlines, Duration, Env, List, Map, Queue, Reader as Bytes, Set, Time, Token, Writer};
 use temper_protocol_temper_dir::Touch;
 
 use crate::{Domain, Limits, Request, domain, landing, walk};
@@ -154,6 +154,7 @@ struct Entry {
 #[derive(Hash, Debug)]
 pub(crate) struct Walks {
     entries: Map<Token, Entry>,
+    retries: Deadlines<Token>,
     retained: Map<Scope, Token>,
     readers: u32,
 }
@@ -163,11 +164,26 @@ impl Walks {
         let readers = limits.changes.saturating_add(limits.landings);
         let retained =
             limits.changes.saturating_add(limits.landings.saturating_mul(limits.landing_members.saturating_mul(2)));
+        let entries = retained.saturating_add(limits.client.inbox);
         Self {
-            entries: Map::with_capacity(retained.saturating_add(limits.client.inbox)),
+            entries: Map::with_capacity(entries),
+            retries: Deadlines::with_capacity(entries),
             retained: Map::with_capacity(retained),
             readers,
         }
+    }
+
+    pub(crate) fn deadline(&self) -> Option<Time> {
+        self.retries.next()
+    }
+
+    pub(crate) fn retry_at(&self, d: &Domain, task: u64) -> Option<Time> {
+        for (id, at) in self.retries.iter() {
+            if self.serves(d, id, task) {
+                return Some(at);
+            }
+        }
+        None
     }
 
     pub(crate) fn reading(&self, owner: Token) -> bool {
@@ -317,10 +333,31 @@ pub(crate) fn answered(
     out: &mut Queue<Request>,
 ) {
     let error = answer.as_ref().err().copied().unwrap_or(Error::InvalidAnswer);
+    if error == Error::Busy && !d.stopping && has_reader(d, id) {
+        // A local admission refusal leaves the walk and its readers intact.
+        let at = env.now.saturating_add(Duration::from_secs(1));
+        d.tree_walks.retries.arm(id, at).expect("one retry per walk");
+        return;
+    }
     let entry = d.tree_walks.entries.get_mut(&id).expect("walk owns the tree answer");
     let State::Walking(walk) = &mut entry.state else { unreachable!("ready walks read nothing") };
     walk.answered(answer);
     advance(d, env, id, error, out);
+}
+
+pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    for _ in 0..d.tree_walks.retries.len() {
+        let Some(id) = d.tree_walks.retries.expire(env.now) else { break };
+        if !has_reader(d, id) {
+            d.tree_walks.entries.remove(&id);
+            continue;
+        }
+        let entry = d.tree_walks.entries.get(&id).expect("retry belongs to a kept walk");
+        let State::Walking(walk) = &entry.state else { unreachable!("only a walking entry retries") };
+        let read = walk.refused_read().expect("the walk still owes the refused page");
+        let repository = entry.pair.repository;
+        domain::child(d, env, skein_forge_client::Event::Read { owner: id, repository, read }, out);
+    }
 }
 
 fn advance(d: &mut Domain, env: &Env<Limits>, id: Token, error: Error, out: &mut Queue<Request>) {
