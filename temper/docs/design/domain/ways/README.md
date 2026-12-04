@@ -362,8 +362,8 @@ as well, every time.
     it makes from the recipe, as one parameter of the change's, in place
     of the producer's and the route's of today;
   - *the stock Pair's holder, in a record of the build before:* the
-    name of the recipe its `offers` named, a text, read for its offers
-    and never written now (`../copies/offers.md`, 8).
+    name of the recipe its `offers` named, retained as historical text,
+    never used to select an exit (`../copies/offers.md`, 8).
 - **A change records its way** as it starts, from that parameter: its
   rule (7), its own priority and its share, and the name of its work's
   way from jig's record of the work, so that forming judges another

@@ -17,6 +17,15 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   "Use this" or "Keep it". Ways are `.temper/` files, not these controls
   (`../../protocol/configuration/settings.md`, 8).
 
+- **Save an edit to the offered ways:** hold the edited batch on the page,
+  preview it with `WaysBatch` and submit exactly the previewed batch with
+  `WriteWays` (`../../domain/forge/change/written.md`, 2). The page can
+  edit the offer order without a full gallery editor. Show faults before
+  Save; after Save, match the answer to the project and request key. For
+  an admitted change, offer Review the change; for a confirmed branch,
+  name it and how to land it in `written.md`, 4's words. Do not infer a
+  receipt from `writing` or show Pushed while a job is pending.
+
 - **The page,** `Settings { project }` (`settings.md`, 1), is How work runs,
   the project's process (`../../draft/surfaces.md`, section 7), its look the
   whole story's `web/whole-story/how.html` and `pair/how.html`

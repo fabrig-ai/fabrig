@@ -94,8 +94,8 @@ Focused, in temper's engine world:
   role's refused naming `start`; every start in each stock way making a
   root that keeps its recipes.
 - **Each start's refusal names the ways:** `StartWork` naming no way
-  where there is no default, naming one not offered, and naming a
-  landing exit; a role's `start` naming a way outside its grant; and
+  where there is no default, naming one not offered, and naming a way
+  taking `diff` without handing in code; a role's `start` naming a way outside its grant; and
   each refusal of 3, each checked by its words.
 
 ## 6. Open questions
