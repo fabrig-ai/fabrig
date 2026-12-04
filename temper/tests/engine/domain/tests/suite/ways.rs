@@ -830,6 +830,7 @@ fn a_projects_own_path_follows_its_ci_and_tiers() {
             writing,
             own_ways,
             written_default: _,
+            classes: _,
         } = panel;
         assert_eq!(*project, PROJECT);
         assert!(*may_change);

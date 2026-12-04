@@ -806,6 +806,7 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     );
     story.visit_home();
     story.sees(b"Away");
+    assert!(story.probes[CLIENT.0].root.person().away_shown(PROJECT, story.env.wall));
     assert!(!story.probes[CLIENT.0].root.person().away_on(PROJECT, story.env.wall));
     let run = story.begin_goal();
     assert_eq!(story.call(&run, 1, b"decided", LOCAL_DECISION).split_whitespace().next(), Some("Ask:"));

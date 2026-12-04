@@ -226,7 +226,7 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
         };
         assert_eq!(subject, expected, "seed {seed}: tie order");
     }
-    if !classes.away_may_decide() {
+    if !classes.items.iter().any(|item| item.class == Class::Ask) {
         assert_eq!(
             judge(classes, &Ask { away: true, ..*ask }).decided(),
             judge(classes, &Ask { away: false, ..*ask }).decided(),

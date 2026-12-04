@@ -152,6 +152,7 @@ fn panel() -> w::WaysPanel {
         writing: None,
         own_ways: false,
         written_default: None,
+        classes: None,
     }
 }
 #[expect(clippy::too_many_lines, reason = "the three paths keep their stops and supplied cards in one fixture")]

@@ -698,18 +698,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
         | Address::Ask { .. }
         | Address::Welcome { .. } => false,
     };
-    let shown = if let Address::Inbox { .. } = root.pages.address() {
-        match root.pages.inbox() {
-            Some(inbox) => match root.pages.needs().shown(inbox, root.forge.approvals()) {
-                Some(need) => need.project(),
-                None => None,
-            },
-            None => None,
-        }
-    } else {
-        None
-    };
-    forge::ways::progress(&mut root.forge, env.now, root.pages.project(), shown, on_tab, env.limits.forge, &mut child);
+    forge::ways::progress(&mut root.forge, env.now, root.pages.project(), on_tab, env.limits.forge, &mut child);
     if let Some(cards) = root.pages.cards() {
         forge::ways::proposals(
             &mut root.forge,

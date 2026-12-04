@@ -1020,17 +1020,8 @@ fn world_in_layout(
                             family_page(&mut root, read, wire::limit_holds_answer(&answer), &mut out);
                         }
                         v1::Read::Setting(setting) => {
-                            let bytes = settings.and_then(|name| {
-                                if setting.kind == 8
-                                    && !matches!(
-                                        name,
-                                        "how-approve" | "how-reaches" | "how-rules" | "how-rules-card" | "how-team"
-                                    )
-                                {
-                                    return None;
-                                }
-                                Some(settings_bytes(name, setting.kind))
-                            });
+                            assert_ne!(setting.kind, 8, "the client must not read classes as a setting");
+                            let bytes = settings.map(|name| settings_bytes(name, setting.kind));
                             let value = v1::SettingAnswer {
                                 areas_from: None,
                                 combine_from: None,
@@ -5080,14 +5071,11 @@ pub(super) fn changes_world(name: &str) -> Domain {
                     &mut out,
                 );
             }
-            Down::Read { read, what: Readable::Family { record, .. } } => {
+            Down::Read { what: Readable::Family { record, .. }, .. } => {
                 if let v::Read::Setting(setting) =
-                    &wire::decode_reading(&record.bytes, &v::CEILINGS).expect("gallery setting read").read
+                    wire::decode_reading(&record.bytes, &v::CEILINGS).expect("gallery read").read
                 {
-                    match setting.kind {
-                        8 => project_classes(&mut root, read, &mut out),
-                        _ => panic!("gallery setting read"),
-                    }
+                    panic!("unexpected gallery setting read: {}", setting.kind);
                 }
             }
             Down::Read { .. }
@@ -5102,29 +5090,6 @@ pub(super) fn changes_world(name: &str) -> Domain {
     assert!(out.is_empty(), "changes sample settled");
     root
 }
-pub(super) fn project_classes(root: &mut Domain, read: Token, out: &mut Queue<Request>) {
-    use temper_client_protocol_wire::{self as wire, v1 as v};
-    let value = v::SettingAnswer {
-        areas_from: None,
-        combine_from: None,
-        files: List::with_capacity(0),
-        revision: None,
-        value: None,
-    };
-    step(
-        root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Family { family: FORGE, record: Some(wire::setting_answer(&value)) },
-                },
-            },
-        },
-        out,
-    );
-}
-
 fn changes_origin(
     task: u64,
 ) -> (Option<temper_client_protocol_wire::v1::ChangeFrom>, Option<temper_client_protocol_wire::v1::ChangeFrom>) {
@@ -5278,33 +5243,12 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
     })
 }
 
-/// Settings' delivered kinds 6, 7 and 8 (temper/docs/design/client/web/gallery.md, 2).
+/// Settings' live question route (temper/docs/design/client/web/gallery.md, 2).
 fn settings_bytes(name: &str, kind: u32) -> Box<[u8]> {
     use temper_client_protocol_wire::v1 as v;
-    if kind == 8 {
-        use temper_protocol_reaches::{Classes, classes_record};
-        if matches!(name, "how-reaches" | "how-rules" | "how-rules-card") {
-            return ways::reaches_setting(name);
-        }
-        let classes = classes_record(&if name == "how-team" { Classes::stock() } else { Classes::default() })
-            .expect("project classes");
-        let mut writer = skein_lib::Writer::new(
-            usize::try_from(classes.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                .expect("classes bytes"),
-        );
-        classes.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured classes");
-        writer.finish()
-    } else {
-        assert_eq!(kind, 6);
-        let route = if name == "settings-all-hidden" { v::QuestionsRoute::None } else { v::QuestionsRoute::Up };
-        let questions = v::ProjectQuestions { route };
-        let mut writer = skein_lib::Writer::new(
-            usize::try_from(questions.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                .expect("questions bytes"),
-        );
-        questions.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured questions");
-        writer.finish()
-    }
+    assert_eq!(kind, 6);
+    let route = if name == "settings-all-hidden" { v::QuestionsRoute::None } else { v::QuestionsRoute::Up };
+    v::ProjectQuestions { route }.encode(&v::CEILINGS).expect("questions fit")
 }
 pub(super) fn settings_world(name: &str) -> Domain {
     let (root, _) = world_in_layout(

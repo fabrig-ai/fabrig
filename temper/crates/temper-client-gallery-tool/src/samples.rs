@@ -3063,10 +3063,6 @@ fn home_domain(name: &str) -> Domain {
             }
             Down::Read { read, what: jig_client::Readable::Family { record, .. } } => {
                 let value = match &wire::decode_reading(&record.bytes, &w::CEILINGS).expect("Home read").read {
-                    w::Read::Setting(setting) if setting.kind == 8 => {
-                        crate::worlds::project_classes(&mut root, read, &mut out);
-                        continue;
-                    }
                     w::Read::Deployment => Some(wire::deployment_answer(&w::DeploymentAnswer {
                         push: None,
                         welcome: true,

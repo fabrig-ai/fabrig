@@ -387,40 +387,36 @@ fn findings_reach_words_name_the_work() {
             Some(expected.as_bytes())
         );
     }
-    for (under, object, allowed) in [
-        (0, "starting work on findings", "Allowed: starting work on findings."),
-        (FIRST_REACH_ITEM, "starting work on findings under “small repairs”", "Allowed: small repairs."),
-    ] {
-        let reach = Reach { under, ..reach };
-        assert_eq!(shared::object(&w, subject, under, Some(&classes)).as_ref(), object.as_bytes());
+    for (under, object) in
+        [(0, "starting work on findings"), (FIRST_REACH_ITEM, "starting work on findings under “small repairs”")]
+    {
+        assert_eq!(shared::object(&w, subject, under, &classes).as_ref(), object.as_bytes());
         for (class, away) in [(Class::Decide, false), (Class::Ask, true)] {
             assert_eq!(
-                shared::allowed(&w, &Reach { class, away, ..reach }, Some(&classes)).as_ref(),
-                allowed.as_bytes()
+                shared::allowed(&w, &Reach { under, class, away, ..reach }).as_ref(),
+                b"Allowed: starting work on findings."
             );
         }
     }
 }
 
 #[test]
-fn allowed_findings_without_item_words_names_the_subject() {
+fn a_sets_reason_uses_its_recorded_name_or_the_project_fallback() {
+    use d::pages::needs::Why;
+    let root = f::root_for(d::Address::Home { project: f::PROJECT });
     let w = f::browser_words();
-    let reach = Reach { class: Class::Decide, ..kind_reach(Kind::Findings, FIRST_REACH_ITEM) };
-    let empty = reach_classes(Kind::Findings, b"");
-    for classes in [Some(&empty), None] {
-        assert_eq!(shared::allowed(&w, &reach, classes).as_ref(), b"Allowed: starting work on findings.");
+    for (name, expected) in [
+        (
+            skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen),
+            "Reached you because it changes budgets, which asks you, even when away.",
+        ),
+        (None, "Reached you because it changes one of Shop’s path sets, which asks you, even when away."),
+    ] {
+        let reach =
+            Reach { reason: Reason::Set { number: 1, name }, class: Class::MustAsk, ..kind_reach(Kind::Tests, 0) };
+        let why = Why::Reach { project: f::PROJECT, reach };
+        assert_eq!(shared::why_words(&root, &w, &why, false).as_deref(), Some(expected.as_bytes()));
     }
-}
-
-#[test]
-fn allowed_other_kinds_keep_item_words_after_the_subject() {
-    let w = f::browser_words();
-    let reach = Reach { class: Class::Decide, ..kind_reach(Kind::Tests, FIRST_REACH_ITEM) };
-    let classes = reach_classes(Kind::Tests, b"the parser");
-    assert_eq!(
-        shared::allowed(&w, &reach, Some(&classes)).as_ref(),
-        "Allowed: test-only changes under “the parser”.".as_bytes()
-    );
 }
 
 #[test]

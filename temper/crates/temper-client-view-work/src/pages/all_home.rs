@@ -359,7 +359,7 @@ fn decided(
                 break;
             }
         }
-        super::decided::decision(b, root, w, bindings, &row.line, times, name, busy);
+        super::decided::decision(b, w, bindings, &row.line, times, name, busy);
         let expires = skein_lib::Wall::from_nanos(row.line.at.as_nanos().saturating_add(86_400_000_000_000));
         if expires > times.now {
             times.next = [times.next, Some(expires)].into_iter().flatten().min();

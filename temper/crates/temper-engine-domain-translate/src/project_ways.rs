@@ -321,6 +321,7 @@ pub fn document(
         writing: None,
         own_ways: own_ways(forge, project),
         written_default,
+        classes: Some(forge.project_classes(project)),
     }
 }
 

@@ -1886,8 +1886,76 @@ pub fn written_default_to_record(value: &temper_engine_domain::ways::WrittenDefa
     }
 }
 
+#[must_use]
+pub fn class_act_to_record(value: &temper_protocol_reaches::Act) -> temper_client_protocol_wire::v1::ClassAct {
+    match value {
+        temper_protocol_reaches::Act::Repair => temper_client_protocol_wire::v1::ClassAct::Repair,
+    }
+}
+
+#[must_use]
+pub fn class_item_to_record(value: &temper_protocol_reaches::Item) -> temper_client_protocol_wire::v1::ClassItem {
+    let temper_protocol_reaches::Item { subject: field_000000, words: field_000001, class: field_000002, act: field_000003 } = value;
+    temper_client_protocol_wire::v1::ClassItem {
+        subject: crate::family::class_subject_to_record(field_000000),
+        words: field_000001.clone(),
+        class: reach_class_to_record(field_000002),
+        act: match field_000003 {
+            Some(item) => {
+                let converted = class_act_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn path_set_to_record(value: &temper_protocol_reaches::PathSet) -> Result<temper_client_protocol_wire::v1::PathSet, temper_client_protocol_wire::v1::Problem> {
+    let temper_protocol_reaches::PathSet { number: field_000000, name: field_000001, patterns: field_000002 } = value;
+    Ok(temper_client_protocol_wire::v1::PathSet {
+        number: *field_000000,
+        name: field_000001.clone(),
+        patterns: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::PATH_SET_PATTERNS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+pub fn project_classes_to_record(value: &temper_protocol_reaches::Classes) -> Result<temper_client_protocol_wire::v1::ProjectClasses, temper_client_protocol_wire::v1::Problem> {
+    let temper_protocol_reaches::Classes { items: field_000000, sets: field_000001 } = value;
+    Ok(temper_client_protocol_wire::v1::ProjectClasses {
+        items: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::PROJECT_CLASSES_ITEMS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = class_item_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        sets: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::PROJECT_CLASSES_SETS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = path_set_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008, written_default: field_000009 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008, written_default: field_000009, classes: field_000010 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
         own: branch_path_to_record(field_000001)?,
@@ -1934,6 +2002,13 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
         written_default: match field_000009 {
             Some(item) => {
                 let converted = written_default_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        classes: match field_000010 {
+            Some(item) => {
+                let converted = project_classes_to_record(item)?;
                 Some(converted)
             }
             None => None,

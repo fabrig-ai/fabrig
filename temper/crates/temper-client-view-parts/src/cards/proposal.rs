@@ -967,7 +967,7 @@ pub(crate) fn class_objects(
         }
         let subject = Subject::Kind(kind);
         if classes.class_of(subject) == class {
-            objects.push(crate::shared::object(words, subject, 0, Some(classes))).expect("bounded subjects");
+            objects.push(crate::shared::object(words, subject, 0, classes)).expect("bounded subjects");
         }
     }
     for (index, item) in classes.items.iter().enumerate() {
@@ -977,7 +977,7 @@ pub(crate) fn class_objects(
         };
         if !own_kind && item.class == class {
             let under = u8::try_from(index).expect("bounded classes").checked_add(1).expect("bounded classes");
-            objects.push(crate::shared::object(words, item.subject, under, Some(classes))).expect("bounded subjects");
+            objects.push(crate::shared::object(words, item.subject, under, classes)).expect("bounded subjects");
         }
     }
     for set in &classes.sets {
@@ -990,7 +990,7 @@ pub(crate) fn class_objects(
             }
         }
         if !own && classes.class_of(subject) == class {
-            objects.push(crate::shared::object(words, subject, 0, Some(classes))).expect("bounded subjects");
+            objects.push(crate::shared::object(words, subject, 0, classes)).expect("bounded subjects");
         }
     }
     comma_join(objects.as_slice())

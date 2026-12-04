@@ -204,7 +204,12 @@ pub(crate) fn reaches(
     text(b, Role::Text, &w.say(on, &[Hole::Name(project_name(root, w, project))]), look::HOW_WAY);
     b.close();
     if parts.reaches {
-        let classes = root.forge().classes(project).expect("parts names read classes");
+        let classes = root
+            .pages()
+            .project_ways()
+            .expect("parts names the shown read")
+            .classes()
+            .expect("parts names its classes");
         let columns = how::reaches(classes);
         b.open(Role::Slot);
         b.style(look::HOW_REACHES);
@@ -212,6 +217,7 @@ pub(crate) fn reaches(
         column(b, w, classes, &columns.ask, Word::HowReachAsk, &ask_note(w, classes, &columns.ask));
         column(b, w, classes, &columns.wait, Word::HowReachWait, &w.say(Word::HowReachWaitNote, &[]));
         b.close();
+        text(b, Role::Paragraph, &w.say(Word::HowReachWritten, &[]), look::HOW_REACH_NOTE);
     }
     super::settings::questions(b, root, w, forge, project);
     super::settings::away_until(b, root, w, bindings, project, wall);
@@ -285,7 +291,7 @@ fn ask_note(w: &Words, classes: &temper_protocol_reaches::Classes, lines: &[how:
     for line in lines {
         match line.class {
             Class::MustAsk => {
-                objects.push(crate::shared::object(w, line.subject, line.item, Some(classes))).expect("subjects grow");
+                objects.push(crate::shared::object(w, line.subject, line.item, classes)).expect("subjects grow");
             }
             Class::Ask => away = true,
             Class::Decide | Class::Wait => {}

@@ -339,6 +339,7 @@ pub enum Word {
     HowReachAwayNone,
     HowReachAwayBut,
     HowReachWaitNote,
+    HowReachWritten,
     HowLineWording,
     HowLineRetry,
     HowLineImplementation,
@@ -2594,7 +2595,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3167;
+const PHRASES: u32 = 3168;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2628,10 +2629,10 @@ const PHRASES: u32 = 3167;
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
-const SEGMENTS: u32 = 5946;
+const SEGMENTS: u32 = 5947;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73145;
-const ALL: [Word; 2408] = [
+const ENGLISH_BYTES: u32 = 73190;
+const ALL: [Word; 2409] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -2920,6 +2921,7 @@ const ALL: [Word; 2408] = [
     Word::HowReachAwayNone,
     Word::HowReachAwayBut,
     Word::HowReachWaitNote,
+    Word::HowReachWritten,
     Word::HowLineWording,
     Word::HowLineRetry,
     Word::HowLineImplementation,
@@ -5253,6 +5255,7 @@ impl Word {
             Self::HowReachAwayNone => 5638,
             Self::HowReachAwayBut => 5639,
             Self::HowReachWaitNote => 5640,
+            Self::HowReachWritten => 5657,
             Self::HowLineWording => 5641,
             Self::HowLineRetry => 5642,
             Self::HowLineImplementation => 5643,
@@ -8466,6 +8469,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HowReachAwayNone => (&[b"They ask even while you\xe2\x80\x99re away."], &[]),
         Word::HowReachAwayBut => (&[b"While you\xe2\x80\x99re away, all but ", b" are decided with the recommended choice and listed."], &[Name]),
         Word::HowReachWaitNote => (&[b"Away or not."], &[]),
+        Word::HowReachWritten => (&[b"Written in .temper/ways.toml; a change there changes it."], &[]),
         Word::HowLineWording => (&[b"wording and names inside a spec"], &[]),
         Word::HowLineRetry => (&[b"retrying or splitting a task"], &[]),
         Word::HowLineImplementation => (&[b"implementation choices a spec leaves open"], &[]),
@@ -9869,7 +9873,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ReachRules => (&[b"changes to what reaches you"], &[]),
         Word::ReachOther => (&[b"other decisions"], &[]),
         Word::ReachFindings => (&[b"starting work on findings"], &[]),
-        Word::ReachPathSet => (&[b"changes to a path set"], &[]),
+        Word::ReachPathSet => (&[b"a path set"], &[]),
         Word::DecidedCountMore => (&[b"Decided for you \xc2\xb7 ", b"+"], &[Number]),
         Word::AllowedDecide | Word::AllowedAway => (&[b"Allowed: ", b"."], &[Name]),
         Word::WhyFindingArea => (&[b"Reached you as ", b"\xe2\x80\x99s owner."], &[Name]),

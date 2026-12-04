@@ -237,6 +237,10 @@ enum GalleryKind = ways::GalleryKind
 record GalleryRow = ways::GalleryRow { files slice }
 record WaysWriting = ways::WaysWriting
 record WrittenDefault = ways::WrittenDefault
+enum ClassAct = reach::Act
+record ClassItem = reach::Item
+record PathSet = reach::PathSet { patterns slice }
+record ProjectClasses = reach::Classes { items slice, sets slice }
 record WaysPanel = ways::WaysDocument { files slice, offered slice, gallery slice }
 enum View by hand
 

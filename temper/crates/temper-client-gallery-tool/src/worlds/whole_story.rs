@@ -590,22 +590,13 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
             }
             Down::Read { read, what: Readable::Family { record, .. } } => {
                 let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).expect("whole-story read");
-                let bytes = match &reading.read {
-                    w::Read::Setting(setting) if setting.kind == 8 => Some(wire::setting_answer(&w::SettingAnswer {
-                        areas_from: None,
-                        combine_from: None,
-                        files: List::with_capacity(0),
-                        revision: None,
-                        value: None,
-                    })),
-                    _ => None,
-                };
+                assert!(!matches!(reading.read, w::Read::Setting(setting) if setting.kind == 8));
                 step(
                     &mut root,
                     name,
                     Event::Client {
                         event: jig_client::Event::Up {
-                            up: Up::ReadDone { read, result: Readout::Family { family: wire::FORGE, record: bytes } },
+                            up: Up::ReadDone { read, result: Readout::Family { family: wire::FORGE, record: None } },
                         },
                     },
                     &mut out,

@@ -200,7 +200,6 @@ fn stocks_and_away_follow_the_way() {
     let classes = Classes::stock();
     assert_eq!(classes.items.as_ref(), expected.as_slice());
     assert!(classes.sets.is_empty());
-    assert!(classes.away_may_decide());
     let names: [&[u8]; 11] = [
         b"wording",
         b"retry",

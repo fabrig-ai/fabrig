@@ -193,20 +193,51 @@ fn decided_rows_cut_task_and_milestone_titles_not_the_question() {
     for w in [f::browser_words(), f::words()] {
         let mut builder = Builder::new(&f::tree_limits());
         let mut bindings = Bindings::new(256);
-        crate::pages::decided::decision(
-            &mut builder,
-            None,
-            &w,
-            &mut bindings,
-            &row,
-            &mut Times::new(f::NOW),
-            None,
-            false,
-        );
+        crate::pages::decided::decision(&mut builder, &w, &mut bindings, &row, &mut Times::new(f::NOW), None, false);
         let tree = builder.finish();
         let drawn = text(tree.nodes());
         assert!(drawn.starts_with(&format!("{cut} › {cut} · ")));
         assert!(drawn.contains(&long));
+    }
+}
+
+#[test]
+fn a_decided_set_names_the_set_as_judged() {
+    use temper_protocol_reaches::{Class, Kind, Reach, Reason};
+    let w = f::browser_words();
+    for (name, allowed) in [
+        (skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen), "Allowed: changes to budgets."),
+        (None, "Allowed: a path set."),
+    ] {
+        let row = d::pages::decided::DecisionLine {
+            goal: None,
+            goal_title: None,
+            project: f::PROJECT,
+            number: 1,
+            task: 9,
+            title: None,
+            milestone: None,
+            at: f::NOW,
+            question: b"Change it?".as_slice().into(),
+            took: b"Yes".as_slice().into(),
+            why: Box::default(),
+            overturned: false,
+            state: d::pages::decided::DecisionTask::Unknown,
+            reach: Some(Reach {
+                kind: Kind::Tests,
+                class: Class::Decide,
+                reason: Reason::Set { number: 1, name },
+                under: 0,
+                sets: 1,
+                matched: 1,
+                away: false,
+            }),
+        };
+        let mut builder = Builder::new(&f::tree_limits());
+        let mut bindings = Bindings::new(256);
+        crate::pages::decided::decision(&mut builder, &w, &mut bindings, &row, &mut Times::new(f::NOW), None, false);
+        let drawn = text(builder.finish().nodes());
+        assert!(drawn.contains(allowed), "{drawn:?}");
     }
 }
 
@@ -805,24 +836,14 @@ fn finding_row_kind_and_shell_choose_the_compact_words() {
 )]
 fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
     use d::pages;
-    use temper_protocol_reaches::{Class, Classes, Item, Kind, Reach, Reason, Subject};
-    let classes = Classes {
-        items: Box::new([Item {
-            subject: Subject::Kind(Kind::Findings),
-            words: Box::default(),
-            class: Class::Ask,
-            act: None,
-        }]),
-        sets: Box::default(),
-    };
-    let (mut root, _, watch) = f::needs::fixture_classes_role(
+    use temper_protocol_reaches::{Class, Kind, Reach, Reason};
+    let (mut root, _, watch) = f::needs::fixture_role(
         "Start goals?",
         false,
         2,
         false,
         d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
         None,
-        Some(&classes),
         true,
         1,
     );
@@ -855,17 +876,8 @@ fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
     assert_eq!(line.role, Role::Paragraph);
     assert_eq!(line.size, 2, "paragraph and its text leaf, with no child controls");
     assert!(line.binding.is_none());
-    let (mut cross, _, watch) = f::needs::fixture_classes_role(
-        "Start goals?",
-        false,
-        2,
-        false,
-        d::address::Filter::ALL,
-        None,
-        Some(&classes),
-        true,
-        2,
-    );
+    let (mut cross, _, watch) =
+        f::needs::fixture_role("Start goals?", false, 2, false, d::address::Filter::ALL, None, true, 2);
     let reach = Reach {
         kind: Kind::Findings,
         class: Class::Ask,
@@ -947,27 +959,13 @@ fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
 fn plural_reason_words_cover_the_domains_reasons() {
     use d::pages::needs::{Holds, Why};
     use temper_protocol_reaches::{Class, Kind, Reach, Reason};
-    let classes = temper_protocol_reaches::Classes {
-        items: Box::new([temper_protocol_reaches::Item {
-            subject: temper_protocol_reaches::Subject::Kind(Kind::Tests),
-            words: b"small repairs".as_slice().into(),
-            class: Class::Ask,
-            act: None,
-        }]),
-        sets: Box::new([temper_protocol_reaches::PathSet {
-            number: 1,
-            name: b"protocol core".as_slice().into(),
-            patterns: Box::new([b"src/**".as_slice().into()]),
-        }]),
-    };
-    let (root, _, _) = f::needs::fixture_classes_role(
+    let (root, _, _) = f::needs::fixture_role(
         "Which tests?",
         false,
         1,
         false,
         d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
         None,
-        Some(&classes),
         true,
         1,
     );
@@ -1005,8 +1003,8 @@ fn plural_reason_words_cover_the_domains_reasons() {
         }
     }
     cases.extend([
-        (Why::Reach { project: f::PROJECT, reach: Reach { under: 1, ..base } }, "These reached you because they change only tests under “small repairs”, which asks you unless you’re away.".into()),
-        (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Set { number: 1, name: None }, ..base } }, "These reached you because they change protocol core, which asks you unless you’re away.".into()),
+        (Why::Reach { project: f::PROJECT, reach: Reach { under: 1, ..base } }, "These reached you because they change only tests, which asks you unless you’re away.".into()),
+        (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Set { number: 1, name: skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen) }, ..base } }, "These reached you because they change budgets, which asks you unless you’re away.".into()),
         (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Always, ..base } }, "These reached you because their goals always ask you.".into()),
         (Why::Direct, "These reached you because they were asked of you directly.".into()),
         (Why::Proposal, "These reached you because proposals always wait for whoever may accept them.".into()),

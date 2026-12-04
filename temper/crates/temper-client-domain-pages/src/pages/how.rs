@@ -30,7 +30,7 @@ pub struct Facts {
     pub rules: List<w::PathRule>,
     /// The page has read at least one project role.
     pub roles: bool,
-    /// Kind 8 read for the project: `root.forge().classes(project)` answers.
+    /// The project’s `ways` document gave a valid classes table.
     pub classes: bool,
     /// `me` lists two projects or more.
     pub several: bool,
@@ -108,7 +108,7 @@ pub fn parts(facts: &Facts) -> Parts {
     }
 }
 
-/// Gather from `me`, the forge's kind 8, ways and roles held for the address.
+/// Gather from `me`, ways and roles held for the address.
 #[must_use]
 pub fn facts(root: &dyn Root, project: u32) -> Facts {
     use crate::{Address, pages::project_ways::State};
@@ -120,6 +120,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
     };
     let mut read = Read::Reading;
     let mut path_rules = List::with_capacity(0);
+    let mut classes = false;
     if (pages.address() == &(Address::Ask { project }) || pages.address() == &(Address::Settings { project }))
         && let Some(ways) = pages.project_ways()
     {
@@ -131,6 +132,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
                 State::Ended => Read::Ended,
                 State::Shown(panel) => {
                     path_rules = panel.rules.rows.clone();
+                    classes = pages.address() == &(Address::Settings { project }) && ways.classes().is_some();
                     Read::Shown
                 }
             }
@@ -156,7 +158,6 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
     } else {
         false
     };
-    let classes = root.forge().classes(project).is_some();
     let several = match me {
         Some(me) => me.projects.len() >= 2,
         None => false,

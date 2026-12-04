@@ -21,9 +21,9 @@ use temper_client_domain::{
 };
 
 pub(super) use super::fixtures::needs::{
-    QUESTION, approval_row, approvals, check_size, decided_fixture, deliver_asked, event, fixture, fixture_classes,
-    fixture_classes_role, fixture_title, fixture_watched, held, kinds, kinds_read, limits, object, offers, person,
-    proposal, settings_owned, size_cases, words,
+    QUESTION, approval_row, approvals, check_size, decided_fixture, deliver_asked, event, fixture, fixture_role,
+    fixture_title, fixture_watched, held, kinds, kinds_read, limits, object, offers, person, proposal, settings_owned,
+    size_cases, words,
 };
 
 #[test]
@@ -356,7 +356,7 @@ fn example_parts_are_in_order_and_choices_keep_their_names_and_acts() {
 
 #[test]
 fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_rec() {
-    use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason, Subject};
+    use temper_protocol_reaches::{Class, Kind, Reach, Reason};
     for (words, primary, rec) in [
         ("Where?\nChoice: First\nChoice: Second", b"First".as_slice(), false),
         ("Where?\nChoice: First\nChoice: Second (recommended)", b"Second".as_slice(), true),
@@ -366,19 +366,6 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         assert_eq!(styled(&view, look::RECOMMENDED).name.as_deref(), Some(primary));
         assert_eq!(main(&view).iter().any(|n| n.styles.as_slice().contains(&look::REC)), rec);
     }
-    let classes = Classes {
-        items: Box::new([Item {
-            subject: Subject::Kind(Kind::Implementation),
-            words: b"small repairs".as_slice().into(),
-            class: Class::Ask,
-            act: None,
-        }]),
-        sets: Box::new([PathSet {
-            number: 1,
-            name: b"the protocol core".as_slice().into(),
-            patterns: Box::new([b"src/**".as_slice().into()]),
-        }]),
-    };
     let base = Reach {
         kind: Kind::Implementation,
         class: Class::Ask,
@@ -415,9 +402,27 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         }
     }
     cases.extend([
-        (Reach { reason: Reason::Set { number: 1, name: None }, ..base }, true, "Reached you because it changes the protocol core, which asks you unless you’re away.".into()),
-        (Reach { reason: Reason::Set { number: 1, name: None }, ..base }, false, "Reached you because it changes one of Shop’s path sets, which asks you unless you’re away.".into()),
-        (Reach { under: 1, ..base }, true, "Reached you because it is an implementation choice under “small repairs”, which asks you unless you’re away.".into()),
+        (
+            Reach {
+                reason: Reason::Set {
+                    number: 1,
+                    name: skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen),
+                },
+                ..base
+            },
+            true,
+            "Reached you because it changes budgets, which asks you unless you’re away.".into(),
+        ),
+        (
+            Reach { reason: Reason::Set { number: 1, name: None }, ..base },
+            false,
+            "Reached you because it changes one of Shop’s path sets, which asks you unless you’re away.".into(),
+        ),
+        (
+            Reach { under: 1, ..base },
+            true,
+            "Reached you because it is an implementation choice, which asks you unless you’re away.".into(),
+        ),
         (Reach { reason: Reason::Always, ..base }, true, "Reached you because its goal always asks you.".into()),
     ]);
     for (reach, read, expected) in cases {
@@ -426,8 +431,7 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         } else {
             d::address::Filter::ALL
         };
-        let (mut root, _, watch) =
-            fixture_classes(QUESTION, false, 1, false, filter, None, if read { Some(&classes) } else { None });
+        let (mut root, _, watch) = fixture_watched(QUESTION, false, 1, false, filter, None);
         deliver_asked(&mut root, watch, Some(reach));
         let view = f::browser_page_view(&root);
         assert_eq!(styled(&view, look::WHY).name.as_deref(), Some(expected.as_bytes()), "{reach:?}");
@@ -578,8 +582,7 @@ fn phone_bar_links_home_and_counts_answered_including_cut() {
     ] {
         for more in [false, true] {
             let filter = d::address::Filter { project, ..d::address::Filter::ALL };
-            let (mut root, _, decided) =
-                fixture_classes_role(QUESTION, false, 3, more, filter, None, None, false, projects);
+            let (mut root, _, decided) = fixture_role(QUESTION, false, 3, more, filter, None, false, projects);
             deliver_asked(&mut root, decided, None);
             let mut view = f::browser_page_view(&root);
             assert!(

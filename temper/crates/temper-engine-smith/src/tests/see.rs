@@ -542,6 +542,7 @@ fn ways_text_names_the_projects_path_and_the_readers_permission() {
             writing: None,
             own_ways: false,
             written_default: None,
+            classes: None,
         };
         let expected = format!("Yours · now\n{PATH}\n\n{permission}\n{FOLLOWING}");
         assert_eq!(rendered("ways", 0, SeeAnswer::Ways(Box::new(document)), 20_000), (expected, false));
@@ -588,6 +589,7 @@ fn ways_text_prints_path_rules_and_empty_cells_as_none() {
         writing: None,
         own_ways: false,
         written_default: None,
+        classes: None,
         rules: PathRules {
             rows: Box::new([
                 PathRule {

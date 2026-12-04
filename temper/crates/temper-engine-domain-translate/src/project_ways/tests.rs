@@ -34,6 +34,98 @@ fn inputs() -> ways::Inputs {
 }
 
 #[test]
+fn a_ways_document_draws_the_classes_from_the_home_or_stock() {
+    use jig_domain_core_vocabulary::{
+        authority as a,
+        people::{Kind as Reader, Role},
+    };
+    use temper_engine_forge_world::{REPO, World};
+    use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
+
+    const PROJECT: u32 = 5;
+    let facts = super::ProjectFacts {
+        role: Role::Owner,
+        members: List::with_capacity(0),
+        policy: a::Policy {
+            escalation_role: None,
+            ceiling: a::Authority {
+                tools: a::Tools(0),
+                models: a::Models::NONE,
+                grants: Box::default(),
+                delegation: a::Delegation { kinds: Box::default(), tasks: 0, depth: 0 },
+                budget: a::Budget { spend: 0, deadline: None },
+                notes: a::Scopes(0),
+                note_resources: Box::default(),
+            },
+            projections: Box::default(),
+            period_spend: 0,
+            roles: Box::default(),
+            requirements: Box::default(),
+        },
+        templates: Box::default(),
+        charters: List::with_capacity(0),
+        models: List::with_capacity(0),
+        offer: List::with_capacity(0),
+        settings: jig_domain_core::reads::SettingsWindow { newest: 0, oldest: 0 },
+        application_settings: List::with_capacity(0),
+    };
+    let mut world = World::new(21);
+    world.adopt();
+    for (number, files) in [
+        (1, Box::default()),
+        (
+            2,
+            Box::from(
+                [forge::DotTemperFile {
+                    path: b".temper/ways.toml".as_slice().into(),
+                    bytes: br#"offer = ['build']
+[defaults.reaches]
+dependency = "decide"
+
+[[defaults.sets]]
+name = "budgets"
+patterns = ["tools/tiers/budgets.toml"]
+reaches = "must-ask"
+"#
+                    .as_slice()
+                    .into(),
+                }]
+                .as_slice(),
+            ),
+        ),
+    ] {
+        world.event(forge::Event::Restore {
+            record: forge::Stored::DotTemperRevision(forge::DotTemperRevision {
+                project: PROJECT,
+                number,
+                home: REPO,
+                commit: Some([1; 32]),
+                method: true,
+                files,
+                observed: number,
+                refused: None,
+            }),
+        });
+        let panel = super::document(&facts, world.domain(), PROJECT, Reader::Person);
+        let classes = panel.classes.expect("a root document includes classes");
+        if number == 1 {
+            assert_eq!(classes, Classes::stock());
+        } else {
+            assert_eq!(classes.class_of(Subject::Kind(Kind::Dependency)), Class::Decide);
+            let set = classes.set(1).expect("the budgets set");
+            assert_eq!(set.name.as_ref(), b"budgets");
+            assert_eq!(set.patterns.as_ref(), &[Box::from(b"tools/tiers/budgets.toml".as_slice())]);
+            assert!(classes.items.contains(&Item {
+                subject: Subject::Set(1),
+                class: Class::MustAsk,
+                words: Box::default(),
+                act: None
+            }));
+        }
+    }
+}
+
+#[test]
 fn an_offer_projects_the_catalogues_written_default() {
     const PROJECT: u32 = 1;
     const HOME: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 2 };

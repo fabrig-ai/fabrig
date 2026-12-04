@@ -1,7 +1,6 @@
 use super::*;
 use jig_client::contract as c;
-use skein_lib::{Env, Queue, Time, Token, Wall, Writer};
-use temper_client_protocol_wire::v1::Record;
+use skein_lib::{Env, Queue, Time, Token, Wall};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 #[must_use]
@@ -199,7 +198,7 @@ pub fn root_at_with_values(
     Option<Token>,
     Option<Token>,
 ) {
-    root_at_with_classes_from(
+    root_at_with_documents(
         None,
         address,
         limits,
@@ -209,7 +208,7 @@ pub fn root_at_with_values(
         forge_rows,
         dismissed,
         settings_delivered,
-        ClassesRead::Stock,
+        None,
     )
 }
 #[expect(clippy::type_complexity, reason = "the fixture returns the session and page watch tokens to their callers")]
@@ -236,7 +235,7 @@ pub fn root_at_with_classes(
     Option<Token>,
     Option<Token>,
 ) {
-    root_at_with_classes_from(
+    root_at_with_documents(
         None,
         address,
         limits,
@@ -246,10 +245,7 @@ pub fn root_at_with_classes(
         forge_rows,
         dismissed,
         settings_delivered,
-        match classes {
-            Some(value) => ClassesRead::Given(value),
-            None => ClassesRead::Unread,
-        },
+        classes,
     )
 }
 /// Deliver the next page's documents into the same signed-in root.
@@ -258,31 +254,13 @@ pub fn next_page(
     root: temper_client_domain::Domain,
     address: temper_client_domain::Address,
 ) -> temper_client_domain::Domain {
-    root_at_with_classes_from(
-        Some(root),
-        address,
-        &domain_limits(),
-        b"Shop",
-        None,
-        None,
-        None,
-        Some(&[]),
-        true,
-        ClassesRead::Stock,
-    )
-    .0
+    root_at_with_documents(Some(root), address, &domain_limits(), b"Shop", None, None, None, Some(&[]), true, None).0
 }
-enum ClassesRead<'a> {
-    Unread,
-    Stock,
-    Given(&'a temper_protocol_reaches::Classes),
-}
-
 #[expect(clippy::type_complexity, reason = "the fixture returns the session and page watch tokens to their callers")]
 #[expect(clippy::too_many_arguments, reason = "the fixture carries independent session answers")]
 #[expect(clippy::too_many_lines, reason = "one fixture delivers the page's documents and the session's reads together")]
 #[must_use]
-fn root_at_with_classes_from(
+fn root_at_with_documents(
     previous: Option<temper_client_domain::Domain>,
     address: temper_client_domain::Address,
     limits: &Limits,
@@ -292,7 +270,7 @@ fn root_at_with_classes_from(
     forge_rows: Option<List<w::ForgeRow>>,
     dismissed: Option<&[u32]>,
     settings_delivered: bool,
-    classes: ClassesRead<'_>,
+    classes: Option<&temper_protocol_reaches::Classes>,
 ) -> (
     temper_client_domain::Domain,
     Token,
@@ -310,6 +288,11 @@ fn root_at_with_classes_from(
     let asking_page = if let temper_client_domain::Address::Ask { project } = address { Some(project) } else { None };
     let env = Env { now: Time::ZERO, wall: NOW, limits: *limits };
     let mut out = Queue::uncapped();
+    let classes_project =
+        if let temper_client_domain::Address::Settings { project } = &address { Some(*project) } else { None };
+    let ways_subject =
+        classes_project.and_then(|project| temper_client_domain::pages::project_ways::watch(project, &limits.forge));
+    let mut ways_watch = None;
     let fresh = previous.is_none();
     let mut root = match previous {
         Some(root) => root,
@@ -392,6 +375,9 @@ fn root_at_with_classes_from(
     let mut away_watch = None;
     for _ in 0..out.len() {
         let request = out.pop();
+        if let Some(watch) = ways_open(request.as_ref(), ways_subject.as_ref()) {
+            ways_watch = Some(watch);
+        }
         if let Some(Request::Unlinked {
             request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         }) = request.as_ref()
@@ -554,6 +540,9 @@ fn root_at_with_classes_from(
     let mut read = None;
     let mut settings_watch = None;
     while let Some(request) = out.pop() {
+        if let Some(watch) = ways_open(Some(&request), ways_subject.as_ref()) {
+            ways_watch = Some(watch);
+        }
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
@@ -594,22 +583,13 @@ fn root_at_with_classes_from(
                 w::Read::Deployment => deliver_deployment(&mut root, token, true, true),
                 w::Read::Playground => read = Some(token),
                 w::Read::Setting(setting) => {
-                    if setting.kind == 8 && matches!(classes, ClassesRead::Unread) {
-                        continue;
-                    }
-                    let value = match setting.kind {
-                        8 => match classes {
-                            ClassesRead::Given(classes) => Some(classes_bytes(classes)),
-                            ClassesRead::Stock | ClassesRead::Unread => None,
-                        },
-                        _ => None,
-                    };
+                    assert_ne!(setting.kind, 8, "the client must not read classes as a setting");
                     let answer = w::SettingAnswer {
                         areas_from: None,
                         combine_from: None,
                         files: skein_lib::List::with_capacity(0),
                         revision: None,
-                        value,
+                        value: None,
                     };
                     temper_client_domain::step(
                         &mut root,
@@ -667,6 +647,9 @@ fn root_at_with_classes_from(
         } else {
             empty_session(&mut root, read.expect("playground read"), account_watch.expect("accounts watch"));
         }
+    }
+    if let (Some(classes), Some(project)) = (classes, classes_project) {
+        deliver_classes(&mut root, &env, ways_watch.expect("settings watches ways"), project, classes, &mut out);
     }
     (root, watch, inbox_watch, tree_watch, account_watch, forges, settings_watch, needs_watch, away_watch)
 }
@@ -1771,19 +1754,70 @@ pub fn asking_me(mut me: c::Me) -> c::Me {
     me
 }
 
-#[must_use]
-pub fn root_with_classes(
-    address: temper_client_domain::Address,
-    classes: &temper_protocol_reaches::Classes,
-) -> temper_client_domain::Domain {
-    root_at_with_classes(address, &domain_limits(), b"Shop", None, None, None, Some(&[]), true, Some(classes)).0
+fn ways_open(request: Option<&temper_client_domain::Request>, wanted: Option<&jig_client::Watchable>) -> Option<Token> {
+    if let Some(temper_client_domain::Request::Unlinked {
+        request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
+    }) = request
+        && Some(subject) == wanted
+    {
+        return Some(*watch);
+    }
+    None
 }
-#[must_use]
-pub fn classes_bytes(classes: &temper_protocol_reaches::Classes) -> Box<[u8]> {
-    let record = temper_protocol_reaches::classes_record(classes).unwrap();
-    let mut writer = Writer::new(usize::try_from(record.measure(&w::CEILINGS).expect("within ceilings")).unwrap());
-    record.write(&w::CEILINGS, &mut writer).unwrap();
-    writer.finish()
+
+fn deliver_classes(
+    root: &mut temper_client_domain::Domain,
+    env: &Env<Limits>,
+    watch: Token,
+    project: u32,
+    classes: &temper_protocol_reaches::Classes,
+    out: &mut Queue<temper_client_domain::Request>,
+) {
+    let panel = w::WaysPanel {
+        project,
+        own: w::BranchPath {
+            repository: None,
+            branch: b"main".as_slice().into(),
+            stops: List::from_boxed(Box::new([w::Stop {
+                actor: w::Actor::Person,
+                step: w::PathStep::Ask,
+                words: b"you ask".as_slice().into(),
+                needed: false,
+                over: Box::default(),
+                opens: w::Opens::Nothing,
+                card: w::Card { who: Box::default(), name: Box::default(), facts: List::with_capacity(0), line: None },
+            }])),
+            gathered: None,
+        },
+        rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
+        may_change: false,
+        files: List::with_capacity(0),
+        offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
+        writing: None,
+        own_ways: false,
+        written_default: None,
+        classes: Some(temper_protocol_reaches::classes_record(classes).unwrap()),
+    };
+    for up in [
+        jig_client::Up::Watched { watch, event: c::WatchEvent::Opened },
+        jig_client::Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::ways_panel(&panel),
+            },
+            digest: [0; 32],
+        },
+    ] {
+        temper_client_domain::step(
+            root,
+            env,
+            temper_client_domain::Event::Client { event: jig_client::Event::Up { up } },
+            out,
+        );
+    }
 }
 /// The party's Away watch and project frame, without an optimistic row.
 #[must_use]

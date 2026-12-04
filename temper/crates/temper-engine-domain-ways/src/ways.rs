@@ -64,6 +64,7 @@ pub struct WaysDocument {
     pub writing: Option<WaysWriting>,
     pub own_ways: bool,
     pub written_default: Option<WrittenDefault>,
+    pub classes: Option<temper_protocol_reaches::Classes>,
 }
 
 /// The project's train methods held by its home's `ways.toml` (temper/docs/design/domain/landing-share.md, 4).

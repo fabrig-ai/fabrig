@@ -197,15 +197,6 @@ impl Classes {
         Class::MustAsk
     }
     #[must_use]
-    pub fn away_may_decide(&self) -> bool {
-        for item in &self.items {
-            if item.class == Class::Ask {
-                return true;
-            }
-        }
-        false
-    }
-    #[must_use]
     #[expect(clippy::manual_find, reason = "step code walks sets without closures")]
     pub fn set(&self, number: u8) -> Option<&PathSet> {
         for set in &self.sets {

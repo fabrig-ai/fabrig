@@ -1432,6 +1432,26 @@ fn a_ways_panel_distinguishes_a_missing_field_from_no_key() {
     }
 }
 
+#[test]
+fn a_ways_panel_round_trips_classes_and_defaults_an_earlier_layout() {
+    let limits = v1::CEILINGS;
+    let mut panel = crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits).unwrap();
+    panel.classes = Some(v1::ProjectClasses {
+        items: List::from_boxed(Box::new([v1::ClassItem {
+            subject: v1::ClassSubject::Kind(v1::ReachKindOf { kind: v1::ReachKind::Dependency }),
+            words: Box::default(),
+            class: v1::ReachClass::Decide,
+            act: None,
+        }])),
+        sets: List::with_capacity(0),
+    });
+    let bytes = crate::ways_panel(&panel);
+    assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
+    let decoded = through_earlier_layout(b"WaysPanel", &bytes, " classes: option ProjectClasses = none");
+    panel.classes = None;
+    assert_eq!(crate::decode_ways_panel(&decoded, &limits), Some(panel));
+}
+
 fn through_earlier_layout(declaration: &[u8], bytes: &[u8], removed: &str) -> Box<[u8]> {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
