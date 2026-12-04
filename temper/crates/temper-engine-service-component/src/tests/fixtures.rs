@@ -55,10 +55,18 @@ fn fixture_jig(limits: &jig_protocol_config::Limits) -> jig_protocol_config::Eng
     jig
 }
 
-fn engine_for(jig: jig_protocol_config::Engine) -> settings::Engine {
+fn engine_for(mut jig: jig_protocol_config::Engine) -> settings::Engine {
     // This typed fixture reaches the core's start; policy 1 needs 6074 bytes with the standing charter executors.
     let own = small_limits();
     let root = limits::engine(&jig.limits, &own).unwrap();
+    // Jig's Small profile prices its own rows. Include temper's application
+    // values and their page room, leaving the other profile ceilings intact.
+    let application = temper_protocol_store::application(&root.forge, root.tasks.spec_bytes)
+        .expect("application rows fit the store codec");
+    let kv = &mut jig.limits.store.store;
+    kv.value = kv.value.max(application.value);
+    kv.page.bytes = kv.page.bytes.max(kv.key.checked_add(kv.value).expect("fixture page fits u32"));
+    jig.limits.store.secrets = *kv;
     let connector = *jig.connectors.first().unwrap();
     settings::Engine {
         build: "",
@@ -94,7 +102,7 @@ fn engine_for(jig: jig_protocol_config::Engine) -> settings::Engine {
     }
 }
 
-// The small worlds admit the stock's larger goal charter while keeping Small's store page.
+// The small worlds admit the stock's larger goal charter.
 fn small_limits() -> limits::Limits {
     let mut own = temper_limits_fixtures::small();
     own.root.journal.run_bytes = 32_768;
@@ -1828,7 +1836,8 @@ struct ForgeSeed {
 impl ForgeSeed {
     fn new(root: &temper_engine_domain::Limits, config: &jig_protocol_config::Engine) -> Self {
         Self {
-            checked: crate::store::limits(root, &root.forge, &config.limits.store).unwrap(),
+            checked: crate::store::admit(root, &root.forge, &config.limits.store, None)
+                .expect("fixture store admission"),
             application: temper_protocol_store::application(&root.forge, root.tasks.spec_bytes).unwrap(),
             models: jig_protocol_config::core(config, [7; 16], 7).settings.models,
         }
