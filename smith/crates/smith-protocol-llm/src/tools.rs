@@ -99,7 +99,7 @@ fn waiting() -> ToolSchema {
     descriptor(
         ToolKind::Wait,
         b"wait",
-        b"Wait for the next message or outstanding result.",
+        b"Wait for a message, not a shell job.",
         br#"{"type":"object","properties":{}}"#,
     )
 }
