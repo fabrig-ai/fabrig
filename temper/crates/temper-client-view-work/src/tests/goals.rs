@@ -793,6 +793,36 @@ fn style_order(tree: &Tree, wanted: &[Style]) -> Box<[Style]> {
 }
 
 #[test]
+fn a_goal_with_a_funds_need_uses_its_other_state_with_budgets_off() {
+    let mut page = Page::populated();
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        fixtures::set_budgets(&mut page.root, page.me, budgets);
+        for words in [fixtures::words(), fixtures::browser_words()] {
+            let (tree, bindings) = page.tree(&words);
+            assert!(row_tasks(&tree, &bindings).contains(&FUNDS_TASK));
+            let text = fixtures::text(&tree);
+            assert_eq!(skein_lib::bytes::find(&text, b"needs funds").is_some(), budgets == c::Budgets::On);
+            assert!(skein_lib::bytes::find(&text, b"needs you").is_some());
+            if budgets == c::Budgets::Off {
+                // The funds row has delegates, so its status falls back to running, not planning.
+                let mut found = false;
+                for node in tree.nodes() {
+                    if node.styles.as_slice().contains(&look::GOALS_ROW)
+                        && bindings.decode(node.binding.unwrap().token, skein_ui::Act::Press)
+                            == Some(temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Go {
+                                address: Address::Task { task: FUNDS_TASK },
+                            }))
+                    {
+                        found = node.name.as_deref().unwrap().ends_with(b"running");
+                    }
+                }
+                assert!(found, "funds row says running instead");
+            }
+        }
+    }
+}
+
+#[test]
 fn the_headline_counts_every_row_in_every_form() {
     for words in [fixtures::browser_words(), fixtures::words()] {
         for (live, more, expected) in [

@@ -32,3 +32,10 @@ pub mod terminal;
 pub mod waits;
 pub mod work;
 pub use temper_client_view_parts::common::{chat_line, project_name, serves_pages, ways};
+
+fn budgets(me: Option<&jig_client::contract::Me>) -> jig_client::contract::Budgets {
+    match me {
+        Some(me) => me.budgets,
+        None => jig_client::contract::Budgets::Off,
+    }
+}

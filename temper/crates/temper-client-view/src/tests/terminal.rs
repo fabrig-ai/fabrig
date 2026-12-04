@@ -165,6 +165,26 @@ fn reply_text(reply: &[u8]) -> c::RunText {
 }
 
 #[test]
+fn the_terminals_quiet_line_keeps_its_picker_without_spend_with_budgets_off() {
+    let mut root = state_root(0);
+    act(&mut root, Act::Terminal(terminal::Act::Enter));
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        // The terminal state fixture opens `me` as its first watch.
+        f::set_budgets(&mut root, skein_lib::Token::new(0), budgets);
+        // A chat's fullscreen terminal is a browser mode, not a second terminal-shell page.
+        let view = f::browser_page_view(&root);
+        let tree = view.tree();
+        let line = super::inbox::subtree(tree, super::inbox::styled(tree, look::TERMINAL_LINE));
+        assert!(line.iter().any(|node| node.role == Role::Button));
+        assert_eq!(
+            line.iter().filter(|node| node.role == Role::Paragraph).count(),
+            if budgets == c::Budgets::On { 2 } else { 1 }
+        );
+        assert_eq!(f::find(tree, Role::Paragraph, "7 spent · of 7".as_bytes()).is_some(), budgets == c::Budgets::On);
+    }
+}
+
+#[test]
 fn the_terminal_says_where_it_is_and_what_runs() {
     for (state, running, paused, ended) in [
         (0, false, false, false),

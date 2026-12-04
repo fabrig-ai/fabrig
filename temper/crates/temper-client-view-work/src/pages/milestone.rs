@@ -182,7 +182,8 @@ impl Shown<'_> {
                 .push(words.say(Word::MsMetaCount, &[Hole::Number(count.done), Hole::Number(count.total)]))
                 .expect("meta fits");
         }
-        if let Some(line) = &self.page.line
+        if super::budgets(self.root.pages().me(self.root.client())) == c::Budgets::On
+            && let Some(line) = &self.page.line
             && let Some(totals) = &self.page.milestone.totals
             && line.budget.numbers.budget != 0
         {
@@ -270,7 +271,8 @@ impl Shown<'_> {
         active: bool,
     ) {
         let report = self.page.headline(line.chip.task);
-        let state = temper_client_domain::pages::goals::state(
+        let state = goals::visible_state(
+            super::budgets(self.root.pages().me(self.root.client())),
             &line.chip,
             self.needing.as_slice().contains(&line.chip.task),
             report.is_some(),
@@ -311,7 +313,8 @@ impl Shown<'_> {
         b.close();
     }
     fn goal_wait(&self, b: &mut Builder, words: &Words, times: &mut Times, goal: u64, wait: &c::Wait) {
-        let reader = match self.root.pages().me(self.root.client()) {
+        let me = self.root.pages().me(self.root.client());
+        let reader = match me {
             Some(me) => Some(me.party.number),
             None => None,
         };
@@ -319,7 +322,7 @@ impl Shown<'_> {
             Some(answer) => answer.owned,
             None => false,
         };
-        let text = words.wait(wait, times, reader, &[], on_box, false);
+        let text = words.wait(wait, times, reader, &[], (on_box, super::budgets(me)), false);
         b.open(Role::Paragraph);
         b.style(look::GOAL_WAIT);
         if wait.task == goal {

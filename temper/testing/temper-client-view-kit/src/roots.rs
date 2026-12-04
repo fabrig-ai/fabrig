@@ -1747,6 +1747,14 @@ pub fn deliver_me(root: &mut temper_client_domain::Domain, watch: Token, me: c::
     );
 }
 
+/// Deliver the same identity with another budgets setting on the open `me` watch.
+pub fn set_budgets(root: &mut temper_client_domain::Domain, watch: Token, budgets: c::Budgets) {
+    let mut me = root.pages().me(root.client()).expect("identity delivered").clone();
+    me.budgets = budgets;
+    deliver_me(root, watch, me);
+    assert_eq!(root.pages().me(root.client()).expect("identity retained").budgets, budgets);
+}
+
 /// Template 5's charter deliberately differs from its number and its name is editable.
 #[must_use]
 pub fn asking_me(mut me: c::Me) -> c::Me {

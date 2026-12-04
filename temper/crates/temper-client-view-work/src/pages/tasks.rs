@@ -230,7 +230,13 @@ impl Census<'_> {
         };
         let why = facts::why(self, &row.chip, facts::Wait { first: row.wait.as_ref(), on: &row.waits_on }, wall);
         let within = self.piece(task);
+        let budgets = super::budgets(self.me);
         let spent = row.budget.numbers.spent;
+        if budgets == c::Budgets::Off && why.is_empty() && within.is_empty() {
+            b.close();
+            b.close();
+            return;
+        }
         b.open(Role::Slot);
         b.style(look::TASKS_WHY);
         if phase == Phase::Stuck {
@@ -246,7 +252,7 @@ impl Census<'_> {
                 joined = true;
             }
         }
-        if spent > 0 {
+        if budgets == c::Budgets::On && spent > 0 {
             if joined || self.words.shell == Shell::Terminal {
                 self.words.text(b, Word::ToolSeparator, &[]);
             }
