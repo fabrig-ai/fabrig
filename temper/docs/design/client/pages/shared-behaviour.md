@@ -8,7 +8,10 @@ This document holds across pages, split from [`README.md`](README.md).
   opens its page, from any page (jig's `client/domain/pages.md`,
   section 2).
 - **A task's title on a line:** a task's title is its words' first line,
-  as jig takes it, and a writer may leave it long. Every line, row and
+  as jig takes it, and a writer may leave it long. A job's words are
+  empty, so its title is its kind's, as Tasks names it (`tasks.md`, 2),
+  on its page's heading and bar, a plan's rows and a held
+  card's from line (`task-output.md`, 6). Every line, row and
   card that names a task by its title draws it cut past 80 characters,
   by one function of the views' shared parts, `shared::row_title`
   (`common::chat::row_title`, at `common::chat::ROW_TITLE`, 80): Work's

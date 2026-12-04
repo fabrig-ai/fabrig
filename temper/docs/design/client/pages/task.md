@@ -7,7 +7,9 @@
   task with no priority (2). A task with the chat label opens as
   `Chat { task }`. A procedure's task shows a tracked task's header
   and plan, with its goal and its plan as "Its tasks", its ended tasks
-  among them, and a change's task its panel (3); a person
+  among them, and a change's task its panel (3); a job's task shows a
+  tracked task's header, then its output (`task-output.md`), then its
+  plan; a person
   task shows a tracked task's header and plan only (`../README.md`, section 5).
 
 ## 2. An agent's task's page

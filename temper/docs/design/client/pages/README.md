@@ -79,6 +79,7 @@ few seconds; what they find unchanged moves nothing.
 - `remembered.md`: what temper remembers about the person.
 - `talk.md`: talking with a standing role.
 - `task.md`: a task's page.
+- `task-output.md`: a job's output on its task page.
 - `tasks.md`: the project's live agents and jobs, opened from Home.
 - `team.md`: the project's team and roles.
 - `told.md`: telling the person and their devices.
