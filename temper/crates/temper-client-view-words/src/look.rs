@@ -1749,7 +1749,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-task-paused",
         b"temper-tasks-page",
         b"temper-tasks-row",
-        b"temper-tasks-row-top",
+        b"temper-retired-tasks-row-top",
         b"temper-tasks-kind",
         b"temper-tasks-age",
         b"temper-tasks-why",
@@ -1770,12 +1770,12 @@ pub const NAMES: Names<'static> = Names {
         b"temper-tasks-title",
         b"temper-tasks-result",
         b"temper-tasks-log-slot",
-        b"temper-reserved-960",
-        b"temper-reserved-961",
-        b"temper-reserved-962",
-        b"temper-reserved-963",
-        b"temper-reserved-964",
-        b"temper-reserved-965",
+        b"temper-tasks-knob",
+        b"temper-tasks-knob-label",
+        b"temper-tasks-kind-name",
+        b"temper-tasks-row-words",
+        b"temper-tasks-phase",
+        b"temper-tasks-row-running",
         b"temper-reserved-966",
         b"temper-reserved-967",
         b"temper-reserved-968",
@@ -2439,7 +2439,6 @@ pub const FINDING_TITLE: Style = Style { owner: owner(), token: 792 };
 // Tasks and its sheet (temper/docs/design/client/pages/tasks.md, 2–3).
 pub const TASKS_PAGE: Style = Style { owner: owner(), token: 937 };
 pub const TASKS_ROW: Style = Style { owner: owner(), token: 938 };
-pub const TASKS_ROW_TOP: Style = Style { owner: owner(), token: 939 };
 pub const TASKS_KIND: Style = Style { owner: owner(), token: 940 };
 pub const TASKS_AGE: Style = Style { owner: owner(), token: 941 };
 pub const TASKS_WHY: Style = Style { owner: owner(), token: 942 };
@@ -2460,6 +2459,12 @@ pub const TASKS_CALL_ACTS: Style = Style { owner: owner(), token: 956 };
 pub const TASKS_TITLE: Style = Style { owner: owner(), token: 957 };
 pub const TASKS_RESULT: Style = Style { owner: owner(), token: 958 };
 pub const TASKS_LOG_SLOT: Style = Style { owner: owner(), token: 959 };
+pub const TASKS_KNOB: Style = Style { owner: owner(), token: 960 };
+pub const TASKS_KNOB_LABEL: Style = Style { owner: owner(), token: 961 };
+pub const TASKS_KIND_NAME: Style = Style { owner: owner(), token: 962 };
+pub const TASKS_ROW_WORDS: Style = Style { owner: owner(), token: 963 };
+pub const TASKS_PHASE: Style = Style { owner: owner(), token: 964 };
+pub const TASKS_ROW_RUNNING: Style = Style { owner: owner(), token: 965 };
 pub const TASKS_TURN: Style = Style { owner: owner(), token: 970 };
 pub const TASKS_TURN_CLOCK: Style = Style { owner: owner(), token: 971 };
 pub const TASKS_TURN_BODY: Style = Style { owner: owner(), token: 972 };

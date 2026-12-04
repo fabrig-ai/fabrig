@@ -72,6 +72,22 @@ impl World {
 }
 
 #[test]
+fn a_tasks_list_move_keeps_the_viewport_and_back_restores_the_list_entry() {
+    const PICKED: &[u8] = b"/projects/3/tasks?kind=job&state=closing&order=recent";
+    let mut world = World::at(LIST);
+    let Draw { entry, checkpoint, scroll, effects } = world.go(PICKED);
+    assert_eq!(print(world.host.root.pages().address()).as_ref(), PICKED);
+    assert_eq!(entry, Some(Entry::Show { path: PICKED.into(), replace: false, keep: true }));
+    assert_eq!((checkpoint, scroll), (Some(VISIBLE), None));
+    assert_eq!(effects, &[Effect::CancelHeading]);
+
+    let Draw { entry, checkpoint, scroll, .. } = world.pop(LIST);
+    assert_eq!(print(world.host.root.pages().address()).as_ref(), LIST);
+    assert_eq!(entry, None);
+    assert_eq!((checkpoint, scroll), (None, Some(RECORDED)));
+}
+
+#[test]
 fn a_sheet_link_pushes_without_moving_the_list() {
     // The second row starts directly at the sheet: there is no entry to go back to.
     for (from, to) in [(LIST, SHEET), (SHEET, LIST), (SHEET, NEXT_SHEET)] {

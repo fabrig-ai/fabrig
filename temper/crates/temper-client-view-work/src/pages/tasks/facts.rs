@@ -11,15 +11,15 @@ use skein_lib::{Duration, Wall, bytes::copy_of};
 use skein_ui::{Style, phrases::Hole};
 use temper_client_domain::pages::tasks::Phase;
 
-pub(super) const fn section(phase: Phase) -> (Word, Word) {
+pub(super) const fn phase_label(phase: Phase) -> Word {
     match phase {
-        Phase::Running => (Word::TasksRunning, Word::TasksRunningByline),
-        Phase::Queued => (Word::TasksQueued, Word::TasksQueuedByline),
-        Phase::Idle => (Word::TasksIdle, Word::TasksIdleByline),
-        Phase::Waiting => (Word::TasksWaiting, Word::TasksWaitingByline),
-        Phase::Closing => (Word::TasksClosing, Word::TasksClosingByline),
-        Phase::Paused => (Word::TasksPaused, Word::TasksPausedByline),
-        Phase::Stuck => (Word::TasksStuck, Word::TasksStuckByline),
+        Phase::Running => Word::TasksRunning,
+        Phase::Queued => Word::TasksQueued,
+        Phase::Idle => Word::TasksIdle,
+        Phase::Waiting => Word::TasksWaiting,
+        Phase::Closing => Word::TasksClosing,
+        Phase::Paused => Word::TasksPaused,
+        Phase::Stuck => Word::TasksStuck,
     }
 }
 

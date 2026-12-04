@@ -334,10 +334,6 @@ pub enum Act {
     MoreWaits,
     RefreshWaits,
     TasksEarlier,
-    TasksStuck,
-    TasksKind {
-        kind: Option<Box<[u8]>>,
-    },
     GoalsFilter {
         filter: crate::GoalsFilter,
     },
@@ -1090,17 +1086,6 @@ fn step_with_approvals(
         Event::Act { act: Act::TasksEarlier } => {
             if let Some(page) = &mut pages.task_sheet {
                 page.earlier(out);
-            }
-        }
-        Event::Act { act: Act::TasksStuck } => {
-            let me = pages.me(client);
-            if let Some(page) = &mut pages.tasks {
-                page.show_stuck(me, pages.shown);
-            }
-        }
-        Event::Act { act: Act::TasksKind { kind } } => {
-            if let Some(page) = &mut pages.tasks {
-                page.set_filter(kind);
             }
         }
         Event::Act { act: Act::RefreshWaits } => {
@@ -3062,8 +3047,6 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::MoreWaits
         | Act::RefreshWaits
         | Act::TasksEarlier
-        | Act::TasksStuck
-        | Act::TasksKind { .. }
         | Act::ChatFilter { .. }
         | Act::ClosedChats
         | Act::Filter { .. }

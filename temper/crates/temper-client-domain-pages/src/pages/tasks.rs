@@ -5,7 +5,6 @@ use super::{
     read, unwatch,
 };
 use crate::Limits;
-use alloc::boxed::Box;
 use jig_client::{Client, Handle, Latest, Link, State, Told, Watchable, contract as c};
 pub use jig_domain_contract::summary::Phase;
 use jig_domain_contract::{
@@ -127,8 +126,6 @@ pub enum RowsState {
 #[derive(Debug)]
 pub struct Tasks {
     project: u32,
-    filter: Option<Box<[u8]>>,
-    stuck_focus: Option<u64>,
     now: Time,
     age_due: Option<Time>,
     reader: Option<u64>,
@@ -180,8 +177,6 @@ impl Tasks {
     pub(super) fn new(project: u32) -> Self {
         Self {
             project,
-            filter: None,
-            stuck_focus: None,
             now: Time::ZERO,
             age_due: None,
             reader: None,
@@ -200,34 +195,6 @@ impl Tasks {
 
     pub(super) const fn project(&self) -> u32 {
         self.project
-    }
-
-    pub(super) fn set_filter(&mut self, kind: Option<Box<[u8]>>) {
-        self.filter = kind;
-        self.stuck_focus = None;
-    }
-
-    pub(super) fn show_stuck(&mut self, me: Option<&c::Me>, count: u64) {
-        if let Some(filter) = self.filter() {
-            let mut shown = false;
-            if let Some(rows) = self.rows() {
-                for row in rows {
-                    if phase(&row.chip) == Some(Phase::Stuck) && kind(&row.chip, me) == Some(filter) {
-                        shown = true;
-                        break;
-                    }
-                }
-            }
-            if !shown {
-                self.filter = None;
-            }
-        }
-        self.stuck_focus = Some(count);
-    }
-
-    #[must_use]
-    pub const fn stuck_focus(&self) -> Option<u64> {
-        self.stuck_focus
     }
 
     #[must_use]
@@ -264,7 +231,7 @@ impl Tasks {
         }
     }
 
-    /// Worker rows in task number order, before applying the kind filter.
+    /// Worker rows in task number order, before applying the addressed picks.
     #[must_use]
     pub fn rows(&self) -> Option<&[c::TaskLine]> {
         Some(self.census.as_ref()?.rows.as_slice())
@@ -287,11 +254,6 @@ impl Tasks {
     #[must_use]
     pub const fn summary_unavailable(&self) -> bool {
         self.summary_unavailable
-    }
-
-    #[must_use]
-    pub fn filter(&self) -> Option<&[u8]> {
-        self.filter.as_deref()
     }
 
     #[must_use]

@@ -5,6 +5,8 @@ use skein_ui_web::page::Event as Native;
 
 const PATH: &[u8] = b"/projects/7/tasks?kind=alpha&state=running&order=recent";
 const SELECTED: &[u8] = b"/projects/7/tasks/19?kind=alpha&state=running&order=recent";
+const STATE_ONLY: &[u8] = b"/projects/7/tasks?state=running&order=recent";
+const KIND_ORDER: &[u8] = b"/projects/7/tasks?state=running&order=kind";
 const ROW: &[u8] = b"Task 19, untitled";
 
 fn deliver(host: &mut Host, watch: Token, value: c::Delivery) {
@@ -93,10 +95,6 @@ fn tasks_native_cancel_recloses_the_addressed_sheet_without_reopening_the_census
     let mut page = page(&host.bounds.tree, Primary::Control);
     let mut ops = Vec::new();
     page.apply(&build(&mut host), &mut ops);
-    let filter = node(&host, Role::Button, b"alpha 1");
-    let (node_id, act) = page.act(Native::Click { node: filter, modifier: false }, &mut ops).expect("choose kind");
-    host.report(Report::Act { node: node_id, act });
-    page.apply(&build(&mut host), &mut ops);
     let row_id = node(&host, Role::Link, ROW);
     assert_eq!(host.href(row_id).as_deref(), Some(SELECTED));
     let (node_id, act) = page.act(Native::Click { node: row_id, modifier: false }, &mut ops).expect("press real row");
@@ -106,7 +104,7 @@ fn tasks_native_cancel_recloses_the_addressed_sheet_without_reopening_the_census
     let dialog = node(&host, Role::Dialog, b"Task 19");
     assert!(page.html().contains("closedby=\"any\""));
     assert_eq!(node(&host, Role::Link, ROW), row_id);
-    assert_eq!(host.root.pages().tasks().unwrap().filter(), Some(b"alpha".as_slice()));
+    assert_eq!(print(host.root.pages().address()).as_ref(), SELECTED);
 
     ops.clear();
     let (node_id, act) =
@@ -118,7 +116,17 @@ fn tasks_native_cancel_recloses_the_addressed_sheet_without_reopening_the_census
     page.apply(&build(&mut host), &mut ops);
     assert!(!page.html().contains("<dialog"));
     assert_eq!(node(&host, Role::Link, ROW), row_id);
-    assert_eq!(host.root.pages().tasks().unwrap().filter(), Some(b"alpha".as_slice()));
+    assert_eq!(print(host.root.pages().address()).as_ref(), PATH);
+    for (name, path) in [(b"alpha 1".as_slice(), STATE_ONLY), (b"kind", KIND_ORDER)] {
+        let control = node(&host, Role::Button, name);
+        let (node_id, act) = page.act(Native::Click { node: control, modifier: false }, &mut ops).expect("use chip");
+        let duty = host.report(Report::Act { node: node_id, act });
+        assert_eq!(duty.show, Some((path.into(), false)));
+        assert_eq!(duty.viewport, Some(Viewport::Keep));
+        assert_eq!(print(host.root.pages().address()).as_ref(), path);
+        page.apply(&build(&mut host), &mut ops);
+        assert_eq!(node(&host, Role::Link, ROW), row_id);
+    }
 
     // Both original transport handles still deliver. A released handle cannot fill the list.
     row.chip.details.details.observation = Some(c::ChipObservation {

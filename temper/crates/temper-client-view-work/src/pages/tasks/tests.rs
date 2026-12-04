@@ -1,10 +1,10 @@
 //! The census shortens the same account that the task's held card reads
 //! (temper/docs/design/domain/forge/change/repairs-releases.md, 2).
-use super::{Bindings, Census, Phase, TasksView};
+use super::{Bindings, Census, TasksView};
 use crate::tests::fixtures as f;
 use jig_client::contract as c;
 use skein_ui::Builder;
-use temper_client_domain::Address;
+use temper_client_domain::{Address, pages::tasks::Phase};
 
 #[test]
 fn a_forge_hold_account_keeps_its_cause_in_short_reads_and_its_details_on_the_task() {

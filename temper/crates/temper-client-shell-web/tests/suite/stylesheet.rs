@@ -194,6 +194,39 @@ fn media_blocks(query: &str) -> Vec<&'static str> {
 }
 
 #[test]
+fn tasks_rows_keep_aligned_tracks_and_cut_the_why_before_the_title() {
+    let row = ".temper-tasks-row";
+    assert_eq!(
+        property_values(row, "grid-template-columns"),
+        ["94px minmax(0, 1fr) 52px 44px", "7px minmax(0, 1fr) 52px 44px"]
+    );
+    assert_eq!(property_values(row, "padding"), ["7px 0", "12px 0"]);
+    assert_eq!(property_values(row, "font"), ["14px/20px var(--gf-sans)"]);
+    assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    assert_eq!(
+        property_values(".temper-tasks-row:hover :is(.temper-tasks-title, .temper-tasks-untitled)", "text-decoration"),
+        ["underline"]
+    );
+    assert_eq!(property_values(".temper-tasks-age", "text-align"), ["right"]);
+    let title = ".temper-tasks-row-words:has(.temper-tasks-why) > :first-child";
+    assert_eq!(property_values(title, "max-width"), ["70%", "100%"]);
+    assert_eq!(property_values(title, "flex-shrink"), ["0"]);
+    assert_eq!(property_values(".temper-tasks-row-words > *", "text-overflow"), ["ellipsis"]);
+    assert_eq!(property_values(".temper-tasks-why", "flex"), ["1 1 0"]);
+    assert_eq!(property_values(".temper-tasks-knob-label", "font-size"), ["12px"]);
+    let phone = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .find(|body| body.contains(".temper-tasks-knob"))
+        .expect("Tasks phone rules");
+    assert_eq!(property_values_in(phone, ".temper-tasks-knob", "grid-template-columns"), ["minmax(0, 1fr)"]);
+    assert_eq!(property_values_in(phone, row, "padding"), ["12px 0"]);
+    assert_eq!(property_values_in(phone, ".temper-tasks-row .temper-tasks-kind::before", "margin-inline-end"), ["0"]);
+    for selector in [".temper-tasks-kind-name", ".temper-tasks-why"] {
+        assert_eq!(property_values_in(phone, selector, "display"), ["none"]);
+    }
+}
+
+#[test]
 fn each_phone_target_stands_44_pixels() {
     let mut rules = Vec::new();
     for body in media_blocks("@media (max-width: 760px)") {

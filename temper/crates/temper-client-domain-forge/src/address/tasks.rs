@@ -43,11 +43,13 @@ pub const fn tasks_state_name(phase: Phase) -> &'static [u8] {
 
 #[must_use]
 pub fn tasks_kind_cmp(left: &[u8], right: &[u8]) -> Ordering {
-    (is_job(left), left).cmp(&(is_job(right), right))
+    tasks_kind_key(left).cmp(&tasks_kind_key(right))
 }
 
-fn is_job(kind: &[u8]) -> bool {
-    kind == b"job"
+/// The same order as `tasks_kind_cmp`, as a borrowed key for ordered collections.
+#[must_use]
+pub fn tasks_kind_key(kind: &[u8]) -> (bool, &[u8]) {
+    (kind == b"job", kind)
 }
 
 pub(super) fn parse(query: &[u8]) -> TasksView {
@@ -65,7 +67,7 @@ pub(super) fn parse(query: &[u8]) -> TasksView {
         if let Some(value) = field.strip_prefix(b"kind=") {
             if let Some(kind) = decode_kind(value) {
                 // The input bounds the number of fields; no more than u32::MAX picks can be kept.
-                drop(kinds.insert((is_job(&kind), kind)));
+                drop(kinds.insert((tasks_kind_key(&kind).0, kind)));
             }
         } else if let Some(value) = field.strip_prefix(b"state=") {
             for phase in TASKS_STATES {
@@ -132,7 +134,7 @@ pub(super) fn print(project: u32, task: Option<u64>, view: &TasksView) -> Box<[u
     let mut kinds = Set::with_capacity(u32::try_from(view.kinds.len()).expect("Tasks picks fit u32"));
     for kind in &view.kinds {
         if !kind.is_empty() {
-            let _: bool = kinds.insert((is_job(kind), kind.as_ref())).expect("one slot per pick");
+            let _: bool = kinds.insert(tasks_kind_key(kind)).expect("one slot per pick");
         }
     }
     let mut size = Writer::measure(usize::MAX);

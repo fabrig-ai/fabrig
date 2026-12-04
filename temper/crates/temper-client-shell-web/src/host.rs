@@ -249,14 +249,18 @@ impl Host {
         }
         let (asked, writes, tab) = self.duties();
         let show = self.show.take();
-        let viewport = (traversed || show.is_some()).then(|| {
-            if !returned
-                && matches!((before, tasks_at(&self.address)),
-                (Some((project, task)), Some((next_project, next_task)))
-                    if project == next_project && task != next_task)
-            {
+        let pushed = show.as_ref().is_some_and(|(_, replace)| !replace);
+        let same_tasks = match (before, tasks_at(&self.address)) {
+            (Some((project, task)), Some((next_project, next_task))) if project == next_project => {
+                // Keep the transitional overlay's position on both pushes and pops.
+                task != next_task || (task.is_none() && !traversed && pushed)
+            }
+            _ => false,
+        };
+        let viewport = (traversed || show.is_some()).then_some({
+            if !returned && same_tasks {
                 Viewport::Keep
-            } else if show.as_ref().is_some_and(|(_, replace)| !replace) {
+            } else if pushed {
                 Viewport::Top
             } else {
                 Viewport::Restore

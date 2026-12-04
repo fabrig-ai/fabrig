@@ -244,7 +244,7 @@ fn cut_tasks_census_follows_each_cursor_and_folds_updates_into_the_next_start() 
 }
 
 #[test]
-fn whole_tasks_window_keeps_phase_clock_filter_and_watches_across_sheet_addresses() {
+fn whole_tasks_window_keeps_phase_clock_and_watches_across_view_and_sheet_addresses() {
     let mut f = World::new();
     for address in [Address::Home { project: PROJECT }, Address::Work { project: PROJECT, filter: WorkFilter::All }] {
         let out = f.go(address);
@@ -267,13 +267,19 @@ fn whole_tasks_window_keeps_phase_clock_filter_and_watches_across_sheet_addresse
         clock.age(first.chip.details.details.phase_since, Time::from_nanos(60_000_000_000)),
         Duration::from_secs(100)
     );
-    let kind = Some(b"job".as_slice().into());
-    f.step(Event::Act { action: Action::Pages(Act::TasksKind { kind }) });
-    for (address, returned) in [
-        (Address::Tasks { project: PROJECT, task: None, view: TasksView::all() }, false),
-        (picked_task_address(Some(19)), false),
-        (picked_task_address(None), true),
-    ] {
+    let picked = picked_task_address(None);
+    let unpicked = Address::Tasks { project: PROJECT, task: None, view: TasksView::all() };
+    let out = f.step(Event::Act { action: Action::Pages(Act::Go { address: unpicked.clone() }) });
+    let mut shown = None;
+    for request in &out {
+        if let Request::Show { address, replace } = request {
+            assert_eq!(shown.replace((address, *replace)), None);
+        }
+        assert!(down(request).is_none());
+    }
+    assert_eq!(shown, Some((&unpicked, false)));
+    assert_eq!(f.root.pages().address(), &picked);
+    for (address, returned) in [(unpicked, false), (picked_task_address(Some(19)), false), (picked, true)] {
         let place = Place::Address(address.clone());
         let out = f.step(if returned { Event::Returned { place } } else { Event::Went { place } });
         assert_eq!(f.root.pages().address(), &address);
@@ -289,7 +295,6 @@ fn whole_tasks_window_keeps_phase_clock_filter_and_watches_across_sheet_addresse
                 assert!(*closed != watch && *closed != counts, "the same page keeps its watches");
             }
         }
-        assert_eq!(f.list().filter(), Some(b"job".as_slice()));
         assert_rows(&f, 1..3);
     }
 }
@@ -320,7 +325,6 @@ fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
     f.deliver(counts, summary(2));
     let old = one_read(&f.window(watch, rows(PROJECT, 1..3), true), PROJECT, c::PhaseClass::Working, None);
     f.go(picked_task_address(Some(19)));
-    f.step(Event::Act { action: Action::Pages(Act::TasksKind { kind: Some(b"job".as_slice().into()) }) });
     let out = f.step(Event::Act { action: Action::Pages(Act::Project { project: OTHER }) });
     let mut shown = None;
     for request in &out {
@@ -330,7 +334,8 @@ fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
     }
     let address = Address::Tasks { project: OTHER, task: None, view: TasksView::all() };
     assert_eq!(shown, Some(&address));
-    let out = f.go(address);
+    let out = f.go(address.clone());
+    assert_eq!(f.root.pages().address(), &address);
     let mut released = 0_u32;
     let mut next = None;
     for request in &out {
@@ -348,7 +353,6 @@ fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
     assert_eq!(released, 2);
     let next = next.unwrap();
     assert_ne!(next, watch);
-    assert_eq!(f.list().filter(), None);
     let out = f.page(old, rows(PROJECT, 1..9), Some(cursor(b"old")));
     assert!(reads(&out).is_empty(), "no continuation for a departed handle");
     assert!(f.list().rows().is_none());

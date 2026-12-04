@@ -187,7 +187,7 @@ impl Sheet<'_> {
         let since = self.task.chip.details.details.phase_since;
         let elapsed = Duration::from_nanos(self.wall.as_nanos().saturating_sub(since.as_nanos()));
         let age = since_words(w, facts::age(w, elapsed), since);
-        let (label, _) = facts::section(phase);
+        let label = facts::phase_label(phase);
         join(&[&w.say(label, &[]), &w.say(Word::ToolSeparator, &[]), &age])
     }
 
