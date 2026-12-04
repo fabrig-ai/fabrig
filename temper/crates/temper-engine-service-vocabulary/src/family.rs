@@ -1026,6 +1026,9 @@ pub fn answer(
         Some(root::ApplicationAnswer::Try(root::TryAnswer::Tried)) => w::Outcome::Tried,
         Some(root::ApplicationAnswer::Try(root::TryAnswer::NotTheirs)) => w::Outcome::NotTheirs,
         Some(root::ApplicationAnswer::Dismiss(forge::DismissAnswer::Dismissed)) => w::Outcome::Dismissed,
+        Some(root::ApplicationAnswer::Dismiss(forge::DismissAnswer::Refused)) => {
+            w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::Refused })
+        }
         Some(root::ApplicationAnswer::Attend(forge::AttendAnswer::Attended)) => w::Outcome::Attended,
         Some(root::ApplicationAnswer::Looked(forge::LookedAnswer::Looked)) => w::Outcome::Looked,
         Some(root::ApplicationAnswer::Device(answer)) => match answer {

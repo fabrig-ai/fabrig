@@ -2365,40 +2365,15 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
-        name: "needs-stop-asking",
-        heading: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Keep asking" },
-            Part::Expanded { name: "Stop asking: let agents decide implementation choices" },
-            Part::Reader { role: jig_client::contract::HeldRole::Owner },
-            Part::Text { text: "Let agents decide implementation choices, then tell you." },
-            Part::Named { role: Role::Button, name: "Apply" },
-            Part::Absent { role: Role::Button, name: "Propose" },
-        ],
-    },
-    Holds {
-        name: "needs-stop-asking-set",
-        heading: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Keep asking" },
-            Part::Expanded { name: "Stop asking: let agents decide some changes to protocol core" },
-            Part::Reader { role: jig_client::contract::HeldRole::Member },
-            Part::Text { text: "Let agents decide changes to protocol core that are:" },
-            Part::Named { role: Role::TextField, name: "Which changes" },
-            Part::Text { text: "Let agents decide changes to src/wire/**, apart from the rest of protocol core." },
-            Part::Named { role: Role::Button, name: "Propose" },
-            Part::Absent { role: Role::Button, name: "Apply" },
-        ],
-    },
-    Holds {
         name: "needs-why",
         heading: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
         parts: &[
-            Part::Named { role: Role::Button, name: "Keep asking" },
-            Part::Text {
-                text: "Reached you because it is an implementation choice, which asks you unless you’re away.",
+            Part::Named {
+                role: Role::Paragraph,
+                name: "Reached you because it is an implementation choice, which asks you unless you’re away.",
             },
-            Part::Named { role: Role::Button, name: "Stop asking: let agents decide implementation choices" },
+            Part::Absent { role: Role::Button, name: "Keep asking" },
+            Part::Absent { role: Role::Button, name: "Stop asking: let agents decide implementation choices" },
         ],
     },
     Holds {

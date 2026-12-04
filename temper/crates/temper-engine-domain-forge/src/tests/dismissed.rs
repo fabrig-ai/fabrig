@@ -92,42 +92,27 @@ fn a_dismissal_saves_its_row_marks_and_answers() {
     );
     assert_eq!(d.dismissals(PARTY).as_ref(), [PersonFact::ToBegin { project: 1 }]);
     assert_eq!(d.application_answer(ANSWER), Some(Answered::Dismiss(DismissAnswer::Dismissed)));
-    let first = keep_asking(1, temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Tests), 10);
-    let later = keep_asking(1, temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Tests), 20);
-    let other = keep_asking(1, temper_protocol_reaches::Subject::Set(1), 20);
-    let other_project =
-        keep_asking(2, temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Tests), 20);
-    for (what, previous, saved) in [
-        (first, None, true),
-        (first, None, false),
-        (later, Some(first), true),
-        (other, None, true),
-        (other_project, None, true),
+}
+
+#[test]
+fn a_legacy_dismissal_is_refused_without_writing_or_marking() {
+    let mut d = domain();
+    let held = keep_asking(1, temper_protocol_reaches::Subject::Set(1), 10);
+    outputs(&mut d, Event::Restore { record: Stored::Dismissed { party: PARTY, what: held } });
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    assert_eq!(d.dismissals(PARTY).as_ref(), [held]);
+    for what in [
+        held,
+        keep_asking(1, temper_protocol_reaches::Subject::Set(1), 20),
+        keep_asking(1, temper_protocol_reaches::Subject::Set(2), 20),
     ] {
-        let mut expected = skein_lib::List::with_capacity(4);
-        if let Some(what) = previous {
-            expected.push(Request::Erase { key: Key::Dismissed { party: PARTY, what } }).unwrap();
-        }
-        if saved {
-            expected
-                .push(Request::Save {
-                    record: Stored::Dismissed { party: PARTY, what },
-                    release: None,
-                    read_afresh: None,
-                })
-                .unwrap();
-            expected.push(mark()).unwrap();
-        }
-        expected.push(done()).unwrap();
         assert_eq!(
             outputs(&mut d, Event::Dismiss { request: REQUEST, token: ANSWER, party: PARTY, what }).as_ref(),
-            expected.into_boxed().as_ref(),
-            "{what:?}"
+            [done()]
         );
-        assert_eq!(d.application_answer(ANSWER), Some(Answered::Dismiss(DismissAnswer::Dismissed)));
+        assert_eq!(d.application_answer(ANSWER), Some(Answered::Dismiss(DismissAnswer::Refused)));
+        assert_eq!(d.dismissals(PARTY).as_ref(), [held]);
     }
-    assert_eq!(d.dismissals(PARTY).as_ref(), [PersonFact::ToBegin { project: 1 }, later, other, other_project]);
-    assert!(d.dismissals(OTHER_PARTY).is_empty());
 }
 
 const KEPT_WAYS: PersonFact = PersonFact::Ways { project: 1 };
@@ -196,22 +181,6 @@ fn too_large_at_the_family_bound() {
     assert_eq!(d.application_answer(ANSWER), Some(Answered::Dismiss(DismissAnswer::TooLarge)));
     assert!(d.dismissals(OTHER_PARTY).is_empty());
     assert_eq!(d.dismissals(PARTY).len(), usize::try_from(DISMISSALS).unwrap());
-    let mut d = restore_rows(DISMISSALS.checked_sub(1).unwrap());
-    let subject = temper_protocol_reaches::Subject::Set(1);
-    let first = keep_asking(1, subject, 10);
-    let later = keep_asking(1, subject, 20);
-    outputs(&mut d, Event::Restore { record: Stored::Dismissed { party: PARTY, what: first } });
-    assert_eq!(
-        outputs(&mut d, Event::Dismiss { request: REQUEST, token: ANSWER, party: PARTY, what: later }).as_ref(),
-        [
-            Request::Erase { key: Key::Dismissed { party: PARTY, what: first } },
-            Request::Save { record: Stored::Dismissed { party: PARTY, what: later }, release: None, read_afresh: None },
-            mark(),
-            done(),
-        ]
-    );
-    assert_eq!(d.dismissals(PARTY).len(), usize::try_from(DISMISSALS).unwrap());
-    assert_eq!(d.application_answer(ANSWER), Some(Answered::Dismiss(DismissAnswer::Dismissed)));
 }
 
 #[test]
@@ -304,23 +273,11 @@ fn too_large_at_the_partys_own_bound() {
     }
     // An earlier party's row must not be counted against this party.
     outputs(&mut d, Event::Restore { record: goal_row(EARLIER_PARTY, 1) });
-    let subject = temper_protocol_reaches::Subject::Set(1);
-    let first = keep_asking(1, subject, 10);
-    let later = keep_asking(1, subject, 20);
-    outputs(&mut d, Event::Restore { record: Stored::Dismissed { party: PARTY, what: first } });
+    outputs(&mut d, Event::Restore { record: Stored::Dismissed { party: PARTY, what: KEPT_WAYS } });
     // The last admitted row is ToBegin, before the party's other facts in key order.
     assert_eq!(
         dismiss(&mut d, PARTY, 2).as_ref(),
         [Request::Save { record: row(PARTY, 2), release: None, read_afresh: None }, mark(), done()]
-    );
-    assert_eq!(
-        outputs(&mut d, Event::Dismiss { request: REQUEST, token: ANSWER, party: PARTY, what: later }).as_ref(),
-        [
-            Request::Erase { key: Key::Dismissed { party: PARTY, what: first } },
-            Request::Save { record: Stored::Dismissed { party: PARTY, what: later }, release: None, read_afresh: None },
-            mark(),
-            done()
-        ]
     );
     assert_eq!(d.application_answer(ANSWER), Some(Answered::Dismiss(DismissAnswer::Dismissed)));
     assert_eq!(dismiss(&mut d, PARTY, 1).as_ref(), [done()]);

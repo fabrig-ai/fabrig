@@ -3,9 +3,9 @@
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use skein_ui::phrases::Hole;
-use temper_protocol_reaches::{Class, Classes, Kind, Offer, Reach, Reason, Subject};
+use temper_protocol_reaches::{Class, Classes, Kind, Reach, Reason, Subject};
 
-/// A subject's plural, as Stop asking names it.
+/// A subject's plural for Decided for you and How work runs.
 #[must_use]
 pub fn object(w: &Words, subject: Subject, under: u8, classes: Option<&Classes>) -> Box<[u8]> {
     let word = match subject {
@@ -42,59 +42,6 @@ fn under_words(w: &Words, object: Box<[u8]>, under: u8, classes: Option<&Classes
 fn under_item_words(under: u8, classes: Option<&Classes>) -> Option<&[u8]> {
     let item = classes?.items.get(usize::from(under.checked_sub(1)?))?;
     if item.words.is_empty() { None } else { Some(&item.words) }
-}
-/// The first offer's narrower rule (client/pages/needs-you.md, 1, Stop asking).
-#[must_use]
-pub fn rule(w: &Words, classes: &Classes, reach: &Reach, first: Offer) -> Box<[u8]> {
-    if first == Offer::Decide(Subject::Kind(Kind::Findings)) {
-        return w.say(Word::StopAskingFindingsRule, &[Hole::Name(findings_verb(w, classes, reach.under))]);
-    }
-    let object = match first {
-        Offer::Decide(subject) => object(w, subject, reach.under, Some(classes)),
-        Offer::Words(number) | Offer::Split(number) => {
-            let Some(set) = classes.set(number) else { return Box::default() };
-            w.say(Word::ReachSomeChanges, &[Hole::Name(set.name.clone())])
-        }
-    };
-    w.say(Word::StopAskingRule, &[Hole::Name(object)])
-}
-/// An offer's words: the narrowed table's change (temper/docs/design/client/pages/README.md, Needs you, Stop asking).
-#[must_use]
-pub fn offer(w: &Words, classes: &Classes, reach: &Reach, offer: Offer) -> Box<[u8]> {
-    if offer == Offer::Decide(Subject::Kind(Kind::Findings)) {
-        return w.say(Word::StopAskingFindingsDecide, &[Hole::Name(findings_verb(w, classes, reach.under))]);
-    }
-    match offer {
-        Offer::Decide(subject) => {
-            w.say(Word::StopAskingDecide, &[Hole::Name(object(w, subject, reach.under, Some(classes)))])
-        }
-        Offer::Words(number) => {
-            let Some(set) = classes.set(number) else { return Box::default() };
-            w.say(Word::StopAskingWords, &[Hole::Name(set.name.clone())])
-        }
-        Offer::Split(number) => {
-            let Some(set) = classes.set(number) else { return Box::default() };
-            let mut patterns: Box<[u8]> = Box::default();
-            for (index, pattern) in set.patterns.iter().enumerate() {
-                let bit = match u32::try_from(index) {
-                    Ok(shift) => 1_u8.checked_shl(shift).unwrap_or(0),
-                    Err(_error) => 0,
-                };
-                if reach.matched & bit == 0 {
-                    continue;
-                }
-                if patterns.is_empty() {
-                    patterns.clone_from(pattern);
-                } else {
-                    patterns = w.say(Word::StopAskingPatterns, &[Hole::Name(patterns), Hole::Name(pattern.clone())]);
-                }
-            }
-            w.say(Word::StopAskingSplit, &[Hole::Name(patterns), Hole::Name(set.name.clone())])
-        }
-    }
-}
-fn findings_verb(w: &Words, classes: &Classes, under: u8) -> Box<[u8]> {
-    under_words(w, w.say(Word::ReachFindingsVerb, &[]), under, Some(classes))
 }
 /// What allowed a decided reach; empty for a reach that asked.
 #[must_use]

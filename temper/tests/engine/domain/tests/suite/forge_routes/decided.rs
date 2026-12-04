@@ -1,7 +1,7 @@
 //! A task's named decision is live and durable (temper/docs/design/domain/forge/attention.md, 5).
 use super::*;
 use skein_lib::Wall;
-use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, PathSet, Reach, Reason, Subject};
+use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason, Subject};
 
 #[path = "decided/work.rs"]
 mod work;
@@ -192,7 +192,7 @@ enum Caller {
 #[derive(Clone, Copy)]
 enum After {
     Nothing,
-    Narrow,
+    ChangeClasses,
     Overturn,
 }
 
@@ -395,14 +395,15 @@ fn assert_row(world: &World, run: &engine::Assignment, expected: Option<Reach>) 
     assert!(!row.overturned);
 }
 
-fn narrow(world: &mut World, run: &engine::Assignment, first: &engine::CallAnswer, completion: u32) {
-    let engine::CallAnswer::Decided { reach: Some(reach), .. } = first else { panic!("asked reach") };
-    let stock = Classes::stock();
-    classes(
-        world,
-        temper_protocol_reaches::narrowed(&stock, reach, Offer::Decide(Subject::Kind(Kind::Implementation)), b"")
-            .expect("narrowed kind"),
-    );
+fn change_classes(world: &mut World, run: &engine::Assignment, first: &engine::CallAnswer, completion: u32) {
+    let mut updated = Classes::stock();
+    let implementation = updated
+        .items
+        .iter_mut()
+        .find(|item| item.subject == Subject::Kind(Kind::Implementation))
+        .expect("stock implementation item");
+    implementation.class = Class::Decide;
+    classes(world, updated);
     let event = world.protocol.call(
         CHANNEL,
         run.task,
@@ -429,7 +430,7 @@ fn narrow(world: &mut World, run: &engine::Assignment, first: &engine::CallAnswe
     );
     world.send(event);
     world.until(Until::Ready);
-    assert_eq!(world.answers.last(), Some(first), "Stop asking changes only later calls");
+    assert_eq!(world.answers.last(), Some(first), "the new classes change only later calls");
     assert_eq!(rows(world), before, "replay writes no row");
 }
 
@@ -626,9 +627,9 @@ fn each_callers_person_and_reach_are_kept() {
             )
         },
         Case {
-            after: After::Narrow,
+            after: After::ChangeClasses,
             ..case(
-                "Stop asking in a chat without recipes",
+                "new classes in a chat without recipes",
                 Caller::Chat,
                 Kind::Implementation,
                 Class::Ask,
@@ -665,7 +666,7 @@ fn each_callers_person_and_reach_are_kept() {
         assert_row(&world, &run, case.reach);
         match case.after {
             After::Nothing => {}
-            After::Narrow => narrow(&mut world, &run, &answer, completion),
+            After::ChangeClasses => change_classes(&mut world, &run, &answer, completion),
             After::Overturn => overturn(&mut world, &run),
         }
         world.close();

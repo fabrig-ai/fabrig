@@ -555,44 +555,25 @@ fn approval_size_follows_the_question_before_acts_or_draws_nothing() {
 }
 
 #[test]
-fn reason_line_stays_under_the_question_and_keeps_asking_under_its_offers() {
-    use d::pages::{self, stop_asking::Act as Stop};
-    for owner in [true, false] {
-        let mut root = super::needs::stop_root(owner, true);
-        let object = c::ObjectKey::Question { task: f::INBOX_TASK, message: 1 };
-        for opened in [false, true] {
-            if opened {
-                f::root_event(
-                    &mut root,
-                    d::Event::Act { action: d::Action::Pages(pages::Act::StopAsking(Stop::Open { object })) },
-                );
-            }
-            let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
-            for w in [f::browser_words(), f::words()] {
-                let (tree, bindings) = draw(&root, &[Need::Card(card)], false, &w);
-                assert_eq!(
-                    control(&tree, &bindings, "Stop asking"),
-                    d::Action::Pages(pages::Act::StopAsking(Stop::Open { object }))
-                );
-                let position = |style| tree.nodes().iter().position(|n| n.styles.as_slice().contains(&style)).unwrap();
-                assert!(position(look::ASK_QUESTION) < position(look::WHY));
-                assert!(position(look::WHY) < position(look::NEED_ACTS));
-                assert!(!tree.nodes().iter().any(|n| n.name.as_deref()
-                    == Some(b"Stop asking: let agents decide some changes to protocol core".as_slice())));
-                let keep = f::find(&tree, Role::Button, b"Keep asking");
-                assert_eq!(keep.is_some(), opened);
-                if opened {
-                    assert_eq!(
-                        control(&tree, &bindings, "Keep asking"),
-                        d::Action::Pages(pages::Act::StopAsking(Stop::Keep { object }))
-                    );
-                    let offers = super::inbox::subtree(&tree, position(look::WHY_OFFERS));
-                    let buttons: Vec<_> = offers.iter().filter(|n| n.role == Role::Button).collect();
-                    assert_eq!(buttons.last().unwrap().name.as_deref(), Some(b"Keep asking".as_slice()));
-                    assert!(buttons.last().unwrap().styles.as_slice().contains(&look::ASK_QUIET));
-                }
-            }
-        }
+fn a_home_question_has_a_reason_without_acts() {
+    let root = f::needs::asked_root();
+    let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
+    for w in [f::browser_words(), f::words()] {
+        let (tree, _) = draw(&root, &[Need::Card(card)], false, &w);
+        let position = |style| tree.nodes().iter().position(|n| n.styles.as_slice().contains(&style)).unwrap();
+        let why = position(look::WHY);
+        assert!(position(look::ASK_QUESTION) < why && why < position(look::NEED_ACTS));
+        let line = &tree.nodes()[why];
+        assert_eq!(
+            line.name.as_deref(),
+            Some("Reached you because it is an implementation choice, which asks you unless you’re away.".as_bytes())
+        );
+        assert_eq!(line.role, Role::Paragraph);
+        assert_eq!(line.size, 2, "paragraph and its text leaf, with no child controls");
+        assert!(line.binding.is_none());
+        assert!(tree.nodes().iter().all(|node| {
+            node.name.as_deref().is_none_or(|name| !name.starts_with(b"Stop asking") && name != b"Keep asking")
+        }));
     }
 }
 
@@ -820,10 +801,10 @@ fn finding_row_kind_and_shell_choose_the_compact_words() {
 #[test]
 #[expect(
     clippy::too_many_lines,
-    reason = "shared offers and distinct projects exercise the same reason placement rule"
+    reason = "shared reasons and distinct projects exercise the same reason placement rule"
 )]
-fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects() {
-    use d::pages::{self, stop_asking::Act as Stop};
+fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
+    use d::pages;
     use temper_protocol_reaches::{Class, Classes, Item, Kind, Reach, Reason, Subject};
     let classes = Classes {
         items: Box::new([Item {
@@ -858,40 +839,22 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
             away: false,
         }),
     );
-    let object = root.pages().inbox().unwrap().cards.get(0).unwrap().object;
-    for opened in [false, true] {
-        if opened {
-            f::root_event(
-                &mut root,
-                d::Event::Act { action: d::Action::Pages(pages::Act::StopAsking(Stop::Open { object })) },
-            );
-        }
-        let cards = &root.pages().inbox().unwrap().cards;
-        let (tree, bindings) = draw(
-            &root,
-            &[Need::Card(cards.get(0).unwrap()), Need::Card(cards.get(1).unwrap())],
-            false,
-            &f::browser_words(),
-        );
-        let whys: Vec<_> = tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::WHY)).collect();
-        assert_eq!(
-            whys.iter()
-                .filter(|n| n.name.as_deref()
-                    == Some(
-                        "These reached you because they start work on findings, which asks you unless you’re away."
-                            .as_bytes()
-                    ))
-                .count(),
-            1
-        );
-        assert!(!tree.nodes().iter().any(|n| n.name.as_deref()
-            == Some("Reached you because it starts work on findings, which asks you unless you’re away.".as_bytes())));
-        assert_eq!(
-            control(&tree, &bindings, "Stop asking"),
-            d::Action::Pages(pages::Act::StopAsking(Stop::Open { object }))
-        );
-        assert_eq!(f::find(&tree, Role::Button, b"Keep asking").is_some(), opened);
-    }
+    let cards = &root.pages().inbox().unwrap().cards;
+    let (tree, _) = draw(
+        &root,
+        &[Need::Card(cards.get(0).unwrap()), Need::Card(cards.get(1).unwrap())],
+        false,
+        &f::browser_words(),
+    );
+    let lines: Vec<_> = tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::WHY)).collect();
+    let [line] = lines.as_slice() else { panic!("one shared reason") };
+    assert_eq!(
+        line.name.as_deref(),
+        Some("These reached you because they start work on findings, which asks you unless you’re away.".as_bytes())
+    );
+    assert_eq!(line.role, Role::Paragraph);
+    assert_eq!(line.size, 2, "paragraph and its text leaf, with no child controls");
+    assert!(line.binding.is_none());
     let (mut cross, _, watch) = f::needs::fixture_classes_role(
         "Start goals?",
         false,

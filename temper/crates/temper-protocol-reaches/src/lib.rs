@@ -15,12 +15,10 @@ mod generated {
 use alloc::boxed::Box;
 
 mod judgement;
-mod narrowing;
 mod pattern;
 mod record;
 mod table;
 pub use judgement::judge;
-pub use narrowing::{narrowed, offers};
 pub use pattern::{matches, may_match_below, well_formed};
 pub use record::{classes_from, classes_record, largest, reach_from, reach_record, subject_from, subject_record};
 #[cfg(test)]
@@ -134,11 +132,4 @@ pub struct Reach {
     pub sets: u8,
     pub matched: u8,
     pub away: bool,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Offer {
-    Decide(Subject),
-    Words(u8),
-    Split(u8),
 }

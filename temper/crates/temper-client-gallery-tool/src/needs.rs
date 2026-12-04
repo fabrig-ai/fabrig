@@ -5,13 +5,12 @@ use crate::{
     worlds,
 };
 use jig_client::contract as c;
-use skein_lib::{Duration, Env, List, Queue, Time, Wall, Writer};
+use skein_lib::{Duration, Env, List, Queue, Time, Wall};
 use temper_client_domain::{
     Action, Address, Domain, Event, Request,
     address::Filter,
-    pages::{Act, needs, stop_asking},
+    pages::{Act, needs},
 };
-use temper_client_protocol_wire::v1::Record;
 use temper_fixtures::client_documents as documents;
 const FIRST: &str = "Fix the dropped watch in jig’s store, or keep it alive in temper serve?\n\nMakeProject answers after the client’s watch drops. jig’s fix changes a stored record; serve’s fix is local but leaves jig’s behaviour as it is.\n\nSaw: The box test reproduces it every time: the store’s write lands, then the watch closes before the answer comes. The test and its log are on the goal.\nChoice: In jig’s store (recommended)\nChoice: In temper serve";
 const SECOND: &str = "The “connect your deployment” help page isn’t written. Link the server help on GitHub for now, or hide the link until the page exists?\n\nThe welcome’s design names the link a placeholder.\nChoice: Link the GitHub page (recommended)\nChoice: Hide the link";
@@ -73,12 +72,8 @@ pub fn domain(name: &str) -> Domain {
     let source = worlds::world(World::Solo, Address::Inbox { filter: Filter::ALL }, Then::Shown).0;
     let mut me = source.pages().me(source.client()).expect("fixture me").clone();
     me.projects.get_mut(0).expect("project").name = text("fabrig");
-    me.projects.get_mut(0).expect("project").role = if name == "needs-stop-asking-set" || name == "needs-sign-off-part"
-    {
-        c::HeldRole::Member
-    } else {
-        c::HeldRole::Owner
-    };
+    me.projects.get_mut(0).expect("project").role =
+        if name == "needs-sign-off-part" { c::HeldRole::Member } else { c::HeldRole::Owner };
     if list(name) {
         let mut second = me.projects.get(0).expect("first project").clone();
         second.project = 2;
@@ -163,33 +158,37 @@ pub fn domain(name: &str) -> Domain {
                 crate::samples::account_states(&mut root, name, Some(watch), &mut out);
             }
             jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. }
-                if name.starts_with("needs-finding") && matches!(&temper_client_protocol_wire::decode_watching(&record.bytes, &temper_client_protocol_wire::v1::CEILINGS).expect("finding watch").watch, temper_client_protocol_wire::v1::Watch::Findings(_)) => {
-                use temper_client_protocol_wire as wire;
-                driver::step(&mut root, Event::Client { event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: wire::findings(&finding()) }, digest: [0; 32] } } }, &mut out);
-            }
-
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Settings), .. }
-                if name == "needs-why" || name.starts_with("needs-stop-asking") =>
+                if name.starts_with("needs-finding")
+                    && matches!(
+                        &temper_client_protocol_wire::decode_watching(
+                            &record.bytes,
+                            &temper_client_protocol_wire::v1::CEILINGS
+                        )
+                        .expect("finding watch")
+                        .watch,
+                        temper_client_protocol_wire::v1::Watch::Findings(_)
+                    ) =>
             {
-                driver::deliver(
+                use temper_client_protocol_wire as wire;
+                driver::step(
                     &mut root,
-                    watch,
-                    c::Delivery::Settings(Box::new(c::SettingsDocument {
-                        newest: 1,
-                        settings: List::from_boxed(Box::new([c::SettingLine {
-                            name: None,
-                            setting: c::Setting::Application { kind: 8, scope: 1, number: 1 },
-                            shown: None,
-                            follows: c::SettingFollows::Change,
-                            last: Some(1),
-                            application: None,
-                        }])),
-                        held: List::with_capacity(0),
-                        pending: List::with_capacity(0),
-                    })),
+                    Event::Client {
+                        event: jig_client::Event::Up {
+                            up: jig_client::Up::FamilyDelivered {
+                                watch,
+                                record: jig_client::Family {
+                                    family: wire::FORGE,
+                                    version: wire::CLIENT_VERSION,
+                                    bytes: wire::findings(&finding()),
+                                },
+                                digest: [0; 32],
+                            },
+                        },
+                    },
                     &mut out,
                 );
             }
+
             jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. }
                 if (list(name) || is_approval(name))
                     && temper_client_protocol_wire::decode_watching(
@@ -263,31 +262,6 @@ pub fn domain(name: &str) -> Domain {
                     &mut out,
                 );
             }
-            jig_client::Down::Open { watch, subject, .. }
-                if Some(&subject)
-                    == temper_client_domain::forge::dismissed::watch(&driver::limits().forge).as_ref()
-                    && (name == "needs-why" || name.starts_with("needs-stop-asking")) =>
-            {
-                use temper_client_protocol_wire::{self as wire, v1 as w};
-                let document = w::Dismissals { dismissed: List::with_capacity(0) };
-                driver::step(
-                    &mut root,
-                    Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::FamilyDelivered {
-                                watch,
-                                record: jig_client::Family {
-                                    family: wire::FORGE,
-                                    version: wire::CLIENT_VERSION,
-                                    bytes: wire::dismissals(&document),
-                                },
-                                digest: [0; 32],
-                            },
-                        },
-                    },
-                    &mut out,
-                );
-            }
             jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
                 driver::deliver(
                     &mut root,
@@ -343,18 +317,14 @@ pub fn domain(name: &str) -> Domain {
             {
                 use temper_client_protocol_wire::{self as wire, v1 as w};
                 let mut asked = List::with_capacity(1);
-                if name == "needs-why" || name.starts_with("needs-stop-asking") {
+                if name == "needs-why" {
                     let reach = temper_protocol_reaches::Reach {
                         kind: temper_protocol_reaches::Kind::Implementation,
                         class: temper_protocol_reaches::Class::Ask,
-                        reason: if name == "needs-stop-asking-set" {
-                            temper_protocol_reaches::Reason::Set(1)
-                        } else {
-                            temper_protocol_reaches::Reason::Kind
-                        },
+                        reason: temper_protocol_reaches::Reason::Kind,
                         under: 0,
-                        sets: u8::from(name == "needs-stop-asking-set"),
-                        matched: u8::from(name == "needs-stop-asking-set"),
+                        sets: 0,
+                        matched: 0,
                         away: false,
                     };
                     let task = match prototype.from {
@@ -362,14 +332,14 @@ pub fn domain(name: &str) -> Domain {
                         Some(c::Requester::Person(_) | c::Requester::Deployment { .. }) | None => 1,
                     };
                     asked
-                        .push(
-                            w::Asked {
-                                    number: 1,
-                                    task,
-                                    at: 0,
-                                    reach: temper_protocol_reaches::reach_record(&reach), answered: None, suggestion: None,
-                                },
-                        )
+                        .push(w::Asked {
+                            number: 1,
+                            task,
+                            at: 0,
+                            reach: temper_protocol_reaches::reach_record(&reach),
+                            answered: None,
+                            suggestion: None,
+                        })
                         .expect("one asked row");
                 }
                 let document = w::Decisions { project: 1, rows: List::with_capacity(0), asked, cut: false };
@@ -390,15 +360,6 @@ pub fn domain(name: &str) -> Domain {
                     },
                     &mut out,
                 );
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } }
-                if temper_client_protocol_wire::decode_reading(
-                    &record.bytes,
-                    &temper_client_protocol_wire::v1::CEILINGS,
-                )
-                .is_some_and(|reading| matches!(&reading.read, temper_client_protocol_wire::v1::Read::Setting(setting) if setting.kind == 8)) =>
-            {
-                classes(&mut root, read, name, &mut out);
             }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Inbox { group, .. }) } => {
                 let rows = if group == c::InboxReadGroup::Needs { entries(name) } else { List::with_capacity(0) };
@@ -469,15 +430,6 @@ pub fn domain(name: &str) -> Domain {
 
 fn actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
     match name {
-        "needs-stop-asking" | "needs-stop-asking-set" => {
-            let object = object(1);
-            act(root, needs::Act::Open { object }, out);
-            driver::step(
-                root,
-                Event::Act { action: Action::Pages(Act::StopAsking(stop_asking::Act::Open { object })) },
-                out,
-            );
-        }
         "needs-list-second" | "needs-tell" => {
             if name == "needs-tell" {
                 act(root, needs::Act::Open { object: object(1) }, out);
@@ -610,49 +562,6 @@ fn approval(name: &str, me: u64) -> temper_client_protocol_wire::v1::Approvals {
         bound: None,
     };
     w::Approvals { rows: List::from_boxed(Box::new([row])), more: 0, follows: List::with_capacity(0) }
-}
-
-fn classes(root: &mut Domain, read: skein_lib::Token, name: &str, out: &mut Queue<Request>) {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    use temper_protocol_reaches::{Class, Classes, Item, PathSet, Subject, classes_record};
-    let mut classes = Classes::stock();
-    if name == "needs-stop-asking-set" {
-        classes.items =
-            Box::new([Item { subject: Subject::Set(1), words: Box::default(), class: Class::Ask, act: None }]);
-        classes.sets = Box::new([PathSet {
-            number: 1,
-            name: Box::from(b"protocol core".as_slice()),
-            patterns: Box::new([Box::from(b"src/wire/**".as_slice()), Box::from(b"src/store/**".as_slice())]),
-        }]);
-    }
-    let record = classes_record(&classes).expect("gallery classes");
-    let mut writer = Writer::new(
-        usize::try_from(record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-            .expect("classes bytes"),
-    );
-    record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured classes");
-    let document = w::SettingAnswer {
-        areas_from: None,
-        combine_from: None,
-        files: List::with_capacity(0),
-        revision: root.forge().settings_newest(),
-        value: Some(writer.finish()),
-    };
-    driver::step(
-        root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Family {
-                        family: wire::FORGE,
-                        record: Some(wire::setting_answer(&document)),
-                    },
-                },
-            },
-        },
-        out,
-    );
 }
 
 fn finding() -> temper_client_protocol_wire::v1::Findings {

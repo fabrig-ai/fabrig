@@ -86,7 +86,7 @@ fn existing(
         match need {
             needs::Need::Card(card) => {
                 if own_reason {
-                    super::needs::why_line(b, root, w, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+                    super::needs::why_line(b, root, w, needs::Need::Card(card));
                 }
             }
             needs::Need::Approval(row) => super::approval::size(b, row, w),
@@ -318,15 +318,8 @@ pub(crate) fn all(
     more(b, root, open, across, w, bindings, times);
     if let Some(why) = shared
         && let Some(line) = crate::shared::why_words(root, w, &why, true)
-        && let Some(first) = drawn.get(0)
     {
-        match first {
-            findings::Need::Existing(need) => {
-                super::needs::reason_line(b, root, w, bindings, *need, super::needs::WhyForm::Short, &line);
-            }
-            findings::Need::Finding(_) => ask::text(b, Role::Paragraph, &line, look::WHY),
-            findings::Need::Row(_) => {}
-        }
+        ask::text(b, Role::Paragraph, &line, look::WHY);
     }
 }
 fn more(

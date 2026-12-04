@@ -42,13 +42,6 @@ fn decision_landed_draws_its_tick() {
 }
 
 #[test]
-fn needs_reason_acts_are_inline_without_a_button_height() {
-    let acts = "#app > .temper-needs .temper-why > button";
-    assert_eq!(property_values(acts, "display"), ["inline"]);
-    assert_eq!(property_values(acts, "min-height"), ["0"]);
-}
-
-#[test]
 fn needs_decisions_show_the_question_above_one_sans_metadata_run() {
     let list = "#app > .temper-needs .temper-decided-head + .temper-decided";
     assert_eq!(property_values(list, "border-top"), ["0"]);

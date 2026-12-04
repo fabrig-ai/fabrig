@@ -9,7 +9,7 @@ use crate::{shared, words::Words};
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
 use temper_client_domain::{self as d, Event, pages::Act};
-use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, Reach, Reason, Subject};
+use temper_protocol_reaches::{Class, Classes, Item, Kind, Reach, Reason, Subject};
 
 pub(crate) fn act(root: &mut d::Domain, act: Act) {
     f::root_event(root, Event::Act { action: d::Action::Pages(act) });
@@ -371,7 +371,7 @@ fn reach_classes(kind: Kind, words: &[u8]) -> Classes {
 }
 
 #[test]
-fn findings_reach_words_name_the_triager_and_the_work() {
+fn findings_reach_words_name_the_work() {
     use d::pages::needs::Why;
     let w = f::browser_words();
     let root = d::unlinked(&f::domain_limits(), f::SEED);
@@ -387,26 +387,12 @@ fn findings_reach_words_name_the_triager_and_the_work() {
             Some(expected.as_bytes())
         );
     }
-    for (under, object, allowed, offer, rule) in [
-        (
-            0,
-            "starting work on findings",
-            "Allowed: starting work on findings.",
-            "Let the triager start goals for findings, then tell you.",
-            "Stop asking: let the triager start goals for findings",
-        ),
-        (
-            FIRST_REACH_ITEM,
-            "starting work on findings under “small repairs”",
-            "Allowed: small repairs.",
-            "Let the triager start goals for findings under “small repairs”, then tell you.",
-            "Stop asking: let the triager start goals for findings under “small repairs”",
-        ),
+    for (under, object, allowed) in [
+        (0, "starting work on findings", "Allowed: starting work on findings."),
+        (FIRST_REACH_ITEM, "starting work on findings under “small repairs”", "Allowed: small repairs."),
     ] {
         let reach = Reach { under, ..reach };
         assert_eq!(shared::object(&w, subject, under, Some(&classes)).as_ref(), object.as_bytes());
-        assert_eq!(shared::offer(&w, &classes, &reach, Offer::Decide(subject)).as_ref(), offer.as_bytes());
-        assert_eq!(shared::rule(&w, &classes, &reach, Offer::Decide(subject)).as_ref(), rule.as_bytes());
         for (class, away) in [(Class::Decide, false), (Class::Ask, true)] {
             assert_eq!(
                 shared::allowed(&w, &Reach { class, away, ..reach }, Some(&classes)).as_ref(),

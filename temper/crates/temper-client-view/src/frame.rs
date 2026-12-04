@@ -948,10 +948,6 @@ pub(crate) fn toast(
         }
         Toasted::TellFiled { project, goes } => (crate::pages::tell::filed(root, w, *project, goes.as_ref()), None),
         Toasted::AreasProposed => (w.say(Word::HandProposed, &[]), None),
-        Toasted::StopApplied => (w.say(Word::StopAskingApplied, &[]), None),
-        Toasted::StopProposed => (w.say(Word::StopAskingProposed, &[]), None),
-        Toasted::KeptAsking => (w.say(Word::KeepAskingKept, &[]), None),
-        Toasted::KeepAskingRefused => (w.say(Word::KeepAskingFailed, &[]), None),
         Toasted::Later => (w.say(Word::ToastLater, &[]), None),
         Toasted::NotSent => (w.say(Word::ToastNotSent, &[]), None),
         Toasted::Paused => (w.say(Word::ToastPaused, &[]), None),
@@ -1024,10 +1020,6 @@ pub(crate) fn toast(
         | Toasted::AreaHanded { .. }
         | Toasted::AreasGivenBack { .. }
         | Toasted::AreasProposed
-        | Toasted::StopApplied
-        | Toasted::StopProposed
-        | Toasted::KeptAsking
-        | Toasted::KeepAskingRefused
         | Toasted::AwayOn { .. }
         | Toasted::AwayOff
         | Toasted::AwayAll { .. }

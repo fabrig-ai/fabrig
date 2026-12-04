@@ -4,13 +4,23 @@ use crate::pages::{Root, Routing};
 use crate::{
     Address, Limits,
     owner::Owner,
-    pages::{Pages, needs::Toasted, stop_asking},
+    pages::{Pages, needs::Toasted},
 };
 use alloc::boxed::Box;
 use jig_client::{Handle, Key, Outcome, Readable, Readout, Told, contract as c};
 use skein_lib::{Env, List, Queue, Reader, Writer, bytes::concat};
 use temper_client_protocol_wire::v1 as w;
 use temper_client_protocol_wire::v1::Record;
+
+fn owner(root: &dyn Root, project: u32) -> bool {
+    let Some(me) = root.pages().me(root.client()) else { return false };
+    for row in &me.projects {
+        if row.project == project {
+            return row.role == c::HeldRole::Owner;
+        }
+    }
+    false
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -303,8 +313,7 @@ fn open(root: &mut dyn Routing, give: bool) {
     } else {
         None
     };
-    root.pages_mut().hand_area =
-        Some(Open::new(project, project_name, facts.clone(), stop_asking::owner(&*root, project), give));
+    root.pages_mut().hand_area = Some(Open::new(project, project_name, facts.clone(), owner(&*root, project), give));
 }
 pub fn act(root: &mut dyn Routing, env: &Env<Limits>, act: Act) {
     match act {
@@ -438,7 +447,7 @@ fn submit(root: &mut dyn Routing, env: &Env<Limits>) {
         return;
     }
     let Some(revision) = root.forge().settings_newest() else { return };
-    let apply = stop_asking::owner(&*root, project);
+    let apply = owner(&*root, project);
     let open = root.pages_mut().hand_area.as_mut().expect("sheet is open");
     open.apply = apply;
     open.retried = false;

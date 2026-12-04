@@ -881,30 +881,16 @@ pub fn check_size(tree: &skein_ui::Tree, words: &str, files: &str) {
 }
 
 #[must_use]
-pub fn stop_root(owner: bool, set: bool) -> d::Domain {
-    use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason, Subject};
-    let classes = if set {
-        Classes {
-            items: Box::new([Item { subject: Subject::Set(1), words: Box::default(), class: Class::Ask, act: None }]),
-            sets: Box::new([PathSet {
-                number: 1,
-                name: b"protocol core".as_slice().into(),
-                patterns: Box::new([b"src/**".as_slice().into(), b"wire/**".as_slice().into()]),
-            }]),
-        }
-    } else {
-        Classes::stock()
-    };
-    let (mut root, _, watch) = fixture_classes_role(
+pub fn asked_root() -> d::Domain {
+    use temper_protocol_reaches::{Class, Classes, Kind, Reach, Reason};
+    let (mut root, _, watch) = fixture_classes(
         QUESTION,
         false,
         1,
         false,
         d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
         None,
-        Some(&classes),
-        owner,
-        2,
+        Some(&Classes::stock()),
     );
     deliver_asked(
         &mut root,
@@ -912,10 +898,10 @@ pub fn stop_root(owner: bool, set: bool) -> d::Domain {
         Some(Reach {
             kind: Kind::Implementation,
             class: Class::Ask,
-            reason: if set { Reason::Set(1) } else { Reason::Kind },
+            reason: Reason::Kind,
             under: 0,
-            sets: u8::from(set),
-            matched: u8::from(set),
+            sets: 0,
+            matched: 0,
             away: false,
         }),
     );

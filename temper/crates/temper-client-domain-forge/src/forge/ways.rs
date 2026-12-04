@@ -240,19 +240,6 @@ impl Side {
         Some(self.ways.document.as_ref()?.newest)
     }
     #[must_use]
-    pub fn classes_busy(&self, project: u32) -> bool {
-        self.classes_request(project).is_some()
-    }
-    #[must_use]
-    pub fn classes_refused(&self, project: u32) -> Option<&c::Refusal> {
-        self.classes_slot(project)?.refused.as_ref()
-    }
-    #[must_use]
-    pub fn classes_request(&self, project: u32) -> Option<Token> {
-        let pending = self.classes_slot(project)?.setting.as_ref()?;
-        if pending.project == project { Some(pending.request) } else { None }
-    }
-    #[must_use]
     pub fn ways_asked(&self, control: Control) -> Option<&Asked> {
         let pending = self.ways.slot(control).setting.as_ref()?;
         if self.ways.project == Some(pending.project) { Some(&pending.asked) } else { None }

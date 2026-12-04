@@ -208,10 +208,6 @@ impl Bindings {
                     (PageAct::MessageWords { .. }, skein_ui::Act::Input { value }) => {
                         PageAct::MessageWords { words: value }
                     }
-                    (
-                        PageAct::StopAsking(temper_client_domain::pages::stop_asking::Act::Words { .. }),
-                        skein_ui::Act::Input { value },
-                    ) => PageAct::StopAsking(temper_client_domain::pages::stop_asking::Act::Words { words: value }),
                     (PageAct::CardWords { object, .. }, skein_ui::Act::Input { value }) => {
                         PageAct::CardWords { object: *object, words: value }
                     }
