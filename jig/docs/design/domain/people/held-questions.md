@@ -52,7 +52,9 @@ application judges, and gives the bound.
   saturating, fixed then. A later build with another bound moves no
   question already held.
 - **Every such question,** a delegate's own or one passed up to the
-  conversation (`../tasks/messages.md`, 5). A question that a move makes
+  conversation (`../tasks/messages.md`, 5), and one a procedure's step
+  asks of it (`../connectors-procedures.md`, 1.3), held in the step's
+  decision with the step's other writes. A question that a move makes
   its person's, asked of them and no longer of the conversation, is
   never held (4.3).
 
@@ -177,6 +179,9 @@ conversation's charter at a bound of 10 minutes:
 - **A judgement that asks:** a delegate's question leaves no entry while
   the conversation holds it; the application's `ReleaseQuestion` makes
   one.
+- **A step's question:** a procedure's step asking the conversation
+  leaves no entry while it is held, and the bound makes one; under an
+  unlisted charter, or of a held conversation, it makes one at the step.
 - **A judgement that decides:** the application answers as the
   conversation; the asker hears the answer, and no entry is made, before
   or after.
