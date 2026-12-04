@@ -1518,8 +1518,8 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-refresh { display: inline; border: 0; padding: 0; background: none; color: var(--gf-ink); font: 14px/1.5 var(--gf-sans); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; cursor: pointer; }
 .temper-home-refresh:hover { text-decoration-color: var(--gf-ink); }
 .temper-home-area { min-block-size: 205px; }
-.temper-home-brief { display: grid; grid-template-rows: minmax(0, 1fr) auto 18px; block-size: 100%; }
-.temper-home-brief > h1 { grid-row: 1; }
+.temper-home-brief { display: grid; grid-template-rows: minmax(max-content, 1fr) auto 18px; block-size: 100%; }
+.temper-home-brief > h1 { grid-row: 1; padding-block-end: 12px; }
 #app > .temper-home .temper-home-brief > h1 { line-height: 34px; }
 .temper-home-brief > .temper-home-byline { grid-row: 3; }
 .temper-home-points { grid-row: 2; display: grid; gap: 6px; min-width: 0; margin: 0 0 5px; padding: 0; list-style-position: inside; font-size: 16px; line-height: 24px; color: var(--gf-ink-2); }
