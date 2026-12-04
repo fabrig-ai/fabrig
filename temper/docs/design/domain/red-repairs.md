@@ -147,8 +147,8 @@ is judged at its end by the tier that filed it. What waits is section
 - **Its answer** names the root, whatever the way made: `Repair started
   for findings P/N, P/M: task G.`
 - **The class, judged in the act:** for a task's `repair` without
-  `answered`, the root judges the project's classes (kind 8, or its
-  stock, as `decided` takes them, `forge/attention.md`, section 6) for
+  `answered`, the root judges the project's classes (`.temper/`'s, as
+  `decided` takes them, `forge/attention.md`, section 6) for
   kind `findings`, `under` the routine-repair item (below), no paths,
   for the person `decided` would have found for the caller, with their
   Away at the decision's wall and the caller's `Asks: always`
@@ -589,11 +589,10 @@ is at its size's mark:
   Decided for you ("Allowed: routine repairs after landing.",
   `../client/pages/home-decisions.md`, 1, *What allowed it*), its `act`
   `repair` (`forge/attention.md`, section 6). So a routine `repair` is
-  decided, and any other `findings` choice still asks. A project with
-  no classes of its own takes the item's `act` and words at the next
-  start; one whose kind 8 holds a table of its own keeps it as written,
-  its words among it, judged as 4.1 says, until its owners mark an
-  item.
+  decided, and any other `findings` choice still asks. A project whose
+  `.temper/ways.toml` writes no `[defaults.reaches]` takes the item's
+  `act` and words; one that writes a table of its own keeps it as
+  written, judged as 4.1 says.
 - **Charter 14's instructions**
   (`../../../crates/temper-engine-service-stock/src/stock/triager.md`)
   say section 2's sorts in few words, one a finding or a group: a
