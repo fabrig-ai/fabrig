@@ -215,6 +215,19 @@ pub struct TaskFacts {
 pub struct Descendant {
     pub task: u64,
     pub hold: Option<TaskHold>,
+    /// Absent when the current hold has no waiting holder or rejection.
+    pub decision: Option<HoldDecision>,
+}
+
+/// The decision on a descendant's current hold, without identities outside the project's tasks.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum HoldDecision {
+    /// Awaiting a live task in the same project.
+    Task(u64),
+    /// Awaiting a holder other than a live task in the same project.
+    OutsideProject,
+    /// Decided to leave the task held.
+    Rejected,
 }
 
 /// Row-major request; each row's kinds retain the query's order.

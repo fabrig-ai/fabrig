@@ -174,7 +174,7 @@ fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
             }
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => None,
         };
-        descendants.push(Descendant { task: number, hold }).unwrap();
+        descendants.push(Descendant { task: number, hold, decision: None }).unwrap();
     }
     let task = core.tasks.task(row.chip.number).unwrap();
     TaskFacts {
