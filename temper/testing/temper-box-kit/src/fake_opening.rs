@@ -6,16 +6,21 @@ use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
 use smith_domain_run::{self as run, charter};
 
 pub fn opening(words: &str, mode: run::Mode) -> run::Opening {
+    opening_with(b"Help the person plan their work.", words, mode, false)
+}
+
+/// The same Open path with the role's instructions separated from its brief.
+pub fn opening_with(instructions: &[u8], words: &str, mode: run::Mode, conversation: bool) -> run::Opening {
     let limits = smith_agent_world::LIMITS.run;
     let budget = run::Budget { turns: 4, spend: 10, time: Duration::from_secs(60) };
     let charter = run::Charter {
         check_timeout: None,
         more: None,
         mode,
-        conversation: false,
+        conversation,
         resume: false,
         waiting: Duration::ZERO,
-        instructions: b"Help the person plan their work.".as_slice().into(),
+        instructions: instructions.into(),
         brief: run::Brief {
             sections: Box::new([run::Section { title: b"Task".as_slice().into(), text: words.as_bytes().into() }]),
         },
