@@ -1,6 +1,6 @@
 # theme: status
 
-2026-12-02. Where the tree's code lags or departs from [theme.md](theme.md).
+2026-12-04. Where the tree's code lags or departs from [theme.md](theme.md).
 
 - **Design departs:** 2, *Its headings*: the user's request of
   2026-12-02 asked for a token of the TUI's own, `tui-heading`, bold,
@@ -11,6 +11,8 @@
   still the TUI's own paint, apart from `tui-name`'s, as the request
   wants; the goal's designer's choice, 2026-12-02.
 
+- **Not yet:** 2, *Inline Markdown*: the themes do not bind `tui-strong`
+  and `tui-emphasis` to their runs [in flight: change 32883].
 - **Not yet:** *Its regions* and *Its tokens*: no `tui-header`, and no
   `tui-mark-cyan`, `tui-mark-blue` or `tui-mark-violet` [in flight:
   change 3431].
