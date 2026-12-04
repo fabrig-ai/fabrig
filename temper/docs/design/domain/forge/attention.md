@@ -693,18 +693,22 @@ wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 4).
   - *decided* where that class is `Decide`, or `Ask` with Away on;
     otherwise ask.
 
-  Its answer, `Reach { kind, class, reason, under, sets, matched, away
-  }`: `reason` `Reason::Kind`, `Reason::Set { number, name }` or
+  Its answer, `Reach { kind, class, reason, under, sets, matched, away,
+  words }`: `reason` `Reason::Kind`, `Reason::Set { number, name }` or
   `Reason::Always`, a set's `name` its name in the table, so that a
   reach names its set whatever `.temper/` says later, and none where a
   record holds no name; `under` the item used, 0 for none; `sets` the
   touched sets, bit `number − 1` each; `matched` the reason set's
   patterns a path matched, bit `i` for its pattern `i`, 0 for any other
-  reason; `away` whether Away was on. `Reach::decided` says which. On
+  reason; `away` whether Away was on; `words` the used item's words as
+  the table held them, for the same reason as a set's name, none where
+  `under` is 0 or a record holds none. `Reach::decided` says which. On
   the wire and in the store a reach is the record `Reach`, its reason's
   set a `ReachSet { number, name }`, `name` at most 32 bytes and empty
-  for none; and a table `ProjectClasses`
-  (`../../protocol/configuration/settings-kinds.md`, 1).
+  for none, and `words` last, at most 120 bytes, `= ""` for none; and a
+  table `ProjectClasses`
+  (`../../protocol/configuration/settings-kinds.md`, 1). Pages that say
+  a reach's set or item say what the reach carries, and read no table.
 - **No narrowing from a need:** a class changes only by a change to
   `.temper/`, reviewed as code (`../../draft/autonomy-dial.md`, 6). A
   need offers no Stop asking and no Keep asking, and no person fact

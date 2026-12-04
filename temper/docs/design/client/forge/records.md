@@ -126,7 +126,7 @@
   each list the asking party's alone, newest last; and `cut`, whether either
   left older rows out. `reach` is a `Reach` (`../../protocol/configuration/settings-kinds.md`,
   1): the kind, the class, the reason, the item used, the sets touched, the
-  patterns matched and whether Away was on. *The client watches it* per
+  patterns matched, whether Away was on and the used item's words. *The client watches it* per
   project while a page that shows it is open, at most `DECIDED_PROJECTS`, 4,
   at once (`../pages/home-decisions.md`, 1), and decodes each reach by the kit's
   `reach_from`.

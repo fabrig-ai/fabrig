@@ -357,8 +357,9 @@
       5); for a reason
       `set`, "it changes NAME", NAME the set's name the reach carries
       (`../../domain/forge/attention.md`, 6), or "one of PROJECT’s path
-      sets" where it carries none. With
-      `under` an item with words, " under “WORDS”" follows the subject. A
+      sets" where it carries none. Where the reach carries an item's
+      words (`../../domain/forge/attention.md`, 6), " under “WORDS”"
+      follows the subject; no table is read for them. A
       reason `always` reads "Reached you because its goal always asks you."
       So: "Reached you because it changes budgets, which asks
       you, even when away.", and a triager's group's: "Reached you because
@@ -446,8 +447,8 @@
     runs name (`home-decisions.md`, 1; `settings-workflow.md`, 1):
     "wording choices", "retries and splits", "implementation choices",
     "test-only changes", "new dependencies", "departures from a landed
-    design", "starting work on findings", "changes to NAME", with
-    `under`'s words after it as in CLAUSE.
+    design", "starting work on findings", "changes to NAME", with the
+    words the reach carries after it as in CLAUSE.
 
 ### 1.5 Only you
 

@@ -3,6 +3,7 @@
 2026-12-04. Where the tree's code lags or departs from [attention.md](attention.md).
 
 - **Not yet:** 6: `Classes::away_may_decide` stands for the client's switch [in flight: change 33378].
+- **Not yet:** 6: a reach carries no `words`; the used item is named by its number alone [in flight: change 33520].
 
 - **Not yet:** 6: the class is `AskAway`, `ask_away` on the wire and in the store [in flight: change 33343].
 - **Not yet:** 5, 6: the project's classes are kind 8's or the stock's, never `.temper/`'s, and a reach names its set by number alone [in flight: change 33345].

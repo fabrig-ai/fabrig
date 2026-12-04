@@ -3,6 +3,7 @@
 2026-12-04. Where the tree's code lags or departs from [needs-you.md](needs-you.md).
 
 - **Not yet:** 1: a reason's set is named by kind 8's table [in flight: change 33378].
+- **Not yet:** 1: " under “WORDS”" is looked up in a table by the reach's `under`, not taken from the reach [in flight: change 33520].
 
 - **Not yet:** 1: the reason line offers Stop asking and Keep asking [in flight: change 33364].
 
