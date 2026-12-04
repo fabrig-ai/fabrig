@@ -835,7 +835,7 @@ fn away_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         row.options = Box::new([]);
         row.why = Box::new([]);
         row.overturned = false;
-        row.reach.class = temper_protocol_reaches::Class::AskAway;
+        row.reach.class = temper_protocol_reaches::Class::MustAsk;
         row.reach.away = rng.below(2) == 0;
         row.reach.reason =
             temper_protocol_reaches::Reason::Set(u8::try_from(rng.below(6) + 1).expect("set number fits"));

@@ -318,7 +318,7 @@ fn custom_classes() -> Classes {
     Classes {
         items: Box::new([
             Item { subject: Subject::Kind(Kind::Implementation), words: Box::new([]), class: Class::Decide, act: None },
-            Item { subject: Subject::Set(1), words: Box::new([]), class: Class::AskAway, act: None },
+            Item { subject: Subject::Set(1), words: Box::new([]), class: Class::MustAsk, act: None },
             Item {
                 subject: Subject::Set(1),
                 words: b"Fixes that keep the wire format".as_slice().into(),
@@ -507,9 +507,9 @@ fn overturn(world: &mut World, run: &engine::Assignment) {
 #[expect(clippy::too_many_lines, reason = "one table holds each caller and reach story without another world test")]
 fn each_callers_person_and_reach_are_kept() {
     let set_reach =
-        Reach { reason: Reason::Set(1), sets: 1, matched: 1, ..reach(Kind::Implementation, Class::AskAway, true) };
+        Reach { reason: Reason::Set(1), sets: 1, matched: 1, ..reach(Kind::Implementation, Class::MustAsk, true) };
     let worded = Reach { under: 3, sets: 1, ..reach(Kind::Implementation, Class::Decide, true) };
-    let always = Some(Reach { reason: Reason::Always, ..reach(Kind::Wording, Class::AskAway, true) });
+    let always = Some(Reach { reason: Reason::Always, ..reach(Kind::Wording, Class::MustAsk, true) });
     for case in [
         case(
             "goal here",
@@ -546,7 +546,7 @@ fn each_callers_person_and_reach_are_kept() {
                 "old classes without findings",
                 Caller::Goal,
                 Kind::Findings,
-                Class::AskAway,
+                Class::MustAsk,
                 true,
                 "findings asks your person, even when away",
             )
@@ -570,22 +570,22 @@ fn each_callers_person_and_reach_are_kept() {
         Case {
             words: b"Asks: always",
             reach: always,
-            ..case("always whole", Caller::Goal, Kind::Wording, Class::AskAway, true, "your words say Asks: always")
+            ..case("always whole", Caller::Goal, Kind::Wording, Class::MustAsk, true, "your words say Asks: always")
         },
         Case {
             words: b"Asks: always\nMake a small fix",
             reach: always,
-            ..case("always first", Caller::Goal, Kind::Wording, Class::AskAway, true, "your words say Asks: always")
+            ..case("always first", Caller::Goal, Kind::Wording, Class::MustAsk, true, "your words say Asks: always")
         },
         Case {
             words: b"Make a small fix\nAsks: always",
             reach: always,
-            ..case("always last", Caller::Goal, Kind::Wording, Class::AskAway, true, "your words say Asks: always")
+            ..case("always last", Caller::Goal, Kind::Wording, Class::MustAsk, true, "your words say Asks: always")
         },
         Case {
             words: b"Make a small fix\nAsks: always\nKeep it small",
             reach: always,
-            ..case("always middle", Caller::Goal, Kind::Wording, Class::AskAway, true, "your words say Asks: always")
+            ..case("always middle", Caller::Goal, Kind::Wording, Class::MustAsk, true, "your words say Asks: always")
         },
         case("money", Caller::Goal, Kind::Money, Class::Wait, true, "money always waits for your person"),
         case("other", Caller::Goal, Kind::Other, Class::Wait, true, "other always waits for your person"),
@@ -602,7 +602,7 @@ fn each_callers_person_and_reach_are_kept() {
                 "custom path",
                 Caller::Goal,
                 Kind::Implementation,
-                Class::AskAway,
+                Class::MustAsk,
                 true,
                 "changes to path set 1 ask your person, even when away",
             )
@@ -620,7 +620,7 @@ fn each_callers_person_and_reach_are_kept() {
                 "missing kind",
                 Caller::Goal,
                 Kind::Dependency,
-                Class::AskAway,
+                Class::MustAsk,
                 true,
                 "dependency asks your person, even when away",
             )

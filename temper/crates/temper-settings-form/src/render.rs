@@ -1107,7 +1107,7 @@ pub fn application_value_text(kind: u32, bytes: &[u8], out: &mut Text) -> bool {
         out.put(match item.class {
             Class::Decide => b"agents decide, then tell you",
             Class::Ask => b"asks you",
-            Class::AskAway => b"asks you, even when away",
+            Class::MustAsk => b"asks you, even when away",
             Class::Wait => unreachable!("checked classes have no wait item"),
         });
         if !item.words.is_empty() {

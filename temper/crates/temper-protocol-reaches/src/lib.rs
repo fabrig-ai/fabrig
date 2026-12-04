@@ -54,7 +54,7 @@ pub enum Kind {
 pub enum Class {
     Decide,
     Ask,
-    AskAway,
+    MustAsk,
     Wait,
 }
 

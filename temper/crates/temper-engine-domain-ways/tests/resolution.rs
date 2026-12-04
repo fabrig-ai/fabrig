@@ -579,7 +579,7 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
     let empty = Classes { items: Box::default(), sets: Box::default() };
     assert_eq!(classes, write_classes(&empty).as_ref());
     assert!(
-        read_classes(classes).unwrap().items.iter().all(|item| item.class == Class::AskAway && item.words.is_empty())
+        read_classes(classes).unwrap().items.iter().all(|item| item.class == Class::MustAsk && item.words.is_empty())
     );
     let copy = recipe(&work, b"chat");
     assert_eq!(copy.template.executor, RecipeExecutor::Agent(RecipeCharter::Deployment(CHAT)));
@@ -754,7 +754,7 @@ fn classes_follow_way_then_defaults_then_kind_eight_without_the_floor() {
     for (way_classes, use_defaults, expected) in [
         ("", false, Class::Decide),
         ("", true, Class::Ask),
-        ("[reaches]\n", true, Class::AskAway),
+        ("[reaches]\n", true, Class::MustAsk),
         ("[reaches]\nwording = \"decide\"\n", true, Class::Decide),
     ] {
         let way = read_way(b"release", [PROJECT, way_classes].concat().as_bytes()).unwrap();
@@ -809,7 +809,7 @@ fn sparse_kind_eight_preserves_twenty_narrows_only_in_work_records() {
     let text = text(&work.recipes.parameters, WORK_CLASSES);
     let resolved = read_classes(text).unwrap();
     let (kinds, narrows) = resolved.items.split_at(7);
-    assert!(kinds.iter().all(|kind| kind.words.is_empty() && kind.class == Class::AskAway));
+    assert!(kinds.iter().all(|kind| kind.words.is_empty() && kind.class == Class::MustAsk));
     assert_eq!(narrows, classes.items.as_ref());
     assert_eq!(write_classes(&resolved).as_ref(), text);
 

@@ -2813,7 +2813,7 @@ pub fn reach_class_to_record(value: &temper_protocol_reaches::Class) -> crate::v
     match value {
         temper_protocol_reaches::Class::Decide => crate::v25::ReachClass::Decide,
         temper_protocol_reaches::Class::Ask => crate::v25::ReachClass::Ask,
-        temper_protocol_reaches::Class::AskAway => crate::v25::ReachClass::AskAway,
+        temper_protocol_reaches::Class::MustAsk => crate::v25::ReachClass::MustAsk,
         temper_protocol_reaches::Class::Wait => crate::v25::ReachClass::Wait,
     }
 }
@@ -2823,7 +2823,7 @@ pub fn reach_class_to_domain(record: crate::v25::ReachClass) -> temper_protocol_
     match record {
         crate::v25::ReachClass::Decide => temper_protocol_reaches::Class::Decide,
         crate::v25::ReachClass::Ask => temper_protocol_reaches::Class::Ask,
-        crate::v25::ReachClass::AskAway => temper_protocol_reaches::Class::AskAway,
+        crate::v25::ReachClass::MustAsk => temper_protocol_reaches::Class::MustAsk,
         crate::v25::ReachClass::Wait => temper_protocol_reaches::Class::Wait,
     }
 }

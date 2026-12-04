@@ -490,7 +490,7 @@ fn parts_and_facts_follow_the_project_rules() {
         Kind::Departure,
         Kind::Findings,
     ];
-    let ask_away: Box<[_]> = movable.map(|kind| kind_line(kind, 0, Class::AskAway)).into();
+    let must_ask: Box<[_]> = movable.map(|kind| kind_line(kind, 0, Class::MustAsk)).into();
     let all_decide = Classes {
         items: movable.map(|kind| item(Subject::Kind(kind), b"", Class::Decide)).into(),
         sets: Box::default(),
@@ -503,10 +503,10 @@ fn parts_and_facts_follow_the_project_rules() {
     let mixed = Classes {
         items: Box::new([
             item(Subject::Kind(Kind::Implementation), b"", Class::Ask),
-            item(Subject::Kind(Kind::Dependency), b"", Class::AskAway),
+            item(Subject::Kind(Kind::Dependency), b"", Class::MustAsk),
             item(Subject::Kind(Kind::Wording), b"within the spec", Class::Ask),
             item(Subject::Set(1), b"", Class::Ask),
-            item(Subject::Kind(Kind::Retry), b"one retry", Class::AskAway),
+            item(Subject::Kind(Kind::Retry), b"one retry", Class::MustAsk),
             item(Subject::Set(1), b"test fixes", Class::Decide),
         ]),
         // The bare set comes first here, but follows the table's items in settings order.
@@ -543,20 +543,20 @@ fn parts_and_facts_follow_the_project_rules() {
                 kind_line(Kind::Findings, 7, Class::Ask),
             ]),
         ),
-        ("You approve", Classes::default(), Box::default(), ask_away.clone()),
+        ("You approve", Classes::default(), Box::default(), must_ask.clone()),
         (
             "mixed",
             mixed,
             Box::new([set_line(1, 6, Class::Decide)]),
             Box::new([
-                kind_line(Kind::Wording, 0, Class::AskAway),
-                kind_line(Kind::Retry, 0, Class::AskAway),
-                kind_line(Kind::Tests, 0, Class::AskAway),
-                kind_line(Kind::Dependency, 2, Class::AskAway),
-                kind_line(Kind::Departure, 0, Class::AskAway),
-                kind_line(Kind::Findings, 0, Class::AskAway),
-                kind_line(Kind::Retry, 5, Class::AskAway),
-                set_line(2, 0, Class::AskAway),
+                kind_line(Kind::Wording, 0, Class::MustAsk),
+                kind_line(Kind::Retry, 0, Class::MustAsk),
+                kind_line(Kind::Tests, 0, Class::MustAsk),
+                kind_line(Kind::Dependency, 2, Class::MustAsk),
+                kind_line(Kind::Departure, 0, Class::MustAsk),
+                kind_line(Kind::Findings, 0, Class::MustAsk),
+                kind_line(Kind::Retry, 5, Class::MustAsk),
+                set_line(2, 0, Class::MustAsk),
                 kind_line(Kind::Implementation, 1, Class::Ask),
                 kind_line(Kind::Wording, 3, Class::Ask),
                 set_line(1, 4, Class::Ask),
@@ -568,19 +568,19 @@ fn parts_and_facts_follow_the_project_rules() {
             unchecked,
             Box::default(),
             Box::new([
-                kind_line(Kind::Wording, 0, Class::AskAway),
-                kind_line(Kind::Implementation, 0, Class::AskAway),
-                kind_line(Kind::Tests, 0, Class::AskAway),
-                kind_line(Kind::Dependency, 0, Class::AskAway),
-                kind_line(Kind::Departure, 0, Class::AskAway),
-                kind_line(Kind::Findings, 0, Class::AskAway),
+                kind_line(Kind::Wording, 0, Class::MustAsk),
+                kind_line(Kind::Implementation, 0, Class::MustAsk),
+                kind_line(Kind::Tests, 0, Class::MustAsk),
+                kind_line(Kind::Dependency, 0, Class::MustAsk),
+                kind_line(Kind::Departure, 0, Class::MustAsk),
+                kind_line(Kind::Findings, 0, Class::MustAsk),
             ]),
         ),
         (
             "item number does not fit",
             Classes { items: oversized_items.into_boxed(), sets: Box::default() },
             Box::default(),
-            ask_away,
+            must_ask,
         ),
     ];
     for (name, classes, decide, ask) in reaches_rows {

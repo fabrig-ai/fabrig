@@ -180,7 +180,7 @@ fn repair_decisions_use_the_title_as_the_question() {
 fn asked_repair_leaves_findings_goals_and_rows_untouched() {
     let cases = [
         (Some((Class::Ask, false)), false, TRIAGE_WORDS, None, "asks you, unless you're away (work on findings)"),
-        (Some((Class::AskAway, true)), true, TRIAGE_WORDS, None, "asks you, even when away (routine repairs)"),
+        (Some((Class::MustAsk, true)), true, TRIAGE_WORDS, None, "asks you, even when away (routine repairs)"),
         (None, true, b"Triage the reds\nAsks: always", None, "asks you, even when away (Asks: always)"),
         (None, false, TRIAGE_WORDS, Some(occupied()), "asks you, even when away (no room for a Decided-for-you row)"),
     ];
@@ -248,7 +248,7 @@ fn finding_admission_precedes_an_asking_class() {
 #[test]
 fn class_escalation_marks_an_asked_row_in_its_decision() {
     let (mut world, triager) = world(TRIAGE_WORDS, None);
-    table(&mut world, PROJECT, Class::AskAway, true, 31);
+    table(&mut world, PROJECT, Class::MustAsk, true, 31);
     let input = escalations::CALL.replace("\"because\":\"decision\"", "\"because\":\"class\"");
     let call = repairs::call(&triager, &input);
     world.protocol.defer_render = true;
@@ -278,7 +278,7 @@ fn class_escalation_marks_an_asked_row_in_its_decision() {
     assert_eq!((row.goal, row.took), (None, None));
     assert_eq!(
         row.reach,
-        temper_protocol_reaches::Reach { under: 2, ..decided::reach(Kind::Findings, Class::AskAway, false) }
+        temper_protocol_reaches::Reach { under: 2, ..decided::reach(Kind::Findings, Class::MustAsk, false) }
     );
     world.protocol.defer_render = false;
     world.protocol.pending_renders.clear();

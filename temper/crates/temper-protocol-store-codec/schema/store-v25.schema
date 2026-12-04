@@ -173,7 +173,7 @@ enum ReadResult { answer: boxed AnswerValue, error: ErrorValue }
 record CallRead { result: ReadResult }
 record CallEffect { entry: u64 deadline: u64 outcome: option Outcome }
 enum ReachKind { wording, retry, implementation, tests, dependency, departure, money, irreversible, rules, other, findings }
-enum ReachClass { decide, ask, ask_away, wait }
+enum ReachClass { decide, ask, must_ask was ask_away, wait }
 record ReachSet { number: u8 }
 enum ReachReason { kind, set: ReachSet, always }
 record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool }

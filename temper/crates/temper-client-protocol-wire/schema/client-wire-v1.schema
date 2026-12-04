@@ -62,7 +62,7 @@ record Looked { project: u32 act: LookAct = look }
 
 # Away and decisions (temper/docs/design/client/forge/records.md).
 enum ReachKind { wording, retry, implementation, tests, dependency, departure, money, irreversible, rules, other, findings }
-enum ReachClass { decide, ask, ask_away, wait }
+enum ReachClass { decide, ask, must_ask was ask_away, wait }
 record ReachSet { number: u8 }
 record ReachKindOf { kind: ReachKind }
 enum ClassSubject { kind: ReachKindOf, set: ReachSet }

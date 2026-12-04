@@ -403,7 +403,7 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
     ] {
         for (class, words) in [
             (Class::Ask, "asks you unless you’re away"),
-            (Class::AskAway, "asks you, even when away"),
+            (Class::MustAsk, "asks you, even when away"),
             (Class::Wait, "always waits for you"),
         ] {
             let mut expected = String::from("Reached you because ");

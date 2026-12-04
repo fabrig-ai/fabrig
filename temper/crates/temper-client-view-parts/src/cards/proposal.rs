@@ -1017,7 +1017,7 @@ fn proposed_classes(b: &mut Builder, classes: &temper_protocol_reaches::Classes,
     use temper_protocol_reaches::Class;
     setting_line(b, &words.say(Word::ClassesTitle, &[]));
     for (class, word) in
-        [(Class::Decide, Word::ClassesDecide), (Class::Ask, Word::ClassesAsk), (Class::AskAway, Word::ClassesAskAway)]
+        [(Class::Decide, Word::ClassesDecide), (Class::Ask, Word::ClassesAsk), (Class::MustAsk, Word::ClassesAskAway)]
     {
         let objects = class_objects(words, classes, class);
         if !objects.is_empty() {

@@ -179,7 +179,7 @@ fn stocks_and_away_follow_the_way() {
         (Reason::Set(7), false),
     ] {
         let reach =
-            Reach { kind: Kind::Findings, class: Class::AskAway, reason, under: 20, sets: 63, matched: 33, away: true };
+            Reach { kind: Kind::Findings, class: Class::MustAsk, reason, under: 20, sets: 63, matched: 33, away: true };
         assert_eq!(reach_from(&reach_record(&reach)), good.then_some(reach));
     }
 
@@ -221,7 +221,7 @@ fn stocks_and_away_follow_the_way() {
         assert_eq!(Kind::named(name), Some(kind));
     }
     assert_eq!(Kind::named(b"unknown"), None);
-    assert_eq!([Class::Decide, Class::Ask, Class::AskAway, Class::Wait].map(Class::strictness), [0, 1, 2, 3]);
+    assert_eq!([Class::Decide, Class::Ask, Class::MustAsk, Class::Wait].map(Class::strictness), [0, 1, 2, 3]);
 }
 
 #[test]
@@ -237,7 +237,7 @@ fn routine_repairs_decide_only_under_the_stock_item() {
     assert!(!other.decided());
     assert_eq!(other.under, 0);
     let approve = judge(&Classes::default(), &Ask { kind: Kind::Findings, under: 8, ..ask(&[]) });
-    assert_eq!(approve.class, Class::AskAway);
+    assert_eq!(approve.class, Class::MustAsk);
     assert!(!approve.decided());
     assert_eq!(approve.under, 0);
 }
@@ -298,7 +298,7 @@ fn judgement_uses_the_strictest_subject() {
     let kinds = table(&[own(Kind::Wording, Class::Decide)], &[]);
     let mut rows = Vec::new();
     // Expected: class, reason, under, touched sets, matched patterns, decided.
-    for class in [Class::Decide, Class::Ask, Class::AskAway] {
+    for class in [Class::Decide, Class::Ask, Class::MustAsk] {
         for away in [false, true] {
             rows.push((
                 "kind class and away",
@@ -327,13 +327,13 @@ fn judgement_uses_the_strictest_subject() {
         ));
     }
     rows.extend([
-        ("missing kind", Classes::default(), base, (Class::AskAway, Reason::Kind, 0, 0, 0, false)),
-        ("set stricter", table(&kinds.items, &sets[..1]), base, (Class::AskAway, Reason::Set(4), 0, 8, 1, false)),
+        ("missing kind", Classes::default(), base, (Class::MustAsk, Reason::Kind, 0, 0, 0, false)),
+        ("set stricter", table(&kinds.items, &sets[..1]), base, (Class::MustAsk, Reason::Set(4), 0, 8, 1, false)),
         (
             "several matched patterns",
             table(&kinds.items, &[set(4, &[b"other/**", b"src/**", b"src/*"])]),
             base,
-            (Class::AskAway, Reason::Set(4), 0, 8, 6, false),
+            (Class::MustAsk, Reason::Set(4), 0, 8, 6, false),
         ),
         (
             "worded set asks",
@@ -341,8 +341,8 @@ fn judgement_uses_the_strictest_subject() {
             Ask { under: 2, ..base },
             (Class::Ask, Reason::Set(4), 2, 8, 1, false),
         ),
-        ("set tie lowest number", table(&kinds.items, &sets), base, (Class::AskAway, Reason::Set(2), 0, 10, 1, false)),
-        ("kind wins tie", table(&[], &sets), base, (Class::AskAway, Reason::Kind, 0, 10, 0, false)),
+        ("set tie lowest number", table(&kinds.items, &sets), base, (Class::MustAsk, Reason::Set(2), 0, 10, 1, false)),
+        ("kind wins tie", table(&[], &sets), base, (Class::MustAsk, Reason::Kind, 0, 10, 0, false)),
         (
             "set less strict",
             table(&[own(Kind::Wording, Class::Ask), item(Subject::Set(4), b"", Class::Decide)], &sets[..1]),
@@ -352,7 +352,7 @@ fn judgement_uses_the_strictest_subject() {
         (
             "worded kind",
             table(
-                &[own(Kind::Wording, Class::AskAway), item(Subject::Kind(Kind::Wording), b"safe", Class::Decide)],
+                &[own(Kind::Wording, Class::MustAsk), item(Subject::Kind(Kind::Wording), b"safe", Class::Decide)],
                 &[],
             ),
             Ask { under: 2, ..base },
@@ -367,7 +367,7 @@ fn judgement_uses_the_strictest_subject() {
         ("under own ignored", kinds.clone(), Ask { under: 1, ..base }, (Class::Decide, Reason::Kind, 0, 0, 0, true)),
         (
             "under other kind ignored",
-            table(&[own(Kind::Wording, Class::Decide), item(Subject::Kind(Kind::Retry), b"safe", Class::AskAway)], &[]),
+            table(&[own(Kind::Wording, Class::Decide), item(Subject::Kind(Kind::Retry), b"safe", Class::MustAsk)], &[]),
             Ask { under: 2, ..base },
             (Class::Decide, Reason::Kind, 0, 0, 0, true),
         ),
@@ -390,13 +390,13 @@ fn judgement_uses_the_strictest_subject() {
             "always lifts decide",
             kinds.clone(),
             Ask { always: true, ..base },
-            (Class::AskAway, Reason::Always, 0, 0, 0, false),
+            (Class::MustAsk, Reason::Always, 0, 0, 0, false),
         ),
         (
             "always lifts ask",
             table(&[own(Kind::Wording, Class::Ask)], &[]),
             Ask { always: true, away: true, ..base },
-            (Class::AskAway, Reason::Always, 0, 0, 0, false),
+            (Class::MustAsk, Reason::Always, 0, 0, 0, false),
         ),
         (
             "always fixed",
@@ -408,7 +408,7 @@ fn judgement_uses_the_strictest_subject() {
             "always existing set",
             table(&kinds.items, &sets[..1]),
             Ask { always: true, ..base },
-            (Class::AskAway, Reason::Set(4), 0, 8, 1, false),
+            (Class::MustAsk, Reason::Set(4), 0, 8, 1, false),
         ),
         (
             "first own item on unchecked table",
@@ -430,10 +430,10 @@ fn stop_asking_makes_the_narrowest_table() {
     let base = ask(&paths);
     let own_ask = table(&[own(Kind::Wording, Class::Ask)], &[]);
     let worded =
-        table(&[own(Kind::Wording, Class::AskAway), item(Subject::Kind(Kind::Wording), b"safe", Class::Ask)], &[]);
+        table(&[own(Kind::Wording, Class::MustAsk), item(Subject::Kind(Kind::Wording), b"safe", Class::Ask)], &[]);
     let core = set(4, &[b"src/**", b"include/**"]);
     let with_set = table(
-        &[own(Kind::Wording, Class::Decide), item(Subject::Set(4), b"", Class::AskAway)],
+        &[own(Kind::Wording, Class::Decide), item(Subject::Set(4), b"", Class::MustAsk)],
         core::slice::from_ref(&core),
     );
     let mut full = with_set.clone();
@@ -546,7 +546,7 @@ fn stop_asking_makes_the_narrowest_table() {
         (
             "Words replaces kind under",
             table(
-                &[own(Kind::Wording, Class::AskAway), item(Subject::Kind(Kind::Wording), b"safe", Class::Decide)],
+                &[own(Kind::Wording, Class::MustAsk), item(Subject::Kind(Kind::Wording), b"safe", Class::Decide)],
                 core::slice::from_ref(&core),
             ),
             Ask { under: 2, ..base },

@@ -181,7 +181,7 @@ pub struct Line {
     /// The item's place in the table, from 1; 0 for a subject with no item
     /// of its own: a movable kind or a set with none, and every fixed kind.
     pub item: u8,
-    /// The line's class: its item's, `AskAway` with no item, `Wait` for a fixed kind.
+    /// The line's class: its item's, `MustAsk` with no item, `Wait` for a fixed kind.
     pub class: Class,
 }
 
@@ -190,7 +190,7 @@ pub struct Line {
 pub struct Reaches {
     /// "Agents decide, then tell you": the lines at `Decide`, in the settings order.
     pub decide: Box<[Line]>,
-    /// "Asks you": the lines at `AskAway`, then those at `Ask`, each in the settings order.
+    /// "Asks you": the lines at `MustAsk`, then those at `Ask`, each in the settings order.
     pub ask: Box<[Line]>,
     /// "Always waits for you": the fixed kinds in `Kind::ALL`'s order, item 0, `Wait`.
     pub wait: Box<[Line]>,
@@ -202,7 +202,7 @@ pub fn reaches(classes: &Classes) -> Reaches {
     let mut ask = List::uncapped();
     let mut wait = List::uncapped();
     settings_lines(classes, Class::Decide, &mut decide);
-    settings_lines(classes, Class::AskAway, &mut ask);
+    settings_lines(classes, Class::MustAsk, &mut ask);
     settings_lines(classes, Class::Ask, &mut ask);
     for kind in Kind::ALL {
         if kind.fixed() {
@@ -232,7 +232,7 @@ fn settings_lines(classes: &Classes, class: Class, lines: &mut List<Line>) {
                 }
             }
             None => {
-                if class == Class::AskAway {
+                if class == Class::MustAsk {
                     lines.push(Line { subject, item: 0, class }).expect("settings lines grow");
                 }
             }
@@ -256,7 +256,7 @@ fn settings_lines(classes: &Classes, class: Class, lines: &mut List<Line>) {
                 break;
             }
         }
-        if !own && class == Class::AskAway {
+        if !own && class == Class::MustAsk {
             lines.push(Line { subject, item: 0, class }).expect("settings lines grow");
         }
     }

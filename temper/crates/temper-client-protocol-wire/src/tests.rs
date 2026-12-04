@@ -301,7 +301,7 @@ fn limits_take_each_bound_from_its_source_field() {
     }
     let reach = v1::Reach {
         kind: v1::ReachKind::Implementation,
-        class: v1::ReachClass::AskAway,
+        class: v1::ReachClass::MustAsk,
         reason: v1::ReachReason::Set(v1::ReachSet { number: SETS }),
         under: u8::try_from(ITEMS).expect("item number"),
         sets: 0b11_1111,

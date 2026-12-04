@@ -2337,7 +2337,7 @@ wording = 'decide'
 retry = 'decide'
 implementation = 'ask'
 tests = 'decide'
-dependency = 'ask-away'
+dependency = 'must-ask'
 ";
     let goal = [work_ways::REPORT_WAY, REACHES].concat();
     adopt_client_ways(

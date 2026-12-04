@@ -941,7 +941,7 @@ fn reaches_columns_follow_the_project_table() {
                 act: None,
             },
             Item { subject: Subject::Kind(Kind::Tests), words: Box::default(), class: Class::Decide, act: None },
-            Item { subject: Subject::Set(1), words: Box::default(), class: Class::AskAway, act: None },
+            Item { subject: Subject::Set(1), words: Box::default(), class: Class::MustAsk, act: None },
             Item { subject: Subject::Kind(Kind::Dependency), words: Box::default(), class: Class::Ask, act: None },
             Item { subject: Subject::Kind(Kind::Departure), words: Box::default(), class: Class::Ask, act: None },
             Item { subject: Subject::Kind(Kind::Findings), words: Box::default(), class: Class::Ask, act: None },

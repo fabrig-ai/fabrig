@@ -584,9 +584,9 @@ const APPROVAL: &[Row] = &[
     },
 ];
 
-const CLASSES: &[u8] = b"`decide`, `ask` or `ask-away`";
+pub(crate) const CLASS_FORM: &[u8] = b"`decide`, `ask` or `must-ask`";
 const fn kind(kind: Kind, line: &'static [u8]) -> Row {
-    typed(Name::Kind(kind), CLASSES, b"`ask-away` in a written table", line)
+    typed(Name::Kind(kind), CLASS_FORM, b"`must-ask` in a written table", line)
 }
 const REACHES: &[Row] = &[
     kind(Kind::Wording, b"Classify wording choices."),
@@ -601,7 +601,7 @@ const REACHES: &[Row] = &[
 const NARROW: &[Row] = &[
     row(b"kind", b"One of the seven kind keys in `reaches`", b"Required", b"Choose which kind the item narrows."),
     row(b"words", b"1 to 120 bytes of text with no control character", b"Required", b"Describe the narrower case."),
-    row(b"class", CLASSES, b"Required", b"Choose what reaches the requester for this case."),
+    row(b"class", CLASS_FORM, b"Required", b"Choose what reaches the requester for this case."),
 ];
 
 const OFFER: &[Row] = &[
@@ -730,6 +730,12 @@ const SET: &[Row] = &[
         b"1 to 6 path patterns, each 1 to 80 bytes",
         b"Required",
         b"Include paths matching any pattern in the set.",
+    ),
+    row(
+        b"reaches",
+        CLASS_FORM,
+        b"No class; the set can still serve landing rules",
+        b"Set the minimum class for a choice touching this path set.",
     ),
 ];
 const RULE: &[Row] = &[

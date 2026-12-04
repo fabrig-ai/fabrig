@@ -15313,7 +15313,7 @@ impl Record for ReachKind {
 pub enum ReachClass {
     Decide,
     Ask,
-    AskAway,
+    MustAsk,
     Wait,
 }
 
@@ -15356,7 +15356,7 @@ impl Record for ReachClass {
         match self {
             Self::Decide => field::put(out, &[0], paths::REACH_CLASS_TAG),
             Self::Ask => field::put(out, &[1], paths::REACH_CLASS_TAG),
-            Self::AskAway => field::put(out, &[2], paths::REACH_CLASS_TAG),
+            Self::MustAsk => field::put(out, &[2], paths::REACH_CLASS_TAG),
             Self::Wait => field::put(out, &[3], paths::REACH_CLASS_TAG),
         }
     }
@@ -15366,7 +15366,7 @@ impl Record for ReachClass {
         match tag {
             0 => Ok(Self::Decide),
             1 => Ok(Self::Ask),
-            2 => Ok(Self::AskAway),
+            2 => Ok(Self::MustAsk),
             3 => Ok(Self::Wait),
             4..=u8::MAX => Err(Problem { path: paths::REACH_CLASS_TAG, reason: skein_codec::Reason::Tag }),
         }

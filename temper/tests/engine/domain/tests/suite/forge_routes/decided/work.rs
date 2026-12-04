@@ -62,7 +62,7 @@ fn a_way_supplies_the_kinds_but_always_ask_still_applies() {
         (
             true,
             b"Review the tests\nAsks: always",
-            Reach { reason: Reason::Always, ..reach(Kind::Tests, Class::AskAway, false) },
+            Reach { reason: Reason::Always, ..reach(Kind::Tests, Class::MustAsk, false) },
             "your words say Asks: always",
         ),
     ] {

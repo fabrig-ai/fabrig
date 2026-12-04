@@ -44,8 +44,8 @@ pub fn judge(classes: &Classes, ask: &Ask<'_>) -> Reach {
             reach.matched = matched;
         }
     }
-    if ask.always && reach.class.strictness() < Class::AskAway.strictness() {
-        reach.class = Class::AskAway;
+    if ask.always && reach.class.strictness() < Class::MustAsk.strictness() {
+        reach.class = Class::MustAsk;
         reach.reason = Reason::Always;
         reach.matched = 0;
     }
@@ -57,7 +57,7 @@ impl Reach {
         match self.class {
             Class::Decide => true,
             Class::Ask => self.away,
-            Class::AskAway | Class::Wait => false,
+            Class::MustAsk | Class::Wait => false,
         }
     }
 }

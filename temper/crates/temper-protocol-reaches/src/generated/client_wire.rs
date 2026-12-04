@@ -42,7 +42,7 @@ pub fn reach_class_to_record(value: &crate::Class) -> temper_client_protocol_wir
     match value {
         crate::Class::Decide => temper_client_protocol_wire::v1::ReachClass::Decide,
         crate::Class::Ask => temper_client_protocol_wire::v1::ReachClass::Ask,
-        crate::Class::AskAway => temper_client_protocol_wire::v1::ReachClass::AskAway,
+        crate::Class::MustAsk => temper_client_protocol_wire::v1::ReachClass::MustAsk,
         crate::Class::Wait => temper_client_protocol_wire::v1::ReachClass::Wait,
     }
 }
@@ -52,7 +52,7 @@ pub fn reach_class_to_domain(record: temper_client_protocol_wire::v1::ReachClass
     match record {
         temper_client_protocol_wire::v1::ReachClass::Decide => crate::Class::Decide,
         temper_client_protocol_wire::v1::ReachClass::Ask => crate::Class::Ask,
-        temper_client_protocol_wire::v1::ReachClass::AskAway => crate::Class::AskAway,
+        temper_client_protocol_wire::v1::ReachClass::MustAsk => crate::Class::MustAsk,
         temper_client_protocol_wire::v1::ReachClass::Wait => crate::Class::Wait,
     }
 }

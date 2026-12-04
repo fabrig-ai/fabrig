@@ -63,7 +63,7 @@ fn item(d: &Decoder<'_>, at: u32) -> Result<Item, Error> {
     let class = match word {
         b"decide" => Class::Decide,
         b"ask" => Class::Ask,
-        b"ask-away" => Class::AskAway,
+        b"ask-away" => Class::MustAsk,
         _ => return Err(error(b"class", b"decide, ask or ask-away required")),
     };
     let act = match optional(&fields, b"act") {
@@ -158,7 +158,7 @@ pub(super) fn render(value: &w::ProjectClasses, out: &mut Encoder) -> bool {
         out.string(match item.class {
             Class::Decide => b"decide",
             Class::Ask => b"ask",
-            Class::AskAway => b"ask-away",
+            Class::MustAsk => b"ask-away",
             Class::Wait => unreachable!("checked table has no wait item"),
         });
         if let Some(act) = item.act {

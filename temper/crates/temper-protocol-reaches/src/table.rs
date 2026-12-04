@@ -65,7 +65,7 @@ impl Class {
         match self {
             Self::Decide => 0,
             Self::Ask => 1,
-            Self::AskAway => 2,
+            Self::MustAsk => 2,
             Self::Wait => 3,
         }
     }
@@ -194,7 +194,7 @@ impl Classes {
                 return item.class;
             }
         }
-        Class::AskAway
+        Class::MustAsk
     }
     #[must_use]
     pub fn away_may_decide(&self) -> bool {

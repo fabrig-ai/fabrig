@@ -231,8 +231,8 @@ fn classes_judge_every_call_and_keep_its_reach() {
         (Kind::Implementation, true, false, Class::Ask, Reason::Kind),
         (Kind::Money, true, false, Class::Wait, Reason::Kind),
         (Kind::Other, true, false, Class::Wait, Reason::Kind),
-        (Kind::Dependency, true, true, Class::AskAway, Reason::Kind),
-        (Kind::Wording, true, true, Class::AskAway, Reason::Set(1)),
+        (Kind::Dependency, true, true, Class::MustAsk, Reason::Kind),
+        (Kind::Wording, true, true, Class::MustAsk, Reason::Set(1)),
     ] {
         let mut d = domain();
         if on {
@@ -244,7 +244,7 @@ fn classes_judge_every_call_and_keep_its_reach() {
                     Item {
                         subject: Subject::Kind(Kind::Dependency),
                         words: Box::new([]),
-                        class: Class::AskAway,
+                        class: Class::MustAsk,
                         act: None,
                     },
                     Item {
@@ -253,7 +253,7 @@ fn classes_judge_every_call_and_keep_its_reach() {
                         class: Class::Decide,
                         act: None,
                     },
-                    Item { subject: Subject::Set(1), words: Box::new([]), class: Class::AskAway, act: None },
+                    Item { subject: Subject::Set(1), words: Box::new([]), class: Class::MustAsk, act: None },
                 ]),
                 sets: Box::new([PathSet {
                     number: 1,
@@ -382,7 +382,7 @@ fn a_project_set_narrow_owns_its_number_when_it_collides_with_a_work_kind_narrow
         (2, false, ask),
         (3, false, Reach { under: 3, class: Class::Decide, ..ask }),
     ] {
-        assert_work_decision(&mut domain(), Class::AskAway, Kind::Tests, paths_match, under, expected);
+        assert_work_decision(&mut domain(), Class::MustAsk, Kind::Tests, paths_match, under, expected);
     }
 }
 

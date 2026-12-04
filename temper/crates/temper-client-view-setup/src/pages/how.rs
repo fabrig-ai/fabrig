@@ -284,7 +284,7 @@ fn ask_note(w: &Words, classes: &temper_protocol_reaches::Classes, lines: &[how:
     let mut away = false;
     for line in lines {
         match line.class {
-            Class::AskAway => {
+            Class::MustAsk => {
                 objects.push(crate::shared::object(w, line.subject, line.item, Some(classes))).expect("subjects grow");
             }
             Class::Ask => away = true,

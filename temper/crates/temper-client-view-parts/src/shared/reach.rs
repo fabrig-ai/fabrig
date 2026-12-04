@@ -102,7 +102,7 @@ pub fn allowed(w: &Words, reach: &Reach, classes: Option<&Classes>) -> Box<[u8]>
     let word = match reach.class {
         Class::Decide => Word::AllowedDecide,
         Class::Ask if reach.away => Word::AllowedAway,
-        Class::Ask | Class::AskAway | Class::Wait => return Box::default(),
+        Class::Ask | Class::MustAsk | Class::Wait => return Box::default(),
     };
     let subject = match reach.reason {
         Reason::Kind => Subject::Kind(reach.kind),
@@ -215,7 +215,7 @@ fn why_reach(
     let clause = under_words(w, clause, reach.under, classes);
     let class = match reach.class {
         Class::Ask => Word::WhyAsk,
-        Class::AskAway => Word::WhyAskAway,
+        Class::MustAsk => Word::WhyAskAway,
         Class::Wait => Word::WhyWait,
         Class::Decide => return None,
     };

@@ -1047,7 +1047,7 @@ pub(super) fn person_answers(world: &mut World, chat: u64, question: u64) {
 fn a_copy_chat_answers_its_handover_in_one_commit_and_replays() {
     const CALL: u64 = 201;
     let AskingHandover { mut world, chat, change, question, head, .. } =
-        asking_handover("decide", Class::AskAway, Always::Neither, true, 8);
+        asking_handover("decide", Class::MustAsk, Always::Neither, true, 8);
     let asked = world.scripted_call(
         &chat,
         202,
@@ -1160,7 +1160,7 @@ fn a_copy_read_counts_the_two_questions_the_chat_answered() {
 #[test]
 fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() {
     let AskingHandover { mut world, chat, change, question, .. } =
-        asking_handover("ask-away", Class::Decide, Always::Neither, false, 8);
+        asking_handover("must-ask", Class::Decide, Always::Neither, false, 8);
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question + 1));
     decided::assert_feedback(&answer, &format!("answers: question {} is not open in your inbox", question + 1), true);
     assert_eq!(decided::rows(&world), []);
@@ -1296,7 +1296,7 @@ fn a_question_without_a_started_offer_is_not_of_the_chats_work() {
 #[test]
 fn a_full_list_does_not_reply_or_keep_a_suggestion_for_the_next_question() {
     let AskingHandover { mut world, chat, change, producer, question, .. } =
-        asking_handover("decide", Class::AskAway, Always::Neither, false, 1);
+        asking_handover("decide", Class::MustAsk, Always::Neither, false, 1);
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
     assert!(matches!(
         answer,

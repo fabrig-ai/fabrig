@@ -50,7 +50,7 @@ pub(super) fn reaches_setting(name: &str) -> Box<[u8]> {
             (Subject::Kind(Kind::Retry), Class::Decide),
             (Subject::Kind(Kind::Implementation), Class::Decide),
             (Subject::Kind(Kind::Tests), Class::Decide),
-            (Subject::Set(1), Class::AskAway),
+            (Subject::Set(1), Class::MustAsk),
             (Subject::Kind(Kind::Dependency), Class::Ask),
             (Subject::Kind(Kind::Departure), Class::Ask),
             (Subject::Kind(Kind::Findings), Class::Ask),

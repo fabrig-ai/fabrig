@@ -504,7 +504,7 @@ fn assert_routed(world: &World, goal: u64) {
 #[test]
 fn an_owner_repairs_as_the_triagers_delegate_and_keeps_prior_failing_ids_until_judged() {
     let (mut world, triager) = world_with(true, true, 4);
-    super::judging::table(&mut world, 1, temper_protocol_reaches::Class::AskAway, true, 31);
+    super::judging::table(&mut world, 1, temper_protocol_reaches::Class::MustAsk, true, 31);
     let before = row(&world, 1).repair.as_ref().expect("repair story fixture").failing.clone();
     let project = 1;
     world.send(engine::Event::Party(engine::PartyInput::Application {

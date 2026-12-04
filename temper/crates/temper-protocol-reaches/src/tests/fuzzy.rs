@@ -9,7 +9,7 @@ use temper_protocol_reaches::{
 };
 
 fn pick_class(rng: &mut Rng) -> Class {
-    [Class::Decide, Class::Ask, Class::AskAway]
+    [Class::Decide, Class::Ask, Class::MustAsk]
         .get(usize::try_from(rng.below(3)).expect("small draw"))
         .copied()
         .expect("class draw")
@@ -137,7 +137,7 @@ fn subject_class(classes: &Classes, subject: Subject, under: u8) -> Class {
         .items
         .iter()
         .find(|item| item.subject == subject && item.words.is_empty())
-        .map_or(Class::AskAway, |item| item.class)
+        .map_or(Class::MustAsk, |item| item.class)
 }
 fn decides(class: Class, away: bool) -> bool {
     class == Class::Decide || (class == Class::Ask && away)
@@ -168,7 +168,7 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
     }
     let mut strictest = subjects.iter().map(|(_, class)| class.strictness()).max().expect("kind subject");
     if ask.always {
-        strictest = strictest.max(Class::AskAway.strictness());
+        strictest = strictest.max(Class::MustAsk.strictness());
     }
     assert_eq!(reach.class.strictness(), strictest, "seed {seed}: no spurious lift");
     assert_eq!(reach.decided(), decides(reach.class, ask.away), "seed {seed}: decision");
@@ -204,7 +204,7 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
         }
         Reason::Always => {
             assert!(
-                ask.always && subjects.iter().all(|(_, class)| class.strictness() < Class::AskAway.strictness()),
+                ask.always && subjects.iter().all(|(_, class)| class.strictness() < Class::MustAsk.strictness()),
                 "seed {seed}: only lift"
             );
             assert_eq!(reach.matched, 0, "seed {seed}: always matched");

@@ -1032,7 +1032,7 @@ fn plural_reason_words_cover_the_domains_reasons() {
     ] {
         for (class, words) in [
             (Class::Ask, "asks you unless you’re away"),
-            (Class::AskAway, "asks you, even when away"),
+            (Class::MustAsk, "asks you, even when away"),
             (Class::Wait, "always waits for you"),
         ] {
             cases.push((

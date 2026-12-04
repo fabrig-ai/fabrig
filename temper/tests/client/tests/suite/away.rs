@@ -669,7 +669,7 @@ fn a_goals_questions_push_counts_to_each_device_but_away_decisions_push_nothing(
             .starts_with("Message ")
     );
     let last = story.decisions().pop().expect("dependency judgement");
-    assert_eq!((last.reach.class, last.reach.away), (Class::AskAway, true));
+    assert_eq!((last.reach.class, last.reach.away), (Class::MustAsk, true));
     assert_eq!(story.front.engine.pushes.len(), 4);
     for (push, device) in story.front.engine.pushes[2..].iter().zip(devices.iter()) {
         assert_eq!((push.party, push.device), (fixtures::PARTY, device.number));

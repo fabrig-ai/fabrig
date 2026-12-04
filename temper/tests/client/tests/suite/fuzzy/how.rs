@@ -264,7 +264,7 @@ fn random_class(rng: &mut Rng) -> Class {
     match rng.below(3) {
         0 => Class::Decide,
         1 => Class::Ask,
-        _ => Class::AskAway,
+        _ => Class::MustAsk,
     }
 }
 
@@ -395,7 +395,7 @@ fn settings_order(classes: &Classes) -> Vec<Line> {
         .map(|kind| {
             let subject = Subject::Kind(kind);
             let own = classes.items.iter().position(|item| item.subject == subject && item.words.is_empty());
-            own.map_or(Line { subject, item: 0, class: Class::AskAway }, |index| Line {
+            own.map_or(Line { subject, item: 0, class: Class::MustAsk }, |index| Line {
                 subject,
                 item: u8::try_from(index + 1).expect("checked item bound"),
                 class: classes.items[index].class,
@@ -416,7 +416,7 @@ fn settings_order(classes: &Classes) -> Vec<Line> {
     lines.extend(classes.sets.iter().filter_map(|set| {
         let subject = Subject::Set(set.number);
         let own = classes.items.iter().any(|item| item.subject == subject && item.words.is_empty());
-        (!own).then_some(Line { subject, item: 0, class: Class::AskAway })
+        (!own).then_some(Line { subject, item: 0, class: Class::MustAsk })
     }));
     lines
 }
@@ -424,7 +424,7 @@ fn settings_order(classes: &Classes) -> Vec<Line> {
 #[derive(Default)]
 struct ReachesCoverage {
     decide: BTreeSet<bool>,
-    // AskAway present, Ask present: includes the empty column.
+    // MustAsk present, Ask present: includes the empty column.
     ask: BTreeSet<(bool, bool)>,
 }
 
@@ -433,7 +433,7 @@ fn check_reaches(classes: &Classes, seed: u64, step: u32, coverage: &mut Reaches
     let order = settings_order(classes);
     let select = |class| order.iter().copied().filter(move |line| line.class == class);
     let decide: Vec<_> = select(Class::Decide).collect();
-    let ask: Vec<_> = select(Class::AskAway).chain(select(Class::Ask)).collect();
+    let ask: Vec<_> = select(Class::MustAsk).chain(select(Class::Ask)).collect();
     let wait: Vec<_> = Kind::ALL
         .into_iter()
         .filter(|kind| kind.fixed())
@@ -441,10 +441,10 @@ fn check_reaches(classes: &Classes, seed: u64, step: u32, coverage: &mut Reaches
         .collect();
     let shown = how::reaches(classes);
     assert_eq!(shown.decide.as_ref(), decide, "seed {seed}, step {step}, {classes:?}: Decide in settings order");
-    assert_eq!(shown.ask.as_ref(), ask, "seed {seed}, step {step}, {classes:?}: AskAway then Ask in settings order");
+    assert_eq!(shown.ask.as_ref(), ask, "seed {seed}, step {step}, {classes:?}: MustAsk then Ask in settings order");
     assert_eq!(shown.wait.as_ref(), wait, "seed {seed}, step {step}, {classes:?}: fixed kinds alone, in kit order");
     coverage.decide.insert(!shown.decide.is_empty());
-    coverage.ask.insert((select(Class::AskAway).next().is_some(), select(Class::Ask).next().is_some()));
+    coverage.ask.insert((select(Class::MustAsk).next().is_some(), select(Class::Ask).next().is_some()));
 }
 
 fn reaches_sweep(seed: u64, coverage: &mut ReachesCoverage) {
@@ -471,6 +471,6 @@ fn what_reaches_you_places_each_subject_once() {
     assert_eq!(
         coverage.ask,
         BTreeSet::from([(false, false), (false, true), (true, false), (true, true)]),
-        "Asks you absent, all Ask, all AskAway and mixed"
+        "Asks you absent, all Ask, all MustAsk and mixed"
     );
 }

@@ -59,7 +59,7 @@ pub fn largest() -> Classes {
             (Subject::Set(u8::try_from(SETS).expect("fixed set bound")), None)
         };
         items
-            .push(Item { subject, words: Box::new([u8::MAX; WORDS_BYTES]), class: Class::AskAway, act })
+            .push(Item { subject, words: Box::new([u8::MAX; WORDS_BYTES]), class: Class::MustAsk, act })
             .expect("bounded items");
     }
     let mut sets = List::with_capacity(u32::try_from(SETS).expect("fixed set bound"));

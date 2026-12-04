@@ -196,7 +196,7 @@ pub fn reach_class_to_record(value: &temper_protocol_reaches::Class) -> temper_c
     match value {
         temper_protocol_reaches::Class::Decide => temper_client_protocol_wire::v1::ReachClass::Decide,
         temper_protocol_reaches::Class::Ask => temper_client_protocol_wire::v1::ReachClass::Ask,
-        temper_protocol_reaches::Class::AskAway => temper_client_protocol_wire::v1::ReachClass::AskAway,
+        temper_protocol_reaches::Class::MustAsk => temper_client_protocol_wire::v1::ReachClass::MustAsk,
         temper_protocol_reaches::Class::Wait => temper_client_protocol_wire::v1::ReachClass::Wait,
     }
 }

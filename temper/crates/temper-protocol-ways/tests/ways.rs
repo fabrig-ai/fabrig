@@ -375,7 +375,7 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     let reaches = landing_exit.reaches.expect("Land names its own attention classes");
     assert!(reaches.sets.is_empty());
     assert_eq!(reaches.items.len(), 7);
-    assert!(reaches.items.iter().all(|item| item.class == Class::AskAway && item.words.is_empty()));
+    assert!(reaches.items.iter().all(|item| item.class == Class::MustAsk && item.words.is_empty()));
     assert_eq!(change_way.start.as_ref(), b"change");
     assert_eq!(change_way.headline.as_ref(), b"Change");
     assert_eq!(goal_way.start.as_ref(), b"goal");

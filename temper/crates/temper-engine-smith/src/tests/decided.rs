@@ -138,7 +138,7 @@ fn its_answers_read_as_the_design_says() {
         (None, Some((Kind::Money, Class::Wait, Reason::Kind, true)), "money always waits for your person"),
         (
             None,
-            Some((Kind::Implementation, Class::AskAway, Reason::Kind, true)),
+            Some((Kind::Implementation, Class::MustAsk, Reason::Kind, true)),
             "implementation asks your person, even when away",
         ),
         (
@@ -148,7 +148,7 @@ fn its_answers_read_as_the_design_says() {
         ),
         (
             None,
-            Some((Kind::Wording, Class::AskAway, Reason::Set(2), true)),
+            Some((Kind::Wording, Class::MustAsk, Reason::Set(2), true)),
             "changes to path set 2 ask your person, even when away",
         ),
         (
@@ -156,7 +156,7 @@ fn its_answers_read_as_the_design_says() {
             Some((Kind::Wording, Class::Ask, Reason::Set(1), false)),
             "changes to path set 1 ask your person while they are here",
         ),
-        (None, Some((Kind::Wording, Class::AskAway, Reason::Always, true)), "your words say Asks: always"),
+        (None, Some((Kind::Wording, Class::MustAsk, Reason::Always, true)), "your words say Asks: always"),
         (
             None,
             Some((Kind::Wording, Class::Decide, Reason::Kind, false)),
