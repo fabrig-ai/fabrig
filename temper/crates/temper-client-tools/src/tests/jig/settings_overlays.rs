@@ -397,30 +397,31 @@ fn frozen_settings_upgrade_without_loading_charters_and_assemble_for_apply() {
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: Wall::EPOCH, limits: tool_limits };
     let mut out = skein_lib::Queue::uncapped();
     let mut directory_overlays = 0;
-    for bytes in [SETS, OVERLAYS] {
-        let expected = settings_form::file::read(bytes, &limits).expect("format 1 fixture");
-        assert_eq!(expected.format, 1);
-        assert!(expected.notices.is_empty());
-        let mut call = fixtures::call(&["settings", "upgrade", "fixture.json"]);
-        call.values[0] = Some(Values::One(Value::Text(bytes.into())));
-        crate::root::step(
-            &mut root,
-            &env,
-            crate::root::Event::Call { number: 1, call, json: false, value: None },
-            &mut out,
-        );
-        let Some(crate::root::Request::Printed { number: 1, printed }) = out.pop() else { panic!("offline result") };
-        assert_eq!(printed.status, 0);
-        assert_eq!(printed.stderr.as_ref(), b"");
-        assert!(out.is_empty(), "upgrade sends nothing");
-        let reread = settings_form::file::read(&printed.stdout, &limits).expect("read upgraded fixture");
-        assert_eq!(reread.format, 1);
-        assert!(reread.notices.is_empty());
-        assert_eq!(reread.items, expected.items);
-        for dir in &settings_form::overlay::directories(&reread.items) {
-            assert_eq!(dir.path.as_ref(), b"../../charters/1");
-            directory_overlays += 1;
-        }
+    // A frozen file setting the retired kind 7 cannot be upgraded for apply.
+    let error = settings_form::file::read(SETS, &limits).expect_err("project ways are way files now");
+    assert_eq!(error.as_ref(), b"settings file item 4: project: unknown member");
+    let expected = settings_form::file::read(OVERLAYS, &limits).expect("format 1 fixture");
+    assert_eq!(expected.format, 1);
+    assert!(expected.notices.is_empty());
+    let mut call = fixtures::call(&["settings", "upgrade", "fixture.json"]);
+    call.values[0] = Some(Values::One(Value::Text(OVERLAYS.into())));
+    crate::root::step(
+        &mut root,
+        &env,
+        crate::root::Event::Call { number: 1, call, json: false, value: None },
+        &mut out,
+    );
+    let Some(crate::root::Request::Printed { number: 1, printed }) = out.pop() else { panic!("offline result") };
+    assert_eq!(printed.status, 0);
+    assert_eq!(printed.stderr.as_ref(), b"");
+    assert!(out.is_empty(), "upgrade sends nothing");
+    let reread = settings_form::file::read(&printed.stdout, &limits).expect("read upgraded fixture");
+    assert_eq!(reread.format, 1);
+    assert!(reread.notices.is_empty());
+    assert_eq!(reread.items, expected.items);
+    for dir in &settings_form::overlay::directories(&reread.items) {
+        assert_eq!(dir.path.as_ref(), b"../../charters/1");
+        directory_overlays += 1;
     }
     assert_eq!(directory_overlays, DIRECTORY_OVERLAYS);
     let charters = directory(

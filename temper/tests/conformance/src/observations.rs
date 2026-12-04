@@ -22,7 +22,9 @@ pub fn policy(config: &root::Config) -> r::Policy {
         people: BTreeMap::from([((1, 1), jig_conformance::core::scope(&project.roles[0].authority))]),
         effect_accepters: BTreeSet::from([(1, 1)]),
         requirements: Vec::new(),
-        implications: BTreeSet::new(),
+        // The stand checks the durable release of the task's own held branch
+        // before any delete. Require its push grant on that branch as well.
+        implications: BTreeSet::from([(0, 2, 15)]),
         kinds: BTreeMap::from(
             [
                 (2, r::Recovery::Unrecoverable),

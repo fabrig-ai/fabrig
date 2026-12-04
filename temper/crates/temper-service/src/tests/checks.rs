@@ -676,7 +676,7 @@ fn charter_admission_shortfalls_warn_but_do_not_hide_deployment_refusals() {
     assert!(found.is_empty(), "charter bounds belong to stored settings: {found:?}");
     assert_eq!(
         core::str::from_utf8(&lines(&warnings)).unwrap(),
-        "engine.charters[0].turns: needs 64 turns; the agent's profile.policy.max_turns allows 1\n"
+        "engine.charters[0].turns: needs 800 turns; the agent's profile.policy.max_turns allows 1\n"
     );
     agent.bounds.message_bytes = 0;
     checks::admission(&core, &engine, &agent.declaration(), &mut found);
@@ -693,7 +693,7 @@ fn admission_names_global_and_time_requirements_with_their_units() {
             100,
             8,
             8,
-            "engine.charters[0].time_ms: needs 3600000 ms of run time; the agent's profile.policy.max_time allows 119999 ms\n",
+            "engine.charters[0].time_ms: needs 28800000 ms of run time; the agent's profile.policy.max_time allows 119999 ms\n",
         ),
         (
             28_800_000,

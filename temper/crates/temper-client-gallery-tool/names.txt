@@ -56,18 +56,11 @@ ask-model-open
 ask-refused
 ask-sending
 ask-typing
-ask-ways-approve
-ask-ways-approve-menu
 ask-ways-card
 ask-ways-card-person
-ask-ways-draft
-ask-ways-kept
 ask-ways-member
-ask-ways-menu
-ask-ways-refused
 ask-ways-yours
 ask-ways-yours-bare
-ask-ways-yours-menu
 builders
 builders-none
 builders-not-owner
@@ -121,7 +114,6 @@ chat-terminal-question
 chat-terminal-working
 chat-view-charter
 chat-view-proposal
-chat-view-way
 chat-work-done
 chat-work-empty
 chat-work-failed
@@ -249,7 +241,6 @@ how-card
 how-draft
 how-files
 how-follows
-how-menu
 how-reaches
 how-rules
 how-rules-card

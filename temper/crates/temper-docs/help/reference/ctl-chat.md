@@ -28,7 +28,7 @@ they consume no conversation words budget. JSON leaves those payload fields null
 ```
 chat start --project PROJECT [--template TEMPLATE] TEXT [--model MODEL] [--effort EFFORT] [--sub-agent MODEL[:EFFORT]]... [--speed SPEED] [--sub-agent-speed MODEL:SPEED]... [--budget AMOUNT] [--as-allowed] [--deadline TIME] [--no-deadline] [--priority PRIORITY] [--ci yes|no] [--up-to-date yes|no] [--approval ROLE:PEOPLE|none]... --key KEY
   --project PROJECT: a project's name or number; required. The project
-  --template TEMPLATE: a name or number from 0 to 18446744073709551615; optional. Ask temper only: --template ask-temper or --template 5 starts it without a copy
+  --template TEMPLATE: a name or number from 0 to 18446744073709551615; optional. The offered template for a chat without a copy
   TEXT (text): text, at most 1048576 bytes, or - to read stdin; required. The opening words
   --model MODEL: text, at most 1048576 bytes, or - to read stdin; optional. A model the chat may use, as model list shows it
   --effort EFFORT: text, at most 1048576 bytes, or - to read stdin; optional. An effort that model offers
@@ -43,7 +43,7 @@ chat start --project PROJECT [--template TEMPLATE] TEXT [--model MODEL] [--effor
   --ci yes|no: one of yes or no; optional. Require passing CI for the work's landings
   --up-to-date yes|no: one of yes or no; optional. Require the landing to be up to date
   --approval ROLE:PEOPLE|none: text, at most 1048576 bytes; repeated, at most 4. An approval by owner or a numbered role; repeat for different roles, or give none alone
-Start a chat with a copy, or Ask temper without one
+Start a chat with a copy, or a template chat without one
 Prints: `done: task N, chat`, then the source and save notice for a chat with a copy; with a template, `proposed: PROPOSAL, to RECIPIENT` when another party must agree
 --json: the record chat_create.
 Key: --key KEY, required.
@@ -58,9 +58,9 @@ Each model has one child effort; multiple children may use that choice.
 --speed needs --model; --sub-agent-speed needs a model from --sub-agent.
 Choose a speed from model list, or standard. Faster costs more.
 Omitted: the charter's speed or the model's default.
-Omit --template for a chat in its own copy. Only Ask temper takes it;
-other values are refused (exit 1), naming the project's ways.
-An Ask temper start beyond your authority can be proposed.
+Omit --template for a chat in its own copy. A start from the asking template
+can be proposed. Unknown templates name the chat templates; other refusals
+name the project's ways (exit 1).
 Then task show TASK --until replied.
 ```
 

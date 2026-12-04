@@ -357,90 +357,23 @@ fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {
         }
     }
     // Each row varies a role source or the words the forge holds for it.
-    for (goal, review, duplicate, missing, questions_up, drafting, words, names) in [
+    for (review, duplicate, missing, questions_up, words, names) in [
+        (false, false, false, false, RoleWords::Stock, &["Chat", "Ask temper", "Coding agent", "Status agent"][..]),
         (
-            false,
-            false,
-            false,
-            false,
-            false,
-            Some(TemplateExecutor::Charter(12)),
-            RoleWords::Stock,
-            &["Chat", "Ask temper", "Drafter", "Coding agent", "Status agent"][..],
-        ),
-        (
-            false,
             true,
             false,
             false,
             false,
-            None,
             RoleWords::Stock,
             &["Chat", "Ask temper", "Coding agent", "Reviewer", "Status agent"][..],
         ),
-        (
-            true,
-            true,
-            false,
-            false,
-            false,
-            Some(TemplateExecutor::Charter(12)),
-            RoleWords::Stock,
-            &["Chat", "Ask temper", "Drafter", "Coding agent", "Reviewer", "Status agent"][..],
-        ),
-        (
-            false,
-            true,
-            true,
-            false,
-            false,
-            None,
-            RoleWords::Stock,
-            &["Chat", "Ask temper", "Coding agent", "Status agent"][..],
-        ),
-        (false, false, false, true, false, None, RoleWords::Stock, &["Chat", "Coding agent"][..]),
-        (
-            false,
-            false,
-            false,
-            false,
-            true,
-            Some(TemplateExecutor::Chosen),
-            RoleWords::Stock,
-            &["Chat", "Ask temper", "Coding agent", "Status agent"][..],
-        ),
-        (
-            false,
-            false,
-            false,
-            false,
-            false,
-            Some(TemplateExecutor::Charter(1)),
-            RoleWords::Stock,
-            &["Chat", "Ask temper", "Coding agent", "Status agent"][..],
-        ),
-        (
-            false,
-            false,
-            false,
-            false,
-            false,
-            None,
-            RoleWords::Changed,
-            &["Chat", "Ask temper", "Coding agent", "Status agent"][..],
-        ),
-        (
-            false,
-            false,
-            false,
-            false,
-            false,
-            None,
-            RoleWords::Removed,
-            &["Chat", "Ask temper", "Coding agent", "Status agent"][..],
-        ),
+        (true, true, false, false, RoleWords::Stock, &["Chat", "Ask temper", "Coding agent", "Status agent"][..]),
+        (false, false, true, false, RoleWords::Stock, &["Chat", "Coding agent"][..]),
+        (false, false, false, true, RoleWords::Stock, &["Chat", "Ask temper", "Coding agent", "Status agent"][..]),
+        (false, false, false, false, RoleWords::Changed, &["Chat", "Ask temper", "Coding agent", "Status agent"][..]),
+        (false, false, false, false, RoleWords::Removed, &["Chat", "Ask temper", "Coding agent", "Status agent"][..]),
     ] {
-        let (mut domain, env) = roles_fixture(goal, review, duplicate, missing, questions_up, drafting, words);
+        let (mut domain, env) = roles_fixture(review, duplicate, missing, questions_up, words);
         let mut expected = None;
         for address in [b"roles".as_slice(), b"ROLES", b"roles @revision 3", b"roles extra"] {
             let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -468,14 +401,20 @@ fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {
                 continue;
             }
             let ways::View::Roles(roles) = view.as_ref() else { panic!("roles answer") };
-            assert_eq!(roles.len(), names.len(), "goal {goal}, review {review}");
+            assert_eq!(
+                roles.len(),
+                names.len(),
+                "review {review}, duplicate {duplicate}, missing {missing}, questions_up {questions_up}"
+            );
             for ((number, card), name) in roles.iter().zip(names) {
-                assert_eq!(card.name.as_ref(), name.as_bytes(), "goal {goal}, review {review}");
+                assert_eq!(
+                    card.name.as_ref(),
+                    name.as_bytes(),
+                    "review {review}, duplicate {duplicate}, missing {missing}, questions_up {questions_up}"
+                );
                 let who = match card.name.as_ref() {
                     b"Chat" => "For each chat",
                     b"Ask temper" => "When you ask",
-                    b"Drafter" => "When you start a draft",
-                    b"Coordinator" => "For each goal",
                     b"Coding agent" | b"Reviewer" => "For each change",
                     b"Status agent" => "When you look at Home after landings or findings",
                     _ => panic!("unexpected role"),
@@ -488,7 +427,6 @@ fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {
                     },
                     3 => "Read only what the change needs.",
                     4 => "",
-                    12 => "writes a draft with you, one question at a time, and starts nothing",
                     _ => "Complete the task within its authority.",
                 };
                 let expected_who = if does.is_empty() {
@@ -631,12 +569,10 @@ enum RoleWords {
     reason = "the view table keeps its independent role sources, instructions and held words in one fixture"
 )]
 fn roles_fixture(
-    _goal: bool,
     review: bool,
     duplicate: bool,
     missing: bool,
     questions_up: bool,
-    drafting: Option<TemplateExecutor>,
     words: RoleWords,
 ) -> (Domain, Env<Limits>) {
     let mut config = resume_fixture::config(7);
@@ -665,7 +601,7 @@ fn roles_fixture(
         charters.push(charter).unwrap();
     }
     config.core.defaults.charters = charters.into_boxed();
-    let mut template = goal_template();
+    let template = goal_template();
     let mut templates = List::uncapped();
     for (number, charter) in [(1, 1), (4, 5), (5, 8)] {
         let mut row = template.clone();
@@ -678,11 +614,6 @@ fn roles_fixture(
             }]);
         }
         templates.push(row).unwrap();
-    }
-    if let Some(executor) = drafting {
-        template.number = 6;
-        template.executor = executor;
-        templates.push(template).unwrap();
     }
     config.core.defaults.templates = templates.into_boxed();
     let records = [
@@ -747,19 +678,17 @@ fn roles_fixture(
             })
             .unwrap();
     }
-    for (number, line) in [
-        (1, b"talks with you and asks for the changes".as_slice()),
-        (12, b"writes a draft with you, one question at a time, and starts nothing"),
-    ] {
-        defaults
-            .push(settings::Stock {
-                kind: 9,
-                scope: 0,
-                number,
-                value: settings::SizedValue { size: 128, value: settings::Value::CharterWords(line.into()) },
-            })
-            .unwrap();
-    }
+    defaults
+        .push(settings::Stock {
+            kind: 9,
+            scope: 0,
+            number: 1,
+            value: settings::SizedValue {
+                size: 128,
+                value: settings::Value::CharterWords(b"talks with you and asks for the changes".as_slice().into()),
+            },
+        })
+        .unwrap();
     domain.forge.give_settings_defaults(defaults.into_boxed());
     let edit = match words {
         RoleWords::Stock => None,
@@ -897,7 +826,7 @@ fn path_sets_and_people_word_the_document_and_rule_card() {
 #[test]
 fn a_charter_card_keeps_the_withdrawn_configured_models_shown_name() {
     use jig_domain_core::settings::{CatalogueModel, Changed, ModelSource, Setting, Value};
-    let (mut domain, env) = roles_fixture(false, false, false, false, false, None, RoleWords::Stock);
+    let (mut domain, env) = roles_fixture(false, false, false, false, RoleWords::Stock);
     let core = test_access::core_mut(&mut domain.engine);
     let charter = core.charter(1).expect("chat charter");
     let model = charter.policy.model.clone();

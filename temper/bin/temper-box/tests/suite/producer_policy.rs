@@ -68,8 +68,8 @@ fn process_producers_can_write_and_deliver_while_open_chats_cannot() {
     let report = temper_engine_smith::charter(&report);
     assert!(report.grants.deliver.is_none());
     assert!(!report.grants.tools.modify, "a report has no delivery path");
-    let chat = defaults.charters.iter().find(|charter| charter.number == 1).expect("stock chat");
-    assert!(!chat.policy.modify, "stock chat inspects");
+    let chat = defaults.charters.iter().find(|charter| charter.number == 17).expect("stock chat");
+    assert!(chat.policy.modify, "the stock chat can edit its own copy");
     for charter in [chat, producer] {
         let open = temper_engine_smith::charter(&assignment(charter, tasks::EndedBy::Requester));
         assert_eq!(open.mode, smith_domain_run::Mode::Open);

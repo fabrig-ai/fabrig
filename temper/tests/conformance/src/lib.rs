@@ -327,20 +327,44 @@ fn scripts(config: &Config) -> Vec<Box<[workers::Script]>> {
     scripts
 }
 
-fn bootstrap_caller(peers: &neighbours::StoryState, store: &Store) -> jig_domain_people::PartyIntent {
+fn work_caller(scenario: Option<jig_conformance::scenarios::Scenario>, story: Option<stories::Story>) -> bool {
     use jig_conformance::scenarios::Scenario;
-    use jig_domain_contract::ops::{Batch, Op};
+    matches!(
+        scenario,
+        Some(
+            Scenario::Compound
+                | Scenario::RacingDecisions
+                | Scenario::RunBudget
+                | Scenario::StandingTask
+                | Scenario::QueryWatchedWhileTasksEnd
+                | Scenario::OtherHand
+                | Scenario::ChangedJudge
+        )
+    ) || matches!(
+        story,
+        Some(
+            stories::Story::ReviewedChange
+                | stories::Story::RepairCi
+                | stories::Story::OtherHand
+                | stories::Story::LostMerge
+                | stories::Story::GoalIssue
+        )
+    )
+}
 
-    let mut intent = chat(peers, store, 1, b"work");
-    // Budget and standing work use a finite caller, as does the query over durable ends.
-    if matches!(
-        peers.scenario,
-        Some(Scenario::RunBudget | Scenario::StandingTask | Scenario::QueryWatchedWhileTasksEnd)
-    ) && let Some(Op::Create { batch: Batch::People(batch) }) = intent.ops.get_mut(0)
-    {
-        batch[0].flags.conversation = false;
-    }
-    intent
+fn start_work(sign_in: u64, key: u8, way: &[u8], words: &[u8]) -> engine::Event {
+    let mut start = engine::ways::work::creation(1, words.into());
+    start.way = Some(way.into());
+    start.values.budget = Some(jig_domain_people::TemplateBudget::Amount(100));
+    engine::Event::Party(engine::PartyInput::Application {
+        scope: jig_domain_people::ApplicationScope::Project(1),
+        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::from(key))),
+        sign_in,
+        key: [key; 16],
+        digest: [key; 32],
+        carried: None,
+        request: engine::Application::StartWork(Box::new(start)),
+    })
 }
 
 pub(crate) fn chat(

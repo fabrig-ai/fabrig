@@ -1158,6 +1158,7 @@ fn kept_local_records_wait_for_restore_done_and_origin_before_connecting_as_the_
             }
         }
         assert!(connected);
+        fixtures::discard_drafter_notes(&mut engine.notes);
         assert!(engine.notes.is_empty(), "no credentials in Notes");
         no_setup_events(engine);
         advance(engine);

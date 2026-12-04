@@ -652,6 +652,20 @@ pub fn until_link_then(directory: &Path, signal: Signal, deadline: Duration) -> 
 pub const ANSWER: &[u8] = b"Process answer";
 pub use forgejo::landing_scripts;
 pub use temper_real_loop_world::landing::EDIT;
+/// The copyless chat replies in words, then waits for its person.
+#[must_use]
+pub fn ask_script(answer: &[u8]) -> skein_fake_llm_domain::api::Script {
+    use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
+    Script {
+        cue: Box::new([]),
+        turns: Box::new([Turn {
+            lines: Box::new([Line::Text { text: answer.into() }]),
+            finish: Finish::Stop,
+            tokens: 20,
+        }]),
+    }
+}
+
 #[must_use]
 pub fn chat_script(answer: &[u8]) -> skein_fake_llm_domain::api::Script {
     use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};

@@ -670,6 +670,7 @@ fn a_blocked_told_head_holds_later_events_for_other_destinations() {
         }
     }
     let read = read.expect("box read published to the kernel");
+    fixtures::system::discard_drafter_notes(&mut service);
     for _ in 0..service.notes().capacity() {
         service.notes().push(crate::Note::Engine(crate::EngineNote::ForgeLacking { number: 1, names: Box::new([]) }));
     }

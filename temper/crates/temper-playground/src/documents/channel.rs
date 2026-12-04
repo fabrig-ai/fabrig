@@ -79,7 +79,7 @@ pub(super) const POLICIES: &[u8] = br#"[
           "kinds": [
             {
               "kind": "charter",
-              "number": 1
+              "number": 17
             }
           ],
           "tasks": 8,
@@ -105,7 +105,7 @@ pub(super) const POLICIES: &[u8] = br#"[
               "kinds": [
                 {
                   "kind": "charter",
-                  "number": 1
+                  "number": 17
                 }
               ],
               "tasks": 8,

@@ -14,8 +14,22 @@ impl SystemStand {
     pub fn turn(&mut self) {
         crate::iterate(&mut self.service, Time::ZERO, Wall::EPOCH);
         self.kernel.answer(&mut self.service);
+        discard_drafter_notes(&mut self.service);
     }
 }
+
+/// The operator reads the migration report independently of the pipe events.
+pub fn discard_drafter_notes(service: &mut Service) {
+    let notes = service.notes();
+    for _ in 0..notes.len() {
+        let note = notes.pop().expect("counted note");
+        if let crate::Note::Engine(crate::EngineNote::DrafterNotes { .. }) = note {
+            continue;
+        }
+        notes.push(note);
+    }
+}
+
 pub fn one_process() -> SystemStand {
     one_process_under_box(false)
 }

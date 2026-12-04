@@ -152,7 +152,7 @@ fn root_charter_becomes_a_smith_start_with_ordered_brief_and_exact_budget() {
     assert_eq!(charter.brief.sections[0].title.as_ref(), b"Task");
     assert_eq!(charter.brief.sections[0].text.as_ref(), b"Say hello");
     assert_eq!(charter.budget.spend, 40);
-    assert_eq!(charter.grants.host_tools.len(), 7);
+    assert_eq!(charter.grants.host_tools.len(), 5);
     assert_eq!(grants[0].name.generation, 2);
     assert!(transcript.is_none());
 }

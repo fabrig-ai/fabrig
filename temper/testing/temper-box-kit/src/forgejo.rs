@@ -457,43 +457,54 @@ pub(crate) fn configuration(
 
 #[must_use]
 pub fn landing_scripts(answer: &[u8], forgejo: &Throwaway) -> Box<[skein_fake_llm_domain::api::Script]> {
-    let Forge::Throwaway { api, .. } = forgejo.forge() else { panic!("throwaway forge") };
-    let repository = u32::try_from(forgejo.repository()).expect("forge-local repository fits u32");
-    native_scripts(answer, api, repository, &forgejo.main_readme())
+    native_scripts(answer, &forgejo.main_readme())
 }
 
 #[must_use]
-pub fn native_scripts(
-    answer: &[u8],
-    api: SocketAddr,
-    repository: u32,
-    readme: &[u8],
-) -> Box<[skein_fake_llm_domain::api::Script]> {
-    let mut scripts = landing::change_scripts(
-        landing::ChangeAuthority { coding_kind: 2, scope: Some((api, "acme")) },
-        temper_engine_domain_forge::tag(1, repository),
-        readme,
-        landing::EDIT,
-        b"@forge_chat",
-        "@coding Fix",
-    )
-    .into_vec();
-    let skein_fake_llm_domain::api::Line::Call { arguments, .. } = &mut scripts[0].turns[0].lines[0] else {
-        panic!("delegate call")
-    };
-    let mut delegate: Value = serde_json::from_slice(arguments).expect("delegate JSON");
-    let models = temper_service::stock::models(&jig_protocol_config::Llm {
-        providers: Box::new([]),
-        endpoints: Box::new([]),
-        models: Box::new([]),
-    });
-    let stock = temper_service::stock::with_models(models, 10_660);
-    delegate["batch"][0]["authority"]["budget"]["spend"] = json!(stock.rules.maximum_run_spend * 2);
-    *arguments = serde_json::to_vec(&delegate).expect("funded delegate JSON").into_boxed_slice();
-    let mut initial = super::chat_script(answer);
+pub fn native_scripts(answer: &[u8], readme: &[u8]) -> Box<[skein_fake_llm_domain::api::Script]> {
+    use temper_fixtures::landing_story::{CODING_WORDS, EDIT, LANDED};
+    let mut scripts = offer_scripts(b"@forge_chat", readme, EDIT, CODING_WORDS, LANDED).into_vec();
+    let mut initial = super::ask_script(answer);
     initial.cue = b"Hello".as_slice().into();
     scripts.push(initial);
     scripts.into_boxed_slice()
+}
+
+pub(crate) fn offer_scripts(
+    cue: &[u8],
+    readme: &[u8],
+    edit: &[u8],
+    coding: &str,
+    reply: &str,
+) -> Box<[skein_fake_llm_domain::api::Script]> {
+    use super::batch_landing::call;
+    use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
+    use temper_fixtures::landing_story::{REQUESTED, REVIEW_WORDS, change_result, readme_text, verdict};
+
+    let (original, changed) = readme_text(readme, edit);
+    Box::new([
+        Script {
+            cue: cue.into(),
+            turns: Box::new([
+                call(b"deliver", &json!({"way":"change","title":REQUESTED,"body":coding})),
+                call(b"wait", &json!({})),
+                Turn {
+                    lines: Box::new([Line::Text { text: reply.as_bytes().into() }]),
+                    finish: Finish::Stop,
+                    tokens: 20,
+                },
+            ]),
+        },
+        Script {
+            cue: coding.as_bytes().into(),
+            turns: Box::new([
+                call(b"read", &json!({"path":"README.md"})),
+                call(b"edit", &json!({"path":"README.md","edits":[{"old":original,"new":changed}]})),
+                call(b"finish", &change_result()),
+            ]),
+        },
+        Script { cue: REVIEW_WORDS.as_bytes().into(), turns: Box::new([call(b"finish", &verdict())]) },
+    ])
 }
 
 fn stage(name: &str, began: skein_lib::Time) {

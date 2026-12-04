@@ -68,7 +68,12 @@ fn every_setting_member_resolves_in_the_form() {
                 path.push_str(word);
             }
         }
-        assert!(settings_form::fields::resolve(path.as_bytes()).is_some(), "{}: {path}", obligation.id);
+        assert_eq!(
+            settings_form::fields::resolve(path.as_bytes()).is_some(),
+            !matches!(kind, "project-ways" | "project-words"),
+            "{}: {path}",
+            obligation.id
+        );
     }
 }
 #[test]

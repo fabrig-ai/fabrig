@@ -14,7 +14,11 @@ fn model(value: &jig_domain_core::Model) -> Value {
 pub fn stock(deployment: &super::Configuration) -> Value {
     let engine = configuration(deployment);
     let defaults = temper_service::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    let c = &defaults.charters[0];
+    let c = defaults
+        .charters
+        .iter()
+        .find(|charter| charter.number == u32::from(super::CHARTER_NUMBER))
+        .expect("stock chat");
     assert!(c.documents.is_empty(), "stock charter has no documents");
     let p = &c.policy;
     let charter = json!({"number":c.number,"rest":c.rest,"documents":[],"instructions":text(&p.instructions),"model":model(&p.model),"alternatives":p.alternatives.iter().map(model).collect::<Vec<_>>(),
@@ -220,7 +224,7 @@ pub fn forge(deployment: &Value) -> Box<[temper_engine_domain_forge::settings::S
     let mut stock = temper_engine_domain::landing_stock(
         &deployment,
         &projects,
-        u32::try_from(flags["forge_charter"].as_u64().unwrap_or(1)).expect("world change charter"),
+        u32::try_from(flags["forge_charter"].as_u64().unwrap_or(2)).expect("world change charter"),
         4,
     )
     .into_vec();

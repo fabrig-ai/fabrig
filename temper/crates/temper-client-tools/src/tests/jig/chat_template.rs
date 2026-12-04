@@ -10,15 +10,14 @@ fn template_me() -> c::Me {
     let mut me = f::choice_me(f::CHAT_BUDGET);
     let project = me.projects.get_mut(0).expect("project");
     let asking = project.templates.get(0).expect("Ask temper").clone();
-    let chat = project.templates.get(1).expect("stock chat").clone();
     let goal = c::Template {
         number: 2,
         name: None,
         shown: f::document_text(b"Goal"),
-        flags: c::TaskFlags { conversation: false, ..chat.flags },
-        ..chat.clone()
+        flags: c::TaskFlags { conversation: false, ..asking.flags },
+        ..asking.clone()
     };
-    project.templates = List::from_boxed(Box::new([chat, goal, asking]));
+    project.templates = List::from_boxed(Box::new([goal, asking]));
     me
 }
 
@@ -32,7 +31,7 @@ fn select(template: &str) -> List<&str> {
 fn chat_start_names_a_chat_template() {
     for (number, template) in [(5, "5"), (5, "ask-temper"), (33, "ask-temper"), (33, "33")] {
         let mut me = template_me();
-        me.projects.get_mut(0).unwrap().templates.get_mut(2).unwrap().number = number;
+        me.projects.get_mut(0).unwrap().templates.get_mut(1).unwrap().number = number;
         let expected =
             shapes::chat_from(&me, f::PROJECT, number, f::call_words(TEMPLATE_CHAT, 2)).expect("named shape");
         let mut root = f::choice_root(me);
@@ -51,15 +50,15 @@ fn offered_me() -> c::Me {
     let mut me = template_me();
     let project = me.projects.get_mut(0).expect("shop");
     project.name = f::document_text(b"acme");
-    let chat = project.templates.get(0).expect("stock chat").clone();
+    let asking = project.templates.get(1).expect("Ask temper").clone();
     let custom = c::Template {
         number: 37,
         name: Some(b"support".as_slice().into()),
         shown: f::document_text(b"Support"),
         executor: c::TemplateExecutor::Charter(35),
-        ..chat
+        ..asking
     };
-    let mut templates = List::with_capacity(4);
+    let mut templates = List::with_capacity(3);
     for template in &project.templates {
         templates.push(template.clone()).unwrap();
     }
@@ -114,7 +113,7 @@ fn chat_start_refuses_offered_templates_with_the_projects_ways() {
         ignored: List::with_capacity(0),
     };
     let record = stock.encode(&w::CEILINGS).expect("stock Ways read");
-    for template in ["chat", "1", "support", "37", "2"] {
+    for template in ["support", "37", "2"] {
         let page = jig_client::Readout::Family { family: wire::FORGE, record: Some(record.clone()) };
         rejected_with_catalog(template, page, "acme offers change, goal, milestone");
     }
@@ -127,7 +126,7 @@ fn chat_start_refuses_an_offered_template_even_when_ways_are_unreadable() {
     use temper_client_protocol_wire::v1 as w;
     let unread = crate::tests::way::catalog_page(w::WaysState::Unread, false);
     for page in [unread, jig_client::Readout::Limit] {
-        rejected_with_catalog("chat", page, "temper ctl way list --project 1");
+        rejected_with_catalog("support", page, "temper ctl way list --project 1");
     }
 }
 
@@ -142,8 +141,8 @@ fn refused(me: c::Me, template: &str, expected: &[u8]) {
 #[test]
 fn chat_start_refuses_a_template_not_offered() {
     for (template, expected) in [
-        ("6", b"template 6 is no chat template of this project; its chat templates: 1 chat, 5 Ask temper\n".as_slice()),
-        ("design-session", b"temper ctl: no template is named design-session; temper ctl settings show lists them; its chat templates: 1 chat, 5 Ask temper\n".as_slice()),
+        ("6", b"template 6 is no chat template of this project; its chat templates: 5 Ask temper\n".as_slice()),
+        ("design-session", b"temper ctl: no template is named design-session; temper ctl settings show lists them; its chat templates: 5 Ask temper\n".as_slice()),
     ] {
         refused(template_me(), template, expected);
     }
@@ -188,13 +187,14 @@ fn chat_start_lists_no_templates_when_none_are_chats() {
 
 #[test]
 fn chat_start_lists_chat_templates_in_me_order() {
-    let mut me = template_me();
+    let mut me = offered_me();
     let project = me.projects.get_mut(0).expect("project");
-    let mut templates = List::with_capacity(2);
-    templates.push(project.templates.get(2).expect("asking").clone()).expect("first");
-    templates.push(project.templates.get(0).expect("chat").clone()).expect("second");
-    project.templates = templates;
-    refused(me, "9", b"template 9 is no chat template of this project; its chat templates: 5 Ask temper, 1 chat\n");
+    project.name = f::document_text(b"shop");
+    project.templates = List::from_boxed(Box::new([
+        project.templates.get(2).expect("support").clone(),
+        project.templates.get(1).expect("asking").clone(),
+    ]));
+    refused(me, "9", b"template 9 is no chat template of this project; its chat templates: 37 Support, 5 Ask temper\n");
 }
 
 #[test]
@@ -202,7 +202,7 @@ fn chat_start_refuses_a_template_number_past_u32() {
     refused(
         template_me(),
         "4294967296",
-        b"template 4294967296 is no chat template of this project; its chat templates: 1 chat, 5 Ask temper\n",
+        b"template 4294967296 is no chat template of this project; its chat templates: 5 Ask temper\n",
     );
 }
 
