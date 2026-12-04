@@ -63,6 +63,9 @@ impl Harness for Hosted {
         (service.domain.limits[0].head, service.domain.limits[0].idle) = (HEAD, IDLE);
         (declarations.endpoints[0].limits.head, declarations.endpoints[0].limits.idle) = (HEAD, IDLE);
     }
+    fn agent_workspace_roots() -> u32 {
+        2 // the chat's copy and its sibling documents directory
+    }
     fn agent_settings() -> temper_service::settings::Agent {
         settings().0
     }
@@ -180,7 +183,7 @@ fn open(caller: &mut Caller, link: Box<[u8]>) {
         ],
         &["account", "add-key", "1", "/setup/llm.key", "--deployment", "--key", "hung-account"],
         &["account", "list", "--until", "usable"],
-        &["chat", "start", "--template", "chat", "--project", "1", "--key", "hung-chat", "Hello"],
+        &["chat", "start", "--project", "1", "--key", "hung-chat", "Hello"],
     ] {
         call(caller, words);
     }
@@ -442,7 +445,7 @@ pub fn run(recover: bool) {
             skein_world::Memory::Unchecked,
             |controls| Judge {
                 controls,
-                store,
+                store: store.clone(),
                 recover,
                 timing: settings().1,
                 stage: Stage::SignIn,
@@ -476,7 +479,12 @@ pub fn run(recover: bool) {
     assert!(outcome.procs.iter().all(Host::is_empty), "the hold story drains every process");
     assert!(outcome.killed.is_empty(), "no agent was killed: {:?}", outcome.killed);
     assert_eq!(
-        outcome.procs.iter().filter(|proc| matches!(proc, Proc::Agent(_))).count(),
+        store
+            .borrow()
+            .agent_records
+            .iter()
+            .filter(|row| { matches!(row, crate::referee::AgentRecord::Start { task: 1, .. }) })
+            .count(),
         1,
         "the only worker hosted the chat once"
     );

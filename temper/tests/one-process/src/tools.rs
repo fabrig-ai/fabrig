@@ -80,7 +80,7 @@ fn start(caller: &mut Caller) {
             b"chat",
             b"start",
             b"--template",
-            b"chat",
+            b"ask-temper",
             b"--project",
             b"1",
             b"--key",

@@ -1,7 +1,7 @@
 //! Production setup, cuts and the next start on the same store.
 use super::{
-    HarnessProcess, Links, Machine, Maps, Person, Proc, STATE, STORE, SignalHost, State, Story, Upgrade, ctl, cuts,
-    fixtures, forge_peer, golden, image, judge::Judge, machine, mutations, programs, referee, stories, world,
+    HarnessProcess, Links, Machine, Maps, Proc, STATE, STORE, State, Story, Upgrade, ctl, cuts, fixtures, forge_peer,
+    golden, image, judge::Judge, machine, mutations, programs, referee, stories, world,
 };
 use std::{cell::RefCell, path::Path, rc::Rc};
 /// The service stops settled, then starts with the production registry and job sets.
@@ -67,11 +67,17 @@ fn setup() {
 
 fn story() -> World {
     let start = temper_playground::stories::A.start(fixtures::SEED, skein_sim::Config::calm().wall);
+    super::scenario::install_probe_way(&start.fakes.forge);
     let mut configuration = golden::configuration(&start.deployment);
     // The lost-write recovery and settling fit this story's sixty-second bound.
     configuration.temper_over("forge.client.lifetime_ms", 10_000);
     let mut disk = machine::fresh();
     temper_playground::story::prepare(&mut disk, &start.deployment, start.seed);
+    machine::lay_handover(
+        &mut disk,
+        b"/setup/upgrade-admin.token",
+        &temper_playground::stories::admin_token(start.seed),
+    );
     let store = Rc::new(RefCell::new(referee::Store::new()));
     let ledger = Rc::new(RefCell::new(Vec::new()));
     let disk = phase(disk, &configuration, &start.fakes.forge, &store, &ledger, false, None);
@@ -171,7 +177,6 @@ fn run(selection: Option<(&Calibration, Selection)>, kill: bool) {
     close_observer();
 }
 
-#[expect(clippy::too_many_lines, reason = "one phase binds the fixture owner sets and restores the stopped peer")]
 fn phase(
     disk: skein_fake_machine::Machine,
     configuration: &temper_playground::documents::Configuration,
@@ -185,7 +190,6 @@ fn phase(
     STORE.with(|s| *s.borrow_mut() = Some(store.clone()));
     let mut disk = disk;
     machine::lay_handover(&mut disk, b"client/private/address", format!("http://{}\n", fixtures::CLIENTS).as_bytes());
-    let client = (!upgrade).then(|| disk.reopen_root(2));
 
     let machine = Machine::new(disk);
     STATE.with(|s| {
@@ -244,14 +248,6 @@ fn phase(
                 }],
                 |inherited| Proc::Other(HarnessProcess::Calls(Box::new(ctl::Caller::scripted_restartable(inherited)))),
             );
-            if !upgrade {
-                world.spawn_root(skein_sim::Handle::new(client.expect("first client").raw()), |root| {
-                    Proc::Other(HarnessProcess::Client(Box::new(SignalHost::new(
-                        Person::welcome(root, golden::person_steps()).with_account_after(7),
-                        None,
-                    ))))
-                });
-            }
             world.spawn_restartable(vec![], programs::llm::<Upgrade>);
             world.spawn_restartable(vec![], |inherited| {
                 let transport = STATE.with(|s| s.borrow().transport.as_ref().expect("forge").clone());

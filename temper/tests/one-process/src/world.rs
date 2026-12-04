@@ -188,7 +188,7 @@ impl Harness for OneProcess {
     type Service = ServiceObserver;
     type Process = HarnessProcess;
     fn agent_workspace_roots() -> u32 {
-        if stories::playground() { 2 } else { 1 } // the playground's copy and its documents
+        2 // a copy or work checkout and its sibling documents directory
     }
     fn owner_sets() -> Option<jig_protocol_store::OwnerSets> {
         OWNER_SETS.with(std::cell::Cell::get)

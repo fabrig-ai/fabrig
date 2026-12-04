@@ -4,6 +4,66 @@ use skein_io::kernel::ServiceSignal;
 use skein_lib::Time;
 use skein_shell::Host;
 use std::{cell::RefCell, rc::Rc};
+
+// Setup, two work starts and the keyed message, in caller order.
+const SOURCE_SETUP: usize = 9;
+const KEPT_ANSWER: usize = SOURCE_SETUP + 2;
+
+fn setup_source(caller: &mut ctl::Caller, link: &[u8]) {
+    caller.commands.extend([
+        ctl::Command::sign_in(link),
+        ctl::Command::new(&[b"project", b"make", b"Demo", b"--key", b"source-project"]),
+        ctl::Command::new(&[
+            b"forge",
+            b"connect",
+            b"forgejo-admin",
+            b"/setup/upgrade-admin.token",
+            b"--api",
+            b"127.0.0.1:3000",
+            b"--git",
+            b"http://127.0.0.1:3000",
+            b"--key",
+            b"source-forge",
+        ]),
+        ctl::Command::new(&[b"forge", b"list", b"--until", b"connected:1"]),
+        ctl::Command::new(&[
+            b"repository",
+            b"adopt",
+            b"--project",
+            b"1",
+            b"--owner",
+            b"playground",
+            b"--name",
+            b"widget",
+            b"--landing",
+            b"main",
+            b"--key",
+            b"source-home",
+        ]),
+        ctl::Command::new(&[
+            b"account",
+            b"add-key",
+            b"1",
+            b"/setup/llm.key",
+            b"--deployment",
+            b"--key",
+            b"source-account",
+        ]),
+        ctl::Command::new(&[b"account", b"list", b"--until", b"usable"]),
+        ctl::Command::new(&[b"way", b"list", b"--project", b"1"]),
+        ctl::Command::new(&[
+            b"chat",
+            b"start",
+            b"--template",
+            b"ask-temper",
+            b"--project",
+            b"1",
+            b"Add CSV export to widget",
+            b"--key",
+            b"source-chat",
+        ]),
+    ]);
+}
 #[expect(clippy::struct_excessive_bools, reason = "independent stop, fault, client and upgrade observations")]
 pub(super) struct Judge {
     finding: Option<String>,
@@ -21,6 +81,7 @@ pub(super) struct Judge {
     epoch: u32,
     ticks: u32,
     answer_kept: bool,
+    source_starts: usize,
     agent_at: usize,
     attempt_started: bool,
     observed_commit: Option<u64>,
@@ -51,6 +112,7 @@ impl Judge {
             epoch: 0,
             ticks: 0,
             answer_kept: false,
+            source_starts: 0,
             agent_at: 0,
             attempt_started: false,
             observed_commit: None,
@@ -87,6 +149,60 @@ impl Judge {
         self.stop_peers(others)?;
         self.finished = first.is_empty() && others.iter().all(Host::is_empty);
 
+        Ok(())
+    }
+    fn start_source_work(&mut self, service: &temper_service::Service, others: &mut [Proc]) -> Result<(), String> {
+        if self.upgrade {
+            return Ok(());
+        }
+        let Some(caller) = others.iter_mut().find_map(|proc| match proc {
+            Proc::Other(HarnessProcess::Calls(caller)) => Some(caller),
+            _ => None,
+        }) else {
+            return Err("source caller missing".into());
+        };
+        if let Some(answer) = caller.answers.last()
+            && answer.exit != skein_io::kernel::Exit::Code(0)
+        {
+            let store = self.store.borrow();
+            let outcomes = store
+                .rows
+                .values()
+                .filter_map(|row| match row {
+                    temper_engine_domain::Record::Core(Record::People(jig_domain_people::Stored::Answer {
+                        outcome,
+                        ..
+                    })) => Some(outcome),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            return Err(format!("source ctl: {}; outcomes {outcomes:?}", String::from_utf8_lossy(&answer.error)));
+        }
+        let Some(revision) = service.engine_domain().and_then(|root| root.forge().temper_revision(1)) else {
+            return Ok(());
+        };
+        if let Some(refused) = &revision.refused {
+            return Err(format!("source .temper/: {}", String::from_utf8_lossy(&refused.words)));
+        }
+        let (way, spec): (&[u8], &[u8]) = match self.source_starts {
+            0 if self.store.borrow().rows.values().any(|r| matches!(r, temper_engine_domain::Record::Core(Record::Tasks(jig_domain_tasks::Stored::Live(t))) if t.number == 1 && t.phase == jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Idle))) => (b"change", b"Export widget's table as CSV"),
+            1 if self.forge.forge_complete() => (b"upgrade-probe", b"Golden coding in flight"),
+            _ => return Ok(()),
+        };
+        let key = if self.source_starts == 0 { b"source-csv".as_slice() } else { b"source-coding" };
+        caller.commands.push_back(ctl::Command::new(&[
+            b"work",
+            b"start",
+            b"--project",
+            b"1",
+            b"--way",
+            way,
+            b"--as-allowed",
+            b"--key",
+            key,
+            spec,
+        ]));
+        self.source_starts += 1;
         Ok(())
     }
     fn advance_write(&mut self, others: &mut [Proc]) -> Result<(), String> {
@@ -127,7 +243,9 @@ impl Judge {
         // observe both without waiting for a later client response to arrive.
         if !self.upgrade
             && !self.write_released
-            && others.iter().any(|p| matches!(p, Proc::Other(HarnessProcess::Calls(c)) if c.answers.len() == 1))
+            && others
+                .iter()
+                .any(|p| matches!(p, Proc::Other(HarnessProcess::Calls(c)) if c.answers.len() == KEPT_ANSWER + 1))
         {
             for proc in others {
                 if let Proc::Peer(peer) = proc {
@@ -144,7 +262,7 @@ impl Judge {
         }
         for proc in procs {
             if let Proc::Other(HarnessProcess::Calls(caller)) = proc
-                && let Some(answer) = caller.answers.first()
+                && let Some(answer) = caller.answers.get(KEPT_ANSWER)
             {
                 STATE.with(|s| s.borrow_mut().kept_answer.clone_from(&answer.output));
                 self.answer_kept = true;
@@ -197,7 +315,7 @@ impl Judge {
                     b"chat",
                     b"start",
                     b"--template",
-                    b"chat",
+                    b"ask-temper",
                     b"After upgrade",
                     b"--project",
                     b"1",
@@ -230,6 +348,10 @@ impl Judge {
     }
 }
 impl Judge {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one ordered pass checks the old source, the cut and the recovered answers"
+    )]
     fn act_checked(&mut self, _: Time, procs: &mut [Proc]) -> Result<(), String> {
         self.ticks += 1;
         let epoch = STATE.with(|s| s.borrow().epoch);
@@ -248,6 +370,11 @@ impl Judge {
             self.after_kill(&first[0], others)?;
             return Ok(());
         };
+        if !self.stopped
+            && let Some(end) = service.service.end()
+        {
+            return Err(format!("upgrade service ended before the story settled: {end:?}"));
+        }
         if self.ticks >= 100_000 {
             return Err(format!("upgrade bounded turns: {:?}", service.service.wait_state()));
         }
@@ -256,11 +383,12 @@ impl Judge {
             && let Some(link) = service.service.links().pop()
         {
             for proc in others.iter_mut() {
-                if let Proc::Other(HarnessProcess::Client(person)) = proc {
-                    person.sign_in(&link);
+                if let Proc::Other(HarnessProcess::Calls(caller)) = proc {
+                    setup_source(caller, &link);
                 }
             }
         }
+        self.start_source_work(&service.service, others)?;
         self.advance_write(others)?;
         let checked = STATE.with(|s| s.borrow().checked);
         if self.upgrade && checked && service.observer.clients_ready && !self.client_started {
@@ -272,7 +400,9 @@ impl Judge {
                 && others.iter().any(|p| matches!(p, Proc::Other(HarnessProcess::Calls(c)) if c.answers.len() == 3))
         } else {
             STATE.with(|s| s.borrow().issue)
-                && others.iter().any(|p| matches!(p, Proc::Other(HarnessProcess::Calls(c)) if c.answers.len() == 1))
+                && others
+                    .iter()
+                    .any(|p| matches!(p, Proc::Other(HarnessProcess::Calls(c)) if c.answers.len() == KEPT_ANSWER + 1))
         };
         if complete && !self.stopped {
             for proc in others.iter() {

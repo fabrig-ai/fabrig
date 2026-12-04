@@ -60,6 +60,9 @@ impl Walk {
         Self { revoke, store, stage: 0, calls: Vec::new(), task: None, wake: None, landing: Cell::new(None) }
     }
     pub fn ready(&self, caller: &Caller, visitor: &Visitor) -> bool {
+        if caller.answers.iter().any(|answer| answer.exit != skein_io::kernel::Exit::Code(0)) {
+            return true;
+        }
         match self.stage {
             0 => true,
             1 => caller.answers.len() == 6,
@@ -70,7 +73,7 @@ impl Walk {
     }
     fn setup_answers(&self) -> usize {
         // Sign-in, publish, account, connect, list, adopt, chat; the sweep adds a private project.
-        if self.revoke { 7 } else { 8 }
+        if self.revoke { 9 } else { 10 }
     }
     fn change_ready(&self) -> bool {
         if self.revoke {
@@ -257,8 +260,6 @@ impl Walk {
                     &[
                         "chat",
                         "start",
-                        "--template",
-                        "chat",
                         "--project",
                         "1",
                         "--key",
@@ -266,6 +267,8 @@ impl Walk {
                         &format!("{CHAT_TITLE}\n{CHAT_REQUEST}"),
                     ],
                 );
+                service::command(caller, &["task", "show", "1", "--until", "offered"]);
+                service::command(caller, &["task", "accept", "1", "1", "--as-allowed", "--key", "public-change"]);
                 if !self.revoke {
                     service::command(
                         caller,
@@ -275,9 +278,6 @@ impl Walk {
                 self.stage = 2;
             }
             2 => {
-                if caller.answers.len() != self.setup_answers() {
-                    return Ok(false);
-                }
                 for answer in &caller.answers {
                     match (&(answer.exit), &(skein_io::kernel::Exit::Code(0))) {
                         (left, right) if left != right => {
@@ -290,6 +290,9 @@ impl Walk {
                         }
                         _ => {}
                     }
+                }
+                if caller.answers.len() != self.setup_answers() {
+                    return Ok(false);
                 }
                 if !self.change_ready() {
                     return Ok(false);

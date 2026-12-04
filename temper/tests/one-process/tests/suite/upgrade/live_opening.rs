@@ -6,46 +6,33 @@ use temper_one_process_world::testing::{Rehearsal, USER};
 use temper_shell::directories::Directories;
 
 pub(super) fn settled(in_data: bool) -> Machine {
-    macro_rules! files {
-        ($($path:literal),+ $(,)?) => { [$(($path, include_bytes!(concat!("../../../golden/settled/state/", $path)).as_slice())),+] };
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/settled");
+    let manifest = std::fs::read_to_string(directory.join("modes.txt")).expect("settled manifest");
+    let mut contents = Vec::new();
+    for line in manifest.lines() {
+        let (facts, path) = line.rsplit_once(' ').expect("manifest path");
+        if facts.starts_with("f ") && path.starts_with("state/") {
+            contents.push(std::fs::read(directory.join(path)).expect("settled deployment file"));
+        }
     }
-    let files = files![
-        "active",
-        "generations/1/manifest",
-        "generations/1/secrets/log-00000000000000000013",
-        "generations/1/secrets/snapshot",
-        "generations/1/store/log-00000000000000000141",
-        "generations/1/store/snapshot",
-        "generations/1/store/logs/0000000000000000/0000000000000002",
-        "generations/1/store/logs/0000000000000000/0000000000000003",
-        "generations/1/store/logs/0000000000000000/0000000000000004",
-        "generations/1/store/logs/0000000000000000/0000000000000006",
-        "generations/1/store/logs/0000000000000000/0000000000000007",
-        "generations/1/store/logs/0000000000000000/0000000000000008",
-        "generations/1/store/logs/0000000000000000/0000000000000009",
-        "generations/1/store/logs/0000000000000000/000000000000000a",
-        "generations/1/store/logs/0000000000000000/000000000000000b",
-        "generations/1/store/logs/0000000000000000/000000000000000c",
-        "generations/1/store/logs/0000000000000000/000000000000000d",
-    ];
-    let mut files = std::collections::BTreeMap::from(files);
+    let mut files = contents.iter();
     let mut items = Vec::new();
     if in_data {
         items.push(Item::directory(b"state").mode(0o700));
     }
-    for line in include_str!("../../../golden/settled/modes.txt").lines() {
+    for line in manifest.lines() {
         let (facts, path) = line.rsplit_once(' ').expect("manifest path");
         let Some(relative) = path.strip_prefix("state/") else { continue };
         let name = if in_data { path } else { relative };
         let item = if facts.starts_with("d ") {
             Item::directory(name.as_bytes()).mode(0o700)
         } else {
-            let bytes = files.remove(relative).expect("settled deployment file");
+            let bytes = files.next().expect("settled deployment file");
             Item::file(name.as_bytes(), bytes).mode(0o600)
         };
         items.push(item);
     }
-    assert!(files.is_empty(), "all embedded files are in the settled manifest");
+    assert!(files.next().is_none(), "all embedded files are in the settled manifest");
     let mut machine = Machine::for_user(USER);
     for items in [&items[..], &[]] {
         let root = machine.lay(items);

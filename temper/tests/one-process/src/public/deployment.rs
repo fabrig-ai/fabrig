@@ -10,7 +10,9 @@ pub(super) const SCRIPTED_REPORT: &str = "PRIVATE_SCRIPTED_REPORT";
 pub(super) const REPORT_WAY: &str = "private-report";
 const CHAT_SPEND: u64 = 2 * fixtures::PRODUCER_SPEND;
 const REPORT_SPEND: u64 = 50;
-const WAYS: &[u8] = b"offer = ['private-report']\n";
+const WAYS: &[u8] = b"offer = ['change', 'private-report']\n[chat]\nexecutor = { agent = 'chat' }\ncontract = 'report'\nholds = ['copy']\nconversation = true\n";
+const CHANGE: &[u8] = include_bytes!("../../../../crates/temper-protocol-ways/src/stock/change.toml");
+const CHAT: &[u8] = include_bytes!("../../../../crates/temper-engine-service-stock/charters/chat.md");
 const REPORT: &[u8] = br#"headline = "Private report"
 start = "report"
 [tasks.report]
@@ -23,6 +25,8 @@ pub(super) fn ways_files() -> &'static [(&'static [u8], &'static [u8])] {
     if WITH_REVIEW.with(Cell::get) {
         &[
             (b".temper/ways.toml", WAYS),
+            (b".temper/ways/change.toml", CHANGE),
+            (b".temper/charters/chat.md", CHAT),
             (b".temper/ways/private-report.toml", REPORT),
             (b".temper/charters/private-report.md", CHARTER),
         ]
@@ -65,7 +69,8 @@ pub(super) fn give_private_sources(given: &mut temper_service::stock::Given) {
     jig.rules.maximum_run_spend = REPORT_SPEND;
     jig.templates[0].budget = jig_domain_people::TemplateBudget::AsAllowed { cap: Some(CHAT_SPEND) };
     // The report uses the fixture's charter, not the stock copy chat's charter.
-    jig.charters[0].name = Some(REPORT_WAY.as_bytes().into());
+    let charter = jig.charters.iter_mut().find(|charter| charter.number == 11).expect("Ask temper's charter");
+    charter.name = Some(REPORT_WAY.as_bytes().into());
     // Use the world charter that the change is permitted to delegate to.
     let review = forge.iter_mut().find(|row| (row.kind, row.scope, row.number) == (3, 0, 2)).expect("review charter");
     review.value.value = temper_engine_domain_forge::settings::Value::Charter(u32::from(fixtures::AGENT_KIND));
@@ -78,23 +83,11 @@ pub(super) fn provider() -> skein_fake_peers::llm::Peer {
         finish: Finish::ToolCalls,
         tokens: 1,
     };
-    let grant = |kind| serde_json::json!({"connector":fixtures::FORGE_CONNECTOR,"kind":kind,"segments":["forge","127.0.0.1:3000"],"terminal":"open","last":"acme"});
-    // The same change delegates two reviews, its resolution, and its landing work.
-    let delegated_tasks = if WITH_REVIEW.with(Cell::get) { 4 } else { fixtures::PRODUCER_TASKS };
-    let delegate = serde_json::json!({"batch":[{
-        "executor":{"kind":"procedure","connector":fixtures::FORGE_CONNECTOR,"code":fixtures::PROCEDURE_CODE},
-        "tracked":{"priority":1},
-        "spec":{"words":"@edit Public change title\nPRIVATE_SPEC_BODY","parameters":[
-            {"name":fixtures::PARAMETER_NAMES[0],"kind":"resource","connector":fixtures::FORGE_CONNECTOR,"resource":fixtures::REPOSITORY_TAG},
-            {"name":fixtures::PARAMETER_NAMES[1],"kind":"bytes","value":"main"},
-            {"name":fixtures::PARAMETER_NAMES[2],"kind":"bytes","value":std::str::from_utf8(fixtures::MERGE_BRANCH).expect("branch")},
-            {"name":10,"kind":"bytes","value":"PRIVATE_PARAMETER"}]},
-        "contract":{"kind":"change","connector":fixtures::FORGE_CONNECTOR,"change_kind":fixtures::CHANGE_KIND,"words":fixtures::CHANGE_WORDS},
-        "authority":{"tools":fixtures::PRODUCER_TOOLS,"grants":([3,4,11].map(grant)),"delegation":{"kinds":[{"kind":"agent","number":fixtures::AGENT_KIND}],"tasks":delegated_tasks,"depth":fixtures::PRODUCER_DEPTH},"budget":{"spend":fixtures::PRODUCER_SPEND},"notes":fixtures::PRODUCER_NOTES}
-    }]});
-    let delegate = serde_json::to_vec(&delegate).expect("delegate JSON");
     let finish = call(b"finish", br#"{"form":"change","text":"PRIVATE_RESULT","fields":{"title":"PRIVATE_PULL_TITLE","body":"PRIVATE_PULL_BODY"}}"#);
-    let mut plan = call(b"delegate", &delegate);
+    let mut plan = call(
+        b"deliver",
+        br#"{"fields":{"way":"change","title":"@edit Public change title","body":"PRIVATE_SPEC_BODY\nPRIVATE_PARAMETER"}}"#,
+    );
     let mut lines = plan.lines.into_vec();
     lines.insert(0, Line::Text { text: CHAT_REPLY.into() });
     plan.lines = lines.into_boxed_slice();

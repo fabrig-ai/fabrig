@@ -291,10 +291,15 @@ impl skein_world::Referee<Proc> for Judge {
             return Err(why.clone());
         }
         for proc in procs {
-            if let Proc::Service(service) = proc
-                && let Some(why) = &service.observer.inner.finding
-            {
-                return Err(why.clone());
+            if let Proc::Service(service) = proc {
+                if let Some(why) = &service.observer.inner.finding {
+                    return Err(why.clone());
+                }
+                if !self.stopping
+                    && let Some(end) = service.service.end()
+                {
+                    return Err(format!("public service ended before the reads settled: {end:?}"));
+                }
             }
         }
 

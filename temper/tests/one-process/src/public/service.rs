@@ -25,6 +25,9 @@ pub(super) type Proc = programs::Process<Deployment>;
 impl Harness for Deployment {
     type Service = super::observation::Observer;
     type Process = Extra;
+    fn agent_workspace_roots() -> u32 {
+        2
+    }
     fn complete(role: programs::Role, complete: &Complete) {
         if role != programs::Role::Other {
             return;

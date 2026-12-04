@@ -35,9 +35,9 @@ const SETTLED: usize = 3;
 const PICKER: usize = 4;
 const ADOPTED: usize = 4;
 const REFUSED: usize = 5;
-const DELIVERED: usize = 10;
-const PROCEDURE: u64 = 2;
-const CODER: u64 = 3;
+const DELIVERED: usize = 9;
+const PROCEDURE: u64 = 1;
+const CODER: u64 = 2;
 const PATIENCE: Time = Time::ZERO.saturating_add(Duration::from_secs(10));
 
 thread_local! { static ACTIVE: Cell<bool> = const { Cell::new(false) }; }
@@ -84,20 +84,20 @@ fn continue_after_setup(caller: &mut Caller, goal: Goal) {
             Command::new(&[b"account", b"add-key", b"1", b"/setup/llm.key", b"--deployment", b"--key", b"github-llm"]),
             Command::new(&[b"account", b"list", b"--until", b"usable"]),
             Command::new(&[
-                b"chat",
+                b"work",
                 b"start",
-                b"--template",
-                b"chat",
                 b"--project",
                 b"1",
+                b"--way",
+                b"change",
+                b"--as-allowed",
                 b"--key",
                 b"github-change",
-                b"@forge_chat Update README",
+                b"@edit Update README",
             ]),
-            Command::new(&[b"task", b"show", b"1", b"--until", b"replied"]),
             // An idle procedure has durably made its coder before the next call watches it.
-            Command::new(&[b"task", b"show", b"2", b"--until", b"phase:idle"]),
-            Command::new(&[b"task", b"show", b"3", b"--until", b"ended", b"--json"]),
+            Command::new(&[b"task", b"show", b"1", b"--until", b"phase:idle"]),
+            Command::new(&[b"task", b"show", b"2", b"--until", b"ended", b"--json"]),
         ]),
     }
 }
@@ -474,29 +474,7 @@ fn push_provider() -> skein_fake_peers::llm::Peer {
         finish: Finish::ToolCalls,
         tokens: fixtures::CALL_TOKENS,
     };
-    let grant = |kind| json!({"connector":fixtures::FORGE_CONNECTOR,"kind":kind,"segments":["forge",fixtures::FORGE.to_string()],"terminal":"open","last":"acme"});
-    let delegate = json!({"batch":[{
-        "executor":{"kind":"procedure","connector":fixtures::FORGE_CONNECTOR,"code":fixtures::PROCEDURE_CODE},
-        "spec":{"words":"@edit Update README","parameters":[{"name":1,"kind":"resource","connector":fixtures::FORGE_CONNECTOR,"resource":fixtures::REPOSITORY_TAG},{"name":2,"kind":"bytes","value":"main"}]},
-        "contract":{"kind":"change","connector":fixtures::FORGE_CONNECTOR,"change_kind":fixtures::CHANGE_KIND,"words":fixtures::CHANGE_WORDS},
-        "authority":{"tools":fixtures::PRODUCER_TOOLS,"grants":m15::DELIVERY_KINDS.map(grant),"delegation":{"kinds":[{"kind":"agent","number":fixtures::AGENT_KIND}],"tasks":fixtures::PRODUCER_TASKS,"depth":fixtures::PRODUCER_DEPTH},"budget":{"spend":fixtures::PRODUCER_SPEND},"notes":fixtures::PRODUCER_NOTES}
-    }]});
     fixtures::scripted_provider(Box::new([
-        Script {
-            cue: b"@forge_chat".as_slice().into(),
-            turns: Box::new([
-                call(b"delegate", delegate),
-                Turn {
-                    lines: Box::new([
-                        Line::Text { text: b"I asked the coder to update README.".as_slice().into() },
-                        Line::Call { name: b"wait".as_slice().into(), arguments: b"{}".as_slice().into() },
-                    ]),
-                    finish: Finish::ToolCalls,
-                    tokens: fixtures::CALL_TOKENS,
-                },
-                call(b"wait", json!({})),
-            ]),
-        },
         Script {
             cue: b"@edit Update README".as_slice().into(),
             turns: Box::new([
@@ -508,5 +486,6 @@ fn push_provider() -> skein_fake_peers::llm::Peer {
                 ),
             ]),
         },
+        m15::review(),
     ]))
 }

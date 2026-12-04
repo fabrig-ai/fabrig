@@ -51,6 +51,15 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
     }
     value["application"]["test"]["github"] = json!({"api":{"socket":fixtures::FORGE.to_string()},"transport":"plaintext","remote":format!("http://{}",fixtures::FORGE),"web":format!("http://{}",fixtures::FORGE)});
     manifest::configure(value);
+    value.jig_over("notes.scopes", 32);
+    if waiting() {
+        value.jig_over_all([
+            ("tasks.authority_bytes", 2048),
+            ("people.amendment_bytes", 4096),
+            ("tasks.result_bytes", 512),
+            ("people.inbox_tasks", 16),
+        ]);
+    }
     for project in value["world_settings"]["policies"].as_array_mut().expect("policies") {
         for pointer in ["/policy/ceiling/grants", "/policy/roles/0/authority/grants"] {
             for grant in project.pointer_mut(pointer).expect("grants").as_array_mut().expect("grants") {
@@ -273,22 +282,23 @@ fn commands(caller: &mut Caller, link: Box<[u8]>, scenario: Scenario) -> usize {
         b"scope-account",
     ]));
     caller.commands.push_back(Command::new(&[b"account", b"list", b"--until", b"usable"]));
-    let words = if matches!(scenario, Scenario::Delivered) {
-        b"@plan Fix the adopted repository".as_slice()
+    let start: &[&[u8]] = if matches!(scenario, Scenario::Delivered) {
+        &[
+            b"work",
+            b"start",
+            b"--project",
+            b"1",
+            b"--way",
+            b"change",
+            b"--as-allowed",
+            b"--key",
+            b"scope-change",
+            b"@edit Fix the adopted repository",
+        ]
     } else {
-        b"Read the README"
+        &[b"chat", b"start", b"--project", b"1", b"--key", b"scope-chat", b"Read the README"]
     };
-    caller.commands.push_back(Command::new(&[
-        b"chat",
-        b"start",
-        b"--template",
-        b"chat",
-        b"--project",
-        b"1",
-        b"--key",
-        b"scope-chat",
-        words,
-    ]));
+    caller.commands.push_back(Command::new(start));
     12
 }
 #[expect(clippy::struct_excessive_bools, reason = "stop, service end, handoff and read observations are independent")]
@@ -335,7 +345,10 @@ impl Judge {
         for (index, answer) in caller.answers.iter().enumerate().skip(self.answers) {
             let refused = index == 3 || index == 8;
             if answer.exit != Exit::Code(if refused { 2 } else { 0 }) {
-                return Err(format!("GitHub call {index} accepted/refused as scripted"));
+                return Err(format!(
+                    "GitHub call {index} accepted/refused as scripted: {}",
+                    String::from_utf8_lossy(&answer.error)
+                ));
             }
             if refused {
                 let public = [&answer.output[..], &answer.error].concat();

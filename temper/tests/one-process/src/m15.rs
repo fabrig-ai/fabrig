@@ -16,6 +16,7 @@ use crate::{
 };
 pub use observer::Counts;
 pub use run::delivery;
+pub(crate) use run::review;
 use skein_io::kernel::Exit;
 use skein_lib::Time;
 use skein_shell::Host;

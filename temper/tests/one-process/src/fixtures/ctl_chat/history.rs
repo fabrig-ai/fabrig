@@ -297,7 +297,7 @@ impl skein_world::Referee<Proc> for Judge {
                                 b"chat",
                                 b"start",
                                 b"--template",
-                                b"chat",
+                                b"ask-temper",
                                 b"--project",
                                 b"1",
                                 WORDS[0].as_bytes(),

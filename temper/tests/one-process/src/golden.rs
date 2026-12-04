@@ -37,6 +37,9 @@ impl Harness for Golden {
     }
     type Service = Observer;
     type Process = HarnessProcess;
+    fn agent_workspace_roots() -> u32 {
+        2
+    }
     fn seeds(_: u64) -> temper_service::settings::Seeds {
         fixtures::seeds()
     }
@@ -117,25 +120,41 @@ pub(crate) fn person_steps() -> Box<[Step<Address>]> {
     steps.truncate(usize::try_from(replies[0] + 1).expect("first reply step"));
     steps.insert(7, Step::Go { address: Address::NewChat });
     steps.extend(new_chat(b"Golden coding"));
+    let accept =
+        Find::exactly_named(skein_ui::Role::Button, b"Accept").within(Box::new([skein_fake_person::Target::Role {
+            role: skein_ui::Role::Region,
+            name: b"Offers".as_slice().into(),
+        }]));
+    steps.push(Step::See { find: accept.clone(), within: Duration::from_secs(60) });
+    steps.push(Step::Press { find: accept });
     steps.into_boxed_slice()
 }
 pub(crate) fn llm_scripts() -> serde_json::Value {
     let mut scripts: serde_json::Value =
         serde_json::from_slice(temper_playground::stories::A.llm).expect("story A scripts");
     scripts["pace"]["reply_ms"] = 0.into();
+    // Pin a changed copy before offering the CSV work, not the untouched base.
+    let csv = scripts["cued"]
+        .as_array_mut()
+        .expect("cued")
+        .iter_mut()
+        .find(|script| script["cue"].as_str().is_some_and(|cue| cue.starts_with("## Task\n\nAdd CSV export to widget")))
+        .expect("CSV chat");
+    csv["turns"].as_array_mut().expect("CSV turns").insert(
+        1,
+        serde_json::json!({
+            "lines":[{"call":"write","arguments":{"path":"csv-plan.txt","content":"CSV plan"}}],
+            "finish":"tool_calls","tokens":1
+        }),
+    );
     let mut model = scripts["models"][0].clone();
     model["name"] = "fake-key".into();
     scripts["models"].as_array_mut().expect("models").push(model);
-    // Retained images can still open on the legacy coding conversation.
-    let input = temper_fixtures::landing_story::delegate_input(
-        temper_fixtures::landing_story::ChangeAuthority { coding_kind: 2, scope: None },
-        1,
-        "Golden coding in flight",
-    );
-    scripts["asked"].as_array_mut().expect("asked").push(serde_json::json!({
-        "cue":"Golden coding",
+    scripts["cued"].as_array_mut().expect("cued").push(serde_json::json!({
+        "cue":"## Task\n\nGolden coding\n[Report:",
         "turns":[
-            {"lines":[{"text":"A second change is running."},{"call":"delegate","arguments":input}],"finish":"tool_calls","tokens":16},
+            {"lines":[{"call":"write","arguments":{"path":"coding-plan.txt","content":"Coding plan"}}],"finish":"tool_calls","tokens":1},
+            {"lines":[{"call":"deliver","arguments":{"fields":{"way":"change","title":"Golden coding in flight","body":"Update the widget."}}}],"finish":"tool_calls","tokens":16},
             {"lines":[{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":2}
         ]
     }));
@@ -814,11 +833,14 @@ fn startup_configuration(
     document.jig.core.brief.sections = document.jig.core.brief.sections.max(jig_domain_core::CORE_SECTIONS);
     let given = temper_playground::documents::given(&document);
     let temper_service::stock::Given::Own { jig, .. } = &given else { panic!("golden world defaults") };
+    // The kept images' policy, rule and authority rows still name the two retired charters.
+    let kept_charters = jig.charters.len() + 2;
+    let kept_executors = jig.rules.ceiling.delegation.kinds.len() + 2;
     for (name, count) in [
-        ("tasks.charters", jig.charters.len()),
+        ("tasks.charters", kept_charters),
         ("core.templates", jig.templates.len()),
-        ("authority.executors", jig.rules.ceiling.delegation.kinds.len()),
-        ("tasks.executor_kinds", jig.rules.ceiling.delegation.kinds.len()),
+        ("authority.executors", kept_executors),
+        ("tasks.executor_kinds", kept_executors),
     ] {
         let count = u64::try_from(count).expect("configured default count");
         let row = jig_protocol_config::names::NAMES.iter().find(|row| row.name == name).expect("kept count limit");

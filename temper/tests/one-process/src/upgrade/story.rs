@@ -8,7 +8,7 @@ mod scenario;
 use super::{CURRENT_SETS, first_sets, maps::Maps};
 use crate::{
     ctl, fixtures, golden, referee, stories,
-    world::{self, HarnessProcess, Person, ServiceObserver, Story},
+    world::{self, HarnessProcess, ServiceObserver, Story},
 };
 use history::{RestartDelegation, history};
 use jig_domain_core::{CoreRecord, Record};
@@ -19,7 +19,7 @@ use skein_lib::{Time, Wall};
 use std::{cell::RefCell, rc::Rc};
 use temper_playground::{
     Links,
-    machine::{self, Machine, SignalHost},
+    machine::{self, Machine},
     programs::{self, Harness},
     service::Observe,
 };
@@ -29,6 +29,9 @@ type Proc = programs::Process<Upgrade>;
 impl Harness for Upgrade {
     type Service = Observer;
     type Process = HarnessProcess;
+    fn agent_workspace_roots() -> u32 {
+        2
+    }
     fn owner_sets() -> Option<jig_protocol_store::OwnerSets> {
         Some(STATE.with(|s| if s.borrow().upgrade { CURRENT_SETS } else { first_sets() }))
     }
@@ -57,8 +60,15 @@ impl Harness for Upgrade {
         let temper_service::stock::Given::Own { mut jig, forge } = temper_playground::documents::given(document) else {
             panic!("world defaults")
         };
+        // Both policies come from the current stock on the source fixture. The extra
+        // policy slot is part of the playground harness, not a legacy source of work.
+        let mut stock = jig.policies.get(&1).expect("stock policy").clone();
+        stock.name = None;
+        *jig.policies.get_mut(&2).expect("fixture policy") = stock;
         let effect = jig_domain_core::ToolFamilies::JIG.effect.0;
         jig.rules.ceiling.tools.0 |= effect;
+        let probe = jig.charters.iter_mut().find(|charter| charter.number == 14).expect("stock triager");
+        probe.policy.tools.0 |= effect;
         for number in [1, 2] {
             let policy = &mut jig.policies.get_mut(&number).expect("world policy").policy;
             policy.ceiling.tools.0 |= effect;

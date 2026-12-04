@@ -1,22 +1,50 @@
 //! Scripted acts and the checks after the new build opens.
 use super::{CoreRecord, Record, STATE, fixtures, golden, referee};
+/// The restart probe uses an agent without a checkout, so reopening its run
+/// cannot create another review snapshot or move a branch.
+pub(super) fn install_probe_way(transport: &temper_fake_git_hosted::Typed) {
+    const WAYS: &[u8] = b"offer = ['change', 'upgrade-probe']\n";
+    const CHANGE: &[u8] = include_bytes!("../../../../../crates/temper-protocol-ways/src/stock/change.toml");
+    const PROBE: &[u8] = br#"headline = "Upgrade probe"
+start = "probe"
+[tasks.probe]
+executor = { agent = "upgrade-probe" }
+contract = "report"
+"#;
+    let mut forge = transport.forge.borrow_mut();
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: forge.config.clone() };
+    for (path, body) in [
+        (b".temper/ways.toml".as_slice(), WAYS),
+        (b".temper/ways/change.toml".as_slice(), CHANGE),
+        (b".temper/ways/upgrade-probe.toml".as_slice(), PROBE),
+        (b".temper/charters/implementer.md".as_slice(), b"+++\nsettings = 'implementer'\n+++\nImplement the change.\n"),
+        (
+            b".temper/charters/upgrade-probe.md".as_slice(),
+            b"+++\nsettings = 'triager'\n+++\nRecord the probe's result.\n",
+        ),
+        (b".temper/charters/reviewer.md".as_slice(), b"+++\nsettings = 'reviewer'\n+++\nReview the change.\n"),
+        (b".temper/charters/chat.md".as_slice(), b"+++\nsettings = 'chat'\n+++\nReply to the person.\n"),
+    ] {
+        skein_fake_forge_domain::advance(&mut forge.domain, &env, b"playground/widget", b"main", path, body, 2)
+            .expect("seed the source's ways");
+    }
+    while forge.domain.pop_observation().is_some() {}
+}
 pub(super) fn provider() -> skein_fake_peers::llm::Peer {
     let mut scripts = golden::llm_scripts();
-    let parent = scripts["asked"]
-        .as_array_mut()
-        .expect("asked")
-        .iter_mut()
-        .find(|s| s["cue"] == "Golden coding")
-        .expect("coding parent");
-    let delegate = &mut parent["turns"][0]["lines"][1]["arguments"]["batch"][0];
-    delegate["executor"] = serde_json::json!({"kind":"agent", "charter":1});
-    delegate["contract"] = serde_json::json!({"kind":"report", "words":128});
-    delegate["spec"]["parameters"] = serde_json::json!([]);
-    delegate["authority"]["tools"] = 579.into();
-    delegate["authority"]["grants"]
-        .as_array_mut()
-        .expect("grants")
-        .push(serde_json::json!({"connector":1,"kind":8,"segments":["forge"],"terminal":"open","last":""}));
+    if !STATE.with(|s| s.borrow().upgrade) {
+        let csv = scripts["cued"]
+            .as_array_mut()
+            .expect("cued")
+            .iter_mut()
+            .find(|script| {
+                script["cue"].as_str().is_some_and(|cue| cue.starts_with("## Task\n\nAdd CSV export to widget"))
+            })
+            .expect("CSV chat");
+        csv["turns"] = serde_json::json!([
+            {"lines":[{"text":"The CSV plan is ready."},{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":2}
+        ]);
+    }
     let coding = scripts["cued"]
         .as_array_mut()
         .expect("cued")
