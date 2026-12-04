@@ -65,7 +65,7 @@ fn census_handles(host: &Host) -> (Token, Token) {
     (list.expect("project census watch"), summary.expect("project summary watch"))
 }
 
-fn tasks_host() -> Host {
+pub(super) fn tasks_host() -> Host {
     let mut host = fixture();
     let link =
         jig_client_protocol_link::Limits::new(host.env.limits.client.domain, limits::EXCHANGES).expect("link bounds");
@@ -168,13 +168,8 @@ fn tasks_native_row_opens_a_page_without_reopening_the_census() {
     node(&host, Role::Heading { level: 1 }, b"1 running, 2 not running.");
 }
 
-#[test]
-fn tasks_transcript_leaves_page_keys_and_scrolling_native() {
-    use skein_ui_web::page::Op;
-    let mut host = tasks_host();
-    host.went(SELECTED);
-    let watch = host
-        .out
+pub(super) fn detail_watch(host: &Host) -> Token {
+    host.out
         .iter()
         .find_map(|request| {
             if let Request::Unlinked {
@@ -189,13 +184,26 @@ fn tasks_transcript_leaves_page_keys_and_scrolling_native() {
                 None
             }
         })
-        .expect("selected document watch");
+        .expect("selected document watch")
+}
+
+pub(super) fn agent_document(activity: u64) -> c::Task {
     let line = agent_line();
     let mut task = temper_client_view_kit::task::document();
     task.project = line.project;
     task.chip = line.chip;
     task.requester = line.requester;
-    deliver(&mut host, watch, c::Delivery::Task(Box::new(task)));
+    task.activity = activity;
+    task
+}
+
+#[test]
+fn tasks_transcript_leaves_page_keys_and_scrolling_native() {
+    use skein_ui_web::page::Op;
+    let mut host = tasks_host();
+    host.went(SELECTED);
+    let watch = detail_watch(&host);
+    deliver(&mut host, watch, c::Delivery::Task(Box::new(agent_document(0))));
     let mut page = page(&host.bounds.tree, Primary::Control);
     let mut ops = Vec::new();
     page.apply(&build(&mut host), &mut ops);

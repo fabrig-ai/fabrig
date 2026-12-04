@@ -27,6 +27,13 @@ pub enum Report {
     Carried { reports: Vec<skein_ui_web::transport::Carried>, writes: u32 },
 }
 
+impl Report {
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn returning(&self) -> bool {
+        matches!(self, Self::Place { .. } | Self::Returned { .. })
+    }
+}
+
 /// A sign-in's tab, carried before the transport (client/web/shell.md, 1).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TabAct {
@@ -296,6 +303,34 @@ impl Host {
             page.resolve_links(revision, |node| self.href(node), ops);
         }
     }
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn task_frame(&self) -> Option<crate::viewport::TaskFrame> {
+        use crate::viewport::{Content, TaskFrame};
+        use root::pages::task_detail::State;
+        let pages = self.root.pages();
+        let Address::Tasks { project, task: Some(task), .. } = pages.address() else { return None };
+        if self.root.authorization().is_some() || self.root.approval().is_some() {
+            return None;
+        }
+        let client = self.root.client();
+        let content = if matches!(client.link().state, jig_client::Link::SignedOut | jig_client::Link::OutOfDate)
+            || root::pages::welcome::no_project(&self.root)
+        {
+            Content::NoTurns
+        } else if pages.me(client).is_none() {
+            Content::Pending
+        } else if let Some(detail) = pages.task_detail() {
+            match detail.thread() {
+                Some(thread) => Content::transcript(thread),
+                None if matches!(detail.state(), State::Pending | State::ReadingEnd) => Content::Pending,
+                None => Content::NoTurns,
+            }
+        } else {
+            Content::Pending
+        };
+        Some(TaskFrame { selection: (*project, *task), content })
+    }
+
     #[must_use]
     pub fn tree(&self) -> &skein_ui::Tree {
         self.view.tree()
