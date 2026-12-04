@@ -32,12 +32,12 @@ pub struct Need {
     pub at: Wall,
 }
 
-/// Attention sorts before ordinary activity, then by kind and the oldest known time.
+/// Reader waits sort first, then row facts, then ordinary activity. Within a kind, the oldest known time sorts first.
 #[must_use]
 pub fn order(attention: Option<&Attention>) -> (u8, bool, Wall) {
     let (rank, at) = match attention {
         Some(Attention::Part(part)) => part_order(part),
-        Some(Attention::Waits(waits)) => (3, Some(waits.since)),
+        Some(Attention::Waits(waits)) => (0, Some(waits.since)),
         None => (5, None),
     };
     (rank, at.is_none(), at.unwrap_or(Wall::EPOCH))
@@ -45,16 +45,16 @@ pub fn order(attention: Option<&Attention>) -> (u8, bool, Wall) {
 
 fn part_order(part: &w::Attention) -> (u8, Option<Wall>) {
     match part {
-        w::Attention::Held(value) => (0, Some(Wall::from_nanos(value.since))),
-        w::Attention::ForgeHeld(value) => (0, Some(Wall::from_nanos(value.since))),
+        w::Attention::Held(value) => (1, Some(Wall::from_nanos(value.since))),
+        w::Attention::ForgeHeld(value) => (1, Some(Wall::from_nanos(value.since))),
         w::Attention::Failed(value) => {
             let at = match value.at {
                 Some(at) => Some(Wall::from_nanos(at)),
                 None => None,
             };
-            (1, at)
+            (2, at)
         }
-        w::Attention::Repairing(_) => (2, None),
+        w::Attention::Repairing(_) => (3, None),
         w::Attention::Reds(_) => (4, None),
     }
 }
@@ -65,11 +65,6 @@ pub(super) fn join(card: &Card, facts: &Facts) -> Option<Attention> {
         // A lone change's fact comes from the changes watch rather than a task part.
         Item::Change(task) => (task, change_part(facts, task)),
     };
-    if let Some(part) = part
-        && part_order(part).0 < 3
-    {
-        return Some(Attention::Part(part.clone()));
-    }
     let mut waits: Option<Waits> = None;
     for need in &facts.needs {
         if names(need, task, card) {
