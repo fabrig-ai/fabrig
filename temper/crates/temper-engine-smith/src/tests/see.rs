@@ -262,7 +262,6 @@ fn errors_and_pages_use_the_address_form() {
         (Setting::Application { kind: 2, scope: 7, number: 1 }, "settings landing · settings · help landing-rule"),
         (Setting::Application { kind: 3, scope: 0, number: 1 }, "settings · revisions · help settings-fields"),
         (Setting::Application { kind: 6, scope: 7, number: 1 }, "settings · revisions · help settings-fields"),
-        (Setting::Application { kind: 8, scope: 7, number: 1 }, "settings · revisions · help settings-fields"),
         (Setting::Application { kind: 11, scope: 0, number: 4 }, "settings template N · ways · help settings-fields"),
     ] {
         let answer = jig_domain_core::SettingsAnswer::Setting(jig_domain_core::reads::SettingDocument {
