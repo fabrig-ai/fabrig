@@ -93,11 +93,15 @@ pub(in crate::route) fn prepare(
     } else {
         Requester::Task(caller.context.task)
     };
+    let source = match super::source::select(domain, env, call, &way) {
+        Ok(source) => source,
+        Err(why) => return Err(role_refused(why)),
+    };
     let selection =
         super::Selection { person, start: super::StartRecipe::Way(way), origin, grant, roster: Some(&caller.roster) };
     let values =
         super::Making { call, requester, offer: caller.creating_offer.as_deref(), caller: Some(&caller.delegation) };
-    let member = match super::root_member(domain, env, decision, values, selection) {
+    let member = match super::root_member(domain, env, decision, values, &selection, source) {
         Ok(member) => member,
         Err(why) => return Err(role_refused(why)),
     };

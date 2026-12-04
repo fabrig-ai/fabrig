@@ -15,6 +15,7 @@ pub struct WorkDescription {
     pub way: Box<[u8]>,
     pub source: Box<[u8]>,
     pub ignored: Box<[Box<[u8]>]>,
+    pub lands_first: bool,
 }
 
 /// A delegate accept's pinned inputs (temper/docs/design/domain/copies/offers.md, 3.2).
@@ -650,8 +651,10 @@ pub(crate) fn answered(
                     ApplicationOutcome::OfferStarted { task: first, after: start.after, goals: Box::default() }
                 }
                 Opening::Milestone(_) => unreachable!("the engine answers the milestone accept"),
-                Opening::Work(WorkDescription { way, source, ignored }) => {
-                    ApplicationOutcome::Work(crate::WorkOutcome::Started { task: first, way, source, ignored })
+                Opening::Work(WorkDescription { way, source, ignored, lands_first }) => {
+                    let task =
+                        if lands_first { first.checked_add(1).expect("the batch made both roots") } else { first };
+                    ApplicationOutcome::Work(crate::WorkOutcome::Started { task, way, source, ignored })
                 }
             };
             finish(d, env, request, pending, answer, out);

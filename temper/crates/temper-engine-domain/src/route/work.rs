@@ -1,4 +1,5 @@
 //! Start and move work at the project's repository revision (temper/docs/design/domain/ways/README.md, 2, 4 and 9).
+//! A pushed diff can land before its work starts (temper/docs/design/domain/forge/change/opened.md, 3).
 mod copies;
 pub(super) mod following;
 pub(super) mod members;
@@ -12,20 +13,27 @@ use crate::{StartChat, StartWork as Start};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Up,
+    ops::{Batch, Op},
     requests::{self, PartyIntent},
 };
 use jig_domain_core::engine::application;
-use skein_lib::{Decimal, Duration, Queue, Token, bytes};
+use skein_lib::{Decimal, Duration, List, Queue, Token, bytes};
 use temper_engine_domain_settings::work::resolution::{
     Selection, StartRecipe, charter_bindings, questions, resolution_current as current,
 };
 use temper_engine_domain_ways::{Resolved, WorkValues};
 use temper_protocol_temper_dir::{self as method, Way};
 
-use temper_engine_domain_procedures::work_members::{check_inputs, takes_repository};
+use temper_engine_domain_procedures::{
+    change::change_task_limit,
+    start_work,
+    work_members::{check_inputs, takes_repository},
+};
 use temper_engine_domain_ways::work::accept::DelegateExit;
 use temper_engine_domain_ways::work::branch;
-use temper_engine_domain_ways::work::offers::{Origin, StartExecutor, landing_exit, recipe_executor};
+use temper_engine_domain_ways::work::offers::{
+    Origin, StartExecutor, landing_exit, recipe_executor, start_executor, start_recipe,
+};
 pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
 use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
 
@@ -156,20 +164,40 @@ fn start(
     if let Some(parent) = call.into {
         let context = named(named_tasks, parent).ok_or(Refusal::Core(people::Refusal::Unknown))?;
         let Member { delegate, symbols, ignored } = gather(domain, env.wall, context, values)?;
-        let description = description(context.recipes.as_deref().expect("member of a work"), ignored);
+        let description = description(context.recipes.as_deref().expect("member of a work"), ignored, false);
         let batch = Box::new([party(delegate, symbols)?]);
         return Ok(Prepared {
             intent: PartyIntent::one(
                 requests::ApplicationScope::Project(project),
-                jig_domain_contract::ops::Op::Delegate { task: parent, batch },
+                Op::Delegate { task: parent, batch },
             ),
             description,
         });
     }
     let way = offers::select_direct(domain, project, &catalog, call.way.as_deref(), call.from.is_some())?;
+    let source = source::select(domain, env, &call, &way)?;
+    if method::lands_first(&way) {
+        let recipe = start_recipe(&way);
+        if start_executor(recipe) == StartExecutor::Gathering {
+            return Err(Refusal::Words(bytes::concat(&[
+                b"way `",
+                &way.name,
+                b"` makes a milestone, which can't wait for your branch to land: offer it from a chat, or land the branch first",
+            ])));
+        }
+        let landing = offers::select_direct(domain, project, &catalog, None, true)?;
+        let selection = Selection {
+            person,
+            start: StartRecipe::Way(way),
+            origin: catalog.origin(),
+            grant: None,
+            roster: facts.roster.as_ref(),
+        };
+        return land_first(domain, env, decision, values, selection, landing, source.expect("diff checked"));
+    }
     let start = StartRecipe::Way(way);
     let selection = Selection { person, start, origin: catalog.origin(), grant: None, roster: facts.roster.as_ref() };
-    root_start(domain, env, decision, values, selection)
+    root_start(domain, env, decision, values, &selection, source)
 }
 
 fn start_chat(
@@ -201,7 +229,7 @@ fn start_chat(
         offer: facts.creating_offer.as_deref(),
         caller: None,
     };
-    root_start(domain, env, decision, values, selection)
+    root_start(domain, env, decision, values, &selection, None)
 }
 
 fn root_start(
@@ -209,20 +237,90 @@ fn root_start(
     env: &Env<Limits>,
     decision: &mut Decision,
     values: Making<'_>,
-    selection: Selection<'_>,
+    selection: &Selection<'_>,
+    source: Option<source::Selected>,
 ) -> Result<Prepared, Refusal> {
     let project = values.call.project;
-    let Member { delegate, symbols, ignored } = root_member(domain, env, decision, values, selection)?;
-    let description = description(delegate.recipes.as_ref().expect("a work start has its recipes"), ignored);
-    Ok(Prepared {
+    let Member { delegate, symbols, ignored } = root_member(domain, env, decision, values, selection, source)?;
+    let description = description(delegate.recipes.as_ref().expect("a work start has its recipes"), ignored, false);
+    Ok(root_creation(project, Box::new([party(delegate, symbols)?]), description))
+}
+
+/// The two roots share an admission; only the named work waits on the landing.
+fn land_first(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    values: Making<'_>,
+    mut selection: Selection<'_>,
+    landing: Way,
+    source: source::Selected,
+) -> Result<Prepared, Refusal> {
+    let project = values.call.project;
+    let [landing_room, work_room] = landing_rooms(env, values.offer)?;
+    let mut work = values.call.clone();
+    work.from = None;
+    let resolved = resolution(domain, env, decision, project, &selection, &work.values)?;
+    let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
+    // If the work has no branch or change of its own, --repository is only the source's.
+    if !takes_repository(domain.config.forge_connector, recipe) {
+        work.repository = None;
+    }
+    let work_values = Making { call: &work, ..values };
+    let Member { mut delegate, symbols, ignored } =
+        root_resolved(domain, env, work_values, selection.person, resolved, None)?;
+    let description = description(delegate.recipes.as_ref().expect("a work start has its recipes"), ignored, true);
+    let mut dependencies = List::uncapped();
+    dependencies.push(core::Dependency::Batch(0)).expect("the landing is the first batch member");
+    for dependency in delegate.dependencies {
+        dependencies.push(dependency).expect("the work keeps each requested dependency");
+    }
+    delegate.dependencies = dependencies.into_boxed();
+    delegate.authority.delegation.tasks = delegate.authority.delegation.tasks.min(work_room);
+    let work = party(delegate, symbols)?;
+
+    selection.start = StartRecipe::Way(landing);
+    let mut call = values.call.clone();
+    call.after = Box::default();
+    call.llm = None;
+    call.values.llm = None;
+    // Resolve the recipe without the request's budget override. A recipe that
+    // leaves funding to the start gets zero when we fill the landing member.
+    call.values.budget = None;
+    let resolved = resolution(domain, env, decision, project, &selection, &call.values)?;
+    call.values.budget = Some(tasks::TemplateBudget::Amount(0));
+    let values = Making { call: &call, ..values };
+    let Member { mut delegate, symbols, .. } =
+        root_resolved(domain, env, values, selection.person, resolved, Some(source))?;
+    delegate.authority.delegation.tasks = delegate.authority.delegation.tasks.min(landing_room);
+    let landing = party(delegate, symbols)?;
+    Ok(root_creation(project, Box::new([landing, work]), description))
+}
+
+fn landing_rooms(env: &Env<Limits>, offer: Option<&CreatingOffer>) -> Result<[u32; 2], Refusal> {
+    const TREE: Refusal = Refusal::Core(people::Refusal::Limit { which: people::LimitKind::Tree });
+    let offer = match creating_offer(offer) {
+        Ok(offer) => offer,
+        Err(why) => return Err(Refusal::Core(why)),
+    };
+    let tasks_left = offer.delegation.tasks;
+    // Unlike a running task's tool, a party needs room for both new roots.
+    if tasks_left == 0 {
+        return Err(TREE);
+    }
+    let rooms = start_work::rooms(tasks_left, &[true, false], change_task_limit(env)).or(Err(TREE))?;
+    let &[landing, work] = rooms.as_ref() else { unreachable!("two shares for two roots") };
+    Ok([landing, work])
+}
+
+fn root_creation(project: u32, batch: Box<[people::Member]>, description: forge::WorkDescription) -> Prepared {
+    Prepared {
         intent: PartyIntent::one(
             requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create {
-                batch: jig_domain_contract::ops::Batch::People(Box::new([party(delegate, symbols)?])),
-            },
+            Op::Create { batch: Batch::People(batch) },
         ),
         description,
-    })
+    }
 }
 
 fn root_member(
@@ -230,21 +328,24 @@ fn root_member(
     env: &Env<Limits>,
     decision: &mut Decision,
     values: Making<'_>,
-    selection: Selection<'_>,
+    selection: &Selection<'_>,
+    source: Option<source::Selected>,
 ) -> Result<Member, Refusal> {
-    let person = selection.person;
     let call = values.call;
-    let from = if let StartRecipe::Way(way) = &selection.start {
-        temper_engine_domain_ways::work::offers::check_direct_start(way, call.from.is_some())?;
-        match &call.from {
-            Some(from) => Some(source::resolve(domain, env, call, from, &way.takes)?),
-            None => None,
-        }
-    } else {
-        None
-    };
-    let mut resolved = resolution(domain, env, decision, call.project, &selection, &call.values)?;
-    let handed = match from {
+    let resolved = resolution(domain, env, decision, call.project, selection, &call.values)?;
+    root_resolved(domain, env, values, selection.person, resolved, source)
+}
+
+fn root_resolved(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    values: Making<'_>,
+    person: u64,
+    mut resolved: Resolved,
+    source: Option<source::Selected>,
+) -> Result<Member, Refusal> {
+    let call = values.call;
+    let handed = match source {
         Some(source::Selected { repository, input: source::Input::Diff(input) }) => {
             Some(members::HandedChange { repository, input, title: None, holder: None })
         }
@@ -263,8 +364,8 @@ fn root_member(
     members::resolved_root(domain, env, values, resolved, handed)
 }
 
-fn description(recipes: &tasks::Recipes, ignored: Box<[Box<[u8]>]>) -> forge::WorkDescription {
-    forge::WorkDescription { way: recipes.name.clone(), source: recipes.source.clone(), ignored }
+fn description(recipes: &tasks::Recipes, ignored: Box<[Box<[u8]>]>, lands_first: bool) -> forge::WorkDescription {
+    forge::WorkDescription { way: recipes.name.clone(), source: recipes.source.clone(), ignored, lands_first }
 }
 
 pub(super) struct CapturedExit {

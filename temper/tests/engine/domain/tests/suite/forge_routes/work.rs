@@ -474,15 +474,7 @@ executor = { agent = "careful", model = "second-sol", effort = "low" }
     goal.values.budget = Some(tasks::TemplateBudget::Amount(3 * run_spend));
     let (parent, _, _) = started(start(&mut world, 153, goal), b"delegate");
     let channel = Token::new(7);
-    let mut bounds = jig_test_profile::fixtures::bounds();
-    bounds.time = Duration::from_secs(28_800);
-    let model = stock::box_model();
-    bounds.endpoints = Box::new([jig_domain_link::EndpointBound {
-        endpoint: model.endpoint,
-        window: model.window,
-        output: model.output,
-    }]);
-    world.send(protocol::hello_with(channel, 0, 2, bounds, Box::new([])));
+    host_work(&mut world, channel);
     for _ in 0..BOUND {
         if world.assigned.iter().any(|run| run.task == parent) {
             break;
@@ -856,6 +848,211 @@ fn unnamed_pushed_work_skips_a_delegate_exit_that_takes_diff() {
     assert_eq!(row.opened_source.expect("a handed change takes the pushed branch").branch.as_ref(), PERSON_BRANCH);
     super::ways::until(&mut world, "pushed branch taken", |world| world.store.change(task).and_then(|row| row.pull));
     assert_eq!(world.fake.branch(b"org/repo", &row.branch), Some(head));
+    world.close();
+}
+
+fn land_first_world(mut world: World, land: &[u8]) -> World {
+    world.fake_env.limits.limits.files = 16;
+    world.fake_env.limits.limits.content_bytes = 2048;
+    method_world(
+        world,
+        &[
+            (WAY_FILE, b"offer = ['land', 'goal']\n"),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/ways/land.toml", land),
+            (b".temper/ways/goal.toml", LAND_FIRST_GOAL),
+        ],
+    )
+}
+
+const GOAL_BUDGET: u64 = 700; // --budget 7, in hundredths.
+
+fn land_first_request(branch: &[u8]) -> wire::StartWork {
+    let mut request = source_request(Some(b"goal"), branch, None);
+    request.budget = Some(wire::WorkBudget::Amount(wire::WorkBudgetAmount { amount: GOAL_BUDGET }));
+    request
+}
+
+fn host_work(world: &mut World, channel: Token) {
+    let mut bounds = jig_test_profile::fixtures::bounds();
+    bounds.time = Duration::from_secs(28_800);
+    let model = stock::box_model();
+    bounds.endpoints = Box::new([jig_domain_link::EndpointBound {
+        endpoint: model.endpoint,
+        window: model.window,
+        output: model.output,
+    }]);
+    world.send(protocol::hello_with(channel, 0, 2, bounds, Box::new([])));
+}
+
+fn land_with_budget(amount: &str) -> String {
+    std::str::from_utf8(method::STOCK_LAND.text)
+        .expect("stock land TOML")
+        .replace("[tasks.land]\n", &format!("[tasks.land]\nbudget = {amount}\n"))
+}
+
+fn unadopted_for_small_runs() -> World {
+    // The scripted worker can take a goal funded with seven dollars.
+    let mut defaults = temper_engine_domain_world::starting::stock_defaults();
+    let mut model = stock::box_model();
+    model.input_price = 1;
+    model.cached_price = 1;
+    model.cache_write_price = None;
+    model.output_price = 1;
+    model.price_unit = 1_000_000;
+    defaults.models[0].model = model.clone();
+    for charter in &mut defaults.charters {
+        charter.policy.model = model.clone();
+    }
+    defaults.rules.minimum_run_spend = 2; // The cheap model's reserve and another completion.
+    let limits = temper_engine_domain_world::forge_routes::box_limits();
+    World::configured_stock_limits(&defaults, &model, &limits)
+}
+
+#[test]
+fn a_pushed_diff_lands_before_the_named_goal_runs() {
+    // The forge fixture has a review gate even when the way adds none.
+    let mut world = land_first_world(unadopted_for_small_runs(), land_with_budget("675.60").as_bytes());
+    host_work(&mut world, Token::new(7));
+    let base = world.main_tip();
+    let head = push_source(&mut world, PERSON_BRANCH, base);
+    let request = land_first_request(PERSON_BRANCH);
+    let before = world.root.deployment().tasks;
+    let answer = start_source(&mut world, 151, request.clone());
+    let (goal, source, ignored) = started(ApplicationAnswer::Work(answer.clone()), b"goal");
+    assert!(source.starts_with(b"org/repo at ") && ignored.is_empty());
+    assert_eq!(world.root.deployment().tasks, before + 2);
+    let landing = goal - 1;
+    let change = live_task(&world, landing);
+    let work = live_task(&world, goal);
+    assert!(matches!(change.requester, tasks::Party::Person(_)));
+    assert_eq!(work.requester, change.requester);
+    assert_eq!((change.root, work.root), (landing, goal));
+    assert_eq!(
+        (change.recipe.as_deref(), work.recipe.as_deref()),
+        (Some(b"land".as_slice()), Some(b"goal".as_slice()))
+    );
+    assert_eq!((change.spec.words.as_ref(), work.spec.words.as_ref()), (SOURCE_WORDS, SOURCE_WORDS));
+    assert!(change.spec.parameters.contains(&tasks::Parameter::Bytes { name: 19, value: PERSON_BRANCH.into() }));
+    assert_eq!(work.dependencies.as_ref(), &[landing]);
+    assert_eq!(work.waiting_on.as_ref(), &[landing]);
+    assert!(world.assigned.is_empty(), "the goal has not run while the change takes the branch");
+
+    let row = recorded_change(&mut world, landing);
+    super::ways::until(&mut world, "the landing opens its pull", |world| world.store.change(landing)?.pull);
+    goal_landing::status(&mut world, head, raw::Check::Passed);
+    goal_landing::await_landed(&mut world, landing);
+    temper_engine_domain_world::starting::assigned(&mut world, goal);
+    let landed = world.fake.object(world.main_tip()).expect("landed commit");
+    let pushed = world.fake.object(head).expect("source commit");
+    assert!(landed.tree.iter().eq(pushed.tree.iter()), "the landing contains the pushed tree");
+    assert_eq!(world.store.change(landing).unwrap().kept, Some(translate::commit(head)));
+    assert_eq!(row.title.as_ref(), b"Fix the example");
+    assert_eq!(world.fake.branch(b"org/repo", PERSON_BRANCH), Some(head));
+
+    let allocated = world.root.deployment().tasks;
+    world.work_answers = Some(Vec::new());
+    assert_eq!(start_source(&mut world, 151, request), answer);
+    assert_eq!(world.root.deployment().tasks, allocated, "replay made no duplicate roots");
+    world.close();
+}
+
+#[test]
+fn landing_and_goal_keep_their_own_budgets_and_dependencies() {
+    const FIXED: u64 = 125; // land.toml's 1.25, in hundredths.
+    let funded = land_with_budget("1.25");
+    for (land, spend) in [(method::STOCK_LAND.text, 0), (funded.as_bytes(), FIXED)] {
+        let mut world = land_first_world(unadopted(), land);
+        let prior = prerequisite(&mut world, 151);
+        let base = world.main_tip();
+        push_source(&mut world, PERSON_BRANCH, base);
+        let mut request = land_first_request(PERSON_BRANCH);
+        request.after = skein_lib::List::from_boxed(Box::new([prior]));
+        request.repository =
+            Some(wire::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() });
+        let (goal, _, _) = started(ApplicationAnswer::Work(start_source(&mut world, 152, request)), b"goal");
+        let landing = goal - 1;
+        let change = live_task(&world, landing);
+        let work = live_task(&world, goal);
+        assert_eq!(change.authority.budget.spend, spend, "the landing only takes its recipe's budget");
+        assert_eq!(work.authority.budget.spend, GOAL_BUDGET);
+        assert!(change.dependencies.is_empty());
+        assert_eq!(work.dependencies.as_ref(), &[landing, prior]);
+        world.close();
+    }
+}
+
+#[test]
+fn land_first_gives_the_work_room_above_the_change_cap() {
+    const OFFERED_TASKS: u32 = 10;
+    const CHANGE_CAP: u32 = 3;
+    const GOAL_ROOM: u32 = 5; // Ten minus the two roots and the three descendants for the change.
+    let mut defaults = temper_engine_domain_world::starting::stock_defaults();
+    let policy = &mut defaults.policies.get_mut(&1).expect("stock policy").policy;
+    for role in &mut policy.roles {
+        role.authority.delegation.tasks = OFFERED_TASKS;
+    }
+    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
+    limits.forge.change_policy.tasks = CHANGE_CAP;
+    let world = World::configured_stock_limits(&defaults, &stock::box_model(), &limits);
+    let mut world = land_first_world(world, method::STOCK_LAND.text);
+    let base = world.main_tip();
+    push_source(&mut world, PERSON_BRANCH, base);
+    let (goal, _, _) =
+        started(ApplicationAnswer::Work(start_source(&mut world, 151, land_first_request(PERSON_BRANCH))), b"goal");
+    let landing = goal - 1;
+    assert_eq!(live_task(&world, landing).authority.delegation.tasks, CHANGE_CAP);
+    assert_eq!(live_task(&world, goal).authority.delegation.tasks, GOAL_ROOM);
+    world.close();
+}
+
+#[test]
+fn a_failed_pushed_diff_holds_the_goal_on_its_dependency() {
+    let mut world = land_first_world(unadopted(), method::STOCK_LAND.text);
+    let request = land_first_request(b"not-pushed");
+    let (goal, _, _) = started(ApplicationAnswer::Work(start_source(&mut world, 151, request)), b"goal");
+    let landing = goal - 1;
+    let ended =
+        super::ways::until(&mut world, "the landing fails", |world| goal_landing::ended(world, landing).cloned());
+    assert!(matches!(ended.phase, tasks::Phase::Ended(tasks::Ending::Failed { .. })));
+    super::ways::until(&mut world, "the goal is held on the failed landing", |world| {
+        matches!(live_task(world, goal).phase, tasks::Phase::Held { why: tasks::Hold::Dependency(task), .. } if task == landing)
+            .then_some(())
+    });
+    world.close();
+}
+
+#[test]
+fn pushed_diff_starts_refuse_a_milestone_and_require_code() {
+    let milestone = std::str::from_utf8(GATHER)
+        .unwrap()
+        .replace("[tasks.milestone]", "takes = ['diff', 'words']\n[tasks.milestone]");
+    let mut world = method_world(
+        unadopted(),
+        &[
+            (WAY_FILE, b"offer = ['land', 'goal', 'milestone']\n"),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/ways/land.toml", method::STOCK_LAND.text),
+            (b".temper/ways/goal.toml", LAND_FIRST_GOAL),
+            (b".temper/ways/milestone.toml", milestone.as_bytes()),
+        ],
+    );
+    let before = world.root.deployment().tasks;
+    let writes = world.writes.len();
+    let without_code = super::ways::start_request(GOAL_BUDGET, SOURCE_WORDS);
+    let without_code = wire::StartWork { way: Some(b"goal".as_slice().into()), ..without_code };
+    for (key, request, words) in [
+        (
+            151,
+            source_request(Some(b"milestone"), PERSON_BRANCH, None),
+            "way `milestone` makes a milestone, which can't wait for your branch to land: offer it from a chat, or land the branch first",
+        ),
+        (152, without_code, "way `goal` lands code you hand in: give --from BRANCH"),
+    ] {
+        assert_eq!(start_source(&mut world, key, request), WorkOutcome::Refused { words: words.as_bytes().into() });
+    }
+    assert_eq!(world.root.deployment().tasks, before);
+    assert_eq!(world.writes.len(), writes);
     world.close();
 }
 

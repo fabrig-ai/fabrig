@@ -568,7 +568,7 @@ fn running_start(
         };
         change_edges.push(needs_producer).expect("one executor per start");
     }
-    let rooms = start_work::rooms(context, change_edges.as_slice(), change::change_task_limit(env))?;
+    let rooms = start_work::rooms(context.tasks_left, change_edges.as_slice(), change::change_task_limit(env))?;
     let mut batch = skein_lib::List::with_capacity(count);
     let mut ignored = skein_lib::List::with_capacity(count.saturating_mul(2));
     for (index, ((start, edge), room)) in starts.iter().zip(&edges).zip(&rooms).enumerate() {

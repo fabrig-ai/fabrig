@@ -4,8 +4,8 @@ use super::{Domain, Env, Limits, Refusal, Start, forge};
 use crate::route::forge_route::OpenedInput;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};
-use temper_engine_domain_ways::work::WorkFrom;
-use temper_protocol_temper_dir::Take;
+use temper_engine_domain_ways::work::{WorkFrom, offers::check_direct_start};
+use temper_protocol_temper_dir::{Take, Way};
 
 pub(super) struct Selected {
     pub repository: forge::Repository,
@@ -17,7 +17,15 @@ pub(super) enum Input {
     Branch(Box<[u8]>),
 }
 
-pub(super) fn resolve(
+pub(super) fn select(domain: &Domain, env: &Env<Limits>, call: &Start, way: &Way) -> Result<Option<Selected>, Refusal> {
+    check_direct_start(way, call.from.is_some())?;
+    if let Some(from) = &call.from {
+        return Ok(Some(resolve(domain, env, call, from, &way.takes)?));
+    }
+    Ok(None)
+}
+
+fn resolve(
     domain: &Domain,
     env: &Env<Limits>,
     call: &Start,
