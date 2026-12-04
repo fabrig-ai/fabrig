@@ -310,7 +310,12 @@ fn check_parts(
             None => crate::inbox::check_message(domain, staged, env, project, message, false),
         };
         let plan = match checked {
-            Ok(plan) => crate::compound::Plan::Message(Box::new(plan)),
+            Ok(mut plan) => {
+                if part.notice.is_none() && part.message.word.kind == crate::MessageKind::Question {
+                    plan.held_until = part.held_until;
+                }
+                crate::compound::Plan::Message(Box::new(plan))
+            }
             Err(problem) => return Err(*problem),
         };
         retain(domain, staged, env, plan)?;

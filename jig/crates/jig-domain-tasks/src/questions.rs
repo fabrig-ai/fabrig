@@ -349,10 +349,6 @@ pub(crate) fn person_question(
     if recipient.requester != Party::Person(person) || word.kind != MessageKind::Question {
         return refused(reply_to, Some(task), Refusal::Reference, out);
     }
-    let held_until = match recipient.phase {
-        Phase::Waiting | Phase::Active(_) if recipient.grace.is_none() => held_until,
-        Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Held { .. } | Phase::Ended(_) => None,
-    };
     let mut plan = match crate::inbox::check_message(
         domain,
         &crate::compound::Staged::new(0),

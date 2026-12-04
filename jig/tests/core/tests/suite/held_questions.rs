@@ -1,11 +1,13 @@
 //! Questions held for the application's judgement (jig/docs/design/domain/people/held-questions.md, 6).
 use super::deployment_acts::{act, close, mixed_close_world};
 use super::held_routes::fire_at;
+use super::procedure_steps::decide;
 use super::read_support::request;
 use super::reads::{
-    APPLICATION_ANSWER, application_answer, chat_task, inbox_needs, question, question_world_with_obligation, run_key,
+    APPLICATION_ANSWER, application_answer, chat_task, inbox_needs, question, question_conversation,
+    question_world_with_obligation, run_key,
 };
-use jig_core_world::fixtures::{PROJECT, live_row};
+use jig_core_world::fixtures::{CONNECTOR, PROJECT, delegate, live_row, member};
 use jig_core_world::reads::{ask, latest};
 use jig_core_world::world::World;
 use jig_domain_contract::{self as jig, ops::Op, requests::ApplicationScope};
@@ -25,6 +27,8 @@ const BOUND: Duration = Duration::from_secs(10 * 60);
 const HOLDS: [core::QuestionHold; 1] = [core::QuestionHold { charter: CHARTER, bound: BOUND }];
 const GRACE: Duration = Duration::from_secs(5);
 const EXCEEDED: tasks::Exceeded = tasks::Exceeded { bound: tasks::Bound::Reasoning, value: 2048 };
+const PROCEDURE_CODE: u32 = 1;
+const DELEGATION_CALL: u32 = 1;
 
 struct Story {
     world: World,
@@ -210,18 +214,144 @@ fn a_close_makes_the_moved_askers_question_the_persons_at_once() {
 fn asking_the_conversation_to_finish_releases_its_question_before_the_grace_ends() {
     let mut story = Story::new(875, &HOLDS);
     assert_eq!(story.needs(610), []);
+    ask_to_finish(&mut story.world, story.conversation);
+    story.assert_entry(611);
+    story.assert_held_until(None);
+}
+
+fn ask_to_finish(world: &mut World, conversation: u64) {
     request(
-        &mut story.world,
+        world,
         1,
         people::PartyIntent::one(
             ApplicationScope::Project(PROJECT),
-            Op::Cancel { task: story.conversation, reason: b"wrap up".as_slice().into(), grace: Some(GRACE) },
+            Op::Cancel { task: conversation, reason: b"wrap up".as_slice().into(), grace: Some(GRACE) },
         ),
     );
-    let row = live_row(&story.world, story.conversation);
-    assert!(row.grace.as_ref().expect("finish requested").until > story.world.env().wall);
+    let row = live_row(world, conversation);
+    assert!(row.grace.as_ref().expect("finish requested").until > world.env().wall);
+}
+
+fn procedure_world(seed: u64, holds: &[core::QuestionHold]) -> (World, u64, u64) {
+    // The conversation keeps room for the person's and the procedure's answer notices,
+    // as well as the delegate's result and the question itself.
+    const INBOX_BYTES: u32 = 1024;
+    let (configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
+    limits.engine.tasks.inbox_bytes = INBOX_BYTES;
+    let (mut world, conversation) = question_conversation(seed, configuration, limits, true, holds.into());
+    world.hold_procedures = true;
+    let executor = tasks::Executor::Procedure { connector: CONNECTOR, code: PROCEDURE_CODE };
+    let mut procedure = member(&world, executor, b"ask the conversation");
+    procedure.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    let run = world.assignments[0];
+    let asker = delegate(&mut world, run, DELEGATION_CALL, procedure);
+    world.advance(Duration::from_secs(1));
+    (world, conversation, asker)
+}
+
+fn step_question(conversation: u64) -> Op {
+    Op::Message { task: conversation, kind: tasks::MessageKind::Question, words: b"ready?".as_slice().into() }
+}
+
+fn ask_in_step(mut world: World, conversation: u64, asker: u64) -> Story {
+    let (now, at) = world.clocks();
+    world.set_clock(now, at);
+    let decision = core::ProcedureStep {
+        ops: Box::new([step_question(conversation)]),
+        ..core::ProcedureStep::new(core::StepEnd::Wait)
+    };
+    decide(&mut world, asker, decision);
+    let [line] = live_row(&world, conversation).question_lines.as_ref() else { panic!("one question in the step") };
+    let question = line.message;
+    Story { world, conversation, asker, question, at }
+}
+
+#[test]
+fn a_steps_question_enters_the_inbox_at_its_bound() {
+    let (world, conversation, asker) = procedure_world(885, &HOLDS);
+    let mut story = ask_in_step(world, conversation, asker);
+    let until = story.until();
+    story.assert_held_until(Some(until));
+    assert_eq!(story.needs(610), []);
+    story.fire_at(Wall::from_nanos(until.as_nanos() - 1));
+    assert_eq!(story.needs(611), []);
+    story.fire_at(until);
+    story.assert_entry(612);
+    story.assert_held_until(None);
+}
+
+#[test]
+fn the_application_releases_a_steps_question_before_its_bound() {
+    let (world, conversation, asker) = procedure_world(886, &HOLDS);
+    let mut story = ask_in_step(world, conversation, asker);
+    assert_eq!(story.needs(610), []);
+    story.release(conversation);
     story.assert_entry(611);
     story.assert_held_until(None);
+}
+
+#[test]
+fn a_steps_question_to_an_unlisted_charter_is_immediate() {
+    let (world, conversation, asker) =
+        procedure_world(887, &[core::QuestionHold { charter: CHARTER + 1, bound: BOUND }]);
+    let mut story = ask_in_step(world, conversation, asker);
+    story.assert_entry(610);
+    story.assert_held_until(None);
+}
+
+#[test]
+fn a_steps_question_to_a_held_conversation_is_immediate() {
+    let (mut world, conversation, asker) = procedure_world(888, &HOLDS);
+    end_conversation_run(&mut world, conversation, tasks::End::Exceeded(EXCEEDED));
+    let mut story = ask_in_step(world, conversation, asker);
+    story.assert_entry(610);
+    story.assert_held_until(None);
+}
+
+#[test]
+fn a_steps_question_during_the_conversations_grace_is_immediate() {
+    let (mut world, conversation, asker) = procedure_world(889, &HOLDS);
+    ask_to_finish(&mut world, conversation);
+    let mut story = ask_in_step(world, conversation, asker);
+    story.assert_entry(610);
+    story.assert_held_until(None);
+}
+
+#[test]
+fn a_refused_step_keeps_no_question_or_hold() {
+    let (mut world, conversation, asker) = procedure_world(890, &HOLDS);
+    let before = live_row(&world, asker).clone();
+    // The question passes its check before admission checks the cancel.
+    let cancel = Op::Cancel { task: conversation, reason: b"not my delegate".as_slice().into(), grace: None };
+    let decision = core::ProcedureStep {
+        ops: Box::new([step_question(conversation), cancel]),
+        ..core::ProcedureStep::new(core::StepEnd::Wait)
+    };
+    decide(&mut world, asker, decision);
+    assert!(live_row(&world, conversation).question_lines.is_empty());
+    assert_eq!(live_row(&world, asker), &before);
+    assert_eq!(inbox_needs(&mut world, 610, reads::Group::Questions), []);
+}
+
+#[test]
+fn a_steps_answer_notice_leaves_no_question_hold() {
+    const NOTICE: &[u8] = b"thanks for the answer";
+    let (world, conversation, asker) = procedure_world(891, &HOLDS);
+    let mut story = ask_in_step(world, conversation, asker);
+    answer_as_person(&mut story);
+    let before = live_row(&story.world, conversation).question_lines.clone();
+    let notice = core::StepNotice { question: story.question, target: conversation, words: NOTICE.into() };
+    let decision = core::ProcedureStep { notices: Box::new([notice]), ..core::ProcedureStep::new(core::StepEnd::Wait) };
+    decide(&mut story.world, asker, decision);
+    let row = live_row(&story.world, conversation);
+    let delivered = row.inbox.last().expect("answer notice delivered");
+    assert_eq!(
+        (&delivered.kind, delivered.from, delivered.words.as_ref()),
+        (&tasks::MessageKind::Words, tasks::Party::Task(asker), NOTICE)
+    );
+    assert_eq!(row.question_lines, before);
+    story.assert_held_until(None);
+    assert_eq!(story.needs(610), []);
 }
 
 fn conversation_world(seed: u64, holds: &[core::QuestionHold]) -> (World, u64) {
@@ -387,6 +517,13 @@ fn a_staged_call_names_the_held_question_and_its_asker() {
 fn the_person_may_answer_a_held_question_by_number() {
     let mut story = Story::new(878, &HOLDS);
     assert_eq!(story.needs(610), []);
+    answer_as_person(&mut story);
+    assert!(live_row(&story.world, story.asker).questions.is_empty());
+    story.assert_held_until(None);
+    assert_eq!(story.needs(611), []);
+}
+
+fn answer_as_person(story: &mut Story) {
     request(
         &mut story.world,
         1,
@@ -399,9 +536,6 @@ fn the_person_may_answer_a_held_question_by_number() {
             },
         ),
     );
-    assert!(live_row(&story.world, story.asker).questions.is_empty());
-    story.assert_held_until(None);
-    assert_eq!(story.needs(611), []);
 }
 
 #[test]

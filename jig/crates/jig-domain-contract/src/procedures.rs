@@ -127,12 +127,14 @@ impl ProcedureDecision {
 pub struct ProcedureMessage {
     pub message: Message,
     pub notice: Option<u64>,
+    /// A hold proposed by the core for an ordinary question, subject to the recipient's phase.
+    pub held_until: Option<skein_lib::Wall>,
 }
 
 impl ProcedureMessage {
     #[must_use]
     pub fn ordinary(message: Message) -> Self {
-        Self { message, notice: None }
+        Self { message, notice: None, held_until: None }
     }
 }
 

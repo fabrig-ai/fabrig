@@ -463,18 +463,7 @@ fn question_event(core: &Core, env: &Env<Limits>, event: tasks::Event) -> Result
     if let Err(why) = crate::admission::messages::route(core, env.limits.tasks.depth, project, &mut operation) {
         return Err(tasks::Request::Refused { reply_to, problem: tasks::Problem::new(Some(operation.task), why) });
     }
-    if core.config.person_answers()
-        && operation.word.kind == tasks::MessageKind::Question
-        && let Some(row) = core.tasks.task(operation.task)
-        && let Some(person) = core.conversation_requester(row)
-    {
-        let held_until = match row.executor() {
-            tasks::Executor::Agent { charter, .. } => match core.config.question_hold(charter) {
-                Some(bound) => Some(skein_lib::Wall::from_nanos(env.wall.as_nanos().saturating_add(bound.as_nanos()))),
-                None => None,
-            },
-            tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => None,
-        };
+    if let Some((person, held_until)) = conversation_question(core, &operation, env.wall) {
         return Ok(tasks::Event::PersonQuestion {
             reply_to,
             project,
@@ -485,6 +474,28 @@ fn question_event(core: &Core, env: &Env<Limits>, event: tasks::Event) -> Result
         });
     }
     Ok(tasks::Event::Message { reply_to, project, operation })
+}
+
+/// Find the answering person and any proposed hold after the question is routed.
+pub(crate) fn conversation_question(
+    core: &Core,
+    message: &tasks::Message,
+    wall: skein_lib::Wall,
+) -> Option<(u64, Option<skein_lib::Wall>)> {
+    if !core.config.person_answers() || message.word.kind != tasks::MessageKind::Question {
+        return None;
+    }
+    let row = core.tasks.task(message.task)?;
+    let person = core.conversation_requester(row)?;
+    let bound = match row.executor() {
+        tasks::Executor::Agent { charter, .. } => core.config.question_hold(charter),
+        tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => None,
+    };
+    let held_until = match bound {
+        Some(bound) => Some(skein_lib::Wall::from_nanos(wall.as_nanos().saturating_add(bound.as_nanos()))),
+        None => None,
+    };
+    Some((person, held_until))
 }
 
 pub(crate) fn result_words(result: tasks::TaskResult) -> Box<[u8]> {
