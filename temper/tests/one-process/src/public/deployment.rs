@@ -11,6 +11,8 @@ pub(super) const REPORT_WAY: &str = "private-report";
 pub(super) const CARD_TITLE: &str = "Public tracked card";
 const CHAT_SPEND: u64 = 2 * fixtures::PRODUCER_SPEND;
 const REPORT_SPEND: u64 = 50;
+// The four reports held before forming plus the turn's own branch.
+const RESOURCE_REPORTS_WITH_TURN: u32 = 5;
 const WAYS: &[u8] = b"offer = ['public-goal', 'private-report']\n[chat]\nexecutor = { agent = 'chat' }\ncontract = 'report'\nholds = ['copy']\nconversation = true\n";
 const CHAT: &[u8] = b"+++\nsettings = 'chat'\n+++\nPlan changes the requester can accept.\n";
 const IMPLEMENTER: &[u8] = b"+++\nsettings = 'implementer'\n+++\nWrite the requested change.\n";
@@ -67,6 +69,7 @@ pub(super) fn configure(value: &mut temper_playground::documents::Configuration)
         return;
     }
     if WITH_REVIEW.get() {
+        value.jig_over("tasks.resource_reports", RESOURCE_REPORTS_WITH_TURN);
         value["world_settings"]["landing"]["deployment"] = serde_json::json!([{
         "pattern": {"segments": ["forge", "127.0.0.1:3000"], "last": "open", "value": "acme"},
         "enforce": true, "ci": false, "up_to_date": false,

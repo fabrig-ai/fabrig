@@ -13,9 +13,11 @@ use std::cell::{Cell, RefCell};
 use temper_client_domain::Address;
 use temper_playground::{fakes, machine::Machine, programs};
 
-// The adoption fixture's planning chat delegates one change.
+// The adoption fixture's planning chat opens one change.
 const PLAN: u64 = 1;
 const CHANGE: u64 = 2;
+// Adoption, taking the offer, checking CI and reading back the merge share one rate window.
+const FORGE_CALLS_PER_WINDOW: u32 = 128;
 
 pub(crate) const README: &[u8] = b"# Recovery fixture\n";
 
@@ -59,6 +61,7 @@ pub(crate) fn person(after_crash: bool) -> Vec<Step<Address>> {
 pub(crate) fn grant_merge(document: &mut temper_playground::documents::Configuration) {
     // A landing and its preparation can coexist with the accepted change and its review.
     document.jig_over_all([("tasks.tasks", 8), ("tasks.project_tasks", 8), ("people.inbox_tasks", 16)]);
+    document.temper_over("forge.client.rate", FORGE_CALLS_PER_WINDOW);
     let grant = serde_json::json!({
         "connector": fixtures::FORGE_CONNECTOR, "kind": MERGE_PULL,
         "pattern": {"segments": ["forge", document.forge.to_string()], "last": "open", "value": "acme"}

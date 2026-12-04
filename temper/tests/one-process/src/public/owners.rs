@@ -20,6 +20,8 @@ const CHAT_REQUEST: &str = "PRIVATE_WORDS";
 const PUBLIC_PROJECT: u32 = 1;
 const PRIVATE_PROJECT: u32 = 2;
 const OTHER_PUBLIC_PROJECT: u32 = 3;
+// Accepted gathering T2 is under chat T1, the root of C3's private branch.
+const CHANGE_BRANCH: &[u8] = b"temper/1/c3";
 const PRIVATE_MARKERS: &[&[u8]] = &[
     CHAT_TITLE.as_bytes(),
     CHAT_REQUEST.as_bytes(),
@@ -39,7 +41,7 @@ const PRIVATE_MARKERS: &[&[u8]] = &[
     b"main",
     b"temper/",
     fixtures::MERGE_BRANCH,
-    b"temper/2/c3",
+    CHANGE_BRANCH,
     deployment::REVIEW_TITLE.as_bytes(),
     deployment::REVIEW_REPORT.as_bytes(),
     deployment::FORGE_WEB.as_bytes(),
@@ -265,7 +267,7 @@ impl Walk {
                         _ => {}
                     }
                 }
-                crate::stories::prepare_merge_branch_named(transport, b"temper/2/c3");
+                crate::stories::prepare_merge_branch_named(transport, CHANGE_BRANCH);
                 // A turn's merged members are detected before their changes close.
                 skein_fake_forge_domain::manual_merges(
                     &mut transport.forge.borrow_mut().domain,
@@ -329,19 +331,18 @@ impl Walk {
                 let accepted: serde_json::Value = serde_json::from_slice(&caller.answers[9].output)
                     .map_err(|why| format!("accepted change: {why}"))?;
                 let goal = accepted["task"].as_u64().ok_or_else(|| format!("accepted goal: {accepted}"))?;
-                self.change = self.store.borrow().rows.values().find_map(|row| {
+                let started_change = self.store.borrow().rows.values().any(|row| {
                     let temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(
                         jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
                     )) = row
                     else {
-                        return None;
+                        return false;
                     };
-                    (task.work == goal
+                    task.work == goal
                         && task.number != goal
-                        && matches!(task.executor(), jig_domain_tasks::Executor::Procedure { connector: 1, code: 2 }))
-                    .then_some(task.number)
+                        && matches!(task.executor(), jig_domain_tasks::Executor::Procedure { connector: 1, code: 2 })
                 });
-                if self.change.is_none() {
+                if !started_change {
                     return Err(String::from("the accepted public goal started its change"));
                 }
                 self.calls.push(visitor.send(
@@ -405,6 +406,16 @@ impl Walk {
                     _ => {}
                 }
                 self.task = Some(goal.line.task);
+                // The board names the change with its public identifier, not its stored task number.
+                self.change = Some(
+                    goal.tree
+                        .iter()
+                        .find(|line| {
+                            line.parent == Some(goal.line.task) && line.executor == p::PublicExecutor::Procedure
+                        })
+                        .ok_or_else(|| String::from("the accepted change is in the public goal's tree"))?
+                        .task,
+                );
                 if self.revoke {
                     self.stage = 100;
                     // The card and change each draw on the public byte budget.
