@@ -3,8 +3,6 @@
 2026-12-03. Where the tree's code lags or departs from [addresses.md](addresses.md).
 
 
-- **Not yet:** 1: the Tasks path and selected task field [in flight: change 33141].
-- **Not yet:** 1: a Tasks sheet's address move keeps the viewport and list [in flight: change 33149].
 - **Departs:** 1: `?forge=elsewhere` still reads, as A Forgejo
   elsewhere's Details (`temper-client-domain`'s `address.rs`
   `forge_choice`), words for a forge added to the configuration by hand,

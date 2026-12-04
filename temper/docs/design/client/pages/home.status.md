@@ -3,7 +3,6 @@
 2026-12-04. Where the tree's code lags or departs from [home.md](home.md).
 
 
-- **Not yet:** 1.1, *Its tiles*, *Tasks*: the tile opens the dedicated Tasks page [in flight: change 33150].
 - **Design departs:** 1.1, *What left it*: the request of 2026-12-02 (draft-11) removes the words of "you last looked" with the rest; Home on All projects, which the same request leaves as it is, still says " · you last looked SPAN ago" in its kicker (`home-across-projects.md`, 1, *the kicker*), so that word stays, for that page alone.
 
 

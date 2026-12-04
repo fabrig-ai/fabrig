@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [patches.md](patches.md).
 
-- **Not yet:** 1: a dialog that folds away routes backdrop presses through cancel [in flight: change 33147].
 - **Departs:** 1: a press outside an open menu returns the focus to its button
   unless that press took it to another control, where the code asks only whether
   the focus left the menu (`skein-ui-web`'s `page.rs`, `close_menu_outside`, and
