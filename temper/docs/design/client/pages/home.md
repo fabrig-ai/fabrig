@@ -237,7 +237,8 @@
     Ages and spans use `../view.md`, 6's short span: no span under a
     minute, then one unit rounded down. In the terminal each tile is one
     run, label, number and lines in the wide cut's order with the same
-    words and timing, no colour. No tile opens another read.
+    words and timing, no colour. Tasks' foot pairs are joined as
+    below. No tile opens another read.
     - *Work,* to `Work { project, filter: All }`: the same pieces, once
       per In flight card, as `work::place` counts in Work's "In flight"
       (`work.md`, 1, *What goes where*). Its number is that N, not the
@@ -260,7 +261,8 @@
       8. *paused:* held by a placed hold alone and none of the above.
       9. *moving:* anything else.
 
-      Draw "NAME N" in this fixed order, each title saying its meaning:
+      Draw "NAME N" starting right under the number, top down in this
+      fixed order, each title saying its meaning:
 
       | Name | Dot | Words | Title |
       |---|---|---|---|
@@ -320,11 +322,17 @@
         in both themes; violet `#ba93fb` and `#ab79f5`; blue `#305eb7`
         and `#286cab`; magenta `#a82571` and `#ae2c77`; amber `#e19b1b`
         and `#a36e09`, light then night, independent of project or page.
-      - *At the foot,* the non-running phases in three fixed pairs,
-        "queued N · idle N", "waiting N · closing N", "paused N · stuck N".
-        Each part shows only when positive and an empty pair has no
-        line. Their words are muted, with no dots. A title says the
-        displayed parts' meanings:
+      - *At the foot,* the non-running phases have three fixed rows:
+        idle | queued, waiting | closing, stuck | paused. The two
+        columns split the line equally with an 8 px gap. At 1366 x 745
+        each is about 72 px, enough for every phase to two digits.
+        Each cell says "WORD N" in muted ink, without dots or a
+        separator, and has its own title. A phase with no count or
+        linger leaves its cell blank. A row draws only while either
+        cell shows; an empty row leaves its slot blank, so no other
+        row moves. Each phase lingers independently as "WORD 0" at
+        opacity 0.5, with the same usable-summary, 60 s clock, recovery,
+        expiry and reload rules as the names above.
 
         | Name | Title |
         |---|---|
@@ -335,10 +343,16 @@
         | paused | a person paused it. |
         | stuck | temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it. |
 
-        The narrow cut replaces the pairs with "not running N", the
-        sum of all six, absent at zero. The wide cut fits five name
-        rows and all three foot lines, the narrow cut three names and
-        the one foot line, without changing the tile's size.
+        The narrow cut replaces the pairs with "not running N" across
+        both columns, the sum of all six current counts, absent at
+        zero. The terminal keeps "queued N · idle N", "waiting N ·
+        closing N", "paused N · stuck N", omitting parts that neither
+        count nor linger and joining only parts that show.
+
+        The wide cut fits five name rows and all three foot lines, the
+        narrow cut three names and one foot line. Both use 14.5 px rows
+        that clip only sideways, leaving descenders whole without
+        changing the tile's size.
     - *Landing queue,* to `Changes` (the request of 2026-12-03): the
       train of BRANCH, the landing branch of the project's home
       repository (`../../domain/landing-turn.md`, 2), what a person asks of it being

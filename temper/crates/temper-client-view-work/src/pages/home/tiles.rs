@@ -165,78 +165,86 @@ const FOOT_LINES: u32 = 3;
 
 struct Tasks {
     suffix: Box<[u8]>,
-    foot: List<FootLine>,
+    cells: [Option<FootCell>; 6],
     not_running: u64,
 }
 
-#[derive(Debug)]
-struct FootLine {
-    words: Box<[u8]>,
-    title: Option<Box<[u8]>>,
+#[derive(Clone, Copy)]
+struct FootCell {
+    count: u32,
+    word: Word,
+    title: Word,
+    slot: skein_ui::Style,
+}
+
+impl FootCell {
+    fn say(self, w: &Words) -> Box<[u8]> {
+        w.say(self.word, &[Hole::Number(u64::from(self.count))])
+    }
 }
 
 impl Tasks {
     fn new(w: &Words, counts: &Running) -> Self {
-        let pairs = [
-            (
-                (counts.queued, Word::HomeTileQueued, Word::HomeTileQueuedTitle),
-                (counts.idle, Word::HomeTileIdle, Word::HomeTileIdleTitle),
-            ),
-            (
-                (counts.waiting, Word::HomeTileTaskWaiting, Word::HomeTileWaitingTitle),
-                (counts.closing, Word::HomeTileClosing, Word::HomeTileClosingTitle),
-            ),
-            (
-                (counts.paused, Word::HomeTilePaused, Word::HomeTilePausedTitle),
-                (counts.stuck, Word::HomeTileStuck, Word::HomeTileStuckTitle),
-            ),
+        let cells = [
+            phase(counts.idle, Word::HomeTileIdle, Word::HomeTileIdleTitle, look::HOME_TILE_TASK_IDLE),
+            phase(counts.queued, Word::HomeTileQueued, Word::HomeTileQueuedTitle, look::HOME_TILE_TASK_QUEUED),
+            phase(counts.waiting, Word::HomeTileTaskWaiting, Word::HomeTileWaitingTitle, look::HOME_TILE_TASK_WAITING),
+            phase(counts.closing, Word::HomeTileClosing, Word::HomeTileClosingTitle, look::HOME_TILE_TASK_CLOSING),
+            phase(counts.stuck, Word::HomeTileStuck, Word::HomeTileStuckTitle, look::HOME_TILE_TASK_STUCK),
+            phase(counts.paused, Word::HomeTilePaused, Word::HomeTilePausedTitle, look::HOME_TILE_TASK_PAUSED),
         ];
-        let mut foot = List::with_capacity(FOOT_LINES);
         let mut not_running = 0_u64;
-        for ((left, left_word, left_title), (right, right_word, right_title)) in pairs {
-            let pair = u64::from(left).checked_add(u64::from(right)).expect("two u32 counts fit u64");
-            not_running = not_running.checked_add(pair).expect("six u32 counts fit u64");
-            let (words, title) = match (left, right) {
-                (0, 0) => continue,
-                (0, _) => phase(w, right, right_word, right_title),
-                (_, 0) => phase(w, left, left_word, left_title),
-                (_, _) => {
-                    let (left, left_title) = phase(w, left, left_word, left_title);
-                    let (right, right_title) = phase(w, right, right_word, right_title);
-                    let words = w.say(Word::HomeTilePhasePair, &[Hole::Name(left), Hole::Name(right)]);
-                    let title = if let (Some(left), Some(right)) = (left_title, right_title) {
-                        Some(join(&[&left, b" ", &right]))
-                    } else {
-                        None
-                    };
-                    (words, title)
-                }
-            };
-            foot.push(FootLine { words, title }).expect("one line per nonempty phase pair");
+        for cell in cells.into_iter().flatten() {
+            not_running = not_running.checked_add(u64::from(cell.count)).expect("six u32 counts fit u64");
         }
-        Self { suffix: w.say(Word::Running, &[]), foot, not_running }
+        Self { suffix: w.say(Word::Running, &[]), cells, not_running }
     }
 
     fn browser_foot(&self, b: &mut Builder, w: &Words) {
-        if self.not_running == 0 {
+        if self.cells.into_iter().flatten().next().is_none() {
             return;
         }
         b.open(Role::Slot);
         b.style(look::HOME_TILE_FOOT);
         b.style(look::HOME_TILE_TASKS_FOOT);
-        for line in &self.foot {
-            browser_line(b, &line.words, LineLook::WideOnly, line.title.as_deref());
+        b.open(Role::Slot);
+        b.style(look::HOME_TILE_TASK_PHASES);
+        b.style(look::HOME_TILE_WIDE_ONLY);
+        for cell in self.cells.into_iter().flatten() {
+            let line = LineLook::Phase { slot: cell.slot, faded: cell.count == 0 };
+            browser_line(b, &cell.say(w), line, Some(&w.say(cell.title, &[])));
         }
-        let total = w.say(Word::HomeTileNotRunning, &[Hole::Number(self.not_running)]);
-        browser_line(b, &total, LineLook::NarrowOnly, None);
         b.close();
+        if self.not_running > 0 {
+            let total = w.say(Word::HomeTileNotRunning, &[Hole::Number(self.not_running)]);
+            browser_line(b, &total, LineLook::NarrowOnly, None);
+        }
+        b.close();
+    }
+
+    fn terminal_foot(&self, w: &Words) -> List<Box<[u8]>> {
+        let [idle, queued, waiting, closing, stuck, paused] = self.cells;
+        let mut lines = List::with_capacity(FOOT_LINES);
+        for (first, second) in [(queued, idle), (waiting, closing), (paused, stuck)] {
+            let line = if let Some(first) = first {
+                if let Some(second) = second {
+                    w.say(Word::HomeTilePhasePair, &[Hole::Name(first.say(w)), Hole::Name(second.say(w))])
+                } else {
+                    first.say(w)
+                }
+            } else if let Some(second) = second {
+                second.say(w)
+            } else {
+                continue;
+            };
+            lines.push(line).expect("one line per nonempty phase pair");
+        }
+        lines
     }
 }
 
-fn phase(w: &Words, count: u32, word: Word, title: Word) -> (Box<[u8]>, Option<Box<[u8]>>) {
-    let words = w.say(word, &[Hole::Number(u64::from(count))]);
-    let title = if w.shell == Shell::Browser { Some(w.say(title, &[])) } else { None };
-    (words, title)
+fn phase(count: Option<u32>, word: Word, title: Word, slot: skein_ui::Style) -> Option<FootCell> {
+    Some(FootCell { count: count?, word, title, slot })
 }
 
 fn landing_queue(tile: &mut Tile, w: &Words, queue: LandingQueue, times: &mut Times) {
@@ -312,6 +320,7 @@ struct Tile {
     label: Box<[u8]>,
     number: Box<[u8]>,
     lines: List<Line>,
+    lines_style: Option<skein_ui::Style>,
     landed: bool,
     work_signal: bool,
     tasks: Option<Tasks>,
@@ -331,25 +340,28 @@ enum LineLook {
     Branch { red: bool, clip: bool },
     Name { mark: u8, faded: bool, wide_only: bool },
     Work { title: Word, style: skein_ui::Style, faded: bool, wide_only: bool },
+    Phase { slot: skein_ui::Style, faded: bool },
     WideOnly,
     NarrowOnly,
 }
 
 impl Tile {
     fn new(w: &Words, word: Word, address: Address) -> Self {
+        let (slots, lines_style) = if word == Word::HomeTasks {
+            (RUNNING_LINES, Some(look::HOME_TILE_RUNNING))
+        } else if word == Word::RailWork {
+            (WORK_LINES, None)
+        } else if word == Word::HomeLandingQueue {
+            (4, Some(look::HOME_TILE_FOOT))
+        } else {
+            (3, Some(look::HOME_TILE_FOOT))
+        };
         Self {
             address,
             label: w.say(word, &[]),
             number: Box::default(),
-            lines: List::with_capacity(if word == Word::HomeTasks {
-                RUNNING_LINES
-            } else if word == Word::RailWork {
-                WORK_LINES
-            } else if word == Word::HomeLandingQueue {
-                4
-            } else {
-                3
-            }),
+            lines: List::with_capacity(slots),
+            lines_style,
             landed: word == Word::HomeLandedToday,
             work_signal: false,
             tasks: None,
@@ -381,7 +393,7 @@ impl Tile {
         match w.shell {
             Shell::Browser if refused.is_none() => self.browser(b, w),
             Shell::Browser => super::text(b, Role::Text, &self.label, Some(look::HOME_TILE_LABEL)),
-            Shell::Terminal => b.text(Run::Plain, &self.terminal()),
+            Shell::Terminal => b.text(Run::Plain, &self.terminal(w)),
         }
         b.close();
         if let Some(refused) = refused {
@@ -404,7 +416,9 @@ impl Tile {
         }
         b.close();
         b.open(Role::Slot);
-        b.style(if self.tasks.is_some() { look::HOME_TILE_RUNNING } else { look::HOME_TILE_FOOT });
+        if let Some(style) = self.lines_style {
+            b.style(style);
+        }
         if let Some(today) = &self.hours {
             hours(b, w, today);
         }
@@ -418,7 +432,8 @@ impl Tile {
         }
     }
 
-    fn terminal(&self) -> Box<[u8]> {
+    fn terminal(&self, w: &Words) -> Box<[u8]> {
+        let foot = if let Some(tasks) = &self.tasks { Some(tasks.terminal_foot(w)) } else { None };
         let mut parts: List<&[u8]> = List::with_capacity(5 + 2 * (RUNNING_LINES + FOOT_LINES));
         parts.push(&self.label).expect("label fits");
         if !self.number.is_empty() {
@@ -433,10 +448,10 @@ impl Tile {
             parts.push(b" \xc2\xb7 ").expect("separator fits");
             parts.push(&line.words).expect("line fits");
         }
-        if let Some(tasks) = &self.tasks {
-            for line in &tasks.foot {
+        if let Some(foot) = &foot {
+            for line in foot {
                 parts.push(b" \xc2\xb7 ").expect("separator fits");
-                parts.push(&line.words).expect("phase pair fits");
+                parts.push(line).expect("phase pair fits");
             }
         }
         join(parts.as_slice())
@@ -479,6 +494,12 @@ fn browser_line(b: &mut Builder, words: &[u8], line: LineLook, title: Option<&[u
             }
             if wide_only {
                 b.style(look::HOME_TILE_WIDE_ONLY);
+            }
+        }
+        LineLook::Phase { slot, faded } => {
+            b.style(slot);
+            if faded {
+                b.style(look::HOME_TILE_FADED);
             }
         }
         LineLook::WideOnly => b.style(look::HOME_TILE_WIDE_ONLY),

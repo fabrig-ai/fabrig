@@ -1740,6 +1740,13 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-work-landing",
         b"temper-home-tile-work-moving",
         b"temper-home-tile-work-muted",
+        b"temper-home-tile-task-phases",
+        b"temper-home-tile-task-idle",
+        b"temper-home-tile-task-queued",
+        b"temper-home-tile-task-waiting",
+        b"temper-home-tile-task-closing",
+        b"temper-home-tile-task-stuck",
+        b"temper-home-tile-task-paused",
     ],
     regions: &[b"temper-link"],
 };
@@ -2352,6 +2359,13 @@ pub const HOME_TILE_WORK_REPAIRING: Style = Style { owner: owner(), token: 926 }
 pub const HOME_TILE_WORK_LANDING: Style = Style { owner: owner(), token: 927 };
 pub const HOME_TILE_WORK_MOVING: Style = Style { owner: owner(), token: 928 };
 pub const HOME_TILE_WORK_MUTED: Style = Style { owner: owner(), token: 929 };
+pub const HOME_TILE_TASK_PHASES: Style = Style { owner: owner(), token: 930 };
+pub const HOME_TILE_TASK_IDLE: Style = Style { owner: owner(), token: 931 };
+pub const HOME_TILE_TASK_QUEUED: Style = Style { owner: owner(), token: 932 };
+pub const HOME_TILE_TASK_WAITING: Style = Style { owner: owner(), token: 933 };
+pub const HOME_TILE_TASK_CLOSING: Style = Style { owner: owner(), token: 934 };
+pub const HOME_TILE_TASK_STUCK: Style = Style { owner: owner(), token: 935 };
+pub const HOME_TILE_TASK_PAUSED: Style = Style { owner: owner(), token: 936 };
 pub const HOME_LIST: Style = Style { owner: owner(), token: 882 };
 pub const HOME_PROGRESS: Style = Style { owner: owner(), token: 883 };
 pub const HOME_PROGRESS_ROW: Style = Style { owner: owner(), token: 864 };
