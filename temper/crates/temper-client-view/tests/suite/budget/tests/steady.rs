@@ -192,27 +192,23 @@ fn added_and_replaced_needs_come_from_the_project_watch() {
         // The older needs in other projects already fill the entire rail window.
         assert_eq!(project.answer(&rail.subject, true), rail_value);
         match address {
-            // Each visible question has its own task, and the added one names a second goal.
-            Address::Home { .. } => {
-                home::assert_blocked_count(page.view.tree(), project.needs.len() + 2, project.extra_needs > 0);
+            // Home and Changes hold the shared selection even without a needs view in main.
+            Address::Home { .. } | Address::Changes { .. } => {
+                assert!(page.root.pages().goals().unwrap().needs_person(goal));
             }
-            // Changes holds the shared selection, but no need card or goal state belongs in its main.
-            Address::Changes { .. } => assert!(page.root.pages().goals().unwrap().needs_person(goal)),
             _ => goal_needs(page.view.tree(), address, true),
         }
         deliver(page, project, &feed);
         quiet(page, (address, "need replaced past the rail window"));
         page.draw();
         match address {
-            // The replacement shares the older questions' goal, so Blocked drops by one.
-            Address::Home { .. } => {
-                home::assert_blocked_count(page.view.tree(), project.needs.len() + 1, project.extra_needs > 0);
-            }
-            Address::Changes { .. } => {
+            Address::Home { .. } | Address::Changes { .. } => {
                 let goals = page.root.pages().goals().unwrap();
                 assert!(goals.needs_person(100));
                 assert!(!goals.needs_person(goal));
-                assert_eq!(kit::main_text(page.view.tree()), before);
+                if let Address::Changes { .. } = address {
+                    assert_eq!(kit::main_text(page.view.tree()), before);
+                }
             }
             _ => goal_needs(page.view.tree(), address, false),
         }

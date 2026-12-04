@@ -302,8 +302,10 @@ fn milestone_parts_keep_live_and_ended_goal_lines_from_the_party_read() {
     assert_eq!((live.chip.number, ended.chip.number), (second.task, first.task));
     let totals = totals(&mut world, milestone);
     assert_eq!((totals.live, totals.done), (1, 1));
-    let expected = forge_top::parts::milestone(None, &totals, &[(live.clone(), None), (ended.clone(), None)], None)
-        .expect("the two goal lines encode");
+    // The second goal has been assigned and has not begun closing, so it is neither waiting nor landing.
+    let expected =
+        forge_top::parts::milestone(None, &totals, &[(live.clone(), None), (ended.clone(), None)], None, None)
+            .expect("the two goal lines encode");
     assert_eq!(part(&mut world, milestone).encode(&w::CEILINGS).unwrap(), expected);
     world.close();
 }

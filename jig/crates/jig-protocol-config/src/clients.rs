@@ -183,16 +183,13 @@ pub(crate) fn check_settings(limits: &crate::Limits, problems: &mut Problems) {
         problems.push(path.member(b"core.documents.inbox_bytes"), crate::What::Bound);
     }
     let summary_tasks = summary_task_bound(core);
-    if summary_tasks > wire.project_summary_names.min(wire.project_summary_groups)
-        || (summary_tasks != 0 && wire.summary_name_name < NAME_BYTES)
-    {
+    if summary_tasks > wire.project_summary_names || (summary_tasks != 0 && wire.summary_name_name < NAME_BYTES) {
         problems.push(path.member(b"tasks.project_tasks"), crate::What::Bound);
     } else {
-        // Price both whole lists at the live bound, plus the DeliveryValue tag.
+        // Price the whole names list at the live bound, plus the DeliveryValue tag.
         // The codec validates every limit, so use ceilings for fields outside the summary.
         let summary_wire = jig_client_protocol_wire::Limits {
             project_summary_names: summary_tasks,
-            project_summary_groups: summary_tasks,
             summary_name_name: NAME_BYTES,
             ..jig_client_protocol_wire::CEILINGS
         };
@@ -298,16 +295,14 @@ mod settings_tests {
         limits.core.documents.inbox_bytes = 16;
         let wire = &mut limits.clients.wire;
         wire.project_summary_names = 4;
-        wire.project_summary_groups = 4;
         wire.summary_name_name = NAME_BYTES;
-        // Tag, four fixed u32 fields, four 41-byte names and four 23-byte groups.
-        wire.owned_record = 1 + 16 + 4 * (41 + 23);
+        // Tag, one list length, six u32 counts, and four 41-byte names.
+        wire.owned_record = 1 + 28 + 4 * 41;
         let mut problems = Problems::empty();
         check_settings(&limits, &mut problems);
         assert!(problems.is_empty(), "the smaller live limit fits exactly: {problems:?}");
         for wire in [
             jig_client_protocol_wire::Limits { project_summary_names: 3, ..limits.clients.wire },
-            jig_client_protocol_wire::Limits { project_summary_groups: 3, ..limits.clients.wire },
             jig_client_protocol_wire::Limits { summary_name_name: NAME_BYTES - 1, ..limits.clients.wire },
             jig_client_protocol_wire::Limits {
                 owned_record: limits.clients.wire.owned_record - 1,

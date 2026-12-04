@@ -867,14 +867,14 @@ pub fn decode_goal_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::GoalPar
 #[must_use]
 pub fn decode_milestone_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::MilestonePart> {
     let mut reader = Reader::new(bytes);
-    match v1::MilestonePart::decode(limits, &mut reader) {
-        Ok(part) if reader.is_empty() => Some(part),
-        Err(problem) if problem == v1::paths::MILESTONE_PART_ATTENTION.problem(skein_codec::Reason::Short) => {
-            let bytes = with_part_defaults(bytes, &[0])?;
-            v1::MilestonePart::decode(limits, &mut Reader::new(&bytes)).ok()
-        }
-        Ok(_) | Err(_) => None,
-    }
+    let defaults: &[u8] = match v1::MilestonePart::decode(limits, &mut reader) {
+        Ok(part) if reader.is_empty() => return Some(part),
+        Err(problem) if problem == v1::paths::MILESTONE_PART_ATTENTION.problem(skein_codec::Reason::Short) => &[0, 0],
+        Err(problem) if problem == v1::paths::MILESTONE_PART_LIVE_GOALS.problem(skein_codec::Reason::Short) => &[0],
+        Ok(_) | Err(_) => return None,
+    };
+    let bytes = with_part_defaults(bytes, defaults)?;
+    v1::MilestonePart::decode(limits, &mut Reader::new(&bytes)).ok()
 }
 
 /// Decode a complete need row part (temper/docs/design/client/forge/parts.md, 3).

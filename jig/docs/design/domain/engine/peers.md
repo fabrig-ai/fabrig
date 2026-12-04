@@ -86,6 +86,10 @@ jig's task numbers (the draft's 6.7).
   rows' and the party's facts the part shows; of a settings judgement, the revision's values
   it judges against. So does what the engine asks a root to put together or render (section 4).
   A fact a handler needs is added to the value that reaches it, never fetched.
+  The in-process related-task facts in a row's parts ask say whether each
+  task is waiting and whether it is an application delegate. A gathering's
+  own live delegates can thus be selected and counted by state before the
+  separate bound on the delegate lines it draws.
 - **A task's context is its facts.** The contract's `RunContext`, a task as an activation
   finds it, is the one value any ask carries for a task: beside a run's facts, the task's
   lineage (its root, its depth, its nearest tracked goal with that goal's words and ending), its

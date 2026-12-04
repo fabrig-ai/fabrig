@@ -86,6 +86,7 @@ fn milestone_row(task: u64, goals: &[c::TaskLine], attention: Option<w::Attentio
         goals: rows,
         more: 0,
         attention,
+        live_goals: None,
     };
     line.parts = list(&[part(record.encode(&w::CEILINGS).expect("milestone part"))]);
     line
@@ -95,7 +96,7 @@ fn waited(needs: u32, questions: bool, since: u64) -> Attention {
     Attention::Waits(Waits { needs, questions, since: wall(since) })
 }
 
-fn waiting(fixture: &mut Fixture) {
+fn waiting(fixture: &mut Fixture, held_goal_waits: bool) {
     let routes: &[(u64, u64, u64, &[u64])] = &[
         (ASKER, QUESTION, FIRST, &[ASKER, WAITING_GOAL]),
         // The same card in two rows is still one need.
@@ -111,6 +112,9 @@ fn waiting(fixture: &mut Fixture) {
     let mut rows = List::uncapped();
     let mut selection = List::uncapped();
     for &(task, message, since, tasks) in routes {
+        if task == HELD_GOAL && !held_goal_waits {
+            continue;
+        }
         let object = c::ObjectKey::Question { task, message };
         let mut row = documents::entry(object, f::PROJECT, message, wall(since), None);
         row.card = Some(c::Card::LeftOff);
@@ -142,7 +146,7 @@ fn work_joins_parts_and_each_routed_need_once() {
             milestone_row(RED_MILESTONE, &[goal_row(RED_GOAL, None)], Some(reds(1))),
         ],
     );
-    waiting(&mut fixture);
+    waiting(&mut fixture, true);
     let mut approval = approvals::row(APPROVAL, f::PROJECT, None);
     approval.since = wall(SECOND).as_nanos();
     approvals::deliver(&mut fixture.root, fixture.approvals, &[approval], 0);
@@ -155,15 +159,43 @@ fn work_joins_parts_and_each_routed_need_once() {
     assert_eq!(
         joined.as_slice(),
         [
-            (Item::Chat(CHAT), Some(Attention::Part(forge_held(FIRST)))),
-            (Item::Goal(HELD_GOAL), Some(Attention::Part(held(HELD_GOAL, SECOND)))),
-            (Item::Milestone(REPAIRING_MILESTONE), Some(Attention::Part(repairing()))),
             (Item::Milestone(RED_MILESTONE), Some(waited(2, true, FIRST))),
             (Item::Goal(WAITING_GOAL), Some(waited(2, true, FIRST))),
+            (Item::Goal(HELD_GOAL), Some(waited(1, true, FIRST))),
             (Item::Change(APPROVAL), Some(waited(1, false, SECOND))),
+            (Item::Chat(CHAT), Some(Attention::Part(forge_held(FIRST)))),
+            (Item::Milestone(REPAIRING_MILESTONE), Some(Attention::Part(repairing()))),
             (Item::Change(QUIET_CHANGE), None),
         ]
     );
+
+    // Home keeps Work's inputs. Its tile sees the same need before the part's hold.
+    crate::tests::pages::welcome::event(
+        &mut fixture.root,
+        crate::Event::Went { place: crate::Place::Address(crate::Address::Home { project: f::PROJECT }) },
+    );
+    tile_attention(&fixture, work.in_flight.len(), 4, 1);
+
+    // Only the needs watch changes: the hold is still there when the need clears.
+    waiting(&mut fixture, false);
+    let work = placed(&fixture);
+    let goals = matching_cards(&work, Item::Goal(HELD_GOAL));
+    let goal = goals.get(0).expect("the held goal");
+    assert_eq!(goal.attention, Some(Attention::Part(held(HELD_GOAL, SECOND))));
+    tile_attention(&fixture, work.in_flight.len(), 3, 2);
+}
+
+fn tile_attention(fixture: &Fixture, total: u32, needs: u32, stuck: u32) {
+    use crate::pages::home::{
+        Status,
+        dashboard::{WorkState, facts},
+    };
+    let tile = facts(&fixture.root, f::PROJECT, &Status::Unknown, wall(NOW)).work.unwrap().unwrap();
+    assert_eq!(tile.count, total);
+    let needs_row = tile.rows.get(0).expect("needs you first");
+    let stuck_row = tile.rows.get(1).expect("stuck second");
+    assert_eq!((needs_row.state, needs_row.count), (WorkState::NeedsYou, needs));
+    assert_eq!((stuck_row.state, stuck_row.count), (WorkState::Stuck, stuck));
 }
 
 const ONE_QUESTION: u32 = 1;
@@ -367,14 +399,14 @@ fn in_flight_orders_by_attention_then_oldest_fact_then_newest_task() {
     assert_order(
         &facts,
         &[
+            Item::Change(EARLIER_WAIT),
+            Item::Change(LATER_WAIT),
             Item::Goal(FIRST_HELD_TIE),
             Item::Goal(FIRST_HELD),
             Item::Goal(LATER_HELD),
             Item::Goal(OLDER_FAILURE),
             Item::Goal(NEWER_FAILURE),
             Item::Milestone(REPAIRING_MILESTONE),
-            Item::Change(EARLIER_WAIT),
-            Item::Change(LATER_WAIT),
             Item::Milestone(REDS),
             Item::Goal(NEWER_START),
             Item::Goal(OLDER_START),

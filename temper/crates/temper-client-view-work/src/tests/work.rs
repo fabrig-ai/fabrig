@@ -758,12 +758,13 @@ fn attention_is_under_the_milestone_link_without_repeating_its_reds() {
     let child = milestone_goal(201, b"S3 tests");
     let mut totals = milestone_totals(4, 0, 1);
     totals.reds = 2;
-    own.parts = list(&[temper_fixtures::milestones::part_with_attention(
+    own.parts = list(&[temper_fixtures::milestones::part_with_facts(
         None,
         totals,
         &[(child, Some(b"Known headline."))],
         0,
         Some(w::Attention::Reds(w::AttentionReds { owed: 2 })),
+        None,
     )]);
     page.live(watch, core::slice::from_ref(&own));
     for words in [f::browser_words(), f::words()] {

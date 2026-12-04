@@ -959,9 +959,6 @@ record Restore by hand
 enum Ask by hand
 enum ReadValue by hand
 record SummaryName = c::SummaryName
-record SummaryWhom stands for value
-enum SummaryOn = c::SummaryOn { whom tuple }
-record SummaryGroup = c::SummaryGroup { oldest via s::wall }
 record ProjectSummary = c::ProjectSummary
 enum DeliveryValue by hand
 record OriginRevision = c::OriginRevision

@@ -12,13 +12,22 @@
 | `chips` | a bounded set of tasks the client names, as chips | likewise, each |
 | `inbox` | the party's own, across projects or in the one it names, within a window, each row with its card and its parts (`cards.md`) | the party; naming a project, with a role in it |
 | `tasks{query}` | the live task lines a query selects (`reads.md`, 1.1), in its order, within the watch's window, saying whether there are more | a party with a role in the project it names; a query naming no project, only the party, for tasks whose requester they are |
-| `summary{project}` | the project's summary (`documents.md`, 1): its live tasks counted, whole, never within a window; one snapshot for every watch of it, made at its pace (1.2). Each `SummaryName` appends `mark`, a `u8`: 1 to 5 for an agent kind, 0 for `job` and the default when converting a layout without the field | a party with a role in the project |
+| `summary{project}` | the project's summary (`documents.md`, 1): its live agents and jobs counted by phase, whole, never within a window; one snapshot for every watch of it, made at its pace (1.2). Each `SummaryName` appends `mark`, a `u8`: 1 to 5 for an agent kind, 0 for `job` and the default when converting a layout without the field | a party with a role in the project |
 | `run{n}` | a task's live run: its attempt, its provisional text and current call (1.3) | a party who may see the task |
 | `deployment` | hosts, accounts, capacity | a party with a deployment role |
 | `settings` | the settings (`documents.md`, 1) | a party with a deployment role; a project's items, a party with a role there |
 | `accounts` | the party's accounts (`documents.md`, 1): their own LLM accounts, their sources and states, their sign-ins and checks under way, and whether an account serving their work is *usable* and everything they asked is *settled* | the party, always |
 | `terminal{n}` | a terminal the client lends for a program's login, `n` its own number for it: the login asked of it, while one is under way; the watch is the offer (`../../../domain/terminal-login.md`, 2) | the party, always |
 | an application's subject, naming its owner, its scope and its window | the application's document | a party the scope admits (1.5); what of it they may see, as its owner, the application's connector, says |
+
+The summary counts each worker task in its running name or in exactly one
+of `queued`, `idle`, `waiting`, `closing`, `paused` and `stuck`
+(`../../../domain/engine/views.md`, 7). The old summary's held and waiting
+`groups` are retired: reading an older layout keeps its names, queued and
+idle counts; skips its groups, which can't establish the new phase
+counts; and defaults the four new counts to zero. The schema keeps the
+groups tombstone and the family version. A live link with another
+layout is still refused by name at hello (`../../../protocol/client/versions.md`, 1).
 
 The objects a client shows apart from these (a proposal, an escalation,
 a question, a person task, a result, a task's activity, a project, a
@@ -141,7 +150,7 @@ new `me` watch, including after restart.
   it, and of every task query whose keys it matched before the decision
   or matches after it, so a task that leaves a query's set changes it
   too; a task of a project entering, leaving or moving between its
-  summary's counts and groups marks that project's `summary`, at its pace,
+  summary's counts marks that project's `summary`, at its pace,
   and any other change of a task, a running agent's turn among them,
   does not; a party's entries, role or pool touched mark their inbox and
   their `me`; a project's name or policy changed marks the `me` of every

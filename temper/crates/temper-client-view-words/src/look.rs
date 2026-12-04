@@ -1709,7 +1709,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-hour",
         b"temper-home-tile-after-read",
         b"temper-home-tile-running",
-        b"temper-home-tile-queued-idle",
+        b"temper-home-tile-tasks-foot",
         b"temper-home-pale",
         b"temper-home-pale-row",
         b"temper-home-writing",
@@ -1725,14 +1725,21 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-kind-5",
         b"temper-home-tile-faded",
         b"temper-home-tile-branch-clip",
-        b"temper-reserved-915",
-        b"temper-reserved-916",
+        b"temper-home-tile-landed-number",
+        b"temper-home-tile-tasks-suffix",
         b"temper-reserved-917",
         b"temper-reserved-918",
         b"temper-reserved-919",
         b"temper-need-nav",
         b"temper-need-close",
         b"temper-ask-pager",
+        b"temper-home-tile-work-accent",
+        b"temper-home-tile-work-state",
+        b"temper-home-tile-work-signal",
+        b"temper-home-tile-work-repairing",
+        b"temper-home-tile-work-landing",
+        b"temper-home-tile-work-moving",
+        b"temper-home-tile-work-muted",
     ],
     regions: &[b"temper-link"],
 };
@@ -2316,6 +2323,7 @@ pub const HOME_POINTS: Style = Style { owner: owner(), token: 880 };
 pub const HOME_TILES: Style = Style { owner: owner(), token: 881 };
 pub const HOME_TILE_LABEL: Style = Style { owner: owner(), token: 890 };
 pub const HOME_TILE_NUMBER: Style = Style { owner: owner(), token: 891 };
+pub const HOME_TILE_LANDED_NUMBER: Style = Style { owner: owner(), token: 915 };
 pub const HOME_TILE_FOOT: Style = Style { owner: owner(), token: 892 };
 pub const HOME_TILE_LINE: Style = Style { owner: owner(), token: 893 };
 pub const HOME_TILE_RED: Style = Style { owner: owner(), token: 894 };
@@ -2323,7 +2331,8 @@ pub const HOME_TILE_HOURS: Style = Style { owner: owner(), token: 895 };
 pub const HOME_TILE_HOUR: Style = Style { owner: owner(), token: 896 };
 pub const HOME_TILE_AFTER_READ: Style = Style { owner: owner(), token: 897 };
 pub const HOME_TILE_RUNNING: Style = Style { owner: owner(), token: 898 };
-pub const HOME_TILE_QUEUED_IDLE: Style = Style { owner: owner(), token: 899 };
+pub const HOME_TILE_TASKS_FOOT: Style = Style { owner: owner(), token: 899 };
+pub const HOME_TILE_TASKS_SUFFIX: Style = Style { owner: owner(), token: 916 };
 pub const HOME_TILE_WIDE_ONLY: Style = Style { owner: owner(), token: 905 };
 pub const HOME_TILE_NARROW_ONLY: Style = Style { owner: owner(), token: 906 };
 pub const HOME_TILE_KIND: Style = Style { owner: owner(), token: 907 };
@@ -2336,6 +2345,13 @@ pub const HOME_TILE_KIND_MARKS: [Style; 5] = [
 ];
 pub const HOME_TILE_FADED: Style = Style { owner: owner(), token: 913 };
 pub const HOME_TILE_BRANCH_CLIP: Style = Style { owner: owner(), token: 914 };
+pub const HOME_TILE_WORK_ACCENT: Style = Style { owner: owner(), token: 923 };
+pub const HOME_TILE_WORK_STATE: Style = Style { owner: owner(), token: 924 };
+pub const HOME_TILE_WORK_SIGNAL: Style = Style { owner: owner(), token: 925 };
+pub const HOME_TILE_WORK_REPAIRING: Style = Style { owner: owner(), token: 926 };
+pub const HOME_TILE_WORK_LANDING: Style = Style { owner: owner(), token: 927 };
+pub const HOME_TILE_WORK_MOVING: Style = Style { owner: owner(), token: 928 };
+pub const HOME_TILE_WORK_MUTED: Style = Style { owner: owner(), token: 929 };
 pub const HOME_LIST: Style = Style { owner: owner(), token: 882 };
 pub const HOME_PROGRESS: Style = Style { owner: owner(), token: 883 };
 pub const HOME_PROGRESS_ROW: Style = Style { owner: owner(), token: 864 };

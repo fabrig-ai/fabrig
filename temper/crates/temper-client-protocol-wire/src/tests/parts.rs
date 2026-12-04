@@ -129,7 +129,7 @@ fn milestone(goals: List<v1::MilestoneGoal>) -> v1::MilestonePart {
         spent: 700,
         reds: 3,
     };
-    v1::MilestonePart { whole: Some(29), totals, goals, more: 6, attention: None }
+    v1::MilestonePart { whole: Some(29), totals, goals, more: 6, attention: None, live_goals: None }
 }
 
 #[test]
@@ -142,6 +142,7 @@ fn milestone_part_keeps_sixteen_goals_at_their_byte_bounds() {
     }
     let mut part = milestone(goals);
     part.attention = Some(authority_hold(PANEL_AUTHORITY_BYTES));
+    part.live_goals = Some(v1::MilestoneLiveGoals::Landing);
     let answer = v1::MilestoneAnswer { result: v1::MilestoneResult::Totals(part.totals.clone()) };
     assert_eq!(crate::decode_milestone_answer(&crate::milestone_answer(&answer), &limits), Some(answer));
     let mut writer = Writer::new(usize::try_from(part.measure(&limits).expect("bounded part")).expect("size fits"));
@@ -171,11 +172,21 @@ fn milestone_part_keeps_sixteen_goals_at_their_byte_bounds() {
 }
 
 #[test]
-fn milestone_part_without_attention_defaults_at_the_field_boundary() {
+fn older_milestone_parts_default_only_at_field_boundaries() {
     let limits = &v1::CEILINGS;
-    let milestone = milestone(List::with_capacity(0));
-    let bytes = milestone.encode(limits).expect("milestone part");
-    assert_eq!(crate::decode_milestone_part(without_last_byte(&bytes, 0), limits), Some(milestone));
+    let empty = milestone(List::with_capacity(0));
+    let held = v1::MilestonePart { attention: Some(authority_hold(PANEL_AUTHORITY_BYTES)), ..empty.clone() };
+    let landing = v1::MilestonePart { live_goals: Some(v1::MilestoneLiveGoals::Landing), ..held.clone() };
+    let empty_bytes = empty.encode(limits).expect("milestone part");
+    let held_bytes = held.encode(limits).expect("milestone with attention");
+    let landing_bytes = landing.encode(limits).expect("milestone with a live figure");
+    for (bytes, expected) in [
+        (without_last_byte(without_last_byte(&empty_bytes, 0), 0), Some(empty)),
+        (without_last_byte(&held_bytes, 0), Some(held)),
+        (without_last_byte(&landing_bytes, 0), None),
+    ] {
+        assert_eq!(crate::decode_milestone_part(bytes, limits), expected);
+    }
 }
 
 fn without_last_byte(bytes: &[u8], expected: u8) -> &[u8] {

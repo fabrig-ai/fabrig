@@ -1,7 +1,11 @@
-//! Compose milestone totals and the ask's goal lines (temper/docs/design/client/forge/parts.md, 3).
+//! Compose milestone totals, whole-live-goal facts and goal lines (temper/docs/design/client/forge/parts.md, 3).
 use super::{Making, Memory, TaskFacts, TaskLine, encode, encoded, forge, note_load, nothing, tasks, unreadable};
-use jig_domain_contract::parts::DELEGATE_LINES;
+use jig_domain_contract::parts::{DELEGATE_LINES, TaskHold};
 use skein_lib::List;
+use temper_client_protocol_wire::v1::{GoalClosing, MilestoneLiveGoals};
+
+#[cfg(test)]
+mod tests;
 
 #[expect(clippy::manual_map, reason = "step code matches the optional headline without callbacks")]
 pub(super) fn milestone(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> Making {
@@ -12,6 +16,7 @@ pub(super) fn milestone(memory: &mut Memory, forge: &forge::Domain, row: &TaskLi
     let Some(totals) = crate::milestones::read(forge, row.project, task, row.ended_at, facts) else {
         return unreadable();
     };
+    let live_goals = live_goals(forge, facts, totals.live);
     let delegates = facts.delegates.iter().take(DELEGATE_LINES);
     if delegates.len() != skein_lib::usize_of(facts.delegate_lines.len()) {
         return unreadable();
@@ -40,5 +45,39 @@ pub(super) fn milestone(memory: &mut Memory, forge: &forge::Domain, row: &TaskLi
         }
     }
     let attention = super::attention::milestone(forge, row, facts, oldest_failed, &totals);
-    encoded(encode::milestone(facts.concluded_at, &totals, goals.as_slice(), attention))
+    encoded(encode::milestone(facts.concluded_at, &totals, goals.as_slice(), attention, live_goals))
+}
+
+fn live_goals(forge: &forge::Domain, facts: &TaskFacts, live: u32) -> Option<MilestoneLiveGoals> {
+    if live == 0 {
+        return None;
+    }
+    let mut count = 0_u32;
+    let mut landing = true;
+    let mut waiting = true;
+    for goal in &facts.delegates {
+        if goal.application_delegate || goal.ended_at.is_some() || goal.status.is_some() {
+            continue;
+        }
+        count = count.checked_add(1)?;
+        landing = landing && forge.goal_closing(goal.number) == GoalClosing::Landing;
+        waiting = waiting
+            && match goal.hold {
+                Some(TaskHold { why: tasks::Hold::Placed { .. }, .. }) => true,
+                Some(_) => false,
+                None => goal.waiting,
+            };
+        if !landing && !waiting {
+            return None;
+        }
+    }
+    if count != live {
+        None
+    } else if landing {
+        Some(MilestoneLiveGoals::Landing)
+    } else if waiting {
+        Some(MilestoneLiveGoals::Waiting)
+    } else {
+        None
+    }
 }

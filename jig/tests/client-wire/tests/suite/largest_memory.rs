@@ -91,6 +91,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             EntranceRefusal,
             Ask,
             ReadValue,
+            SummaryGroup,
             DeliveryValue,
             ReviewItem,
         ]

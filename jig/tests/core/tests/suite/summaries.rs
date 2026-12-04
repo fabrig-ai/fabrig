@@ -7,7 +7,7 @@ use jig_core_world::{
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use jig_domain_core::{
     self as core,
-    documents::{AgentKindMark, Document, ProjectSummary, SummaryGroup, SummaryOn, Watched, Window},
+    documents::{AgentKindMark, Document, ProjectSummary, Watched, Window},
     engine::party::{In, Out},
 };
 use jig_domain_people as people;
@@ -126,61 +126,47 @@ fn a_summary_counts_whole_past_the_project_query_window() {
     assert_eq!(names(latest(&world)), [(b"implementer".as_slice(), 2, 4), (b"goal".as_slice(), 1, 1)]);
 }
 
+fn foot(summary: &ProjectSummary) -> [u32; 6] {
+    [summary.queued, summary.idle, summary.waiting, summary.closing, summary.paused, summary.stuck]
+}
+
+fn total(summary: &ProjectSummary) -> u32 {
+    summary.names.iter().map(|name| name.count).sum::<u32>() + foot(summary).iter().sum::<u32>()
+}
+
+fn budget_hold(world: &mut World, task: u64) {
+    world.send(root::Event::connector_up(
+        fixtures::CONNECTOR,
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            fence: None,
+            task,
+            why: tasks::Hold::Budget,
+            source: None,
+        }),
+    ));
+}
+
 #[test]
-fn a_summary_groups_each_first_wait_once_and_keeps_oldest_times() {
+fn a_core_hold_stays_stuck_when_placement_also_applies() {
     let seed = 12002;
-    let (configuration, mut limits) = crate::person_support::person_world_fixture(seed);
-    limits.engine.tasks.person_stall = Duration::from_secs(60);
-    limits.engine.documents.rows = 1;
-    let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
-    let parent = world.assignments[0];
-    let role = people::Role::Owner.number();
-    let mut made = Vec::new();
-    for (completion, address) in [
-        tasks::PersonAddress::Role(role),
-        tasks::PersonAddress::Person(fixtures::PARTY),
-        tasks::PersonAddress::Person(fixtures::PARTY),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let mut child = fixtures::member(&world, tasks::Executor::Person(address), b"answer the request");
-        child.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-        let task = fixtures::delegate(&mut world, parent, u32::try_from(completion + 1).unwrap(), child);
-        let wait = world.domain.core().waits(task).first.expect("person or role wait");
-        made.push((task, wait.since));
-        world.advance(Duration::from_secs(1));
-    }
-    assert_eq!(world.domain.core().waits(parent.0).first.expect("delegated party wait").task, made[0].0);
+    let mut world = crate::read_support::world(seed);
+    let task = world.assignments[0].0;
+    freeze_clock(&mut world);
+    budget_hold(&mut world, task);
     listen(&mut world, seed);
-    assert_eq!(
-        latest(&world).groups.as_slice(),
-        [
-            SummaryGroup {
-                held: false,
-                on: SummaryOn::Whom(people::Whom::Person(fixtures::PARTY)),
-                count: 2,
-                oldest: made[1].1
-            },
-            SummaryGroup {
-                held: false,
-                on: SummaryOn::Whom(people::Whom::Role { project: PROJECT, role }),
-                count: 1,
-                oldest: made[0].1
-            },
-        ]
-    );
+    let row = fixtures::live_row(&world, task);
+    assert!(matches!(row.phase, tasks::Phase::Held { why: tasks::Hold::Budget, .. }));
+    assert_eq!(row.placed, None);
+    assert!(latest(&world).names.is_empty());
+    assert_eq!(foot(latest(&world)), [0, 0, 0, 0, 0, 1]);
     ack(&mut world, WATCHER);
     world.advance(PACE);
-    stop(&mut world, 1, parent.0, PROJECT);
-    // The placed stop at the root holds all four tasks and removes their waits.
-    let oldest = [parent.0, made[0].0, made[1].0, made[2].0]
-        .into_iter()
-        .map(|task| fixtures::live_row(&world, task).changed)
-        .min()
-        .expect("held tasks");
-    assert_eq!(latest(&world).groups.as_slice(), [SummaryGroup { held: true, on: SummaryOn::Other, count: 4, oldest }]);
-    assert!(latest(&world).names.is_empty());
+    stop(&mut world, 1, task, PROJECT);
+    let row = fixtures::live_row(&world, task);
+    assert!(row.placed.is_some());
+    assert!(matches!(row.phase, tasks::Phase::Held { why: tasks::Hold::Budget, .. }));
+    assert_eq!((makings(&world), delivered(&world)), (1, 1));
+    assert_eq!(foot(latest(&world)), [0, 0, 0, 0, 0, 1]);
 }
 
 #[test]
@@ -247,13 +233,18 @@ fn a_summary_is_marked_by_its_project_and_its_update_waits_for_the_commit() {
     let (_, durable, _) = world.watches.as_ref().unwrap().deliveries.last().unwrap();
     assert!(*durable >= commit);
     assert!(latest(&world).names.is_empty());
-    assert!(latest(&world).groups.get(0).expect("held group").held);
+    assert!(matches!(
+        fixtures::live_row(&world, task).phase,
+        tasks::Phase::Held { why: tasks::Hold::Placed { .. }, .. }
+    ));
+    assert_eq!(foot(latest(&world)), [0, 0, 0, 0, 1, 0]);
 }
 
 #[test]
 fn a_summary_counts_queued_running_retry_and_idle_work() {
     let seed = 12005;
     let (mut world, _, job) = super::jobs::start(seed);
+    assert_eq!(fixtures::live_row(&world, job).phase, tasks::Phase::Active(tasks::Active::Due));
     listen(&mut world, seed);
     assert_eq!(names(latest(&world)), [(b"agent".as_slice(), 1, 3)]);
     assert_eq!((latest(&world).queued, latest(&world).idle), (1, 0));
@@ -283,11 +274,13 @@ fn a_summary_counts_queued_running_retry_and_idle_work() {
     let value = snapshot(&world, WATCHER + 3);
     assert!(matches!(fixtures::live_row(&world, job).phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
     assert_eq!(value.names.len(), 0);
-    assert_eq!((value.queued, value.idle), (1, 1));
+    assert_eq!(foot(value), [1, 1, 0, 0, 0, 0]);
+    // Only the agent and job count, even though the procedure is still live.
+    assert_eq!(total(value), 2);
 }
 
 #[test]
-fn a_summary_counts_a_procedures_sign_off_wait() {
+fn a_procedures_sign_off_wait_does_not_count() {
     let seed = 12006;
     let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
     let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
@@ -321,27 +314,27 @@ fn a_summary_counts_a_procedures_sign_off_wait() {
     let sign_off = world.domain.core().waits(procedure).first.expect("sign-off wait");
     assert_eq!(sign_off.kind, core::WaitKind::SignOff);
     listen(&mut world, seed);
-    assert_eq!(
-        latest(&world).groups.as_slice(),
-        [SummaryGroup { held: false, on: SummaryOn::SignOff, count: 1, oldest: sign_off.since },]
-    );
+    assert_eq!(names(latest(&world)), [(b"agent".as_slice(), 1, 3)]);
+    assert_eq!(foot(latest(&world)), [0; 6]);
 }
 
 #[test]
-fn a_summary_counts_a_question_wait_as_other() {
+fn a_summary_counts_a_worker_waiting_on_a_dependency() {
     let seed = 12007;
-    let mut world = crate::read_support::world(seed);
-    let parent = world.assignments[0].0;
-    super::task_queries::delegate_question(&mut world, parent);
-    let child = world.assigned.as_ref().expect("assigned delegate").task;
-    world.park_for_message(0);
-    let question = world.domain.core().waits(child).first.expect("question wait");
-    assert_eq!(question.kind, core::WaitKind::Question);
+    let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
+    let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
+    let parent = world.assignments[0];
+    let worker = tasks::Executor::Agent { charter: 1 };
+    let prerequisite = fixtures::member(&world, worker, b"finish first");
+    let prerequisite = fixtures::delegate(&mut world, parent, 1, prerequisite);
+    let mut dependent = fixtures::member(&world, worker, b"wait for the other delegate");
+    dependent.dependencies = Box::new([core::Dependency::Existing(prerequisite)]);
+    let dependent = fixtures::delegate(&mut world, parent, 2, dependent);
+    assert_eq!(fixtures::live_row(&world, dependent).phase, tasks::Phase::Waiting);
     listen(&mut world, seed);
-    assert_eq!(
-        latest(&world).groups.as_slice(),
-        [SummaryGroup { held: false, on: SummaryOn::Other, count: 1, oldest: question.since },]
-    );
+    assert_eq!(names(latest(&world)), [(b"agent".as_slice(), 2, 3)]);
+    assert_eq!(foot(latest(&world)), [0, 0, 1, 0, 0, 0]);
+    assert_eq!(total(latest(&world)), 3);
 }
 
 #[test]
@@ -457,14 +450,14 @@ fn two_parties_share_the_paced_snapshot_until_the_last_watch_closes() {
 }
 
 #[test]
-fn changing_a_held_tasks_time_marks_its_summary() {
+fn changing_a_paused_tasks_time_does_not_mark_its_summary() {
     let seed = 12010;
     let mut world = crate::read_support::world(seed);
     let task = world.assignments[0].0;
     stop(&mut world, 1, task, PROJECT);
     listen(&mut world, seed);
     ack(&mut world, WATCHER);
-    let old = latest(&world).groups.get(0).expect("held group").oldest;
+    let old = fixtures::live_row(&world, task).changed;
 
     world.advance(PACE);
     crate::read_support::request(
@@ -477,22 +470,19 @@ fn changing_a_held_tasks_time_marks_its_summary() {
     );
     let changed = fixtures::live_row(&world, task).changed;
     assert!(changed > old);
-    assert_eq!((makings(&world), delivered(&world)), (2, 2));
-    assert_eq!(
-        latest(&world).groups.as_slice(),
-        [SummaryGroup { held: true, on: SummaryOn::Other, count: 1, oldest: changed }]
-    );
+    assert_eq!((makings(&world), delivered(&world)), (1, 1));
+    assert_eq!(foot(latest(&world)), [0, 0, 0, 0, 1, 0]);
 }
 
 #[test]
-fn a_new_party_wait_marks_its_tasks_project_summary() {
+fn a_new_person_task_does_not_mark_the_summary() {
     let seed = 12011;
     let (configuration, limits) = crate::person_support::person_world_fixture(seed);
     let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
     let parent = world.assignments[0];
     listen(&mut world, seed);
     ack(&mut world, WATCHER);
-    assert!(latest(&world).groups.is_empty());
+    let before = latest(&world).clone();
 
     world.advance(PACE);
     let executor = tasks::Executor::Person(tasks::PersonAddress::Person(fixtures::PARTY));
@@ -501,14 +491,75 @@ fn a_new_party_wait_marks_its_tasks_project_summary() {
     let task = fixtures::delegate(&mut world, parent, 1, child);
     let wait = world.domain.core().waits(task).first.expect("person wait");
     assert_eq!(wait.kind, core::WaitKind::Party);
-    assert_eq!((makings(&world), delivered(&world)), (2, 2));
+    assert_eq!((makings(&world), delivered(&world)), (1, 1));
+    assert_eq!(latest(&world), &before);
+    assert_eq!(total(&before), 1);
+}
+
+#[test]
+fn closing_work_counts_until_its_host_finishes() {
+    let seed = 12012;
+    let mut world = crate::read_support::world(seed);
+    let task = world.task();
+    freeze_clock(&mut world);
+    let cancel = super::parking::cancel_event(&world, task, 1);
+    world.send(cancel);
+    assert!(matches!(fixtures::live_row(&world, task).phase, tasks::Phase::Closing(_)));
+    listen(&mut world, seed);
+    assert!(latest(&world).names.is_empty());
+    assert_eq!(foot(latest(&world)), [0, 0, 0, 1, 0, 0]);
+    ack(&mut world, WATCHER);
+
+    world.advance(PACE);
+    world.end(tasks::End::Parked, 0);
+    assert!(world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))));
+    assert!(latest(&world).names.is_empty());
+    assert_eq!(foot(latest(&world)), [0; 6]);
+}
+
+#[test]
+fn preparing_work_counts_under_its_running_name() {
+    let seed = 12013;
+    let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
+    let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
+    freeze_clock(&mut world);
+    world.domain.script_workspaces();
+    let ask = fixtures::chat(&world, PROJECT, b"prepare while being watched".as_slice().into());
+    crate::read_support::request(&mut world, 1, ask);
+    let Some(people::Reply::Outcome(people::Outcome::Created { first: task, .. })) = world.people_answers.last() else {
+        panic!("chat created: {:?}", world.people_answers.last());
+    };
+    let task = *task;
     assert_eq!(
-        latest(&world).groups.as_slice(),
-        [SummaryGroup {
-            held: false,
-            on: SummaryOn::Whom(people::Whom::Person(fixtures::PARTY)),
-            count: 1,
-            oldest: wait.since,
-        }]
+        world.domain.core().tasks.task(task).expect("live chat").phase,
+        tasks::Phase::Active(tasks::Active::Preparing)
     );
+    listen(&mut world, seed);
+    assert_eq!(names(latest(&world)), [(b"agent".as_slice(), 2, 3)]);
+    assert_eq!(foot(latest(&world)), [0; 6]);
+    ack(&mut world, WATCHER);
+
+    world.advance(PACE);
+    let reply = world.domain.take_workspace().expect("scripted preparation");
+    world.send(reply);
+    assert!(matches!(fixtures::live_row(&world, task).phase, tasks::Phase::Active(tasks::Active::Running { .. })));
+    assert_eq!((makings(&world), delivered(&world)), (1, 1));
+}
+
+#[test]
+fn claimed_jobs_count_under_their_running_name() {
+    let seed = 12014;
+    let (mut world, _, job) = super::jobs::start(seed);
+    freeze_clock(&mut world);
+    world.store.fault(Fault::Hold { commits: 1 });
+    job_worker(&mut world);
+    let row = world.domain.core().tasks.task(job).expect("claimed job");
+    assert!(matches!(row.phase, tasks::Phase::Active(tasks::Active::Claimed { .. })));
+    listen(&mut world, seed);
+    assert_eq!(delivered(&world), 0);
+
+    let commit = world.store.release_held().expect("held claim commit");
+    world.send(root::Event::Committed { number: commit, fill: 0 });
+    assert_eq!(names(latest(&world)), [(b"agent".as_slice(), 1, 3), (b"job".as_slice(), 1, 0)]);
+    assert_eq!(foot(latest(&world)), [0; 6]);
 }

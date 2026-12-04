@@ -225,7 +225,7 @@ fn question_card_links_to_chat_whose_wait_is_for_you() {
 }
 
 #[test]
-fn a_passed_up_plan_counts_once_on_home_and_work() {
+fn a_passed_up_plan_counts_once_in_needs_and_work() {
     const PLAN: &[u8] = b"Plan: add CSV export to widget. May I proceed?";
     const PARTY_WAIT: Duration = Duration::from_secs(4);
     const WHY: &[u8] = b"Waits on you: one question.";
@@ -251,9 +251,11 @@ fn a_passed_up_plan_counts_once_on_home_and_work() {
             Step::Press { find: Find::exactly_named(Role::Button, b"Skip") },
             see(Find::exactly_named(Role::Link, b"Needs you 1")),
             see(Find::exactly_named(Role::Link, b"Running")),
-            // One need names the goal and its chat; the tile counts tasks, not cards.
-            see(Find::text("Blocked 2 · 2 on you".as_bytes())),
-            Step::Press { find: Find::exactly_named(Role::Link, b"Blocked") },
+            Step::Go {
+                address: Address::Inbox {
+                    filter: temper_client_domain::address::Filter { project: Some(project), kind: None, goal: None },
+                },
+            },
             see(Find::exactly_named(Role::Heading { level: 1 }, b"Inbox")),
             see(Find::exactly_named(Role::Paragraph, b"1")),
             see(Find::text(PLAN)),

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x25, 0x88, 0xc1, 0xb9, 0x77, 0x25, 0x97, 0xe9, 0xd1, 0x77, 0xd5, 0x62, 0x18, 0xb6, 0xfb, 0xa6, 0x8f, 0x3e, 0xd7,
-    0x68, 0x3c, 0xf1, 0xd2, 0x49, 0x46, 0x10, 0x2a, 0x58, 0xdd, 0x21, 0xf4, 0xa9,
+    0x6c, 0x5d, 0x43, 0x08, 0xf9, 0x70, 0xe1, 0xad, 0x9a, 0x49, 0xfe, 0x30, 0x02, 0xb8, 0xb2, 0x34, 0x69, 0xa5, 0x1c,
+    0x48, 0x07, 0xc6, 0x74, 0xdc, 0x7d, 0xeb, 0x54, 0xf8, 0x26, 0xfe, 0x4b, 0x87,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4592,11 +4592,13 @@ pub mod paths {
     pub const MILESTONE_GOAL_LINE: Path = Path::new("MilestoneGoal.line");
     pub const MILESTONE_GOAL_HEADLINE: Path = Path::new("MilestoneGoal.headline");
     pub const MILESTONE_GOAL_TAIL: Path = Path::new("MilestoneGoal (tail)");
+    pub const MILESTONE_LIVE_GOALS_TAG: Path = Path::new("MilestoneLiveGoals (tag)");
     pub const MILESTONE_PART_WHOLE: Path = Path::new("MilestonePart.whole");
     pub const MILESTONE_PART_TOTALS: Path = Path::new("MilestonePart.totals");
     pub const MILESTONE_PART_GOALS: Path = Path::new("MilestonePart.goals");
     pub const MILESTONE_PART_MORE: Path = Path::new("MilestonePart.more");
     pub const MILESTONE_PART_ATTENTION: Path = Path::new("MilestonePart.attention");
+    pub const MILESTONE_PART_LIVE_GOALS: Path = Path::new("MilestonePart.live_goals");
     pub const MILESTONE_PART_VERSION: Path = Path::new("MilestonePart (version)");
     pub const MILESTONE_PART_TAIL: Path = Path::new("MilestonePart (tail)");
     pub const CHANGE_PART_ATTENTION: Path = Path::new("ChangePart.attention");
@@ -36971,6 +36973,63 @@ impl Record for MilestoneGoal {
     }
 }
 
+// Type: MilestoneLiveGoals.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum MilestoneLiveGoals {
+    Landing,
+    Waiting,
+}
+
+// Record: MilestoneLiveGoals.
+impl MilestoneLiveGoals {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for MilestoneLiveGoals {
+    type Limits = Limits;
+    const TAIL: Path = paths::MILESTONE_LIVE_GOALS_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "MilestoneLiveGoals")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "MilestoneLiveGoals")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Landing => field::put(out, &[0], paths::MILESTONE_LIVE_GOALS_TAG),
+            Self::Waiting => field::put(out, &[1], paths::MILESTONE_LIVE_GOALS_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::MILESTONE_LIVE_GOALS_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Landing),
+            1 => Ok(Self::Waiting),
+            2..=u8::MAX => Err(Problem { path: paths::MILESTONE_LIVE_GOALS_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: MilestonePart.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MilestonePart {
@@ -36979,6 +37038,7 @@ pub struct MilestonePart {
     pub goals: List<MilestoneGoal>,
     pub more: u32,
     pub attention: Option<Attention>,
+    pub live_goals: Option<MilestoneLiveGoals>,
 }
 
 // Record: MilestonePart.
@@ -36992,11 +37052,13 @@ impl MilestonePart {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("Attention"),
         skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 4, 5, 7] },
+        skein_codec::bounds::Node::Named("MilestoneLiveGoals"),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 4, 5, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 111;
+    pub const ENCODED_AT_ZERO: u64 = 113;
 }
 
 impl Record for MilestonePart {
@@ -37027,6 +37089,7 @@ impl Record for MilestonePart {
         field::write(field::Sequence { limit: limits.milestone_part_goals.min(CEILINGS.milestone_part_goals), minimum: 5, item: field::Nested }, &self.goals, limits, out, paths::MILESTONE_PART_GOALS)?;
         field::write(field::U32, &self.more, limits, out, paths::MILESTONE_PART_MORE)?;
         field::write(field::Optional { item: field::Nested }, &self.attention, limits, out, paths::MILESTONE_PART_ATTENTION)?;
+        field::write(field::Optional { item: field::Nested }, &self.live_goals, limits, out, paths::MILESTONE_PART_LIVE_GOALS)?;
         Ok(())
     }
 
@@ -37038,6 +37101,7 @@ impl Record for MilestonePart {
             goals: field::read(field::Sequence { limit: limits.milestone_part_goals.min(CEILINGS.milestone_part_goals), minimum: 5, item: field::Nested }, limits, reader, paths::MILESTONE_PART_GOALS)?,
             more: field::read(field::U32, limits, reader, paths::MILESTONE_PART_MORE)?,
             attention: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MILESTONE_PART_ATTENTION)?,
+            live_goals: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MILESTONE_PART_LIVE_GOALS)?,
         })
     }
 }
@@ -44966,6 +45030,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "MilestoneAnswer", nodes: MilestoneAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneGoal", nodes: MilestoneGoal::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneLanding", nodes: MilestoneLanding::SHAPE },
+    skein_codec::bounds::Declaration { name: "MilestoneLiveGoals", nodes: MilestoneLiveGoals::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestonePart", nodes: MilestonePart::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneRead", nodes: MilestoneRead::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneResult", nodes: MilestoneResult::SHAPE },

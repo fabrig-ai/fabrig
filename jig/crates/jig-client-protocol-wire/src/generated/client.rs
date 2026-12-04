@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x86, 0xa7, 0xc7, 0x2f, 0xaa, 0xb5, 0x7f, 0xfb, 0xb7, 0x04, 0xb1, 0x4e, 0x25, 0x7f, 0x59, 0xa2, 0xdb, 0x55, 0xba,
-    0xa2, 0x99, 0xa9, 0xe1, 0x37, 0x2a, 0xf3, 0x36, 0xe6, 0xe4, 0x35, 0x93, 0x14,
+    0x8c, 0x59, 0x5e, 0x1a, 0x75, 0x0f, 0x89, 0x97, 0x3c, 0xc4, 0x56, 0x65, 0x19, 0x0e, 0x88, 0x32, 0xc8, 0x1a, 0x35,
+    0x1e, 0x2f, 0x7e, 0x38, 0x99, 0x83, 0xab, 0x13, 0x91, 0x21, 0xfa, 0xd1, 0xcc,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -449,7 +449,6 @@ pub struct Limits {
     pub restore_reason: u32,
     pub summary_name_name: u32,
     pub project_summary_names: u32,
-    pub project_summary_groups: u32,
 }
 
 pub const CEILINGS: Limits = Limits {
@@ -885,7 +884,6 @@ pub const CEILINGS: Limits = Limits {
     restore_reason: 65_536,
     summary_name_name: 32,
     project_summary_names: 266_304,
-    project_summary_groups: 266_304,
 };
 
 pub const LIMIT_NAMES: &[&str] = &[
@@ -1321,7 +1319,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "restore_reason",
     "summary_name_name",
     "project_summary_names",
-    "project_summary_groups",
 ];
 
 impl Limits {
@@ -1761,7 +1758,6 @@ impl Limits {
             self.restore_reason,
             self.summary_name_name,
             self.project_summary_names,
-            self.project_summary_groups,
         ].into())
     }
 
@@ -2202,7 +2198,6 @@ impl Limits {
             restore_reason: self.restore_reason.min(most),
             summary_name_name: self.summary_name_name.min(most),
             project_summary_names: self.project_summary_names.min(most),
-            project_summary_groups: self.project_summary_groups.min(most),
         }
     }
 
@@ -2651,7 +2646,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RESTORE_REASON,
     paths::SUMMARY_NAME_NAME,
     paths::PROJECT_SUMMARY_NAMES,
-    paths::PROJECT_SUMMARY_GROUPS,
 ];
 
 pub fn check_limits(limits: &Limits) -> Result<(), Problem> {
@@ -6288,7 +6282,10 @@ pub mod paths {
     pub const PROJECT_SUMMARY_NAMES: Path = Path::new("ProjectSummary.names");
     pub const PROJECT_SUMMARY_QUEUED: Path = Path::new("ProjectSummary.queued");
     pub const PROJECT_SUMMARY_IDLE: Path = Path::new("ProjectSummary.idle");
-    pub const PROJECT_SUMMARY_GROUPS: Path = Path::new("ProjectSummary.groups");
+    pub const PROJECT_SUMMARY_WAITING: Path = Path::new("ProjectSummary.waiting");
+    pub const PROJECT_SUMMARY_CLOSING: Path = Path::new("ProjectSummary.closing");
+    pub const PROJECT_SUMMARY_PAUSED: Path = Path::new("ProjectSummary.paused");
+    pub const PROJECT_SUMMARY_STUCK: Path = Path::new("ProjectSummary.stuck");
     pub const PROJECT_SUMMARY_TAIL: Path = Path::new("ProjectSummary (tail)");
     pub const DELIVERY_VALUE_TAG: Path = Path::new("DeliveryValue (tag)");
     pub const ORIGIN_REVISION_REVISION: Path = Path::new("OriginRevision.revision");
@@ -75757,7 +75754,10 @@ pub struct ProjectSummary {
     pub names: List<SummaryName>,
     pub queued: u32,
     pub idle: u32,
-    pub groups: List<SummaryGroup>,
+    pub waiting: u32,
+    pub closing: u32,
+    pub paused: u32,
+    pub stuck: u32,
 }
 
 // Record: ProjectSummary.
@@ -75767,13 +75767,15 @@ impl ProjectSummary {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, project_summary_names), item: 0, size: size_of::<SummaryName>() },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Named("SummaryGroup"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, project_summary_groups), item: 4, size: size_of::<SummaryGroup>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 5] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 16;
+    pub const ENCODED_AT_ZERO: u64 = 28;
 }
 
 impl Record for ProjectSummary {
@@ -75801,7 +75803,10 @@ impl Record for ProjectSummary {
         field::write(field::Sequence { limit: limits.project_summary_names.min(CEILINGS.project_summary_names), minimum: 9, item: field::Nested }, &self.names, limits, out, paths::PROJECT_SUMMARY_NAMES)?;
         field::write(field::U32, &self.queued, limits, out, paths::PROJECT_SUMMARY_QUEUED)?;
         field::write(field::U32, &self.idle, limits, out, paths::PROJECT_SUMMARY_IDLE)?;
-        field::write(field::Sequence { limit: limits.project_summary_groups.min(CEILINGS.project_summary_groups), minimum: 14, item: field::Nested }, &self.groups, limits, out, paths::PROJECT_SUMMARY_GROUPS)?;
+        field::write(field::U32, &self.waiting, limits, out, paths::PROJECT_SUMMARY_WAITING)?;
+        field::write(field::U32, &self.closing, limits, out, paths::PROJECT_SUMMARY_CLOSING)?;
+        field::write(field::U32, &self.paused, limits, out, paths::PROJECT_SUMMARY_PAUSED)?;
+        field::write(field::U32, &self.stuck, limits, out, paths::PROJECT_SUMMARY_STUCK)?;
         Ok(())
     }
 
@@ -75810,7 +75815,10 @@ impl Record for ProjectSummary {
             names: field::read(field::Sequence { limit: limits.project_summary_names.min(CEILINGS.project_summary_names), minimum: 9, item: field::Nested }, limits, reader, paths::PROJECT_SUMMARY_NAMES)?,
             queued: field::read(field::U32, limits, reader, paths::PROJECT_SUMMARY_QUEUED)?,
             idle: field::read(field::U32, limits, reader, paths::PROJECT_SUMMARY_IDLE)?,
-            groups: field::read(field::Sequence { limit: limits.project_summary_groups.min(CEILINGS.project_summary_groups), minimum: 14, item: field::Nested }, limits, reader, paths::PROJECT_SUMMARY_GROUPS)?,
+            waiting: field::read(field::U32, limits, reader, paths::PROJECT_SUMMARY_WAITING)?,
+            closing: field::read(field::U32, limits, reader, paths::PROJECT_SUMMARY_CLOSING)?,
+            paused: field::read(field::U32, limits, reader, paths::PROJECT_SUMMARY_PAUSED)?,
+            stuck: field::read(field::U32, limits, reader, paths::PROJECT_SUMMARY_STUCK)?,
         })
     }
 }
@@ -77806,7 +77814,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.restore_reason,
     CEILINGS.summary_name_name,
     CEILINGS.project_summary_names,
-    CEILINGS.project_summary_groups,
 ];
 
 #[must_use]

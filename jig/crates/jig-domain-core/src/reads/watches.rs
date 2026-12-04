@@ -118,11 +118,9 @@ impl Watches {
         !self.summary_projects.is_empty()
     }
 
-    pub(crate) fn touch_summary(&mut self, project: u32, tasks: &[u64]) {
+    pub(crate) fn touch_summary(&mut self, project: u32, task: u64) {
         let Some(&name) = self.summary_projects.get(&project) else { return };
-        for task in tasks {
-            let _previous = self.summary_touches.insert((name, *task), ()).expect("decision summary touches");
-        }
+        let _previous = self.summary_touches.insert((name, task), ()).expect("decision summary touches");
     }
 
     pub(crate) fn take_summary_touches(&mut self) -> Map<(Id<WatchedSubject>, u64), ()> {

@@ -2211,42 +2211,83 @@ fn a_finding_blame_mark_reaches_the_core_as_a_milestone_parts_mark() {
 }
 
 #[test]
-fn a_closer_figure_change_marks_its_goals_parts_at_the_root() {
+fn a_closer_figure_change_marks_the_goal_and_only_its_direct_milestone() {
     use super::{Decision, Work, forge};
-    use jig_domain_contract::parts;
+    use jig_domain_contract::{ops::AncestorContext, parts};
     use temper_engine_domain_forge_closer as c;
 
+    const MILESTONE: u64 = 20;
+    const DIRECT: u64 = 21;
+    const INDIRECT: u64 = 22;
     let (mut domain, env) = two_forges();
-    let mut out = skein_lib::Queue::uncapped();
-    let mut row = forge::CloserRow {
-        task: 21,
-        goal: 20,
-        closer: c::Closer::new(),
-        making: None,
-        close_changes: Box::new([]),
-        catch_up_changes: Box::new([]),
-        superseded: Box::new([]),
-        landing_changes: Box::new([]),
-        done: false,
-        relay: c::relay::Relay::new(),
+    let closer = tasks::Executor::Procedure { connector: domain.config.forge_connector, code: super::GOAL_CLOSER_CODE };
+    let (source, _, task) = crate::tests::live_task(None, closer);
+    let context = test_access::core(&source.engine).tasks.run_context(task).expect("closer context fixture");
+    let ancestor = |task, requester, executor| AncestorContext {
+        task,
+        requester,
+        executor,
+        contract: context.contract.clone(),
+        work: None,
+        flags: context.flags,
     };
+    let gathering =
+        tasks::Executor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
+    let milestone = ancestor(MILESTONE, tasks::Party::Person(1), gathering);
+    let direct = ancestor(DIRECT, tasks::Party::Task(MILESTONE), tasks::Executor::Agent { charter: 1 });
+    let indirect = ancestor(INDIRECT, tasks::Party::Task(DIRECT), direct.executor);
+    let mut out = skein_lib::Queue::uncapped();
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    for (making, done) in [(None, false), (Some(c::Step::Land), false), (None, true)] {
-        row.making = making;
-        row.done = done;
-        forge::step(
-            &mut domain.forge,
-            &env.with(env.limits.forge),
-            forge::Event::Closer { row: row.clone() },
-            &mut out,
-        );
-        super::outputs(&mut domain, &env, &mut decision, &mut out);
-        let Some(Work::Connector(Connector(connector), Up::Parts(parts::Up::Marked { tasks }))) = domain.work.pop()
-        else {
-            panic!("a new closing figure marks the goal's part");
+    for (goal, lineage, expected_marks) in [
+        (DIRECT, Box::<[AncestorContext]>::from([direct.clone(), milestone.clone()]), &[DIRECT, MILESTONE][..]),
+        (INDIRECT, Box::from([indirect, direct, milestone]), &[INDIRECT][..]),
+    ] {
+        let mut context = context.clone();
+        let task = task.checked_add(goal).expect("one closer fixture number per goal");
+        context.task = task;
+        context.requester = tasks::Party::Task(goal);
+        context.lineage = lineage;
+        domain.forge.keep_procedure_context(context);
+        let mut row = forge::CloserRow {
+            task,
+            goal,
+            closer: c::Closer::new(),
+            making: None,
+            close_changes: Box::new([]),
+            catch_up_changes: Box::new([]),
+            superseded: Box::new([]),
+            landing_changes: Box::new([]),
+            done: false,
+            relay: c::relay::Relay::new(),
         };
-        assert_eq!(connector, domain.config.forge_connector);
-        assert_eq!(tasks.as_slice(), &[row.goal]);
+        for (making, done, moved) in [
+            (None, false, true),
+            (Some(c::Step::Land), false, true),
+            (Some(c::Step::Land), false, false),
+            (None, true, true),
+        ] {
+            row.making = making;
+            row.done = done;
+            forge::step(
+                &mut domain.forge,
+                &env.with(env.limits.forge),
+                forge::Event::Closer { row: row.clone() },
+                &mut out,
+            );
+            super::outputs(&mut domain, &env, &mut decision, &mut out);
+            let mut marked = skein_lib::List::with_capacity(2);
+            while let Some(work) = domain.work.pop() {
+                let Work::Connector(Connector(connector), Up::Parts(parts::Up::Marked { tasks })) = work else {
+                    panic!("a closer figure change only routes parts marks")
+                };
+                assert_eq!(connector, domain.config.forge_connector);
+                for &task in &tasks {
+                    marked.push(task).expect("goal and its direct milestone at most");
+                }
+            }
+            let expected = if moved { expected_marks } else { &[] };
+            assert_eq!(marked.as_slice(), expected);
+        }
     }
 }
 

@@ -162,6 +162,7 @@ fn milestone_parts_translate_goal_lines_and_count_undecodable_lines_as_more() {
         ])),
         more: 3,
         attention: None,
+        live_goals: Some(w::MilestoneLiveGoals::Waiting),
     };
     let mut writer = Writer::new(usize::try_from(value.measure(&w::CEILINGS).expect("within ceilings")).unwrap());
     value.write(&w::CEILINGS, &mut writer).unwrap();
@@ -171,6 +172,7 @@ fn milestone_parts_translate_goal_lines_and_count_undecodable_lines_as_more() {
     assert_eq!(decoded.whole, Some(Wall::from_nanos(17)));
     assert_eq!(decoded.totals, totals);
     assert_eq!(decoded.more, 5);
+    assert_eq!(decoded.live_goals, Some(w::MilestoneLiveGoals::Waiting));
     assert_eq!(decoded.goals.len(), 2);
     let expected = jig_client_protocol_link::translate::queries::line(&goal, &limits).unwrap();
     assert_eq!(decoded.goals.get(0).unwrap().0, expected);

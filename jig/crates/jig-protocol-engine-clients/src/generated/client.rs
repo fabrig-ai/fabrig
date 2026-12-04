@@ -5604,28 +5604,8 @@ pub fn summary_name_to_record(value: &jig_domain_core_vocabulary::documents::Sum
 }
 
 #[must_use]
-pub fn summary_on_to_record(value: &jig_domain_core_vocabulary::documents::SummaryOn) -> jig_client_protocol_wire::v44::SummaryOn {
-    match value {
-        jig_domain_core_vocabulary::documents::SummaryOn::Whom(held) => jig_client_protocol_wire::v44::SummaryOn::Whom(jig_client_protocol_wire::v44::SummaryWhom { value: whom_to_record(held) }),
-        jig_domain_core_vocabulary::documents::SummaryOn::SignOff => jig_client_protocol_wire::v44::SummaryOn::SignOff,
-        jig_domain_core_vocabulary::documents::SummaryOn::Other => jig_client_protocol_wire::v44::SummaryOn::Other,
-    }
-}
-
-#[must_use]
-pub fn summary_group_to_record(value: &jig_domain_core_vocabulary::documents::SummaryGroup) -> jig_client_protocol_wire::v44::SummaryGroup {
-    let jig_domain_core_vocabulary::documents::SummaryGroup { held: field_000000, on: field_000001, count: field_000002, oldest: field_000003 } = value;
-    jig_client_protocol_wire::v44::SummaryGroup {
-        held: *field_000000,
-        on: summary_on_to_record(field_000001),
-        count: *field_000002,
-        oldest: skein_codec::convert::wall_to_record(field_000003)
-    }
-}
-
-#[must_use]
 pub fn project_summary_to_record(value: &jig_domain_core_vocabulary::documents::ProjectSummary) -> jig_client_protocol_wire::v44::ProjectSummary {
-    let jig_domain_core_vocabulary::documents::ProjectSummary { names: field_000000, queued: field_000001, idle: field_000002, groups: field_000003 } = value;
+    let jig_domain_core_vocabulary::documents::ProjectSummary { names: field_000000, queued: field_000001, idle: field_000002, waiting: field_000003, closing: field_000004, paused: field_000005, stuck: field_000006 } = value;
     jig_client_protocol_wire::v44::ProjectSummary {
         names: {
             let source = field_000000;
@@ -5639,16 +5619,10 @@ pub fn project_summary_to_record(value: &jig_domain_core_vocabulary::documents::
         },
         queued: *field_000001,
         idle: *field_000002,
-        groups: {
-            let source = field_000003;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source {
-                let converted = summary_group_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        }
+        waiting: *field_000003,
+        closing: *field_000004,
+        paused: *field_000005,
+        stuck: *field_000006
     }
 }
 

@@ -410,7 +410,8 @@ Member: ceilings encoded=57027 decoded=57472; at_most(3) encoded=572 decoded=426
 MilestoneAnswer: ceilings encoded=73 decoded=0; at_most(3) encoded=73 decoded=0
 MilestoneGoal: ceilings encoded=16905 decoded=16896; at_most(3) encoded=15 decoded=6
 MilestoneLanding: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0
-MilestonePart: ceilings encoded=271096 decoded=271360; at_most(3) encoded=159 decoded=117
+MilestoneLiveGoals: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+MilestonePart: ceilings encoded=271098 decoded=271360; at_most(3) encoded=161 decoded=117
 MilestoneRead: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 MilestoneResult: ceilings encoded=71 decoded=0; at_most(3) encoded=71 decoded=0
 MilestoneTotals: ceilings encoded=70 decoded=0; at_most(3) encoded=70 decoded=0

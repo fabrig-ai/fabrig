@@ -2978,15 +2978,7 @@ fn outputs_judging(
                         super::forge_up(domain, start);
                     } else {
                         domain.work.push(Work::Forge(forge::Event::VetoTier { task, entry }));
-                        super::forge_up(
-                            domain,
-                            Up::Resources(resources::Up::Hold {
-                                fence: None,
-                                task,
-                                why: tasks::Hold::Effects,
-                                source: None,
-                            }),
-                        );
+                        holds::effect(domain, task, None);
                     }
                 } else {
                     tier_decision(domain, env, task, choice, projection);
@@ -3012,15 +3004,7 @@ fn outputs_judging(
                         super::forge_up(domain, start);
                     } else {
                         domain.work.push(Work::Forge(forge::Event::VetoLanding { task, entry }));
-                        super::forge_up(
-                            domain,
-                            Up::Resources(resources::Up::Hold {
-                                fence: None,
-                                task,
-                                why: tasks::Hold::Effects,
-                                source: None,
-                            }),
-                        );
+                        holds::effect(domain, task, None);
                     }
                 } else {
                     landing_decision(domain, env, task, choice, &head_trailers);
@@ -3481,15 +3465,8 @@ pub(crate) fn effect_ask(
                     );
                     if answer != authority::Answer::Wait {
                         let words = holds::effect_refusal(domain, task, &description, why, &findings);
-                        super::forge_up(
-                            domain,
-                            Up::Resources(resources::Up::Hold {
-                                fence: None,
-                                task,
-                                why: tasks::Hold::Effects,
-                                source: Some(Box::new(holds::source(domain, Some(entry), words))),
-                            }),
-                        );
+                        let source = holds::source(domain, Some(entry), words);
+                        holds::effect(domain, task, Some(Box::new(source)));
                     }
                 }
                 Some(EffectFlight::Tier { entry, task, .. }) => {
@@ -3497,15 +3474,7 @@ pub(crate) fn effect_ask(
                     if answer == authority::Answer::Wait {
                         domain.forge.wait_tier(&super::environment_forge(env), task, None);
                     } else {
-                        super::forge_up(
-                            domain,
-                            Up::Resources(resources::Up::Hold {
-                                fence: None,
-                                task,
-                                why: tasks::Hold::Effects,
-                                source: None,
-                            }),
-                        );
+                        holds::effect(domain, task, None);
                     }
                 }
                 Some(EffectFlight::Call { key, .. }) => return_call_room(domain, env, decision, owner, key.task),

@@ -73,6 +73,13 @@ pub(super) fn decision_as(
     )
 }
 
+pub(super) fn effect(domain: &mut Domain, task: u64, source: Option<Box<tasks::HoldSource>>) {
+    crate::route::forge_up(
+        domain,
+        Up::Resources(resources::Up::Hold { fence: None, task, why: tasks::Hold::Effects, source }),
+    );
+}
+
 /// Keep the operation and admission refusal together on the task's account.
 pub(super) fn effect_refusal(
     domain: &Domain,

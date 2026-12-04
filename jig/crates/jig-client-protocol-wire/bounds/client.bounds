@@ -702,7 +702,7 @@ ProjectPolicySetting: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded
 ProjectResource: ceilings encoded=2097290 decoded=2097664; at_most(3) encoded=31 decoded=57
 ProjectResourceRole: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ProjectSpend: ceilings encoded=16777273 decoded=16777216; at_most(3) encoded=60 decoded=3
-ProjectSummary: ceilings encoded=17043472 decoded=23434752; at_most(3) encoded=121 decoded=177
+ProjectSummary: ceilings encoded=10918492 decoded=14913024; at_most(3) encoded=64 decoded=81
 Proposal: ceilings encoded=105779617 decoded=105784128; at_most(3) encoded=832 decoded=1692
 ProposalAction: ceilings encoded=88935177 decoded=88938944; at_most(3) encoded=617 decoded=1458
 ProposalActionAmend: ceilings encoded=88935176 decoded=88937984; at_most(3) encoded=616 decoded=498

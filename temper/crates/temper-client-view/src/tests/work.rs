@@ -175,12 +175,14 @@ impl Fixture {
         }
         reads.into_boxed()
     }
-    fn empty_needs(&mut self) {
+    fn project_needs(&mut self, rows: &[c::InboxEntry]) {
+        let rows = list(rows);
+        let count = rows.len();
         self.up(Up::Watched {
             watch: self.needs,
             event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
-                List::with_capacity(0),
-                0,
+                rows,
+                count,
                 c::Count { value: 0, limited: false },
                 0,
                 false,
@@ -219,7 +221,7 @@ impl Fixture {
                 panic!("Work rows read no notes or inbox pages");
             }
         }
-        self.empty_needs();
+        self.project_needs(&[]);
         self.family(self.changes, wire::changes_panel(&work_changes(full)));
     }
     fn family(&mut self, watch: Token, bytes: Box<[u8]>) {
@@ -310,7 +312,11 @@ fn work_changes(full: bool) -> w::ChangesPanel {
     }
 }
 
-/// The same Work cards on Home: the milestone, goal, lone held change and chat.
+fn question_need(task: u64) -> c::InboxEntry {
+    temper_fixtures::client_documents::entry(c::ObjectKey::Question { task, message: 1 }, f::PROJECT, 1, NOW, None)
+}
+
+/// The same Work cards on Home: the milestone, goal waiting on you, lone held change and chat.
 pub(super) fn home_progress_with_milestone() -> Domain {
     use temper_client_domain::pages::Act;
     let mut page = Fixture::new();
@@ -363,6 +369,7 @@ pub(super) fn home_progress_with_milestone() -> Domain {
             );
         }
     }
+    page.project_needs(&[question_need(GOAL)]);
     page.go(Address::Home { project: f::PROJECT });
     page.event(Event::Act { action: temper_client_domain::Action::Pages(Act::SkipToBegin) });
     page.root
@@ -420,7 +427,12 @@ fn work_marks_a_lone_held_change_then_clears_it() {
         hold: w::Hold::Repairs,
     }));
     page.family(page.changes, wire::changes_panel(&panel));
-    assert_lone_work_card(&page, Some("Held 40 min: its repairs are spent."));
+    let held = "Held 40 min: its repairs are spent.";
+    assert_lone_work_card(&page, Some(held));
+    page.project_needs(&[question_need(DRAFT_CHANGE)]);
+    assert_lone_work_card(&page, Some("Waits on you: one question."));
+    page.project_needs(&[]);
+    assert_lone_work_card(&page, Some(held));
 
     let queued = w::ChangesPanel {
         queues: list(&[w::ChangesQueue {
