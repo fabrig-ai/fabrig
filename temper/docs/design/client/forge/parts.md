@@ -234,9 +234,8 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
     milestone, counted as a milestone's totals count its `reds`
     (`../../domain/red-findings.md`, section 10), none on a change's. A
     gate's refusal is no failure: its change repairs or holds, and says
-    so. *Waits on you* comes between `repairing` and `reds`, and is the
-    reader's, the client joining it from the needs it holds (5), never the
-    part;
+    so. *Waits on you* comes before these facts: it is the reader's, the
+    client joining it from the needs it holds (5), never the part;
   - *within a fact,* the oldest: the hold begun first, either kind; the
     failed goal ended first among the ended goals the milestone's part
     reads (3), `at` none where its totals count a failed goal none of
