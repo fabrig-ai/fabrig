@@ -1,1 +1,2 @@
 offer = ["goal", "milestone", "change", "land"]
+default = "goal"
