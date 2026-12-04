@@ -340,6 +340,7 @@ impl Worker {
             Event::Run { .. }
             | Event::Prepared { .. }
             | Event::Stop { .. }
+            | Event::OutputTaken { .. }
             | Event::TimeCut { .. }
             | Event::CheckExited { .. } => unreachable!("not a pre-merge terminal"),
         }

@@ -185,6 +185,11 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                 out.push(Request::Link(host::LinkUp::Turn { run, attempt, turn: up }));
             }
         }
+        Event::ResendOutput { run, attempt, output } => {
+            if let Some(output) = domain.hub.output(run, attempt, output) {
+                out.push(Request::Link(host::LinkUp::Output { run, attempt, output }));
+            }
+        }
         Event::ResendPart { run, attempt, part } => {
             if let Some(part) = domain.hub.part(run, attempt, part) {
                 out.push(Request::Link(host::LinkUp::Part { run, attempt, part }));
@@ -335,7 +340,11 @@ fn down(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out: &mu
         host::Request::ReadUsage { read, source } => out.push(Request::ReadUsage { read, source }),
         host::Request::ReadList { read, endpoint, grant } => out.push(Request::ReadList { read, endpoint, grant }),
         host::Request::CancelRead { read } => out.push(Request::CancelRead { read }),
-        host::Request::Job(job) => hub(domain, env, host::Event::Job(job.refused())),
+        host::Request::Job(job) => {
+            if let Some(answer) = job.refused() {
+                hub(domain, env, host::Event::Job(answer));
+            }
+        }
         host::Request::DeliverJob { owner, .. } => hub(
             domain,
             env,
@@ -362,6 +371,11 @@ fn down(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out: &mu
             for index in 0..domain.hub.retained_turns() {
                 if let Some(turn) = domain.hub.turn_at(index) {
                     out.push(Request::Link(turn));
+                }
+            }
+            for index in 0..domain.hub.retained_outputs() {
+                if let Some(output) = domain.hub.output_at(index) {
+                    out.push(Request::Link(output));
                 }
             }
             for index in 0..domain.hub.kept_answers() {

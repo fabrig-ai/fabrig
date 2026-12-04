@@ -96,6 +96,10 @@ pub enum Event {
     Stop {
         owner: Token,
     },
+    /// The hub took a job output record.
+    OutputTaken {
+        owner: Token,
+    },
     /// Terminal for `Write`.
     Written {
         owner: Token,

@@ -239,6 +239,12 @@ The store starts a snapshot for each map when the log since its last snapshot st
 | `hub.turn_queue_bytes` | bytes | 168,632,080 | live | Bounds retained body bytes per attempt, with an additional window reserved for stopping. |
 | `hub.piece_bytes` | bytes | 4,096 | next start | Bounds bytes of one piece of live content. |
 
+## output
+
+| Name | Unit | Stock | Applies | Bounds |
+|---|---|---|---|---|
+| `output.room_bytes` | bytes | 1,048,576 | next start | Bounds bytes of job output retained per attempt, with room for one extra record. |
+
 ## documents
 
 | Name | Unit | Stock | Applies | Bounds |

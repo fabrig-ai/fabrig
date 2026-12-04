@@ -27,6 +27,7 @@ pub struct Hub {
     pub(crate) ready: Map<Id<Hosted>, Reason>,
     pub(crate) facts: Facts,
     pub(crate) turns: Turns,
+    pub(crate) output_room_bytes: u64,
     pub(crate) answers: Map<(Token, Token), Id<Hosted>>,
     /// A drain or shutdown cancel has begun: it admits no more runs, and
     /// attributes interrupted work to shutdown (domain/hosts/hub.md, 7, 9).
@@ -52,6 +53,7 @@ impl Hub {
             ready: Map::with_capacity(limits.slots),
             facts: Facts::with_capacity(limits.facts, limits.told),
             turns: Turns::new(limits),
+            output_room_bytes: limits.output_room_bytes,
             answers: Map::with_capacity(limits.slots),
             shut: false,
             pause: jig_domain_link::PauseState::Taking,
@@ -304,6 +306,28 @@ impl Hub {
         self.turns.part(run, attempt, number)
     }
 
+    /// A transmission copy of a job's output record not yet kept, for a busy retry.
+    #[must_use]
+    pub fn output(&self, run: Token, attempt: Token, number: u32) -> Option<jig_domain_link::Output> {
+        let entry = self.hosted.get(*self.names.get(&run)?)?;
+        if entry.attempt != attempt {
+            return None;
+        }
+        entry.job.as_ref()?.output.get(number)
+    }
+
+    /// Output records retained until the engine commits them, separate from turns and parts.
+    #[must_use]
+    pub fn retained_outputs(&self) -> u64 {
+        crate::output::retained(self)
+    }
+
+    /// A transmission copy of a retained output record, in number order within each attempt.
+    #[must_use]
+    pub fn output_at(&self, index: u64) -> Option<LinkUp> {
+        crate::output::at(self, index)
+    }
+
     #[must_use]
     pub fn kept_answers(&self) -> u32 {
         crate::answers::kept(self)
@@ -490,7 +514,9 @@ pub fn step(domain: &mut Hub, env: &Env<Limits>, event: Event, out: &mut Queue<R
                 domain.turns.acknowledge_part(run, attempt, part);
                 domain.turns.admit(run, attempt, false, &env.limits, out);
             }
-            LinkDown::OutputKept { .. } => {}
+            LinkDown::OutputKept { run, attempt, output } => {
+                crate::jobs::output_kept(domain, run, attempt, output, out);
+            }
             LinkDown::TurnKept { run, attempt, turn } => hosted::acknowledge_turn(domain, env, run, attempt, turn, out),
             LinkDown::Grant { run, attempt, grant } => hosted::grant(domain, run, attempt, grant, out),
             LinkDown::Pause { mode } => pause(domain, env.limits.drain_grace, mode, out),

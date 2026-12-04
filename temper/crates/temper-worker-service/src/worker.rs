@@ -639,8 +639,6 @@ impl Worker {
                 let spec = worker_route::job_spec(job.kind, &job.spec, &self.payload);
                 self.engine.push(root::Event::AssignJob { job, items, spec });
             }
-            link::Request::Down { down: hub::LinkDown::OutputKept { .. }, .. } | link::Request::ResendOutput { .. } => {
-            }
             link::Request::Down { down, .. } => self.engine.push(root::Event::Link(down)),
             link::Request::Value { account, generation, expires, value } => {
                 let value = match value {
@@ -683,6 +681,9 @@ impl Worker {
                 if let Some(entity) = self.socket {
                     self.io.push(io::Request::Abort { entity });
                 }
+            }
+            link::Request::ResendOutput { run, attempt, output } => {
+                self.engine.push(root::Event::ResendOutput { run, attempt, output });
             }
             link::Request::ResendPart { run, attempt, part } => {
                 self.engine.push(root::Event::ResendPart { run, attempt, part });

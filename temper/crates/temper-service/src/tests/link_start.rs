@@ -112,6 +112,7 @@ impl Joint {
         joint.settle();
         joint
     }
+    #[expect(clippy::too_many_lines, reason = "the fixture routes each link and worker event exhaustively")]
     fn settle(&mut self) {
         for _ in 0..SETTLE_STEPS {
             let before = (
@@ -178,6 +179,7 @@ impl Joint {
                     | temper_worker_domain::Event::Lost
                     | temper_worker_domain::Event::GracePassed
                     | temper_worker_domain::Event::ResendPart { .. }
+                    | temper_worker_domain::Event::ResendOutput { .. }
                     | temper_worker_domain::Event::Resend { .. }
                     | temper_worker_domain::Event::RelayCancelled { .. }
                     | temper_worker_domain::Event::Process(_)

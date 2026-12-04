@@ -41,6 +41,7 @@ pub fn is_new_work(event: &Event) -> bool {
         | Event::Lost
         | Event::GracePassed
         | Event::ResendPart { .. }
+        | Event::ResendOutput { .. }
         | Event::Resend { .. }
         | Event::RelayCancelled { .. }
         | Event::Job { .. }
@@ -80,6 +81,7 @@ pub fn passes(event: &Event) -> bool {
         )
         | Event::RelayCancelled { .. }
         | Event::ResendPart { .. }
+        | Event::ResendOutput { .. }
         | Event::Resend { .. } => true,
         Event::Assign { .. }
         | Event::AssignJob { .. }

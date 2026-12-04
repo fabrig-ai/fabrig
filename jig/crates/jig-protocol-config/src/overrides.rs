@@ -25,14 +25,6 @@ pub fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), What> {
         return Ok(());
     }
     let Limits { core, hub, link, token, driver, .. } = limits;
-    if name == b"output.chunk_bytes" {
-        let bytes = count(value)?;
-        if bytes == 0 {
-            return Err(What::Override);
-        }
-        link.output_chunk_bytes = bytes;
-        return Ok(());
-    }
     if name == b"accounts.token" {
         *token = count(value)?;
         driver.client.document.token_bytes = *token;
@@ -73,6 +65,8 @@ pub fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), What> {
         b"views" => set_views(&mut core.views, field, value),
         b"notes" => set_notes(&mut core.notes, field, value),
         b"hub" => set_hub(hub, field, value),
+        b"output" if field == b"chunk_bytes" => set_link(link, name, value),
+        b"output" => set_hub(hub, name, value),
         b"documents" => set_documents(&mut core.documents, field, value),
         b"core" => set_core(core, field, value),
         b"retention" => set_core(core, name, value),
@@ -565,6 +559,7 @@ fn set_hub(limits: &mut jig_domain_host::Limits, name: &[u8], value: u64) -> Res
         told,
         turns,
         turn_queue_bytes,
+        output_room_bytes,
         piece_bytes,
     } = limits;
     match name {
@@ -585,6 +580,7 @@ fn set_hub(limits: &mut jig_domain_host::Limits, name: &[u8], value: u64) -> Res
         b"told" => *told = count(value)?,
         b"turns" => *turns = count(value)?,
         b"turn_queue_bytes" => *turn_queue_bytes = value,
+        b"output.room_bytes" => *output_room_bytes = value,
         b"piece_bytes" => *piece_bytes = count(value)?,
         _ => return Err(What::Override),
     }
@@ -754,7 +750,7 @@ fn set_waits(limits: &mut jig_domain_core_vocabulary::Figures, name: &[u8], valu
 fn set_link(limits: &mut crate::Link, field: &[u8], value: u64) -> Result<(), What> {
     let crate::Link {
         chunk,
-        output_chunk_bytes: _,
+        output_chunk_bytes,
         name,
         secret,
         names,
@@ -772,6 +768,13 @@ fn set_link(limits: &mut crate::Link, field: &[u8], value: u64) -> Result<(), Wh
     } = limits;
     match field {
         b"chunk" => *chunk = count(value)?,
+        b"output.chunk_bytes" => {
+            let bytes = count(value)?;
+            if bytes == 0 {
+                return Err(What::Override);
+            }
+            *output_chunk_bytes = bytes;
+        }
         b"name" => *name = count(value)?,
         b"secret" => *secret = count(value)?,
         b"names" => *names = count(value)?,
@@ -1095,7 +1098,7 @@ fn valid(limits: &Limits, name: &[u8], fits: &mut Fits) -> bool {
     };
     match name.get(..dot) {
         Some(b"io") => skein_io::valid(&limits.io),
-        Some(b"hub") => {
+        Some(b"hub" | b"output") => {
             if fits.hub.is_none() {
                 fits.hub = Some(jig_domain_host::valid_hub(&limits.hub));
             }

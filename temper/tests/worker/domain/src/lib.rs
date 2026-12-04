@@ -78,6 +78,7 @@ pub fn limits() -> Limits {
             told: 16,
             turns: 1,
             turn_queue_bytes: encoded,
+            output_room_bytes: 65_536,
         },
         checkout: checkout::Limits {
             workspaces: 4,

@@ -8,6 +8,7 @@ use crate::{
     RunFailure, StartCause, StartMessage, Turn, Workspace,
 };
 use alloc::boxed::Box;
+use jig_domain_link::OutputPart;
 use skein_lib::{Duration, Token};
 
 /// What of the hub's start did not decode (jig/docs/design/protocol/service-parts.md, 1.2).
@@ -505,15 +506,18 @@ pub enum ToJob {
     Run { owner: Token, kind: JobKind, spec: Box<[u8]>, deadline: Duration, workspace: Option<Token> },
     /// Stop it at once and kill its processes. `Gone` follows.
     Stop { owner: Token },
+    /// The capability can tell its next output record.
+    OutputTaken { owner: Token },
 }
 
 impl ToJob {
     /// What a root without a job capability answers (domain/hosts/hub.md, 9).
     #[must_use]
-    pub fn refused(self) -> FromJob {
+    pub fn refused(self) -> Option<FromJob> {
         match self {
-            Self::Run { owner, .. } => FromJob::StartRefused { owner, why: Box::from(&b"no job capability"[..]) },
-            Self::Stop { owner } => FromJob::Gone { owner, detail: Box::new([]) },
+            Self::Run { owner, .. } => Some(FromJob::StartRefused { owner, why: Box::from(&b"no job capability"[..]) }),
+            Self::Stop { owner } => Some(FromJob::Gone { owner, detail: Box::new([]) }),
+            Self::OutputTaken { .. } => None,
         }
     }
 }
@@ -525,6 +529,8 @@ pub enum FromJob {
     Started { owner: Token },
     /// The capability refused to start it, before anything ran; nothing of it is live.
     StartRefused { owner: Token, why: Box<[u8]> },
+    /// One output record, followed by no other until `OutputTaken`.
+    Output { owner: Token, process: u32, at: u64, part: OutputPart },
     /// How it ended. At most once per job; a stopped job may end with nothing said.
     Ended { owner: Token, end: JobEnd },
     /// Terminal for `Run`: every process of the job is gone. `detail` is for operators.

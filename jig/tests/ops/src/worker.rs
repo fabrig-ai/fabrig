@@ -173,7 +173,10 @@ impl Worker {
                     continue;
                 }
                 host::Request::CancelRelay { run, attempt, call } => host::Event::RelayCancelled { run, attempt, call },
-                host::Request::Job(job) => host::Event::Job(job.refused()),
+                host::Request::Job(job) => {
+                    let Some(answer) = job.refused() else { continue };
+                    host::Event::Job(answer)
+                }
                 host::Request::DeliverJob { owner, .. } => host::Event::Delivered {
                     owner,
                     delivery: host::Delivery { outcome: host::DeliveryOutcome::Refused, changed: false, left: owner },

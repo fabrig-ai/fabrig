@@ -13,6 +13,7 @@ pub enum Event {
     Lost,
     GracePassed,
     Resend { run: Token, attempt: Token, turn: u32 },
+    ResendOutput { run: Token, attempt: Token, output: u32 },
     ResendPart { run: Token, attempt: Token, part: u32 },
     RelayCancelled { run: Token, attempt: Token, call: Box<[u8]> },
     Process(Box<smith::process::Event>),

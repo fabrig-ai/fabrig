@@ -64,6 +64,7 @@ pub fn class(event: &Event) -> Class {
         | Event::GracePassed
         | Event::Resend { .. }
         | Event::ResendPart { .. }
+        | Event::ResendOutput { .. }
         | Event::RelayCancelled { .. }
         | Event::Live { .. }
         | Event::Decoded { .. }
@@ -77,46 +78,10 @@ pub fn class(event: &Event) -> Class {
 
 pub(crate) fn must_follow(domain: &Domain, held: &Event, event: &Event) -> bool {
     match held {
-        Event::Link(LinkDown::AssignJob { job }) => match event {
-            Event::Link(link) => named_assignment(link) == Some((job.run, job.attempt)),
-            Event::Ready
-            | Event::Lost
-            | Event::Source(_)
-            | Event::GracePassed
-            | Event::Resend { .. }
-            | Event::ResendPart { .. }
-            | Event::RelayCancelled { .. }
-            | Event::Process(_)
-            | Event::Live { .. }
-            | Event::Decoded { .. }
-            | Event::Encoded { .. }
-            | Event::Activity { .. }
-            | Event::Drain
-            | Event::Shutdown
-            | Event::Timer
-            | Event::Checks => false,
-        },
-        Event::Link(LinkDown::Assign { assignment }) => match event {
-            Event::Link(link) => {
-                named_assignment(link) == Some((assignment.assignment.run, assignment.assignment.attempt))
-            }
-            Event::Ready
-            | Event::Lost
-            | Event::Source(_)
-            | Event::GracePassed
-            | Event::Resend { .. }
-            | Event::ResendPart { .. }
-            | Event::RelayCancelled { .. }
-            | Event::Process(_)
-            | Event::Live { .. }
-            | Event::Decoded { .. }
-            | Event::Encoded { .. }
-            | Event::Activity { .. }
-            | Event::Drain
-            | Event::Shutdown
-            | Event::Timer
-            | Event::Checks => false,
-        },
+        Event::Link(LinkDown::AssignJob { job }) => follows_assignment(event, job.run, job.attempt),
+        Event::Link(LinkDown::Assign { assignment }) => {
+            follows_assignment(event, assignment.assignment.run, assignment.assignment.attempt)
+        }
         Event::Process(held) => {
             let agent = match event {
                 Event::Process(process) => Some(process_owner(process)),
@@ -132,6 +97,7 @@ pub(crate) fn must_follow(domain: &Domain, held: &Event, event: &Event) -> bool 
                 | Event::GracePassed
                 | Event::Resend { .. }
                 | Event::ResendPart { .. }
+                | Event::ResendOutput { .. }
                 | Event::RelayCancelled { .. }
                 | Event::Drain
                 | Event::Shutdown
@@ -164,6 +130,7 @@ pub(crate) fn must_follow(domain: &Domain, held: &Event, event: &Event) -> bool 
         | Event::GracePassed
         | Event::Resend { .. }
         | Event::ResendPart { .. }
+        | Event::ResendOutput { .. }
         | Event::RelayCancelled { .. }
         | Event::Live { .. }
         | Event::Decoded { .. }
@@ -175,6 +142,29 @@ pub(crate) fn must_follow(domain: &Domain, held: &Event, event: &Event) -> bool 
         | Event::Checks => false,
     }
 }
+fn follows_assignment(event: &Event, run: Token, attempt: Token) -> bool {
+    match event {
+        Event::Link(link) => named_assignment(link) == Some((run, attempt)),
+        Event::Ready
+        | Event::Lost
+        | Event::Source(_)
+        | Event::GracePassed
+        | Event::Resend { .. }
+        | Event::ResendPart { .. }
+        | Event::ResendOutput { .. }
+        | Event::RelayCancelled { .. }
+        | Event::Process(_)
+        | Event::Live { .. }
+        | Event::Decoded { .. }
+        | Event::Encoded { .. }
+        | Event::Activity { .. }
+        | Event::Drain
+        | Event::Shutdown
+        | Event::Timer
+        | Event::Checks => false,
+    }
+}
+
 fn named_assignment(link: &LinkDown) -> Option<(Token, Token)> {
     match link {
         LinkDown::Cancel { run, attempt }
@@ -182,6 +172,7 @@ fn named_assignment(link: &LinkDown) -> Option<(Token, Token)> {
         | LinkDown::Relayed { run, attempt, .. }
         | LinkDown::ModelGiven { run, attempt, .. }
         | LinkDown::PartKept { run, attempt, .. }
+        | LinkDown::OutputKept { run, attempt, .. }
         | LinkDown::TurnKept { run, attempt, .. }
         | LinkDown::Acknowledge { run, attempt }
         | LinkDown::Grant { run, attempt, .. } => Some((*run, *attempt)),
@@ -194,8 +185,7 @@ fn named_assignment(link: &LinkDown) -> Option<(Token, Token)> {
         | LinkDown::SignOut { .. }
         | LinkDown::AssignJob { .. }
         | LinkDown::Assign { .. }
-        | LinkDown::Message { .. }
-        | LinkDown::OutputKept { .. } => None,
+        | LinkDown::Message { .. } => None,
     }
 }
 fn process_owner(event: &process::Event) -> Token {

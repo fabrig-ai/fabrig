@@ -36,6 +36,7 @@ fn small_limits_pass_the_engine_reader_checks() {
 #[test]
 fn small_holds_composed_settings() {
     let limits = crate::small();
+    assert_eq!(limits.hub.output_room_bytes, 65_536); // protocol/channel/output.md, 4
     let tasks = limits.core.tasks;
     assert_eq!(tasks.tasks, 8);
     assert_eq!(tasks.batch, 2);

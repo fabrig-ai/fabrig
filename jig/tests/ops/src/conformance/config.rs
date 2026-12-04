@@ -149,6 +149,7 @@ pub(crate) fn own_worker_limits(limits: &Limits, turns: u32) -> host::Limits {
         told: 2,
         turns,
         turn_queue_bytes: 32768,
+        output_room_bytes: 65_536,
         piece_bytes: 4096,
     }
 }
