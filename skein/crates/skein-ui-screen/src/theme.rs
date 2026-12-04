@@ -128,6 +128,10 @@ pub struct Theme {
     pub active: Paint,
     /// Over the region and beneath tokens on headings, except border titles.
     pub heading: Paint,
+    /// A style token whose paint is laid on strong runs only.
+    pub strong: Option<Style>,
+    /// A style token whose paint is laid on emphasis runs only.
+    pub emphasis: Option<Style>,
     pub regions: Box<[RegionLook]>,
     pub styles: Box<[StyleLook]>,
     pub glyphs: Glyphs,

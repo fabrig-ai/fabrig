@@ -160,6 +160,8 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
         placeholder: fore(faint),
         active: Paint { back, ..Paint::NONE },
         heading: Paint { bold: true, ..Paint::NONE },
+        strong: None,
+        emphasis: None,
         regions: Box::new([
             region(look::HEADER, Place::Top, Arrange::Lines, 1, None),
             region(look::HEADER_LINE, Place::Body, Arrange::Spread, 0, None),
