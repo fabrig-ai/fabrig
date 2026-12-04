@@ -128,7 +128,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
   - Save on the ways page: the files its batch writes, as `diff` (`../domain/forge/change/written.md`, 3);
   - a run's `start`: words alone, since neither a role nor running work holds a branch to hand in (5.2, 5.3).
 - **A way that takes `diff` needs it:** a start handing in none is refused, ``way `land` lands code you hand in: give --from BRANCH``; and `--from` on a way taking neither `diff` nor `branch` is refused, ``way `milestone` takes no code: leave out --from``. None of the stock's ways takes `branch`; a project's way that does starts its work's branch at the commit handed in.
-- **`--from`'s refusals are `change open`'s,** each by its words (`../domain/forge/change/opened.md`, 2): no repository a change may land into, several with none named, one named that isn't among them, a branch past the forge's bound, and a chat's copy ref. What follows is `opened.md`'s, 4 to 6: the change takes the head once, and the branch stays the person's, never written, held or deleted. The change lands where its recipe's `into` says, `base` being the repository's landing branch (11).
+- **`--from`'s refusals are `change open`'s,** each by its words (`../domain/forge/change/opened.md`, 2): no repository a change may land into, several with none named, one named that isn't among them, a branch past the forge's bound, and a chat's copy ref. What follows is `opened.md`'s, 4 to 6: the change takes the head once, and the branch stays the person's, never written, held or deleted. The change lands where its recipe's `into` says, `base` being the repository's landing branch, the one its adoption names (`../domain/forge/adoption.md`, 12): `change open`'s `--into BRANCH` goes with it, and no start chooses a branch to land into, since the way decides (the user, 2026-12-04).
 - **No category of landing exit:** a way whose start is a handed change taking `diff` is started by any door that hands in code. A project may offer several, `land` landing a branch as it is beside `ship`, the same with an agent's review (the user, 2026-12-04), so `../protocol/way-file.md`, 4.4's "at most one landing exit" and "no start command fits a landing exit" go. A role's default and its brief's ways leave out the ways taking `diff`, as they leave out landing exits today (4.2, 5.2), since a role hands in no code.
 - **Nothing finds a way by its shape** (the user, 2026-12-04):
   - a `deliver` naming no way is refused, nothing pushed, naming the chat's exits: ``deliver: name a way: land, goal, milestone, change``;
@@ -196,7 +196,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 | What | Where it is | Retired by |
 |---|---|---|
 | `goal start`, `change start`, `milestone new` | `../client/ctl/areas-goals.md`, 1; `../client/ctl/milestones.md`, 2; `../client/ctl/ways.md`, 1 | `work start` (4.4) |
-| `change open`, `OpenChange`, and the change of no way it makes | `../client/ctl/tools-acts.md`; `../client/ctl/areas-forges.md`; `../domain/forge/change/opened.md`, 1 to 3 | `work start --from` (4.5) |
+| `change open`, its `--into BRANCH` among its flags, `OpenChange`, and the change of no way it makes | `../client/ctl/tools-acts.md`; `../client/ctl/areas-forges.md`; `../domain/forge/change/opened.md`, 1 to 3 | `work start --from` (4.5) |
 | Save's change of no way | `../domain/forge/change/written.md`, 1 and 4 | the first way taking `diff`, or the branch pushed alone (4.5) |
 | at most one landing exit, started by an accept alone; a `deliver` naming no way; a stale offer offered again in the landing exit; an offer of no way read as the landing exit's | `../protocol/way-file.md`, 4.4 and 9; `../domain/copies/offers.md`, 2 and 3; `check_exit` in `temper/crates/temper-engine-domain/src/route/land_offer.rs` | 4.5 |
 | `--template` on a start of work; template 4, `draft-goal` | `../client/ctl/areas-goals.md`, 1; `../protocol/configuration/stock-settings.md`, 1 | 3.3 |
@@ -249,5 +249,4 @@ O1 to O4 are the engine's, the wires' and `temper ctl`'s; O5 takes the old doors
 
 ## 11. Open questions
 
-- **`change open`'s `--into BRANCH`,** landing into a branch other than the repository's landing branch (`../domain/forge/change/opened.md`, 2). A way's change lands into `base` or `parent` alone (`../protocol/way-file.md`, 4.1). Recommendation: it goes with `change open`; a repository adopted to land elsewhere names that branch as its landing branch (`../domain/forge/adoption.md`, 12), and no way lands into a branch of a start's choosing.
 - **The name of Save's pushed branch** where no way takes `diff` (4.5). Recommendation: `ways-N`, N one past the highest such branch the repository holds, so a second save never writes over the first.
