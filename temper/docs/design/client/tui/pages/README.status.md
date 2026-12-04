@@ -5,9 +5,6 @@
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].
-- **Not yet:** 1, *The box*, *Its words kept* and *The notice*: no
-  paste's placeholder, no pastes kept with the words, and no notice of
-  a paste or a send past one message [in flight: change 33160].
 - **Not yet:** 2, *`/quit`*: the commands reference's notes for bare
   `temper` (`temper-shell`'s `rows.rs`, printed into
   `../../../../../crates/temper-docs/help/reference/commands.md` and held by `temper-box-shell`'s

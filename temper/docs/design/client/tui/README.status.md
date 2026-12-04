@@ -4,8 +4,6 @@
 
 - **Not yet:** 4: the loopback listener on the run's io [in flight:
   change 10574].
-- **Not yet:** 4: a paste is bounded at 512 bytes, not the client's
-  `long_text`, and there is no `limits::LINK` [in flight: change 33160].
 
 `host.md`, section 1 and `pages/README.md` keep the selected launchpad row while composing a
 slash command. Host tests cover typed `/open` for a chat, a goal and Home,
