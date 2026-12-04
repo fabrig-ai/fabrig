@@ -315,6 +315,8 @@ const USAGES: &[(u8, &[u8])] = &[
     (jig::rows::HELP_AT, b"help [GROUP [VERB]]\n"),
     (jig::rows::UPGRADE_SETTINGS_AT, b"settings upgrade FILE\n"),
     (table::CHARTER_COPY_AT, b"charter copy NUMBER [--into DIR]\n"),
+    (table::DIAL_SHOW_AT, b"dial show [--project PROJECT]\n"),
+    (table::DIAL_SET_AT, b"dial set --project PROJECT POSITION --key KEY\n"),
     (jig::rows::SETTING_AT, b"settings show charter|template|policy NUMBER [--revision REVISION]\nsettings show rules\nsettings show landing-rule NUMBER [--project PROJECT] [--revision REVISION]\nsettings show forge-charter NUMBER [--revision REVISION]\nsettings show project-questions|project-areas|project-triager|project-landing|project-gates PROJECT [--revision REVISION]\nsettings show charter-words NUMBER [--revision REVISION]\nsettings show template-goal NUMBER [--revision REVISION]\nsettings show follow NUMBER --project PROJECT [--revision REVISION]\nsettings show dependency NUMBER --project PROJECT [--revision REVISION]\nsettings show agents [--revision REVISION]\nsettings show welcome [--revision REVISION]\nsettings show limits\nsettings show temper-limits [--revision REVISION]\nsettings show model|worker|provider NUMBER [--revision REVISION]\nsettings show charter NUMBER [--reason REASON] --project PROJECT\n"),
 ];
 #[test]
@@ -572,6 +574,10 @@ fn the_playground_push_and_deployment_references_are_what_the_table_renders() {
 #[test]
 fn decided_help_matches_its_reference() {
     reference_matches(b"decided", b"ctl-decided");
+}
+#[test]
+fn dial_help_matches_its_reference() {
+    reference_matches(b"dial", b"ctl-dial");
 }
 
 mod reference {
