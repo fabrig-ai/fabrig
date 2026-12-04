@@ -2,7 +2,6 @@
 
 2026-12-04. Where the tree's code lags or departs from [engine.md](engine.md).
 
-- **Not yet:** 4: a rule's set number counts as touched only where kind 8 holds no set [in flight: change 33345].
 
 
 

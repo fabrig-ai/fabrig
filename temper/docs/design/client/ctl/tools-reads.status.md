@@ -2,7 +2,6 @@
 
 2026-12-04. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
-- **Not yet:** 1: `settings show project-classes` is served [in flight: change 33362].
 
 
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the
