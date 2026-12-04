@@ -1480,7 +1480,6 @@ const ENDED_MS: u64 = SAID_MS + 65_000;
 const WORKING_AT_MS: u64 = SAID_MS + 23_400;
 const WORKING_ROW: &str = "✶ Working · 23 s · Esc stops it";
 const GROWING_REPLY: &[u8] = b"Here is my reply.";
-const WORKED_ROW: &str = "Worked for 1 min";
 const REQUEST_MS: u64 = 400;
 
 fn working_task() -> c::Task {
@@ -1494,15 +1493,35 @@ fn working_task() -> c::Task {
 }
 
 fn working_rows(ended: bool) -> Box<[c::DecodedActivityLine]> {
-    let mut said = words(c::Requester::Person(73), b"Time this reply.\nOne\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight");
-    said.source.at = wall_ms(SAID_MS);
-    if ended {
-        let mut end = line(2, c::Activity::RunEnded { attempt: ATTEMPT, end: c::RunEnd::Parked, spent: 0 });
-        end.source.at = wall_ms(ENDED_MS);
-        Box::new([said, end])
-    } else {
-        Box::new([said])
-    }
+    let said = timed_words(1, SAID_MS, b"Time this reply.\nOne\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight");
+    if ended { Box::new([said, run_end(2, ENDED_MS)]) } else { Box::new([said]) }
+}
+
+fn timed_words(position: u64, millis: u64, bytes: &[u8]) -> c::DecodedActivityLine {
+    const PERSON: c::Requester = c::Requester::Person(73);
+    let mut said = line(
+        position,
+        c::Activity::Words { message: position, by: PERSON, kind: c::MessageKind::Words, words: text(bytes) },
+    );
+    said.source.at = wall_ms(millis);
+    said
+}
+
+fn timed_reply(position: u64, millis: u64, number: u32, blocks: &[c::Block]) -> c::DecodedActivityLine {
+    let mut reply = turn(blocks);
+    reply.source.position = position;
+    reply.source.at = wall_ms(millis);
+    reply.source.line = c::Activity::Turn { reply: position, attempt: ATTEMPT, turn: number, read: None };
+    let archive = reply.decoded.as_mut().unwrap();
+    archive.name.number = number;
+    archive.at = reply.source.at;
+    reply
+}
+
+fn run_end(position: u64, millis: u64) -> c::DecodedActivityLine {
+    let mut end = line(position, c::Activity::RunEnded { attempt: ATTEMPT, end: c::RunEnd::Parked, spent: 0 });
+    end.source.at = wall_ms(millis);
+    end
 }
 
 fn active_at_words() -> Domain {
@@ -1516,6 +1535,105 @@ fn foot_rows(frame: &[u8]) -> (&str, &str, &str) {
     let (head, row) = body.strip_suffix('\n').unwrap().rsplit_once('\n').unwrap();
     let (body, blank) = head.rsplit_once('\n').unwrap();
     (body, blank, row)
+}
+
+#[test]
+fn completed_turn_shows_its_time_below_the_reply() {
+    // 20:18 UTC is 22:18 at the view's two-hour offset.
+    const END_MS: u64 = 73_080_000;
+    const EXPECTED: &str = "Worked for 18 s · 22:18";
+    let root = root(&Input {
+        rows: Box::new([
+            timed_words(1, END_MS - 18_000, b"What landed?"),
+            timed_reply(2, END_MS, 1, &[c::Block::Text(text(b"Three changes landed."))]),
+            run_end(3, END_MS),
+        ]),
+        ..Input::empty()
+    });
+    let mut shared = f::words().view().clone();
+    shared.set_zone_minutes(120);
+    let mut view = f::view_of(crate::words::Words::english(shared, &f::limits()).unwrap());
+    let frame = run_frame(&mut view, &run_tui(), &root, wall_ms(END_MS + 300_000)).text();
+    let (reply, _) = frame_row(&frame, "✦ Three changes landed.");
+    assert_eq!(frame_row(&frame, EXPECTED), (reply + 2, EXPECTED));
+    assert_eq!(foot_rows(&frame).2, "");
+    assert_eq!(f::find(view.tree(), Role::Paragraph, EXPECTED.as_bytes()).styles.as_slice(), &[look::HINT]);
+    assert_eq!(view.tick(), None);
+}
+
+#[test]
+fn two_turns_keep_their_own_times_with_calls_open() {
+    const NEXT_SAID_MS: u64 = 120_000;
+    const NEXT_END_MS: u64 = NEXT_SAID_MS + 125_000;
+    let mut root = root(&Input {
+        task: Some(Box::new(working_task())),
+        rows: Box::new([
+            timed_words(1, SAID_MS, b"What landed?"),
+            timed_reply(2, 20_000, 1, &[c::Block::Text(text(b"Three changes landed."))]),
+            run_end(3, ENDED_MS),
+            timed_words(4, NEXT_SAID_MS, b"Which needs me?"),
+            timed_reply(
+                5,
+                NEXT_END_MS,
+                2,
+                &[
+                    call(1, b"see", br#"{"address":"change 2"}"#, false),
+                    c::Block::Text(text(b"The second change needs you.")),
+                ],
+            ),
+            run_end(6, NEXT_END_MS),
+        ]),
+        ..Input::empty()
+    });
+    send_again(&mut root);
+    let mut tui = run_tui();
+    let mut view = view();
+    for (state, call_row) in [("folded", "▸ Read change 2"), ("open", "▸ see change 2")] {
+        let frame = run_frame(&mut view, &tui, &root, wall_ms(NEXT_END_MS)).text();
+        let (body, _, row) = foot_rows(&frame);
+        assert_eq!(row, "", "{state}");
+        assert!(body.contains("✦ Three changes landed.\n\nWorked for 1 min · 00:01\n\n❯ Which needs me?"), "{body}");
+        let Some((calls, after)) = body.split_once(call_row) else { panic!("{state}: {body}") };
+        assert!(calls.contains("❯ Which needs me?"), "{body}");
+        assert!(after.contains("✦ The second change needs you.\n\nWorked for 2 min · 00:04\n\n❯ Again"), "{body}");
+        assert_eq!(body.matches("Worked for").count(), 2, "{body}");
+        tui.step(Told::Calls);
+    }
+}
+
+#[test]
+fn first_turn_uses_the_chat_requests_time() {
+    const MADE_MS: u64 = 120_000;
+    const END_MS: u64 = MADE_MS + 18_000;
+    let mut chat = working_task();
+    chat.made = wall_ms(MADE_MS);
+    let root = root(&Input { task: Some(Box::new(chat)), rows: Box::new([run_end(1, END_MS)]), ..Input::empty() });
+    let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(END_MS)).text();
+    assert!(foot_rows(&frame).0.contains("❯ What landed overnight?\n\nWorked for 18 s · 00:02"));
+}
+
+#[test]
+fn a_delegate_wake_uses_its_recorded_run_beginning() {
+    const BEGIN_MS: u64 = 120_000;
+    const END_MS: u64 = BEGIN_MS + 18_000;
+    let mut began =
+        line(3, c::Activity::RunBegan { attempt: ATTEMPT, why: c::RunWhy::Ready, resumed: false, fresh: None });
+    began.source.at = wall_ms(BEGIN_MS);
+    let root = root(&Input {
+        rows: Box::new([timed_words(1, SAID_MS, b"Ask a delegate."), run_end(2, ENDED_MS), began, run_end(4, END_MS)]),
+        ..Input::empty()
+    });
+    let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(END_MS)).text();
+    assert!(foot_rows(&frame).0.contains("Worked for 1 min · 00:01\n\nWorked for 18 s · 00:02"));
+}
+
+#[test]
+fn a_run_end_without_its_start_adds_no_line() {
+    // A prior run end fences the task's request, and the window also lacks the chat's start.
+    let root =
+        root(&Input { rows: Box::new([run_end(2, ENDED_MS), run_end(3, ENDED_MS)]), older: true, ..Input::empty() });
+    let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
+    assert!(!foot_rows(&frame).0.contains("Worked for"));
 }
 
 #[test]
@@ -1567,17 +1685,24 @@ fn the_first_seen_clock_restarts_after_the_agent_stops() {
     let mut tui = run_tui();
     let mut view = view();
     for (root, at, expected, refresh) in [
-        (&active, SEEN_MS, "✷ Working · 0 s", false),
-        (&active, SEEN_MS + 5_000, "✸ Working · 5 s", false),
-        (&idle, SEEN_MS + 6_000, WORKED_ROW, true),
-        (&active, SEEN_MS + 12_000, "✷ Working · 0 s", true),
+        (&active, SEEN_MS, Some("✷ Working · 0 s"), false),
+        (&active, SEEN_MS + 5_000, Some("✸ Working · 5 s"), false),
+        (&idle, SEEN_MS + 6_000, None, true),
+        (&active, SEEN_MS + 12_000, Some("✷ Working · 0 s"), true),
     ] {
         // Force a rebuild for a different root's independently counted revision.
         if refresh {
             tui.step(Told::Went);
         }
-        let frame = run_frame(&mut view, &tui, root, wall_ms(at));
-        assert_eq!(frame_row(&frame.text(), expected).1, expected);
+        let frame = run_frame(&mut view, &tui, root, wall_ms(at)).text();
+        if let Some(expected) = expected {
+            assert_eq!(frame_row(&frame, "Working").1, expected);
+        } else {
+            let (body, _, row) = foot_rows(&frame);
+            assert_eq!((row, view.tick()), ("", None));
+            assert!(!body.contains("Working"), "{body}");
+            assert!(body.contains("  Eight\n\nWorked for 1 min · 00:01\n\n"), "{body}");
+        }
     }
 }
 
@@ -1634,11 +1759,13 @@ fn undated_words_use_the_time_first_seen_working() {
 }
 
 #[test]
-fn a_send_clears_the_previous_replies_duration_until_work() {
+fn a_send_leaves_the_previous_replies_duration_in_history() {
     let mut root = root(&Input { task: Some(Box::new(working_task())), rows: working_rows(true), ..Input::empty() });
     send_again(&mut root);
-    let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS));
-    assert_eq!(foot_rows(&frame.text()).2, "");
+    let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
+    let (body, _, row) = foot_rows(&frame);
+    assert_eq!(row, "");
+    assert!(body.contains("Worked for 1 min · 00:01\n\n❯ Again"), "{body}");
 }
 
 const FULL_BODY: skein_ui_screen::Size = skein_ui_screen::Size { rows: 12, ..RUN_FRAME };
@@ -1677,16 +1804,16 @@ fn the_working_row_leaves_one_gap_at_the_end_of_a_full_body() {
     let frame = run_frame_at(&mut view(), &tui, &idle, wall, FULL_BODY).text();
     let (_, last, blank) = foot_rows(&frame);
     assert_eq!((last, blank), ("  Eight", ""));
-    for (root, expected) in [(&active, WORKING_ROW), (&ended, WORKED_ROW)] {
-        let mut view = view();
-        let frame = run_frame_at(&mut view, &tui, root, wall, FULL_BODY).text();
-        let (_, blank, row) = foot_rows(&frame);
-        assert_eq!((blank, row), ("", expected));
-        if expected == WORKED_ROW {
-            assert_eq!(view.tick(), None);
-            assert_eq!(f::find(view.tree(), Role::Paragraph, expected.as_bytes()).styles.as_slice(), &[look::HINT]);
-        }
-    }
+    let frame = run_frame_at(&mut view(), &tui, &active, wall, FULL_BODY).text();
+    let (_, blank, row) = foot_rows(&frame);
+    assert_eq!((blank, row), ("", WORKING_ROW));
+
+    let mut view = view();
+    let frame = run_frame_at(&mut view, &tui, &ended, wall, FULL_BODY).text();
+    let (_, last, blank) = foot_rows(&frame);
+    let worked = "Worked for 1 min · 00:01";
+    assert_eq!((last, blank, view.tick()), (worked, "", None));
+    assert_eq!(f::find(view.tree(), Role::Paragraph, worked.as_bytes()).styles.as_slice(), &[look::HINT]);
 }
 
 #[test]

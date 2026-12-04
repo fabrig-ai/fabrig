@@ -46,7 +46,6 @@ pub(crate) enum Row {
     Empty,
     Active { since: Wall, wall: Wall },
     Waiting(Box<[u8]>),
-    Worked { seconds: u64 },
 }
 
 impl Row {
@@ -61,14 +60,14 @@ impl Row {
                     (None, None) => None,
                 }
             }
-            Self::Empty | Self::Waiting(_) | Self::Worked { .. } => None,
+            Self::Empty | Self::Waiting(_) => None,
         }
     }
 }
 
-/// The latest dated words and the newest run end that follows them, in thread order.
-fn activity(chat: &Chat, from: Option<u64>) -> (Option<(u64, Wall)>, Option<Wall>) {
-    let mut end = None;
+/// The latest dated words and whether a run end follows them, in thread order.
+fn activity(chat: &Chat, from: Option<u64>) -> (Option<(u64, Wall)>, bool) {
+    let mut ended = false;
     // The committed window holds its rows newest first.
     for row in &chat.thread.lines.rows {
         if let Some(from) = from
@@ -78,11 +77,10 @@ fn activity(chat: &Chat, from: Option<u64>) -> (Option<(u64, Wall)>, Option<Wall
         }
         match &row.source.line {
             c::Activity::Words { by: c::Requester::Person(_) | c::Requester::Deployment { .. }, message, .. } => {
-                return (Some((*message, row.source.at)), end);
+                return (Some((*message, row.source.at)), ended);
             }
-            c::Activity::RunEnded { .. } if end.is_none() => end = Some(row.source.at),
+            c::Activity::RunEnded { .. } => ended = true,
             c::Activity::Words { by: c::Requester::Task(_), .. }
-            | c::Activity::RunEnded { .. }
             | c::Activity::TalkOpened { .. }
             | c::Activity::TalkEnded { .. }
             | c::Activity::Heard(_)
@@ -97,7 +95,7 @@ fn activity(chat: &Chat, from: Option<u64>) -> (Option<(u64, Wall)>, Option<Wall
             | c::Activity::Kept { .. } => {}
         }
     }
-    (None, end)
+    (None, ended)
 }
 
 /// Locally submitted words have no time until their activity arrives.
@@ -136,7 +134,7 @@ pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, words: &Words, w
     } else {
         (None, None)
     };
-    let (said, end) = activity(chat, from);
+    let (said, ended) = activity(chat, from);
     let latest = if let Some((message, _)) = said { Some(message) } else { None };
     let start = if unrecorded(&chat.thread, latest) {
         None
@@ -153,16 +151,10 @@ pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, words: &Words, w
                 wall
             }
         };
-        Row::Active { since: if end.is_none() { start.unwrap_or(first) } else { first }, wall }
+        Row::Active { since: if ended { first } else { start.unwrap_or(first) }, wall }
     } else {
         *seen = None;
-        if let Some(wait) = shared::running(root, words.view()) {
-            Row::Waiting(wait)
-        } else if let (Some(start), Some(end)) = (start, end) {
-            Row::Worked { seconds: seconds(start, end) }
-        } else {
-            Row::Empty
-        }
+        if let Some(wait) = shared::running(root, words.view()) { Row::Waiting(wait) } else { Row::Empty }
     }
 }
 
@@ -216,10 +208,6 @@ pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, can_pause: bool, fi
     match row {
         Row::Empty => {}
         Row::Waiting(wait) => marked(b, STAR, wait, b"", columns),
-        Row::Worked { seconds } => {
-            let line = words.say(Word::WorkedFor, &[Hole::Name(time(*seconds, words))]);
-            text(b, Role::Paragraph, fits(&line, columns), Some(look::HINT));
-        }
         Row::Active { since, wall } => {
             let mark = frame(*wall);
             let room = columns.saturating_sub(2);

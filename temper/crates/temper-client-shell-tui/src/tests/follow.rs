@@ -10,10 +10,10 @@ const ATTEMPT: u64 = 44;
 const REPLY: &str = "Hello has no goals yet. This chat is task 1.";
 const LONG_QUESTION: &str = "Give Hello a long answer";
 const CALL_QUESTION: &str = "What goals does Hello have?";
-const WORKED: &str = "Worked for 10 s";
+const WORKED: &str = "Worked for 10 s · 00:00";
 const LONG_LAST: &str = "The last line of the answer.";
 // The two QA cases run at 80x24, the size supplied by home_host's start.
-const JUST_OVER: u32 = 2;
+const JUST_OVER: u32 = 3; // Includes the completed turn's time and the blank before it.
 const LONG_PARAGRAPHS: u32 = 12;
 const RESULT_LINES: usize = 24; // Each line fits on one row; together they overflow the frame.
 const RUN_END: u64 = Duration::from_secs(10).as_nanos();
@@ -104,7 +104,7 @@ fn before_worked(frame: &str) -> &str {
             [last, "", WORKED] => Some(*last),
             _ => None,
         })
-        .unwrap_or_else(|| panic!("no blank row above the working line:\n{frame}"))
+        .unwrap_or_else(|| panic!("no blank row above the completed turn's time:\n{frame}"))
 }
 
 fn paragraphs(count: u32, last: &str) -> String {
@@ -124,7 +124,7 @@ fn paragraphs(count: u32, last: &str) -> String {
 fn a_reply_outgrowing_the_body_shows_its_last_line() {
     // With five numbered paragraphs, the final blank and closing line lie just below the body.
     const SHORT_PARAGRAPHS: u32 = 5;
-    const LONG_SCROLL: u32 = 16; // Seven more two-row paragraphs, plus JUST_OVER.
+    const LONG_SCROLL: u32 = JUST_OVER + 14; // Seven more two-row paragraphs.
     for (count, last, scroll) in
         [(LONG_PARAGRAPHS, LONG_LAST, LONG_SCROLL), (SHORT_PARAGRAPHS, "That is all for now.", JUST_OVER)]
     {
@@ -197,9 +197,9 @@ fn reply_line(position: u64, number: u32, answer: &str) -> w::DecodedActivityLin
 
 #[test]
 fn paging_back_holds_position_until_paging_to_the_end() {
-    // The folded conversation has 39 overflow rows at 80x24; PgUp moves back 20.
+    // The folded conversation has 40 overflow rows at 80x24; PgUp moves back 20.
     const TALL_PARAGRAPHS: u32 = 22;
-    const READING_BACK: u32 = 19;
+    const READING_BACK: u32 = 20;
     const PAGES_TO_END: u32 = 3; // Result expansion and the first added turn add fewer than two pages.
     const APPENDED: &str = "An answer while you read back.";
     const LATEST: &str = "An answer after paging to the end.";
@@ -218,7 +218,9 @@ fn paging_back_holds_position_until_paging_to_the_end() {
     }
     append_reply(&mut host, watch, appended, reply_line(4, 3, LATEST));
     let frame = text(&mut host);
-    assert_eq!(before_worked(&frame), format!("✦ {LATEST}"), "{frame}");
+    let last =
+        frame.lines().take_while(|line| !line.starts_with('─')).map(str::trim).filter(|line| !line.is_empty()).last();
+    assert_eq!(last, Some(format!("✦ {LATEST}").as_str()), "{frame}");
 }
 
 fn send_words(host: &mut Host, words: &str) -> Duties {

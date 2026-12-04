@@ -18,7 +18,7 @@ use temper_client_view_parts::{
     cards::{CardWords as _, P},
     shared::{self, RunCall, RunLine, TerminalWord},
 };
-use temper_client_view_words::words::Word as Shared;
+use temper_client_view_words::words::{TimeForm, Word as Shared};
 
 pub(crate) mod read;
 
@@ -43,6 +43,7 @@ impl Chat {
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
+                | Entry::Worked { .. }
                 | Entry::Call(_)
                 | Entry::Delegation { .. }
                 | Entry::Proposal(_)
@@ -69,6 +70,7 @@ impl Chat {
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
+                | Entry::Worked { .. }
                 | Entry::Delegation { .. }
                 | Entry::Proposal(_)
                 | Entry::LiveRefusal(_) => false,
@@ -90,6 +92,7 @@ pub(crate) enum Entry {
     Viewed(Box<[Piece]>),
     Run(RunLine),
     Call(RunCall),
+    Worked { since: Wall, at: Wall },
     Delegation { title: Box<[u8]>, state: Box<[u8]> },
     Proposal(Box<[u8]>),
     LiveRefusal(jig_client::TooLarge),
@@ -285,7 +288,8 @@ fn open_agent_blocks(b: &mut Builder) {
 /// Draw an entry and say whether its last block has the growing end mark.
 fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
     let mut growing_end = false;
-    b.open(Role::Item);
+    // A paragraph shares the list's spacing without taking an item's mark.
+    b.open(if let Entry::Worked { .. } = entry { Role::Paragraph } else { Role::Item });
     match entry {
         Entry::Said(bytes) => {
             b.style(look::SAID);
@@ -326,6 +330,14 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
         }
         Entry::Run(line) => run_line(b, line, words, wall),
         Entry::Call(call) => shown_call(b, call, words, wall),
+        Entry::Worked { since, at } => {
+            let elapsed = working::time(working::seconds(*since, *at), words);
+            let worked = words.say(Word::WorkedFor, &[Hole::Name(elapsed)]);
+            let (clock, _) = words.view().time(TimeForm::Clock, *at, *at);
+            let line = join(&[&worked, &words.say(Word::Separator, &[]), &clock]);
+            b.style(look::HINT);
+            b.text(TextRun::Plain, &line);
+        }
         Entry::Delegation { title, state } => {
             b.style(look::AGENT);
             let separator = words.say(Word::Separator, &[]);

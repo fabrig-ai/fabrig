@@ -114,6 +114,16 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
     assert!(shown.contains("talking with role T7"), "{shown}");
 }
 #[test]
+fn a_talk_keeps_only_its_own_run_times() {
+    let root = chat::talk_root("open");
+    let view = build(&root, &Tui::new(f::ADDRESS));
+    let shown = text(&view);
+    let (reply, after) = shown.split_once("Worked for 18 s · 00:00").unwrap();
+    assert!(reply.contains("That's a rule for every port."), "{shown}");
+    assert!(!reply.contains("Worked for") && !after.contains("Worked for"), "{shown}");
+}
+
+#[test]
 fn talk_budget_figures_leave_no_separator_when_hidden() {
     // Wide enough for the period wording and triager without elision.
     const COLUMNS: u16 = 120;
