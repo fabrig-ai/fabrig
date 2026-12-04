@@ -390,6 +390,8 @@ fn the_empty_path_decodes_as_the_working_directory_for_each_path_field() {
 fn each_description_states_its_facts() {
     let schemas = codec::schemas(&prompt(), &limits().stated);
     assert_path_facts(&schemas);
+    let wait = schemas.iter().find(|schema| schema.kind == ToolKind::Wait).expect("wait tool");
+    assert_eq!(wait.description.as_ref(), b"Wait for a message, not a shell job.");
     for (name, facts) in [
         (
             b"list".as_slice(),

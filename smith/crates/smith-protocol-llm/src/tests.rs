@@ -736,7 +736,7 @@ fn a_running_command_names_the_job_to_read_next() {
     };
     assert_eq!(
         render_outcome(&outcome, &tools::Namespace::One, 1024).expect("valid deterministic fixture"),
-        (b"job 3 running; use job to read the rest\nstart".as_slice().into(), false)
+        (b"job 3 running; use `job` for output and exit.\nstart".as_slice().into(), false)
     );
 }
 
@@ -837,7 +837,10 @@ fn a_commands_yield_clamp_names_the_asked_and_ceiling() {
     };
     assert_eq!(
         render_outcome(&outcome, &tools::Namespace::One, 1024).expect("valid deterministic fixture"),
-        (b"job 3 running; use job to read the rest\n[yield clamped: 90000 ms to 30000 ms]".as_slice().into(), false)
+        (
+            b"job 3 running; use `job` for output and exit.\n[yield clamped: 90000 ms to 30000 ms]".as_slice().into(),
+            false
+        )
     );
 }
 
@@ -893,7 +896,7 @@ fn a_running_command_says_its_deadline_and_yield_clamps() {
         output: tools::BytesClamp::Within,
     };
     assert_eq!(render_outcome(&outcome, &tools::Namespace::One, 1024).expect("valid deterministic fixture"),
-        (b"job 3 running; use job to read the rest\n[timeout clamped: 180000 ms to 120000 ms]\n[yield clamped: 90000 ms to 30000 ms]".as_slice().into(), false));
+        (b"job 3 running; use `job` for output and exit.\n[timeout clamped: 180000 ms to 120000 ms]\n[yield clamped: 90000 ms to 30000 ms]".as_slice().into(), false));
 }
 
 #[test]
