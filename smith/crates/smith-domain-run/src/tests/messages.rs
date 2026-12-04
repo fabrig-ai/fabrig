@@ -6,6 +6,7 @@ fn opaque_fifo_wakes_waiting_and_read_advances_only_on_main_turn() {
     let (run, conversation) = harness.running(1, 9);
     let call = Token::new(20);
     let wait = Event::Delegated {
+        jobs: None,
         conversation,
         call,
         name: crate::CallName { activation: 1, completion: 1, position: 0 },
@@ -58,6 +59,7 @@ fn opaque_fifo_wakes_waiting_and_read_advances_only_on_main_turn() {
     assert_eq!(
         harness
             .step(Event::Delegated {
+                jobs: None,
                 conversation,
                 call,
                 name: crate::CallName { activation: 1, completion: 3, position: 0 },
@@ -91,6 +93,7 @@ fn zero_waiting_time_parks_with_its_wait_result_withheld() {
     assert_eq!(
         harness
             .step(Event::Delegated {
+                jobs: None,
                 conversation,
                 call: Token::new(72),
                 name: crate::CallName { activation: 1, completion: 1, position: 0 },
@@ -135,6 +138,7 @@ fn bounded_message_and_input_at_idle_deadline_preserve_existing_fifo() {
     assert_eq!(
         harness
             .step(Event::Delegated {
+                jobs: None,
                 conversation,
                 call: Token::new(20),
                 name: crate::CallName { activation: 1, completion: 2, position: 0 },

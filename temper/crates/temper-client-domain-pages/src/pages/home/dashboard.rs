@@ -13,6 +13,7 @@ use temper_client_protocol_wire::v1::{ChangesPanel, LandingStep, ProjectStatus, 
 const LINGER: Duration = Duration::from_secs(60);
 const WIDE_ROWS: u32 = 5;
 const NARROW_ROWS: u32 = 3;
+const PHASES: usize = 6;
 
 #[derive(Debug)]
 pub(super) struct Reads {
@@ -20,6 +21,7 @@ pub(super) struct Reads {
     // Last usable summary's live names, plus names still lingering, in display order.
     names: Map<(bool, Box<[u8]>), Remembered>,
     expiry: Option<Time>,
+    phases: [PhaseMemory; PHASES],
     work: work::Kept,
 }
 
@@ -27,6 +29,32 @@ pub(super) struct Reads {
 struct Remembered {
     mark: u8,
     until: Option<Time>,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum PhaseMemory {
+    Absent,
+    Live,
+    Fading { until: Time },
+}
+
+impl PhaseMemory {
+    fn accept(self, count: u32, now: Time) -> Self {
+        if count > 0 {
+            return Self::Live;
+        }
+        match self {
+            Self::Live => Self::Fading { until: now.saturating_add(LINGER) },
+            Self::Absent | Self::Fading { .. } => self,
+        }
+    }
+
+    const fn deadline(self) -> Option<Time> {
+        match self {
+            Self::Fading { until } => Some(until),
+            Self::Absent | Self::Live => None,
+        }
+    }
 }
 
 impl Reads {
@@ -37,7 +65,13 @@ impl Reads {
             handle,
             subject: Watchable::Jig(c::Subject::Summary { project }),
         }));
-        Self { summary: Some(handle), names: Map::uncapped(), expiry: None, work: work::Kept::new() }
+        Self {
+            summary: Some(handle),
+            names: Map::uncapped(),
+            expiry: None,
+            phases: [PhaseMemory::Absent; PHASES],
+            work: work::Kept::new(),
+        }
     }
 
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
@@ -66,7 +100,11 @@ impl Reads {
             self.summary = None;
             self.names = Map::uncapped();
             self.expiry = None;
-        } else if let Some(summary) = summary(client.document(handle)) {
+            self.phases = [PhaseMemory::Absent; PHASES];
+        } else if let Some(document) = client.document(handle)
+            && document.state == State::Live
+            && let Some(summary) = summary(Some(document))
+        {
             self.accept(summary, now);
         }
         true
@@ -92,15 +130,36 @@ impl Reads {
             }
         }
         self.names = next;
+        for (phase, count) in self.phases.iter_mut().zip(phase_counts(summary)) {
+            *phase = phase.accept(count, now);
+        }
     }
 
     pub(super) fn next_deadline(&self) -> Option<Time> {
-        earliest(self.expiry, self.work.next_deadline())
+        let mut next = earliest(self.expiry, self.work.next_deadline());
+        for phase in self.phases {
+            next = earliest(next, phase.deadline());
+        }
+        next
     }
 
     pub(super) fn fire(&mut self, now: Time) -> bool {
         let work = self.work.fire(now);
-        self.expire_names(now) || work
+        let phases = self.expire_phases(now);
+        self.expire_names(now) || work || phases
+    }
+
+    fn expire_phases(&mut self, now: Time) -> bool {
+        let mut expired = false;
+        for phase in &mut self.phases {
+            if let Some(at) = phase.deadline()
+                && at <= now
+            {
+                *phase = PhaseMemory::Absent;
+                expired = true;
+            }
+        }
+        expired
     }
 
     fn expire_names(&mut self, now: Time) -> bool {
@@ -153,12 +212,13 @@ pub struct Running {
     pub names: List<NameRow>,
     pub wide_other: u64,
     pub narrow_other: u64,
-    pub queued: u32,
-    pub idle: u32,
-    pub waiting: u32,
-    pub closing: u32,
-    pub paused: u32,
-    pub stuck: u32,
+    // A visible phase is Some(count), with Some(0) held through its linger.
+    pub queued: Option<u32>,
+    pub idle: Option<u32>,
+    pub waiting: Option<u32>,
+    pub closing: Option<u32>,
+    pub paused: Option<u32>,
+    pub stuck: Option<u32>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -352,18 +412,22 @@ fn running(summary: &c::ProjectSummary, reads: &Reads) -> Running {
             })
             .expect("ordered rows fit");
     }
-    Running {
-        count,
-        names,
-        wide_other,
-        narrow_other,
-        queued: summary.queued,
-        idle: summary.idle,
-        waiting: summary.waiting,
-        closing: summary.closing,
-        paused: summary.paused,
-        stuck: summary.stuck,
+    let [queued, idle, waiting, closing, paused, stuck] = visible_phases(summary, reads);
+    Running { count, names, wide_other, narrow_other, queued, idle, waiting, closing, paused, stuck }
+}
+
+fn phase_counts(summary: &c::ProjectSummary) -> [u32; PHASES] {
+    [summary.queued, summary.idle, summary.waiting, summary.closing, summary.paused, summary.stuck]
+}
+
+fn visible_phases(summary: &c::ProjectSummary, reads: &Reads) -> [Option<u32>; PHASES] {
+    let mut visible = [None; PHASES];
+    for ((slot, count), phase) in visible.iter_mut().zip(phase_counts(summary)).zip(reads.phases) {
+        if count > 0 || phase.deadline().is_some() {
+            *slot = Some(count);
+        }
     }
+    visible
 }
 
 fn name_slots(live: u32, rows: u32) -> u32 {

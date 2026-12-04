@@ -2583,12 +2583,7 @@ fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
         for name in [b"Needs you".as_slice(), b"Decided for you", b"Where things stand"] {
             assert!(f::find(tree, Role::Region, name).is_none());
         }
-        assert_action(
-            &mut view,
-            Role::Link,
-            b"Tasks",
-            PageAct::Go { address: Address::Work { project: f::PROJECT, filter: d::WorkFilter::All } },
-        );
+        assert_action(&mut view, Role::Link, b"Tasks", PageAct::Go { address: TASKS_ADDRESS });
         let terminal = home_view_at(&root, false, wall);
         let printed = printed(&terminal);
         contains(&printed, "Brief");
@@ -3607,7 +3602,8 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
     assert_eq!(crate::act(view, id, Act::Press), Some(action));
 }
 
-const TASKS_ADDRESS: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
+const WORK_ADDRESS: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
+const TASKS_ADDRESS: Address = Address::Tasks { project: f::PROJECT, task: None };
 
 fn work_tile_root(goals: &[c::TaskLine], objects: &[c::ObjectKey]) -> d::Domain {
     let fixture = StatusFixture {
@@ -3655,11 +3651,15 @@ fn work_tile_goal(
 
 #[expect(clippy::disallowed_methods, reason = "the fixture checks each Work line's exact title and styles")]
 fn check_work_styles(view: &crate::View, rows: &[(&str, &[skein_ui::Style])], accent: bool) {
-    use crate::look::{HOME_TILE_LINE, HOME_TILE_WORK_ACCENT};
+    use crate::look::{HOME_TILE_FOOT, HOME_TILE_LINE, HOME_TILE_NUMBER, HOME_TILE_WORK_ACCENT};
     let tree = view.tree();
     let tile = subtree(tree, dashboard_tile(tree, b"Work"));
     assert_eq!(tile[0].styles.as_slice().contains(&HOME_TILE_WORK_ACCENT), accent);
-    let lines: Box<[_]> = tile.iter().filter(|node| node.styles.as_slice().contains(&HOME_TILE_LINE)).collect();
+    let direct = children(tile);
+    let [_, number, states] = direct.as_ref() else { panic!("Work has a label, number and state list") };
+    assert!(number.styles.as_slice().contains(&HOME_TILE_NUMBER));
+    assert!(!states.styles.as_slice().contains(&HOME_TILE_FOOT), "Work's list is not bottom-pinned");
+    let lines = children(subtree(tree, states.id));
     assert_eq!(lines.len(), rows.len());
     for (node, (title, styles)) in lines.iter().zip(rows) {
         assert_eq!(node.styles.as_slice(), &[&[HOME_TILE_LINE], *styles].concat());
@@ -3669,7 +3669,7 @@ fn check_work_styles(view: &crate::View, rows: &[(&str, &[skein_ui::Style])], ac
 
 fn check_work_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
     let mut terminal = status_view(root, false);
-    check_tile(&mut terminal, "Work", count, lines, TASKS_ADDRESS, false);
+    check_tile(&mut terminal, "Work", count, lines, WORK_ADDRESS, false);
     let tree = terminal.tree();
     for node in subtree(tree, dashboard_tile(tree, b"Work")) {
         assert!(node.styles.is_empty());
@@ -3717,7 +3717,7 @@ fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order(
     let mut view = status_view(&root, true);
     let lines =
         ["needs you 1", "stuck 1", "failed 2", "red on main 1", "repairing 3", "landing 5", "other 7", "other 18"];
-    check_tile(&mut view, "Work", "20", &lines, TASKS_ADDRESS, true);
+    check_tile(&mut view, "Work", "20", &lines, WORK_ADDRESS, true);
     check_work_styles(
         &view,
         &[
@@ -3765,7 +3765,7 @@ fn dashboard_work_shows_ordinary_states_at_the_narrow_limit() {
     let root = work_tile_root(&goals, &[]);
     let mut view = status_view(&root, true);
     let lines = ["moving 1", "waiting 1", "paused 1"];
-    check_tile(&mut view, "Work", "3", &lines, TASKS_ADDRESS, true);
+    check_tile(&mut view, "Work", "3", &lines, WORK_ADDRESS, true);
     check_work_styles(
         &view,
         &[
@@ -3793,7 +3793,7 @@ fn dashboard_work_fades_a_signal_row_without_accenting_the_tile() {
     check_work_styles(&status_view(&page.root, true), &[(WORK_STUCK_TITLE, &[STATE, SIGNAL])], true);
     f::home::deliver_changes(&mut page.root, page.changes, &f::home::empty_changes());
     let mut view = status_view(&page.root, true);
-    check_tile(&mut view, "Work", "0", &["stuck 0"], TASKS_ADDRESS, true);
+    check_tile(&mut view, "Work", "0", &["stuck 0"], WORK_ADDRESS, true);
     check_work_styles(&view, &[(WORK_STUCK_TITLE, &[STATE, SIGNAL, FADED])], false);
     check_work_terminal(&page.root, "0", &["stuck 0"]);
 }
@@ -3816,11 +3816,13 @@ fn check_running_styles(view: &crate::View, rows: &[(&str, &[skein_ui::Style])])
     }
 }
 
+type PhaseCell = (skein_ui::Style, &'static str, &'static str, bool);
+
 #[expect(clippy::disallowed_methods, reason = "the fixture checks the headline and both responsive footer cuts")]
-fn check_tasks_details(view: &crate::View, has_count: bool, rows: &[(&str, &str)], narrow: Option<&str>) {
+fn check_tasks_details(view: &crate::View, has_count: bool, cells: &[PhaseCell], narrow: Option<&str>) {
     use crate::look::{
-        HOME_TILE_FOOT, HOME_TILE_LINE, HOME_TILE_NARROW_ONLY, HOME_TILE_NUMBER, HOME_TILE_RUNNING,
-        HOME_TILE_TASKS_FOOT, HOME_TILE_TASKS_SUFFIX, HOME_TILE_WIDE_ONLY,
+        HOME_TILE_FADED, HOME_TILE_FOOT, HOME_TILE_LINE, HOME_TILE_NARROW_ONLY, HOME_TILE_NUMBER, HOME_TILE_RUNNING,
+        HOME_TILE_TASK_PHASES, HOME_TILE_TASKS_FOOT, HOME_TILE_TASKS_SUFFIX, HOME_TILE_WIDE_ONLY,
     };
 
     let tree = view.tree();
@@ -3833,34 +3835,52 @@ fn check_tasks_details(view: &crate::View, has_count: bool, rows: &[(&str, &str)
         assert!(subtree(tree, number.unwrap().id).contains(suffix), "running is a suffix of the number");
     }
     let foot = tile.iter().find(|node| node.styles.as_slice().contains(&HOME_TILE_TASKS_FOOT));
-    assert_eq!(foot.is_some(), narrow.is_some());
+    assert_eq!(foot.is_some(), !cells.is_empty());
     if let Some(foot) = foot {
         let names = styled(tree, HOME_TILE_RUNNING);
         assert!(!subtree(tree, names.id).contains(foot), "the foot is outside the running-name cuts");
         assert_eq!(foot.styles.as_slice(), &[HOME_TILE_FOOT, HOME_TILE_TASKS_FOOT]);
-        let lines = children(subtree(tree, foot.id));
-        let (compact, wide) = lines.split_last().unwrap();
-        assert_eq!(wide.len(), rows.len());
-        for (row, (words, title)) in wide.iter().zip(rows) {
-            assert_eq!(row.text.get(0).unwrap().text.as_ref(), words.as_bytes());
-            assert_eq!(row.hint.as_deref(), Some(title.as_bytes()));
-            assert_eq!(row.styles.as_slice(), &[HOME_TILE_LINE, HOME_TILE_WIDE_ONLY], "footer rows have no marks");
+        let cuts = children(subtree(tree, foot.id));
+        let (wide, rest) = cuts.split_first().unwrap();
+        assert_eq!(wide.styles.as_slice(), &[HOME_TILE_TASK_PHASES, HOME_TILE_WIDE_ONLY]);
+        let drawn = children(subtree(tree, wide.id));
+        assert_eq!(drawn.len(), cells.len(), "only present cells have nodes");
+        for (cell, (slot, words, title, faded)) in drawn.iter().zip(cells) {
+            assert_eq!(cell.text.get(0).unwrap().text.as_ref(), words.as_bytes());
+            assert_eq!(cell.hint.as_deref(), Some(title.as_bytes()));
+            let styles = cell.styles.as_slice();
+            if *faded {
+                assert_eq!(styles, &[HOME_TILE_LINE, *slot, HOME_TILE_FADED]);
+            } else {
+                assert_eq!(styles, &[HOME_TILE_LINE, *slot]);
+            }
         }
-        assert_eq!(compact.text.get(0).unwrap().text.as_ref(), narrow.unwrap().as_bytes());
-        assert!(compact.hint.is_none());
-        assert_eq!(compact.styles.as_slice(), &[HOME_TILE_LINE, HOME_TILE_NARROW_ONLY]);
+        if let Some(total) = narrow {
+            let [compact] = rest else { panic!("the narrow total is a full-width sibling of the wide grid") };
+            assert_eq!(compact.text.get(0).unwrap().text.as_ref(), total.as_bytes());
+            assert!(compact.hint.is_none());
+            assert_eq!(compact.styles.as_slice(), &[HOME_TILE_LINE, HOME_TILE_NARROW_ONLY]);
+        } else {
+            assert!(rest.is_empty(), "the narrow total is absent at zero");
+        }
+    } else {
+        assert!(narrow.is_none());
     }
 }
 
 const QUEUED_TITLE: &str = "wants a run, and waits for a worker, an account, or its retry after a failed attempt.";
 const IDLE_TITLE: &str =
     "an agent between turns, until a message, an answer or its sub-tasks wake it. No worker, no tokens.";
+const WAITING_TITLE: &str = "not started yet: a task it depends on isn't done, or a resource it needs is taken.";
+const CLOSING_TITLE: &str = "its work is over, and it is settling: its sub-tasks closing, its last effects going out.";
 const STUCK_TITLE: &str = "temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it.";
+const PAUSED_TITLE: &str = "a person paused it.";
 
 #[test]
 fn dashboard_draws_independent_name_and_phase_cuts() {
     use crate::look::HOME_TILE_WIDE_ONLY as WIDE;
     use crate::look::{HOME_TILE_KIND as KIND, HOME_TILE_KIND_MARKS as MARKS, HOME_TILE_NARROW_ONLY as NARROW};
+    use crate::look::{HOME_TILE_TASK_CLOSING, HOME_TILE_TASK_QUEUED, HOME_TILE_TASK_STUCK, HOME_TILE_TASK_WAITING};
 
     let mut page = tasks_dashboard();
     let names = [
@@ -3898,7 +3918,8 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
             "other 3",
             "other 8",
             "queued 2",
-            "waiting 3 · closing 4",
+            "waiting 3",
+            "closing 4",
             "stuck 1",
             "not running 10",
         ],
@@ -3920,12 +3941,10 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
         &browser,
         true,
         &[
-            ("queued 2", QUEUED_TITLE),
-            (
-                "waiting 3 · closing 4",
-                "not started yet: a task it depends on isn't done, or a resource it needs is taken. its work is over, and it is settling: its sub-tasks closing, its last effects going out.",
-            ),
-            ("stuck 1", STUCK_TITLE),
+            (HOME_TILE_TASK_QUEUED, "queued 2", QUEUED_TITLE, false),
+            (HOME_TILE_TASK_WAITING, "waiting 3", WAITING_TITLE, false),
+            (HOME_TILE_TASK_CLOSING, "closing 4", CLOSING_TITLE, false),
+            (HOME_TILE_TASK_STUCK, "stuck 1", STUCK_TITLE, false),
         ],
         Some("not running 10"),
     );
@@ -3951,7 +3970,10 @@ fn check_tasks_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
 
 #[test]
 fn dashboard_fades_a_retained_name_without_changing_its_mark() {
-    use crate::look::{HOME_TILE_FADED as FADED, HOME_TILE_KIND as KIND, HOME_TILE_KIND_MARKS as MARKS};
+    use crate::look::{
+        HOME_TILE_FADED as FADED, HOME_TILE_KIND as KIND, HOME_TILE_KIND_MARKS as MARKS, HOME_TILE_TASK_IDLE,
+        HOME_TILE_TASK_QUEUED,
+    };
 
     let mut page = tasks_dashboard();
     tile_summary(&mut page, &[(b"review", 2, 3)], [0; 6]);
@@ -3961,33 +3983,82 @@ fn dashboard_fades_a_retained_name_without_changing_its_mark() {
         &mut browser,
         "Tasks",
         "7",
-        &["review 0", "job 7", "queued 1 · idle 3", "not running 4"],
+        &["review 0", "job 7", "idle 3", "queued 1", "not running 4"],
         TASKS_ADDRESS,
         true,
     );
     check_running_styles(&browser, &[("review 0", &[KIND, MARKS[2], FADED]), ("job 7", &[KIND])]);
-    let title = "wants a run, and waits for a worker, an account, or its retry after a failed attempt. an agent between turns, until a message, an answer or its sub-tasks wake it. No worker, no tokens.";
-    check_tasks_details(&browser, true, &[("queued 1 · idle 3", title)], Some("not running 4"));
+    check_tasks_details(
+        &browser,
+        true,
+        &[(HOME_TILE_TASK_IDLE, "idle 3", IDLE_TITLE, false), (HOME_TILE_TASK_QUEUED, "queued 1", QUEUED_TITLE, false)],
+        Some("not running 4"),
+    );
     check_tasks_terminal(&page.root, "7 running", &["review 0", "job 7", "queued 1 · idle 3"]);
 }
 
 #[test]
-fn dashboard_removes_the_footer_when_counts_return_to_zero() {
+fn dashboard_keeps_phase_cells_in_their_slots_when_other_cells_appear() {
+    use crate::look::{HOME_TILE_TASK_CLOSING, HOME_TILE_TASK_PAUSED, HOME_TILE_TASK_QUEUED, HOME_TILE_TASK_WAITING};
+    let mut page = tasks_dashboard();
+    let queued = (HOME_TILE_TASK_QUEUED, "queued 2", QUEUED_TITLE, false);
+    let paused = (HOME_TILE_TASK_PAUSED, "paused 5", PAUSED_TITLE, false);
+    tile_summary(&mut page, &[], [2, 0, 0, 0, 5, 0]);
+    check_tasks_details(&status_view(&page.root, true), true, &[queued, paused], Some("not running 7"));
+
+    tile_summary(&mut page, &[], [2, 0, 3, 4, 5, 0]);
+    check_tasks_details(
+        &status_view(&page.root, true),
+        true,
+        &[
+            queued,
+            (HOME_TILE_TASK_WAITING, "waiting 3", WAITING_TITLE, false),
+            (HOME_TILE_TASK_CLOSING, "closing 4", CLOSING_TITLE, false),
+            paused,
+        ],
+        Some("not running 14"),
+    );
+}
+
+#[test]
+fn dashboard_fades_only_the_falling_phase_and_omits_a_zero_narrow_sum() {
+    use crate::look::{HOME_TILE_TASK_IDLE, HOME_TILE_TASK_PAUSED, HOME_TILE_TASK_QUEUED, HOME_TILE_TASK_STUCK};
+    let mut page = tasks_dashboard();
+    tile_summary(&mut page, &[], [2, 7, 0, 0, 0, 0]);
+    tile_summary(&mut page, &[], [0, 7, 0, 0, 0, 0]);
+    let idle = (HOME_TILE_TASK_IDLE, "idle 7", IDLE_TITLE, false);
+    check_tasks_details(
+        &status_view(&page.root, true),
+        true,
+        &[idle, (HOME_TILE_TASK_QUEUED, "queued 0", QUEUED_TITLE, true)],
+        Some("not running 7"),
+    );
+    check_tasks_terminal(&page.root, "0 running", &["queued 0 · idle 7"]);
+
+    let now = skein_lib::Time::ZERO.saturating_add(skein_lib::Duration::from_secs(60));
+    let env = skein_lib::Env { now, wall: f::NOW, limits: home_limits() };
+    d::fire(&mut page.root, &env, &mut Queue::uncapped());
+    check_tasks_details(&status_view(&page.root, true), true, &[idle], Some("not running 7"));
+    check_tasks_terminal(&page.root, "0 running", &["idle 7"]);
+
+    // A separate summary sequence at fixture time zero leaves the wide and terminal cuts with only lingers.
     let mut page = tasks_dashboard();
     tile_summary(&mut page, &[], [0, 3, 0, 0, 5, 1]);
-    let mut browser = status_view(&page.root, true);
-    let browser_lines = &["idle 3", "paused 5 · stuck 1", "not running 9"];
-    check_tile(&mut browser, "Tasks", "0", browser_lines, TASKS_ADDRESS, true);
-    let paused_stuck = "a person paused it. temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it.";
-    check_tasks_details(
-        &browser,
-        true,
-        &[("idle 3", IDLE_TITLE), ("paused 5 · stuck 1", paused_stuck)],
-        Some("not running 9"),
-    );
-    check_tasks_terminal(&page.root, "0 running", &browser_lines[..2]);
-
+    check_tasks_terminal(&page.root, "0 running", &["idle 3", "paused 5 · stuck 1"]);
     tile_summary(&mut page, &[], [0; 6]);
+    check_tasks_details(
+        &status_view(&page.root, true),
+        true,
+        &[
+            (HOME_TILE_TASK_IDLE, "idle 0", IDLE_TITLE, true),
+            (HOME_TILE_TASK_STUCK, "stuck 0", STUCK_TITLE, true),
+            (HOME_TILE_TASK_PAUSED, "paused 0", PAUSED_TITLE, true),
+        ],
+        None,
+    );
+    check_tasks_terminal(&page.root, "0 running", &["idle 0", "paused 0 · stuck 0"]);
+
+    d::fire(&mut page.root, &env, &mut Queue::uncapped());
     let mut browser = status_view(&page.root, true);
     check_tile(&mut browser, "Tasks", "0", &[], TASKS_ADDRESS, true);
     check_tasks_details(&browser, true, &[], None);
@@ -4497,14 +4568,7 @@ fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     assert!(f::find(view.tree(), Role::Link, b"Needs you 1").is_none());
     let foot = home_foot(view.tree());
     assert_eq!(f::nodes_text(subtree(view.tree(), foot.id)), landing);
-    check_tile(
-        &mut view,
-        "Tasks",
-        "1",
-        &["job 1"],
-        Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
-        true,
-    );
+    check_tile(&mut view, "Tasks", "1", &["job 1"], TASKS_ADDRESS, true);
 
     watch_event(
         &mut page.root,

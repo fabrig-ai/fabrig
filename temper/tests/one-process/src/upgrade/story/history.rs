@@ -168,6 +168,8 @@ fn live_layout(
     true
 }
 
+const IMPLEMENTER: u32 = 2;
+
 /// Release the named stock defaults, holding prior charter revisions for live tasks.
 #[expect(clippy::too_many_lines, reason = "the release comparison names every allowed setting row change")]
 fn stock_release(
@@ -182,8 +184,9 @@ fn stock_release(
     use skein_lib::Reader;
     const STATUS: u32 = 9;
     const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
-    // Charter number and the only parts whose words change, in addition to the shared words.
-    const CHARTERS: [(u32, &[usize]); 7] = [
+    // Each number is paired with the parts whose words change in addition to the shared words.
+    const CHARTERS: [(u32, &[usize]); 8] = [
+        (IMPLEMENTER, &[]),
         (5, &[0, 2, 3]), // Designer's first wake, results and reds.
         (STATUS, &[]),
         (13, &[1]),
@@ -327,6 +330,7 @@ fn stock_release(
         );
         changed.extend([default, kept]);
     }
+    let delegation_released = !defaults.is_empty();
     for ((setting, row, mut expected), item) in defaults.into_iter().zip(delegation_items) {
         let setting_key = settings::Key::Default(setting);
         expected.revision = newest;
@@ -344,11 +348,13 @@ fn stock_release(
         );
         changed.insert(row);
     }
-    // Existing project delegations gain only missing executors in brought order,
-    // rather than taking the stock default's executor order.
-    let project = keys::encode(&Key::People(jig_domain_people::Key::Policy(1)), 64).expect("project policy key");
-    project_executors(source, target, &project);
-    changed.insert(project.into_vec());
+    if delegation_released {
+        // Existing project delegations gain only missing executors in brought order,
+        // rather than taking the stock default's executor order.
+        let project = keys::encode(&Key::People(jig_domain_people::Key::Policy(1)), 64).expect("project policy key");
+        project_executors(source, target, &project);
+        changed.insert(project.into_vec());
+    }
     changed
 }
 
@@ -518,6 +524,13 @@ fn release_words(
     parts: &[usize],
 ) {
     assert_ne!(charter.policy.instructions, stock.policy.instructions);
+    if stock.number == IMPLEMENTER {
+        const NEXT: &str = " `finish` runs the delivery checks.";
+        const SENTENCE: &str = " Run checks in the foreground unless you have other work; if `shell` yields, collect its exit with `job`, not `wait`.";
+        let old = core::str::from_utf8(&charter.policy.instructions).expect("kept implementer words");
+        let expected = old.replacen(NEXT, &format!("{SENTENCE}{NEXT}"), 1);
+        assert_eq!(stock.policy.instructions.as_ref(), expected.as_bytes(), "only the test rule gains a sentence");
+    }
     charter.policy.instructions.clone_from(&stock.policy.instructions);
     assert_eq!(charter.parts.as_slice().len(), stock.parts.len());
     for (index, (old, new)) in charter.parts.iter_mut().zip(&stock.parts).enumerate() {

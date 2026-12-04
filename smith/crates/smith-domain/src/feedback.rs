@@ -52,6 +52,9 @@ pub fn feedback(returned: Returned, max_bytes: u64) -> Result<Feedback, Feedback
         Returned::Crossed { text } | Returned::Waited { text } => {
             return unchanged(text, false, max_bytes);
         }
+        Returned::Refused { refusal: run::AskRefusal::JobsHeld { instruction } } => {
+            return unchanged(instruction, error, max_bytes);
+        }
         Returned::Withheld => return Err(FeedbackRefusal::Withheld),
         returned @ (Returned::HostUnknown
         | Returned::HostTooLarge { .. }
@@ -234,6 +237,7 @@ fn render_ask_refusal(text: &mut Text, refusal: &run::AskRefusal) {
         run::AskRefusal::Model { .. } => b"model",
         run::AskRefusal::Unworkable => b"unworkable",
         run::AskRefusal::Over => b"over",
+        run::AskRefusal::JobsHeld { .. } => unreachable!("job collection instructions are forwarded intact"),
     });
     match refusal {
         run::AskRefusal::TooLarge { bound } => {
@@ -251,7 +255,8 @@ fn render_ask_refusal(text: &mut Text, refusal: &run::AskRefusal) {
         | run::AskRefusal::TooMany
         | run::AskRefusal::UnknownLlm
         | run::AskRefusal::Unworkable
-        | run::AskRefusal::Over => {}
+        | run::AskRefusal::Over
+        | run::AskRefusal::JobsHeld { .. } => {}
     }
 }
 

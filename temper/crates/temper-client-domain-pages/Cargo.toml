@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 temper-client-domain-forge.workspace = true
 jig-client.workspace = true
+jig-domain-contract.workspace = true
 jig-client-protocol-link.workspace = true
 jig-client-protocol-wire.workspace = true
 skein-json.workspace = true

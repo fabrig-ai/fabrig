@@ -11,7 +11,7 @@ use super::{
 };
 use crate::call::Work;
 use crate::charter::Mode;
-use crate::{Domain, Limits, Request, Stop, agent, prompt};
+use crate::{Domain, HeldJobs, Limits, Request, Stop, agent, prompt};
 
 pub(crate) fn yielded(
     domain: &mut Domain,
@@ -19,6 +19,7 @@ pub(crate) fn yielded(
     conversation: Token,
     stop: Stop,
     text: &[u8],
+    jobs: Option<HeldJobs>,
     out: &mut Queue<Request>,
 ) {
     let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls, alarms, facts, ready } = domain;
@@ -52,7 +53,7 @@ pub(crate) fn yielded(
         State::Working { reply_to, main } => {
             assert!(main == id, "a conversation with no asker is main");
             assert!(conversation.calls == 0, "a main yield follows every call terminal");
-            yielded_working(run, conversations, Yielding { reply_to, main, peer }, stop, text, env, out)
+            yielded_working(run, conversations, Yielding { reply_to, main, peer, jobs }, stop, text, env, out)
         }
 
         State::Awaiting { .. }
@@ -72,6 +73,7 @@ struct Yielding {
     reply_to: ReplyTo,
     main: Id<Conversation>,
     peer: Token,
+    jobs: Option<HeldJobs>,
 }
 
 fn yielded_working(
@@ -139,7 +141,7 @@ fn yielded_finishing(
     env: &Env<Limits>,
     out: &mut Queue<Request>,
 ) -> State {
-    let Yielding { reply_to, main, peer } = yielding;
+    let Yielding { reply_to, main, peer, jobs: _ } = yielding;
     match final_remaining(run, env.now) {
         Ok(()) if run.inbox.has_queued() => continue_messages(run, reply_to, main, peer, &env.limits, out),
         Ok(()) => {
@@ -161,7 +163,9 @@ fn yielded_listening(
     env: &Env<Limits>,
     out: &mut Queue<Request>,
 ) -> State {
-    if run.charter.waiting == Duration::ZERO {
+    if let Some(jobs) = yielding.jobs {
+        say(yielding.reply_to, yielding.main, yielding.peer, prompt::collect_jobs(jobs), out)
+    } else if run.charter.waiting == Duration::ZERO {
         yielded_parked(run, conversations, yielding, out)
     } else {
         out.push(Request::Waiting { host_run: run.host_name, read: run.inbox.fence() });
@@ -181,7 +185,7 @@ fn yielded_nudged(
     limits: &Limits,
     out: &mut Queue<Request>,
 ) -> State {
-    let Yielding { reply_to, main, peer } = yielding;
+    let Yielding { reply_to, main, peer, jobs: _ } = yielding;
     match nudge(run, stop, limits) {
         Ok(()) => say(reply_to, main, peer, prompt::nudge(run.charter.mode, stop, run.nudges, limits.nudges), out),
         Err(failure) => wind_down(conversations, reply_to, main, failed_ending(failure), out),

@@ -210,7 +210,7 @@ fn activation(
 fn drive(
     draw: Draw,
     settings: &Settings,
-    first_charter: run::Charter,
+    mut first_charter: run::Charter,
     number: u64,
     ledger: &mut FaultLedger,
     reached: &mut Reached,
@@ -235,6 +235,11 @@ fn drive(
     };
     let kind = draw.kind;
     let host_tools = !first_charter.grants.host_tools.is_empty();
+    if kind == JOB_RUNNING {
+        // One ordinary shell completion, then a permitted wait in the reserve.
+        first_charter.budget.turns = 2;
+        first_charter.reserve.turns = 1;
+    }
     let mut first = activation(draw, settings, first_charter, number, workspace.clone(), fixture.checkout);
     if draw.cut() {
         first.tell_parts();

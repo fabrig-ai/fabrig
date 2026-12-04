@@ -82,7 +82,10 @@
   bound, enabled node in the dialog naming Escape; with none, it does
   nothing. The page part prevents the dialog's own closing: a dialog
   closes when the tree removes it, and one the browser closes on its own
-  while it is in the tree is shown again. Outside every open dialog,
+  while it is in the tree is shown again. A dialog that folds away
+  also routes a backdrop press through that same cancel act; it does
+  not deliver the press to the page underneath. A press on the
+  dialog itself or a drag out of it is not a backdrop press. Outside every open dialog,
   the Escape key's `keydown` while the focus is in a `<form>` presses
   the first bound, enabled node naming Escape in the innermost form
   holding the focus (`../README.md`, 6.1), its default prevented; where

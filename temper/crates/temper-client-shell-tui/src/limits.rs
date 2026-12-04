@@ -4,7 +4,7 @@ use skein_ui_screen::Size;
 use temper_client_shell_terminal::limits as native;
 
 pub const MOST: Size = Size { rows: 200, columns: 500 };
-pub const PASTE: u32 = 512;
+pub const LINK: u32 = 512;
 pub const BACKGROUND: Duration = Duration::from_millis(200);
 pub const INTERVAL: Duration = Duration::from_millis(20);
 pub const RETURNS: usize = 4;
@@ -28,8 +28,8 @@ pub fn tui() -> Limits {
 }
 
 fn stock(native: &native::Limits, tree: &skein_ui::Limits) -> Limits {
-    let view = temper_client_tui::limits(&native.client, tree, PASTE).expect("TUI view capacities are checked");
-    Limits { native: *native, view, most: MOST, paste: PASTE, interval: INTERVAL }
+    let view = temper_client_tui::limits(&native.client, tree, LINK).expect("TUI view capacities are checked");
+    Limits { native: *native, view, most: MOST, paste: native.client.client.domain.long_text, interval: INTERVAL }
 }
 
 /// Stock bounds and words pass the same checks as configured bounds, without rebuilding the words.
@@ -48,7 +48,7 @@ pub fn valid(limits: &Limits) -> bool {
 /// Validate once and keep the words for the host's view.
 pub(crate) fn checked(limits: &Limits) -> Option<temper_client_tui::words::Words> {
     let (view, words) = native::checked(&limits.native)?;
-    let required = temper_client_tui::limits(&limits.native.client, &view.tree, limits.paste)?;
+    let required = temper_client_tui::limits(&limits.native.client, &view.tree, LINK)?;
     checked_words(limits, &required, words)
 }
 
@@ -67,7 +67,7 @@ fn checked_words(
         && limits.view.bindings >= required.bindings
         && limits.most.rows > 0
         && limits.most.columns > 0
-        && limits.paste > 0
+        && limits.paste == limits.native.client.client.domain.long_text
         && limits.interval > Duration::ZERO
         && skein_ui_screen_terminal::Terminal::operations(&terminal(
             limits,

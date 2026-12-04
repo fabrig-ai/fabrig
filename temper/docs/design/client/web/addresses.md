@@ -15,6 +15,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | `Changes { project }` | `/projects/<project>/changes` |
   | `Waits { project, filter }` | `/projects/<project>/waits`, and its filter's query (`../pages/waits.md`, 1) |
   | `Work { project, filter }` | `/projects/<project>/work` |
+  | `Tasks { project, task }` | `/projects/<project>/tasks`, with `?task=N` for the open sheet (`../pages/tasks.md`, 1) |
   | `Settings { project }` | `/projects/<project>/settings` |
   | `Repositories { project }` | `/projects/<project>/settings/repositories` |
   | `Models { project }` | `/projects/<project>/settings/models` |
@@ -72,7 +73,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   address is replaced with the printed one. It reads numbers, not the
   person's projects: a project the person isn't in shows an empty
   inbox, which its unfiltered address undoes. The inbox's filter, the chats
-  list's (below), the welcome's step,
+  list's (below), the open task on Tasks, the welcome's step,
   `ConnectForge`'s choice, `ConnectModel`'s way (below),
   `Approve`'s code (below) and
   `Authorize`'s query, kept as it came and never printed again, alone
@@ -177,6 +178,11 @@ The browser's addresses and navigation are split from [the browser overview](REA
   (`../pages/accounts.md`, 1, and `../pages/accounts-words.md`, 1). That a client opens at the inbox
   (`../root.md`, 1.4) is the terminal's: in a browser the address is the
   browser's, and the client keeps no record of its own.
+- **The Tasks sheet's address** changes in place for the same project.
+  Opening or closing it does not scroll to the main heading or mount a
+  new list, including on back or forward between those addresses. An
+  explicit open or close is a history entry, not a traversal, even
+  when the sheet was opened directly from a link.
 - **A heading drawn after its page** (the answer of 2026-11-06 to the
   `ui-composer-focus` task `composer-focus`): a new entry whose level-1 heading
   isn't drawn yet, as a chat's isn't until its task is read, has the focus on the

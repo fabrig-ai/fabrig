@@ -603,7 +603,10 @@ fn tasks_fits_both_full_cuts_in_the_stock_tiles() {
         let values = property_values(&selector, "line-height");
         let [leading] = values.as_slice() else { panic!("one Tasks line-height for {selector}") };
         let leading: f64 = leading.strip_suffix("px").unwrap().parse().unwrap();
+        assert_eq!(leading, 14.5, "the {container} rows keep their leading");
         assert!(leading >= ROW_FONT, "the {container} rows must not clip their font");
+        assert_eq!(property_values(&selector, "overflow"), ["visible"], "leave descenders whole in {container}");
+        assert_eq!(property_values(&selector, "overflow-x"), ["clip"], "clip only sideways in {container}");
         leading
     };
     let running = ".temper-home-tile-running";
@@ -611,16 +614,38 @@ fn tasks_fits_both_full_cuts_in_the_stock_tiles() {
     assert_eq!(property_values(running, "flex-direction"), ["column"]);
     assert!(property_values(running, "margin-block-start").is_empty(), "the names start under the number");
     let name = row_leading(running);
-    let foot = row_leading(".temper-home-tile-tasks-foot");
+    let phases = ".temper-home-tile-task-phases";
+    assert_eq!(property_values(phases, "display"), ["grid"]);
+    assert_eq!(property_values(phases, "grid-template-columns"), ["repeat(2, minmax(0, 1fr))"]);
+    assert_eq!(property_values(phases, "column-gap"), ["8px"]);
+    assert_eq!(property_values(phases, "grid-template-rows"), ["repeat(3, 14.5px)"]);
+    assert_eq!(
+        property_values(phases, "grid-template-areas"),
+        ["\"idle queued\" \"waiting closing\" \"stuck paused\""]
+    );
+    for phase in ["idle", "queued", "waiting", "closing", "stuck", "paused"] {
+        assert_eq!(property_values(&format!(".temper-home-tile-task-{phase}"), "grid-area"), [phase]);
+    }
+    let wide_foot = row_leading(phases);
+    let narrow_foot = row_leading(".temper-home-tile-tasks-foot");
+    let compact = ".temper-home-tile-tasks-foot > .temper-home-tile-narrow-only";
+    assert_eq!(property_values(compact, "inline-size"), ["100%"]);
+    let wide_only = ".temper-home-tile-wide-only";
+    let narrow_only = ".temper-home-tile-narrow-only";
+    assert_eq!(property_values(narrow_only, "display"), ["none", "block"]);
+    assert!(media_blocks("@media (max-width: 760px)").into_iter().any(|body| {
+        property_values_in(body, wide_only, "display") == ["none"]
+            && property_values_in(body, narrow_only, "display") == ["block"]
+    }));
     let suffix = ".temper-home-tile-tasks-suffix";
     assert_eq!(property_values(suffix, "font"), ["13.5px/1.2 var(--gf-sans)"]);
     assert_eq!(property_values(suffix, "color"), ["var(--gf-muted)"]);
     assert_eq!(property_values(suffix, "margin-inline-start"), ["6px"]);
     assert!(property_values(suffix, "display").is_empty(), "the suffix stays inline with the number");
     for (tile, headline, names, footer) in
-        [(WIDE_TILE, WIDE_HEADLINE, 5.0, 3.0), (NARROW_TILE, NARROW_HEADLINE, 3.0, 1.0)]
+        [(WIDE_TILE, WIDE_HEADLINE, 5.0, 3.0 * wide_foot), (NARROW_TILE, NARROW_HEADLINE, 3.0, narrow_foot)]
     {
-        let used = TILE_INSETS + LABEL_BLOCK + headline + names * name + footer * foot;
+        let used = TILE_INSETS + LABEL_BLOCK + headline + names * name + footer;
         assert!(used <= tile, "Tasks needs {used}px in the stock {tile}px tile");
     }
 }

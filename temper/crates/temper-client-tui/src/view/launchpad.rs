@@ -204,6 +204,7 @@ fn project(root: &Domain, me: &c::Me) -> Option<u32> {
         | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
+        | Address::Tasks { .. }
         | Address::Changes { .. }
         | Address::Settings { .. }
         | Address::Models { .. }

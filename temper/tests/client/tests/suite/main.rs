@@ -21,6 +21,7 @@ mod clearing;
 mod composer;
 mod connect_forge;
 mod connect_model;
+mod dashboard;
 mod delete_project;
 mod dismissed;
 mod follows;
@@ -50,6 +51,7 @@ mod status;
 mod stories;
 mod task;
 mod task_tree;
+mod tasks_census;
 mod team;
 mod terminal;
 mod terminal_approval;
@@ -64,6 +66,7 @@ mod fuzzy {
     mod how;
     mod public_address;
     mod rail_and_work;
+    mod tasks;
     mod team;
     mod tell;
 }

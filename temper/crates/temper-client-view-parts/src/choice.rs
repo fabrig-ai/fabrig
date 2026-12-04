@@ -80,6 +80,7 @@ pub fn banner(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings
             | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
+            | Address::Tasks { .. }
             | Address::Ask { .. }
             | Address::Tell { .. }
             | Address::Adopt { .. } => false,

@@ -19,6 +19,11 @@ impl Jobs {
         Self { highest: 0, calls: Map::with_capacity(capacity) }
     }
 
+    fn uncollected(&self) -> Option<(u32, u32)> {
+        let (first, _) = self.calls.first()?;
+        Some((*first, self.calls.len()))
+    }
+
     pub(super) fn answered(&mut self, result: &Returned, metadata: ToolCall) {
         match result {
             Returned::Owned { outcome } => match outcome {
@@ -64,6 +69,11 @@ impl Jobs {
             Returned::Text { .. } | Returned::Invalid { .. } | Returned::NotRun { .. } | Returned::Withdrawn => {}
         }
     }
+}
+
+pub(crate) fn uncollected(domain: &Domain, session: Token) -> Option<(u32, u32)> {
+    let id = addressed(&domain.sessions, session)?;
+    domain.sessions.get(id).expect("addressed session").conversation.jobs.uncollected()
 }
 
 pub(crate) fn cancel(domain: &mut Domain, env: &Env<Limits>, session: Token, out: &mut Queue<Request>) {

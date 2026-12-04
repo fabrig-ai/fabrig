@@ -29,6 +29,8 @@ mod push;
 pub mod records;
 #[cfg(any(target_arch = "wasm32", test))]
 mod reload;
+#[cfg(any(target_arch = "wasm32", test))]
+mod viewport;
 
 /// Path to the browser bundle's first stylesheet.
 pub const MAIN_CSS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/temper.css");
@@ -82,7 +84,7 @@ pub struct Shell<P: ShellPlatform> {
     timer: P::Timer,
     title: title::web::Title,
     heading_focus: focus::HeadingFocus,
-    new_page: bool,
+    viewport: Option<host::Viewport>,
 }
 #[cfg(target_arch = "wasm32")]
 pub trait ShellPlatform: platform::Platform {
@@ -233,7 +235,7 @@ fn start_signed_in(settings: internal::Internal) {
         timer,
         title: title::web::Title::default(),
         heading_focus: focus::HeadingFocus::new(),
-        new_page: false,
+        viewport: None,
     };
     push::state(Rc::clone(&inbox));
     inbox.start(Box::new(move |inbox| shell.turn(inbox)));
@@ -285,7 +287,7 @@ impl<P: ShellPlatform> Shell<P> {
             timer,
             title: title::web::Title::default(),
             heading_focus: focus::HeadingFocus::new(),
-            new_page: false,
+            viewport: None,
         }
     }
     /// The page's platform, for its frame's controls and figures.
@@ -300,13 +302,10 @@ impl<P: ShellPlatform> Shell<P> {
     fn turn(&mut self, inbox: &Inbox<Report>) {
         let now = self.begin();
         while let Some(report) = inbox.next() {
-            if let Some(shown) = self.report(inbox, report) {
-                self.new_page = shown;
-            }
+            self.report(inbox, report);
         }
         if self.host.draws_turn() {
-            let new_page = std::mem::take(&mut self.new_page);
-            self.draw(new_page, now);
+            self.draw(now);
         } else if !reload::page(&self.host) {
             self.finish(None, now);
         }
@@ -319,8 +318,8 @@ impl<P: ShellPlatform> Shell<P> {
         self.host.clocks(now, wall);
         now
     }
-    /// Carries one host report in order; navigation says whether a new page shows.
-    pub fn report(&mut self, inbox: &Inbox<Report>, report: Report) -> Option<bool> {
+    /// Carries one host report in order and holds its viewport policy for the draw.
+    pub fn report(&mut self, inbox: &Inbox<Report>, report: Report) {
         let read_exchange = match &report {
             Report::Fetch(report) => adapter::read_on_exchange(report),
             Report::Push(_)
@@ -345,7 +344,7 @@ impl<P: ShellPlatform> Shell<P> {
                 fetch::Report::StreamOpened | fetch::Report::StreamRefused { .. } | fetch::Report::StreamPiece { .. }
             )
         );
-        let report = self.host_report(report)?;
+        let Some(report) = self.host_report(report) else { return };
         let duties = if let Some(recorder) = &mut self.recorder {
             recorder.report(&mut self.host, &self.page.borrow(), report)
         } else {
@@ -355,36 +354,44 @@ impl<P: ShellPlatform> Shell<P> {
             let document = web_sys::window().expect("window").document().expect("document");
             night(&document, self.host.night());
         }
-        let navigates = duties.show.is_some();
-        let shown = self.carry(inbox, duties, read_on, read_exchange);
-        navigates.then_some(shown)
+        self.carry(inbox, duties, read_on, read_exchange);
     }
     /// The worker page draws only when this view or its time words need a build.
     pub fn needs_draw(&self) -> bool {
         self.host.needs_draw()
     }
     /// Keep the non-drawing duties of a turn that carried reports for an unchanged view.
-    pub fn finish_unchanged(&mut self, new_page: bool, now: skein_lib::Time) {
+    pub fn finish_unchanged(&mut self, now: skein_lib::Time) {
         if !reload::page(&self.host) {
             // A navigation can fold disclosures even when it needs no patches.
-            self.dom.apply(&[]);
-            self.finish(Some((&[], new_page)), now);
+            let viewport = self.patch(&[]);
+            self.finish(Some((&[], viewport)), now);
         }
     }
     /// Keep the deadline on frame-only turns, which carry no shell reports.
     pub fn retime(&mut self, now: skein_lib::Time) {
         self.platform.timer(&mut self.timer, self.host.deadline(), now);
     }
-    pub fn draw(&mut self, new_page: bool, now: skein_lib::Time) {
+    pub fn draw(&mut self, now: skein_lib::Time) {
         if reload::page(&self.host) {
             return;
         }
         let mut ops = Vec::new();
         self.host.draw(&mut self.page.borrow_mut(), &mut ops);
-        self.dom.apply(&ops);
+        let viewport = self.patch(&ops);
         let document = web_sys::window().expect("window").document().expect("document");
         forge_links(&document);
-        self.finish(Some((&ops, new_page)), now);
+        self.finish(Some((&ops, viewport)), now);
+    }
+
+    fn patch(&mut self, ops: &[skein_ui_web::page::Op]) -> host::Viewport {
+        let viewport = self.viewport.take().unwrap_or(host::Viewport::Restore);
+        if viewport == host::Viewport::Keep {
+            self.dom.apply_keeping_scroll(ops);
+        } else {
+            self.dom.apply(ops);
+        }
+        viewport
     }
     /// The host's report, or none for the shell's recording marks and saves; the timer told it fired.
     fn host_report(&mut self, report: Report) -> Option<host::Report> {
@@ -425,14 +432,8 @@ impl<P: ShellPlatform> Shell<P> {
         }
         .into()
     }
-    /// Carries one report's requests, navigation, store writes and stream read; returns whether a new page shows.
-    fn carry(
-        &mut self,
-        inbox: &Inbox<Report>,
-        duties: host::Duties,
-        read_on: bool,
-        read_exchange: Option<u32>,
-    ) -> bool {
+    /// Carries one report's requests, navigation, store writes and stream read.
+    fn carry(&mut self, inbox: &Inbox<Report>, duties: host::Duties, read_on: bool, read_exchange: Option<u32>) {
         // Push permission is asked inside the press event, before any asynchronous work.
         for duty in &duties.push {
             push::carry(Rc::clone(&self.push_inbox), *duty);
@@ -498,16 +499,20 @@ impl<P: ShellPlatform> Shell<P> {
         if read_on {
             platform::Platform::read_on(&mut self.platform);
         }
-        if let Some((path, replace)) = duties.show {
-            self.history.show(&path, replace);
-            return !replace;
+        match viewport::entry(duties.show, duties.viewport) {
+            Some(viewport::Entry::Show { path, replace, keep: true }) => self.history.show_kept(&path, replace),
+            Some(viewport::Entry::Show { path, replace, keep: false }) => self.history.show(&path, replace),
+            Some(viewport::Entry::Checkpoint) => self.history.keep(),
+            None => {}
         }
-        false
+        if let Some(viewport) = duties.viewport {
+            self.viewport = Some(viewport);
+        }
     }
-    fn finish(&mut self, drawn: Option<(&[skein_ui_web::page::Op], bool)>, now: skein_lib::Time) {
+    fn finish(&mut self, drawn: Option<(&[skein_ui_web::page::Op], host::Viewport)>, now: skein_lib::Time) {
         let window = web_sys::window().expect("window");
         let document = window.document().expect("document");
-        let heading = document.query_selector("main h1").expect("heading selector");
+        let mut heading = document.query_selector("main h1").expect("heading selector");
         let words = if document.query_selector("main.temper-home").expect("Home selector").is_some() {
             "Home".to_owned()
         } else if document.query_selector("main.temper-welcome").expect("Welcome selector").is_some() {
@@ -518,10 +523,7 @@ impl<P: ShellPlatform> Shell<P> {
         // Session storage survives reload, but closing the tab loses its requests.
         let closing_loses = records::closing_loses(&self.store.read_all(&self.platform));
         self.title.set(words.as_bytes(), b"temper", b"en", closing_loses);
-        if let Some((ops, new_page)) = drawn {
-            if new_page {
-                window.scroll_to_with_x_and_y(0.0, 0.0);
-            }
+        if let Some((ops, viewport)) = drawn {
             let requested = ops.iter().any(|op| match op {
                 skein_ui_web::page::Op::Focus { node } => {
                     self.host.tree().nodes().iter().any(|made| made.id == *node && made.focus.is_some())
@@ -544,8 +546,16 @@ impl<P: ShellPlatform> Shell<P> {
                 | skein_ui_web::page::Op::ScrollScreen { .. }
                 | skein_ui_web::page::Op::Component { .. } => false,
             });
-            self.heading_focus.finish(&document, heading, new_page, requested);
-            self.history.restore();
+            for effect in viewport.after_patches() {
+                match *effect {
+                    viewport::Effect::Top => window.scroll_to_with_x_and_y(0.0, 0.0),
+                    viewport::Effect::Heading { new_page } => {
+                        self.heading_focus.finish(&document, heading.take(), new_page, requested);
+                    }
+                    viewport::Effect::CancelHeading => self.heading_focus.cancel(),
+                    viewport::Effect::Restore => self.history.restore(),
+                }
+            }
         }
         let deadline = self.host.deadline();
         if let Some(recorder) = &mut self.recorder {

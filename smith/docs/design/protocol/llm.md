@@ -211,6 +211,8 @@ program backend sends none of these messages, keeping its own history
     `stop`, which
     stops the job and answers its end; and `jobs`, the most a session
     may hold, a job holding its place until an answer reports its end;
+  - `wait`: “Wait for a message, not a shell job.” A local job's end is
+    collected with `job`; it is not a message to the run;
   - `search`: that it runs `rg`, and that its `pattern` is a regular
     expression;
   - each path field: that `.` and the empty path both name the working
@@ -354,8 +356,9 @@ program backend sends none of these messages, keeping its own history
     of its edits and why;
   - a command's exit, and the head and tail of its output, saying what was
     dropped between them;
-  - a command answered `running`: its job's number, its output so far,
-    and that `job` reads the rest; a job's output since its last answer,
+  - a command answered `running` names its job and the action to take:
+    “job N running; use `job` for output and exit.” Its output so far
+    follows. A `job` answer gives its output since its last answer,
     then `running`, or its end: its exit, its deadline passed, stopped
     or cancelled;
   - a request clamped to a ceiling, saying so and naming the ceiling;

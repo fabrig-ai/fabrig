@@ -3894,8 +3894,12 @@ fn summary_event(f: &mut Fixture, now: Time, delivery: c::WatchEvent) -> Queue<R
     event_at(&mut f.root, now, Event::Client { event: jig_client::Event::Up { up } })
 }
 
+fn summary_at(f: &mut Fixture, now: Time, summary: c::ProjectSummary) {
+    summary_event(f, now, c::WatchEvent::Delivered(c::Delivery::Summary(summary)));
+}
+
 fn running_at(f: &mut Fixture, now: Time, names: &[(&str, u32, u8)]) {
-    summary_event(f, now, c::WatchEvent::Delivered(c::Delivery::Summary(running_summary(names, 0, 0))));
+    summary_at(f, now, running_summary(names, 0, 0));
 }
 
 #[test]
@@ -3903,18 +3907,18 @@ fn running_at(f: &mut Fixture, now: Time, names: &[(&str, u32, u8)]) {
 fn dashboard_selects_ranked_running_names_but_displays_them_in_fixed_order() {
     let names = [("job", 9, 0), ("zed", 5, 5), ("goal", 4, 1), ("agent", 2, 3), ("review", 2, 2), ("triager", 1, 4)];
     let mut f = fixture();
-    for (delivered, count, wide, narrow, wide_other, narrow_other, queued, idle) in [
-        (0, 0, &[][..], &[][..], 0, 0, 0, 0),
-        (3, 18, &[2, 1, 0][..], &[2, 1, 0][..], 0, 0, 0, 0),
-        (4, 20, &[3, 2, 1, 0][..], &[1, 0][..], 0, 6, 0, 3),
-        (5, 22, &[3, 2, 4, 1, 0][..], &[1, 0][..], 0, 8, 1, 3),
-        (6, 23, &[3, 2, 1, 0][..], &[1, 0][..], 3, 9, 2, 0),
+    for (delivered, count, wide, narrow, wide_other, narrow_other, queued, idle, shown_queued, shown_idle) in [
+        (0, 0, &[][..], &[][..], 0, 0, 0, 0, None, None),
+        (3, 18, &[2, 1, 0][..], &[2, 1, 0][..], 0, 0, 0, 0, None, None),
+        (4, 20, &[3, 2, 1, 0][..], &[1, 0][..], 0, 6, 0, 3, None, Some(3)),
+        (5, 22, &[3, 2, 4, 1, 0][..], &[1, 0][..], 0, 8, 1, 3, Some(1), Some(3)),
+        (6, 23, &[3, 2, 1, 0][..], &[1, 0][..], 3, 9, 2, 0, Some(2), Some(0)),
     ] {
         deliver_summary(&mut f, running_summary(&names[..delivered], queued, idle));
         let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
         assert_eq!(
             (running.count, running.wide_other, running.narrow_other, running.queued, running.idle),
-            (count, wide_other, narrow_other, queued, idle),
+            (count, wide_other, narrow_other, shown_queued, shown_idle),
         );
         let drawn = |row: &home::dashboard::NameRow| {
             (core::str::from_utf8(&row.name.name).unwrap().to_owned(), row.name.count, row.name.mark)
@@ -3983,10 +3987,10 @@ fn dashboard_running_zeros_yield_to_live_names_and_recover() {
 }
 
 #[test]
-fn dashboard_running_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
+fn dashboard_summary_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
     let mut f = fixture();
     let name = [("agent", 6, 3)];
-    running_at(&mut f, Time::ZERO, &name);
+    summary_at(&mut f, Time::ZERO, running_summary(&name, 4, 0));
     let refused = jig_client::TooLarge { field: "Summary.names", bound: 16 };
     summary_event(&mut f, minute(1), c::WatchEvent::TooLarge { refused, digest: None });
     let tiles = tile_facts(&f, Wall::EPOCH);
@@ -3997,6 +4001,7 @@ fn dashboard_running_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
     running_at(&mut f, minute(2), &[]);
     let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
     assert_eq!(running.names.get(0).unwrap().name.count, 0, "start the linger on the next usable summary");
+    assert_eq!(running.queued, Some(0));
     assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(3)));
     let home = Place::Address(Address::Home { project: f::PROJECT });
     event_at(&mut f.root, minute(2), Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
@@ -4005,8 +4010,61 @@ fn dashboard_running_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
     assert_ne!(watch, f.summary);
     f.summary = watch;
     running_at(&mut f, minute(2), &[]);
-    assert!(tile_facts(&f, Wall::EPOCH).running.unwrap().names.is_empty());
+    let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
+    assert!(running.names.is_empty());
+    assert_eq!(running.queued, None);
     assert_ne!(pages::next_deadline(f.root.pages()), Some(minute(3)));
+}
+
+#[test]
+fn dashboard_phases_expire_independently_and_recovery_cancels_their_expiry() {
+    let mut f = fixture();
+    let summary = |queued, idle, paused| c::ProjectSummary { paused, ..running_summary(&[], queued, idle) };
+    let check = |f: &Fixture, queued, idle, paused| {
+        let running = tile_facts(f, Wall::EPOCH).running.unwrap();
+        assert_eq!((running.queued, running.idle, running.paused), (queued, idle, paused));
+        assert_eq!(running.count, 0, "phases never count as running");
+    };
+    summary_at(&mut f, Time::ZERO, summary(2, 7, 4));
+    summary_at(&mut f, minute(1), summary(0, 7, 4));
+    check(&f, Some(0), Some(7), Some(4));
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(2)));
+
+    let later = minute(1).saturating_add(Duration::from_secs(30));
+    summary_at(&mut f, later, summary(0, 0, 0));
+    check(&f, Some(0), Some(0), Some(0));
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(2)), "another zero does not reset queued");
+    let before = pages::shown(f.root.pages());
+    assert!(fire_at(&mut f.root, minute(2)).is_empty(), "expiry does not request anything");
+    assert!(pages::shown(f.root.pages()) > before, "expiry wakes the view");
+    check(&f, None, Some(0), Some(0));
+
+    let other_expiry = later.saturating_add(Duration::from_secs(60));
+    let before_expiry = Time::from_nanos(other_expiry.as_nanos() - 1);
+    summary_at(&mut f, before_expiry, summary(0, 7, 0));
+    check(&f, None, Some(7), Some(0));
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(other_expiry), "paused still has its own expiry");
+    assert!(fire_at(&mut f.root, other_expiry).is_empty());
+    check(&f, None, Some(7), None);
+    assert_ne!(pages::next_deadline(f.root.pages()), Some(other_expiry));
+}
+
+#[test]
+fn dashboard_summary_loss_does_not_replace_phases_with_zeros() {
+    let mut f = fixture();
+    summary_at(&mut f, Time::ZERO, running_summary(&[], 3, 7));
+    let end = Up::WatchEnded { watch: f.summary, end: c::WatchEnd::Dropped };
+    event_at(&mut f.root, minute(1), Event::Client { event: jig_client::Event::Up { up: end } });
+    let cached = tile_facts(&f, Wall::EPOCH).running.unwrap();
+    assert_eq!((cached.queued, cached.idle), (Some(3), Some(7)));
+    assert_ne!(pages::next_deadline(f.root.pages()), Some(minute(2)));
+
+    let reopened = fire_at(&mut f.root, minute(2));
+    f.summary = opened(&reopened, &Watchable::Jig(c::Subject::Summary { project: f::PROJECT })).unwrap();
+    summary_at(&mut f, minute(2), running_summary(&[], 0, 7));
+    let current = tile_facts(&f, Wall::EPOCH).running.unwrap();
+    assert_eq!((current.queued, current.idle), (Some(0), Some(7)));
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(3)));
 }
 
 #[test]
@@ -4024,7 +4082,7 @@ fn dashboard_keeps_the_running_total_separate_from_all_six_phases() {
     assert_eq!(running.count, 9);
     assert_eq!(
         [running.queued, running.idle, running.waiting, running.closing, running.paused, running.stuck],
-        [1, 2, 3, 4, 5, 6]
+        [Some(1), Some(2), Some(3), Some(4), Some(5), Some(6)]
     );
 }
 

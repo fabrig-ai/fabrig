@@ -114,6 +114,13 @@ impl Domain {
         session::io_opener(self, owner)
     }
 
+    /// The lowest numbered job whose terminal has not been returned and the count
+    /// of such jobs, for the opener's idle decision (session.md, section 5).
+    #[must_use]
+    pub fn uncollected_jobs(&self, session: skein_lib::Token) -> Option<(u32, u32)> {
+        session::uncollected_jobs(self, session)
+    }
+
     /// Kits present, closed ones included until they are reclaimed.
     #[must_use]
     pub fn kits(&self) -> u32 {

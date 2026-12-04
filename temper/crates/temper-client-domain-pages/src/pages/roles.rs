@@ -63,6 +63,7 @@ impl Roles {
             | Address::Home { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
+            | Address::Tasks { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Repositories { .. }
@@ -197,6 +198,7 @@ fn view_address(address: &Address) -> Box<[u8]> {
         | Address::Home { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
+        | Address::Tasks { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Repositories { .. }

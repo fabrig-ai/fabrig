@@ -169,7 +169,17 @@ impl Dom {
 
     /// Release the page's borrow before replay: focus may report synchronously.
     pub fn apply(&self, ops: &[Op]) {
-        self.document.apply(ops);
+        self.apply_with_focus(ops, false);
+    }
+
+    /// Apply an in-place navigation without scrolling to focus targets.
+    /// Explicit reveals, log scrolling and native dialog focus are unchanged.
+    pub fn apply_keeping_scroll(&self, ops: &[Op]) {
+        self.apply_with_focus(ops, true);
+    }
+
+    fn apply_with_focus(&self, ops: &[Op], prevent_focus_scroll: bool) {
+        self.document.apply_with_focus(ops, prevent_focus_scroll);
         let location = self.document.document.default_view().expect("mounted document has its window").location();
         let address = format!(
             "{}{}",
@@ -492,11 +502,15 @@ impl Mounted {
         }
     }
     fn apply(&self, ops: &[Op]) {
+        self.apply_with_focus(ops, false);
+    }
+
+    fn apply_with_focus(&self, ops: &[Op], prevent_focus_scroll: bool) {
         let mut trees = Vec::new();
         scroll::replay(ops, |part| match part {
             scroll::Turn::Now(op) => {
                 self.affected_trees(op, &mut trees);
-                self.apply_one(op);
+                self.apply_one(op, prevent_focus_scroll);
             }
             scroll::Turn::FinishWrites => self.finish_writes(std::mem::take(&mut trees)),
             scroll::Turn::Follow(node) => {
@@ -508,7 +522,7 @@ impl Mounted {
         });
     }
 
-    fn apply_one(&self, op: &Op) {
+    fn apply_one(&self, op: &Op, prevent_focus_scroll: bool) {
         match op {
             Op::Insert { node, parent, before, shown_folded, element } => {
                 self.insert(*node, *parent, *before, *shown_folded, element);
@@ -567,7 +581,14 @@ impl Mounted {
                 {
                     element.set_attribute("tabindex", "-1").expect("focus target accepts tabindex");
                 }
-                element.unchecked_into::<HtmlElement>().focus().expect("focus target is mounted");
+                let target = element.unchecked_into::<HtmlElement>();
+                if prevent_focus_scroll {
+                    let options = web_sys::FocusOptions::new();
+                    options.set_prevent_scroll(true);
+                    target.focus_with_options(&options).expect("focus target is mounted");
+                } else {
+                    target.focus().expect("focus target is mounted");
+                }
             }
             Op::Reveal { node } => {
                 let options = web_sys::ScrollIntoViewOptions::new();

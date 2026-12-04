@@ -342,6 +342,7 @@ pub(super) fn wanted(root: &dyn Root) -> List<u32> {
         | Address::Rule { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
+        | Address::Tasks { .. }
         | Address::Ask { .. }
         | Address::Work { .. }
         | Address::Told

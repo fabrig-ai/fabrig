@@ -12,6 +12,16 @@ fn an_entrys_scroll_is_restored_once() {
     assert_eq!(history.take_scroll(), None);
 }
 #[test]
+fn keeping_a_move_checkpoints_visible_scroll_instead_of_restoring() {
+    const RECORDED: (f64, f64) = (30.0, 80.0);
+    const VISIBLE: (f64, f64) = (5.0, 250.0);
+    let mut history = History::default();
+    let _path = history.gone_to(b"/notes/7", RECORDED);
+    let checkpoint = history.keep(VISIBLE);
+    assert_eq!(checkpoint, VISIBLE);
+    assert_eq!(history.take_scroll(), None);
+}
+#[test]
 fn only_a_kept_page_reports_a_return_to_its_entry() {
     let mut history = History::default();
     assert_eq!(history.shown(b"/notes/7?q=a", false), None);

@@ -98,7 +98,7 @@
 | submits on enter | a text field or a text area that takes a `Submit` on Enter |
 | completed | an item done: a step of a sequence finished, an entry of a checklist met |
 | continues | a log whose last entry is not its list's last: a shell does not follow it, and counts the person away from the list's end |
-| folds away | a disclosure a shell folds on a press outside it or on Escape, as a panel; a form a shell closes the same way, as a sheet over the page, by pressing its first bound, enabled node naming Escape, its owner closing it (`README.md`, 6.1) |
+| folds away | a disclosure a shell folds on a press outside it or on Escape, as a panel; a form a shell closes the same way, as a sheet over the page, by pressing its first bound, enabled node naming Escape, its owner closing it (`README.md`, 6.1); on a dialog, an opt-in to that same close act from the backdrop (`web/patches.md`, 1) |
 | shown folded | a disclosure's child a shell shows in the disclosure's head, after its name and description, folded or not; a disclosure's children shown folded come before its others |
 | to log end | a button a shell answers, pressed, by taking the page's logs to their ends; its press still reaches its owner where bound |
 | options | a menu offering the choices of the nearest text field or text area before it in its innermost form, while the focus stays in the field: a list a person moves through from the field, a command's completions or a choice's values |

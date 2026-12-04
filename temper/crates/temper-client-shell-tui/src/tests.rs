@@ -29,6 +29,8 @@ mod goal;
 mod lending;
 #[path = "tests/named.rs"]
 mod named;
+#[path = "tests/paste.rs"]
+mod paste;
 #[path = "tests/playground.rs"]
 mod playground;
 #[path = "tests/project.rs"]
@@ -532,7 +534,8 @@ fn the_run_is_made_from_the_shipped_limits() {
     assert_eq!(settings.interval, limits.interval);
     assert_eq!(settings.depth, Depth::Indexed);
     assert_eq!(settings.most, limits.most);
-    assert_eq!(settings.paste, limits.paste);
+    assert_eq!(settings.paste, limits.native.client.client.domain.long_text);
+    assert_eq!(settings.paste, 131_072);
     assert!(Terminal::operations(&settings).is_some());
     let mut too_large = limits;
     too_large.most = Size { rows: u16::MAX, columns: u16::MAX };
@@ -1556,12 +1559,12 @@ fn signed_host_with(
 ) -> (Host, u64, Duties) {
     // These fixtures exercise the TUI, not the native shell's capacity checks.
     let native = temper_client_shell_terminal::limits::native();
-    let view = temper_client_tui::limits(&native.client, &skein_ui::Limits::EMPTY, limits::PASTE).unwrap();
+    let view = temper_client_tui::limits(&native.client, &skein_ui::Limits::EMPTY, limits::LINK).unwrap();
     let limits = limits::Limits {
         native,
         view,
         most: Size { columns: 120, rows: 40 },
-        paste: limits::PASTE,
+        paste: native.client.client.domain.long_text,
         interval: limits::INTERVAL,
     };
     let shared = temper_client_view::words::Words::english(

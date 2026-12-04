@@ -36,25 +36,29 @@ fn closed_chats_are_bounded_oldest_first_and_navigation_clears_only_the_pending_
 
 #[test]
 fn unsent_words_keep_only_the_last_thirty_two_nonempty_boxes() {
-    use crate::{BoxKey, limits::KEPT};
+    use crate::{BoxKey, Draft, limits::KEPT};
+
+    fn draft(words: &[u8]) -> Draft {
+        Draft { words: words.into(), pastes: crate::paste::Pastes::empty() }
+    }
 
     assert_eq!(KEPT, 32);
     let mut tui = Tui::new(f::ADDRESS);
     for task in 0..u64::from(KEPT) {
-        tui.keep_words(BoxKey::Chat { task }, b"draft".as_slice().into());
+        tui.keep_words(BoxKey::Chat { task }, draft(b"draft"));
     }
-    tui.keep_words(BoxKey::Launchpad, Box::default());
+    tui.keep_words(BoxKey::Launchpad, draft(b""));
     let oldest = BoxKey::Chat { task: 0 };
     let words = tui.take_words(oldest).expect("an empty box evicts nothing");
     assert!(tui.take_words(BoxKey::Launchpad).is_none());
     assert!(tui.take_words(oldest).is_none(), "restoring takes the words out of the table");
     tui.keep_words(oldest, words);
-    tui.keep_words(BoxKey::Talk { task: 0 }, b"talk".as_slice().into());
+    tui.keep_words(BoxKey::Talk { task: 0 }, draft(b"talk"));
     assert!(tui.take_words(BoxKey::Chat { task: 1 }).is_none(), "the longest away goes first");
-    assert_eq!(tui.take_words(BoxKey::Talk { task: 0 }).as_deref(), Some(b"talk".as_slice()));
-    assert_eq!(tui.take_words(oldest).as_deref(), Some(b"draft".as_slice()));
+    assert_eq!(&*tui.take_words(BoxKey::Talk { task: 0 }).unwrap().words, b"talk");
+    assert_eq!(&*tui.take_words(oldest).unwrap().words, b"draft");
     for task in 2..u64::from(KEPT) {
-        assert_eq!(tui.take_words(BoxKey::Chat { task }).as_deref(), Some(b"draft".as_slice()));
+        assert_eq!(&*tui.take_words(BoxKey::Chat { task }).unwrap().words, b"draft");
     }
 }
 

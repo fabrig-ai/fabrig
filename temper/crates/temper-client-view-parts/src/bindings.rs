@@ -17,7 +17,7 @@ pub enum ShellEvent {
 enum Act {
     Page(PageAct),
     Approve(temper_client_domain::approve::Act),
-    Reading,
+    Reading { earlier: bool },
     Reload,
 }
 #[derive(Debug)]
@@ -60,7 +60,11 @@ impl Bindings {
         self.meaning(Act::Approve(act))
     }
     pub fn reading(&mut self) -> Binding {
-        self.meaning(Act::Reading)
+        self.meaning(Act::Reading { earlier: true })
+    }
+    /// Only the later edge of the calls log pages automatically; Earlier is an explicit button.
+    pub fn reading_later(&mut self) -> Binding {
+        self.meaning(Act::Reading { earlier: false })
     }
     #[must_use]
     pub fn shell_event(&self, token: Token) -> Option<ShellEvent> {
@@ -68,7 +72,7 @@ impl Bindings {
             if *key == token {
                 return match meaning {
                     Act::Reload => Some(ShellEvent::Reload),
-                    Act::Page(_) | Act::Approve(_) | Act::Reading => None,
+                    Act::Page(_) | Act::Approve(_) | Act::Reading { .. } => None,
                 };
             }
         }
@@ -89,12 +93,16 @@ impl Bindings {
         for (key, meaning) in &self.entries {
             if *key == token {
                 let meaning = match meaning {
-                    Act::Reading => {
+                    Act::Reading { earlier } => {
                         return match act {
-                            skein_ui::Act::Near { edge } => Some(temper_client_domain::Action::Pages(match edge {
-                                skein_ui::LogEdge::Head => PageAct::Older,
-                                skein_ui::LogEdge::Foot => PageAct::Newer,
-                            })),
+                            skein_ui::Act::Near { edge } => {
+                                let page = match edge {
+                                    skein_ui::LogEdge::Head if *earlier => PageAct::Older,
+                                    skein_ui::LogEdge::Foot => PageAct::Newer,
+                                    skein_ui::LogEdge::Head => return None,
+                                };
+                                Some(temper_client_domain::Action::Pages(page))
+                            }
                             skein_ui::Act::Press
                             | skein_ui::Act::Input { .. }
                             | skein_ui::Act::Submit

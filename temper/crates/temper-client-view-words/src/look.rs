@@ -1740,6 +1740,36 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-work-landing",
         b"temper-home-tile-work-moving",
         b"temper-home-tile-work-muted",
+        b"temper-home-tile-task-phases",
+        b"temper-home-tile-task-idle",
+        b"temper-home-tile-task-queued",
+        b"temper-home-tile-task-waiting",
+        b"temper-home-tile-task-closing",
+        b"temper-home-tile-task-stuck",
+        b"temper-home-tile-task-paused",
+        b"temper-tasks-page",
+        b"temper-tasks-row",
+        b"temper-tasks-row-top",
+        b"temper-tasks-kind",
+        b"temper-tasks-age",
+        b"temper-tasks-why",
+        b"temper-tasks-untitled",
+        b"temper-tasks-signal",
+        b"temper-tasks-sheet",
+        b"temper-tasks-agent",
+        b"temper-tasks-sheet-head",
+        b"temper-tasks-sheet-title",
+        b"temper-tasks-sheet-facts",
+        b"temper-tasks-fact",
+        b"temper-tasks-fact-label",
+        b"temper-tasks-calls",
+        b"temper-tasks-call",
+        b"temper-tasks-call-input",
+        b"temper-tasks-call-outcome",
+        b"temper-tasks-call-acts",
+        b"temper-tasks-title",
+        b"temper-tasks-result",
+        b"temper-tasks-log-slot",
     ],
     regions: &[b"temper-link"],
 };
@@ -2352,6 +2382,13 @@ pub const HOME_TILE_WORK_REPAIRING: Style = Style { owner: owner(), token: 926 }
 pub const HOME_TILE_WORK_LANDING: Style = Style { owner: owner(), token: 927 };
 pub const HOME_TILE_WORK_MOVING: Style = Style { owner: owner(), token: 928 };
 pub const HOME_TILE_WORK_MUTED: Style = Style { owner: owner(), token: 929 };
+pub const HOME_TILE_TASK_PHASES: Style = Style { owner: owner(), token: 930 };
+pub const HOME_TILE_TASK_IDLE: Style = Style { owner: owner(), token: 931 };
+pub const HOME_TILE_TASK_QUEUED: Style = Style { owner: owner(), token: 932 };
+pub const HOME_TILE_TASK_WAITING: Style = Style { owner: owner(), token: 933 };
+pub const HOME_TILE_TASK_CLOSING: Style = Style { owner: owner(), token: 934 };
+pub const HOME_TILE_TASK_STUCK: Style = Style { owner: owner(), token: 935 };
+pub const HOME_TILE_TASK_PAUSED: Style = Style { owner: owner(), token: 936 };
 pub const HOME_LIST: Style = Style { owner: owner(), token: 882 };
 pub const HOME_PROGRESS: Style = Style { owner: owner(), token: 883 };
 pub const HOME_PROGRESS_ROW: Style = Style { owner: owner(), token: 864 };
@@ -2381,6 +2418,31 @@ pub const HOME_MORE: Style = Style { owner: owner(), token: 489 };
 pub const GROUP_CONTEXT: Style = Style { owner: owner(), token: 790 };
 pub const GROUP_CARD: Style = Style { owner: owner(), token: 791 };
 pub const FINDING_TITLE: Style = Style { owner: owner(), token: 792 };
+
+// Tasks and its sheet (temper/docs/design/client/pages/tasks.md, 2–3).
+pub const TASKS_PAGE: Style = Style { owner: owner(), token: 937 };
+pub const TASKS_ROW: Style = Style { owner: owner(), token: 938 };
+pub const TASKS_ROW_TOP: Style = Style { owner: owner(), token: 939 };
+pub const TASKS_KIND: Style = Style { owner: owner(), token: 940 };
+pub const TASKS_AGE: Style = Style { owner: owner(), token: 941 };
+pub const TASKS_WHY: Style = Style { owner: owner(), token: 942 };
+pub const TASKS_UNTITLED: Style = Style { owner: owner(), token: 943 };
+pub const TASKS_SIGNAL: Style = Style { owner: owner(), token: 944 };
+pub const TASKS_SHEET: Style = Style { owner: owner(), token: 945 };
+pub const TASKS_AGENT: Style = Style { owner: owner(), token: 946 };
+pub const TASKS_SHEET_HEAD: Style = Style { owner: owner(), token: 947 };
+pub const TASKS_SHEET_TITLE: Style = Style { owner: owner(), token: 948 };
+pub const TASKS_SHEET_FACTS: Style = Style { owner: owner(), token: 949 };
+pub const TASKS_FACT: Style = Style { owner: owner(), token: 950 };
+pub const TASKS_FACT_LABEL: Style = Style { owner: owner(), token: 951 };
+pub const TASKS_CALLS: Style = Style { owner: owner(), token: 952 };
+pub const TASKS_CALL: Style = Style { owner: owner(), token: 953 };
+pub const TASKS_CALL_INPUT: Style = Style { owner: owner(), token: 954 };
+pub const TASKS_CALL_OUTCOME: Style = Style { owner: owner(), token: 955 };
+pub const TASKS_CALL_ACTS: Style = Style { owner: owner(), token: 956 };
+pub const TASKS_TITLE: Style = Style { owner: owner(), token: 957 };
+pub const TASKS_RESULT: Style = Style { owner: owner(), token: 958 };
+pub const TASKS_LOG_SLOT: Style = Style { owner: owner(), token: 959 };
 
 #[cfg(test)]
 mod tests {

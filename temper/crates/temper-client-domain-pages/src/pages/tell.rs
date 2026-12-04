@@ -72,6 +72,7 @@ fn about_task(about: &About) -> Option<u64> {
         | Address::AllHome
         | Address::Goals { .. }
         | Address::Waits { .. }
+        | Address::Tasks { .. }
         | Address::Changes { .. }
         | Address::Settings { .. }
         | Address::Repositories { .. }

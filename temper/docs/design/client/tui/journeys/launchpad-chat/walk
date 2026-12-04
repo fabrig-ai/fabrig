@@ -14,3 +14,9 @@ tui mark
 tui key enter
 tui see "Hello from the local fake model."
 tui mark
+tui key paste "First pasted line\x0dSecond pasted line\x0dThird pasted line"
+tui see "[Pasted text #1 +3 lines]"
+tui mark
+tui key enter
+tui see "Third pasted line"
+tui mark

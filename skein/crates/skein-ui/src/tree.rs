@@ -320,7 +320,8 @@ pub enum State {
     Completed,
     /// The node is submitsonenter.
     SubmitsOnEnter,
-    /// A disclosure folds on an outside press or Escape.
+    /// An outside press or Escape folds a disclosure or asks a form's owner to close.
+    /// A dialog asks its owner to close on a backdrop press as well as Escape.
     FoldsAway,
     /// A disclosure child shown in its head, folded or not.
     ShownFolded,

@@ -134,9 +134,14 @@ fn an_answered_trial_leaves_home_and_work_empty() {
     let project = root.person().pages().project().expect("Ready's project");
     assert_eq!(root.person().pages().address(), &Address::Home { project });
     press(&mut front, &mut root, Role::Button, b"Skip");
-    let home = shown(&root);
+    let view = drawn(&root);
+    let home = view_words(&view);
     assert!(has(&root, Role::Link, b"Needs you"), "an uncounted Needs you link: {home}");
-    assert!(home.contains("Running\n0"), "the Dashboard shows no running work: {home}");
+    let number = super::dashboard::work_tile(Temper::tree(&view))
+        .iter()
+        .find(|node| node.styles.as_slice().contains(&temper_client_view::look::HOME_TILE_NUMBER))
+        .expect("the Work tile's number");
+    assert_eq!(number.name.as_deref(), Some(b"0".as_slice()), "the Dashboard shows no work in flight: {home}");
     assert!(home.contains("No chats yet."), "{home}");
 
     press(&mut front, &mut root, Role::Link, b"Work");
@@ -145,7 +150,11 @@ fn an_answered_trial_leaves_home_and_work_empty() {
 }
 
 fn shown(root: &Root) -> String {
-    Temper::tree(&drawn(root))
+    view_words(&drawn(root))
+}
+
+fn view_words(view: &View) -> String {
+    Temper::tree(view)
         .nodes()
         .iter()
         .flat_map(|node| node.text.iter())

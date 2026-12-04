@@ -23,7 +23,8 @@ pub struct Tui {
     handshake: Option<Handshake>,
     field: Box<[u8]>,
     command_words: Box<[u8]>,
-    kept_words: Lru<BoxKey, Box<[u8]>>,
+    pastes: crate::paste::Pastes,
+    kept_words: Lru<BoxKey, Draft>,
     signing: Signing,
     local: Local,
     browser: Option<Browser>,
@@ -47,6 +48,7 @@ pub struct Tui {
     logins_taken: Set<u32>,
     tell_serial: u64,
     tell_refusal: Option<Box<[u8]>>,
+    tell_draft: Option<Draft>,
     focus: u64,
     box_written: u64,
     picked: Option<(Row, bool)>,
@@ -149,12 +151,22 @@ pub enum CloseFrom {
     Chat,
     Row { next: Option<Row> },
 }
+/// A box's unsent value and the text its placeholders stand for.
+#[derive(Debug)]
+pub struct Draft {
+    pub words: Box<[u8]>,
+    pub pastes: crate::paste::Pastes,
+}
+
 /// A one-line notice on the quiet line (temper/docs/design/client/tui/pages/README.md).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Notice {
     Started { name: Box<[u8]> },
     Unknown { words: Box<[u8]> },
     SigningIn,
+    PasteTooLong,
+    NotPasted { over: u64 },
+    NotSent { over: u64 },
     LoginSignedIn,
     LoginCancelled,
     LoginNotFinished,
@@ -328,6 +340,7 @@ impl Tui {
             handshake: None,
             field: copy_of(b""),
             command_words: Box::default(),
+            pastes: crate::paste::Pastes::empty(),
             kept_words: Lru::with_capacity(limits::KEPT),
             signing: Signing::Idle,
             local: Local::Idle,
@@ -352,6 +365,7 @@ impl Tui {
             logins_taken: Set::with_capacity(u32::MAX),
             tell_serial: 0,
             tell_refusal: None,
+            tell_draft: None,
             focus: 1,
             box_written: 0,
             front: false,
@@ -408,17 +422,34 @@ impl Tui {
     pub fn command_words(&self) -> &[u8] {
         &self.command_words
     }
-    /// Keep a box's unsent words in this run only. An empty box takes no slot.
-    pub fn keep_words(&mut self, key: BoxKey, words: Box<[u8]>) {
-        if words.is_empty() {
+    #[must_use]
+    pub const fn pastes(&self) -> &crate::paste::Pastes {
+        &self.pastes
+    }
+    pub const fn pastes_mut(&mut self) -> &mut crate::paste::Pastes {
+        &mut self.pastes
+    }
+    /// While a /tell is pending, keep the display of its pastes in case the words return.
+    pub fn keep_tell_words(&mut self, words: Box<[u8]>) {
+        let mut pastes = core::mem::replace(&mut self.pastes, crate::paste::Pastes::empty());
+        pastes.retain(&words);
+        self.tell_draft = Some(Draft { words, pastes });
+    }
+    #[must_use]
+    pub fn take_tell_words(&mut self) -> Option<Draft> {
+        self.tell_draft.take()
+    }
+    /// Keep a box's unsent words and pastes in this run only. An empty box takes no slot.
+    pub fn keep_words(&mut self, key: BoxKey, draft: Draft) {
+        if draft.words.is_empty() {
             self.kept_words.remove(key);
         } else {
-            self.kept_words.insert(key, words);
+            self.kept_words.insert(key, draft);
         }
     }
-    /// Once a box stands again, its words belong to it, not the table.
+    /// Once a box stands again, its draft belongs to it, not the table.
     #[must_use]
-    pub fn take_words(&mut self, key: BoxKey) -> Option<Box<[u8]>> {
+    pub fn take_words(&mut self, key: BoxKey) -> Option<Draft> {
         self.kept_words.remove(key)
     }
     #[must_use]
