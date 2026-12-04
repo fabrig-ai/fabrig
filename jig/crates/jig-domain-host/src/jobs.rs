@@ -321,11 +321,7 @@ fn conclude(domain: &mut Hub, id: Id<Hosted>, out: &mut Queue<Request>) {
     let entry = domain.hosted.get_mut(id).expect("job holds slot");
     let job = entry.job.as_mut().expect("job");
     let settled = match &job.state {
-        State::Running { gone: true, delivering, ending, .. } => {
-            let names = Names { owner: id.token(), run: entry.run, attempt: entry.attempt };
-            job.output.admit(domain.output_room_bytes, true, names, out);
-            !*delivering && ending.is_some()
-        }
+        State::Running { gone: true, delivering, ending, .. } => !*delivering && ending.is_some(),
         State::Running { gone: false, .. }
         | State::Preparing { .. }
         | State::Cancelling { .. }
@@ -382,7 +378,7 @@ pub(crate) fn output_kept(domain: &mut Hub, run: Token, attempt: Token, number: 
     let Some(job) = &mut entry.job else { return };
     job.output.acknowledge(number);
     let names = Names { owner: id.token(), run, attempt };
-    job.output.admit(domain.output_room_bytes, false, names, out);
+    job.output.admit(domain.output_room_bytes, names, out);
     publish(domain, id, out);
 }
 

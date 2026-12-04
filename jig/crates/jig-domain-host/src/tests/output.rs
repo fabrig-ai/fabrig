@@ -11,6 +11,7 @@ const PROCESS: u32 = 1;
 const LABEL_BOUND: usize = 256;
 const CHUNK_BOUND: usize = 1_048_576;
 const RUN_BOUND: usize = 65_536;
+const LARGE_CHUNK: usize = 5_000; // Larger than the 1,000-byte room.
 
 fn begin(label_bytes: usize) -> OutputPart {
     let mut label = zeroed(label_bytes);
@@ -58,6 +59,15 @@ fn running() -> (Harness, Token) {
     let mut h = jobs::harness();
     let owner = jobs::active(&mut h);
     (h, owner)
+}
+
+fn finish_and_go(h: &mut Harness, owner: Token) -> Box<[Request]> {
+    h.step(jobs::finished(owner, None));
+    h.step(jobs::gone(owner))
+}
+
+fn finished_answer() -> Request {
+    jobs::answer(JobEnding::Finished { result: Box::from(&b"r"[..]), work: jobs::work() })
 }
 
 #[test]
@@ -153,50 +163,78 @@ fn every_run_in_a_chunk_counts_toward_the_room() {
 
 #[test]
 fn a_chunk_larger_than_the_room_can_go_alone() {
-    const LARGE_CHUNK: usize = 5_000;
     let (mut h, owner) = running();
     let part = chunk(LARGE_CHUNK, 1);
     assert_eq!(&*tell(&mut h, owner, 0, part.clone()), took(owner, record(1, 0, part)));
 }
 
 #[test]
-fn gone_takes_waiting_output_and_the_last_receipt_releases_the_answer() {
-    // Label 16 + chunk 776 + one run of 8 + three charges of 67 is 1,001: the end waits.
-    const LABEL_BYTES: usize = 16;
-    const CHUNK_BYTES: usize = 776;
-    const END_AT: u64 = 776;
+fn gone_does_not_send_a_second_over_room_record() {
+    let (mut h, owner) = running();
+    let part = chunk(LARGE_CHUNK, 1);
+    tell(&mut h, owner, 0, part.clone());
+    let at = u64::try_from(LARGE_CHUNK).expect("first chunk's offset");
+    assert_eq!(tell(&mut h, owner, at, part.clone()).as_ref(), []);
+
+    assert_eq!(&*finish_and_go(&mut h, owner), [Request::Release { workspace: jobs::SPACE }]);
+    assert_eq!(&*kept(&mut h, 1), took(owner, record(2, at, part)));
+    assert_eq!(&*kept(&mut h, 2), [finished_answer()]);
+}
+
+#[test]
+fn a_gone_jobs_waiting_chunk_takes_the_freed_room() {
+    // The begin costs 175. The chunks cost 575 and 425: they fit together only after the begin is kept.
+    const LABEL_BYTES: usize = 108;
+    const FIRST: usize = 500;
+    const SECOND: usize = 350;
     let (mut h, owner) = running();
     tell(&mut h, owner, 0, begin(LABEL_BYTES));
-    tell(&mut h, owner, 0, chunk(CHUNK_BYTES, 1));
+    tell(&mut h, owner, 0, chunk(FIRST, 1));
+    let at = u64::try_from(FIRST).expect("first chunk's offset");
+    let part = chunk(SECOND, 1);
+    assert_eq!(tell(&mut h, owner, at, part.clone()).as_ref(), []);
+
+    assert_eq!(&*finish_and_go(&mut h, owner), [Request::Release { workspace: jobs::SPACE }]);
+    assert_eq!(&*kept(&mut h, 1), took(owner, record(3, at, part)));
+    assert_eq!(h.domain.retained_outputs(), 2);
+    assert_eq!(kept(&mut h, 2).as_ref(), []);
+    assert_eq!(&*kept(&mut h, 3), [finished_answer()]);
+}
+
+#[test]
+fn gone_leaves_the_end_waiting_until_a_cumulative_receipt() {
+    // Label 16 + chunks 600 and 101 + two runs of 8 + four charges of 67 is 1,001: the end waits.
+    const LABEL_BYTES: usize = 16;
+    const FIRST: usize = 600;
+    const SECOND: usize = 101;
+    const END_AT: u64 = 701;
+    let (mut h, owner) = running();
+    tell(&mut h, owner, 0, begin(LABEL_BYTES));
+    tell(&mut h, owner, 0, chunk(FIRST, 1));
+    let at = u64::try_from(FIRST).expect("first chunk's offset");
+    let second = chunk(SECOND, 1);
+    tell(&mut h, owner, at, second.clone());
     let end = end(END_AT);
     assert_eq!(tell(&mut h, owner, END_AT, end.clone()).as_ref(), []);
-    h.step(jobs::finished(owner, None));
-    let end = record(3, END_AT, end);
-    assert_eq!(
-        &*h.step(jobs::gone(owner)),
-        [
-            Request::Up(up(end.clone())),
-            Request::Job(ToJob::OutputTaken { owner }),
-            Request::Release { workspace: jobs::SPACE },
-        ]
-    );
-    // One cumulative receipt clears begin and chunk, but not end.
-    assert_eq!(kept(&mut h, 2).as_ref(), []);
+    assert_eq!(&*finish_and_go(&mut h, owner), [Request::Release { workspace: jobs::SPACE }]);
+    assert_eq!(h.domain.output(jobs::RUN, jobs::ATTEMPT, 4), None);
+
+    // One cumulative receipt clears the begin and first chunk, not the second.
+    let end = record(4, END_AT, end);
+    assert_eq!(&*kept(&mut h, 2), took(owner, end.clone()));
     assert_eq!(h.domain.kept_answers(), 0);
-    assert_eq!(h.domain.retained_outputs(), 1);
+    assert_eq!(h.domain.retained_outputs(), 2);
     assert_eq!(h.domain.output(jobs::RUN, jobs::ATTEMPT, 1), None);
     assert_eq!(h.domain.output(jobs::RUN, jobs::ATTEMPT, 2), None);
-    assert_eq!(h.domain.output_at(0), Some(up(end)));
+    assert_eq!(h.domain.output_at(0), Some(up(record(3, at, second))));
+    assert_eq!(h.domain.output_at(1), Some(up(end)));
 
     h.step(Event::LinkLost);
     let requests = h.step(jobs::opened());
     let [Request::Hello { hello }] = requests.as_ref() else { panic!("expected rehello: {requests:?}") };
     assert_eq!(hello.hosting.as_ref(), [Hosting { run: jobs::RUN, attempt: jobs::ATTEMPT, phase: Phase::Ending }]);
-    assert_eq!(
-        &*kept(&mut h, 3),
-        [jobs::answer(JobEnding::Finished { result: Box::from(&b"r"[..]), work: jobs::work() })]
-    );
+    assert_eq!(&*kept(&mut h, 4), [finished_answer()]);
     assert_eq!(h.domain.retained_outputs(), 0);
     assert_eq!(h.domain.kept_answers(), 1);
-    assert_eq!(kept(&mut h, 3).as_ref(), []);
+    assert_eq!(kept(&mut h, 4).as_ref(), []);
 }

@@ -149,11 +149,12 @@ pub enum ToJob { /* as before */ OutputTaken { owner: Token } }
   as `LinkUp::Output`.
 - **A room of its own:** a job's records not yet kept count against
   `output.room_bytes`, each its label's or chunk's bytes, 8 for each of
-  its runs and 64 more, at least its frame, never against a run's turns (`../../domain/hosts/hub.md`, 4) or its
-  other facts. A record that would pass the room waits, unnumbered and
-  unsent, until `output kept` frees enough or the job holds no other,
-  so one record past the room alone still goes, and a job holds at most
-  its room and one record more.
+  its runs and 67 more, at least its frame, never against a run's turns
+  (`../../domain/hosts/hub.md`, 4) or its other facts. A record that
+  would pass the room waits, unnumbered and unsent, until `output kept`
+  frees enough or the job holds no other, so one record past the room
+  alone still goes, and a job holds at most its room and one record more,
+  gone or not.
 - **Kept until the engine keeps it:** `output kept` frees its record and
   every earlier one of the attempt, then takes the waiting record if it
   now fits. Each record not kept is sent again after every hello, in
@@ -176,13 +177,14 @@ pub enum ToJob { /* as before */ OutputTaken { owner: Token } }
   frame more, in bytes, and a frame for each 64 bytes of the room and
   one more; the engine's counts an `output kept` or `output busy` for
   each record that room may hold. So the room counts each record at
-  least its frame: its runs at 8 bytes each, and 64 more past its
+  least its frame: its runs at 8 bytes each, and 67 more past its
   frame's header and fields.
 - **The answer after its output is kept:** a job's answer is built when
-  its capability says it is gone (`../../domain/hosts/hub.md`, 9). The
-  hub then takes a waiting record past its room, and sends the answer
-  once `output kept` has come for the job's last record. So the answer's
-  commit finds every record of the job's output committed before it, as
+  its capability says it is gone (`../../domain/hosts/hub.md`, 9). A
+  record still waiting when the job goes is taken as any other, once
+  room is made. The hub sends the answer once `output kept` has come for
+  the job's last record, with none waiting. So the answer's commit finds
+  every record of the job's output committed before it, as
   a run's answer goes after its turns (`../../domain/hosts/hub.md`, 4),
   whatever the engine answered busy; and a record sent after its
   attempt's answer would find the attempt answered and be kept nowhere
@@ -280,6 +282,7 @@ Focused unless named fuzzy.
 - **The hub,** its step tests and its world (`jig/tests/host`): records
   numbered in the order told; the room, a waiting record and its
   `OutputTaken` once room is made, one record past the room alone;
+  a record waiting when its job goes, taken only once room is made;
   records sent again after a hello, in order, before the answers, and
   after busy; an answer held until its last record is kept, across a
   redial too; records outside a job's life dropped; a link whose engine

@@ -31,12 +31,12 @@ pub(crate) struct Records {
 impl Records {
     pub(crate) fn new(room: u64) -> Self {
         let count = u32::try_from(room.div_euclid(OVERHEAD)).unwrap_or(u32::MAX);
-        // One extra can be taken when the job goes away, or when nothing is held.
+        // Reserve a slot even if the room cannot hold a record; one can go alone.
         Self { held: Queue::with_capacity(count.saturating_add(1)), waiting: None, bytes: 0, last: 0 }
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.held.is_empty()
+        self.held.is_empty() && self.waiting.is_none()
     }
 
     pub(crate) fn get(&self, number: u32) -> Option<Output> {
@@ -64,13 +64,13 @@ impl Records {
         }
         let bytes = price(&part);
         self.waiting = Some(Waiting { process, at, part, bytes });
-        self.admit(room, false, names, out);
+        self.admit(room, names, out);
     }
 
-    pub(crate) fn admit(&mut self, room: u64, gone: bool, names: Names, out: &mut Queue<Request>) {
+    pub(crate) fn admit(&mut self, room: u64, names: Names, out: &mut Queue<Request>) {
         let Some(waiting) = &self.waiting else { return };
         let bytes = self.bytes.checked_add(waiting.bytes).expect("u32 records of bounded size fit in u64 bytes");
-        if !gone && !self.held.is_empty() && bytes > room {
+        if !self.held.is_empty() && bytes > room {
             return;
         }
         let Waiting { process, at, part, .. } = self.waiting.take().expect("waiting record");
