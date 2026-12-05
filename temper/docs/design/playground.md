@@ -172,8 +172,10 @@ desktop browsers are well supported (the user, 10-26).
 - **Its pace** is the fakes' latencies from their documents
   (`protocol/setup/playground.md`, 9), on the box too. The model takes
   a seeded delay before each reply, inheriting the document's range
-  unless the script supplies its own. A fixed or zero delay is a range
-  with equal ends. The delegate's phases show at 1×.
+  unless the script supplies its own. The forge draws a delay when
+  each CI job starts; a sequence waits for each predecessor and can
+  set pace by job and by changes in the head's tree. A fixed or zero
+  delay is a range with equal ends. The delegate's phases show at 1×.
 - **One world per story.** A story's scripts rely on its repository's
   state, so a story is chosen in the frame, and a reset starts the same
   story again on a fresh world.
