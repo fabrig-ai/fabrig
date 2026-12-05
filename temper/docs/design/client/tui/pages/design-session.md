@@ -64,7 +64,10 @@ no "drafter", as the web reads it.
   - *its sections:* the body split at each `#` and `##` line outside a
     fence (`document::sections`), each read as Markdown by skein-ui's
     reader as an agent's text is, its headings bold without their `#`s
-    (`../theme.md`, 2, *Its headings*), a blank row between two; at half,
+    (`../theme.md`, 2, *Its headings*), inside a group under
+    `tui-bullets`, so that its Markdown is painted as the conversation's,
+    a list's bullet the faint "•" (`../theme.md`, 2, *Inline Markdown*),
+    a blank row between two sections; at half,
     from the first section marked new, else from the first, those
     before it left out, since a side region shows its first rows; at
     all, every section from the first;

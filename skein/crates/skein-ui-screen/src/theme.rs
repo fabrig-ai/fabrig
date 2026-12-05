@@ -87,7 +87,7 @@ pub enum Align {
 pub struct Mark {
     pub glyph: char,
     pub paint: Paint,
-    /// Columns after the glyph, at least one.
+    /// Columns after the glyph.
     pub gap: u8,
 }
 
@@ -132,12 +132,32 @@ pub struct Theme {
     pub strong: Option<Style>,
     /// A style token whose paint is laid on emphasis runs only.
     pub emphasis: Option<Style>,
+    pub code: Option<Style>,
+    pub block: Option<Style>,
+    pub keyword: Option<Style>,
+    pub string: Option<Style>,
+    pub comment: Option<Style>,
+    pub added: Option<Style>,
+    pub removed: Option<Style>,
+    pub link: Option<Style>,
+    pub quote: Option<Style>,
     pub regions: Box<[RegionLook]>,
     pub styles: Box<[StyleLook]>,
     pub glyphs: Glyphs,
 }
 
 impl Theme {
+    #[expect(clippy::manual_find, reason = "step code scans without closures")]
+    pub(crate) fn style(&self, style: Option<Style>) -> Option<&StyleLook> {
+        let style = style?;
+        for look in &self.styles {
+            if look.style == style {
+                return Some(look);
+            }
+        }
+        None
+    }
+
     #[must_use]
     pub fn valid(&self) -> bool {
         if !valid_glyph(self.glyphs.focus) || !valid_glyph(self.glyphs.mask) {
@@ -172,7 +192,7 @@ impl Theme {
         }
         for (at, look) in self.styles.iter().enumerate() {
             if let Some(mark) = look.mark
-                && (!valid_glyph(mark.glyph) || mark.gap == 0)
+                && !valid_glyph(mark.glyph)
             {
                 return false;
             }

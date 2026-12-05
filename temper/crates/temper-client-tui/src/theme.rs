@@ -99,7 +99,7 @@ pub const fn band(background: Rgb) -> Rgb {
 
 /// The named palette shared by the terminal and its journey pages (temper/docs/design/client/tui/journeys.md, 6.4).
 #[must_use]
-pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 7] {
+pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 10] {
     const LIGHT_ACCENT: Rgb = rgb(0xb8, 0x66, 0x4e);
     match scheme {
         Scheme::Dark => [
@@ -110,6 +110,9 @@ pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 7] {
             ("accent", rgb(0xb1, 0xb9, 0xf9)),
             ("good", rgb(0x8f, 0xc2, 0x8f)),
             ("alarm", rgb(0xf2, 0x8b, 0x82)),
+            ("code", rgb(0x80, 0xcb, 0xc4)),
+            ("keyword", rgb(0xd8, 0xa0, 0xdf)),
+            ("string", rgb(0xe3, 0xc2, 0x7a)),
         ],
         Scheme::Light => [
             ("bg", rgb(0xff, 0xfe, 0xfd)),
@@ -119,6 +122,9 @@ pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 7] {
             ("accent", LIGHT_ACCENT),
             ("good", rgb(0x3f, 0x7d, 0x4e)),
             ("alarm", LIGHT_ACCENT),
+            ("code", rgb(0x24, 0x70, 0x6b)),
+            ("keyword", rgb(0x9c, 0x4a, 0x8c)),
+            ("string", rgb(0x80, 0x60, 0x0f)),
         ],
     }
 }
@@ -145,7 +151,8 @@ fn region(region: skein_ui::Region, place: Place, arrange: Arrange, pad: u16, bo
 #[must_use]
 #[expect(clippy::manual_map, reason = "step code spells out the optional background")]
 pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
-    let [_, _, (_, dim), (_, faint), (_, accent), (_, good), (_, alarm)] = palette(scheme);
+    let palette = palette(scheme);
+    let [_, _, _, (_, faint), (_, accent), ..] = palette;
     let back = match background {
         Some(background) => Some(band(background)),
         None => None,
@@ -162,6 +169,15 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
         heading: Paint { bold: true, ..Paint::NONE },
         strong: Some(look::STRONG),
         emphasis: Some(look::EMPHASIS),
+        code: Some(look::CODE),
+        block: Some(look::CODE_BLOCK),
+        keyword: Some(look::KEYWORD),
+        string: Some(look::STRING),
+        comment: Some(look::COMMENT),
+        added: Some(look::ADDED),
+        removed: Some(look::REMOVED),
+        link: Some(look::LINK_LABEL),
+        quote: Some(look::QUOTE),
         regions: Box::new([
             region(look::HEADER, Place::Top, Arrange::Lines, 1, None),
             region(look::HEADER_LINE, Place::Body, Arrange::Spread, 0, None),
@@ -181,13 +197,15 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
                 Some(Border { title: false, sides: false, ..border }),
             ),
         ]),
-        styles: styles(dim, faint, accent, good, alarm, back),
+        styles: styles(palette, back),
         glyphs: Glyphs { focus: '❯', mask: '•' },
     }
 }
 
-fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, alarm: Rgb, back: Option<Rgb>) -> Box<[StyleLook]> {
+fn styles(palette: [(&str, Rgb); 10], back: Option<Rgb>) -> Box<[StyleLook]> {
     use temper_client_view_words::look as job;
+    let [_, _, (_, dim), (_, faint), (_, accent), (_, good), (_, alarm), (_, code), (_, keyword), (_, string)] =
+        palette;
     let star = Some(Mark { glyph: '✦', paint: fore(accent), gap: 1 });
     let bold = Paint { bold: true, ..Paint::NONE };
     Box::new([
@@ -241,7 +259,7 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, alarm: Rgb, back: Option
         style(look::MARK_BLUE, fore(rgb(0x1b, 0x76, 0xfd))),
         style(look::MARK_VIOLET, fore(rgb(0x8e, 0x2c, 0xf8))),
         StyleLook {
-            mark: Some(Mark { glyph: '•', paint: Paint::NONE, gap: 1 }), ..style(look::BULLETS, Paint::NONE)
+            mark: Some(Mark { glyph: '•', paint: fore(faint), gap: 1 }), ..style(look::BULLETS, Paint::NONE)
         },
         StyleLook { mark: Some(Mark { glyph: ' ', paint: Paint::NONE, gap: 1 }), ..style(look::LEFT_OFF, Paint::NONE) },
         StyleLook {
@@ -250,8 +268,24 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, alarm: Rgb, back: Option
             ..style(look::PICKED, Paint { back, ..fore(accent) })
         },
         StyleLook { align: Align::End, ..style(look::RULE_TITLE, Paint::NONE) },
+        style(look::CODE, fore(code)),
+        StyleLook {
+            mark: Some(Mark { glyph: '▎', paint: fore(faint), gap: 0 }),
+            ..style(look::CODE_BLOCK, Paint::NONE)
+        },
+        style(look::KEYWORD, fore(keyword)),
+        style(look::STRING, fore(string)),
+        style(look::COMMENT, Paint { italic: true, ..fore(dim) }),
         style(look::ADDED, fore(good)),
         style(look::REMOVED, fore(alarm)),
+        StyleLook {
+            described: Some(fore(faint)),
+            ..style(look::LINK_LABEL, Paint { underline: true, ..fore(accent) })
+        },
+        StyleLook {
+            mark: Some(Mark { glyph: '▎', paint: fore(faint), gap: 1 }),
+            ..style(look::QUOTE, Paint { italic: true, ..Paint::NONE })
+        },
         style(look::HUNK_RULE, fore(faint)),
         style(look::TURN_MARK, fore(accent)),
         style(job::OUTPUT_STDERR, Paint { underline: true, ..fore(alarm) }),

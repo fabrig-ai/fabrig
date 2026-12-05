@@ -436,6 +436,31 @@ fn a_person_talks_with_a_role_accepts_its_rule_and_leaves() {
     assert!(ended, "leaving ends the talk");
     assert!(left, "leaving ends its session");
 }
+#[test]
+fn a_person_gets_each_delayed_reply_to_their_role_talks() {
+    let (mut ctl, task) = start_standing_role();
+    let initial = ctl.front.assignments.last().expect("initial run").clone();
+    role_park(&mut ctl, &initial);
+
+    let first = pending_talk(&mut ctl, task, b"What passed?", b"talk-passed");
+    let run = ctl.front.assignments.last().expect("talk assigned").clone();
+    let reading_first = ctl.front.engine.task(task).expect("first words").last_message;
+    let second = pending_talk(&mut ctl, task, b"What failed?", b"talk-failed");
+    assert!(ctl.front.engine.task(task).expect("second words").last_message > reading_first);
+
+    role_turn_reading(&mut ctl.front, &run, reading_first, b"The focused suite passed.");
+    assert_eq!(ctl.front.engine.task(task).expect("first turn committed").turn(), 1);
+    account_acts::settle(&mut ctl.front, &mut ctl.root);
+    assert!(ctl.root.agent().printed(second).is_none(), "the first turn has not read the second words");
+    role_turn(&mut ctl, &run, b"No tests failed.");
+    role_park(&mut ctl, &run);
+    account_acts::settle(&mut ctl.front, &mut ctl.root);
+    assert_eq!(
+        (role_reply(&ctl, first).as_str(), role_reply(&ctl, second).as_str()),
+        ("The focused suite passed.\n", "No tests failed.\n"),
+    );
+}
+
 fn pending_talk(ctl: &mut Ctl, task: u64, words: &[u8], key: &[u8]) -> u32 {
     let Parsed::Call { call, json } =
         temper_client_tools::table::parse(&[b"role", b"talk", task.to_string().as_bytes(), words, b"--key", key])
@@ -490,12 +515,15 @@ pub(super) fn scripted_talk_reply(front: &mut Joint, task: u64, words: &[u8]) {
     front.engine.settle();
 }
 fn role_turn_in(front: &mut Joint, run: &engine::Assignment, words: &[u8]) {
+    // A live run also reads words delivered after its assignment, such as after the rules move.
+    let read = front.engine.task(run.task).expect("role run").last_message;
+    role_turn_reading(front, run, read, words);
+}
+fn role_turn_reading(front: &mut Joint, run: &engine::Assignment, read: u64, words: &[u8]) {
     use temper_engine_domain_world::protocol;
     let task = front.engine.task(run.task).expect("role run");
     let number = task.turn() + 1;
     let spent = task.run_spent().max(3);
-    // A live run also reads words delivered after its assignment, such as after the rules move.
-    let read = Some(task.last_message);
     let mut turn = temper_worker_domain_world::protocol::session_turn(number, spent, words.len(), number == 1);
     turn.messages[0].content = Box::new([smith_domain_session::llm::Block::Text { text: words.into(), replay: None }]);
     let body = smith_protocol_channel::encode_turn(
@@ -504,7 +532,7 @@ fn role_turn_in(front: &mut Joint, run: &engine::Assignment, words: &[u8]) {
         &temper_worker_domain_world::protocol::endpoints(),
     )
     .expect("role reply encodes");
-    front.engine.send(protocol::turn(WORKER, run.task, run.attempt, number, spent, read, &body));
+    front.engine.send(protocol::turn(WORKER, run.task, run.attempt, number, spent, Some(read), &body));
     front.engine.settle();
 }
 fn role_park(ctl: &mut Ctl, run: &engine::Assignment) {

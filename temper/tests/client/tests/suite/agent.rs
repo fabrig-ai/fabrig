@@ -26,13 +26,17 @@ fn chat(park_runs: bool) -> (World<Temper, Joint>, ClientId, u64, Printed) {
         world.front().park_runs = true;
     }
     let agent = fixtures::agent(&mut world);
-    let printed = call(
-        &mut world,
-        agent,
-        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"hello", b"Hello"],
-    );
+    let printed = start_chat(&mut world, agent);
     let task = fixtures::done_task(&printed);
     (world, agent, task, printed)
+}
+
+fn start_chat(world: &mut World<Temper, Joint>, agent: ClientId) -> Printed {
+    call(
+        world,
+        agent,
+        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"hello", b"Hello"],
+    )
 }
 
 fn assert_chat(printed: &Printed, task: u64) {
@@ -40,8 +44,12 @@ fn assert_chat(printed: &Printed, task: u64) {
 }
 
 fn wait_for_reply(world: &mut World<Temper, Joint>, agent: ClientId, task: u64) -> Printed {
-    let task = task.to_string();
-    call(world, agent, &[b"task", b"show", task.as_bytes(), b"--until", b"replied"])
+    let waiting = begin_reply_wait(world, agent, task);
+    fixtures::answered(world, agent, waiting)
+}
+
+fn begin_reply_wait(world: &mut World<Temper, Joint>, agent: ClientId, task: u64) -> u32 {
+    fixtures::give(world, agent, &[b"task", b"show", task.to_string().as_bytes(), b"--until", b"replied"])
 }
 
 #[test]
@@ -76,6 +84,47 @@ fn a_message_is_followed_by_its_reply_waited_for() {
     );
 }
 
+/// temper/docs/design/client/ctl/tools-waiting.md, 1: a parked status does not answer untaken words.
+#[test]
+fn a_reply_wait_ignores_the_previous_reply_after_resuming() {
+    use jig_domain_host::{AgentActivity, LinkUp};
+    use skein_lib::Token;
+    use temper_engine_domain::Parts;
+    use temper_engine_domain_world::protocol;
+
+    // The open-chat fixture's worker is on channel 7.
+    const WORKER: Token = Token::new(7);
+    const FOLLOW_UP: &[u8] = b"And the tests?";
+    let mut world = fixtures::open_world(fixtures::SEED);
+    let agent = fixtures::agent(&mut world);
+    world.front().reply_at_once(b"The change is ready.");
+    let task = fixtures::done_task(&start_chat(&mut world, agent));
+    wait_for_reply(&mut world, agent, task);
+
+    call(&mut world, agent, &[b"task", b"message", task.to_string().as_bytes(), FOLLOW_UP, b"--key", b"more"]);
+    let attempt = world.front().hosted_attempt(task).expect("the follow-up resumed the chat");
+    // The live run has not reported work on the words yet. Its status is still parked.
+    world.front().engine.send(protocol::up(
+        WORKER,
+        LinkUp::Activity {
+            run: Token::new(task),
+            attempt: Token::new(attempt),
+            activity: AgentActivity::Phase(jig_domain_link::Phase::Waiting),
+        },
+        Parts::none(),
+    ));
+    // A separate client starts the wait with no state from the message call.
+    let reader = fixtures::agent(&mut world);
+    let waiting = begin_reply_wait(&mut world, reader, task);
+    world.run(Until::Done);
+    assert!(world.root(reader).agent().printed(waiting).is_none(), "untaken follow-up words keep the wait open");
+
+    world.front().asking_reply(task, b"The tests passed.");
+    let reply = fixtures::answered(&mut world, reader, waiting);
+    assert_eq!(reply.status, 0, "{reply:?}");
+    assert!(reply.stdout.ends_with(b"met\n"), "{reply:?}");
+}
+
 /// temper/docs/design/client/ctl/testing.md, 2: activity's cursor bounds a chat read.
 #[test]
 fn an_activity_cursor_reads_the_first_reply_without_the_second() {
@@ -84,11 +133,7 @@ fn an_activity_cursor_reads_the_first_reply_without_the_second() {
     let mut world = fixtures::open_world(fixtures::SEED);
     let agent = fixtures::agent(&mut world);
     world.front().reply_at_once(FIRST);
-    let started = call(
-        &mut world,
-        agent,
-        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"hello", b"Hello"],
-    );
+    let started = start_chat(&mut world, agent);
     let task = fixtures::done_task(&started);
     assert_chat(&started, task);
     let first = wait_for_reply(&mut world, agent, task);

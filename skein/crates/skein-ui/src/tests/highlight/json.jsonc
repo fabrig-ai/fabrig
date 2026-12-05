@@ -1,0 +1,7 @@
+{
+  // Build options
+  "label": "a\"b",
+  /* kept with the flags */
+  "ready": true,
+  "fallback": null
+}

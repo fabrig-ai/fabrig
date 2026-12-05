@@ -95,11 +95,23 @@ READ [--since DIGEST] [--until CONDITION] [--timeout DURATION]
   words leave its completion, terminal result and digest unchanged.
 - **`replied`** holds while a chat's status (jig's
   `client/domain/client/helpers.md`, its facts) is parked, waiting
-  for you, waiting for them, held, closing or ended. A chat wakes on its
-  person's words (jig's `domain/tasks/messages.md`, 3), so a wait begun once
-  `chat start` or `task message` has answered is not met by the reply
-  before them: `task message 41 TEXT --key k`, then `task show 41
-  --until replied`.
+  for you, waiting for them, held, closing or ended; where it is parked
+  or waiting, only once none of the party's words to it is untaken: no
+  entry of the task's unread words (jig's
+  `client/domain/contract/documents.md`, 1) is by the party and still
+  in its inbox, `seen: false`. A chat wakes on its person's words (jig's
+  `domain/tasks/messages.md`, 3), and words are taken as the commit of
+  the run's turn that read them is (jig's `domain/tasks/messages.md`, 2), so a wait
+  begun once `chat start` or `task message` has answered is not met by
+  the reply before them, however many replies came before and whichever
+  call sent them: `task message 41 TEXT --key k`, then `task show 41
+  --until replied`. Between them a chat's status may still read parked:
+  a chat parked since its last run, its saved history not yet resumed
+  for the words, and a run waiting in its slot that the words reached,
+  until its host next reports; neither meets the wait while the words
+  are untaken. The statuses no run leaves by itself, held, closing,
+  ended, a run waiting on an account and a host's refusal, meet it as
+  they stand, untaken words or not.
 - **`offered`** holds while task N's copy keeps a standing offer
   (`../../domain/copies/offers.md`, 2), as `task show`'s copy section
   reads it (`../../domain/copies/README.md`, 6). An offer is kept as its

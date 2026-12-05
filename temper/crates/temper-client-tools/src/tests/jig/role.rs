@@ -4,14 +4,91 @@ use jig_client::contract as c;
 use skein_lib::{List, Wall};
 
 const TALK: &[&str] = &["role", "talk", "41", "From now on, label flaky tests.", "--key", "talk"];
+// The words, reply and park in settings_conversation.
+const MESSAGE: u64 = 24;
+const REPLY: u64 = 26;
+const PARKED: u64 = 27;
+
+fn started_talk(root: &mut f::Harness, argv: &[&str], task: c::Task) -> u32 {
+    let call = root.submit(argv);
+    root.serve(call, f::task_result(task));
+    call
+}
+
+fn said(root: &mut f::Harness, call: u32, message: u64) {
+    root.done(call, c::Outcome::Document(c::DocumentOutcome::Said { task: f::TASK, message }));
+}
+
+fn met_talk(root: &mut f::Harness, message: u64, through: u64, json: bool) -> u32 {
+    let argv = f::extended(TALK, if json { &["--json"] } else { &[] });
+    let mut task = f::parked_task();
+    let call = started_talk(root, argv.as_slice(), task.clone());
+    said(root, call, message);
+    task.activity = through;
+    root.final_delivery(call, task);
+    call
+}
+
+fn activity(rows: List<c::DecodedActivityLine>, before: Option<c::Cursor>) -> c::ReadResult {
+    c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage { rows, before, after: None, cut: false })))
+}
+
+fn settings_activity(payloads: bool, read: Option<u64>) -> c::ReadResult {
+    let c::ReadResult::Value(c::ReadValue::Activity(mut page)) = f::settings_conversation(payloads) else {
+        panic!("activity")
+    };
+    for row in page.rows.iter_mut() {
+        if row.source.position == REPLY
+            && let c::Activity::Turn { read: committed, .. } = &mut row.source.line
+            && let Some(archive) = &mut row.decoded
+            && let c::TurnRead::Decoded(turn) = &mut archive.turn
+        {
+            *committed = read;
+            archive.read = read;
+            turn.read_through = read;
+        }
+    }
+    c::ReadResult::Value(c::ReadValue::Activity(page))
+}
+
+#[test]
+fn role_talk_waits_while_parked_words_are_still_unseen() {
+    let mut root = f::signed_in(f::PARTY);
+    let mut task = f::parked_task();
+    let call = started_talk(&mut root, TALK, task.clone());
+    said(&mut root, call, MESSAGE);
+
+    task.unread = f::reply_wait_words(c::Requester::Person(f::PARTY), false);
+    root.final_delivery(call, task.clone());
+    assert!(root.answer(call).is_none());
+    assert!(!root.reads.contains_key(&call), "a stale park must not read activity");
+    let c::Delivery::Task(writing) = f::writing_chat() else { panic!("writing task") };
+    root.final_delivery(call, *writing);
+    assert!(root.answer(call).is_none());
+    assert!(!root.reads.contains_key(&call), "a writing role must not read activity");
+
+    task.activity = PARKED;
+    task.unread.clear();
+    root.final_delivery(call, task);
+    assert_eq!(root.reads.get(&call).unwrap().1, c::Read::Activity { task: f::TASK, before: None });
+    root.serve(call, settings_activity(false, Some(MESSAGE)));
+    let printed = root.answer(call).expect("reply");
+    assert_eq!(printed.status, 0, "{printed:?}");
+    assert_eq!(printed.stdout.as_ref(), b"Proposal 2 is ready for review.\n");
+}
 
 #[test]
 fn role_talk_waits_then_prints_only_the_new_turns_across_pages() {
     for json in [false, true] {
+        // Each page fits, but seeking the words displaces the three newer rows.
+        const OLDER_ROWS: u32 = 7;
+        const NEWEST_ROWS: u32 = 3;
+        const LATER_MESSAGE: u64 = 25;
+        const LATER_REPLY: u64 = 30;
         let mut root = f::signed_in(f::PARTY);
+        root.limits.tools.rows = OLDER_ROWS;
         let argv = f::extended(TALK, if json { &["--json"] } else { &[] });
-        let call = root.submit(argv.as_slice());
-        root.serve(call, f::task_result(f::goal(f::TASK, c::WaitsOn::Nothing)));
+        let call = started_talk(&mut root, argv.as_slice(), f::goal(f::TASK, c::WaitsOn::Nothing));
         assert_eq!(
             f::act_ask(&root, call),
             &c::Ask::Talk {
@@ -21,22 +98,23 @@ fn role_talk_waits_then_prints_only_the_new_turns_across_pages() {
             }
         );
         assert_eq!(root.sent_name(call), Some(f::named("talk")));
-        root.done(call, c::Outcome::Document(c::DocumentOutcome::Said { task: 41, message: 24 }));
-        root.deliver_subject(&f::task_watch(), f::writing_chat());
-        assert!(root.answer(call).is_none());
-        let c::Delivery::Task(mut task) = f::parked() else { panic!("task") };
-        task.activity = 29;
-        root.serving = Some(call);
-        root.deliver_subject(&f::task_watch(), c::Delivery::Task(task));
-        root.serving = None;
+        said(&mut root, call, MESSAGE);
+        let mut task = f::parked_task();
+        task.activity = LATER_REPLY;
+        root.final_delivery(call, task);
         assert!(root.answer(call).is_none(), "must read the committed reply");
-        let c::ReadResult::Value(c::ReadValue::Activity(page)) = f::settings_conversation(true) else {
+        let mut newest = List::with_capacity(NEWEST_ROWS);
+        let mut older = List::with_capacity(OLDER_ROWS);
+        let c::ReadResult::Value(c::ReadValue::Activity(page)) = settings_activity(true, Some(MESSAGE)) else {
             panic!("activity")
         };
-        let mut newest = List::with_capacity(3);
-        let mut older = List::with_capacity(7);
         for mut row in page.rows.into_boxed() {
-            if row.source.position == 26
+            if row.source.position == PARKED {
+                row = talk_words(PARKED, LATER_MESSAGE);
+            } else if row.source.position == LATER_REPLY {
+                row = talk_turn(LATER_REPLY, 2, Some(LATER_MESSAGE), b"A later reply");
+            }
+            if row.source.position == REPLY
                 && let Some(turn) = &mut row.decoded
                 && let c::TurnRead::Decoded(turn) = &mut turn.turn
             {
@@ -49,31 +127,20 @@ fn role_talk_waits_then_prints_only_the_new_turns_across_pages() {
                     }
                 }
             }
-            if row.source.position >= 28 {
+            if row.source.position > PARKED {
                 newest.push(row).unwrap();
             } else {
                 older.push(row).unwrap();
             }
         }
-        root.serve(
-            call,
-            c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
-                rows: newest,
-                before: Some(f::cursor()),
-                after: None,
-                cut: false,
-            }))),
-        );
+        root.serve(call, activity(newest.clone(), Some(f::cursor())));
         assert!(root.answer(call).is_none(), "read back to the admitted words");
-        root.serve(
-            call,
-            c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
-                rows: older,
-                before: None,
-                after: None,
-                cut: false,
-            }))),
+        root.serve(call, activity(older, None));
+        assert_eq!(
+            root.reads.get(&call).unwrap().1,
+            c::Read::ActivityBeside { task: f::TASK, position: PARKED, side: c::Side::Later },
         );
+        root.serve(call, activity(newest, None));
         let printed = root.answer(call).expect("reply");
         assert_eq!(printed.status, 0, "{printed:?}");
         let expected = b"Add it to my rules?\nProposal 2 was accepted and made revision 2.\n";
@@ -86,23 +153,115 @@ fn role_talk_waits_then_prints_only_the_new_turns_across_pages() {
         }
         assert!(!f::has(&printed, f::CONVERSATION_WORDS[0]));
         assert!(!f::has(&printed, b"settings_read"));
+        assert!(!f::has(&printed, b"A later reply"));
     }
+}
+
+const FIRST_MESSAGE: u64 = 31;
+const SECOND_MESSAGE: u64 = 35;
+// The met delivery includes A–E; F is committed before the activity read returns.
+const MET_THROUGH: u64 = 46;
+
+fn talk_words(position: u64, message: u64) -> c::DecodedActivityLine {
+    let mut row = temper_fixtures::client_documents::line(
+        position,
+        Wall::EPOCH,
+        c::Activity::Words {
+            message,
+            by: c::Requester::Person(f::PARTY),
+            kind: c::MessageKind::Words,
+            words: c::Text::new(b"Tell me more".as_slice().into(), crate::limits::TEXT).unwrap(),
+        },
+    );
+    row.source.task = f::TASK;
+    row
+}
+
+fn talk_turn(position: u64, number: u32, read: Option<u64>, text: &[u8]) -> c::DecodedActivityLine {
+    let mut blocks = List::with_capacity(f::TURN_BLOCKS);
+    blocks.push(c::Block::Text(c::Text::new(text.into(), crate::limits::TEXT).unwrap())).unwrap();
+    let c::ReadResult::Value(c::ReadValue::Turn(archive)) = f::turn_blocks(blocks) else { panic!("archive") };
+    let c::TurnRead::Decoded(mut decoded) = archive.turn else { panic!("decoded turn") };
+    decoded.read_through = read;
+    let mut row = temper_fixtures::client_documents::turn(
+        position,
+        Wall::EPOCH,
+        c::TurnName { attempt: f::ATTEMPT, number },
+        c::TurnRead::Decoded(decoded),
+    );
+    row.source.task = f::TASK;
+    row.decoded.as_mut().unwrap().task = f::TASK;
+    row
+}
+
+fn overlapping_replies() -> c::ReadResult {
+    activity(
+        List::from_boxed(Box::new([
+            talk_words(40, FIRST_MESSAGE),
+            talk_turn(41, 1, Some(FIRST_MESSAGE), b"A"),
+            talk_words(42, SECOND_MESSAGE),
+            talk_turn(43, 2, Some(FIRST_MESSAGE), b"B"),
+            talk_turn(44, 3, None, b"C"),
+            talk_turn(45, 4, Some(SECOND_MESSAGE), b"D"),
+            talk_turn(MET_THROUGH, 5, None, b"E"),
+            talk_turn(47, 6, None, b"F"),
+        ])),
+        None,
+    )
+}
+
+#[test]
+fn role_talk_prints_only_its_own_reply_and_continuations() {
+    for (message, text, json_text) in [
+        (FIRST_MESSAGE, b"A\nB\nC\n".as_slice(), br#"{"reply":"A\nB\nC\n","met":true}"#.as_slice()),
+        (SECOND_MESSAGE, b"D\nE\n".as_slice(), br#"{"reply":"D\nE\n","met":true}"#.as_slice()),
+    ] {
+        for (json, expected) in [(false, text), (true, json_text)] {
+            let mut root = f::signed_in(f::PARTY);
+            let call = met_talk(&mut root, message, MET_THROUGH, json);
+            root.serve(call, overlapping_replies());
+            let printed = root.answer(call).expect("reply");
+            assert_eq!(printed.status, 0, "{printed:?}");
+            assert_eq!(printed.stdout.as_ref(), expected, "message {message}, JSON={json}");
+        }
+    }
+}
+
+#[test]
+fn role_talk_names_words_missing_from_its_activity() {
+    const MISSING_MESSAGE: u64 = 23;
+    let mut root = f::signed_in(f::PARTY);
+    let call = met_talk(&mut root, MISSING_MESSAGE, MET_THROUGH, false);
+    root.serve(call, overlapping_replies());
+    let printed = root.answer(call).expect("missing words");
+    assert_eq!(printed.status, 1, "{printed:?}");
+    assert_eq!(printed.stderr.as_ref(), b"talk words not found in activity\n");
+}
+
+#[test]
+fn role_talk_refuses_a_reply_past_the_result_limit() {
+    // Even one continuation line for a text part exceeds this result bound.
+    const RESULT_BYTES: u64 = 1;
+    let mut root = f::signed_in(f::PARTY);
+    let call = met_talk(&mut root, SECOND_MESSAGE, MET_THROUGH, false);
+    root.limits.tools.result_bytes = RESULT_BYTES;
+    root.serve(call, overlapping_replies());
+    let printed = root.answer(call).expect("result limit");
+    assert_eq!(printed.status, 1, "{printed:?}");
+    assert_eq!(printed.stderr.as_ref(), b"result limit\n");
 }
 
 #[test]
 fn role_talk_prints_its_reply_with_a_pending_settings_proposal() {
     const DEPLOYMENT_OWNER: c::Whom = c::Whom::Role { project: 0, role: 0 };
-    // The words, second run's start and its park in settings_conversation.
-    const MESSAGE: u64 = 24;
+    // The second run's start in settings_conversation.
     const STARTED: u64 = 25;
-    const PARKED: u64 = 27;
     let mut root = f::signed_in(f::PARTY);
     let mut role = f::parked_task();
     role.flags.ended_by = c::EndedBy::Standing;
     role.flags.conversation = false;
-    let call = root.submit(TALK);
-    root.serve(call, f::task_result(role.clone()));
-    root.done(call, c::Outcome::Document(c::DocumentOutcome::Said { task: f::TASK, message: MESSAGE }));
+    let call = started_talk(&mut root, TALK, role.clone());
+    said(&mut root, call, MESSAGE);
 
     let mut writing = f::chat_at(f::TASK, c::RunStage::Running { attempt: 2 }, Some(c::ChipWork::Writing));
     let running = f::task_in(&mut writing);
@@ -116,7 +275,7 @@ fn role_talk_prints_its_reply_with_a_pending_settings_proposal() {
     root.final_delivery(call, running.clone());
     assert!(!root.reads.contains_key(&call), "a pending proposal does not finish a writing role's talk turn");
     root.final_delivery(call, role);
-    root.serve(call, f::settings_conversation(false));
+    root.serve(call, settings_activity(false, Some(MESSAGE)));
     let printed = root.answer(call).expect("parked role replied");
     assert_eq!(printed.status, 0, "{printed:?}");
     assert_eq!(printed.stdout.as_ref(), b"Proposal 2 is ready for review.\n");
@@ -150,29 +309,29 @@ fn role_talk_and_leave_name_their_refusals_and_leave_success() {
 #[test]
 fn role_talk_timeout_hold_or_end_prints_what_came_and_exits_three() {
     for stop in [None, Some(c::Phase::Held), Some(c::Phase::Ended)] {
-        let mut root = f::signed_in(f::PARTY);
-        let argv = f::extended(TALK, &["--timeout", "1s"]);
-        let call = root.submit(argv.as_slice());
-        root.serve(call, f::task_result(f::goal(f::TASK, c::WaitsOn::Nothing)));
-        root.done(call, c::Outcome::Document(c::DocumentOutcome::Said { task: 41, message: 24 }));
-        let mut delivery = f::writing_chat();
-        let c::Delivery::Task(task) = &mut delivery else { panic!("task") };
-        task.activity = 27;
-        if let Some(phase) = stop {
-            task.chip.phase = phase;
+        for (read, expected) in [(None, b"".as_slice()), (Some(MESSAGE), b"Proposal 2 is ready for review.\n")] {
+            let mut root = f::signed_in(f::PARTY);
+            let argv = f::extended(TALK, &["--timeout", "1s"]);
+            let call = started_talk(&mut root, argv.as_slice(), f::goal(f::TASK, c::WaitsOn::Nothing));
+            said(&mut root, call, MESSAGE);
+            let c::Delivery::Task(mut task) = f::writing_chat() else { panic!("task") };
+            task.activity = PARKED;
+            if let Some(phase) = stop {
+                task.chip.phase = phase;
+            }
+            root.final_delivery(call, *task);
+            if stop.is_none() {
+                assert!(root.answer(call).is_none());
+                root.serving = Some(call);
+                root.now = skein_lib::Time::ZERO.checked_add(skein_lib::Duration::from_secs(1)).unwrap();
+                root.fire();
+                root.serving = None;
+            }
+            root.serve(call, settings_activity(true, read));
+            let printed = root.answer(call).unwrap();
+            assert_eq!(printed.status, 3, "{printed:?}");
+            assert_eq!(printed.stdout.as_ref(), expected, "{stop:?}, {read:?}");
         }
-        root.serving = Some(call);
-        root.deliver_subject(&f::task_watch(), delivery);
-        if stop.is_none() {
-            assert!(root.answer(call).is_none());
-            root.now = skein_lib::Time::ZERO.checked_add(skein_lib::Duration::from_secs(1)).unwrap();
-            root.fire();
-        }
-        root.serving = None;
-        root.serve(call, f::settings_conversation(true));
-        let printed = root.answer(call).unwrap();
-        assert_eq!(printed.status, 3, "{printed:?}");
-        assert_eq!(printed.stdout.as_ref(), b"Proposal 2 is ready for review.\n");
     }
 }
 

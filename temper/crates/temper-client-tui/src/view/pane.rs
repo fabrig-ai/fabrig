@@ -176,6 +176,8 @@ fn draw_document(b: &mut Builder, document: &Document, half: bool, words: &Words
     if document.writing {
         text(b, Role::Paragraph, &words.say(Word::PaneEmpty, &[]), Some(look::HINT));
     } else {
+        b.open(Role::Group);
+        b.style(look::BULLETS);
         let start = if half { document.new.first().copied().unwrap_or(0) } else { 0 };
         for (index, section) in document::sections(&document.body).enumerate() {
             if index < start {
@@ -198,5 +200,6 @@ fn draw_document(b: &mut Builder, document: &Document, half: bool, words: &Words
                 skein_ui::markdown::read(&bytes, 2, b);
             }
         }
+        b.close();
     }
 }

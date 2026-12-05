@@ -660,6 +660,54 @@ fn the_chats_are_their_goldens() {
     choice_goldens();
 }
 
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the golden rows embed the painted frames")]
+fn the_chats_markdown_is_its_goldens() {
+    const ASK: &[u8] = b"How do we share a cache key?";
+    const WORDS: &[u8] = br#"The key includes `RUSTFLAGS`. See the [cache doc](https://example.org/cache).
+
+```rust
+fn key(flags: &str) -> Key {
+    // The target's flags are part of the key.
+    Key::of("rustflags", flags)
+}
+```
+
+```unknown
+let plain = "unaltered";
+```
+
+```diff
+- RUSTFLAGS: "-C debuginfo=1"
++ RUSTFLAGS: ""
+```
+
+> Both runners then share one key.
+
+- Check the cache after CI runs."#;
+    let part = data(Box::new([Entry::Said(ASK.into()), Entry::Agent { words: WORDS.into(), growing: false }]));
+    let view = draw_request(part, None, MARKDOWN_FRAME.columns, ASK);
+    markdown_goldens(
+        &view,
+        [
+            ("chat-markdown-80x24-dark", Scheme::Dark, include_bytes!("golden/chat-markdown-80x24-dark.txt")),
+            ("chat-markdown-80x24-light", Scheme::Light, include_bytes!("golden/chat-markdown-80x24-light.txt")),
+        ],
+    );
+}
+
+fn markdown_goldens(view: &crate::View, rows: [(&str, Scheme, &[u8]); 2]) {
+    goldens::check(&rows.map(|(name, scheme, want)| goldens::Golden {
+        name,
+        tree: view.tree(),
+        scheme,
+        size: MARKDOWN_FRAME,
+        background: Some(crate::theme::palette(scheme)[0].1),
+        focus: skein_ui_screen::Focus::default(),
+        want,
+    }));
+}
+
 #[expect(clippy::disallowed_macros, reason = "the golden rows embed hand-written frame oracles")]
 fn choice_goldens() {
     use skein_ui_screen::{Focus, Size};
@@ -789,7 +837,7 @@ fn agent_headings_keep_their_words_and_paint_while_growing() {
 }
 
 const INLINE_MARKDOWN: &[u8] = b"**Who's asking:** still *active*.";
-const INLINE_FRAME: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 24 };
+const MARKDOWN_FRAME: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 24 };
 
 fn inline_theme(scheme: Scheme) -> skein_ui_screen::Theme {
     use skein_ui_screen::Paint;
@@ -816,7 +864,7 @@ fn assert_inline_paint(frame: &skein_ui_screen::Frame, row: u16, mut column: usi
 #[test]
 fn agent_inline_markdown_keeps_its_paint_while_growing() {
     use skein_ui_screen::{Focus, Frame, Paint, render};
-    let size = INLINE_FRAME;
+    let size = MARKDOWN_FRAME;
     for growing in [false, true] {
         let view = draw(data(Box::new([Entry::Agent { words: INLINE_MARKDOWN.into(), growing }])), None, size.columns);
         for scheme in [Scheme::Dark, Scheme::Light] {
@@ -828,6 +876,35 @@ fn agent_inline_markdown_keeps_its_paint_while_growing() {
             assert_eq!(line, "✦ Who's asking: still active.");
             assert_inline_paint(&frame, row, 2, theme.base);
             assert_paint(&frame, row, line.chars().count(), " ", Paint { reverse: growing, ..theme.base });
+        }
+    }
+}
+
+#[test]
+fn agent_code_keeps_its_paint_while_growing() {
+    use skein_ui_screen::{Focus, Frame, Paint, render};
+    let size = MARKDOWN_FRAME;
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        let theme = inline_theme(scheme);
+        let [_, _, _, (_, faint), _, _, _, (_, code), (_, keyword), _] = crate::theme::palette(scheme);
+        let bar = Paint { fore: Some(faint), ..theme.base };
+        let code = Paint { fore: Some(code), ..theme.base };
+        let keyword = Paint { fore: Some(keyword), ..theme.base };
+        for (bytes, line, spans) in [
+            (b"Run `car".as_slice(), "✦ Run car", &[(6, "car", code)][..]),
+            (b"Run `cargo", "✦ Run cargo", &[(6, "cargo", code)]),
+            (b"Key:\n\n```rust\nfn key", "  ▎fn key", &[(2, "▎", bar), (3, "fn", keyword)]),
+            (b"Key:\n\n```rust\nfn key() {", "  ▎fn key() {", &[(2, "▎", bar), (3, "fn", keyword)]),
+        ] {
+            let view = draw(data(Box::new([Entry::Agent { words: bytes.into(), growing: true }])), None, size.columns);
+            let mut frame = Frame::new(size);
+            render(view.tree(), &theme, size, &mut Focus::default(), &mut frame);
+            let printed = frame.text();
+            let (row, actual) = frame_row(&printed, line);
+            assert_eq!(actual, line);
+            for (column, words, paint) in spans {
+                assert_paint(&frame, row, *column, words, *paint);
+            }
         }
     }
 }
@@ -883,9 +960,8 @@ fn agent_markdown_leaves_one_gap_only_between_blocks() {
                 "  1. first",
                 "  2. second",
                 "",
-                "      `line one",
-                "      line two",
-                "      `",
+                "  ▎line one",
+                "  ▎line two",
                 "",
                 "  All done.",
                 "",
@@ -1158,7 +1234,7 @@ fn pane_writes_follow_the_latest_persons_turn() {
     );
 }
 
-const PANE_BODY: &[u8] = b"# Raft to vsr\n\nReplace raft with vsr in cowsql.\n\n## 4. Snapshots and state transfer\n\n4.1 cowsql keeps its WAL page format; vsr's checkpoint is the host's.\n\n4.2 A witness keeps the log and never a checkpoint.\n\n## 5. What changes for users\n\n5.1 Nothing in the SQL API.\n";
+const PANE_BODY: &[u8] = b"# Raft to vsr\n\nReplace raft with vsr in cowsql.\n\n## 4. Snapshots and state transfer\n\n4.1 cowsql keeps its WAL page format; vsr's checkpoint is the host's.\n\n- 4.2 A witness keeps the log and never a checkpoint.\n\n## 5. What changes for users\n\n5.1 Nothing in the SQL API.\n";
 const PANE_REQUEST: &[u8] = b"Snapshots: can vsr's state transfer carry cowsql's WAL pages?";
 const PANE_ANSWER: &[u8] = b"Mostly. vsr's checkpoint is the host's to make, so cowsql keeps its page format. I've written it as 4.1 and 4.2, beside.";
 const PANE_QUESTION: &[u8] = b"One point is yours. While a cluster moves, run raft and vsr side by side, or move it at once?\n\n1. Move it at once: no mixed state\n2. Side by side, raft the fallback\n3. Tell me something else";
@@ -1248,17 +1324,22 @@ fn pane_headings_keep_their_bold_paint_under_the_new_mark() {
     }
 }
 
-#[test]
-fn document_inline_markdown_keeps_its_paint_in_the_pane() {
+fn draft_view(body: &'static [u8]) -> crate::View {
     use d::pages::chat::document::Mode;
-    use skein_ui_screen::{Focus, Frame, render};
-    let size = INLINE_FRAME;
-    let mut root = root(&Input { asking: true, draft: true, body: Some(INLINE_MARKDOWN), ..Input::empty() });
+    let mut root = root(&Input { asking: true, draft: true, body: Some(body), ..Input::empty() });
     chat_event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::Mode { mode: Mode::Draft }) });
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Size { columns: size.columns });
+    tui.step(Told::Size { columns: MARKDOWN_FRAME.columns });
     let mut view = view();
     crate::build(&mut view, &tui, &root, f::NOW, &mut Queue::uncapped());
+    view
+}
+
+#[test]
+fn document_inline_markdown_keeps_its_paint_in_the_pane() {
+    use skein_ui_screen::{Focus, Frame, render};
+    let size = MARKDOWN_FRAME;
+    let view = draft_view(INLINE_MARKDOWN);
     for scheme in [Scheme::Dark, Scheme::Light] {
         let theme = inline_theme(scheme);
         let mut frame = Frame::new(size);
@@ -1268,6 +1349,24 @@ fn document_inline_markdown_keeps_its_paint_in_the_pane() {
         assert_eq!(line, "Who's asking: still active.");
         assert_inline_paint(&frame, row, 0, theme.base);
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the golden rows embed the painted frames")]
+fn the_document_panes_markdown_is_its_goldens() {
+    const BODY: &[u8] = b"# Cache key\n\nRead `RUSTFLAGS` as in the [cache doc](https://example.org/cache).\n\n\
+                         ```rust\nlet flags = \"-C debuginfo=1\";\n```\n";
+    markdown_goldens(
+        &draft_view(BODY),
+        [
+            ("chat-pane-markdown-80x24-dark", Scheme::Dark, include_bytes!("golden/chat-pane-markdown-80x24-dark.txt")),
+            (
+                "chat-pane-markdown-80x24-light",
+                Scheme::Light,
+                include_bytes!("golden/chat-pane-markdown-80x24-light.txt"),
+            ),
+        ],
+    );
 }
 
 #[expect(

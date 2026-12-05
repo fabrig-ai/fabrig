@@ -796,6 +796,12 @@ fn produce_world(files: &[(&[u8], &[u8])]) -> World {
 }
 
 pub(crate) fn write_world(files: &[(&[u8], &[u8])], forge_branches: Option<u32>) -> World {
+    let mut world = work::method_world(unadopted_write_world(forge_branches), files);
+    world.forge_reads = Some(Vec::new());
+    world
+}
+
+pub(super) fn unadopted_write_world(forge_branches: Option<u32>) -> World {
     let mut world = World::configured_stock_limits_with(
         &goal_branch::stock_defaults(),
         &crate::stock::box_model(),
@@ -827,8 +833,6 @@ pub(crate) fn write_world(files: &[(&[u8], &[u8])], forge_branches: Option<u32>)
     // A first write installs the stock charter text in full.
     world.fake_env.limits.limits.content_bytes = 16_384;
     fake::grant(&mut world.fake, b"org/repo", 7, raw::Permission::Write);
-    let mut world = work::method_world(world, files);
-    world.forge_reads = Some(Vec::new());
     world
 }
 
@@ -870,7 +874,7 @@ fn written_task(world: &World, task: u64) -> &tasks::TaskRecord {
     live_task(world, task)
 }
 
-fn written_job(world: &mut World, task: u64, tip: u64, restart: bool) -> host::JobAssignment {
+pub(super) fn written_job(world: &mut World, task: u64, tip: u64, restart: bool) -> host::JobAssignment {
     use temper_engine_domain_forge_change::Delegate;
     for _ in 0..STEPS {
         if world.store.change(task).is_some_and(|row| row.delegate.is_some()) {
@@ -930,7 +934,7 @@ fn written_job(world: &mut World, task: u64, tip: u64, restart: bool) -> host::J
     job
 }
 
-fn assigned_request(world: &World, task: u64, job: &host::JobAssignment) -> WriteRequest {
+pub(super) fn assigned_request(world: &World, task: u64, job: &host::JobAssignment) -> WriteRequest {
     use temper_protocol_worker_wire::v1::{self, Record as WorkerRecord};
     let parameters = &written_task(world, task).spec.parameters;
     let encoded = forge_top::routing::written_parameter(parameters).expect("parameter 24");
