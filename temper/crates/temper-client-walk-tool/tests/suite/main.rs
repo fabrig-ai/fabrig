@@ -191,6 +191,7 @@ fn tui_keys_link_the_marked_frame_to_the_next_page() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the walk, its scripted agents, and the frame assertions belong together")]
 fn a_delegated_question_walks_its_choices_and_prints_repeatably() {
     let f = Fixture::new();
     f.journey("project", W);
@@ -220,6 +221,7 @@ tui mark
 "#,
     );
     // The playground's first chat is T1; the producer asks its change, T2.
+    // T2 passes question 3 to the chat, which releases it with a suggestion.
     fs::write(
         f.root().join(TUI).join("question/scripts.json"),
         r###"{
@@ -234,7 +236,17 @@ tui mark
         "way": "change", "title": "Ask which report format.",
         "body": "Ask the person to choose Text or Table before proceeding."
       }}}], "finish": "tool_calls", "tokens": 32
-    }, "The report format still needs a decision."]
+    }, "The report format still needs a decision.", {
+      "lines": [{"call": "decided", "arguments": {
+        "answers": 3, "question": "report-format: text or table?",
+        "options": ["Text", "Table"], "took": 0,
+        "why": "Text is easier to skim.", "kind": "implementation"
+      }}], "finish": "tool_calls", "tokens": 32
+    }],
+    "inputs": [{"cue": "Your suggestion Text waits beside question", "turn": 2},
+               {"cue": "report-format: text or table?", "turn": 3},
+               {"cue": "offer 1, way `change`", "turn": 2},
+               {"cue": "file created", "turn": 1}, {"cue": "", "turn": 0}]
   }, {
     "cue": "## Task\n\nAsk which report format.",
     "turns": [{
@@ -268,12 +280,13 @@ tui mark
         ["01.html", "01.txt", "02.html", "02.txt", "03.html", "03.txt"]
     );
     let launchpad = String::from_utf8_lossy(&pages[Path::new("01.txt")]);
-    assert!(launchpad.contains("needs you · /needs"), "{launchpad}");
+    assert!(launchpad.contains("1 needs you · /needs"), "{launchpad}");
     let launchpad_html = String::from_utf8_lossy(&pages[Path::new("01.html")]);
     assert!(launchpad_html.contains("rel=\"next\" href=\"02.html\""), "{launchpad_html}");
     assert!(!launchpad_html.contains("data-journey-key"), "the mark precedes typing /needs");
     let prompt = String::from_utf8_lossy(&pages[Path::new("02.txt")]);
     assert!(prompt.contains("report-format: text or table?"), "{prompt}");
+    assert!(prompt.contains("suggests Text"), "{prompt}");
     assert!(prompt.contains("❯ 1. Text"), "the recommended choice is active: {prompt}");
     assert!(prompt.contains("2. Table"), "{prompt}");
     let prompt_html = String::from_utf8_lossy(&pages[Path::new("02.html")]);

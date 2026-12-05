@@ -37,7 +37,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
         return Some(Read::Other(theme(tui, words)));
     }
     match walk(root, tui, words) {
-        WalkPrompt::Ready(prompt) => return Some(Read::Other(prompt)),
+        WalkPrompt::Ready(prompt) => return Some(Read::Other(*prompt)),
         WalkPrompt::Waiting => return None,
         WalkPrompt::Done => {}
     }
@@ -611,7 +611,7 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
 }
 pub(super) enum WalkPrompt {
     Waiting,
-    Ready(Options),
+    Ready(Box<Options>),
     Done,
 }
 
@@ -639,7 +639,7 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
             let mut list = question_options(question, words, true);
             list.path = prompt.path;
             list.why = prompt.why;
-            return WalkPrompt::Ready(list);
+            return WalkPrompt::Ready(Box::new(list));
         }
         shared::NeedAct::Review { words, address } => (words, address),
         shared::NeedAct::Web => {
@@ -659,7 +659,7 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
         })
         .expect("open counted");
     next(&mut items, prompt.object, words);
-    WalkPrompt::Ready(Options {
+    WalkPrompt::Ready(Box::new(Options {
         style: look::OPTION,
         close_work: Box::default(),
         path: prompt.path,
@@ -668,7 +668,7 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
         head: Some(prompt.line.words),
         items: items.into_boxed(),
         escape: Event::EndWalk,
-    })
+    }))
 }
 pub(crate) fn numbered(name: &[u8], number: u64, words: &Words) -> Box<[u8]> {
     super::notes::join(&[&words.say(Word::Numbered, &[Hole::Number(number)]), name])
