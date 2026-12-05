@@ -477,7 +477,10 @@ between two of one time, in the window (1).
   link.
 - *Each row:* its title (`shared::chat_row_title`); its state as
   Home's Chats row words it (`shared::chat_state`), in the state's
-  column; and its last activity at the row's end, in the view's *dated*
+  column, but for a chat whose wait is its delegates the chat's waiting
+  row in brief, "waiting on a goal" or "waiting on 3", in place of
+  "waiting on 1 delegate" (`waiting.md`, 3, *On the launchpad*), Home's
+  row in the browser saying it as before; and its last activity at the row's end, in the view's *dated*
   form (`../../view.md`, 6: "today 08:12" today, "Thu 18:40" in the
   week, the date before; `tui-hint`).
 - *A state's paint,* by what it says: waiting on the person, "waiting

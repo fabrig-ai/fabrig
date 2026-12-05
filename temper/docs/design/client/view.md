@@ -464,6 +464,18 @@ the change's chip in a chat (`forge/README.md`, 2.4 and 2.5).
   (its task and its handle), and a pure function of the domain derives
   a card's facts from a task's document: its kind, state, title, words
   and steps ticked. The view lays them out with the phrasebook's words.
+- **In the terminal** the TUI draws no card for a delegate
+  (`tui/pages/chat.md`, 1, *a delegate's start and end*;
+  `tui/pages/waiting.md`): a line where it started, at its call, a way's
+  `start` among them (`delegation::started`), and a line where it ended,
+  at its result or heard result, each drawn once; while it lives, a row
+  above the box says what the chat waits on, and a list opened from the
+  box says all of it, ended ones too. Nothing of a delegate follows the
+  window's last line there, so the terminal departs from *Where it
+  shows*'s last anchor and from *Its parts*. The page watches the tasks a
+  `start` call names as it watches a delegate call's, for the terminal's
+  lines; the browser draws no card at a `start` call, and its cards stay
+  where this section places them.
 - **The first run:** the chat is task 1 and the change it delegates
   task 2, so the person reads "T2 · CHANGE", Running, then Landed
   (`../draft/archive/first-run.md`, 2.1), and after the card the chat's next

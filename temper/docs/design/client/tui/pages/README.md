@@ -6,8 +6,8 @@ signed in, or while the TUI signs in from the engine's link (below), the
 launchpad, the root at `Home { project }`; a chat, the root at
 `Chat { task }` (`../host.md`, 1, *Its pages*), an Ask temper chat with its
 document beside it (`design-session.md`, section 1); and a talk with a standing role,
-the root at `Talk { project, task }`, drawn as a chat under a head of its
-own (`talk.md`, section 1). Over the launchpad, a chat or a talk, a
+the root at `Talk { project, task }`, drawn as a chat, its head the
+conversation's first block (`talk.md`, section 1). Over the launchpad, a chat or a talk, a
 place of the TUI's own not yet started, for `/ask`
 or `/tell` pressed alone, is drawn as a chat before its first message
 (`README.md`, section 2, *Not yet started*). Out of front, a build the engine
@@ -400,7 +400,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   `/needs` while Needs you holds a need, `/open`
   after `/chats`, `/rename` and `/close` after it with a chat's row
   picked (`keys.md`, 3, *`/rename` and `/close`*), and `/tell`; on a
-  chat and on a talk `/open` and `/tell` after `/chats`, a chat's
+  chat and on a talk `/waiting`, while it has a delegate, live or
+  ended (`waiting.md`, 2), `/open` and `/tell` after `/chats`, a chat's
   `/rename` between them (`chat.md`, 1, *Renaming*); in front of a box, `/web` after
   `/open`'s, and first on the welcome, which offers no `/open`
   (`../box.md`, *`/web`, temper in the browser*). So the launchpad's
@@ -409,8 +410,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   the TUI's own wherever it is offered (*`/theme`*), in the place the
   root's held. Their words,
   the TUI's: "A role, about its area", "Ask
-  temper", "Open another project", "The brief, whole", "Walk what needs you", "Open this on the
-  web", "Rename this chat", "Open temper in your browser", "Tell temper what's off", "Auto,
+  temper", "Open another project", "The brief, whole", "Walk what needs you", "What this chat
+  waits on", "Open this on the web", "Rename this chat", "Open temper in your browser", "Tell temper what's off", "Auto,
   light or dark".
   - *`/ask`,* pressed or sent alone, goes to an Ask temper chat not yet
     started (*Not yet started*); `/ask WORDS` asks Ask temper, as the
@@ -635,7 +636,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   the agent", on another chat "Esc stops
   the agent or closes a list", elsewhere "Esc closes a list"; on a chat
   whose pane can show "Ctrl-o cycles the draft pane"; on a chat and a
-  talk "Ctrl-t shows or hides every call"; and "Ctrl+C closes
+  talk "Ctrl-t shows or hides every call" and "Ctrl-g shows what it
+  waits on"; and "Ctrl+C closes
   temper". The
   root keeps the note (`terminal::Note::Help`); its words are the TUI's.
 - **`/theme`,** the user's request of 2026-11-09, since a flip on the
