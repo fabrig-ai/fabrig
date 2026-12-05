@@ -35,19 +35,15 @@ fn me(projects: u32) -> c::Me {
     }
     me
 }
-fn setup(projects: u32) -> (Domain, Token, Box<[(u32, Token)]>) {
+type ProjectWatches = Box<[(u32, Token)]>;
+fn setup(projects: u32) -> (Domain, [Token; 2], ProjectWatches) {
     let (root, inbox, findings, _) = setup_watches(projects);
     (root, inbox, findings)
 }
-#[expect(clippy::type_complexity, reason = "the fixture returns the inbox token and the two kinds of project watches")]
-fn setup_watches(projects: u32) -> (Domain, Token, Box<[(u32, Token)]>, Box<[(u32, Token)]>) {
+fn setup_watches(projects: u32) -> (Domain, [Token; 2], ProjectWatches, ProjectWatches) {
     setup_watches_with(projects, &f::limits())
 }
-#[expect(clippy::type_complexity, reason = "the fixture returns the inbox and both project watches")]
-fn setup_watches_with(
-    projects: u32,
-    limits: &crate::Limits,
-) -> (Domain, Token, Box<[(u32, Token)]>, Box<[(u32, Token)]>) {
+fn setup_watches_with(projects: u32, limits: &crate::Limits) -> (Domain, [Token; 2], ProjectWatches, ProjectWatches) {
     let mut root = crate::unlinked(limits, f::SEED);
     let watch = f::start(&mut root, List::with_capacity(0));
     let mut out = super::welcome::deliver(&mut root, watch, c::Delivery::Me(Box::new(me(projects))));
@@ -63,16 +59,17 @@ fn setup_watches_with(
     }
     let mut watches = List::with_capacity(4);
     let mut decisions = List::with_capacity(4);
-    let mut inbox = None;
+    let mut standing = None;
+    let mut cards = None;
     for request in &out {
-        if let Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. },
-                },
-        } = request
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request
+            && let Some((watch, with_parts)) = crate::tests::documents::inbox_open(down)
         {
-            inbox = Some(*watch);
+            if with_parts {
+                cards = Some(watch);
+            } else {
+                standing = Some(watch);
+            }
         }
         if let Request::Unlinked {
             request:
@@ -93,8 +90,8 @@ fn setup_watches_with(
             }
         }
     }
-    let inbox = inbox.unwrap();
-    f::inbox_entries(&mut root, inbox, List::with_capacity(0));
+    let inbox = [standing.expect("standing inbox watch"), cards.expect("inbox card watch")];
+    f::inbox_entries_on(&mut root, &inbox, List::with_capacity(0));
     (root, inbox, watches.into_boxed(), decisions.into_boxed())
 }
 fn row(number: u32, at: u64) -> w::FindingRow {
@@ -399,7 +396,7 @@ pub(super) const FINDING_AT: u64 = 20;
 pub(super) fn backlog_root() -> (Domain, Token) {
     let (mut root, inbox, watches) = setup(1);
     deliver(&mut root, watches[0].1, document(ID.project, Box::new([row(ID.number, FINDING_AT)]), false));
-    (root, inbox)
+    (root, inbox[1])
 }
 #[test]
 fn undoing_held_backlog_restores_the_finding_without_sending() {
@@ -537,9 +534,9 @@ fn open_cards_rank_severity_before_age_and_keep_later_last() {
     const NOW: u64 = 3 * 24 * HOUR;
     let (mut root, inbox, watches) = setup(1);
     let later = c::ObjectKey::Question { task: f::acts::TASK, message: 99 };
-    f::inbox_entries(
+    f::inbox_entries_on(
         &mut root,
-        inbox,
+        &inbox,
         List::from_boxed(Box::new([
             f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, ID.project, 1),
             f::inbox_entry(later, c::InboxGroup::Questions, ID.project, 2),
@@ -602,7 +599,7 @@ fn findings_join_questions_by_wait_and_obey_the_inbox_filters() {
     deliver(&mut root, watches[0].1, document(ID.project, Box::new([row(7, 20), row(8, 10)]), false));
     let entries =
         List::from_boxed(Box::new([f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, ID.project, 1)]));
-    let out = f::inbox_entries(&mut root, inbox, entries);
+    let out = f::inbox_entries_on(&mut root, &inbox, entries);
     for request in &out {
         if let Request::Unlinked {
             request:
@@ -684,7 +681,7 @@ fn open_findings(out: &Queue<Request>) -> Option<Token> {
     }
     found
 }
-fn group_inbox(limits: &crate::Limits) -> (Domain, Token, Token) {
+fn group_inbox(limits: &crate::Limits) -> (Domain, [Token; 2], Token) {
     let (mut root, inbox, mine, decisions) = setup_watches_with(2, limits);
     for (project, watch) in decisions {
         let document =
@@ -714,11 +711,11 @@ fn group_inbox(limits: &crate::Limits) -> (Domain, Token, Token) {
     }
     (root, inbox, own.unwrap())
 }
-fn group_setup(person: bool, words: &[u8]) -> (Domain, Token, Token, Option<Token>) {
+fn group_setup(person: bool, words: &[u8]) -> (Domain, [Token; 2], Token, Option<Token>) {
     let (mut root, inbox, own) = group_inbox(&f::limits());
     let object = if person { c::ObjectKey::PersonTask(f::acts::TASK) } else { f::acts::QUESTION };
     let entries = List::from_boxed(Box::new([f::inbox_entry(object, c::InboxGroup::Questions, 2, 1)]));
-    let out = f::inbox_entries(&mut root, inbox, entries);
+    let out = f::inbox_entries_on(&mut root, &inbox, entries);
     let mut open = None;
     for request in &out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Read { read, .. } } } =
@@ -812,7 +809,7 @@ fn groups_watch_whole_questions_hold_then_match_rows_in_line_order() {
         assert!(group_need(&root).ready(&root));
         assert!(root.pages().needs().findings().group(group_need(&root)).is_none());
         assert_eq!(group_need(&root).severity(root.pages().needs().findings()), None);
-        let out = f::inbox_entries(&mut root, inbox, List::with_capacity(0));
+        let out = f::inbox_entries_on(&mut root, &inbox, List::with_capacity(0));
         assert!(closed(&out, open));
         assert!(!closed(&out, mine));
     }
@@ -853,9 +850,9 @@ fn standing_person_groups_read_whole_words_then_open_in_line_order() {
         limits.client.domain.long_text = 512;
         let (mut root, inbox, _) = group_inbox(&limits);
         let object = c::ObjectKey::PersonTask(f::acts::TASK);
-        let out = f::inbox_entries(
+        let out = f::inbox_entries_on(
             &mut root,
-            inbox,
+            &inbox,
             List::from_boxed(Box::new([f::inbox_entry(object, c::InboxGroup::PersonTasks, 2, 1)])),
         );
         let mut person_read = None;

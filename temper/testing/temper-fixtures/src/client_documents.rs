@@ -70,6 +70,26 @@ pub fn inbox(
     }
 }
 
+/// A party-wide inbox opening, with whether it asks for card parts rather than rail counts.
+#[must_use]
+pub fn inbox_open(down: &jig_client::Down) -> Option<(skein_lib::Token, bool)> {
+    if let jig_client::Down::Open {
+        watch,
+        subject: jig_client::Watchable::Jig(c::Subject::Inbox { project: None, parts, .. }),
+        ..
+    } = down
+    {
+        Some((*watch, !parts.is_empty()))
+    } else {
+        None
+    }
+}
+
+#[must_use]
+pub fn inbox_delivery(watch: skein_lib::Token, inbox: c::Inbox) -> jig_client::Up {
+    jig_client::Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(inbox))) }
+}
+
 pub fn line(position: u64, at: Wall, event: c::Activity) -> c::DecodedActivityLine {
     c::DecodedActivityLine { source: Box::new(c::ActivityLine { task: 9, position, at, line: event }), decoded: None }
 }

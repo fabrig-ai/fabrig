@@ -3273,9 +3273,9 @@ fn shared_question(host: &Host) -> jig_client::contract::ObjectKey {
         .object
 }
 
-fn inbox_subject(window: u32, project: Option<u32>) -> w::Subject {
+fn inbox_subject(window: u32, project: Option<u32>, cards: bool) -> w::Subject {
     let mut parts = List::with_capacity(1);
-    if project.is_some() {
+    if cards {
         parts
             .push(w::PartAsk {
                 owner: w::Family { number: temper_client_protocol_wire::FORGE },
@@ -3285,6 +3285,20 @@ fn inbox_subject(window: u32, project: Option<u32>) -> w::Subject {
             .unwrap();
     }
     w::Subject::Inbox(w::SubjectInbox { window, project, parts })
+}
+
+fn deliver_waiting_inbox(host: &mut Host, watches: &Duties, chat: bool, value: &w::DeliveryValue) -> Duties {
+    let window = host.root.pages().inbox().expect("waiting inbox").window;
+    let cards = watch(watches, &inbox_subject(window, (!chat).then_some(3), true));
+    let mut duties = if chat {
+        let rows = host.env.limits.client.domain.rows;
+        let standing = watch(watches, &inbox_subject(rows, None, false));
+        delivery(host, standing, value)
+    } else {
+        Duties::default()
+    };
+    duties.asked.extend(delivery(host, cards, value).asked);
+    duties
 }
 
 fn waiting_at(chat: bool) -> Host {
@@ -3327,9 +3341,7 @@ fn waiting_at(chat: bool) -> Host {
         Duties::default()
     };
     let duties = admit(&mut host, duties);
-    let window = host.root.pages().inbox().expect("waiting inbox").window;
     watches.asked.extend(duties.asked);
-    let inbox_watch = watch(&watches, &inbox_subject(window, (!chat).then_some(3)));
     let entry = w::InboxEntry {
         parts: if chat { List::with_capacity(0) } else { List::from_boxed(Box::new([w::RowPart::Unknown])) },
         card: (!chat).then_some(w::Card::LeftOff),
@@ -3357,7 +3369,7 @@ fn waiting_at(chat: bool) -> Host {
         inbox.cached_needs = 1;
         inbox.updates = Box::default();
     }
-    let duties = delivery(&mut host, inbox_watch, &w::DeliveryValue::Inbox(inbox));
+    let duties = deliver_waiting_inbox(&mut host, &watches, chat, &w::DeliveryValue::Inbox(inbox));
     let duties = admit_watches(&mut host, duties);
     let duties = if chat {
         let query = read_exchange(&duties, "inbox");
@@ -3846,7 +3858,7 @@ fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
     let arrived = delivery(&mut host, left_off, &w::DeliveryValue::Tasks(tasks_with_parts(tasks, 0)));
     duties.asked.extend(admit(&mut host, arrived).asked);
     let window = host.root.pages().inbox().expect("launchpad inbox").window;
-    let inbox_watch = watch(&duties, &inbox_subject(window, Some(3)));
+    let inbox_watch = watch(&duties, &inbox_subject(window, Some(3), true));
     let mut inbox = records::owner_inbox_record();
     inbox.needs = Box::default();
     inbox.updates = Box::default();

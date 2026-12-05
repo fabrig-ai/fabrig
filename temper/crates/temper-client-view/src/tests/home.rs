@@ -2152,30 +2152,24 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool) -
         (root, Some(standing))
     };
     let mut opening = drive(&mut root, d::Event::Went { place: d::Place::Address(address.clone()) });
-    if let Some(watch) = standing {
+    if let Some(standing) = standing {
         let mut entries = List::with_capacity(u32::from(question));
         for object in objects {
             entries.push(super::documents::entry(*object, f::PROJECT, 1, f::NOW, None)).unwrap();
         }
-        let mut reads = drive(
-            &mut root,
-            d::Event::Client {
-                event: jig_client::Event::Up {
-                    up: Up::Watched {
-                        watch,
-                        event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(super::documents::inbox(
-                            entries,
-                            u32::from(question),
-                            c::Count { value: 0, limited: false },
-                            0,
-                            false,
-                        )))),
-                    },
+        let cards = f::needs::cards_watch(&opening).expect("the page opens its card watch");
+        let inbox =
+            super::documents::inbox(entries, u32::from(question), c::Count { value: 0, limited: false }, 0, false);
+        for watch in [standing, cards] {
+            let mut reads = drive(
+                &mut root,
+                d::Event::Client {
+                    event: jig_client::Event::Up { up: super::documents::inbox_delivery(watch, inbox.clone()) },
                 },
-            },
-        );
-        while let Some(request) = reads.pop() {
-            opening.push(request);
+            );
+            while let Some(request) = reads.pop() {
+                opening.push(request);
+            }
         }
     }
     let mut delivered = false;

@@ -121,16 +121,7 @@ fn withdrawing_an_open_amendment_confirms_then_leaves_no_sheet_when_its_row_goes
     let object = c::ObjectKey::Proposal(key);
     let mut page = fixtures::ReadPage::new(Address::Inbox { filter: Filter::ALL });
     let rows = List::from_boxed(Box::new([super::documents::entry(object, fixtures::PROJECT, 1, Wall::EPOCH, None)]));
-    page.up(Up::Watched {
-        watch: page.inbox.unwrap(),
-        event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(super::documents::inbox(
-            rows,
-            1,
-            c::Count { value: 0, limited: false },
-            0,
-            false,
-        )))),
-    });
+    page.deliver_inbox(super::documents::inbox(rows, 1, c::Count { value: 0, limited: false }, 0, false));
     page.collect();
     let read = page.reads.iter().find(|(_, what)| *what == c::Read::Proposal { proposal: key }).unwrap().0;
     page.answer(read, c::ReadResult::Value(document));
