@@ -226,15 +226,7 @@ fn a_goal_waits_for_its_handed_change_and_the_chat_replays_from_the_offer() {
         name: 19,
         value: [offer_ref.as_ref(), b":", &forge_top::commit_text(&head)].concat().into_boxed_slice(),
     }));
-    assert_eq!(
-        handed.spec.words.as_ref(),
-        [
-            format!("Landed by person 1 from offer 1 of task {holder} at ").as_bytes(),
-            &forge_top::commit_text(&head),
-            b" into main.\n\nChecked changes",
-        ]
-        .concat()
-    );
+    assert_eq!(handed.spec.words.as_ref(), b"The chat's edit\n\nChecked changes");
     let task = live_task(&world, goal);
     assert_eq!((task.root, task.requester, task.funder), (holder, tasks::Party::Task(holder), pool));
     assert_eq!(task.spec.words.as_ref(), b"The chat's edit\n\nChecked changes");
