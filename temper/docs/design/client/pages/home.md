@@ -223,7 +223,7 @@
     on All projects joins briefs alone and draws no such line: the line
     says "here" of one project.
   - *Its tiles,* Dashboard's area, `temper-home-tiles`: Work, Tasks,
-    Landing queue and Landed today, in that order. Blocked is no longer a
+    Landing queue and Landed, last 24 h, in that order. Blocked is no longer a
     tile: the pieces that need a decision are in Work, the held worker
     tasks in Tasks. Each tile is a link on `--gf-surface`, with a 10 px
     radius, 1 px `--gf-line` border and 13 px 14 px 12 px padding
@@ -411,17 +411,20 @@
       changes" and "main moved 59 min ago". *The foot* keeps `queued` and
       the full span: "main last moved just now", "main last moved 1 h 58
       min ago".
-    - *Landed today,* to `Changes`, its number in `--gf-good`: the pieces of
-      work landed into main in the person's own day, by their clock from
-      its midnight, from `recent_main`. Under it the day's hours, 24 bars
-      scaled to its busiest hour, the hours from the read's on in
-      `--gf-good`, the others in `--gf-line-2`. The bars have 56 px of
+    - *Landed, last 24 h,* to `Changes`, its number in `--gf-good`: the
+      pieces of work landed into main in the current clock hour and the
+      23 before it, by the person's clock, from `recent_main`. It redraws
+      at the start of the next clock hour. Under it are 24 bars, oldest
+      on the left, current on the right, scaled to the busiest hour.
+      With a `read` in the window, the hours from the read's on are in
+      `--gf-good`; all other hours are in `--gf-line-2`. The bars have 56 px of
       height, 36 px on a phone. Their foot aligns with the baseline of
       Landing queue's line above its branch line: 11 px above the
       caption's box (the branch line's 8 px gap and 3 px from box bottom
       to baseline), 3 px on a phone. The caption keeps one line's room;
-      it says "N since you read it" with a `read` in the day, counting
-      the walls after `read`: "1 since you read it". In the terminal the
+      it says "N since you read it" with a `read` in the window, counting
+      the landings in the window strictly after `read`: "1 since you read
+      it". In the terminal the
       bars are not drawn.
   - *Progress,* Brief's list, `temper-home-progress`: its head,
     `temper-home-head`, a section head as Home's sections share it, its
