@@ -1,6 +1,10 @@
 # journey-walks: status
 
-2026-11-21. Where temper's code lags or departs from [journey-walks.md](journey-walks.md).
+2026-12-05. Where temper's code lags or departs from [journey-walks.md](journey-walks.md).
+
+- **Not yet:** 6 and 7: `launchpad-drawn`'s walk and the TUI's longer
+  walk in `temper-client-walk-tool`'s suite type `/needs` [in flight:
+  change 35299].
 
 - **Not yet:**
   - 5.2: `pages` leaves directories without a version-2 `walk`

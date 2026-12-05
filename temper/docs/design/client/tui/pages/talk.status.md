@@ -4,3 +4,5 @@
 
 - **Not yet:** 1, *Its commands*: no `/web` in front [in flight: change
   8716].
+- **Not yet:** 1, *Its commands*: `/chats` and `/tell` still offered
+  [in flight: change 35299].

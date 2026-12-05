@@ -12,6 +12,12 @@
   `temper help tui` and the TUI's list name `/quit`.
 - **Not yet:** 1, *The notice*: no chat closed's notice [in flight:
   change 3609].
+- **Not yet:** 1, *The quiet line* and *The notice*, and 2, *Offered*,
+  *The TUI's own commands*, *Not yet started* and *Pressed*: the
+  launchpad's quiet line says "/needs"; `/brief`, `/needs`, `/chats`
+  and `/tell` are offered, `/tell` with its place; `/new` is offered
+  on the launchpad, where sent it changes nothing visible [in flight:
+  change 35299].
 - **Not yet:** 2, *Not yet started*, *`/draft`* and *`/ask`*:
   pressed or sent alone, each leaves its name and
   a space in the box, the caret after it, where it goes to its place
