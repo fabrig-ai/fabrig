@@ -80,7 +80,11 @@ fake's deliveries and polls it as it does any Forgejo.
   ordinary person act. Open an Ask temper or copy chat, accept a chat's
   standing offer, start work in a stock way, or start the standing Triager
   with `change` in its grant and set it as the project's triager. A chat's
-  offer is accepted only when present. Later acts and marks bind to
+  offer is accepted only when present. An await act sends nothing: the
+  prelude goes on only once each piece it names has landed on the
+  project's home, as the arrival observes a landing, so the translations'
+  landing, which holds main's turn through its minute of CI, starts after
+  the seven landings rather than ahead of them. Later acts and marks bind to
   earlier receipts in this start, including the milestone's ordered goals;
   they do not guess task numbers or look up a title across projects.
   The person keeps the stock ways through the normal acknowledgement,
