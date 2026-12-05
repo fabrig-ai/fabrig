@@ -2,7 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [launchpad.md](launchpad.md).
 
-- **Not yet:** 6, *money and any other kind*: the walk opens Needs you at the project's named address [in flight: change 35208].
 - **Design departs:** 3, *Your work in flight*: the user's request of
   2026-12-05 lists the pieces "the person requested"; the list also
   holds those started by an offer the person accepted in their chat,
