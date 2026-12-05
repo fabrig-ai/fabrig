@@ -1,5 +1,6 @@
 //! The QA forge's document, fixed seed and setup acts (testing/fakes.md, 2;
 //! protocol/setup/playground.md).
+mod ci;
 pub mod github;
 pub mod observations;
 mod workflows;
@@ -13,6 +14,9 @@ use skein_fake_peers::forge::Forge;
 use skein_forge_setup::given::login;
 use skein_lib::{Duration, Env, List, Queue, ReplyTo, Secret, Time, Token, Wall, bytes};
 use temper_forge_setup::name::{branch, relative, repository};
+
+pub use self::ci::{Ci, checks, checks_paced};
+use self::ci::{Pace, check_cue_path};
 
 /// Seeded owner identities descend from MAX; setup accounts grow from one
 /// within the wire document's bounded account slots.
@@ -28,11 +32,6 @@ pub const FILES: [(&[u8], &[u8]); 3] = [
     (b".forgejo/workflows/check.yml", b"name: check\non: [push, pull_request]\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo 'The fake judges the configured CI cue; this workflow is not run.'\n"),
 ];
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Ci {
-    File { path: Box<[u8]>, green: Box<[u8]> },
-    Declared { path: Box<[u8]> },
-}
-#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Repository {
     pub id: Option<u32>,
     pub tree: Option<Box<[api::File]>>,
@@ -40,6 +39,12 @@ pub struct Repository {
     pub name: Box<[u8]>,
     pub landing: Box<[u8]>,
     pub ci: Option<Ci>,
+    pub issues: Option<Issues>,
+}
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Issues {
+    pub first: u64,
+    pub entries: Box<[api::IssueSeed]>,
 }
 /// A source repository and its public catalogue address (protocol/setup/box-backends.md, 1).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -60,16 +65,34 @@ pub struct Document {
     repositories: Box<[Repository]>,
     sources: Box<[Source]>,
     github: Option<github::Github>,
-    ci_ms: u32,
+    pace: Pace,
     held_reads: Option<Box<[u8]>>,
     made_checks: api::Checks,
     workflows: Box<[api::Workflow]>,
     manual_merges: api::ManualMerges,
 }
 impl Document {
-    /// The fake forge of a checked setup entry, its token at `admin_token` (protocol/setup/playground.md).
+    /// The fake forge of a checked setup entry, with zero CI pace.
     #[must_use]
     pub fn fake(fake: &temper_forge_setup::setup::Fake, admin_token: &[u8]) -> Self {
+        Self::from_setup(fake, admin_token, (Duration::ZERO, Duration::ZERO))
+    }
+
+    /// The fake forge of a checked setup entry, with CI pace from an embedded document.
+    pub fn fake_paced(
+        fake: &temper_forge_setup::setup::Fake,
+        admin_token: &[u8],
+        pace: &[u8],
+    ) -> Result<Self, Refusal> {
+        let d = read::document(pace)?;
+        let p = Path::root();
+        let mut o = read::object(&d, 0, &p)?;
+        let pace = ci::pace(&mut o, &d, &p)?;
+        read::finish(o, &d, &p)?;
+        Ok(Self::from_setup(fake, admin_token, pace))
+    }
+
+    fn from_setup(fake: &temper_forge_setup::setup::Fake, admin_token: &[u8], pace: Pace) -> Self {
         let mut repositories =
             List::with_capacity(u32::try_from(fake.repositories.len()).expect("checked repositories"));
         for repository in &fake.repositories {
@@ -81,6 +104,7 @@ impl Document {
                     name: repository.name.clone(),
                     landing: repository.landing.clone(),
                     ci: None,
+                    issues: None,
                 })
                 .expect("checked repositories");
         }
@@ -91,7 +115,7 @@ impl Document {
             repositories: repositories.into_boxed(),
             sources: Box::new([]),
             github: None,
-            ci_ms: 0,
+            pace,
             held_reads: None,
             made_checks: limits().made_checks,
             workflows: Box::new([]),
@@ -139,13 +163,13 @@ impl Document {
             None
         };
         let made_ci_at = o.member(&d, b"made_ci");
-        let ci_ms = read::pace(&mut o, &d, b"ci_ms", &p)?;
+        let pace = ci::pace(&mut o, &d, &p)?;
         let made_checks = match made_ci_at {
-            Some(at) => checks_paced(ci(&d, at, &p.member(b"made_ci"), false)?.as_ref(), ci_ms),
+            Some(at) => ci::checks_with(ci::decode(&d, at, &p.member(b"made_ci"), false)?.as_ref(), pace),
             None => limits().made_checks,
         };
         let workflows = match o.member(&d, b"workflows") {
-            Some(at) => workflows::decode(&d, at, &p.member(b"workflows"), ci_ms)?,
+            Some(at) => workflows::decode(&d, at, &p.member(b"workflows"), pace)?,
             None => Box::new([]),
         };
         let manual_merges = match o.member(&d, b"manual_merges") {
@@ -189,6 +213,7 @@ impl Document {
                 owner.clone()
             };
             let ci_at = read::required(&mut o, &d, b"ci", &p)?;
+            let issues_at = o.member(&d, b"issues");
             read::finish(o, &d, &p)?;
             if !repository(&name) {
                 return Err(read::why(&p.member(b"name"), b"expected a Forgejo repository name"));
@@ -207,9 +232,13 @@ impl Document {
                     return Err(read::why(&p.member(b"name"), b"must be unique"));
                 }
             }
-            let ci = ci(&d, ci_at, &p.member(b"ci"), tree.is_none())?;
+            let ci = ci::decode(&d, ci_at, &p.member(b"ci"), tree.is_none())?;
+            let issues = match issues_at {
+                Some(at) => Some(issues(&d, at, &p.member(b"issues"))?),
+                None => None,
+            };
             repositories
-                .push(Repository { id, tree, owner: repository_owner, name, landing, ci })
+                .push(Repository { id, tree, owner: repository_owner, name, landing, ci, issues })
                 .expect("sixteen repositories");
         }
         if let Some(github) = &github {
@@ -223,7 +252,7 @@ impl Document {
             repositories: repositories.into_boxed(),
             sources,
             github,
-            ci_ms,
+            pace,
             held_reads,
             made_checks,
             workflows,
@@ -293,11 +322,18 @@ impl Document {
                     default: repository.landing.clone(),
                     tree,
                     labels: Box::new([]),
-                    checks: checks_paced(repository.ci.as_ref(), self.ci_ms),
+                    checks: ci::checks_with(repository.ci.as_ref(), self.pace),
                     protection: None,
                     hooked: true,
                 },
             );
+            if let Some(issues) = &repository.issues {
+                let author = match &self.github {
+                    Some(github) => github.owner_id(&repository.owner),
+                    None => OWNER,
+                };
+                domain::seed_issues(&mut domain, &configuration, &full, issues.first, author, issues.entries.clone());
+            }
             domain::manual_merges(&mut domain, &full, self.manual_merges);
             if let Some(github) = &self.github {
                 domain::grant(&mut domain, &full, github.bot(), api::Permission::Admin);
@@ -342,42 +378,31 @@ fn owners(owner: &[u8], repositories: &List<forgejo::Repository>) -> List<(u64, 
     }
     users
 }
-fn ci(d: &skein_json::Document, at: u32, p: &Path, seed_tree: bool) -> Result<Option<Ci>, Refusal> {
-    if read::is_null(d, at) {
-        return Ok(None);
-    }
+fn issues(d: &skein_json::Document, at: u32, p: &Path) -> Result<Issues, Refusal> {
     let mut o = read::object(d, at, p)?;
-    if let Some(at) = o.member(d, b"declared") {
-        let field = p.member(b"declared");
-        let path = read::text(d, at, limits().limits.name_bytes, &field)?;
-        read::finish(o, d, p)?;
-        check_cue_path(&path, &field)?;
-        return Ok(Some(Ci::Declared { path }));
-    }
-    let path_at = o.member(d, b"path");
-    let green_at = o.member(d, b"green");
+    let first_at = read::required(&mut o, d, b"first", p)?;
+    let entries_at = read::required(&mut o, d, b"entries", p)?;
     read::finish(o, d, p)?;
-    let path_at = path_at.ok_or(read::why(&p.member(b"path"), b"missing"))?;
-    let green_at = green_at.ok_or(read::why(&p.member(b"green"), b"missing"))?;
-    let path = read::text(d, path_at, limits().limits.name_bytes, &p.member(b"path"))?;
-    let green = read::text(d, green_at, limits().limits.content_bytes, &p.member(b"green"))?;
-    if !relative(&path) {
-        return Err(read::why(&p.member(b"path"), b"expected a relative file path with no . or .. component"));
+    let bounds = limits().limits;
+    let entries_path = p.member(b"entries");
+    let items = read::bounded_list(d, entries_at, 1, bounds.items, &entries_path)?;
+    let first_path = p.member(b"first");
+    let max_first = u64::MAX.checked_sub(u64::from(items.len())).expect("bounded issue count");
+    let first = read::integer(d, first_at, max_first, &first_path)?;
+    if first == 0 {
+        return Err(read::why(&first_path, b"must be positive"));
     }
-    for (seed, _) in FILES {
-        if seed_tree && path.as_ref() == seed {
-            return Err(read::why(&p.member(b"path"), b"must not name a seed file"));
-        }
+    let mut entries = List::with_capacity(items.len());
+    for (i, at) in items.iter().enumerate() {
+        let p = read::index(&entries_path, i);
+        let mut o = read::object(d, *at, &p)?;
+        let title = read::field(&mut o, d, b"title", bounds.title_bytes, &p)?;
+        let body = read::field(&mut o, d, b"body", bounds.body_bytes, &p)?;
+        read::finish(o, d, &p)?;
+        read::nonempty(&title, &p.member(b"title"))?;
+        entries.push(api::IssueSeed { title, body }).expect("bounded issue entries");
     }
-    read::nonempty(&green, &p.member(b"green"))?;
-    Ok(Some(Ci::File { path, green }))
-}
-
-fn check_cue_path(path: &[u8], p: &Path) -> Result<(), Refusal> {
-    if !relative(path) {
-        return Err(read::why(p, b"expected a relative file path with no empty, . or .. component"));
-    }
-    Ok(())
+    Ok(Issues { first, entries: entries.into_boxed() })
 }
 
 fn sources(d: &skein_json::Document, at: u32, p: &Path) -> Result<Box<[Source]>, Refusal> {
@@ -613,31 +638,6 @@ fn tree(d: &skein_json::Document, at: u32, p: &Path) -> Result<Box<[api::File]>,
 pub fn setup(store: &mut forgejo::setup::Store, admin_token: &[u8; 40]) {
     let admin = store.account(b"temper-admin", true, b"temper admin");
     store.token(admin, b"temper-admin", &[b"all"], Secret::new(bytes::copy_of(admin_token)));
-}
-#[must_use]
-pub fn checks(ci: Option<&Ci>) -> api::Checks {
-    checks_paced(ci, 0)
-}
-/// The same CI cue with a fixed verdict latency (protocol/setup/playground.md).
-#[must_use]
-pub fn checks_paced(ci: Option<&Ci>, ci_ms: u32) -> api::Checks {
-    let latency = Duration::from_millis(u64::from(ci_ms));
-    api::Checks {
-        sequence: None,
-        head_pace: Box::new([]),
-        cues: Box::new([]),
-        contexts: Box::new([bytes::copy_of(CONTEXT)]),
-        latency_min: latency,
-        latency_max: latency,
-        silent: 0,
-        passes: 1000,
-        reruns: 0,
-        cue: match ci {
-            Some(Ci::File { path, green }) => Some(api::Cue::File { path: path.clone(), green: green.clone() }),
-            Some(Ci::Declared { path }) => Some(api::Cue::Declared { path: path.clone() }),
-            None => None,
-        },
-    }
 }
 /// Bounded store for sixteen repositories and their QA histories.
 #[must_use]

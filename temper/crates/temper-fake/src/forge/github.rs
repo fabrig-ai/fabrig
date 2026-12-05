@@ -156,6 +156,10 @@ impl Github {
     pub(super) const fn bot(&self) -> u64 {
         self.bot
     }
+    pub(super) fn owner_id(&self, login: &[u8]) -> u64 {
+        self.account(login).expect("checked repository owner").id
+    }
+
     pub(super) fn check(&self, repositories: &[Repository]) -> Result<(), Refusal> {
         for (i, repository) in repositories.iter().enumerate() {
             if self.account(&repository.owner).is_none() {

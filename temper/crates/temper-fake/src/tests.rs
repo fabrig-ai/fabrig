@@ -17,6 +17,7 @@ use skein_fake_llm_domain::api;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 
 mod empty_forge;
+mod forge_document;
 mod forge_room;
 mod gates;
 mod scripts;

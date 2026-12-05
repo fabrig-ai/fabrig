@@ -148,13 +148,6 @@ pub fn integer(d: &Document, at: u32, max: u64, p: &Path) -> Result<u64, Refusal
 }
 const PACE_MS_MAX: u64 = 60_000;
 
-/// A fixed millisecond delay, or zero when absent.
-pub fn pace(o: &mut config::read::Object, d: &Document, name: &[u8], p: &Path) -> Result<u32, Refusal> {
-    let Some(at) = pace_member(o, d, name, p)? else { return Ok(0) };
-    let ms = integer(d, at, PACE_MS_MAX, &p.member(b"pace").member(name))?;
-    Ok(u32::try_from(ms).expect("pace bounded to 60000 milliseconds"))
-}
-
 /// An inclusive millisecond range, or no override when `pace` is absent.
 pub fn pace_range(
     o: &mut config::read::Object,

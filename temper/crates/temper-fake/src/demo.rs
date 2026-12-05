@@ -104,6 +104,10 @@ pub fn read(facts: &Facts<'_>) -> Result<Option<Demo>, Refusal> {
 #[expect(clippy::disallowed_macros, reason = "the playground's scripts are the binary's constant")]
 pub const SCRIPTS: &[u8] = include_bytes!("demo/scripts.json");
 
+/// The stock box's commit-check pace; the setup still names the forge and repositories.
+#[expect(clippy::disallowed_macros, reason = "the playground's pace is the binary's constant")]
+pub const FORGE_PACE: &[u8] = include_bytes!("demo/forge-pace.json");
+
 pub fn scripts() -> Result<api::Scripts, Refusal> {
     Ok(decode_scripts(SCRIPTS)?.into_scripts())
 }
