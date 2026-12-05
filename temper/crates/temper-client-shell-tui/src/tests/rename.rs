@@ -1,5 +1,5 @@
 //! Renaming through the host (temper/docs/design/client/tui/pages/chat.md, 1;
-//! temper/docs/design/client/tui/pages/launchpad.md, 7).
+//! temper/docs/design/client/tui/pages/keys.md, 4–5).
 use super::*;
 use temper_client_domain::pages::chat_name;
 
@@ -9,6 +9,11 @@ const NAME: &[u8] = b"A name. All of it";
 const DRAFT: &[u8] = b"a thought in progress";
 const RENAME: Event = Event::Own { command: Own::Rename };
 const CANCEL: Event = Event::Act { act: Act::ChatName(chat_name::Act::Cancel) };
+const ROW: Row = Row::Chat { task: NEWEST };
+const ROW_TITLE: &[u8] = b"Rename the billing tables";
+const ROW_DRAFT: &[u8] = b"fix the flaky";
+const LEDGER: &[u8] = b"Ledger tables";
+const ROW_HINT: &str = "New name · Enter renames · Esc keeps it";
 
 fn key(host: &mut Host, key: Key) -> Duties {
     host.frame();
@@ -20,8 +25,50 @@ fn no_send(duties: &Duties) {
     assert_eq!(sent_ask(duties), []);
 }
 
+fn row_tasks(name: Option<&[u8]>, ended: bool) -> w::Tasks {
+    let chip = close::task_with_name(NEWEST, ROW_TITLE, ended, None, name).chip;
+    let mut line = records::task_line_record_with_chip(chip);
+    line.project = PROJECT;
+    line.last_activity = 2;
+    line.ended_at = ended.then_some(2);
+    let tasks =
+        w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[line.encode(&w::CEILINGS).unwrap()]), more: false };
+    tasks_with_parts(&tasks, 2)
+}
+
 fn launchpad() -> (Host, u64) {
-    watched_home(&home_tasks(false))
+    watched_home(&row_tasks(None, false))
+}
+
+fn open_row(host: &mut Host) {
+    key(host, Key::Down);
+    give(host, RENAME);
+}
+
+fn drafted_row() -> (Host, u64) {
+    let (mut host, watched) = launchpad();
+    typed(&mut host, ROW_DRAFT);
+    open_row(&mut host);
+    (host, watched)
+}
+
+fn row_words(host: &mut Host, words: &[u8]) {
+    key(host, Key::Control(b'u'));
+    key(host, Key::Paste(words.into()));
+}
+
+fn field_value(host: &Host, node: Option<skein_ui::NodeId>) -> &[u8] {
+    host.tree().find(node.expect("the field is drawn")).unwrap().value.as_ref().unwrap().text.as_ref()
+}
+
+fn launched_rename(host: &mut Host, box_words: &[u8]) {
+    let frame = text(host);
+    assert!(frame.lines().any(|line| line.trim_end() == " ❯ Rename the billing tables"), "{frame}");
+    assert!(frame.contains(ROW_HINT), "{frame}");
+    assert_eq!(host.focus.node, host.view.row_name_node());
+    assert_eq!(host.focus.caret, u32::try_from(ROW_TITLE.len()).unwrap());
+    assert_eq!(field_value(host, host.view.box_node()), box_words);
+    assert_eq!(host.view.picked(), Some((ROW, true)));
 }
 
 fn chat() -> (Host, u64) {
@@ -85,45 +132,65 @@ fn save(host: &mut Host, task: u64, words: &[u8]) -> skein_lib::Token {
 }
 
 #[test]
-fn a_launchpad_rename_keeps_the_row_picked_and_draws_the_answered_name() {
-    let (mut host, watched) = launchpad();
-    let row = Row::Chat { task: NEWEST };
-    // Help opened from the row includes the command specific to that row.
-    no_send(&key(&mut host, Key::Up));
+fn help_on_a_picked_row_lists_rename() {
+    let (mut host, _) = launchpad();
+    no_send(&key(&mut host, Key::Down));
     key_words(&mut host, "/help");
     no_send(&key(&mut host, Key::Enter));
     assert!(text(&mut host).contains("Rename this chat"));
-    assert_eq!(host.view.picked(), Some((row, true)));
+    assert_eq!(host.view.picked(), Some((ROW, true)));
+}
 
-    key_words(&mut host, "/re");
-    assert_eq!(host.event_of(&Key::Enter), Some(RENAME));
-    no_send(&key(&mut host, Key::Enter));
-    rename_box(&mut host, b"Newest");
-    assert_eq!(host.view.picked(), Some((row, false)));
-    assert!(host.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&temper_client_tui::look::PICKED)));
-    edit(&mut host, b"/new");
-    edit(&mut host, b"/x");
-    let exchange = save(&mut host, NEWEST, b"/x");
+#[test]
+fn typed_rename_moves_from_the_box_to_the_row() {
+    for command in ["/rename", "/re"] {
+        let (mut host, _) = launchpad();
+        no_send(&key(&mut host, Key::Down));
+        key_words(&mut host, command);
+        assert_eq!(host.event_of(&Key::Enter), Some(RENAME));
+        no_send(&key(&mut host, Key::Enter));
+        launched_rename(&mut host, b"");
+        assert!(text(&mut host).contains("What do you want to do in "));
+    }
+}
+
+#[test]
+fn r_opens_the_row_name_field_until_escape() {
+    let (mut host, _) = launchpad();
+    no_send(&key(&mut host, Key::Down));
+    assert_eq!(host.event_of(&Key::Char('r')), Some(RENAME));
+    no_send(&key(&mut host, Key::Char('r')));
+    launched_rename(&mut host, b"");
+    no_send(&key(&mut host, Key::Escape));
+    assert_eq!(host.view.row_name_node(), None);
+    assert_eq!(host.view.picked(), Some((ROW, true)));
+}
+
+#[test]
+fn a_rename_event_opens_the_row_without_replacing_the_draft() {
+    let (mut host, _) = drafted_row();
+    launched_rename(&mut host, ROW_DRAFT);
+}
+
+#[test]
+fn a_launchpad_rename_keeps_the_row_picked_and_draws_the_answered_name() {
+    let (mut host, watched) = drafted_row();
+    row_words(&mut host, LEDGER);
+    assert_eq!(field_value(&host, host.view.row_name_node()), LEDGER);
+    assert_eq!(field_value(&host, host.view.box_node()), ROW_DRAFT);
+    let exchange = save(&mut host, NEWEST, LEDGER);
     let value = w::DocumentOutcome::Amended(w::OutcomeAmended { task: NEWEST });
     let outcome = w::Outcome::Document(w::OutcomeDocument { value });
     reply(&mut host, exchange, final_bytes(&w::Final::Done(w::Done { outcome })));
     assert!(host.root.pages().chat_name().is_none());
-    assert_eq!(host.view.picked(), Some((row, true)));
-    assert_eq!(host.words(), b"");
-    assert!(host.frame().cursor().is_none());
-    assert!(text(&mut host).contains("Newest  "));
+    assert!(text(&mut host).contains("❯ Rename the billing tables  "));
 
-    let chip = close::task_with_name(NEWEST, b"Newest", false, None, Some(b"/x")).chip;
-    let mut line = records::task_line_record_with_chip(chip);
-    line.project = PROJECT;
-    line.last_activity = 2;
-    let tasks =
-        w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[line.encode(&w::CEILINGS).unwrap()]), more: false };
-    delivery(&mut host, watched, &w::DeliveryValue::Tasks(tasks_with_parts(&tasks, 2)));
+    delivery(&mut host, watched, &w::DeliveryValue::Tasks(row_tasks(Some(LEDGER), false)));
     let frame = text(&mut host);
-    assert!(frame.contains("/x  "), "{frame}");
-    assert!(!frame.contains("Newest  "), "{frame}");
-    assert_eq!(host.view.picked(), Some((row, true)));
+    assert!(frame.contains("❯ Ledger tables  "), "{frame}");
+    assert_eq!(host.view.picked(), Some((ROW, true)));
+    assert_eq!(host.words(), ROW_DRAFT);
+    assert!(host.frame().cursor().is_none());
 }
 
 #[test]
@@ -184,14 +251,80 @@ fn leaving_a_chat_drops_the_rename_without_sending_the_name() {
 
 #[test]
 fn escape_from_a_launchpad_rename_returns_to_the_row_and_keeps_the_draft() {
-    let (mut host, _) = launchpad();
-    typed(&mut host, DRAFT);
-    no_send(&key(&mut host, Key::Up));
-    no_send(&give(&mut host, RENAME));
-    edit(&mut host, b"Discard this name");
+    let (mut host, _) = drafted_row();
+    row_words(&mut host, b"Discard this name");
     no_send(&key(&mut host, Key::Escape));
     assert!(host.root.pages().chat_name().is_none());
-    assert_eq!(host.view.picked(), Some((Row::Chat { task: NEWEST }, true)));
-    assert_eq!(host.words(), DRAFT);
+    assert!(text(&mut host).contains("❯ Rename the billing tables  "));
+    assert_eq!(host.view.picked(), Some((ROW, true)));
+    assert_eq!(host.words(), ROW_DRAFT);
     assert!(host.frame().cursor().is_none());
+}
+
+#[test]
+fn an_empty_or_unchanged_row_name_sends_nothing() {
+    for words in [b"".as_slice(), ROW_TITLE] {
+        let (mut host, _) = drafted_row();
+        row_words(&mut host, words);
+        no_send(&key(&mut host, Key::Enter));
+        assert!(host.root.pages().chat_name().is_none());
+        assert_eq!(host.view.picked(), Some((ROW, true)));
+        assert_eq!(host.words(), ROW_DRAFT);
+        assert!(host.frame().cursor().is_none());
+    }
+}
+
+#[test]
+fn a_refused_row_rename_keeps_the_edit_and_shows_why() {
+    let (mut host, _) = drafted_row();
+    row_words(&mut host, LEDGER);
+    let exchange = save(&mut host, NEWEST, LEDGER);
+    let refused = w::Final::Refused(w::Refused { refusal: w::Refusal::NotOffered, at: None });
+    let duties = reply(&mut host, exchange, final_bytes(&refused));
+    stored(&mut host, duties);
+    let frame = text(&mut host);
+    assert!(frame.contains("This act is not offered"), "{frame}");
+    assert!(!frame.contains(ROW_HINT), "the notice replaces the hint: {frame}");
+    assert_eq!(field_value(&host, host.focus.node), LEDGER);
+    assert_eq!(host.focus.node, host.view.row_name_node());
+    assert_eq!(host.words(), ROW_DRAFT);
+}
+
+#[test]
+fn a_chat_ending_elsewhere_returns_focus_to_the_box() {
+    let (mut host, watched) = drafted_row();
+    host.tell(Told::ClosedChats { shown: true });
+    row_words(&mut host, LEDGER);
+    no_send(&delivery(&mut host, watched, &w::DeliveryValue::Tasks(row_tasks(None, true))));
+    assert!(host.root.pages().chat_name().is_none());
+    assert_eq!(host.view.picked(), None);
+    assert_eq!(host.view.row_name_node(), None);
+    assert!(host.frame().cursor().is_some());
+    assert_eq!(host.focus.node, host.view.box_node());
+    assert_eq!(host.words(), ROW_DRAFT);
+}
+
+#[test]
+fn list_navigation_leaves_the_row_name_field_focused() {
+    let (mut host, _) = drafted_row();
+    let field = host.view.row_name_node();
+    for keypress in [Key::Up, Key::Down, Key::Tab, Key::BackTab, Key::Control(b'p'), Key::Control(b'n')] {
+        no_send(&key(&mut host, keypress));
+        host.frame();
+        assert_eq!(host.view.tab(), Some(temper_client_tui::Tab::Chats));
+        assert_eq!(host.focus.node, field);
+        assert_eq!(field_value(&host, field), ROW_TITLE);
+    }
+}
+
+#[test]
+fn row_name_edits_at_the_caret_without_opening_commands() {
+    let (mut host, _) = drafted_row();
+    row_words(&mut host, b"/neX");
+    no_send(&key(&mut host, Key::Control(b'b')));
+    no_send(&key(&mut host, Key::Delete));
+    no_send(&key(&mut host, Key::Char('w')));
+    assert_eq!(field_value(&host, host.view.row_name_node()), b"/new");
+    assert!(!has_option(&host, b"/new"));
+    assert_eq!(host.words(), ROW_DRAFT);
 }

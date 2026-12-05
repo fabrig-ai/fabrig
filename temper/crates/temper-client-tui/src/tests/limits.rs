@@ -143,7 +143,7 @@ fn the_trees_fit_their_limits() {
     for (word, holes, want) in [
         (Word::UnknownNotice, &[Hole::Name(title.as_bytes().into())][..], skein_lib::bytes::concat(&[b"Unknown command ", title.as_bytes(), " · /help lists them".as_bytes()]).as_ref()),
         (Word::SigningInNotice, &[][..], b"Still signing in".as_slice()),
-        (Word::ListKeys, &[][..], "Enter opens · Esc back to the box".as_bytes()),
+        (Word::ClosedChatRowKeys, &[][..], "Enter opens · ? keys".as_bytes()),
         (Word::MoneyNeed, &[][..], "$".as_bytes()),
         (Word::SignOffNeed, &[][..], "✓".as_bytes()),
         (Word::BriefCommand, &[][..], "The brief, whole".as_bytes()),
@@ -226,7 +226,7 @@ fn the_trees_fit_their_limits() {
         (Word::KeyPage, &[][..], "PgUp and PgDn read back".as_bytes()),
         (Word::KeyEsc, &[][..], "Esc closes a list".as_bytes()),
         (Word::KeyBack, &[][..], "← at the start goes back".as_bytes()),
-        (Word::KeyList, &[][..], "↑ reaches the list".as_bytes()),
+        (Word::KeyList, &[][..], b"? shows the keys"),
         (Word::KeyStop, &[][..], "Esc stops the agent or closes a list".as_bytes()),
         (Word::KeyPane, &[][..], "Ctrl-o cycles the draft pane".as_bytes()),
         (Word::KeyCalls, &[][..], b"Ctrl-t shows or hides every call".as_slice()),

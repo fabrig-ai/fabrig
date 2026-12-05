@@ -23,17 +23,23 @@ asking first while work runs. `/web` opens temper in your browser, signed in as 
 ## What temper guarantees
 
 `/quit` (`/exit` works too) or Ctrl+C closes the TUI and keeps the sign-in. On the sign-in
-screen, use Ctrl+C. `q` types a character on every screen.
+screen, use Ctrl+C. `q` does not quit.
 
 A short chat reads back to its opening automatically. Your opening question
 stays above the answer after the agent finishes. PgUp and PgDn read back
 through the conversation's visible rows.
 
-On the launchpad, Up from the box reaches the list. Enter opens the
-picked row. A slash command keeps the row picked while you type;
-`/open` opens its page in your browser, or the project's Home with no
-row picked. If no browser opens, temper prints the page's address.
-Ordinary message text, Esc and leaving the launchpad clear the pick.
+On the launchpad, Esc or Ctrl-g takes you from the box to the list,
+as does Left when the box is empty. Down from the box picks the first
+row; Up picks the last. In the list, Enter opens the picked row. On a chat's
+row, `r` renames it there, `d` closes it, `o` opens it on the web,
+`n` starts a new chat and `c` shows the closed chats. `?` shows the keys
+from the list or the empty box; `?` or Esc closes that screen.
+Esc returns from the list to the box. A slash command keeps the row
+picked while you type; `/open` opens its page in your browser, or the
+project's Home with no row picked. If no browser opens, temper prints
+the page's address. Ordinary message text and leaving the launchpad
+clear the pick.
 
 ## Acting on it
 
