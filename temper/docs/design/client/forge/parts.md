@@ -87,7 +87,8 @@ versioned record GoalPart { report: option GoalReport milestone: option u64 own_
 versioned record ChatPart { document: option bytes 512 }
 # line: jig-client-protocol-wire's TaskLine, encoded at jig's VERSION, with no parts.
 record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
-versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none }
+enum MilestoneLiveGoals { landing, waiting }
+versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none waiting_goals: option u32 = none }
 record GoalBranchLanding { goal: u64 at: u64 }
 versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none }
 # ChangeFrom: records.md, *A project's changes*.

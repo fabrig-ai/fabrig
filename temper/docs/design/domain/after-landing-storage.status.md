@@ -19,3 +19,5 @@ in `after-landing.md`, section 14. The log's other gaps and the retained change 
   because the answer of 2026-11-05 kept it for a closed change's panel. The log
   holds its titles without it: `a_landed_change_keeps_its_title_after_its_close`
   reads them after a restoration of the log and its repository alone.
+
+- **Not yet:** 1: the independent recent landing-branch history and compatible restore [in flight: change 34319].

@@ -28,3 +28,7 @@
   Work whose reads answer in turns, with nothing changed in the store, and
   checks it draws the same text each time [in flight: change 8592].
 - **Not yet:** 1, *Goals*, its reads: the goals' needs read answering without its value clears its `selection`, so a goal's "waiting on you" goes until the next [in flight: change 8572].
+
+- **Not yet:** 1, *Its head* and *The landing window*: the filter-free head, status read and 24-hour Landed section [in flight: change 34327].
+- **Not yet:** 1, *Opening a line*: preserving open keys and starting and ending the delegate reads [in flight: change 34328].
+- **Not yet:** 1, *A line in flight*, *Opening a line*, *On a phone*, and *In the terminal*: compact rows and the web controls [in flight: change 34333].
