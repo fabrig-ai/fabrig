@@ -14,7 +14,7 @@ fn the_application_sizes_are_the_largest_key_and_row() {
     assert_eq!(crate::v25::Writes::encoded_bound(limits), Some(WRITES_BYTES));
     assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(15_375_442));
     assert_eq!(crate::v25::MilestoneStart::encoded_bound(limits), Some(78_989));
-    assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_199_278));
+    assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_199_279));
     assert_eq!(crate::v25::RepositoryRevision::encoded_bound(limits), Some(4_199_277));
     // The optional stall reason adds a tag, a length and up to 512 bytes.
     assert_eq!(crate::v25::TierRow::encoded_bound(limits), Some(3_996_105));

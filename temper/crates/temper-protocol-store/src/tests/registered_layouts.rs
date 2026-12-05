@@ -1370,6 +1370,48 @@ fn a_change_hot_written_without_ci_recheck_defaults_it_to_none() {
 }
 
 #[test]
+fn a_temper_revision_without_a_delivery_hook_hint_defaults_to_false() {
+    use super::fixtures;
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use temper_engine_domain_forge_vocabulary::{DotTemperRevision, Stored};
+
+    let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
+    let former = family.current.replacen(" delivery_hook: bool = false", "", 1);
+    let old = schema::parse(former.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(b"dot_temper_revision")).unwrap();
+    let new = schema::parse(family.current.as_bytes()).unwrap();
+    let new_root = new.root(b"Row", Some(b"dot_temper_revision")).unwrap();
+    let write = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read = Plan::between(Mode::Read, &old, old_root, &[], &new, new_root, &[]).unwrap();
+    let mut revision = DotTemperRevision {
+        project: 7,
+        number: 2,
+        home: fixtures::REPO,
+        commit: Some([1; 32]),
+        method: true,
+        delivery_hook: true,
+        files: Box::default(),
+        observed: 9,
+        refused: None,
+    };
+    let mut work = Workspace::new();
+    let mut earlier = skein_lib::Buffer::with_capacity(256);
+    assert!(work.fit(&write));
+    write
+        .convert(&crate::records::encode(&Stored::DotTemperRevision(revision.clone())), &mut earlier, &mut work)
+        .unwrap();
+    let mut current = skein_lib::Buffer::with_capacity(256);
+    assert!(work.fit(&read));
+    read.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    revision.delivery_hook = false;
+    assert_eq!(crate::records::decode(current.as_slice(), &bounds), Ok(Stored::DotTemperRevision(revision)));
+}
+
+#[test]
 fn a_copy_offer_in_the_previous_layout_defaults_its_exit_hook_and_documents() {
     use super::fixtures;
     use crate::records;

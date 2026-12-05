@@ -27,6 +27,7 @@ pub struct Reading {
     answer_bytes: u32,
     root_present: Option<bool>,
     pub(crate) root_cut: bool,
+    delivery_hook: bool,
     pub(crate) entries: Map<Box<[u8]>, Kept>,
     asked: u32,
     bytes_read: u32,
@@ -102,6 +103,7 @@ impl Reading {
             answer_bytes,
             root_present: None,
             root_cut: false,
+            delivery_hook: false,
             entries: Map::with_capacity(entries),
             asked: 0,
             bytes_read: 0,
@@ -289,6 +291,12 @@ impl Reading {
         }
     }
 
+    /// Whether the hooks listing names a delivery hook. This does not read or follow it.
+    #[must_use]
+    pub const fn delivery_hook(&self) -> bool {
+        self.delivery_hook
+    }
+
     pub(crate) fn has_method(&self) -> bool {
         for path in crate::METHOD {
             if self.entries.contains_key(path) {
@@ -417,6 +425,9 @@ impl Reading {
                 break;
             };
             room = left;
+            if path == HOOKS && entry.name.as_ref() == b"deliver" {
+                self.delivery_hook |= entry.kind == EntryKind::File || entry.kind == EntryKind::Link;
+            }
             let Some(kept) = classify(path, entry) else { continue };
             let path = bytes::concat(&[path, b"/", &entry.name]);
             let _previous = self.entries.insert(path, kept).expect("listings fit the four forge answers");

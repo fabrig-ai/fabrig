@@ -378,6 +378,7 @@ pub(crate) fn answered(
 
 struct Good {
     method: bool,
+    delivery_hook: bool,
     files: Box<[DotTemperFile]>,
 }
 
@@ -392,7 +393,7 @@ fn judgement(reading: &Reading, verdict: &Verdict) -> Result<Good, Box<[u8]>> {
     for file in method_files {
         files.push(DotTemperFile { path: file.path, bytes: file.bytes }).expect("one row per method file");
     }
-    Ok(Good { method: verdict.method, files: files.into_boxed() })
+    Ok(Good { method: verdict.method, delivery_hook: reading.delivery_hook(), files: files.into_boxed() })
 }
 
 pub(crate) fn fault_words(verdict: &Verdict) -> Option<Box<[u8]>> {
@@ -431,6 +432,7 @@ fn take(
         home: pending.home,
         commit: None,
         method: false,
+        delivery_hook: false,
         files: Box::default(),
         observed: 0,
         refused: None,
@@ -440,12 +442,18 @@ fn take(
     let mut old_areas = None;
     match result {
         Ok(good) => {
-            if row.number == 0 || row.home != pending.home || row.method != good.method || row.files != good.files {
+            if row.number == 0
+                || row.home != pending.home
+                || row.method != good.method
+                || row.delivery_hook != good.delivery_hook
+                || row.files != good.files
+            {
                 let before = d.areas_at(project, Some(&row));
                 row.number = row.number.saturating_add(1);
                 row.home = pending.home;
                 row.commit = commit;
                 row.method = good.method;
+                row.delivery_hook = good.delivery_hook;
                 row.files = good.files;
                 let after = d.areas_at(project, Some(&row));
                 if areas_moved(&before, &after) {

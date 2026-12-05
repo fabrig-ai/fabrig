@@ -332,6 +332,7 @@ mod tests {
             number: u64::from(read),
             commit: read.then_some(HOME_COMMIT),
             method: file.is_some(),
+            delivery_hook: false,
             files,
             observed: 2,
             // A later refusal kept these bytes and this commit in force.
