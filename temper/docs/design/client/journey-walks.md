@@ -496,7 +496,7 @@ committed journeys is the repository step's (`tools/repository-step/design.md`, 
     hand-over offer is seen and accepted by Enter. Its change relays the
     producer's question; `/new` is typed and marked in the chat, Enter its
     key. The launchpad with the chat's question under Needs you is seen
-    and marked; `/needs` is typed and sent. The walk's prompt is seen and
+    and marked; Down reaches the question's row and Enter walks it. The walk's prompt is seen and
     marked, Enter taking Comma and linking to the launchpad, marked once
     it says "Nothing else needs you.". Five pages. Its scripts supply the
     chat's offer and the producer's question, wait and finish.
@@ -569,7 +569,7 @@ its own process.
   TUI journey of the tests' own after a walk of its own that reaches a
   project, with its own `scripts.json`: a chat started by the launchpad's
   words, with a hand-over accepted by Enter whose work asks the person;
-  the question is walked by `/needs` and answered by Enter, the launchpad
+  the question is walked from its row under Needs you and answered by Enter, the launchpad
   then needing nothing, its marks linked by Enter. Printed twice, the same
   bytes.
 - **Each journey's scripts read:** every journey of the

@@ -437,14 +437,36 @@ fn a_kind_chosen_shows_the_inbox_at_its_address() {
 }
 #[test]
 fn the_inbox_at_a_filtered_path_reads_that_filter() {
-    let (mut root, _) = fixtures::inbox_home(Filter::ALL);
+    use crate::address::{InboxDetail, NeedKey, TaskNeed};
+    let filter = Filter { project: Some(PROJECT), kind: Some(Kind::Question), goal: Some(9) };
+    let detail = crate::Address::InboxDetail {
+        filter,
+        detail: InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::Question(8)) }),
+    };
+    let unknown = crate::Address::Inbox { filter: Filter { project: Some(3), ..filter } };
+    for (path, address) in [
+        (b"/Project-1/needs/42?kind=question&goal=9&at=question-8".as_slice(), &detail),
+        (b"/needs/42?project=1&kind=question&goal=9&at=question-8", &detail),
+        (b"/needs?project=3&kind=question&goal=9", &unknown),
+    ] {
+        check_inbox_filter_read(path, address);
+    }
+}
+
+fn check_inbox_filter_read(path: &[u8], address: &crate::Address) {
+    let limits = fixtures::limits();
+    let mut root = crate::unlinked(&limits, fixtures::SEED);
+    let frame = fixtures::start(&mut root, List::with_capacity(0));
     let mut out = Queue::uncapped();
+    fixtures::confirm_project(&mut root, frame, fixtures::PARTY, &mut out);
+    out = Queue::uncapped();
     crate::step(
         &mut root,
-        &fixtures::env(&fixtures::limits()),
-        crate::Event::Went { place: crate::address::parse(b"/needs?project=3&kind=question&goal=9") },
+        &fixtures::env(&limits),
+        crate::Event::Went { place: crate::address::parse(path) },
         &mut out,
     );
+    assert_eq!(root.pages().address(), address, "{path:?}");
     let mut watch = None;
     while let Some(request) = out.pop() {
         if let Request::Unlinked {
@@ -468,11 +490,12 @@ fn the_inbox_at_a_filtered_path_reads_that_filter() {
         reads(&mut out).as_ref(),
         [Read::Inbox {
             group: contract::InboxReadGroup::Needs,
-            project: Some(3),
+            project: address.inbox_filter().expect("expected Inbox filter").project,
             kind: Some(InboxGroup::Questions),
             goal: Some(9),
             after: None,
-        }]
+        }],
+        "{path:?}"
     );
 }
 #[test]

@@ -688,6 +688,20 @@ mod list {
     }
 
     #[test]
+    fn waiting_follows_new_in_both_conversations() {
+        for (talk, expected) in [
+            (true, &["/new", "/waiting", "/open", "/web", "/theme", "/help", "/quit"][..]),
+            (false, &["/new", "/waiting", "/open", "/web", "/theme", "/help", "/quit"][..]),
+        ] {
+            let (mut root, _) = list_root(talk, &live(), None, None);
+            let mut tui = Tui::new(f::ADDRESS);
+            tui.step(Told::Front { set_up: false, box_log: Box::default(), site: Box::default() });
+            tui.step(Told::Stage { stage: crate::BoxStage::Running, at: f::NOW });
+            super::super::commands::assert_list_and_help_order(&mut root, &tui, expected);
+        }
+    }
+
+    #[test]
     #[expect(clippy::disallowed_methods, reason = "the fixture inspects rendered lists and their text")]
     fn help_and_the_command_menu_name_the_waiting_list() {
         for talk in [false, true] {

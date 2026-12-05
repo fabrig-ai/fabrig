@@ -166,8 +166,9 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
 - **Its page on the web,** opened as `/open` opens a page (`README.md`,
   2, *`/open`*), which opens the same page for the row picked: a
   chat's, `/chats/T`; a piece's, `/tasks/T`; a need's, Needs you for
-  the project, `/needs?project=P`, whatever its kind, the page the
-  walk's "Open it on the web" opens (`launchpad.md`, 6); a role's, Team
+  the project, `/<project>/needs` (`../../web/addresses.md`, 1), whatever
+  its kind, the page the walk's "Open it on the web" opens
+  (`launchpad.md`, 6); a role's, Team
   with the role open, `Team { project, role: Some(task) }`, as a talk
   with it opens (`README.md`, 2, *`/open`*). Opening a page leaves the
   launchpad as it stands: the row stays picked, the list holding the
@@ -217,7 +218,7 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
   - *"Close"* sends the close, and the TUI keeps the chat as closed by
     the person until the root's answer, as on a chat (`chat.md`, 1,
     *Closing*). Answered done, the notice "Closed TN · TITLE" (TITLE as
-    `/chats` lists the chat), Chats leaves it out of its open rows from
+    `shared::chats` gives it), Chats leaves it out of its open rows from
     that frame, and the pick moves on: to the row that followed it in
     the list, else the one before it, the list holding the focus, so
     that `d` again closes the next; with no row left, the focus is in
@@ -283,7 +284,7 @@ The row's title the field, its caret at the end:
 ## 5. The quiet line's keys
 
 The quiet line's right half (`README.md`, 1, *The quiet line*), in
-`tui-hint`, stands in place of the count and "/needs" while the focus
+`tui-hint`, stands in place of the count and "Tab" while the focus
 is off the box or the keys stand:
 
 - *the list holding the focus:* the keys of the row in focus, short,

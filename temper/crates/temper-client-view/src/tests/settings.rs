@@ -1159,9 +1159,17 @@ fn reaches_columns_follow_the_project_table() {
     }
 }
 #[test]
-fn limits_focuses_the_section() {
+fn the_reaches_act_focuses_its_heading_on_each_visit() {
     let mut root = f::root_for(settings());
     for count in 1..=2 {
+        drive(
+            &mut root,
+            d::Event::Went {
+                place: d::Place::Address(Address::Inbox {
+                    filter: d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
+                }),
+            },
+        );
         let out = drive(
             &mut root,
             d::Event::Act {

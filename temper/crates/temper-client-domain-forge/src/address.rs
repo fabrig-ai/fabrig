@@ -98,6 +98,7 @@ impl Address {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProjectPage {
     Home,
+    Inbox { kind: Option<Kind>, goal: Option<u64>, detail: Option<InboxDetail> },
     Work,
     Tasks { task: Option<u64>, view: TasksView, raw: bool },
     Goals { filter: GoalsFilter },
@@ -116,10 +117,18 @@ pub enum ProjectPage {
     Adopt,
 }
 impl ProjectPage {
+    /// Resolve the parsed page, rejecting a decision identity that conflicts with the named project.
     #[must_use]
-    pub fn at(self, project: u32) -> Address {
-        match self {
+    pub fn at(self, project: u32) -> Option<Address> {
+        Some(match self {
             Self::Home => Address::Home { project },
+            Self::Inbox { kind, goal, detail } => {
+                let filter = Filter { project: Some(project), kind, goal };
+                match detail {
+                    None => Address::Inbox { filter },
+                    Some(detail) => Address::InboxDetail { filter, detail: detail.within(filter.project)? },
+                }
+            }
             Self::Work => Address::Work { project, filter: WorkFilter::All },
             Self::Tasks { task, view, raw } => Address::Tasks { project, task, view, raw },
             Self::Goals { filter } => Address::Goals { project, filter },
@@ -136,7 +145,14 @@ impl ProjectPage {
             Self::Ask => Address::Ask { project },
             Self::Tell => Address::Tell { project },
             Self::Adopt => Address::Adopt { project },
-        }
+        })
+    }
+
+    /// A named inbox's return path before sign-in supplies its project number.
+    #[must_use]
+    pub fn pending_inbox_path(&self, name: &[u8]) -> Option<Box<[u8]>> {
+        let Self::Inbox { kind, goal, detail } = *self else { return None };
+        Some(inbox::print(Some(name), Filter { project: None, kind, goal }, detail))
     }
 }
 
@@ -247,7 +263,7 @@ pub enum Place {
     Public(Public),
 }
 
-/// The page's path (client/web/addresses.md, 1). A project page has no path without its name in `me`.
+/// The page's path (client/web/addresses.md, 1). Needs you can keep a numeric scope until `me` names it.
 #[must_use]
 pub fn print(address: &Address, me: Option<&Me>) -> Option<Box<[u8]>> {
     let name = match address.project() {
@@ -255,8 +271,8 @@ pub fn print(address: &Address, me: Option<&Me>) -> Option<Box<[u8]>> {
         None => b"",
     };
     Some(match address {
-        Address::Inbox { filter } => print_filter(b"/needs", *filter, b"", b""),
-        Address::InboxDetail { filter, detail } => inbox::print(*filter, *detail),
+        Address::Inbox { filter } => inbox::print(inbox_name(me, *filter), *filter, None),
+        Address::InboxDetail { filter, detail } => inbox::print(inbox_name(me, *filter), *filter, Some(*detail)),
         Address::AllHome => b"/home".as_slice().into(),
         Address::Welcome { step } => match step {
             Step::Welcome => b"/welcome".as_slice().into(),
@@ -317,6 +333,10 @@ pub fn print(address: &Address, me: Option<&Me>) -> Option<Box<[u8]>> {
         Address::Tell { .. } => concat(&[b"/", name, b"/tell"]),
         Address::Adopt { .. } => concat(&[b"/", name, b"/adopt"]),
     })
+}
+
+fn inbox_name(me: Option<&Me>, filter: Filter) -> Option<&[u8]> {
+    project_name(me?, filter.project?)
 }
 
 #[expect(
@@ -436,6 +456,8 @@ pub fn parse(path: &[u8]) -> Place {
 fn parse_project(tail: &[u8], fields: &[u8]) -> Option<ProjectPage> {
     Some(match tail {
         b"" => ProjectPage::Home,
+        b"needs" => inbox::parse_named(b"", fields)?,
+        tail if tail.starts_with(b"needs/") => inbox::parse_named(tail.strip_prefix(b"needs/")?, fields)?,
         b"work" => ProjectPage::Work,
         b"tasks" => tasks::parse(number_field(fields, b"task="), fields),
         tail if tail.starts_with(b"tasks/") => tasks::parse(Some(decimal(tail.strip_prefix(b"tasks/")?)?), fields),

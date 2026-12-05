@@ -37,7 +37,7 @@ pub use state::{
 };
 pub use theme::{Scheme, theme};
 pub use view::copy::sync_offers;
-pub use view::foot::lists::{landing_command, project_choice};
+pub use view::foot::lists::{command_for_input, landing_command, project_choice};
 pub use view::{
     Arrow, HALVES, View, arrow, attended_chat, back, build, calls_key, escape, event, focus, landing, offered,
     offered_own, page_drawn, pane_key, picked_closable_chat, refused, rename_target, reply_number, sign_in_drawn,

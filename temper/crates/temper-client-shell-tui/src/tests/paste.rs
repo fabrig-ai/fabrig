@@ -208,20 +208,6 @@ fn a_paste_before_sign_in_keeps_its_text_until_the_box_can_send() {
 }
 
 #[test]
-fn tell_counts_its_own_bound_on_the_expansion_and_keeps_a_refused_placeholder() {
-    let mut host = started_launchpad();
-    type_text(&mut host, "/tell ");
-    let mut body = vec![b'x'; 4096];
-    body.extend_from_slice(b"\ny");
-    paste(&mut host, &body);
-    let marker = b"/tell [Pasted text #1 +2 lines]";
-    assert_eq!(host.words(), marker);
-    empty(&press(&mut host, Key::Enter));
-    assert_eq!(host.words(), marker);
-    assert!(text(&mut host).contains("Too long to file: 2 bytes past 4,096."));
-}
-
-#[test]
 fn a_short_paste_drops_its_trailing_line_break() {
     let mut host = chat();
     paste(&mut host, b"hello\n");

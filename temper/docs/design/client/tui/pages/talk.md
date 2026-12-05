@@ -37,7 +37,7 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
   11.3).
 - **Opening one:** `/talk` on the launchpad (`README.md`, section 2,
   *`/talk`*): the root goes to the role's `Talk`, followed as a chat
-  chosen from `/chats` is (`../host.md`, 1, *Its pages*). The talk itself
+  opened from Chats is (`../host.md`, 1, *Its pages*). The talk itself
   opens with the person's first words (jig's `domain/tasks/standing.md`,
   5.6); one of theirs still open, from a terminal closed without leaving,
   goes on.
@@ -138,7 +138,7 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
   0.60. It updates its status.", its length from the talk's `opened` to the
   leaving, in whole minutes, at least 1, and its cost (`Talking::cost`) as
   the quiet line says it, ", COST" left out while unknown; with none open,
-  no notice. `/new`, or a chat chosen from `/chats`, leaves the talk too,
+  no notice. `/new` leaves the talk too,
   with no notice. `/quit` and Ctrl+C close the TUI, and the talk lapses
   (`../../pages/talk.md`, 4). The box's words not sent stay with the
   talk (`README.md`, section 1, *Its words kept*).
@@ -157,10 +157,12 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
     what needs the person, as a chat's.
 
   Illustrative: ` ● Live · vsr-rs · Porter      this session 9 min · 0.60 · 2 need you`.
-- **Its commands** (`README.md`, section 2, *Offered*): `/new`, `/chats`,
+- **Its commands** (`README.md`, section 2, *Offered*): `/new`, "Start
+  a new chat", `/waiting` while it has a delegate (`waiting.md`, 2),
   `/open`, in front of a box `/web` (`../box.md`, *`/web`, temper in the
-  browser*), `/tell`, `/theme`, `/help` and `/quit`, and `/exit` whole to
-  leave; none of a chat's own. `/open` opens the role's card on Team,
+  browser*), `/theme`, `/help` and `/quit`, and `/exit` whole to
+  leave; none of a chat's own, and no `/chats` or `/tell` (the user's
+  request of 2026-12-05). `/open` opens the role's card on Team,
   `Team { project, role: Some(TASK) }` (`../../pages/team.md`, 1), where its
   sessions, earlier talks among them, are read.
 - **Where it departs from its mockup** (`tui/whole-story/role.html`;

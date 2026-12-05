@@ -447,6 +447,25 @@ fn the_long_way_headline_is_whole_in_name_and_hover_text() {
     assert_eq!(headline.hint.as_deref(), Some(HEADLINE));
 }
 
+#[test]
+fn the_long_way_line_is_whole_in_name_and_in_the_browsers_hover_text() {
+    const LINE: &[u8] = b"Design first, then build each goal on its own branch, have it reviewed twice, and land it once its checks pass.";
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    let first = world.panel.offered.get_mut(0).unwrap();
+    first.line = Some(LINE.into());
+    let tab = if first.headline.is_empty() { first.name.clone() } else { first.headline.clone() };
+    world.publish_panel();
+    world.select(&tab);
+    for browser in [true, false] {
+        let page = view(&world.root, browser);
+        let around =
+            super::styled(page.tree(), if browser { crate::look::CATALOGUE_PANE } else { crate::look::CATALOGUE_TABS });
+        let line = super::named(around, Role::Paragraph, LINE);
+        assert!(line.styles.as_slice().contains(&crate::look::CATALOGUE_LINE));
+        assert_eq!(line.hint.as_deref(), if browser { Some(LINE) } else { None });
+    }
+}
+
 fn gallery(name: &[u8], kind: w::GalleryKind, needs: Option<&[u8]>) -> w::GalleryRow {
     w::GalleryRow {
         name: name.into(),
@@ -716,6 +735,7 @@ fn a_matching_preview_projects_its_selected_headline_line_and_path() {
         let drawing = figure.drawing.as_ref().expect("preview path draws a rail");
         let mut scene = skein_ui::scene::Scene::new(&view.limits().tree);
         assert!(crate::paths::draw_any(drawing.kind, &drawing.data, 720, 0, &mut scene));
+        assert_eq!((scene.width(), scene.height()), (Some(972), Some(186)));
         let band = (0..u32::try_from(scene.marks().len()).expect("scene size"))
             .find(|at| scene.styles(*at).contains(&crate::look::WAY_RAIL_BAND_WORDS))
             .expect("the batch's gathered band reaches the drawing");

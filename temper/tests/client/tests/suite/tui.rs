@@ -149,10 +149,12 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     tui.type_words(&mut world, "/");
     tui.run(&mut world, STEP);
     let text = tui.text();
-    for command in ["/model", "/new", "/chats", "/theme", "/help", "/quit"] {
+    for command in ["/ask", "/model", "/open", "/theme", "/help", "/quit"] {
         assert!(text.contains(command), "missing {command}: {text}");
     }
-    assert!(!text.contains("/font"), "{text}");
+    for command in ["/new", "/chats", "/brief", "/needs", "/tell", "/font"] {
+        assert!(!text.contains(command), "unexpected {command}: {text}");
+    }
     tui.press(&mut world, vec![Key::Escape]);
     tui.run(&mut world, STEP);
     let text = tui.text();
@@ -235,7 +237,7 @@ fn a_need_the_engine_asks_is_walked_from_the_launchpad_and_answered() {
         "the question stands below the tabs: {}",
         tui.text()
     );
-    assert!(tui.status().contains("1 needs you · /needs"), "{}", tui.text());
+    assert!(tui.status().contains("1 needs you · Tab"), "{}", tui.text());
 
     tui.press(&mut world, vec![Key::Up, Key::Enter]);
     let rows = tui.rows();
@@ -305,35 +307,6 @@ fn a_copy_start_without_an_adopted_home_keeps_its_words() {
     let composer = rows.iter().position(|row| row == &format!("❯ {REQUEST}")).expect("kept launchpad words");
     assert!(rows.iter().skip(composer + 1).any(|row| row.contains(REFUSAL)), "{}", tui.text());
     assert_eq!(fixtures::chats(&world.front().engine), before, "no new chat");
-}
-
-#[test]
-fn telling_from_the_launchpad_files_feedback_in_hello() {
-    const WORDS: &str = "The export button is grey";
-    let mut world = fixtures::tui_asking_world(fixtures::SEED);
-    let mut tui = Tui::hello_launchpad(&mut world, TUI);
-    tui.type_words(&mut world, &format!("/tell {WORDS}"));
-    tui.press(&mut world, vec![Key::Enter]);
-    tui.run(&mut world, fixtures::WITHIN);
-    let front = world.front();
-    let findings: Vec<_> = front
-        .engine
-        .store
-        .rows
-        .values()
-        .filter_map(|record| {
-            let temper_engine_domain::Record::Forge { row } = record else { return None };
-            let temper_engine_domain_forge::Stored::Finding(finding) = row.as_ref() else { return None };
-            Some(finding)
-        })
-        .collect();
-    assert_eq!(findings.len(), 1, "one word files one finding");
-    let finding = findings[0];
-    assert_eq!(finding.project, 1);
-    assert_eq!(finding.kind, temper_engine_domain_forge::FindingKind::Feedback);
-    assert_eq!(finding.title.as_ref(), WORDS.as_bytes());
-    let number = finding.number;
-    assert!(tui.text().contains(&format!("Filed as finding {number} on Hello.")), "{}", tui.text());
 }
 
 const FAST_ANSWER: &str = "Hello from the local fake model.";
@@ -522,10 +495,7 @@ fn a_tuis_fast_completed_chats_keep_the_opening_said_row() {
             "new returns to the launchpad: {text}"
         );
     }
-    tui.type_words(&mut world, "/chats");
-    tui.press(&mut world, vec![Key::Enter]);
-    tui.run(&mut world, STEP);
-    tui.press(&mut world, vec![Key::Enter]);
+    tui.press(&mut world, vec![Key::Down, Key::Enter]);
     tui.run(&mut world, fixtures::WITHIN);
     assert_said_before_answer(&mut tui, "What is next?", FAST_ANSWER);
     tui.press(&mut world, vec![Key::PageUp]);

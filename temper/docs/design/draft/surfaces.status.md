@@ -70,8 +70,8 @@
   - 11: `../client/tui/host.md`, 1, `../client/tui/pages/launchpad.md` and
     `../client/tui/pages/README.md` hold the launchpad as 11.1 draws it, its
     brief, Where you left off and Needs you the root project's alone (as
-    **Design departs** says), its team lines and `/talk` in Start, 11.4's commands, `/talk` and
-    `/tell` among them, and 11.5's printed views (the plan
+    **Design departs** says), its team lines and `/talk` in Start, 11.4's commands, `/talk`
+    among them, less those **Design departs** drops, and 11.5's printed views (the plan
     `tui-whole-t1`, T1's repair and T3, goal 1984); a walked need says why it reached
     the person but offers no Stop asking, which stays the web's, and a
     chat's question says no reason (`../client/tui/pages/launchpad.md`, 8).
@@ -263,15 +263,31 @@
     has a phrase ("tests and proof"), and draws at most four rows, a
     person holding an area among them as "You" with Team's line of what
     waits on them. Decided by goal 1984's design, 2026-11-12.
-  - 11.1 and 15: `/chats` alone for Where you left off, as 15's default,
-    but its rows unnumbered and no command taking a row's number, where
-    15's default numbers them as the mockups draw it: a row's place moves
-    as rows come and go, so Up from the box reaches the rows and Enter
-    opens one, `/chats` alone opens the project's chats, and `/chats`
-    with words is sent as words after any command that takes none
+  - 11.1 and 15: no `/chats` and no `/resume N` for Where you left off,
+    where 15's default has `/chats` and numbers the rows as the mockups
+    draw it: the launchpad's Chats tab lists the chats, unnumbered, Up
+    or Down from the box reaching the rows and Enter opening one, and
+    Left at a chat's box's start coming back to it
     (`../client/tui/pages/launchpad.md`, 4;
-    `../client/tui/pages/README.md`, 2, *Words after a command that
-    takes none*). The user's word of 2026-11-27.
+    `../client/tui/pages/README.md`, 2, *Offered*). A row's place moves
+    as rows come and go, so no command takes a row's number: the user's
+    word of 2026-11-27; and `/chats` itself went, "which feels legacy":
+    the user's request of 2026-12-05.
+  - 11.1 and 11.4: no `/brief` and no `/needs`, and the quiet line says
+    "N need you · Tab" on the launchpad, "N need you" alone on a chat
+    or a talk, where 11.1 has "N need you · /needs": the launchpad's
+    tabs do what they did, Tab or `4` reaching Brief and Enter on a
+    need's row of Needs you walking it
+    (`../client/tui/pages/README.md`, 1, *The quiet line*, and 2,
+    *Offered*; `../client/tui/pages/launchpad.md`, 6). The user's
+    request of 2026-12-05: "I think the /brief and /needs commands can
+    go, we have the tabs for them now".
+  - 11.4: `/new` is offered on a chat and a talk alone, never on the
+    launchpad, where its box already starts a new chat; sent whole
+    there it opens Chats with the focus in the box and the notice
+    "Type here to start a new chat." (`../client/tui/pages/README.md`,
+    2, *Pressed*). The user's request of 2026-12-05, "/new basically
+    does nothing".
   - 11.3 and 13: `../client/tui/pages/talk.md`, 1, sets the talk's head
     and its Now inside its frame, where `role.html` draws an empty frame
     and the two lines under it; says "this period S of B" where the
@@ -281,11 +297,12 @@
     prompt of the proposal's own after "Yes, add it", where `role.html`'s
     one answer adds the rule: an owner decides a proposal of settings,
     never the role. Decided by goal 1984's design, 2026-11-12.
-  - 9, 11.4 and 13: `../client/tui/pages/README.md`, 2, *`/tell`*, files
-    the words at once, with no "About" and "Goes to" before and no "Ask
-    temper instead", which section 9's card has: the words are typed to
-    be filed, and a question is `/ask`'s. Decided by goal 1984's design,
-    2026-11-12.
+  - 9 and 11.4: the terminal has no `/tell` and files no finding: a
+    word is told from the browser's Tell temper, and agents file theirs
+    (`../client/tui/pages/README.md`, 2, *Offered*;
+    `../client/pages/needs-you-tell.md`, 1). The user's choice of
+    2026-12-05, knowing it filed a finding rather than asking Ask
+    temper.
   - 9 and 13: `../client/pages/needs-you.md`, 1, *Tell temper*, *Where it
     goes*, finds a word's area before it is filed from the page alone: said
     on a standing role's page, its card on Team or its talk, it is filed

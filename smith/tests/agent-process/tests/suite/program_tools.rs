@@ -223,7 +223,7 @@ fn an_ungranted_built_in_in_init_fails_the_start() {
     let RunResult::Failed(failed) = &answer.result else { panic!("program failure: {answer:?}") };
     let RunFailure::Model(model) = &failed.reason else { panic!("model failure") };
     assert!(
-        matches!( &model.value, ModelFault::Program(fault) if fault.exit.is_none() && fault.detail.as_ref() == b"smith: the program offers a built-in tool the run did not grant: WebFetch")
+        matches!( &model.value, ModelFault::Program(fault) if fault.exit.is_none() && fault.detail.as_ref() == b"smith: the program offers a built-in tool the run did not grant")
     );
 }
 

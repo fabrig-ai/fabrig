@@ -5,6 +5,7 @@ IBM Plex (ibm-plex-sans-latin-500-normal): @fontsource 5.0.8 from cdn.jsdelivr.n
 IBM Plex (ibm-plex-sans-latin-600-normal): @fontsource 5.0.8 from cdn.jsdelivr.net (SIL OFL 1.1, LICENSE-ibm-plex.txt); SHA-256: 31535a91ce3f6b8ed3ddedadab1e49957e2220263a640df1a3f14f6fdfe15eb6
 IBM Plex (ibm-plex-mono-latin-400-normal): @fontsource 5.0.8 from cdn.jsdelivr.net (SIL OFL 1.1, LICENSE-ibm-plex.txt); SHA-256: 3c5a451f9ec27a354b0c2bcca636c6ec17a651281aabf29f8427e210a1d31e85
 IBM Plex (ibm-plex-mono-latin-500-normal): @fontsource 5.0.8 from cdn.jsdelivr.net (SIL OFL 1.1, LICENSE-ibm-plex.txt); SHA-256: 756026ff72eb76fd971ac4b7504cec55eef62109d2684c2cad8da32170b80b37
+IBM Plex (ibm-plex-mono-latin-600-normal): @fontsource 5.0.8 from cdn.jsdelivr.net (SIL OFL 1.1, LICENSE-ibm-plex.txt); 15704 bytes; SHA-256: c4d3deb734a27e6d0dc7a6b464779f70ba1c272e26287860a14e35e85acb5b76
 
 Files: dejavu-sans-mono-400.woff2 and dejavu-sans-mono-700.woff2.
 Source: Debian fonts-dejavu-mono 2.37-9, DejaVuSansMono.ttf and DejaVuSansMono-Bold.ttf (https://dejavu-fonts.github.io/), under LICENSE.txt.

@@ -1,6 +1,6 @@
 # push: status
 
-2026-11-22. Where the tree's code lags or departs from [push.md](push.md).
+2026-12-05. Where the tree's code lags or departs from [push.md](push.md).
 
 
 - **Not yet:** `push.md`, 1, *Tested*: no browser-tier story turns push on. The

@@ -1,6 +1,11 @@
 //! The first standing list (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
 use super::{Binds, Event, OptionItem, Options, Words, look, text};
-use crate::{Own, PROJECT_INPUT, Scheme, Tui, WalkStep, theme::ThemeChoice, view::front, words::Word};
+use crate::{
+    Own, PROJECT_INPUT, Scheme, Tui, WalkStep,
+    theme::ThemeChoice,
+    view::{front, page_address},
+    words::Word,
+};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{
@@ -10,7 +15,7 @@ use skein_lib::{
 use skein_ui::{Builder, Role, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    address::{self, Filter},
+    address::Filter,
     pages::{
         Act,
         chat::Copy,
@@ -73,7 +78,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
             escape: Event::Act { act: Act::Cancel },
         }));
     }
-    if let Some(listing) = root.pages().listing() {
+    if let Some(listing @ (Listing::Model | Listing::Effort | Listing::Speed)) = root.pages().listing() {
         let task = match root.pages().chat() {
             Some(chat) => chat.task(root.client()),
             None => None,
@@ -82,7 +87,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
             Listing::Model => shared::models(root, task, words.view()),
             Listing::Effort => shared::efforts(root, task, words.view()),
             Listing::Speed => shared::speeds(root, task, words.view()),
-            Listing::Chats => shared::chats(root, words.view()),
+            Listing::Chats => unreachable!("only picker lists in the TUI"),
         };
         let mut items = List::with_capacity(u32::try_from(choices.len()).expect("choices fit"));
         for choice in choices {
@@ -476,18 +481,45 @@ fn command_prefix(value: &[u8]) -> bool {
 /// See temper/docs/design/client/tui/pages/README.md, 1, *Typed before the sign-in lands*.
 #[must_use]
 pub fn landing_command(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Event> {
-    if crate::sign_in_drawn(root, tui) || !command_prefix(value) {
+    if crate::sign_in_drawn(root, tui) {
         return None;
     }
+    command_for_input(root, tui, words, value)
+}
+
+/// The first offered command matching composer input, in the order of the list.
+#[must_use]
+pub fn command_for_input(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Event> {
     if value == crate::EXIT {
         return Some(Event::Command { command: Command::Exit });
     }
+    if !value.starts_with(b"/") {
+        return None;
+    }
+    let prefix = command_prefix(value);
     for item in command_items(root, tui, words) {
-        if item.name.starts_with(value) {
+        if prefix && item.name.starts_with(value) {
+            return Some(item.event);
+        }
+        if let Event::Own { command: Own::Ask | Own::Project | Own::Rename | Own::Close } = item.event
+            && let Some(rest) = value.strip_prefix(item.name.as_ref())
+            && white_space(rest)
+        {
             return Some(item.event);
         }
     }
     None
+}
+
+#[expect(clippy::disallowed_methods, reason = "the composer accepts Unicode white space after a command")]
+fn white_space(value: &[u8]) -> bool {
+    let Ok(value) = core::str::from_utf8(value) else { return false };
+    for character in value.chars() {
+        if !character.is_whitespace() {
+            return false;
+        }
+    }
+    true
 }
 
 fn commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Options> {
@@ -570,22 +602,26 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     items.push(own_item(*command, words)).expect("web counted");
                 }
             }
-            Own::Project
-            | Own::Brief
-            | Own::Needs
-            | Own::Waiting
-            | Own::Open
-            | Own::Rename
-            | Own::Close
-            | Own::Tell
-            | Own::Theme => {}
+            Own::Project | Own::Waiting | Own::Open | Own::Rename | Own::Close | Own::Theme => {}
         }
     }
     for command in commands {
         if command == Command::Help {
-            items.push(own_item(Own::Theme, words)).expect("theme counted");
+            for command in &own {
+                match command {
+                    Own::Project | Own::Waiting | Own::Open | Own::Rename | Own::Close | Own::Theme => {
+                        items.push(own_item(*command, words)).expect("own commands counted");
+                    }
+                    Own::Web => {
+                        if own.contains(&Own::Open) {
+                            items.push(own_item(*command, words)).expect("web counted");
+                        }
+                    }
+                    Own::Talk | Own::Ask => {}
+                }
+            }
         }
-        if tui.front() && command == Command::Exit {
+        if tui.front() && command == Command::Exit && (crate::landing(root) || root.pages().chat().is_none()) {
             items
                 .push(OptionItem {
                     name: copy_of(crate::LOG_COMMAND),
@@ -607,24 +643,6 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                 event: Event::Command { command },
             })
             .expect("root commands counted");
-        if command == Command::Chats {
-            for command in &own {
-                match command {
-                    Own::Project
-                    | Own::Brief
-                    | Own::Needs
-                    | Own::Waiting
-                    | Own::Open
-                    | Own::Rename
-                    | Own::Close
-                    | Own::Web
-                    | Own::Tell => {
-                        items.push(own_item(*command, words)).expect("own commands counted");
-                    }
-                    Own::Talk | Own::Ask | Own::Theme => {}
-                }
-            }
-        }
     }
     items.into_boxed()
 }
@@ -634,13 +652,10 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         Own::Talk => words.say(Word::TalkCommand, &[]),
         Own::Ask => words.say(Word::AskTemper, &[]),
         Own::Project => words.say(Word::ProjectCommand, &[]),
-        Own::Brief => words.say(Word::BriefCommand, &[]),
-        Own::Needs => words.say(Word::NeedsCommand, &[]),
         Own::Waiting => words.say(Word::WaitingCommand, &[]),
         Own::Open => words.say(Word::OpenCommand, &[]),
         Own::Rename => words.say(Word::RenameCommand, &[]),
         Own::Web => words.say(Word::WebCommand, &[]),
-        Own::Tell => words.say(Word::TellCommand, &[]),
         Own::Theme => words.say(Word::ThemeCommand, &[]),
     };
     OptionItem {
@@ -665,7 +680,7 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
         if walk.shown(&prompt.object) {
             continue;
         }
-        if walk.first().is_none() || walk.first() == Some(prompt.object) {
+        if walk.first() == prompt.object {
             picked = Some(prompt);
             break;
         }
@@ -686,10 +701,8 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
         }
         shared::NeedAct::Review { words, address } => (words, address),
         shared::NeedAct::Web => {
-            let path =
-                address::print(&Address::Inbox { filter: Filter { project: prompt.project, ..Filter::ALL } }, None)
-                    .expect("an inbox path needs no project name");
-            (words.say(Word::OpenOnWeb, &[]), crate::origin::page(tui.address(), &path))
+            let page = Address::Inbox { filter: Filter { project: prompt.project, ..Filter::ALL } };
+            (words.say(Word::OpenOnWeb, &[]), page_address(root, tui.address(), &page))
         }
     };
     let mut items = List::with_capacity(2);

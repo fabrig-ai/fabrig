@@ -369,7 +369,7 @@ fn draw(part: foot::Foot) -> crate::View {
 fn a_command_prefix_paints_the_match_and_leaves_other_rows_faint() {
     use skein_ui_screen::{Focus, Frame, Paint, Size, render};
     let mut root = root(true, true, false, false, false);
-    act(&mut root, d::pages::Act::ChatWords { words: Box::from(*b"/c") });
+    act(&mut root, d::pages::Act::ChatWords { words: Box::from(*b"/o") });
     let mut view = f::view();
     f::build(&mut view, &Tui::new(f::ADDRESS), &root);
     let size = Size { columns: 80, rows: 24 };
@@ -383,13 +383,13 @@ fn a_command_prefix_paints_the_match_and_leaves_other_rows_faint() {
         render(view.tree(), &theme, size, &mut focus, &mut frame);
         let text = frame.text();
         let text = core::str::from_utf8(&text).unwrap();
-        let chats = text.lines().position(|line| line.starts_with("❯ /chats ")).expect("first match is marked");
+        let open = text.lines().position(|line| line.starts_with("❯ /open ")).expect("first match is marked");
         let ask = text
             .lines()
             .position(|line| line.starts_with("  /ask ") && line.contains("Ask temper"))
             .expect("faint command keeps its name and description");
-        assert!(chats > ask);
-        let active = frame.row(u16::try_from(chats).unwrap()).unwrap();
+        assert!(open > ask);
+        let active = frame.row(u16::try_from(open).unwrap()).unwrap();
         assert!(active.iter().all(|cell| cell.paint.back == theme.active.back), "active band");
         let disabled = frame.row(u16::try_from(ask).unwrap()).unwrap();
         assert_eq!((disabled[0].glyph, disabled[1].glyph), (' ', ' '));
@@ -415,8 +415,8 @@ fn active_command_name_is_plain_weight() {
         let theme = crate::theme(scheme, None);
         let mut focus = Focus::default();
         let mut frame = Frame::new(size);
-        for active in [b"/ask".as_slice(), b"/new"] {
-            if active == b"/new" {
+        for active in [b"/ask".as_slice(), b"/open"] {
+            if active == b"/open" {
                 focus.active = Some(f::find(view.tree(), Role::MenuItem, active).id);
             }
             render(view.tree(), &theme, size, &mut focus, &mut frame);
@@ -457,7 +457,7 @@ fn command_paints(frame: &skein_ui_screen::Frame, active: &[u8], theme: &skein_u
             }
         }
     }
-    assert_eq!(commands, 11);
+    assert_eq!(commands, 7);
 }
 #[expect(clippy::disallowed_methods, reason = "test assertions search the rendered tree")]
 fn has(tree: &skein_ui::Tree, style: skein_ui::Style, words: &[u8]) -> bool {
@@ -521,7 +521,7 @@ fn the_foot_says_each_state() {
         ("launchpad", true, false, "", None, Some("What do you want to do in Demo?  / for commands"), &[][..]),
         ("no project", false, false, "", None, Some("/ for commands"), &[][..]),
         ("chat", true, true, "", None, Some("Reply, or ← to leave."), &[][..]),
-        ("chat prefix", true, true, "/c", None, None, &[Command::Close, Command::Chats][..]),
+        ("chat prefix", true, true, "/c", None, None, &[Command::Close][..]),
         ("unknown", true, false, "/zz", None, Some("What do you want to do in Demo?  / for commands"), &[][..]),
         ("whitespace", true, false, "/new ", None, Some("What do you want to do in Demo?  / for commands"), &[][..]),
         (
@@ -536,7 +536,6 @@ fn the_foot_says_each_state() {
         ("models", true, false, "", Some(Listing::Model), None, &[][..]),
         ("launchpad efforts", true, false, "", Some(Listing::Effort), None, &[][..]),
         ("efforts", true, true, "", Some(Listing::Effort), None, &[][..]),
-        ("chats", true, false, "", Some(Listing::Chats), None, &[][..]),
     ] {
         let mut root = root(project, true, chat, false, false);
         let mut tui = Tui::new(f::ADDRESS);
@@ -554,7 +553,7 @@ fn the_foot_says_each_state() {
                 Listing::Model => Command::Model,
                 Listing::Effort => Command::Effort,
                 Listing::Speed => Command::Speed,
-                Listing::Chats => Command::Chats,
+                Listing::Chats => unreachable!("only picker lists in the TUI"),
             };
             f::event(
                 &mut root,
@@ -619,7 +618,7 @@ fn the_foot_says_each_state() {
                 Listing::Model => shared::models(&root, None, view.words().view()),
                 Listing::Effort => shared::efforts(&root, None, view.words().view()),
                 Listing::Speed => shared::speeds(&root, None, view.words().view()),
-                Listing::Chats => shared::chats(&root, view.words().view()),
+                Listing::Chats => unreachable!("only picker lists in the TUI"),
             };
             good &= items.len() == choices.len();
             for (item, choice) in items.iter().zip(&choices) {
@@ -858,7 +857,7 @@ fn notice_states() {
         assert!(!has(tree, look::SIGNAL, b"forgejo-3 restarting"), "{name}");
         assert!(!has(tree, look::HINT, b"playground"), "{name}");
         assert!(!has(tree, look::HINT, b"paused \xc2\xb7 a message resumes it"), "{name}");
-        assert!(!has(tree, look::HINT, b"/needs"), "{name}");
+        assert!(!has(tree, look::HINT, b"Tab"), "{name}");
         assert!(!has(tree, look::SIGNAL, b"1 needs you"), "{name}");
     }
     let root = super::launchpad::home(None, &[]);
@@ -926,7 +925,7 @@ fn quiet_states() {
         ("one", 1, false, 0, "Claude Opus 5.5 · high", true, "1 needs you"),
         ("three", 3, false, 0, "Claude Opus 5.5 · high", true, "3 need you"),
         ("cut", 3, true, 0, "Claude Opus 5.5 · high", true, "3+ need you"),
-        ("medium", 1, false, 60, "Claude Opus 5.5 · high", true, "1 needs you"),
+        ("medium", 1, false, 58, "Claude Opus 5.5 · high", true, "1 needs you"),
         ("narrow", 1, false, 40, "Claude Opus 5.5 · high", false, "1 needs you"),
         ("fits exactly", 0, false, 42, "Claude Opus 5.5 · high", true, ""),
         ("one column short", 0, false, 41, "Claude Opus 5.5 · high", false, ""),
@@ -945,7 +944,7 @@ fn quiet_states() {
             assert_eq!(f::text(view.tree(), signal).as_ref(), expected.as_bytes(), "{name}");
         }
         assert_eq!(has(view.tree(), look::HINT, line.as_bytes()), closed, "{name}");
-        assert_eq!(has(view.tree(), look::HINT, b"/needs"), count > 0 && columns == 0, "{name}");
+        assert_eq!(has(view.tree(), look::HINT, b"Tab"), count > 0 && columns == 0, "{name}");
         let bottom = view.tree().nodes().iter().find(|node| node.region == Some(look::BOTTOM)).unwrap();
         let start = f::index(view.tree(), bottom.id);
         let mut next = start.checked_add(1).unwrap();
@@ -975,9 +974,9 @@ fn quiet_states() {
             TaskState::Idle,
             80,
             "● Live · Demo · Claude Opus 5.5 · high",
-            "1 needs you · /needs",
+            "1 needs you · Tab",
         ),
-        ("medium", true, true, false, TaskState::Idle, 60, "● Live · Demo · Claude Opus 5.5 · high", "1 needs you"),
+        ("medium", true, true, false, TaskState::Idle, 58, "● Live · Demo · Claude Opus 5.5 · high", "1 needs you"),
         ("narrow", true, true, false, TaskState::Idle, 40, "● Live · Demo", "1 needs you"),
         ("session", true, true, true, TaskState::Session, 80, "● Live · Demo · Claude Opus 5.5 · high", "1 needs you"),
         ("session narrow", true, true, true, TaskState::Session, 30, "● Live · Demo", "1 needs you"),
@@ -1002,7 +1001,7 @@ fn quiet_states() {
             "● Live · Demo · Claude Opus 5.5 · high",
             "paused · a message resumes it · 1 needs you",
         ),
-        ("no picker", true, false, false, TaskState::Idle, 80, "● Live · Demo", "1 needs you · /needs"),
+        ("no picker", true, false, false, TaskState::Idle, 80, "● Live · Demo", "1 needs you · Tab"),
         ("no project", false, false, false, TaskState::Idle, 80, "● Live", ""),
     ] {
         let root = root_state(project, picker, chat, false, false, task);
@@ -1138,6 +1137,12 @@ fn quiet_states() {
     let mut part = foot::read(&root, &tui, &words, f::NOW);
     part.composer.as_mut().unwrap().refusal = Some(b"This message was refused.".as_slice().into());
     assert!(has(draw(part).tree(), look::REFUSED, b"This message was refused."));
+    let root = super::chat::talk_root("open");
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::ReplyAside { turn: super::chat::REPLY_TURN });
+    let mut part = foot::read(&root, &tui, &words, f::NOW);
+    part.needs = d::pages::needs::Count { count: 1, cut: false };
+    assert!(quiet_right(&draw(part)).ends_with(" · 1 needs you".as_bytes()));
 }
 #[expect(
     clippy::disallowed_methods,
@@ -1356,7 +1361,7 @@ fn reply_states() {
             assert!(root.pages().chat().unwrap().draft.is_some());
         }
         if case == "walk" {
-            tui.step(Told::Walk { first: None });
+            tui.step(Told::Walk { first: WALK_QUESTION });
         }
         act(&mut root, d::pages::Act::MessageWords { words: typed.into() });
         if case == "models" {
@@ -1438,7 +1443,7 @@ fn calls_key_is_available_on_the_built_conversation() {
         ("launchpad", true, false, TaskState::Idle, b"", None),
         ("welcome", false, false, TaskState::Idle, b"", None),
         ("starting", false, false, TaskState::Idle, b"", None),
-        ("place not yet started", true, true, TaskState::Idle, b"", None),
+        ("place not yet started", true, false, TaskState::Idle, b"", None),
     ] {
         let mut tui = Tui::new(f::ADDRESS);
         tui.step(Told::Size { columns: 110 });
@@ -1452,7 +1457,7 @@ fn calls_key_is_available_on_the_built_conversation() {
             tui.step(Told::Front { set_up: name == "starting", box_log: Box::default(), site: Box::default() });
         }
         if name == "place not yet started" {
-            tui.step(Told::Place { command: Some(crate::Own::Tell) });
+            tui.step(Told::Place { command: Some(crate::Own::Ask) });
         }
         if !words.is_empty() {
             act(&mut root, d::pages::Act::MessageWords { words: words.into() });
@@ -1734,10 +1739,10 @@ fn help_keys_follow_the_screen() {
         let mut root = if name == "talk" {
             super::chat::talk_root("closed")
         } else {
-            root(true, true, name != "launchpad", false, name == "draft")
+            root(true, true, name != "launchpad" && name != "place", false, name == "draft")
         };
         if name == "place" {
-            tui.step(Told::Place { command: Some(crate::Own::Tell) });
+            tui.step(Told::Place { command: Some(crate::Own::Ask) });
         }
         act(&mut root, d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Help }));
         let notes = foot::read_notes(&root, &tui, &words);
@@ -1774,11 +1779,7 @@ fn note_states() {
         "/ask     Ask temper",
         "/model   Change the model, from the next turn",
         "/effort  Change the effort",
-        "/new     Start a new chat",
-        "/chats   Open another chat",
-        "/brief   The brief, whole",
         "/open    Open this on the web",
-        "/tell    Tell temper what's off",
         "/theme   Auto, light or dark",
         "/help    Commands and keys",
         "/quit    Close temper",
@@ -2117,10 +2118,10 @@ fn front_quiet(root: &Domain, words: &crate::words::Words) {
         ("restarting", Some(false), false, 0, 0, "forgejo-3 restarting", true),
         ("gave up", Some(true), false, 0, 0, "forgejo-3 gave up", true),
         ("playground", None, true, 0, 0, "playground", true),
-        ("restarting with needs", Some(false), false, 1, 0, "forgejo-3 restarting · 1 needs you · /needs", true),
-        ("gave up with needs", Some(true), false, 1, 0, "forgejo-3 gave up · 1 needs you · /needs", true),
-        ("playground with needs", None, true, 1, 0, "playground · 1 needs you · /needs", true),
-        ("all in order", Some(false), true, 1, 0, "forgejo-3 restarting · playground · 1 needs you · /needs", true),
+        ("restarting with needs", Some(false), false, 1, 0, "forgejo-3 restarting · 1 needs you · Tab", true),
+        ("gave up with needs", Some(true), false, 1, 0, "forgejo-3 gave up · 1 needs you · Tab", true),
+        ("playground with needs", None, true, 1, 0, "playground · 1 needs you · Tab", true),
+        ("all in order", Some(false), true, 1, 0, "forgejo-3 restarting · playground · 1 needs you · Tab", true),
         ("narrow with state", Some(false), false, 0, 60, "forgejo-3 restarting", false),
     ] {
         let root = super::launchpad::home_read(
@@ -2701,7 +2702,7 @@ fn walk_states() {
             act(&mut root, d::pages::Act::ChatWords { words: b"/".as_slice().into() });
         }
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Walk { first: None });
+        tui.step(Told::Walk { first: WALK_QUESTION });
         for object in shown {
             tui.step(Told::Walked { object: *object });
         }
@@ -2735,7 +2736,7 @@ fn walk_states() {
             } else if expected.contains("Review") {
                 WalkStep::Open { address: b"https://forge.example/work/hello/pulls/24/files".as_slice().into() }
             } else if expected.contains("web") {
-                WalkStep::Open { address: b"http://127.0.0.1:8367/needs?project=1".as_slice().into() }
+                WalkStep::Open { address: b"http://127.0.0.1:8367/Hello/needs".as_slice().into() }
             } else if expected.contains("something else") {
                 assert_eq!(item.event, TuiEvent::Aside { object }, "{name}");
                 continue;
@@ -2756,14 +2757,14 @@ fn walk_states() {
     // The walk owns the prompt even where the chat has its own question.
     let mut root = super::launchpad::question_root();
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Walk { first: None });
+    tui.step(Told::Walk { first: WALK_QUESTION });
     let list = foot::read(&root, &tui, &words, f::NOW).list.unwrap();
     assert_eq!(list.items[0].name.as_ref(), b"1. Tell it something else");
     assert_eq!(list.escape, TuiEvent::EndWalk);
     act(&mut root, d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Close }));
     assert_eq!(foot::read(&root, &tui, &words, f::NOW).list.unwrap().escape, TuiEvent::EndWalk);
     act(&mut root, d::pages::Act::Cancel);
-    act(&mut root, d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Chats }));
+    act(&mut root, d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Model }));
     assert_eq!(foot::read(&root, &tui, &words, f::NOW).list.unwrap().escape, TuiEvent::EndWalk);
     tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
     tui.step(Told::Quitting);
@@ -2782,7 +2783,7 @@ fn walk_notes() {
         ("cleared", true, true, true),
     ] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Walk { first: None });
+        tui.step(Told::Walk { first: WALK_QUESTION });
         if done {
             for object in [WALK_QUESTION, WALK_HELD] {
                 tui.step(Told::Walked { object });
@@ -2856,7 +2857,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
     body.needs_count = d::pages::needs::Count { count: body.entries.len(), cut: false };
     body.seat(0, 0, &words);
     let root = walk_root(true);
-    tui.step(Told::Walk { first: None });
+    tui.step(Told::Walk { first: WALK_QUESTION });
     let foot = foot::read(&root, &tui, &words, f::NOW);
     let mut view = f::view();
     view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(body), foot }, &root, &mut Queue::uncapped());
@@ -2933,7 +2934,7 @@ fn a_theme_notice_says_the_choice_and_terminals_word() {
 fn the_walk_draws_the_path_between_question_and_reason() {
     let root = walk_path_root(true, WalkPath::Judged);
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Walk { first: None });
+    tui.step(Told::Walk { first: WALK_QUESTION });
     let view = draw(foot::read(&root, &tui, &f::words(), f::NOW));
     let nodes = view.tree().nodes();
     let path = f::find(
@@ -2953,7 +2954,7 @@ fn the_walk_waits_for_the_chats_judgement_document() {
     let root = walk_path_root(true, WalkPath::Pending);
     let words = f::words();
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Walk { first: None });
+    tui.step(Told::Walk { first: WALK_QUESTION });
     assert!(foot::read(&root, &tui, &words, f::NOW).list.is_none());
     assert!(foot::read_notes(&root, &tui, &words).lines.is_empty());
 }
@@ -2966,7 +2967,7 @@ fn a_walks_reason_stands_between_the_head_and_choices_but_not_on_a_sign_off() {
     walk_review(&mut root);
     for review in [false, true] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Walk { first: None });
+        tui.step(Told::Walk { first: WALK_QUESTION });
         if review {
             tui.step(Told::Walked { object: WALK_QUESTION });
             tui.step(Told::Walked { object: WALK_HELD });
@@ -3004,40 +3005,6 @@ fn a_walks_reason_stands_between_the_head_and_choices_but_not_on_a_sign_off() {
 }
 
 #[test]
-fn tell_outcomes_stand_under_the_box_and_are_said_once() {
-    let root = super::launchpad::home_read(Some(false), &[], false, None);
-    let words = f::words();
-    for refusal in [
-        shared::finding_refusal(words.view(), &temper_client_protocol_wire::v1::FindingRefusal::NoFinding),
-        words.tell_lost(),
-        words.tell_long(1),
-    ] {
-        let mut tui = Tui::new(f::ADDRESS);
-        let written = tui.box_written();
-        tui.step(Told::Tell { serial: 1, refusal: Some(refusal.clone()) });
-        assert!(tui.box_written() > written, "restored words replace the rendered box");
-        let part = foot::read(&root, &tui, &words, f::NOW);
-        assert_eq!(part.composer.as_ref().unwrap().refusal.as_deref(), Some(refusal.as_ref()));
-        assert!(has(draw(part).tree(), look::REFUSED, &refusal));
-        let revision = tui.revision();
-        tui.step(Told::Tell { serial: 1, refusal: Some(b"not twice".as_slice().into()) });
-        assert_eq!(tui.revision(), revision);
-        tui.step(Told::CommandWords { value: b"an edit".as_slice().into() });
-        assert_eq!(tui.tell_refusal(), Some(refusal.as_ref()), "typing leaves it standing");
-        tui.step(Told::Send);
-        assert_eq!(foot::read(&root, &tui, &words, f::NOW).composer.unwrap().refusal, None);
-        tui.step(Told::Tell { serial: 2, refusal: Some(refusal) });
-        tui.step(Told::Went);
-        assert_eq!(tui.tell_refusal(), None);
-    }
-    let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Notice { notice: Some(crate::Notice::Filed { number: 12, project: b"Hello".as_slice().into() }) });
-    let part = foot::read(&root, &tui, &words, f::NOW);
-    assert_eq!(part.notice.as_deref(), Some(b"Filed as finding 12 on Hello.".as_slice()));
-    assert!(has(draw(part).tree(), look::SIGNAL, b"Filed as finding 12 on Hello."));
-}
-
-#[test]
 #[expect(clippy::disallowed_macros, reason = "each place embeds its generated frame")]
 fn the_places_before_their_first_words_are_empty_chats() {
     use crate::Own;
@@ -3050,14 +3017,6 @@ fn the_places_before_their_first_words_are_empty_chats() {
             Scheme::Dark,
             "not-started-ask-80x24-dark",
             include_bytes!("golden/not-started-ask-80x24-dark.txt").as_slice(),
-        ),
-        (
-            Own::Tell,
-            "Tell temper",
-            "Tell temper what's off, or ← to go back.",
-            Scheme::Dark,
-            "not-started-tell-80x24-dark",
-            include_bytes!("golden/not-started-tell-80x24-dark.txt").as_slice(),
         ),
         (
             Own::Ask,
@@ -3128,7 +3087,7 @@ fn a_named_chats_rule_and_walk_web_page_use_the_origin() {
     let view = draw(part);
     assert!(has(view.tree(), look::ADDRESS, b"dev.fabrig.ai"));
     let root = walk_root(true);
-    tui.step(Told::Walk { first: None });
+    tui.step(Told::Walk { first: WALK_QUESTION });
     tui.step(Told::Walked { object: WALK_QUESTION });
     let part = foot::read(&root, &tui, &f::words(), f::NOW);
     let list = part.list.expect("web need");
@@ -3136,7 +3095,7 @@ fn a_named_chats_rule_and_walk_web_page_use_the_origin() {
         list.items[0].event,
         TuiEvent::Walk {
             object: WALK_HELD,
-            step: crate::WalkStep::Open { address: b"https://dev.fabrig.ai/needs?project=1".as_slice().into() },
+            step: crate::WalkStep::Open { address: b"https://dev.fabrig.ai/Hello/needs".as_slice().into() },
         }
     );
 }

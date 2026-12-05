@@ -85,8 +85,7 @@ How the TUI's box (`README.md`, 1, *The box*) takes a paste. It takes the whole 
     a new chat's or a place's first words), sends nothing past the
     bound. The box stays as it was, and the notice says "Not sent:
     that's N characters over what one message holds.", where the root
-    alone would refuse it without a word. A command with a bound of
-    its own, such as `/tell`'s, keeps its own words (`README.md`, 2).
+    alone would refuse it without a word.
 - **Not a message:** while the box renames a chat (`chat.md`, 1,
   *Renaming*), a paste goes through skein's key reader, as before,
   within the name's own bound.

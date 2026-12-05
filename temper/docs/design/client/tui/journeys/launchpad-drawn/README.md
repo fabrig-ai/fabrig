@@ -14,7 +14,7 @@ The chat is T2 in project 1; the hand-over starts change T3. Its producer
 asks the change, which relays “csv-export: comma or semicolon?” to the
 chat and its person, with Comma recommended and Semicolon as the other
 choice. `/new` returns to Chats on the launchpad. Tab opens Needs you;
-`/needs` walks the question, and Enter takes Comma. Nothing lands.
+Down picks the question, Enter walks it, and Enter takes Comma. Nothing lands.
 
 - `01.html` and `01.txt`: the launchpad with “Add a CSV export to the
   report” typed in the composer, with Chats open. The foot says Live,
@@ -24,9 +24,9 @@ choice. `/new` returns to Chats on the launchpad. Tab opens Needs you;
   and its question reaches the chat. `/new` is typed, with its command
   hint below. Enter brings back Chats; Tab takes Needs you.
 - `03.html` and `03.txt`: the launchpad with Needs you open. The tab
-  count and quiet line say one thing needs the person; the question is
-  the tab's row. Type `/needs` and press Enter to open the walk shown
-  in `04.html`.
+  count and the quiet line’s “1 needs you · Tab” say one thing needs
+  the person. Down links to the next page: it picks the question’s row,
+  where Enter opens the walk shown in `04.html`.
 - `04.html` and `04.txt`: the question's prompt under the composer.
   Comma is active, followed by Semicolon, Tell it something else and
   Next. Enter takes Comma and links to `05.html`.

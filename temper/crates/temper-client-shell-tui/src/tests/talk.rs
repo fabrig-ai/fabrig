@@ -299,15 +299,10 @@ fn escape_sets_aside_a_talks_proposal_without_leaving() {
 }
 
 #[test]
-fn a_talk_keeps_tell_open_and_quit_but_exit_leaves() {
+fn a_talk_opens_on_the_web_and_quit_closes() {
     let mut host = talk_host(true, true);
     give(&mut host, Event::Own { command: Own::Open });
     assert!(host.opens.iter().any(|opening| matches!(opening, crate::host::Opening::Page { address } if address.as_ref() == b"http://127.0.0.1:8367/Project/team?role=7")));
-    typed(&mut host, b"/tell The export button is grey");
-    give(&mut host, Event::Send);
-    let tell = host.root.pages().tell().unwrap();
-    assert_eq!(tell.project, 3);
-    assert_eq!(tell.words.as_ref(), b"The export button is grey");
     typed(&mut host, b"/quit");
     assert!(give(&mut host, Event::Send).close);
 }
@@ -348,50 +343,4 @@ fn a_roles_choices_send_talk_words_and_accept_confirms_the_proposal_in_place() {
     assert!(host.state().proposal_aside(&object));
     typed(&mut host, b"");
     assert!(!text(&mut host).contains("1. Accept it"));
-}
-
-#[test]
-fn telling_on_a_roles_talk_files_in_its_area() {
-    use temper_client_protocol_wire::{self as wire, v1 as f};
-    let (mut host, duties) = talk_setup(true, false, false, false);
-    let watched = all_openings(&duties)
-        .into_iter()
-        .find_map(|open| {
-            if open.subject.owner == w::Owner::Jig {
-                return None;
-            }
-            let envelope =
-                w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(open.subject.record.as_ref())).unwrap();
-            let reading = wire::decode_watching(envelope.record.as_ref(), &f::CEILINGS).unwrap();
-            matches!(&reading.watch, f::Watch::Findings(subject) if subject.project == 3).then_some(open.watch)
-        })
-        .expect("the talk's project reads findings");
-    let task = f::Holder::Task(f::HolderTask { number: ROLE });
-    let document = f::Findings {
-        project: 3,
-        rows: List::with_capacity(0),
-        areas: List::from_boxed(Box::new([f::AreaRow {
-            name: b"ports".as_slice().into(),
-            words: b"Porting".as_slice().into(),
-            owner: Some(f::AreaOwner::Task(f::AreaTask { number: ROLE })),
-            holder: Some(task.clone()),
-        }])),
-        triager: None,
-        holder: task,
-        cut: false,
-        areas_from: None,
-    };
-    let document = w::Owned {
-        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
-        version: wire::CLIENT_VERSION,
-        record: wire::findings(&document),
-    };
-    let event = w::StreamEvent::Delivery(w::Delivery { watch: watched, document, digest: [0; 32] });
-    let duties = host.report(Report::Heard(jig_client::Event::Streamed {
-        message: jig_client::Streamed::Record(stream_bytes(&event)),
-    }));
-    admit(&mut host, duties);
-    let (_, file) = super::tell::send(&mut host, b"/tell The port is stuck").expect("one filing");
-    assert_eq!(file.area.as_deref(), Some(b"ports".as_slice()));
-    assert_eq!(file.body.as_ref(), b"The port is stuck\n\nPage: /Project/talk/7 (Porter)");
 }

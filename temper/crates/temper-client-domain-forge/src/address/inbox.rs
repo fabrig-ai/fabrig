@@ -1,5 +1,5 @@
 //! Needs you detail identities (temper/docs/design/client/web/addresses.md, 1).
-use super::{Address, Filter, Place, decimal, parse_filter, print_filter, project_decimal, segment};
+use super::{Address, Filter, Place, ProjectPage, decimal, parse_filter, print_filter, project_decimal, segment};
 use crate::forge::findings;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, bytes};
@@ -28,24 +28,44 @@ pub enum TaskNeed {
     PersonTask,
 }
 
-pub(super) fn print(filter: Filter, detail: InboxDetail) -> Box<[u8]> {
+impl InboxDetail {
+    pub(super) fn within(self, scope: Option<u32>) -> Option<Self> {
+        if let (Self::Decided { number, project: Some(project) }, Some(scope)) = (self, scope) {
+            if scope == project { Some(Self::Decided { number, project: None }) } else { None }
+        } else {
+            Some(self)
+        }
+    }
+}
+
+pub(super) fn print(name: Option<&[u8]>, mut filter: Filter, detail: Option<InboxDetail>) -> Box<[u8]> {
+    let scope = filter.project;
+    let named;
+    let base = if let Some(name) = name {
+        named = bytes::concat(&[b"/", name, b"/needs"]);
+        filter.project = None;
+        named.as_ref()
+    } else {
+        b"/needs".as_slice()
+    };
+    let Some(detail) = detail else { return print_filter(base, filter, b"", b"") };
     let (path, field, value) = match detail {
         InboxDetail::Need(NeedKey::Task { task, at }) => {
-            let path = bytes::concat(&[b"/needs/", Decimal::of(task).as_bytes()]);
+            let path = bytes::concat(&[base, b"/", Decimal::of(task).as_bytes()]);
             let Some(at) = at else { return print_filter(&path, filter, b"", b"") };
             return print_filter(&path, filter, b"at=", &print_at(at));
         }
         InboxDetail::Need(NeedKey::Approval(change)) => {
-            (bytes::concat(&[b"/needs/approval/", Decimal::of(change).as_bytes()]), b"".as_slice(), None)
+            (bytes::concat(&[base, b"/approval/", Decimal::of(change).as_bytes()]), b"".as_slice(), None)
         }
         InboxDetail::Need(NeedKey::Finding(id)) => {
-            (pair(b"/needs/finding/", u64::from(id.project), u64::from(id.number)), b"".as_slice(), None)
+            (pair(base, b"/finding/", u64::from(id.project), u64::from(id.number)), b"".as_slice(), None)
         }
         InboxDetail::Need(NeedKey::PartyProposal { party, number }) => {
-            (pair(b"/needs/proposal/", party, number), b"".as_slice(), None)
+            (pair(base, b"/proposal/", party, number), b"".as_slice(), None)
         }
         InboxDetail::Need(NeedKey::Follow { project, follow, after }) => {
-            let head = pair(b"/needs/follow/", u64::from(project), u64::from(follow));
+            let head = pair(base, b"/follow/", u64::from(project), u64::from(follow));
             let mut hex = [0; 64];
             for (byte, digits) in after.into_iter().zip(hex.as_chunks_mut::<2>().0) {
                 *digits = [bytes::hex_digit(byte >> 4_u8), bytes::hex_digit(byte & 15)];
@@ -53,9 +73,9 @@ pub(super) fn print(filter: Filter, detail: InboxDetail) -> Box<[u8]> {
             (bytes::concat(&[&head, b"/", &hex]), b"".as_slice(), None)
         }
         InboxDetail::Decided { number, project } => (
-            bytes::concat(&[b"/needs/decided/", Decimal::of(u64::from(number)).as_bytes()]),
+            bytes::concat(&[base, b"/decided/", Decimal::of(u64::from(number)).as_bytes()]),
             b"in=".as_slice(),
-            if filter.project.is_none() { project } else { None },
+            if scope.is_none() { project } else { None },
         ),
     };
     if let Some(value) = value {
@@ -65,8 +85,8 @@ pub(super) fn print(filter: Filter, detail: InboxDetail) -> Box<[u8]> {
     }
 }
 
-fn pair(prefix: &[u8], first: u64, second: u64) -> Box<[u8]> {
-    bytes::concat(&[prefix, Decimal::of(first).as_bytes(), b"/", Decimal::of(second).as_bytes()])
+fn pair(base: &[u8], family: &[u8], first: u64, second: u64) -> Box<[u8]> {
+    bytes::concat(&[base, family, Decimal::of(first).as_bytes(), b"/", Decimal::of(second).as_bytes()])
 }
 
 fn print_at(at: TaskNeed) -> Box<[u8]> {
@@ -82,13 +102,27 @@ fn print_at(at: TaskNeed) -> Box<[u8]> {
 
 pub(super) fn parse(head: &[u8], tail: &[u8], query: &[u8]) -> Place {
     let filter = parse_filter(query);
-    match parse_detail(head, tail, query, filter) {
-        Some(detail) => Place::Address(Address::InboxDetail { filter, detail }),
-        None => Place::Missing,
+    if let Some(detail) = parse_detail(head, tail, query)
+        && let Some(detail) = detail.within(filter.project)
+    {
+        Place::Address(Address::InboxDetail { filter, detail })
+    } else {
+        Place::Missing
     }
 }
 
-fn parse_detail(head: &[u8], tail: &[u8], query: &[u8], filter: Filter) -> Option<InboxDetail> {
+pub(super) fn parse_named(path: &[u8], query: &[u8]) -> Option<ProjectPage> {
+    let Filter { kind, goal, .. } = parse_filter(query);
+    let detail = if path.is_empty() {
+        None
+    } else {
+        let (head, tail) = segment(path);
+        Some(parse_detail(head, tail, query)?)
+    };
+    Some(ProjectPage::Inbox { kind, goal, detail })
+}
+
+fn parse_detail(head: &[u8], tail: &[u8], query: &[u8]) -> Option<InboxDetail> {
     let (first, rest) = segment(tail);
     let key = match head {
         b"approval" => NeedKey::Approval(decimal(tail)?),
@@ -105,16 +139,7 @@ fn parse_detail(head: &[u8], tail: &[u8], query: &[u8], filter: Filter) -> Optio
             }
         }
         b"decided" => {
-            let project = if let Some(value) = field(query, b"in") {
-                let project = project_decimal(value)?;
-                match filter.project {
-                    Some(filtered) if filtered == project => None,
-                    Some(_) => return None,
-                    None => Some(project),
-                }
-            } else {
-                None
-            };
+            let project = if let Some(value) = field(query, b"in") { Some(project_decimal(value)?) } else { None };
             return Some(InboxDetail::Decided { number: project_decimal(tail)?, project });
         }
         _ if tail.is_empty() => {

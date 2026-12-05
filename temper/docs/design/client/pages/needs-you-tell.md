@@ -20,9 +20,9 @@ This document holds tell temper, split from [`needs-you.md`](needs-you.md).
     its composer, to `Tell { project }` at `/projects/<project>/tell`, a
     page of the phone's Ask tab ("Ask" current, `../view-navigation.md`, 1) whose top
     bar holds "‹ Back", a link to Ask temper's page, then "Tell temper",
-    muted, small, and the night switch. The terminal's `/tell` is
-    `../../draft/surfaces.md`, 11.4's (`../tui/pages/README.md`, 2,
-    *`/tell`*).
+    muted, small, and the night switch. The terminal files none: its
+    `/tell`, `../../draft/surfaces.md`, 11.4's, went with the user's
+    request of 2026-12-05 (`../tui/pages/README.md`, 2, *Offered*).
   - *The page you were on:* `Pages::was_on(&self) -> Option<&tell::About>`,
     the last page the person opened in the session but Needs you, `Tell`,
     Ask temper's page and an Ask temper chat, the pages Tell temper is
@@ -101,12 +101,10 @@ This document holds tell temper, split from [`needs-you.md`](needs-you.md).
     "Filed." where it kept none; refused, the words stay and the refusal
     says why under the field. Words past the finding's bound are cut
     nowhere: "File it" is disabled while they are past it, saying how far.
-  - *The domain's act,* which "File it" sends and the terminal's `/tell`
-    sends (`../tui/pages/README.md`, 2, *`/tell`*): `pages::Act::Tell {
+  - *The domain's act,* which "File it" sends: `pages::Act::Tell {
     project: u32, words: Box<[u8]>, about: Option<tell::About> }`, its
     words trimmed of white space at both ends, `about` the page they were
-    on: the browser's `was_on` where it is the project's, the terminal's its
-    screen. Empty, it does nothing; past 4,096 bytes, the finding's
+    on: the browser's `was_on` where it is the project's. Empty, it does nothing; past 4,096 bytes, the finding's
     body's bound, it sends nothing and keeps `tell::State::Long { over }`,
     the bytes past it; else one `FileFinding` of the project
     (`../forge/records.md`), sent through the forge's family as a finding

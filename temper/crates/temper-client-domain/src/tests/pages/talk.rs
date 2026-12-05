@@ -136,7 +136,7 @@ fn talk_address_roundtrips_and_rejects_malformed_tasks() {
     let address = Address::Talk { project: 3, task: 7 };
     let Place::Named { name, page } = crate::address::parse(b"/Project-1/talk/7") else { panic!("named talk") };
     assert_eq!(name.as_ref(), b"Project-1");
-    assert_eq!(page.at(3), address);
+    assert_eq!(page.at(3), Some(address));
     assert_eq!(crate::address::parse(b"/Project-1/talk/x"), Place::Missing);
 }
 

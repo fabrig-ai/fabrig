@@ -29,7 +29,7 @@
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ● Live · Hello · Claude Opus 5.5 · high                                                 4+ need you · /needs
+ ● Live · Hello · Claude Opus 5.5 · high                                                    4+ need you · Tab
 --
 ..............................................................................................................
 ..abbb...cccccc...............................................................................................
@@ -62,7 +62,7 @@
 hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 ffhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh............................................................
 hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-.iiiiiihhheeeeehhheeeeeeeeeeeeeeeeeeeeee.................................................fffffffffffhhheeeeee.
+.iiiiiihhheeeeehhheeeeeeeeeeeeeeeeeeeeee....................................................fffffffffffhhheee.
 --
 a: fore #1B76FD
 b: fore #00C4FE
