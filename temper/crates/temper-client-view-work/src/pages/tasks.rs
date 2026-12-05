@@ -41,7 +41,7 @@ struct Census<'a> {
 
 impl Census<'_> {
     fn address(&self, task: Option<u64>) -> Address {
-        Address::Tasks { project: self.project, task, view: self.addressed.clone() }
+        Address::Tasks { project: self.project, task, view: self.addressed.clone(), raw: false }
     }
 
     fn kicker(&self) -> Box<[u8]> {

@@ -661,7 +661,7 @@ fn tasks_address_alias_takes_the_first_valid_task_and_the_path_wins() {
         (b"/projects/2/tasks/19?task=20", Some(19), b"/projects/2/tasks/19"),
         (b"/projects/2/tasks/18446744073709551615/", Some(u64::MAX), b"/projects/2/tasks/18446744073709551615"),
     ] {
-        let address = Address::Tasks { project: 2, task, view: TasksView::all() };
+        let address = Address::Tasks { project: 2, task, view: TasksView::all(), raw: false };
         assert_eq!(parse(input), Place::Address(address.clone()));
         assert_eq!(print(&address).as_ref(), canonical);
         assert_eq!(parse(canonical), Place::Address(address));
@@ -677,6 +677,35 @@ fn tasks_address_alias_takes_the_first_valid_task_and_the_path_wins() {
 }
 
 #[test]
+fn tasks_addresses_keep_only_bare_raw_on_a_detail() {
+    for (input, canonical, raw) in [
+        (b"/projects/7/tasks/19?kind=job&raw".as_slice(), b"/projects/7/tasks/19?kind=job&raw".as_slice(), true),
+        (
+            b"/projects/7/tasks/19?raw&order=kind&state=waiting&kind=job&raw",
+            b"/projects/7/tasks/19?kind=job&state=waiting&order=kind&raw",
+            true,
+        ),
+        (b"/projects/7/tasks?task=19&raw", b"/projects/7/tasks/19?raw", true),
+        (b"/projects/7/tasks/19?raw=1&raw=&%72aw", b"/projects/7/tasks/19", false),
+        (b"/projects/7/tasks?raw&task=019", b"/projects/7/tasks", false),
+    ] {
+        let Place::Address(address @ Address::Tasks { raw: mode, .. }) = parse(input) else {
+            panic!("a Tasks address: {input:?}");
+        };
+        assert_eq!(mode, raw, "{input:?}");
+        assert_eq!(print(&address).as_ref(), canonical);
+        assert_eq!(parse(canonical), Place::Address(address));
+    }
+}
+
+#[test]
+fn the_full_task_address_does_not_take_raw() {
+    let address = Address::Task { task: 19 };
+    assert_eq!(parse(b"/tasks/19?raw"), Place::Address(address.clone()));
+    assert_eq!(print(&address).as_ref(), b"/tasks/19");
+}
+
+#[test]
 fn tasks_view_round_trips_picks_in_kind_and_state_order() {
     let input =
         b"/projects/2/tasks/41?kind=job&order=recent&state=running&kind=review%2fqa%20%26%2b%3d%25&state=stuck&kind=z";
@@ -689,7 +718,7 @@ fn tasks_view_round_trips_picks_in_kind_and_state_order() {
     };
     assert!(tasks_kind_cmp(b"review/qa &+=%", b"z").is_lt());
     assert!(tasks_kind_cmp(b"z", b"job").is_lt());
-    let address = Address::Tasks { project: 2, task: Some(41), view };
+    let address = Address::Tasks { project: 2, task: Some(41), view, raw: false };
     assert_eq!(parse(input), Place::Address(address.clone()));
     assert_eq!(print(&address).as_ref(), canonical);
     assert_eq!(parse(canonical), Place::Address(address));
@@ -702,7 +731,7 @@ fn tasks_view_drops_unreadable_fields_and_takes_each_pick_once() {
         states: Box::new([Phase::Waiting]),
         order: TasksOrder::Kind,
     };
-    let address = Address::Tasks { project: 2, task: None, view };
+    let address = Address::Tasks { project: 2, task: None, view, raw: false };
     assert_eq!(
         parse(b"/projects/2/tasks?kind=&kind=%&kind=%2&kind=%XZ&unknown=1&state=waiting&kind=alpha&order=no&state=live&kind=%61lpha&state=waiting&order=kind&order=recent"),
         Place::Address(address.clone())
@@ -710,6 +739,6 @@ fn tasks_view_drops_unreadable_fields_and_takes_each_pick_once() {
     assert_eq!(print(&address).as_ref(), b"/projects/2/tasks?kind=alpha&state=waiting&order=kind");
     assert_eq!(
         parse(b"/projects/2/tasks?kind=&kind=%&state=live&order=state&extra=1"),
-        Place::Address(Address::Tasks { project: 2, task: None, view: TasksView::all() })
+        Place::Address(Address::Tasks { project: 2, task: None, view: TasksView::all(), raw: false })
     );
 }

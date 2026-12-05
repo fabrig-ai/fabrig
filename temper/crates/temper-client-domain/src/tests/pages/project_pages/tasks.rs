@@ -23,7 +23,7 @@ fn picked_task_address(task: Option<u64>) -> Address {
         states: Box::new([Phase::Queued, Phase::Closing]),
         order: TasksOrder::Recent,
     };
-    Address::Tasks { project: PROJECT, task, view }
+    Address::Tasks { project: PROJECT, task, view, raw: false }
 }
 
 struct World {
@@ -74,7 +74,7 @@ impl World {
     }
 
     fn open(&mut self, project: u32) -> (Token, Token) {
-        self.open_at(project, Address::Tasks { project, task: None, view: TasksView::all() })
+        self.open_at(project, Address::Tasks { project, task: None, view: TasksView::all(), raw: false })
     }
 
     fn open_at(&mut self, project: u32, address: Address) -> (Token, Token) {
@@ -116,6 +116,18 @@ impl World {
 
     fn answer(&mut self, read: Token, answer: c::ReadResult) -> Queue<Request> {
         self.up(Up::ReadDone { read, result: Readout::Jig(answer) })
+    }
+
+    fn empty_activity(&mut self, read: Token) {
+        self.answer(
+            read,
+            c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
+                rows: List::uncapped(),
+                before: None,
+                after: None,
+                cut: false,
+            }))),
+        );
     }
 
     fn page(&mut self, read: Token, live: List<c::TaskLine>, live_after: Option<c::Cursor>) -> Queue<Request> {
@@ -269,7 +281,7 @@ fn whole_tasks_window_keeps_phase_clock_and_watches_across_view_and_detail_addre
         Duration::from_secs(100)
     );
     let picked = picked_task_address(None);
-    let unpicked = Address::Tasks { project: PROJECT, task: None, view: TasksView::all() };
+    let unpicked = Address::Tasks { project: PROJECT, task: None, view: TasksView::all(), raw: false };
     let out = f.step(Event::Act { action: Action::Pages(Act::Go { address: unpicked.clone() }) });
     let mut shown = None;
     for request in &out {
@@ -355,21 +367,49 @@ fn changing_tasks_detail_discards_the_old_selection_reads() {
         }
     }
     assert!(closed, "cancel the old document watch");
-    w.answer(
-        activity,
-        c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
-            rows: List::uncapped(),
-            before: None,
-            after: None,
-            cut: false,
-        }))),
-    );
+    w.empty_activity(activity);
     w.answer(reference, c::ReadResult::Value(c::ReadValue::Task(Box::new(document(PROJECT, REQUESTER)))));
     assert!(w.list().related_task(REQUESTER).is_none());
     assert_eq!(w.root.pages().address(), &address);
     let detail = w.root.pages().task_detail().unwrap();
     assert_eq!(detail.state(), DetailState::Pending);
     assert!(detail.thread().is_none());
+}
+
+#[test]
+fn replacing_tasks_mode_keeps_the_census_and_activity_read() {
+    const SELECTED: u64 = 19;
+    let compact = picked_task_address(Some(SELECTED));
+    let mut raw = compact.clone();
+    let Address::Tasks { raw: mode, .. } = &mut raw else { panic!("a Tasks detail") };
+    *mode = true;
+    let mut w = World::new();
+    let watch = document_watch(&w.go(compact.clone()), SELECTED);
+    let mut task = document(PROJECT, SELECTED);
+    task.activity = 0;
+    let out = w.deliver(watch, c::Delivery::Task(Box::new(task)));
+    let activity = selection_read(&out, &c::Read::Activity { task: SELECTED, before: None });
+    for (from, to) in [(&compact, &raw), (&raw, &compact)] {
+        let out = w.step(Event::Act { action: Action::Pages(Act::TasksRaw) });
+        let mut shown = None;
+        for request in &out {
+            if let Request::Show { address, replace } = request {
+                assert_eq!(shown.replace((address, *replace)), None);
+            }
+            assert!(down(request).is_none());
+        }
+        assert_eq!(shown, Some((to, true)));
+        assert_eq!(w.root.pages().address(), from, "carry the replacement through navigation");
+        let out = w.go(to.clone());
+        assert_eq!(w.root.pages().address(), to);
+        for request in &out {
+            assert!(down(request).is_none(), "no watches or reads change on navigation");
+        }
+    }
+    w.empty_activity(activity);
+    let detail = w.root.pages().task_detail().expect("kept selection");
+    let thread = detail.thread().expect("kept activity thread");
+    assert!(thread.reading.is_none(), "the original activity reply settled the held thread");
 }
 
 #[test]
@@ -422,7 +462,7 @@ fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
             shown = Some(address);
         }
     }
-    let address = Address::Tasks { project: OTHER, task: None, view: TasksView::all() };
+    let address = Address::Tasks { project: OTHER, task: None, view: TasksView::all(), raw: false };
     assert_eq!(shown, Some(&address));
     let out = f.go(address.clone());
     assert_eq!(f.root.pages().address(), &address);

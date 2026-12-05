@@ -378,7 +378,7 @@ impl<P: ShellPlatform> Shell<P> {
         let viewport = self.viewport.take().unwrap_or(host::Viewport::Restore);
         let plan = self.tasks_viewport.paint(self.host.task_frame());
         let correction = viewport::web::Correction::sample(plan.motion);
-        if viewport == host::Viewport::Keep {
+        if matches!(viewport, host::Viewport::Keep | host::Viewport::InPlace) {
             self.dom.apply_keeping_scroll(ops);
         } else {
             self.dom.apply(ops);

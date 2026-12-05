@@ -7,6 +7,8 @@ use temper_client_view_kit::first_run as run;
 
 const LIST: &[u8] = b"/projects/7/tasks?kind=job&state=closing&order=kind";
 const DETAIL: &[u8] = b"/projects/7/tasks/19?kind=job&state=closing&order=kind";
+const RAW_DETAIL: &[u8] = b"/projects/7/tasks/19?kind=job&state=closing&order=kind&raw";
+const LEGACY_RAW_DETAIL: &[u8] = b"/projects/7/tasks?raw&task=19&order=kind&state=closing&kind=job";
 const NEXT_DETAIL: &[u8] = b"/projects/7/tasks/20?kind=job&state=closing&order=kind";
 const LEGACY_DETAIL: &[u8] = b"/projects/7/tasks?task=19&order=kind&state=closing&x=1&kind=job";
 const FULL: &[u8] = b"/tasks/19";
@@ -29,6 +31,7 @@ struct World {
 
 struct Draw {
     entry: Option<Entry>,
+    viewport: Option<Viewport>,
     checkpoint: Option<Position>,
     scroll: Option<Position>,
     effects: &'static [Effect],
@@ -48,6 +51,12 @@ impl World {
     fn patch(&mut self) -> viewport::Plan {
         self.host.draw(&mut self.page, &mut Vec::new());
         self.tasks.paint(self.host.task_frame())
+    }
+
+    fn awaiting_activity(&mut self, tail: u64) -> (Token, Token) {
+        let watch = detail_watch(&self.host);
+        self.document(watch, agent_document(tail));
+        (watch, self.reading(None))
     }
 
     fn document(&mut self, watch: Token, task: c::Task) {
@@ -131,7 +140,7 @@ impl World {
                 Effect::Heading { .. } | Effect::CancelHeading => {}
             }
         }
-        Draw { entry, checkpoint, scroll, effects, motion: plan.motion }
+        Draw { entry, viewport: duties.viewport, checkpoint, scroll, effects, motion: plan.motion }
     }
 }
 
@@ -214,11 +223,42 @@ fn a_page_traversal_outside_the_census_restores_its_entry() {
 }
 
 #[test]
+fn replacing_tasks_mode_keeps_the_viewport_and_pending_restore() {
+    let mut world = World::at(DETAIL);
+    let (_, read) = world.awaiting_activity(TAIL);
+    world.pop(LEGACY_RAW_DETAIL);
+
+    world.host.event(Event::Act { action: root::Action::Pages(root::pages::Act::TasksRaw) });
+    let Draw { entry, viewport, checkpoint, scroll, motion, .. } = world.report(Report::Start);
+    assert_eq!(print(world.host.root.pages().address()).as_ref(), DETAIL);
+    assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
+    assert_eq!(viewport, Some(Viewport::InPlace));
+    assert_eq!((checkpoint, scroll, motion), (None, None, Motion::None));
+
+    world.activity(read, &[TAIL], None);
+    let draw = world.report(Report::Start);
+    assert_eq!((draw.scroll, draw.motion), (Some(RECORDED), Motion::None));
+    assert_eq!(world.report(Report::Start).scroll, None, "restore the destination only once");
+}
+
+#[test]
+fn traversal_to_raw_canonicalizes_and_restores_its_entry() {
+    let mut world = World::at(DETAIL);
+    let (_, read) = world.awaiting_activity(TAIL);
+    world.activity(read, &[TAIL], None);
+    world.report(Report::Start);
+
+    let Draw { entry, viewport, checkpoint, scroll, motion, .. } = world.pop(LEGACY_RAW_DETAIL);
+    assert_eq!(print(world.host.root.pages().address()).as_ref(), RAW_DETAIL);
+    assert_eq!((checkpoint, scroll, motion), (None, Some(RECORDED), Motion::None));
+    assert_eq!(entry, Some(Entry::Show { path: RAW_DETAIL.into(), replace: true, keep: false }));
+    assert_eq!(viewport, Some(Viewport::Restore));
+}
+
+#[test]
 fn a_pop_canonicalizes_and_holds_scroll_until_activity_arrives() {
     let mut world = World::at(DETAIL);
-    let watch = detail_watch(&world.host);
-    world.document(watch, agent_document(TAIL));
-    let read = world.reading(None);
+    let (_, read) = world.awaiting_activity(TAIL);
     let Draw { entry, checkpoint, scroll, effects, .. } = world.pop(LEGACY_DETAIL);
     assert_eq!(print(world.host.root.pages().address()).as_ref(), DETAIL);
     assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
@@ -234,9 +274,7 @@ fn a_pop_canonicalizes_and_holds_scroll_until_activity_arrives() {
 #[test]
 fn an_opening_detail_waits_for_real_committed_turns() {
     let mut world = World::at(DETAIL);
-    let watch = detail_watch(&world.host);
-    world.document(watch, agent_document(TAIL));
-    let read = world.reading(None);
+    let (watch, read) = world.awaiting_activity(TAIL);
     assert_eq!(world.report(Report::Start).motion, Motion::None);
     assert!(world.turn_nodes().next().is_none());
 
@@ -259,9 +297,7 @@ fn an_opening_detail_waits_for_real_committed_turns() {
 #[test]
 fn an_earlier_delivery_prefers_the_existing_turn_to_the_tail() {
     let mut world = World::at(DETAIL);
-    let watch = detail_watch(&world.host);
-    world.document(watch, agent_document(TAIL));
-    let read = world.reading(None);
+    let (_, read) = world.awaiting_activity(TAIL);
     world.activity(read, &[TAIL], Some(earlier_cursor()));
     world.report(Report::Start);
     let tail = world.turn_nodes().next().expect("marked tail turn");
@@ -279,9 +315,7 @@ fn an_empty_or_failed_opening_does_not_follow_the_first_late_turn() {
     const EMPTY: &[u64] = &[];
     for failed in [false, true] {
         let mut world = World::at(DETAIL);
-        let watch = detail_watch(&world.host);
-        world.document(watch, agent_document(0));
-        let read = world.reading(None);
+        let (watch, read) = world.awaiting_activity(0);
         if failed {
             world.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)) });
         } else {
