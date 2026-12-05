@@ -25,7 +25,7 @@ fn tasks_document_follows_only_from_its_live_tail() {
     steps.extend(open_and_return());
     steps.extend(earlier_and_follow(&tier));
     let mut reader = Script::new(steps.into_boxed_slice());
-    let mut harness = temper_client_browser_world::harness(tier.held_setup()).without_smooth_scrolling();
+    let mut harness = temper_client_browser_world::harness(tier.held_widget_setup()).without_smooth_scrolling();
     stories.assert_done(harness.run(&mut [&mut ctl, &mut reader]));
 
     tail_in_view(&harness, "opened");
