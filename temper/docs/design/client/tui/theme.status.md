@@ -18,10 +18,3 @@
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
-- **Not yet:** 1: no code, keyword or string colour; 2, *Its tokens*: no
-  `tui-code`, `tui-code-block`, `tui-keyword`, `tui-string`,
-  `tui-comment`, `tui-added`, `tui-removed`, `tui-link` or `tui-quote`,
-  and `tui-bullets`'s mark has no paint [in flight: change 34114].
-- **Not yet:** 2, *Inline Markdown*: the theme names no token for inline
-  code, a code block, a class, a link or a quote, and `tui-code-block`
-  has no mark [in flight: change 34116].
