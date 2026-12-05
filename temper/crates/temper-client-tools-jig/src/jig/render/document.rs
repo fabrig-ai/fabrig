@@ -143,6 +143,25 @@ fn json_bytes(
     digest: Option<crate::jig::digest::Digest>,
     bounds: skein_json::writer::Limits,
 ) -> Option<Box<[u8]>> {
+    match document {
+        Document::ReadSet(reading, ..) if reading.called.call.tool == crate::jig::rows::ACTIVITY_AT => {
+            if let Some(jig_client::Readout::Jig(jig_client::contract::ReadResult::Value(
+                jig_client::contract::ReadValue::Activity(page),
+            ))) = reading.pages.get(&1)
+            {
+                return read_activity::json_page(page, &reading.called.call, limits, bounds);
+            }
+        }
+        Document::Me(_)
+        | Document::Budgets(_)
+        | Document::Accounts(_)
+        | Document::Task(..)
+        | Document::EndedTask(..)
+        | Document::ReadSet(..)
+        | Document::TaskRead(..)
+        | Document::Wait(_)
+        | Document::SizedTurn { .. } => {}
+    }
     let mut room = usize::MAX;
     let mut measure = Encoder::measure(&bounds);
     encode(document, limits, vocabulary, digest, room, &mut measure);
@@ -812,7 +831,7 @@ use templates::{
 };
 
 mod read_activity;
-use read_activity::{encode_activity_page, encode_archived_turn};
+use read_activity::encode_archived_turn;
 
 mod read_turns;
 use read_turns::{

@@ -252,22 +252,8 @@ pub(super) fn encode(
                 if compound {
                     out.key(b"activity");
                 }
-                let call = &reading.called.call;
-                let task = crate::jig::call::number(call, 0).expect("activity task");
-                budget.turn = Some(super::turn_window::Window::new(
-                    call,
-                    task,
-                    c::TurnName { attempt: 0, number: 0 },
-                    limits.part,
-                ));
-                let next = super::super::activity::read_on(page, call, limits.rows);
-                super::encode_activity_page(
-                    page,
-                    super::super::lists::activity_limit(&reading.called.call, limits.rows),
-                    next.as_deref(),
-                    out,
-                    budget,
-                );
+                budget.turn = Some(super::read_activity::page_window(call, limits, None));
+                super::read_activity::encode_page(page, call, limits, out, budget);
                 budget.turn = None;
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Turn(turn))) => {

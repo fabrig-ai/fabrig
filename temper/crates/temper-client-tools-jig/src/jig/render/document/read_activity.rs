@@ -1,17 +1,55 @@
-//! Integer JSON for supplied read facts.
-use skein_json::writer::Encoder;
-pub(super) fn encode_activity(
-    value: &jig_client::contract::DecodedActivityLine,
-    out: &mut Encoder,
-    budget: &mut super::Cut,
-) {
+//! Whole turns in activity JSON (temper/docs/design/client/pages/tasks.md, 3).
+use super::{Cut, Limits, read_turns::ThinkingRoom, turn_window::Window};
+use crate::jig::call::{Call, number};
+use alloc::boxed::Box;
+use jig_client::contract as c;
+use skein_json::writer::{Encoder, Limits as JsonLimits};
+
+// Settle the ordinary page's rows, continuations and text cuts before
+// admitting any thinking in the dedicated task activity JSON path.
+pub(super) fn json_page(page: &c::ActivityPage, call: &Call, limits: &Limits, bounds: JsonLimits) -> Option<Box<[u8]>> {
+    let mut budget = page_budget(call, limits, Some(ThinkingRoom::empty()));
+    let mut measure = Encoder::measure(&bounds);
+    encode_page(page, call, limits, &mut measure, &mut budget);
+    let ordinary = measure.measured().ok()?;
+    let spare = bounds.length.checked_sub(ordinary).expect("ordinary page fits");
+    let mut size = ordinary;
+    let mut thinking_room = None;
+    if let Some(window) = budget.turn
+        && let Some(thinking) = window.thinking()
+        && thinking.seen
+        && budget.room > 0
+        && spare > ThinkingRoom::OVERHEAD
+    {
+        let room = ThinkingRoom { seen: false, text: budget.room, encoded: spare };
+        let mut budget = page_budget(call, limits, Some(room));
+        let mut measure = Encoder::measure(&bounds);
+        encode_page(page, call, limits, &mut measure, &mut budget);
+        size = measure.measured().expect("thinking spends only spare encoded room");
+        thinking_room = Some(room);
+    }
+    let mut out = Encoder::write(size, &bounds);
+    encode_page(page, call, limits, &mut out, &mut page_budget(call, limits, thinking_room));
+    Some(out.finish())
+}
+
+fn page_budget(call: &Call, limits: &Limits, thinking: Option<ThinkingRoom>) -> Cut {
+    Cut { turn: Some(page_window(call, limits, thinking)), ..Cut::limited(limits.text) }
+}
+
+pub(super) fn page_window(call: &Call, limits: &Limits, thinking: Option<ThinkingRoom>) -> Window {
+    let task = number(call, 0).expect("activity task");
+    Window::new(call, task, c::TurnName { attempt: 0, number: 0 }, limits.part).with_thinking(thinking)
+}
+
+pub(super) fn encode_activity(value: &jig_client::contract::DecodedActivityLine, out: &mut Encoder, budget: &mut Cut) {
     encode_activity_owner(&value.source, value.decoded.as_ref(), out, budget);
 }
 
 pub(super) fn encode_activity_line(
     value: &jig_client::contract::DecodedActivityLine,
     out: &mut Encoder,
-    budget: &mut super::Cut,
+    budget: &mut Cut,
 ) {
     out.object_start();
     out.key(b"position");
@@ -23,13 +61,9 @@ pub(super) fn encode_activity_line(
     out.object_end();
 }
 
-pub(super) fn encode_activity_page(
-    value: &jig_client::contract::ActivityPage,
-    rows: u32,
-    read_on: Option<&[u8]>,
-    out: &mut Encoder,
-    budget: &mut super::Cut,
-) {
+pub(super) fn encode_page(value: &c::ActivityPage, call: &Call, limits: &Limits, out: &mut Encoder, budget: &mut Cut) {
+    let read_on = super::super::activity::read_on(value, call, limits.rows);
+    let rows = super::super::lists::activity_limit(call, limits.rows);
     out.object_start();
     out.key(b"cut");
     out.boolean(value.cut);
@@ -55,18 +89,14 @@ pub(super) fn encode_activity_page(
         None => out.null(),
     }
     out.key(b"read_on");
-    match read_on {
+    match read_on.as_deref() {
         Some(call) => out.string(call),
         None => out.null(),
     }
     out.object_end();
 }
 
-pub(super) fn encode_archived_turn(
-    value: &jig_client::contract::ArchivedTurn,
-    out: &mut Encoder,
-    budget: &mut super::Cut,
-) {
+pub(super) fn encode_archived_turn(value: &jig_client::contract::ArchivedTurn, out: &mut Encoder, budget: &mut Cut) {
     out.object_start();
     out.key(b"task");
     out.unsigned(value.task);
@@ -95,7 +125,7 @@ fn encode_activity_owner(
     source: &jig_client::contract::ActivityLine,
     decoded: Option<&jig_client::contract::ArchivedTurn>,
     out: &mut Encoder,
-    budget: &mut super::Cut,
+    budget: &mut Cut,
 ) {
     out.object_start();
     out.key(b"owner");

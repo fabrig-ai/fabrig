@@ -1,3 +1,5 @@
+mod thinking;
+
 use crate::tests::fixtures;
 use jig_client::{
     Readout,

@@ -1,15 +1,96 @@
 //! Integer JSON for supplied read facts.
-use skein_json::writer::Encoder;
-pub(super) fn encode_block(value: &jig_client::contract::Block, out: &mut Encoder, budget: &mut super::Cut) {
+use jig_client::contract::Block;
+use skein_json::writer::{Encoder, Limits as JsonLimits};
+
+#[derive(Clone, Copy)]
+pub(super) struct ThinkingRoom {
+    pub seen: bool,
+    pub text: usize,
+    pub encoded: u32,
+}
+
+impl ThinkingRoom {
+    pub const OVERHEAD: u32 = 15; // {"thinking":""}, including the string's quotes.
+
+    pub fn empty() -> Self {
+        Self { seen: false, text: 0, encoded: 0 }
+    }
+
+    fn write(&mut self, bytes: &[u8], comma: bool, out: &mut Encoder) -> bool {
+        self.seen = true;
+        let overhead = Self::OVERHEAD.saturating_add(u32::from(comma));
+        let spare = self.encoded.saturating_sub(overhead);
+        if spare == 0 || self.text == 0 {
+            return false;
+        }
+        let end = super::super::text_end(bytes, self.text);
+        if end == 0 {
+            return false;
+        }
+        let (end, size) = fit_string(bytes, end, spare);
+        if end == 0 {
+            return false;
+        }
+        self.text = self.text.checked_sub(end).expect("summary fits spare text room");
+        self.encoded = self.encoded.checked_sub(overhead.saturating_add(size)).expect("summary fits JSON room");
+        out.object_start();
+        out.key(b"thinking");
+        out.string(bytes.get(..end).expect("fitted UTF-8 prefix"));
+        out.object_end();
+        true
+    }
+}
+
+// Use the writer's escaping rules, not a byte-to-JSON-length estimate. When
+// only part of the text fits, search byte offsets then round down to UTF-8.
+fn fit_string(bytes: &[u8], end: usize, spare: u32) -> (usize, u32) {
+    let bounds = JsonLimits { depth: 0, length: spare.saturating_add(2) };
+    if let Some(size) = string_cost(bytes, end, bounds) {
+        return (end, size);
+    }
+    let mut low = 0_usize;
+    let mut high = end;
+    let mut size = 0;
+    for _ in 0..usize::BITS {
+        let mid = low.midpoint(high);
+        if mid == low {
+            break;
+        }
+        let end = super::super::text_end(bytes, mid);
+        match string_cost(bytes, end, bounds) {
+            Some(cost) => {
+                low = mid;
+                size = cost;
+            }
+            None => high = mid,
+        }
+    }
+    (super::super::text_end(bytes, low), size)
+}
+
+fn string_cost(bytes: &[u8], end: usize, bounds: JsonLimits) -> Option<u32> {
+    let mut measure = Encoder::measure(&bounds);
+    measure.string(bytes.get(..end).expect("fitted UTF-8 prefix"));
+    Some(measure.measured().ok()?.checked_sub(2).expect("string quotes"))
+}
+
+fn encode_block(value: &Block, comma: &mut bool, out: &mut Encoder, budget: &mut super::Cut) {
     match value {
-        jig_client::contract::Block::Thinking(_) => {}
-        jig_client::contract::Block::Text(field_0) => {
+        Block::Thinking(text) => {
+            if let Some(window) = &mut budget.turn
+                && let Some(room) = window.thinking_mut()
+                && room.write(text.bytes(), *comma, out)
+            {
+                *comma = true;
+            }
+        }
+        Block::Text(field_0) => {
             out.object_start();
             out.key(b"text");
             budget.part((field_0).bytes(), out);
             out.object_end();
         }
-        jig_client::contract::Block::Opaque { dialect, size } => {
+        Block::Opaque { dialect, size } => {
             out.object_start();
             out.key(b"opaque");
             out.object_start();
@@ -20,13 +101,13 @@ pub(super) fn encode_block(value: &jig_client::contract::Block, out: &mut Encode
             out.object_end();
             out.object_end();
         }
-        jig_client::contract::Block::Call(field_0) => {
+        Block::Call(field_0) => {
             out.object_start();
             out.key(b"call");
             encode_call(field_0, out, budget);
             out.object_end();
         }
-        jig_client::contract::Block::Result { call, summary, failed } => {
+        Block::Result { call, summary, failed } => {
             out.object_start();
             out.key(b"result");
             out.object_start();
@@ -126,8 +207,25 @@ pub(super) fn encode_message(value: &jig_client::contract::Message, out: &mut En
     encode_speaker(value.speaker, out, budget);
     out.key(b"blocks");
     out.array_start();
+    // A summary adds one separator if the ordinary array already contains
+    // anything, even when the summary is written before the first block.
+    let mut comma = false;
+    if let Some(window) = &budget.turn
+        && let Some(room) = window.thinking()
+        && room.encoded > 0
+    {
+        for block in &value.blocks {
+            match block {
+                Block::Thinking(_) => {}
+                Block::Text(_) | Block::Opaque { .. } | Block::Call(_) | Block::Result { .. } => {
+                    comma = true;
+                    break;
+                }
+            }
+        }
+    }
     for item_1 in &value.blocks {
-        encode_block(item_1, out, budget);
+        encode_block(item_1, &mut comma, out, budget);
     }
     out.array_end();
     out.object_end();

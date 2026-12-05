@@ -6479,6 +6479,8 @@ dependencies = [
  "jig-client-protocol-wire",
  "jig-client-shell-native",
  "jig-client-test-records",
+ "jig-domain-core-vocabulary",
+ "jig-protocol-engine-clients",
  "serde_json",
  "skein-forge",
  "skein-http",
