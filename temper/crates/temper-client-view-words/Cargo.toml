@@ -17,7 +17,12 @@ temper-client-protocol-wire.workspace = true
 [dev-dependencies]
 skein-scratch.workspace = true
 skein-ui-text.workspace = true
+temper-engine-domain-forge-change.workspace = true
+temper-engine-domain-translate.workspace = true
+temper-engine-domain-ways.workspace = true
+temper-engine-service-vocabulary.workspace = true
 temper-fixtures.workspace = true
+temper-protocol-ways.workspace = true
 temper-test-env.workspace = true
 
 [lints]

@@ -33,12 +33,14 @@ where Ask temper is available.
     the home's own catalogue, N its offered count. Before the watch
     answers only the head stands. An ended watch or an unread catalogue
     instead says "The ways can't be read now.".
-  - *The rows* show `offered`'s headlines in offer order. The selected
-    way's `line`, not reworded, is beside them with its `path` and key
+  - *The rows* show `offered`'s headlines in offer order. On the web
+    they are horizontal tabs above the selected way's pane. The pane
+    shows the way's `line`, not reworded, with its `path` and key
     (`chat/conversation.md`, 3; `../web/look-settings.md`, 1). A way
-    without a path shows only its line and available acts. Select a row
-    in place; Up, Down, Home and End select and focus within the vertical
-    tab list. Keep selection by way, not its position after an edit.
+    without a path shows only its line and available acts. Select a way
+    in place; Left and Right cycle through the tabs, and Home and End
+    jump to the first and last, selecting and focusing the destination.
+    Keep selection by way, not its position after an edit.
   - *Edits* are available only with `may_change` and a known
     `written_default` (`../forge/records.md`, 13). "Move earlier" (named
     "Move NAME earlier") is absent on the first offered row. "Change"

@@ -16,16 +16,16 @@ mod topology;
 pub const KIND: DrawingKind = DrawingKind { owner: look::owner(), kind: 1 };
 const BAND_WORDS: u32 = 64;
 const AXIS_WORDS: u32 = 32;
-// Count, shared height and margin baselines, length-prefixed axis and band
-// labels; then two flag bytes and the two length-prefixed labels per stop.
-pub const DATA: u32 = 1 + 3 + 3 * (1 + AXIS_WORDS) + 3 + BAND_WORDS + paths::STOPS * (4 + paths::WORDS + paths::OVER);
-// Up to eight marks per stop, a segment between neighbouring stops, the
+// Count, three axis labels, and the band's two coordinates and label;
+// then a coordinate, two flag bytes and one length-prefixed label per stop.
+pub const DATA: u32 = 1 + 3 * (1 + AXIS_WORDS) + 5 + BAND_WORDS + paths::STOPS * (5 + paths::WORDS);
+// Up to seven marks per stop, a segment between neighbouring stops, the
 // boundary, three axis labels, and the band and its caption.
-pub const MARKS: u32 = 8 * paths::STOPS + (paths::STOPS - 1) + 6;
-// Two cubics (31 bytes) and a four-stop fade per segment, three stars
-// (42 bytes each) and two labels per stop, plus the band and axis text.
+pub const MARKS: u32 = 7 * paths::STOPS + (paths::STOPS - 1) + 6;
+// Move, cubic, line, cubic (5 + 13 + 5 + 13 bytes) and a four-stop fade
+// per segment, three stars (42 bytes each) and one label per stop.
 pub const SCENE_BYTES: u32 =
-    (paths::STOPS - 1) * (31 + 24) + paths::STOPS * (3 * 42 + paths::WORDS + paths::OVER) + BAND_WORDS + 3 * AXIS_WORDS;
+    (paths::STOPS - 1) * (36 + 24) + paths::STOPS * (3 * 42 + paths::WORDS) + BAND_WORDS + 3 * AXIS_WORDS;
 
 const NEEDED: u8 = 1;
 const MANY: u8 = 2;
@@ -35,57 +35,48 @@ const JOIN_BUILDS: u8 = 16;
 const JOIN_GOALS: u8 = 32;
 const JOIN_BUILDS_GATHERED: u8 = 64;
 const FLAGS: u8 = NEEDED | MANY | GATHER | MANY_GATHERED | JOIN_BUILDS | JOIN_GOALS | JOIN_BUILDS_GATHERED;
-const ALTERNATE: u8 = 128; // Shares the mark byte, not the topology flags.
 
 struct Stop<'a> {
+    x: u16,
     mark: paths::Mark,
     flags: u8,
-    alternate: bool,
     words: &'a [u8],
-    over: &'a [u8],
 }
 
-/// The supplied path in the rail's drawing vocabulary. Only paths whose
-/// words fit take part in the shared height and margin placement.
+/// The supplied path in the rail's drawing vocabulary, if its words fit.
 #[must_use]
-pub fn data(path: &wire::BranchPath, all_paths: &[&wire::BranchPath], w: &Words) -> Option<Box<[u8]>> {
+pub fn data(path: &wire::BranchPath, w: &Words) -> Option<Box<[u8]>> {
     let stops = path.stops.as_slice();
-    let placement = labels::Placement::of(path)?;
-    let mut extent = placement.extent;
-    for other in all_paths {
-        if let Some(other) = labels::Placement::of(other) {
-            extent.include(other.extent);
-        }
-    }
     let axis =
         [w.say(Word::WayRailJudgement, &[]), w.say(Word::WayRailAuthority, &[]), w.say(Word::WayRailMechanics, &[])];
-    let [judgement, _, mechanics] = &axis;
-    let margins = extent.margins(judgement, mechanics)?;
     let topology = topology::Topology::of(path);
-    let (first, end, band) = if let Some(band) = &topology.band {
+    let [judgement, authority, mechanics] = &axis;
+    let placement = labels::Placement::of(path, topology.band.as_ref(), [judgement, authority, mechanics])?;
+    let band = if let Some(band) = &topology.band {
         let mut recipe = copy_of(band.recipe);
         recipe.make_ascii_uppercase();
-        (u8::try_from(band.first).ok()?, u8::try_from(band.end).ok()?, w.say(Word::WayRailBand, &[Hole::Name(recipe)]))
+        w.say(Word::WayRailBand, &[Hole::Name(recipe)])
     } else {
-        (0, 0, copy_of(b""))
+        copy_of(b"")
     };
-    let mut size = 7_usize.checked_add(band.len())?;
+    let mut size = 6_usize.checked_add(band.len())?;
     for label in &axis {
         size = size.checked_add(1)?.checked_add(label.len())?;
     }
     for stop in stops {
-        size = size.checked_add(4)?.checked_add(stop.words.len())?.checked_add(stop.over.len())?;
+        size = size.checked_add(5)?.checked_add(stop.words.len())?;
     }
     if size > usize_of(DATA) {
         return None;
     }
     let mut out = Writer::new(size);
     out.put(&[u8::try_from(stops.len()).ok()?]).ok()?;
-    out.put(&margins).ok()?;
     for label in &axis {
         put_words(&mut out, label, AXIS_WORDS)?;
     }
-    out.put(&[first, end]).ok()?;
+    for x in placement.band {
+        out.put(&x.to_be_bytes()).ok()?;
+    }
     put_words(&mut out, &band, BAND_WORDS)?;
     for (index, stop) in stops.iter().enumerate() {
         let mark = match stop.actor {
@@ -95,10 +86,10 @@ pub fn data(path: &wire::BranchPath, all_paths: &[&wire::BranchPath], w: &Words)
             wire::Actor::Bar => 3,
         };
         let flags = topology.flags(index, stop);
-        let alternate = if placement.alternate(index)? { ALTERNATE } else { 0 };
-        out.put(&[mark | alternate, flags]).ok()?;
+        let x = placement.positions.get(u32::try_from(index).ok()?)?;
+        out.put(&x.to_be_bytes()).ok()?;
+        out.put(&[mark, flags]).ok()?;
         put_words(&mut out, &stop.words, paths::WORDS)?;
-        put_words(&mut out, &stop.over, paths::OVER)?;
     }
     Some(out.finish())
 }
@@ -133,26 +124,29 @@ fn render(data: &[u8], scene: &mut Scene) -> Option<()> {
     if count == 0 || count > paths::STOPS {
         return None;
     }
-    let margins @ [height, judgement, mechanics] = [input.u8()?, input.u8()?, input.u8()?];
-    if !(height == labels::HEIGHT || height == labels::TALL)
-        || !(judgement == labels::JUDGEMENT || judgement == labels::JUDGEMENT_MARGIN)
-        || !(mechanics == labels::MECHANICS || mechanics == 0)
-    {
-        return None;
-    }
     let axis =
         [take_words(&mut input, AXIS_WORDS)?, take_words(&mut input, AXIS_WORDS)?, take_words(&mut input, AXIS_WORDS)?];
-    let first = u32::from(input.u8()?);
-    let end = u32::from(input.u8()?);
+    let edges @ [left, right] = [input.u16()?, input.u16()?];
     let band = take_words(&mut input, BAND_WORDS)?;
-    if (end == 0 && (first != 0 || !band.is_empty())) || (end != 0 && (first >= end || end > count || band.is_empty()))
+    if (right == 0 && (left != 0 || !band.is_empty()))
+        || (right != 0 && (left >= right || right > layout::FINAL || band.is_empty()))
     {
         return None;
     }
     let mut stops = skein_lib::List::with_capacity(count);
+    let mut previous: Option<u16> = None;
     for _ in 0..count {
-        let byte = input.u8()?;
-        let mark = match byte & !ALTERNATE {
+        let x = input.u16()?;
+        if !(layout::FIRST..=layout::FINAL).contains(&x) {
+            return None;
+        }
+        if let Some(before) = previous
+            && x.checked_sub(before)? < layout::SLOPE
+        {
+            return None;
+        }
+        previous = Some(x);
+        let mark = match input.u8()? {
             0 => paths::Mark::Person,
             1 => paths::Mark::Agent,
             2 => paths::Mark::Code,
@@ -164,11 +158,10 @@ fn render(data: &[u8], scene: &mut Scene) -> Option<()> {
             return None;
         }
         let words = take_words(&mut input, paths::WORDS)?;
-        let over = take_words(&mut input, paths::OVER)?;
-        stops.push(Stop { mark, flags, alternate: byte & ALTERNATE != 0, words, over }).ok()?;
+        stops.push(Stop { x, mark, flags, words }).ok()?;
     }
     if !input.is_empty() {
         return None;
     }
-    layout::paint(stops.as_slice(), [first, end], band, margins, axis, scene)
+    layout::paint(stops.as_slice(), edges, band, axis, scene)
 }

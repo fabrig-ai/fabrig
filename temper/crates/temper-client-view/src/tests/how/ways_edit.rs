@@ -735,6 +735,7 @@ fn a_matching_preview_projects_its_selected_headline_line_and_path() {
         let drawing = figure.drawing.as_ref().expect("preview path draws a rail");
         let mut scene = skein_ui::scene::Scene::new(&view.limits().tree);
         assert!(crate::paths::draw_any(drawing.kind, &drawing.data, 720, 0, &mut scene));
+        assert_eq!((scene.width(), scene.height()), (Some(972), Some(186)));
         let band = (0..u32::try_from(scene.marks().len()).expect("scene size"))
             .find(|at| scene.styles(*at).contains(&crate::look::WAY_RAIL_BAND_WORDS))
             .expect("the batch's gathered band reaches the drawing");
