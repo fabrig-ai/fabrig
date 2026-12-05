@@ -27,13 +27,13 @@ Settings and accounts' look is split from [the browser's look](look.md).
   crumbs' values, its "‹" alone at 760 px and under.
 - **Choosing ways** (`../pages/settings-workflow.md`, 1): the How work
   runs tab's column (`temper-how-wide`) is at most 1020 px; Repositories
-  keeps the shared Settings width and the phone keeps its width. Ways
-  have a 260 px column of vertical tabs and one pane. Headlines are
-  15 px at weight 600, on one line with an ellipsis where they don't fit;
-  the whole headline is on hover and in the tab's accessible name.
-  The selected row and pane take `--gf-hover`. Under 884 px of available
-  width the tabs go above the pane, with the same headline rules. The
-  pane's corners are 8 px and padding 18 px 24 px 14 px. Its line is at
+  keeps the shared Settings width and the phone keeps its width. At every
+  width the ways tabs form a wrapping row with 4 px gaps, 10 px above the
+  full-width pane. Each tab has 6 px 14 px padding. Headlines are 15 px
+  at weight 600, on one line with an ellipsis where they don't fit; the
+  whole headline is on hover and in the tab's accessible name. The selected
+  tab and pane take `--gf-hover`. The pane's corners are 8 px and padding
+  18 px 24 px 14 px, leaving at most 972 px inside. Its line is at
   14 px on 1.55, in two line-heights and at most 560 px, and ends in an
   ellipsis at the second line where the pane is too narrow for it; the
   whole line is on hover and in its accessible name. If the small
@@ -73,7 +73,9 @@ Settings and accounts' look is split from [the browser's look](look.md).
   8 px, labelled "RECIPE ×n · at once" at its top.
   The key is mono 11.5 px below the rail: model, person, code, only when
   needed, with their marks. "Point at a stop to see who does what there."
-  at its right. On a phone the rail and key are omitted.
+  at its right. On a phone the rail and key are omitted. A lit, open or
+  focused stop's words use the bundled IBM Plex Mono 600 face, not
+  synthetic bold.
 - **The run** (`../pages/chat/conversation.md`, 3) has a trail behind the
   leading dot. A moving dot is radius 6, ink under the line and signal
   above it, travelling at 0.34 px/ms and easing in and out between stops.
