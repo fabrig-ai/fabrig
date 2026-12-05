@@ -1,0 +1,394 @@
+#!/usr/bin/env python3
+"""Check fixed local fixtures and report only aggregate results (tools/fuzz/design.md)."""
+
+import argparse
+from collections import Counter
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import re
+import resource
+import select
+import signal
+import subprocess
+import tempfile
+import time
+import tomllib
+
+
+ROOT = Path(__file__).resolve().parents[2]
+CARGO_FUZZ = '0.13.2'
+HOST = 'x86_64-unknown-linux-gnu'
+TOOL_SECONDS = 60
+BUILD_SECONDS = 1800
+MAX_OUTPUT = 4 * 1024 * 1024
+MAX_SEED = 65536
+METRICS = ('lines', 'regions', 'functions')
+
+
+class CheckError(Exception):
+    """The stage and category are fixed labels, never child process output."""
+
+    def __init__(self, stage, category):
+        self.stage = stage
+        self.category = category
+
+
+class Interrupted(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Target:
+    package: str
+    name: str
+    sources: Path
+    lead: int
+    seeds: tuple[str, ...]
+
+    @property
+    def key(self):
+        return f'{self.package}:{self.name}'
+
+
+def relative_path(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9._/-]+', value):
+        raise ValueError
+    path = Path(value)
+    if not path.parts or path.is_absolute() or '..' in path.parts or str(path) != value:
+        raise ValueError
+    return path
+
+
+def load_targets(root):
+    table = tomllib.loads((root / 'tools/fuzz/targets.toml').read_text())
+    if table.keys() != {'target'} or not isinstance(table['target'], list) or not table['target']:
+        raise ValueError
+    targets = {}
+    for row in table['target']:
+        if not isinstance(row, dict) or row.keys() != {'package', 'name', 'sources', 'lead', 'seeds'}:
+            raise ValueError
+        package, sources = (relative_path(row[key]) for key in ('package', 'sources'))
+        name, lead, seeds = (row[key] for key in ('name', 'lead', 'seeds'))
+        if (not isinstance(name, str) or not re.fullmatch(r'[a-z][a-z0-9-]*', name)
+                or type(lead) is not int or not 0 <= lead < MAX_SEED
+                or not isinstance(seeds, list) or not seeds
+                or not (root / sources).is_dir() or not (root / sources).resolve().is_relative_to(root)
+                or not (root / package).resolve().is_relative_to(root)):
+            raise ValueError
+        paths = tuple(str(package / relative_path(seed)) for seed in seeds)
+        manifest = tomllib.loads((root / package / 'Cargo.toml').read_text())
+        if (len(set(paths)) != len(paths)
+                or manifest.get('package', {}).get('metadata', {}).get('cargo-fuzz') is not True
+                or name not in {binary.get('name') for binary in manifest.get('bin', [])}):
+            raise ValueError
+        target = Target(str(package), name, sources, lead, paths)
+        if target.key in targets:
+            raise ValueError
+        targets[target.key] = target
+    return targets
+
+
+def command(args, stage, *, cwd, seconds=TOOL_SECONDS, env=None):
+    """Bound the process group and any captured bytes; persist neither stream."""
+    stderr = subprocess.STDOUT if stage in ('seed', 'build') else subprocess.DEVNULL
+    try:
+        child = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=stderr, start_new_session=True)
+    except OSError:
+        raise CheckError(stage, 'could not start') from None
+    end = time.monotonic() + seconds
+    data = bytearray()
+    try:
+        while select.select([child.stdout], [], [], max(0, end - time.monotonic()))[0]:
+            chunk = os.read(child.stdout.fileno(), 65536)
+            if not chunk:
+                break
+            data.extend(chunk)
+            if len(data) > MAX_OUTPUT:
+                raise CheckError(stage, 'output limit')
+            if time.monotonic() >= end:
+                raise CheckError(stage, 'timeout')
+        else:
+            raise CheckError(stage, 'timeout')
+        child.wait(timeout=max(0, end - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        raise CheckError(stage, 'timeout') from None
+    finally:
+        if child.returncode is None:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait()
+        child.stdout.close()
+    if stage == 'seed':
+        category = seed_category(child.returncode, data)
+        if category:
+            raise CheckError(stage, category)
+    elif child.returncode != 0:
+        if stage == 'build' and child.returncode == 75:
+            for category in ('Infra: disk', 'Infra: memory'):
+                if category.encode() in data:
+                    raise CheckError(stage, category)
+        raise CheckError(stage, 'nonzero exit')
+    return bytes(data)
+
+
+def seed_category(returncode, data):
+    for marker, category in (
+        (b'ERROR: libFuzzer: timeout', 'timeout'),
+        (b'ERROR: libFuzzer: out-of-memory', 'resource limit'),
+        (b'ERROR: libFuzzer: rss limit', 'resource limit'),
+        (b'ERROR: LeakSanitizer:', 'sanitizer'),
+        (b'ERROR: AddressSanitizer:', 'sanitizer'),
+        (b' panicked at ', 'assertion or panic'),
+    ):
+        if marker in data:
+            return category
+    if returncode != 0:
+        return 'unexpected exit'
+    return None
+
+
+def coverage_totals(output, root, sources):
+    """LLVM's per-file counts, not its totals for the linked dependencies."""
+    totals = {metric: {'covered': 0, 'count': 0} for metric in METRICS}
+    seen = set()
+    try:
+        export = json.loads(output)
+        if export['type'] != 'llvm.coverage.json.export':
+            raise ValueError
+        data, = export['data']
+        for entry in data['files']:
+            path = (root / entry['filename']).resolve()
+            if not path.is_relative_to(sources):
+                continue
+            if path in seen:
+                raise ValueError
+            seen.add(path)
+            for metric, total in totals.items():
+                for field in total:
+                    value = entry['summary'][metric][field]
+                    if type(value) is not int:
+                        raise ValueError
+                    total[field] += value
+                counts = entry['summary'][metric]
+                if not 0 <= counts['covered'] <= counts['count']:
+                    raise ValueError
+        if not seen or not totals['lines']['count']:
+            raise ValueError
+    except (AttributeError, KeyError, OSError, TypeError, ValueError):
+        raise CheckError('coverage', 'invalid coverage totals') from None
+    return totals
+
+
+def toolchain(root, env):
+    try:
+        nightly = tomllib.loads((root / 'rust-toolchain.toml').read_text())['toolchain']['channel']
+        if not re.fullmatch(r'nightly-\d{4}-\d{2}-\d{2}', nightly):
+            raise ValueError
+    except (OSError, KeyError, TypeError, ValueError):
+        raise CheckError('toolchain', 'invalid nightly pin') from None
+    env['RUSTUP_TOOLCHAIN'] = nightly
+    cargo = ['cargo', f'+{nightly}', 'fuzz']
+    if command([*cargo, '--version'], 'cargo-fuzz', cwd=root, env=env).strip() != f'cargo-fuzz {CARGO_FUZZ}'.encode():
+        raise CheckError('cargo-fuzz', 'wrong version')
+    rustc = ['rustc', f'+{nightly}']
+    version = command([*rustc, '-vV'], 'toolchain', cwd=root, env=env)
+    if f'host: {HOST}'.encode() not in version.splitlines():
+        raise CheckError('toolchain', 'unsupported host')
+    sysroot = Path(os.fsdecode(command([*rustc, '--print', 'sysroot'], 'toolchain', cwd=root, env=env).strip()))
+    tools = tuple(sysroot / 'lib/rustlib' / HOST / 'bin' / name for name in ('llvm-profdata', 'llvm-cov'))
+    for tool in tools:
+        if not sysroot.is_absolute() or not tool.is_file() or not os.access(tool, os.X_OK):
+            raise CheckError(tool.name, 'missing pinned LLVM tool')
+    return cargo, tools
+
+
+def stage_inputs(root, ref, target, scratch):
+    paths = []
+    for n, seed in enumerate(target.seeds):
+        # Read the committed blob, not a local replacement, glob match or symlink.
+        entry = command(['git', 'ls-tree', '-z', ref, '--', seed], 'corpus', cwd=root)
+        if not entry.startswith(b'100644 blob ') or not entry.endswith(b'\t' + os.fsencode(seed) + b'\0'):
+            raise CheckError('corpus', 'seed not a committed regular file')
+        contents = command(['git', 'cat-file', 'blob', f'{ref}:{seed}'], 'corpus', cwd=root)
+        if len(contents) + target.lead > MAX_SEED:
+            raise CheckError('corpus', 'seed size limit')
+        path = scratch / f'seed-{n}'
+        path.write_bytes(b'\0' * target.lead + contents)
+        paths.append(path)
+    return paths
+
+
+def check_target(root, target, bin_path, tools, paths, scratch, seconds):
+    raw, profile = (scratch / f'coverage.{suffix}' for suffix in ('profraw', 'profdata'))
+    env = {'LLVM_PROFILE_FILE': str(raw), 'TMPDIR': str(scratch),
+           'ASAN_OPTIONS': 'symbolize=0:log_path=stderr:disable_coredump=1'}
+    # File mode executes only the listed files, once each. No corpus directory is passed.
+    command([bin_path, '-runs=1', '-save_artifacts=0', '-exact_artifact_path=/dev/null',
+             f'-timeout={min(10, seconds)}', '-malloc_limit_mb=256', '-rss_limit_mb=2048', *paths],
+            'seed', cwd=scratch, seconds=seconds, env=env)
+    profdata, cov = tools
+    command([profdata, 'merge', '-sparse', raw, '-o', profile], 'profile', cwd=scratch)
+    output = command([cov, 'export', '--summary-only', f'-instr-profile={profile}', bin_path],
+                     'coverage', cwd=scratch)
+    return coverage_totals(output, root, (root / target.sources).resolve())
+
+
+def verify(root, out, targets, seconds, report):
+    with tempfile.TemporaryDirectory(prefix='.work-', dir=out) as directory:
+        scratch = Path(directory)
+        build = scratch / 'build'
+        env = os.environ.copy()
+        for key in ('CARGO_ENCODED_RUSTFLAGS', 'LLVM_PROFILE_FILE'):
+            env.pop(key, None)
+        for key in ('CARGO_HOME', 'RUSTUP_HOME'):
+            if key in env and (root / env[key]).resolve().is_relative_to(root):
+                raise CheckError('toolchain', 'tool cache inside checkout')
+        env.update(RUSTFLAGS='-Cinstrument-coverage', CARGO_NET_OFFLINE='true', CARGO_INCREMENTAL='0',
+                   CARGO_TARGET_DIR=str(build), CARGO_BUILD_BUILD_DIR=str(build), TMPDIR=directory,
+                   TEMPER_INTERNAL_BUNDLE='none')
+        try:
+            command(['git', 'diff', '--quiet', 'HEAD', '--'], 'checkout', cwd=root)
+        except CheckError:
+            raise CheckError('checkout', 'requires clean tracked files') from None
+        cargo, tools = toolchain(root, env)
+        ref = os.fsdecode(command(['git', 'rev-parse', '--verify', 'HEAD'], 'corpus', cwd=root).strip())
+        for package in dict.fromkeys(target.package for target in targets):
+            try:
+                command([*cargo, 'build', '--fuzz-dir', package, '--target', HOST,
+                         '--target-dir', build, '--sanitizer', 'address'],
+                        'build', cwd=root, seconds=BUILD_SECONDS, env=env)
+            except CheckError:
+                report['issue'] = {'package': package}
+                raise
+        for target, row in zip(targets, report['targets'], strict=True):
+            try:
+                with tempfile.TemporaryDirectory(dir=scratch) as work:
+                    work = Path(work)
+                    paths = stage_inputs(root, ref, target, work)
+                    row['seed_files'] = len(paths)
+                    binary = build / HOST / 'release' / target.name
+                    row['coverage'] = check_target(root, target, binary, tools, paths, work, seconds)
+                row['status'] = 'pass'
+            except CheckError as error:
+                row['category'] = error.category
+                if error.stage == 'seed' and error.category != 'could not start':
+                    row.update(status='seed_failure', owner_review=True)
+                    report['status'] = 'fail'
+                    return 1
+                row['status'] = 'error'
+                report['issue'] = {'target': target.key}
+                raise
+            except Interrupted:
+                row['status'] = 'interrupted'
+                raise
+            publish(out, report)
+    return 0
+
+
+def publish(out, report):
+    report['counts'] = dict(sorted(Counter(row['status'] for row in report['targets']).items()))
+    lines = [f"Coverage check: {report['status']}"]
+    for row in report['targets']:
+        line = f"{row['target']}: {row['status']}"
+        if 'coverage' in row:
+            counts = ', '.join(f"{metric} {value['covered']}/{value['count']}"
+                               for metric, value in row['coverage'].items())
+            line += f" ({row['seed_files']} seed files; {counts})"
+        if 'category' in row:
+            line += f" ({row['category']})"
+        if row.get('owner_review'):
+            line += '; manual owner review required'
+        lines.append(line)
+    if report['issue']:
+        lines.append('; '.join(report['issue'].values()))
+    lines.append('Target counts: ' + ', '.join(f'{key}={value}' for key, value in report['counts'].items()))
+    for filename, text in (('fuzz.json', json.dumps(report, indent=2)), ('summary.txt', '\n'.join(lines))):
+        fd, name = tempfile.mkstemp(dir=out)
+        temp = Path(name)
+        try:
+            with os.fdopen(fd, 'w') as stream:
+                stream.write(text + '\n')
+            temp.replace(out / filename)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def prepare_out(root, option):
+    path = Path(option if option is not None else os.environ.get('TMPDIR') or '/tmp').resolve()
+    if path.is_relative_to(root):
+        raise ValueError
+    if option is None:
+        return Path(tempfile.mkdtemp(prefix='fuzz-', dir=path))
+    path.mkdir(parents=True, exist_ok=True)
+    if any(path.iterdir()):
+        raise ValueError
+    return path
+
+
+def interrupt(signum, _frame):
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, signal.SIG_IGN)
+    raise Interrupted
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--target', action='append', metavar='PACKAGE:NAME', help='default: all targets')
+    parser.add_argument('--seconds', type=int, default=60, help='wall limit per fixture check (1–600; default: 60)')
+    parser.add_argument('--out', metavar='DIR', help='absent or empty report directory outside the checkout')
+    args = parser.parse_args()
+    if not 1 <= args.seconds <= 600:
+        parser.error('--seconds must be between 1 and 600')
+    try:
+        targets = load_targets(ROOT)
+    except (OSError, AttributeError, KeyError, TypeError, ValueError):
+        parser.error('invalid tools/fuzz/targets.toml or package manifest')
+    if args.target is not None:
+        if len(set(args.target)) != len(args.target) or any(t not in targets for t in args.target):
+            parser.error('unknown or repeated --target')
+        targets = {key: value for key, value in targets.items() if key in args.target}
+    try:
+        out = prepare_out(ROOT, args.out)
+    except (OSError, RuntimeError, ValueError):
+        parser.error('--out must be absent or empty and outside the checkout; check TMPDIR if omitted')
+    print(f'Reports: {out}', flush=True)
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    report = {'status': 'running', 'issue': None, 'targets': [
+        {'target': target.key, 'status': 'not_run'} for target in targets.values()]}
+    try:
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, interrupt)
+        result = verify(ROOT, out, list(targets.values()), args.seconds, report)
+        if result == 0:
+            report['status'] = 'pass'
+    except CheckError as error:
+        report['status'] = 'error'
+        report['issue'] = dict(report['issue'] or {}, stage=error.stage, category=error.category)
+        result = 2
+    except Interrupted:
+        report['status'] = 'interrupted'
+        result = 2
+    except OSError:
+        report['status'] = 'error'
+        report['issue'] = {'stage': 'runner', 'category': 'filesystem error'}
+        result = 2
+    try:
+        publish(out, report)
+    except OSError:
+        parser.exit(2, 'fuzz: could not write reports\n')
+    if result == 1:
+        failed = next(row for row in report['targets'] if row.get('owner_review'))
+        print(f"{failed['target']}: {failed['category']}; manual owner review required")
+    if report['issue']:
+        print('; '.join(report['issue'].values()))
+    print(f"Coverage check: {report['status']}")
+    return result
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

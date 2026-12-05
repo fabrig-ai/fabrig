@@ -310,8 +310,8 @@
   asserting that a writer and an upload were held back, an upload
   stopped, a writer heard its stream fail, a stream reset, a connection
   carried several calls, an event's id or reconnection time was checked,
-  and each outcome at each end fell. Fuzz targets run beside it, on a
-  nightly toolchain.
+  and each outcome at each end fell. Fuzz targets run beside it, by hand,
+  on a nightly toolchain (section 8).
 
 ## 7. The reader's data face
 
@@ -329,3 +329,48 @@
   few bytes. The stacked machines and the protocol worlds read each
   event's data through the face, the JSON reference judging what the
   tokenizer, or the collector, makes of it.
+
+## 8. Fuzz targets
+
+- **Three targets** in `tests/http` (`skein-http-world`), each a function
+  of the world library's `fuzz` module with a one-line libFuzzer binary in
+  `fuzz/targets/` (../../../foundation/testing-strategy.md, 6), run by
+  `tools/fuzz/run` (`tools/fuzz/design.md`):
+  - **`server`:** the stream is a client's, one to four requests, through
+    `server_world::check`, the side above following four plans drawn from
+    the seed (`server_world::plan`): the code a deployment exposes first.
+  - **`client`:** the stream is a server's response bytes, through
+    `client_world::check`, its exchanges drawn by `client_world::scenario`,
+    which the client sweep calls too. The bytes of the server the sweep
+    generates beside them stay the sweep's.
+  - **`events`:** the stream is an event stream, through
+    `sse_world::check`, held to the reference's reading of it as the
+    reader's world holds it.
+- **An input:** its first eight bytes, little-endian, read as nought where
+  it is shorter, seed the draws, and the rest is the stream the machine
+  reads. From the seed, as the sweeps draw them: the limits, the settings
+  (`Settings::chaotic`, its cuts, delays, ends and failures), and what the
+  side above does. Then the world's `check` runs.
+- **The world's checks are the target's** (section 1): both sides'
+  contracts as it goes, the world settling within its budget, each
+  exchange held to the reference reader's reading, and what the machine
+  wrote held byte for byte to the test's own writer. A request the server
+  reads otherwise than the reference is a finding, as a crash is. A
+  failure panics with the world's replay: the seed, the settings and the
+  stream. A target and a sweep share
+  their world: the same seed and bytes run the same world either way.
+- **Seeds:** `server`'s are the request transcripts,
+  `transcripts/requests/*.http`; `client`'s the response transcripts,
+  `transcripts/*.http`; `events`' a handful of event streams in
+  `fuzz/seeds/events/`, the LLM transcripts' event bodies written out
+  once. A run leads each with eight zero bytes, so that the transcripts
+  stay as they are (`tools/fuzz/design.md`, 3).
+- **`fuzz/http.dict`:** the methods, `HTTP/1.1` and `HTTP/1.0`, CRLF,
+  `Host`, `Content-Length`, `Transfer-Encoding`, `chunked`, `Expect`,
+  `100-continue`, `Connection`, `close`, `keep-alive`, `Trailer`, a last
+  chunk's `0\r\n\r\n`, and the event stream's `data:`, `event:`, `id:` and
+  `retry:`.
+- **A finding is pinned** as a hostile transcript with its expectation, a
+  request's under `transcripts/requests/` (section 2), or as a step test,
+  and the nearest sweep is widened where its draws couldn't reach it
+  (../../../foundation/testing-strategy.md, 6).

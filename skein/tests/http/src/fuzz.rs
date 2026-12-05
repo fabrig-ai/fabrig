@@ -1,4 +1,4 @@
-//! Coverage-guided checks of the HTTP machine worlds (skein/docs/design/draft/fuzz-targets.md, 4).
+//! Coverage-guided checks of the HTTP machine worlds (skein/docs/design/net/http/testing.md, 8).
 
 use skein_lib::Rng;
 
