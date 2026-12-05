@@ -20,7 +20,6 @@ pub const FUZZ_TARGET_UNTIL: &str = "never: a fuzz target";
 
 /// The findings no exception names, and the exceptions that name no
 /// finding, as one failure message; `None` when there is no failure.
-/// Unmatched fuzz-target exceptions pass until the HTTP world's targets are built.
 #[must_use]
 pub fn judged(check: &str, findings: &[String], exceptions: &[Exception]) -> Option<String> {
     let mut failures = Vec::new();
@@ -30,8 +29,7 @@ pub fn judged(check: &str, findings: &[String], exceptions: &[Exception]) -> Opt
         }
     }
     for exception in exceptions {
-        // Remove the `until` guard when the HTTP world's targets are built (skein/docs/foundation/cli.md, 9).
-        if exception.until != FUZZ_TARGET_UNTIL && !findings.iter().any(|finding| finding == exception.what) {
+        if !findings.iter().any(|finding| finding == exception.what) {
             failures.push(format!(
                 "{check}: {} (until {}): remove it: the check's exceptions only shrink",
                 exception.what, exception.until

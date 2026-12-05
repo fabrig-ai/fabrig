@@ -129,19 +129,6 @@ const EVERY_NEIGHBOUR: [&str; 28] = [
     "a stream ended early",
 ];
 
-/// `count` calls and the server's responses, from `rng`.
-fn scenario(rng: &mut Rng, count: usize) -> (Vec<Exchange>, Vec<u8>) {
-    let mut exchanges = Vec::new();
-    let mut server = Vec::new();
-    for index in 0..count {
-        let (call, upload) = generate::call(rng);
-        let body = generate::body(rng);
-        server.extend(generate::response(rng, call.method, &body, index + 1 == count));
-        exchanges.push(Exchange { call, upload });
-    }
-    (exchanges, server)
-}
-
 #[test]
 fn generated_and_mutated_exchanges_read_as_the_reference_reads_them_whatever_the_neighbours() {
     let mut tally = Seen::default();
@@ -152,7 +139,7 @@ fn generated_and_mutated_exchanges_read_as_the_reference_reads_them_whatever_the
     cases::<_, Infallible, _>(test, base..base + ROUNDS, |seed| {
         let mut rng = Rng::new(seed);
         let count = usize::try_from(rng.between(1, 4)).unwrap();
-        let (exchanges, server) = scenario(&mut rng, count);
+        let (exchanges, server) = client_world::scenario(&mut rng, count);
         let server = if rng.chance(500) {
             generate::mutate(&mut rng, &server)
         } else if rng.chance(300) {
