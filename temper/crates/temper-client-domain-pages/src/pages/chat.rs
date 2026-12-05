@@ -1508,6 +1508,8 @@ impl Chat {
             | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin
+            | Act::OpenNewChatSheet { .. }
+            | Act::CloseNewChatSheet
             | Act::RetryPlayground
             | Act::Playground
             | Act::Suggest { .. }

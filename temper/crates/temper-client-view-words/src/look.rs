@@ -1806,12 +1806,12 @@ pub const NAMES: Names<'static> = Names {
         b"temper-output-stderr",
         b"temper-output-gap",
         b"temper-output-end",
-        b"temper-reserved-996",
-        b"temper-reserved-997",
-        b"temper-reserved-998",
-        b"temper-reserved-999",
-        b"temper-reserved-1000",
-        b"temper-reserved-1001",
+        b"temper-rail-chat",
+        b"temper-new-chat-sheet",
+        b"temper-new-chat-prompt",
+        b"temper-new-chat-foot",
+        b"temper-how-optional",
+        b"temper-how-kicker",
         b"temper-reserved-1002",
         b"temper-reserved-1003",
         b"temper-reserved-1004",
@@ -1917,6 +1917,9 @@ pub const NAMES: Names<'static> = Names {
         b"temper-way-rail-join-goals",
         b"temper-way-rail-many-gathered",
         b"temper-way-rail-join-builds-gathered",
+        // Marks added by the browser's rail replay.
+        b"temper-way-rail-trail",
+        b"temper-way-rail-dot",
     ],
     regions: &[b"temper-link"],
 };
@@ -2607,6 +2610,14 @@ pub const OUTPUT_LOG: Style = Style { owner: owner(), token: 992 };
 pub const OUTPUT_STDERR: Style = Style { owner: owner(), token: 993 };
 pub const OUTPUT_GAP: Style = Style { owner: owner(), token: 994 };
 pub const OUTPUT_END: Style = Style { owner: owner(), token: 995 };
+
+/// To begin and the terminal-first New chat sheet (client/pages/home-to-begin.md, 1).
+pub const RAIL_CHAT: Style = Style { owner: owner(), token: 996 };
+pub const NEW_CHAT_SHEET: Style = Style { owner: owner(), token: 997 };
+pub const NEW_CHAT_PROMPT: Style = Style { owner: owner(), token: 998 };
+pub const NEW_CHAT_FOOT: Style = Style { owner: owner(), token: 999 };
+pub const HOW_OPTIONAL: Style = Style { owner: owner(), token: 1000 };
+pub const HOW_KICKER: Style = Style { owner: owner(), token: 1001 };
 
 // The ways rail (temper/docs/design/client/web/look-settings.md, 1).
 pub const WAY_RAIL: Style = Style { owner: owner(), token: 1070 };

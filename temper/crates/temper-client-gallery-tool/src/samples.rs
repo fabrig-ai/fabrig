@@ -2782,10 +2782,14 @@ fn home_domain(name: &str) -> Domain {
                         if matches!(name, "home-ready" | "home-begin-settings-left" | "home-begin-with-needs") {
                             let mut row = chat_rows.rows.get(0).expect("sample chat").clone();
                             row.project = 1;
+                            row.requester = c::Requester::Person(me.party.number);
                             rows.push(row).expect("one chat");
                         }
                         if everyday {
                             rows = home_chat_rows(name, chat_rows.rows.get(0).expect("sample chat"), false);
+                            for row in rows.iter_mut() {
+                                row.requester = c::Requester::Person(me.party.number);
+                            }
                         }
                         c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false }))
                     }
@@ -2858,13 +2862,44 @@ fn home_domain(name: &str) -> Domain {
                         asked: List::with_capacity(0),
                         cut: false,
                     }),
+                    w::Watch::Ways(subject) => wire::ways_panel(&w::WaysPanel {
+                        project: subject.project,
+                        own: w::BranchPath {
+                            gathered: None,
+                            repository: None,
+                            branch: b"main".as_slice().into(),
+                            stops: List::from_boxed(Box::new([w::Stop {
+                                actor: w::Actor::Bar,
+                                step: w::PathStep::Merge,
+                                words: b"main".as_slice().into(),
+                                needed: false,
+                                over: Box::default(),
+                                opens: w::Opens::Nothing,
+                                card: w::Card {
+                                    who: Box::default(),
+                                    name: Box::default(),
+                                    facts: List::with_capacity(0),
+                                    line: None,
+                                },
+                            }])),
+                        },
+                        rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
+                        may_change: false,
+                        files: List::with_capacity(0),
+                        offered: List::with_capacity(0),
+                        gallery: List::with_capacity(0),
+                        writing: None,
+                        own_ways: everyday
+                            || matches!(name, "home-ready" | "home-begin-ask-left" | "home-begin-settings-left"),
+                        written_default: None,
+                        classes: None,
+                    }),
                     w::Watch::Devices
                     | w::Watch::Dial
                     | w::Watch::Change(_)
                     | w::Watch::Landing(_)
                     | w::Watch::Landings(_)
                     | w::Watch::Follows(_)
-                    | w::Watch::Ways(_)
                     | w::Watch::Trials
                     | w::Watch::Approvals
                     | w::Watch::Offers
@@ -2923,7 +2958,11 @@ fn home_domain(name: &str) -> Domain {
                         live_after: None,
                         ended: c::EndedGroup::Rows {
                             rows: if everyday && query.tracked != Some(true) {
-                                home_chat_rows(name, chat_rows.rows.get(0).expect("sample chat"), true)
+                                let mut rows = home_chat_rows(name, chat_rows.rows.get(0).expect("sample chat"), true);
+                                for row in rows.iter_mut() {
+                                    row.requester = c::Requester::Person(me.party.number);
+                                }
+                                rows
                             } else {
                                 List::with_capacity(0)
                             },

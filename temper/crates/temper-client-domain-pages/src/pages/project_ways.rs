@@ -100,6 +100,9 @@ impl ProjectWays {
             Act::Save { preview } => self.edit.save(preview, serial, limits, out),
         }
     }
+    pub(super) const fn project(&self) -> u32 {
+        self.project
+    }
     #[must_use]
     pub const fn state(&self) -> &State {
         &self.state

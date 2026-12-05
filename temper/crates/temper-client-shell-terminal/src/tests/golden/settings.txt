@@ -17,7 +17,7 @@ demo:
   [14] Deployment
   * Pat
 demo · how work runs
-demo runs settings of its own, drawn below. Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.
+demo runs settings of its own, drawn below.
 How work runs:
   [15] How work runs (current)
   [16] Repositories

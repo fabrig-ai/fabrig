@@ -97,7 +97,7 @@ enum Part {
     Drawing { style: skein_ui::Style, count: usize },
     Expanded { name: &'static str },
     Folded { name: &'static str },
-    Configured { value: bool },
+    WaysDone { value: bool },
     Reader { role: jig_client::contract::HeldRole },
     After { first: skein_ui::Style, then: skein_ui::Style },
     Links { style: skein_ui::Style, names: &'static [&'static str] },
@@ -900,7 +900,7 @@ static HOLDS: [Holds; samples::N] = [
                 name: "An agent, an agent when needed, a person, code; no merge tool above the dotted line",
             },
             Part::NoRole { role: Role::Table },
-            Part::Configured { value: false },
+            Part::WaysDone { value: false },
             Part::Absent { role: Role::Button, name: "Keep it" },
             Part::Absent { role: Role::Button, name: "Use this" },
             Part::Absent { role: Role::Heading { level: 2 }, name: "What the project shows" },
@@ -1003,10 +1003,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "A way of its own",
         parts: &[
             Part::StyledText { style: temper_client_view::look::WAY_LINE, text: &["Hello runs settings of its own."] },
-            Part::Named {
-                role: Role::Paragraph,
-                name: "Hello runs settings of its own, drawn below. Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.",
-            },
+            Part::Named { role: Role::Paragraph, name: "Hello runs settings of its own, drawn below." },
             Part::Text { text: "the way: its own" },
             Part::Named { role: Role::Link, name: "Ask temper to change this" },
             Part::OwnWay,
@@ -1280,11 +1277,11 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Hello is ready.",
         parts: &[
             Part::Pressed { name: "Night mode" },
-            Part::Named { role: Role::Paragraph, name: "One step left. Skip it if you like; it stays in Ask temper." },
+            Part::Named { role: Role::Paragraph, name: "One step left. Skip it if you like; it stays in the rail." },
             Part::Text { text: "temper can change its code now." },
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
-            Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
+            Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Named { role: Role::Link, name: "Ask temper" },
             Part::Text { text: "work/hello is in Hello" },
             Part::Named { role: Role::Heading { level: 2 }, name: "To begin" },
@@ -1296,7 +1293,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
-            Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
+            Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
             Part::Pressed { name: "Night mode" },
             Part::Named { role: Role::Region, name: "How work runs" },
@@ -2631,10 +2628,10 @@ static HOLDS: [Holds; samples::N] = [
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::StyleCount { style: temper_client_view::look::RAIL_SEP, count: 1 },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
-            Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
+            Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Named {
                 role: Role::Paragraph,
-                name: "Two steps left. Skip them if you like; they stay in How work runs and Ask temper.",
+                name: "Three steps left. Skip them if you like; New chat and How work runs stay in the rail.",
             },
             Part::Named { role: Role::Button, name: "Adopt" },
             Part::Named { role: Role::Heading { level: 2 }, name: "To begin" },
@@ -2644,11 +2641,11 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-begin-ask-left",
         heading: "Hello is ready.",
         parts: &[
-            Part::Named { role: Role::Paragraph, name: "One step left. Skip it if you like; it stays in Ask temper." },
+            Part::Named { role: Role::Paragraph, name: "One step left. Skip it if you like; it stays in the rail." },
             Part::Text { text: "temper can change its code now." },
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
-            Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
+            Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Named { role: Role::Link, name: "Ask temper" },
             Part::Text { text: "work/hello is in Hello" },
             Part::Named { role: Role::Heading { level: 2 }, name: "To begin" },
@@ -2897,11 +2894,8 @@ static HOLDS: [Holds; samples::N] = [
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::StyleCount { style: temper_client_view::look::RAIL_SEP, count: 1 },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
-            Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
-            Part::Named {
-                role: Role::Paragraph,
-                name: "One step left. Skip it if you like; it stays in How work runs.",
-            },
+            Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
+            Part::Named { role: Role::Paragraph, name: "One step left. Skip it if you like; it stays in the rail." },
             Part::Absent { role: Role::Button, name: "Start" },
             Part::Named { role: Role::Button, name: "Adopt" },
             Part::Absent { role: Role::Link, name: "New chat" },
@@ -3813,13 +3807,13 @@ static HOLDS: [Holds; samples::N] = [
             Part::StyleCount { style: temper_client_view::look::RAIL_SEP, count: 1 },
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
-            Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
+            Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
             Part::Named { role: Role::Region, name: "How work runs" },
             Part::OwnWay,
             Part::Named { role: Role::Group, name: "How work runs" },
             Part::Absent { role: Role::Button, name: "Keep it" },
-            Part::Configured { value: false },
+            Part::WaysDone { value: false },
             Part::Reader { role: jig_client::contract::HeldRole::Owner },
             Part::Absent { role: Role::Heading { level: 2 }, name: "Ways to begin" },
             Part::Path {
@@ -3913,7 +3907,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
-            Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
+            Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
             Part::Named { role: Role::Region, name: "How work runs" },
             Part::Value {
@@ -3929,7 +3923,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
-            Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
+            Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
             Part::Named { role: Role::Region, name: "How work runs" },
             Part::Value {
@@ -3945,7 +3939,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
-            Part::NoStyle { style: temper_client_view::look::RAIL_NEW },
+            Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
             Part::Named { role: Role::Region, name: "How work runs" },
             Part::Value {
@@ -5365,9 +5359,9 @@ fn states(project_home: bool) {
                         sample.name
                     );
                 }
-                Part::Configured { value } => {
+                Part::WaysDone { value } => {
                     let facts = temper_client_domain::pages::home::facts(&root, 1, sample.now());
-                    assert_eq!(facts.configured, *value, "{}: To begin's first step", sample.name);
+                    assert_eq!(facts.ways == Some(true), *value, "{}: To begin's ways step", sample.name);
                 }
                 Part::Reader { role } => {
                     let me = root.pages().me(root.client()).expect("signed-in reader");

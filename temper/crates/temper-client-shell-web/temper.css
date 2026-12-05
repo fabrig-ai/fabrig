@@ -4085,3 +4085,26 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
   .temper-way-rail-dot { display: none; }
   .temper-way-rail-stop[data-rail-lit] .temper-way-rail-mark { transform: none; filter: none; }
 }
+
+/* To begin's terminal-first entry and How work runs' optional intro. */
+#app > .temper-rail > .temper-rail-chat > button { flex: 1; min-width: 0; width: 100%; padding: 9px 10px; border: 0; border-radius: 7px; background: none; color: var(--gf-ink); text-align: start; font: inherit; cursor: pointer; }
+#app > .temper-rail > .temper-rail-chat > button::before { content: ''; display: inline-block; width: .6em; height: .6em; margin-right: .35em; vertical-align: .05em; background: currentColor; clip-path: polygon(42% 0,58% 0,58% 42%,100% 42%,100% 58%,58% 58%,58% 100%,42% 100%,42% 58%,0 58%,0 42%,42% 42%); }
+#app > .temper-rail > .temper-rail-chat > button:hover { background: var(--gf-rail-hover); }
+#app > dialog.temper-new-chat-sheet { margin: auto; width: min(620px, calc(100% - 32px)); max-height: calc(100vh - 32px); padding: 24px 26px; border: 0; border-radius: 14px; background: var(--gf-surface); color: var(--gf-ink); box-shadow: 0 24px 64px var(--gf-dialog-shadow); font: 400 15px/1.6 var(--gf-sans); }
+#app > dialog.temper-new-chat-sheet[open] { display: flex; flex-direction: column; gap: 12px; }
+#app > dialog.temper-new-chat-sheet::backdrop { background: var(--gf-backdrop); }
+.temper-new-chat-sheet > :is(h2, p) { margin: 0; }
+.temper-new-chat-sheet > h2 { font: 500 19px/1.6 var(--gf-sans); }
+.temper-new-chat-sheet > p { color: var(--gf-muted); }
+.temper-new-chat-sheet > .temper-new-chat-prompt { border: 1px solid var(--gf-line-2); border-radius: 8px; padding: 10px 12px; font: 400 13px/1.6 var(--temper-mono); }
+.temper-new-chat-sheet > .temper-new-chat-prompt::before { content: ''; display: inline-block; width: .5ch; height: 1em; margin-inline-end: .75ch; vertical-align: -.1em; background: var(--gf-muted); }
+.temper-new-chat-sheet > .temper-welcome-cmd-box { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--gf-line-2); border-radius: 8px; }
+.temper-new-chat-sheet .temper-welcome-cmd { overflow-wrap: anywhere; font: 400 13px/1.6 var(--temper-mono); }
+.temper-new-chat-sheet .temper-welcome-copy { padding: 0; border: 0; background: none; color: var(--gf-ink); font: inherit; cursor: pointer; }
+.temper-new-chat-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--gf-line); }
+.temper-new-chat-foot > a { color: var(--gf-muted); text-underline-offset: 3px; }
+.temper-new-chat-foot > a:hover { color: var(--gf-ink); }
+.temper-new-chat-foot > button { min-height: 44px; padding: 6px 16px; border: 0; border-radius: 8px; background: var(--gf-primary); color: var(--gf-primary-ink); font: inherit; cursor: pointer; }
+.temper-new-chat-foot > button:hover { background: var(--gf-primary-hover); }
+.temper-settings .temper-how-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.temper-settings .temper-how-optional { padding: 1px 8px; border: 1px solid var(--gf-line-2); border-radius: 999px; font-size: 12px; line-height: 1.5; color: var(--gf-muted); }

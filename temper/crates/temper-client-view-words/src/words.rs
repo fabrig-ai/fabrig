@@ -2551,6 +2551,24 @@ pub enum Word {
     WayRailCode,
     WayRailHint,
     WayRailBand,
+    BeginThreeLeft,
+    BeginTwoLeft,
+    BeginOneLeft,
+    BeginChat,
+    BeginChatDetail,
+    BeginWays,
+    BeginWaysDetail,
+    BeginSeeWays,
+    BeginChatSheet,
+    BeginChatSheetLede,
+    BeginChatSheetBox,
+    BeginChatPrompt,
+    BeginChatOtherTerminal,
+    BeginChatBrowser,
+    BeginChatDone,
+    BeginSettingsKicker,
+    BeginSettingsHeading,
+    BeginSettingsLede,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -2637,7 +2655,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
-const PHRASES: u32 = 3213;
+const PHRASES: u32 = 3231;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2674,10 +2692,10 @@ const PHRASES: u32 = 3213;
 // Close-check attention adds five literal and hole segments.
 // Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
 // A question path adds its node words, join and judgement segments.
-const SEGMENTS: u32 = 6006;
+const SEGMENTS: u32 = 6032;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73516;
-const ALL: [Word; 2449] = [
+const ENGLISH_BYTES: u32 = 74524;
+const ALL: [Word; 2467] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5127,6 +5145,24 @@ const ALL: [Word; 2449] = [
     Word::WayRailCode,
     Word::WayRailHint,
     Word::WayRailBand,
+    Word::BeginThreeLeft,
+    Word::BeginTwoLeft,
+    Word::BeginOneLeft,
+    Word::BeginChat,
+    Word::BeginChatDetail,
+    Word::BeginWays,
+    Word::BeginWaysDetail,
+    Word::BeginSeeWays,
+    Word::BeginChatSheet,
+    Word::BeginChatSheetLede,
+    Word::BeginChatSheetBox,
+    Word::BeginChatPrompt,
+    Word::BeginChatOtherTerminal,
+    Word::BeginChatBrowser,
+    Word::BeginChatDone,
+    Word::BeginSettingsKicker,
+    Word::BeginSettingsHeading,
+    Word::BeginSettingsLede,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -7621,6 +7657,24 @@ impl Word {
             Self::WayRailCode => 4685,
             Self::WayRailHint => 4686,
             Self::WayRailBand => 4687,
+            Self::BeginThreeLeft => 11300,
+            Self::BeginTwoLeft => 11301,
+            Self::BeginOneLeft => 11302,
+            Self::BeginChat => 11303,
+            Self::BeginChatDetail => 11304,
+            Self::BeginWays => 11305,
+            Self::BeginWaysDetail => 11306,
+            Self::BeginSeeWays => 11307,
+            Self::BeginChatSheet => 11308,
+            Self::BeginChatSheetLede => 11309,
+            Self::BeginChatSheetBox => 11310,
+            Self::BeginChatPrompt => 11311,
+            Self::BeginChatOtherTerminal => 11312,
+            Self::BeginChatBrowser => 11313,
+            Self::BeginChatDone => 11314,
+            Self::BeginSettingsKicker => 11315,
+            Self::BeginSettingsHeading => 11316,
+            Self::BeginSettingsLede => 11317,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -9179,6 +9233,24 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WayRailHint => (&[b"Point at a stop to see who does what there."], &[]),
         Word::WayRailBand => (&[b"", b" \xc3\x97n \xc2\xb7 at once"], &[Name]),
         Word::NeedPathAlways => (&[b"always"], &[]),
+        Word::BeginThreeLeft => (&[b"Three steps left. Skip them if you like; New chat and How work runs stay in the rail."], &[]),
+        Word::BeginTwoLeft => (&[b"Two steps left. Skip them if you like; New chat and How work runs stay in the rail."], &[]),
+        Word::BeginOneLeft => (&[b"One step left. Skip it if you like; it stays in the rail."], &[]),
+        Word::BeginChat => (&[b"Start a chat"], &[]),
+        Word::BeginChatDetail => (&[b"One conversation for any size of work: land what you make together, or hand agents a change, a goal or a milestone."], &[]),
+        Word::BeginWays => (&[b"Choose how work runs"], &[]),
+        Word::BeginWaysDetail => (&[b"", b" ways come with temper and run as they are. See them, add more from the gallery, or write your own, now or later."], &[Number]),
+        Word::BeginSeeWays => (&[b"See the ways"], &[]),
+        Word::BeginChatSheet => (&[b"Chat in your terminal"], &[]),
+        Word::BeginChatSheetLede => (&[b"You work with agents in the terminal. This page shows where things stand and what needs you."], &[]),
+        Word::BeginChatSheetBox => (&[b"In the terminal running temper box, go to ", b" with /project, then type at its prompt:"], &[Name]),
+        Word::BeginChatPrompt => (&[b"What do you want to do in ", b"?  / for commands"], &[Name]),
+        Word::BeginChatOtherTerminal => (&[b"Or open another terminal and run:"], &[]),
+        Word::BeginChatBrowser => (&[b"Chat in the browser instead"], &[]),
+        Word::BeginChatDone => (&[b"Done"], &[]),
+        Word::BeginSettingsKicker => (&[b"", b" \xc2\xb7 how work runs"], &[Name]),
+        Word::BeginSettingsHeading => (&[b"Talk first, then pick how it runs"], &[]),
+        Word::BeginSettingsLede => (&[b"Once a chat's work takes shape, it offers one of these ways; you accept, and code runs it. They're plain files you can keep, change or add to, now or any time."], &[]),
         Word::NeedsDecidedOne => (&[b"One was decided for you."], &[]),
         Word::NeedsAllowed => (&[b"Allowed: "], &[]),
         Word::NeedsDecidedLifetime => (&[b"for 24 hours, then in each task's history"], &[]),

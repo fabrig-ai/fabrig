@@ -162,7 +162,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
             offered: List::with_capacity(0),
             gallery: List::with_capacity(0),
             writing: None,
-            own_ways: false,
+            own_ways: true,
             written_default: None,
             classes: None,
         };
@@ -259,6 +259,46 @@ fn own_way() -> Case {
 }
 
 #[test]
+fn settings_intro_uses_the_ways_dismissal_not_home_or_skip() {
+    const OTHER_PROJECT: u32 = 95;
+    let mut page = f::ReadPage::new(Address::Models { project: f::PROJECT });
+    page.event(d::Event::Went { place: d::Place::Address(Address::Settings { project: f::PROJECT }) });
+    let watch = f::home::ways_watch(&page.out).expect("Settings opens ways without Home");
+    f::home::deliver_ways(&mut page.root, watch, &f::home::starter_ways(false));
+    let skip = w::PersonFact::ToBegin(w::ToBegin { project: f::PROJECT });
+    for kept in [false, true] {
+        let project = if kept { f::PROJECT } else { OTHER_PROJECT };
+        let dismissal = w::PersonFact::Ways(w::WaysKept { project });
+        super::home::dismissals(&mut page, Box::new([skip.clone(), dismissal]));
+        assert!(page.root.pages().home().is_none());
+        assert_eq!(pages::home::project_ways_step(&page.root, f::PROJECT), Some(kept));
+        let (heading, lede) = if kept {
+            ("A way of its own", "Shop runs settings of its own, drawn below.")
+        } else {
+            (
+                "Talk first, then pick how it runs",
+                "Once a chat's work takes shape, it offers one of these ways; you accept, and code runs it. They're plain files you can keep, change or add to, now or any time.",
+            )
+        };
+        for browser in [false, true] {
+            let view = view(&page.root, browser);
+            let intro = styled(view.tree(), look::SETTINGS_INTRO);
+            named(intro, Role::Heading { level: 1 }, heading.as_bytes());
+            named(intro, Role::Paragraph, lede.as_bytes());
+            assert_eq!(intro.iter().any(|node| node.name.as_deref() == Some(b"Optional")), !kept);
+            if !kept {
+                named(intro, Role::Paragraph, "Shop · how work runs".as_bytes());
+            }
+            if !browser {
+                let printed = super::home::printed(&view);
+                assert!(skein_lib::bytes::find(&printed, heading.as_bytes()).is_some());
+                assert!(skein_lib::bytes::find(&printed, lede.as_bytes()).is_some());
+            }
+        }
+    }
+}
+
+#[test]
 #[expect(
     clippy::too_many_lines,
     reason = "one state table checks the page's heading, drawing, budget and shared controls in both shells"
@@ -280,7 +320,7 @@ fn parts_draw_the_projects_own_way_and_path() {
             assert_eq!(skein_ui::outline::check(tree), None, "{}", case.name);
             let main = subtree(tree, tree.nodes().iter().find(|n| n.role == Role::Main).unwrap());
             named(main, Role::Heading { level: 1 }, case.heading.as_bytes());
-            let lede = if case.lede.is_empty() { CHANGE.to_owned() } else { format!("{} {CHANGE}", case.lede) };
+            let lede = if case.lede.is_empty() { CHANGE } else { case.lede };
             named(styled(tree, look::SETTINGS_INTRO), Role::Paragraph, lede.as_bytes());
             assert!(styled(tree, look::SETTINGS_COL)[0].styles.as_slice().contains(&look::HOW_WIDE));
             assert_eq!(main.iter().any(|n| n.name.as_deref() == Some(b"Ask temper to change this")), case.asking);

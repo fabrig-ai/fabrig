@@ -91,7 +91,7 @@ pub fn main(
         }
     } else {
         begin_intro(b, root, w, bindings, accounts, name, times);
-        to_begin(b, root, w, bindings, project, name, &facts);
+        to_begin(b, w, bindings, project, name, &facts);
     }
     foot(b, w, bindings, project, &facts, times);
     if parts.ask {
@@ -554,26 +554,19 @@ fn begin_head(b: &mut Builder, w: &Words, bindings: &mut Bindings) {
     b.close();
     b.close();
 }
-fn to_begin(
-    b: &mut Builder,
-    root: &Domain,
-    w: &Words,
-    bindings: &mut Bindings,
-    project: u32,
-    name: &[u8],
-    facts: &Facts,
-) {
+fn to_begin(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32, name: &[u8], facts: &Facts) {
     let heading = w.say(Word::HomeBegin, &[]);
     b.open(Role::Region);
     b.style(look::HOME_BEGIN);
     b.name(&heading);
     begin_head(b, w, bindings);
-    let note = if facts.left() == 2 {
-        Word::HomeNoteTwo
-    } else if facts.configured {
-        Word::HomeNoteSettings
+    let left = facts.left();
+    let note = if left == 3 {
+        Word::BeginThreeLeft
+    } else if left == 2 {
+        Word::BeginTwoLeft
     } else {
-        Word::HomeNoteAsk
+        Word::BeginOneLeft
     };
     text(b, Role::Paragraph, &w.say(note, &[]), Some(look::HOME_NOTE));
     if facts.skip_refused {
@@ -582,24 +575,24 @@ fn to_begin(
     b.open(Role::List);
     b.style(look::HOME_STEPS);
     repository_step(b, w, bindings, project, name, &facts.repository);
+    step(b, w, 2, facts.chat == Some(true), &w.say(Word::BeginChat, &[]), &w.say(Word::BeginChatDetail, &[]));
+    if facts.chat == Some(false) {
+        acts(b);
+        button(b, bindings, &w.say(Word::NewChat, &[]), Act::OpenNewChatSheet { project }, look::HOME_PRIMARY, false);
+        b.close();
+    }
+    b.close();
     step(
         b,
         w,
-        2,
-        facts.configured,
-        &w.say(Word::HomeHow, &[]),
-        &if facts.configured { Box::default() } else { w.say(Word::HomeHowDetail, &[]) },
+        3,
+        facts.ways == Some(true),
+        &w.say(Word::BeginWays, &[]),
+        &w.say(Word::BeginWaysDetail, &[Hole::Number(u64::from(facts.offered))]),
     );
-    if !facts.configured {
+    if facts.ways == Some(false) {
         acts(b);
-        button(
-            b,
-            bindings,
-            &w.say(Word::HomeStart, &[]),
-            Act::Go { address: crate::bindings::ask_address(root, project) },
-            look::HOME_PRIMARY,
-            false,
-        );
+        go(b, bindings, &w.say(Word::BeginSeeWays, &[]), Address::Settings { project }, None);
         b.close();
     }
     b.close();

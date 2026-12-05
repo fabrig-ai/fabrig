@@ -579,70 +579,79 @@ fn home_foot(tree: &skein_ui::Tree) -> &skein_ui::Node {
 #[test]
 #[expect(clippy::disallowed_methods, reason = "test assertions inspect semantic nodes and their event bindings")]
 fn home_ready_headline_and_done_steps_hold_in_both_shells() {
-    for configured in [false, true] {
+    for ways in [false, true] {
         for repository in [false, true] {
             for chat in [false, true] {
                 let (root, _) =
-                    home_root(if repository { forge_rows(true) } else { List::with_capacity(0) }, configured, chat);
-                let left = u8::from(!configured) + u8::from(!repository);
-                let headline = b"Shop is ready.";
-                for view in [f::page_view(&root), f::browser_page_view(&root)] {
-                    if left > 0 {
-                        main_find(view.tree(), Role::Heading { level: 1 }, headline);
-                    } else {
+                    home_root(if repository { forge_rows(true) } else { List::with_capacity(0) }, ways, chat);
+                let left = u8::from(!ways) + u8::from(!repository) + u8::from(!chat);
+                for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
+                    if left == 0 {
                         main_find(view.tree(), Role::Button, b"Brief");
                         assert!(!main_nodes(view.tree()).iter().any(|node| node.role == Role::Heading { level: 1 }));
+                        continue;
                     }
-                    assert_eq!(
-                        main_nodes(view.tree())
-                            .iter()
-                            .filter(|node| node.styles.as_slice().contains(&crate::look::HOME_DONE))
-                            .count(),
-                        if left == 0 { 0 } else { usize::from(2 - left) }
-                    );
-                    assert_eq!(
-                        main_nodes(view.tree())
-                            .iter()
-                            .any(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Start")),
-                        !configured
-                    );
-                    let main = f::main_text(view.tree());
-                    if left > 0 {
-                        assert_eq!(
-                            skein_lib::bytes::find(
-                                &main,
-                                b"In your own words: how you plan, review and land work. temper proposes how it will run that, and nothing changes until you accept."
-                            )
-                            .is_some(),
-                            !configured
+                    main_find(view.tree(), Role::Heading { level: 1 }, b"Shop is ready.");
+                    let steps = children(subtree(view.tree(), styled(view.tree(), crate::look::HOME_STEPS).id));
+                    assert_eq!(steps.len(), 3);
+                    for (step, done) in steps.iter().zip([repository, chat, ways]) {
+                        assert_eq!(step.styles.as_slice().contains(&crate::look::HOME_DONE), done);
+                    }
+                    if chat {
+                        assert!(main_nodes(view.tree()).iter().all(|node| node.name.as_deref() != Some(b"New chat")));
+                    } else {
+                        assert_action(
+                            &mut view,
+                            Role::Button,
+                            b"New chat",
+                            d::pages::Act::OpenNewChatSheet { project: f::PROJECT },
                         );
-                        absent(&main, "Start a chat");
-                        absent(&main, "Ask about the code or ask for a change.");
-                        if repository {
-                            contains(&main, "work/hello is in Shop");
-                            absent(&main, "CI ran on main and passed");
-                            contains(&main, "temper can change its code now.");
-                        }
+                    }
+                    if ways {
+                        assert!(
+                            main_nodes(view.tree()).iter().all(|node| node.name.as_deref() != Some(b"See the ways"))
+                        );
+                    } else {
+                        assert_action(
+                            &mut view,
+                            Role::Link,
+                            b"See the ways",
+                            d::pages::Act::Go { address: Address::Settings { project: f::PROJECT } },
+                        );
+                    }
+                    let main = f::main_text(view.tree());
+                    contains(&main, "Start a chat");
+                    contains(
+                        &main,
+                        "One conversation for any size of work: land what you make together, or hand agents a change, a goal or a milestone.",
+                    );
+                    contains(&main, "Choose how work runs");
+                    contains(
+                        &main,
+                        "2 ways come with temper and run as they are. See them, add more from the gallery, or write your own, now or later.",
+                    );
+                    if repository {
+                        contains(&main, "work/hello is in Shop");
+                        absent(&main, "CI ran on main and passed");
+                        contains(&main, "temper can change its code now.");
                     }
                 }
                 let terminal = printed(&f::page_view(&root));
-                if left > 0 {
-                    assert!(terminal.strip_prefix(b"== ").unwrap().starts_with(headline));
-                }
                 absent(&terminal, "Connected");
-                for words in ["To begin", "1. ", "2. "] {
-                    if left > 0 {
+                if left > 0 {
+                    assert!(terminal.starts_with(b"== Shop is ready."));
+                    for words in ["To begin", "1. ", "2. ", "3. "] {
                         contains(&terminal, words);
-                    } else {
-                        absent(&terminal, words);
                     }
+                } else {
+                    absent(&terminal, "To begin");
                 }
             }
         }
     }
 }
 
-#[expect(clippy::disallowed_methods, reason = "test assertions inspect semantic nodes and their event bindings")]
+#[expect(clippy::disallowed_methods, reason = "the fixture finds the adoption attempt")]
 fn adopting(root: &mut d::Domain, refused: Option<w::ForgeReason>) {
     let mut out = drive(root, d::Event::Act { action: d::Action::Pages(d::pages::Act::AdoptFirst) });
     let mut stored = drive(root, d::Event::Client { event: jig_client::Event::Stored });
@@ -855,8 +864,8 @@ fn home_outline_matches_the_requested_main_and_terminal_lines_join() {
     assert_eq!(begin[2].role, Role::List);
     assert_eq!(begin[2].styles.as_slice(), &[crate::look::HOME_STEPS]);
     let steps = children(subtree(tree, begin[2].id));
-    assert_eq!(steps.len(), 2);
-    for (step, done) in steps.iter().zip([true, false]) {
+    assert_eq!(steps.len(), 3);
+    for (step, done) in steps.iter().zip([true, false, false]) {
         assert_eq!(step.role, Role::Item);
         assert!(step.styles.as_slice().contains(&crate::look::HOME_STEP));
         assert_eq!(step.styles.as_slice().contains(&crate::look::HOME_DONE), done);
@@ -869,7 +878,7 @@ fn home_outline_matches_the_requested_main_and_terminal_lines_join() {
         }
     }
     assert_eq!(children(subtree(tree, steps[0].id))[0].name.as_deref(), Some(b"work/hello is in Shop".as_slice()));
-    assert_eq!(children(subtree(tree, steps[1].id))[0].name.as_deref(), Some(b"Tell temper how you work".as_slice()));
+    assert_eq!(children(subtree(tree, steps[1].id))[0].name.as_deref(), Some(b"Start a chat".as_slice()));
     assert_action(&mut view, Role::Button, b"Skip", d::pages::Act::SkipToBegin);
     let mut terminal = f::view();
     let mut sign_in = crate::forge_sign_in::Forges::new();
@@ -879,9 +888,9 @@ fn home_outline_matches_the_requested_main_and_terminal_lines_join() {
     let printed = printed(&terminal);
     contains(&printed, "To begin");
     contains(&printed, "Optional Skip\n");
-    contains(&printed, "2. Tell temper how you work");
+    contains(&printed, "2. Start a chat");
     contains(&printed, "1. Done. work/hello is in Shop");
-    absent(&printed, "3. Start a chat");
+    contains(&printed, "3. Choose how work runs");
     absent(&printed, "Connected");
     absent(&printed, "Change model");
 }
@@ -1051,12 +1060,13 @@ fn ask_line_reads_back_types_and_sends_on_both_homes() {
 
 #[test]
 fn home_notes_name_where_the_remaining_steps_stay() {
-    for (configured, repository, note) in [
-        (false, false, "Two steps left. Skip them if you like; they stay in How work runs and Ask temper."),
-        (false, true, "One step left. Skip it if you like; it stays in Ask temper."),
-        (true, false, "One step left. Skip it if you like; it stays in How work runs."),
+    for (ways, repository, chat, note) in [
+        (false, false, false, "Three steps left. Skip them if you like; New chat and How work runs stay in the rail."),
+        (false, true, false, "Two steps left. Skip them if you like; New chat and How work runs stay in the rail."),
+        (false, true, true, "One step left. Skip it if you like; it stays in the rail."),
+        (true, false, true, "One step left. Skip it if you like; it stays in the rail."),
     ] {
-        let (root, _) = home_root(forge_rows(repository), configured, false);
+        let (root, _) = home_root(forge_rows(repository), ways, chat);
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
             let node = styled(view.tree(), crate::look::HOME_NOTE);
             assert_eq!(node.role, Role::Paragraph);
@@ -1066,7 +1076,7 @@ fn home_notes_name_where_the_remaining_steps_stay() {
 }
 
 #[test]
-fn home_waits_for_settings_and_dismissals_before_the_card() {
+fn home_waits_for_ways_and_dismissals_before_the_card() {
     for (dismissed, settings) in [(None, true), (Some(&[][..]), false)] {
         let (root, _) = home_documents_with_reads(forge_rows(true), false, false, None, None, dismissed, settings);
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
@@ -1720,6 +1730,9 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
             drive(&mut root, d::Event::Act { action: d::Action::Pages(d::pages::Act::SkipToBegin) });
         }
         let mut out = drive(&mut root, d::Event::Went { place: d::Place::Address(address.clone()) });
+        if let Some(watch) = f::home::ways_watch(&out) {
+            f::home::deliver_ways(&mut root, watch, &f::home::starter_ways(false));
+        }
         settle_home(&mut root, &mut out, None, Some(&chat_fixture(0, 0, false, false)), None);
         for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
             if address == (Address::Home { project: f::PROJECT }) && !skipped {
@@ -1750,10 +1763,12 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
             let separator = rows.get(rows.len().checked_sub(2).unwrap()).unwrap();
             assert_eq!(separator.styles.as_slice(), &[crate::look::RAIL_SEP]);
             let how = rows.last().unwrap().id;
-            assert_eq!(
-                view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&crate::look::RAIL_NEW)),
-                !cut
-            );
+            let new_box = styled(view.tree(), crate::look::RAIL_NEW);
+            let new = children(subtree(view.tree(), new_box.id))[0];
+            let name = if cut { b"New chat".as_slice() } else { b"New change" };
+            assert_eq!(new.name.as_deref(), Some(name));
+            assert_eq!(new.role, if cut { Role::Button } else { Role::Link });
+            assert_eq!(new_box.styles.as_slice().contains(&crate::look::RAIL_CHAT), cut);
             let foot = styled(view.tree(), crate::look::RAIL_FOOT);
             assert!(
                 subtree(view.tree(), foot.id)
@@ -1786,6 +1801,115 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
         );
         if cut {
             assert_eq!(f::nodes_text(subtree(view.tree(), links[1].id)).as_ref(), b"Ask");
+        }
+    }
+}
+
+pub(super) fn dismissals(page: &mut f::ReadPage, facts: Box<[w::PersonFact]>) {
+    page.up(jig_client::Up::FamilyDelivered {
+        watch: page.dismissals.expect("session dismissals watch"),
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::dismissals(&w::Dismissals { dismissed: List::from_boxed(facts) }),
+        },
+        digest: [0; 32],
+    });
+}
+
+fn sheet_entry(owned: bool) -> f::ReadPage {
+    let mut page = f::ReadPage::new(Address::Models { project: f::PROJECT });
+    let deployment = page.deployment.expect("session deployment read");
+    f::deliver_deployment(&mut page.root, deployment, false, owned);
+    dismissals(&mut page, Box::default());
+    page.event(d::Event::Went { place: d::Place::Address(Address::Home { project: f::PROJECT }) });
+    let ways = f::home::ways_watch(&page.out).expect("Home opens ways");
+    f::home::deliver_ways(&mut page.root, ways, &f::home::starter_ways(false));
+    settle_home(&mut page.root, &mut page.out, None, Some(&chat_fixture(0, 0, false, false)), None);
+    page
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "one scenario walks both sheet entries and their shared controls in both shells"
+)]
+fn new_chat_shares_the_sheet_and_copies_the_page_origin() {
+    for (owned, origin, command) in [
+        (true, "http://127.0.0.1:8367", "temper"),
+        (true, "http://127.0.0.1:9367", "temper http://127.0.0.1:9367"),
+        (false, "https://temper.example.invalid", "temper https://temper.example.invalid"),
+    ] {
+        for browser in [true, false] {
+            let mut page = sheet_entry(owned);
+            let words = if browser { f::browser_words() } else { f::words() };
+            let limits = f::domain_limits();
+            let mut view = crate::View::with_sign_in(
+                &crate::Limits::of(&limits, &words).unwrap(),
+                &limits,
+                words,
+                f::FORGE,
+                crate::sign_in::Ways::parse("", origin.as_bytes()),
+            );
+            f::build(&mut view, &page.root);
+            let main = main_find(view.tree(), Role::Button, b"New chat");
+            let rail = children(subtree(view.tree(), styled(view.tree(), crate::look::RAIL_CHAT).id))[0].id;
+            let open = crate::act(&mut view, main, Act::Press).expect("Home's button");
+            assert_eq!(crate::act(&mut view, rail, Act::Press), Some(open.clone()));
+            assert!(
+                drive(&mut page.root, d::Event::Act { action: open.clone() }).is_empty(),
+                "opening issues no request"
+            );
+            assert_eq!(page.root.pages().address(), &(Address::Home { project: f::PROJECT }));
+            f::build(&mut view, &page.root);
+            assert_eq!(skein_ui::outline::check(view.tree()), None);
+            let dialog = f::find(view.tree(), Role::Dialog, b"Chat in your terminal").expect("new chat dialog");
+            let text = f::nodes_text(subtree(view.tree(), dialog));
+            contains(
+                &text,
+                "You work with agents in the terminal. This page shows where things stand and what needs you.",
+            );
+            contains(&text, command);
+            for line in [
+                "In the terminal running temper box, go to Shop with /project, then type at its prompt:",
+                "What do you want to do in Shop?  / for commands",
+                "Or open another terminal and run:",
+            ] {
+                if owned {
+                    contains(&text, line);
+                } else {
+                    absent(&text, line);
+                }
+            }
+            let code = subtree(view.tree(), dialog).iter().find(|node| node.role == Role::Code).expect("command code");
+            assert_eq!(f::nodes_text(subtree(view.tree(), code.id)).as_ref(), command.as_bytes());
+            if browser {
+                let copy = f::find(view.tree(), Role::Button, b"Copy").expect("copy command");
+                let action = crate::act(&mut view, copy, Act::Press).expect("copy act");
+                let mut out = drive(&mut page.root, d::Event::Act { action });
+                let Some(d::Request::Copy { words, .. }) = out.pop() else { panic!("clipboard copy") };
+                assert_eq!(words.as_ref(), command.as_bytes());
+                assert!(out.is_empty());
+            } else {
+                let printed = printed(&view);
+                contains(&printed, "Chat in your terminal");
+                contains(&printed, command);
+                assert!(f::find(view.tree(), Role::Button, b"Copy").is_none());
+            }
+            let done = f::find(view.tree(), Role::Button, b"Done").expect("Done closes the sheet");
+            assert_eq!(view.tree().find(done).unwrap().shortcut, Some(skein_ui::Shortcut::ESCAPE));
+            let action = crate::act(&mut view, done, Act::Press).unwrap();
+            assert!(drive(&mut page.root, d::Event::Act { action }).is_empty());
+            assert_eq!(page.root.pages().new_chat_sheet(), None);
+            drive(&mut page.root, d::Event::Act { action: open });
+            f::build(&mut view, &page.root);
+            let link = f::find(view.tree(), Role::Link, b"Chat in the browser instead").expect("normal New link");
+            let action = crate::act(&mut view, link, Act::Press).unwrap();
+            assert_eq!(action, d::Action::Pages(d::pages::Act::Go { address: Address::NewChat }));
+            let mut out = drive(&mut page.root, d::Event::Act { action });
+            assert_eq!(out.pop(), Some(d::Request::Show { address: Address::NewChat, replace: false }));
+            assert!(out.is_empty());
+            assert_eq!(page.root.pages().new_chat_sheet(), None);
         }
     }
 }

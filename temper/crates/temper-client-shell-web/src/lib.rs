@@ -165,13 +165,9 @@ fn start_signed_in(settings: internal::Internal) {
         .query_selector("meta[name=\"temper-sign-in\"]")
         .expect("sign-in selector")
         .and_then(|meta| meta.get_attribute("content"))
-        .map(|content| {
-            let origin = window.location().origin().expect("origin");
-            (content, origin)
-        });
-    let parsed_ways = ways.as_ref().map_or(temper_client_view::sign_in::Ways::NONE, |(content, origin)| {
-        temper_client_view::sign_in::Ways::parse(content, origin.as_bytes())
-    });
+        .unwrap_or_default();
+    let origin = window.location().origin().expect("origin");
+    let parsed_ways = temper_client_view::sign_in::Ways::parse(&ways, origin.as_bytes());
     let record_content = document
         .query_selector("meta[name=\"temper-record\"]")
         .expect("record selector")
@@ -211,7 +207,7 @@ fn start_signed_in(settings: internal::Internal) {
             wall: facts.wall,
             primary: facts.primary,
             zone_minutes: facts.offset,
-            ways: ways.map(|(content, origin)| (content.into_bytes().into(), origin.into_bytes().into())),
+            ways: Some((ways.into_bytes().into(), origin.into_bytes().into())),
             forges,
             path: path.as_bytes().into(),
             secret: secret.clone(),
