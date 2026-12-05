@@ -1800,8 +1800,8 @@ pub const NAMES: Names<'static> = Names {
         b"temper-tasks-transcript-head",
         b"temper-tasks-transcript-tail",
         b"temper-tasks-detail-body",
-        b"temper-reserved-988",
-        b"temper-reserved-989",
+        b"temper-tasks-transcript-scroll",
+        b"temper-tasks-transcript-latest",
         b"temper-output",
         b"temper-output-process",
         b"temper-output-log",
@@ -1855,7 +1855,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-catalogue-guard",
         b"temper-need-body",
         b"temper-need-answered-status",
-        b"temper-reserved-1043",
+        b"temper-tasks-transcript-box",
         b"temper-reserved-1044",
         b"temper-reserved-1045",
         b"temper-reserved-1046",
@@ -2671,6 +2671,9 @@ pub const TASKS_TRANSCRIPT: Style = Style { owner: owner(), token: 984 };
 pub const TASKS_TRANSCRIPT_HEAD: Style = Style { owner: owner(), token: 985 };
 pub const TASKS_TRANSCRIPT_TAIL: Style = Style { owner: owner(), token: 986 };
 pub const TASKS_DETAIL_BODY: Style = Style { owner: owner(), token: 987 };
+pub const TASKS_TRANSCRIPT_SCROLL: Style = Style { owner: owner(), token: 988 };
+pub const TASKS_TRANSCRIPT_LATEST: Style = Style { owner: owner(), token: 989 };
+pub const TASKS_TRANSCRIPT_BOX: Style = Style { owner: owner(), token: 1043 };
 
 // Job output (temper/docs/design/client/pages/task-output.md, 7).
 pub const OUTPUT: Style = Style { owner: owner(), token: 990 };

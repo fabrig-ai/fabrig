@@ -1266,6 +1266,8 @@ pub enum Word {
     TasksSince,
     TasksTranscript,
     TasksRaw,
+    TasksLatest,
+    TasksTranscriptTurns,
     TasksEarlierTurns,
     TasksLaterTurns,
     TasksTranscriptUnavailable,
@@ -2765,7 +2767,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3336;
+// The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
+const PHRASES: u32 = 3338;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2805,10 +2808,10 @@ const PHRASES: u32 = 3336;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6237;
+const SEGMENTS: u32 = 6239;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 77344;
-const ALL: [Word; 2572] = [
+const ENGLISH_BYTES: u32 = 77370;
+const ALL: [Word; 2574] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4008,6 +4011,8 @@ const ALL: [Word; 2572] = [
     Word::TasksSince,
     Word::TasksTranscript,
     Word::TasksRaw,
+    Word::TasksLatest,
+    Word::TasksTranscriptTurns,
     Word::TasksEarlierTurns,
     Word::TasksLaterTurns,
     Word::TasksTranscriptUnavailable,
@@ -6632,6 +6637,8 @@ impl Word {
             Self::TasksSince => 11072,
             Self::TasksTranscript => 11110,
             Self::TasksRaw => 11116,
+            Self::TasksLatest => 11117,
+            Self::TasksTranscriptTurns => 11118,
             Self::TasksEarlierTurns => 11111,
             Self::TasksLaterTurns => 11112,
             Self::TasksTranscriptUnavailable => 11113,
@@ -9909,6 +9916,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksSince => (&[b"", b" since ", b""], &[Name, Name]),
         Word::TasksTranscript => (&[b"Transcript, as each turn commits"], &[]),
         Word::TasksRaw => (&[b"Raw"], &[]),
+        Word::TasksLatest => (&[b"Latest \xe2\x86\x93"], &[]),
+        Word::TasksTranscriptTurns => (&[b"Transcript turns"], &[]),
         Word::TasksEarlierTurns => (&[b"Earlier turns"], &[]),
         Word::TasksLaterTurns => (&[b"Later turns"], &[]),
         Word::TasksTranscriptUnavailable => (&[b"Could not read the transcript."], &[]),

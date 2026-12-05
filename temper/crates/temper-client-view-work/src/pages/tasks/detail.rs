@@ -225,8 +225,15 @@ impl Detail<'_> {
             }
         }
         b.close();
+        let browser = w.shell == Shell::Browser;
         b.open(Role::Slot);
         b.key(key(125, u64::from(self.view.project), self.task.chip.task));
+        if browser {
+            b.style(look::TASKS_TRANSCRIPT_BOX);
+            b.open(Role::Region);
+            b.style(look::TASKS_TRANSCRIPT_SCROLL);
+            b.name(&w.say(Word::TasksTranscriptTurns, &[]));
+        }
         if let Some(thread) = thread {
             if thread.read_failed.is_some() {
                 text(b, Role::Status, look::TASKS_SIGNAL, &w.say(Word::TasksTranscriptUnavailable, &[]));
@@ -240,6 +247,15 @@ impl Detail<'_> {
                 b.style(look::TASKS_TRANSCRIPT_TAIL);
                 b.close();
             }
+        }
+        if browser {
+            b.close();
+            // Its visibility and press belong to the native scrollport, not to the task's reads.
+            b.open(Role::Button);
+            b.style(look::WORK_CHIP);
+            b.style(look::TASKS_TRANSCRIPT_LATEST);
+            b.name(&w.say(Word::TasksLatest, &[]));
+            b.close();
         }
         b.close();
         b.close();

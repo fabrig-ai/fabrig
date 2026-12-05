@@ -235,8 +235,8 @@ fn tasks_transcript_leaves_page_keys_and_scrolling_native() {
     let mut page = page(&host.bounds.tree, Primary::Control);
     let mut ops = Vec::new();
     page.apply(&build(&mut host), &mut ops);
-    let transcript = styled(&host, temper_client_view::look::TASKS_TRANSCRIPT);
-    assert!(page.html().contains("temper-tasks-transcript"));
+    let transcript = styled(&host, temper_client_view::look::TASKS_TRANSCRIPT_SCROLL);
+    assert!(page.html().contains("aria-label=\"Transcript turns\""));
     let mut keys = Vec::new();
     assert_eq!(
         page.act(Native::Scrolled { node: transcript.id, top: 800, height: 1000, viewport: 200 }, &mut keys),
@@ -260,7 +260,9 @@ fn tasks_transcript_leaves_page_keys_and_scrolling_native() {
             None
         );
     }
-    assert!(keys.is_empty(), "the document handles these keys without inner scroll operations: {keys:?}");
+    let latest = node(&host, Role::Button, "Latest ↓".as_bytes());
+    assert_eq!(page.act(Native::Click { node: latest, modifier: false }, &mut keys), None);
+    assert!(keys.is_empty(), "native keyboard scroll and Latest need neither a log command nor a read: {keys:?}");
     assert!(!ops.iter().any(|op| matches!(op, Op::ScrollEnd { .. } | Op::ScrollScreen { .. } | Op::Measure { .. })));
     assert_eq!(transcript.role, Role::Region);
 }

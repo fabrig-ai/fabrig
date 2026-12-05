@@ -99,6 +99,7 @@ pub struct Shell<P: ShellPlatform> {
     heading_focus: focus::HeadingFocus,
     viewport: Option<host::Viewport>,
     tasks_viewport: viewport::Tasks,
+    _tasks_chrome: viewport::web::Chrome,
     ways_rail: ways_rail::Rail,
 }
 #[cfg(target_arch = "wasm32")]
@@ -230,7 +231,7 @@ fn start_signed_in(settings: internal::Internal) {
     night(&document, host.night());
     let page = Rc::new(RefCell::new(host::page(&host.bounds.tree, facts.primary)));
     let dom = Dom::new(mount, &page, &inbox, Report::Act, &[]);
-    let history = Rc::new(history::web::History::new(Rc::clone(&inbox), Report::Place, Report::Returned));
+    let history = Rc::new(browser_history(Rc::clone(&inbox)));
     let timer = timer::web::Timer::new(Rc::clone(&inbox), || Report::Due);
     let mut shell = Shell::new(host, page, dom, platform, store, history, timer, &inbox);
     shell.recorder = recorder;
@@ -238,6 +239,13 @@ fn start_signed_in(settings: internal::Internal) {
     inbox.start(Box::new(move |inbox| shell.turn(inbox)));
     inbox.raise(Report::Start);
 }
+/// Use the same entry positions on the signed-in page and in the Playground frame.
+#[cfg(target_arch = "wasm32")]
+#[must_use]
+pub fn browser_history(inbox: Rc<Inbox<Report>>) -> history::web::History {
+    history::web::History::with_scrollport(inbox, Report::Place, Report::Returned, viewport::web::PORT)
+}
+
 /// The page follows the domain's look even when keeping it is refused (client/pages/README.md).
 #[cfg(target_arch = "wasm32")]
 fn night(document: &web_sys::Document, on: bool) {
@@ -286,6 +294,7 @@ impl<P: ShellPlatform> Shell<P> {
             heading_focus: focus::HeadingFocus::new(),
             viewport: None,
             tasks_viewport: viewport::Tasks::default(),
+            _tasks_chrome: viewport::web::Chrome::new(web_sys::window().expect("window")),
             ways_rail: ways_rail::Rail::default(),
         }
     }
@@ -311,6 +320,8 @@ impl<P: ShellPlatform> Shell<P> {
         }
         if self.host.draws_turn() {
             self.draw(now);
+        } else if self.viewport.is_some() && self.host.task_frame().is_some() {
+            self.finish_unchanged(now);
         } else if !reload::page(&self.host) {
             self.finish(None, now);
         }
@@ -396,8 +407,8 @@ impl<P: ShellPlatform> Shell<P> {
     fn patch(&mut self, ops: &[skein_ui_web::page::Op]) -> viewport::web::Patched {
         let viewport = self.viewport.take().unwrap_or(host::Viewport::Restore);
         let plan = self.tasks_viewport.paint(self.host.task_frame());
-        let correction = viewport::web::Correction::sample(plan.motion);
         let document = web_sys::window().expect("window").document().expect("document");
+        let correction = viewport::web::Correction::sample(&document, plan.motion, viewport == host::Viewport::InPlace);
         let had_tab_focus = catalogue::has_tab_focus(&document);
         if matches!(viewport, host::Viewport::Keep | host::Viewport::InPlace) {
             self.dom.apply_keeping_scroll(ops);
@@ -405,7 +416,7 @@ impl<P: ShellPlatform> Shell<P> {
             self.dom.apply(ops);
         }
         catalogue::patched(&document, had_tab_focus);
-        viewport::web::Patched { viewport, ready: plan.ready, correction }
+        viewport::web::Patched { viewport, ready: plan.ready, reset: plan.reset, correction }
     }
     /// The host's report, or none for the shell's recording marks and saves; the timer told it fired.
     fn host_report(&mut self, report: Report) -> Option<host::Report> {
@@ -538,6 +549,10 @@ impl<P: ShellPlatform> Shell<P> {
         let closing_loses = records::closing_loses(&self.store.read_all(&self.platform));
         self.title.set(words.as_bytes(), b"temper", b"en", closing_loses);
         if let Some((ops, patched)) = drawn {
+            let region = viewport::web::region(&document);
+            if let Some(port) = &region {
+                viewport::web::prepare(&window, port, patched.ready, patched.reset);
+            }
             let focus = viewport::requested_focus(self.host.tree(), ops);
             let mut restored = false;
             for effect in patched.viewport.after_patches(focus, ops) {
@@ -550,8 +565,9 @@ impl<P: ShellPlatform> Shell<P> {
                     viewport::Effect::Restore => restored = self.history.restore_when(patched.ready),
                 }
             }
-            if !restored {
-                patched.correction.apply(&window, &document);
+            if let Some(port) = region {
+                let unseen = !restored && patched.correction.apply(&port);
+                viewport::web::sync(&port, patched.reset, unseen);
             }
         }
         let deadline = self.host.deadline();

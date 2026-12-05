@@ -329,7 +329,7 @@ fn tasks_rows_keep_aligned_tracks_and_cut_the_why_before_the_title() {
 }
 
 #[test]
-fn tasks_detail_uses_work_width_and_document_transcript() {
+fn tasks_detail_uses_work_width_and_phone_facts() {
     let work = "#app > .temper-work-page";
     let detail = "#app > .temper-tasks-detail";
     assert_eq!(property_values(work, "max-width"), ["calc(var(--temper-column) + 96px)"]);
@@ -341,10 +341,30 @@ fn tasks_detail_uses_work_width_and_document_transcript() {
         .flat_map(|body| property_values_in(body, facts, "grid-template-columns"))
         .collect();
     assert_eq!(phone, ["minmax(0, 1fr)"]);
-    let head = ".temper-tasks-transcript-head";
-    assert_eq!(property_values(head, "position"), ["sticky"]);
-    assert_eq!(property_values(head, "background"), ["var(--gf-paper)"]);
+}
+
+#[test]
+fn tasks_transcript_contains_scroll_below_its_head() {
+    let port = ".temper-tasks-transcript-scroll";
+    assert_eq!(property_values(".temper-tasks-transcript-head", "position"), [] as [&str; 0]);
     assert_eq!(property_values(".temper-tasks-transcript", "overflow"), [] as [&str; 0]);
+    assert_eq!(property_values(port, "border"), [] as [&str; 0]);
+    assert_eq!(property_values(port, "overflow"), ["auto"]);
+    assert_eq!(property_values(port, "overscroll-behavior"), ["contain"]);
+    let desktop = "clamp(240px, calc(100dvh - var(--temper-tasks-scroll-top, 0px) - 32px), 560px)";
+    assert_eq!(property_values(port, "max-height"), [desktop, "60dvh"]);
+    let phone: Vec<_> = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .flat_map(|body| property_values_in(body, port, "max-height"))
+        .collect();
+    assert_eq!(phone, ["60dvh"]);
+    let fade = ".temper-tasks-transcript-box:has(> .temper-tasks-transcript-scroll[data-scrolled])::before";
+    assert_eq!(property_values(fade, "height"), ["28px"]);
+    assert_eq!(property_values(fade, "pointer-events"), ["none"]);
+    let latest = ".temper-tasks-transcript-box > .temper-tasks-transcript-latest";
+    assert_eq!(property_values(latest, "position"), ["absolute"]);
+    assert_eq!(property_values(latest, "inset-inline-end"), ["20px"]);
+    assert_eq!(property_values(latest, "bottom"), ["8px"]);
 }
 
 #[test]

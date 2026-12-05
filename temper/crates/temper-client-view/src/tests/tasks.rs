@@ -830,6 +830,39 @@ fn tasks_direct_ended_detail_resolves_its_requester_chain() {
 }
 
 #[test]
+fn tasks_scrollport_owns_turns_in_both_modes_not_controls() {
+    const COMMIT: u64 = 80;
+    const SAID: &[u8] = b"Release checked.";
+    for raw in [false, true] {
+        let mut world = World::new();
+        let read = initial_activity_in(&mut world, document(false), raw);
+        let earlier = c::Cursor::new(b"previous".as_slice().into(), 64).unwrap();
+        world.answer(read, page(&[activity(COMMIT, b"", &[c::Block::Text(run::text(SAID))])], Some(earlier)));
+        let view = f::browser_page_view(&world.root);
+        let tree = view.tree();
+        let scroll = f::find(tree, Role::Region, b"Transcript turns").expect("named scrollport");
+        let at = node_at(tree, scroll);
+        let port = tree.nodes().get(at).expect("scrollport node");
+        let end = at.checked_add(usize::try_from(port.size).unwrap()).unwrap();
+        let turns = tree.nodes().get(at + 1..end).expect("scrollport children");
+        assert!(port.styles.as_slice().contains(&crate::look::TASKS_TRANSCRIPT_SCROLL));
+        for style in [crate::look::TASKS_TURN, crate::look::TASKS_AGE, crate::look::TASKS_TRANSCRIPT_TAIL] {
+            assert!(has_style_in(turns, style));
+        }
+        for (role, words) in [
+            (Role::Heading { level: 2 }, b"Transcript, as each turn commits".as_slice()),
+            (Role::Button, b"Raw"),
+            (Role::Button, b"Earlier turns"),
+        ] {
+            let control = f::find(tree, role, words).expect("control above the scrollport");
+            assert!(node_at(tree, control) < at);
+        }
+        let latest = f::find(tree, Role::Button, "Latest ↓".as_bytes()).expect("browser scroll control");
+        assert!(node_at(tree, latest) >= end);
+    }
+}
+
+#[test]
 fn tasks_raw_keeps_committed_input_words_and_calls_in_one_entry() {
     const INPUT: &[u8] = b"Check the release.\nUse the pinned version.";
     const SAID: &[u8] = b"I checked the release.\nHere is what I found.";
@@ -1415,7 +1448,11 @@ fn turn_ids(tree: &Tree) -> List<NodeId> {
 }
 
 fn has_style(tree: &Tree, style: skein_ui::Style) -> bool {
-    for node in tree.nodes() {
+    has_style_in(tree.nodes(), style)
+}
+
+fn has_style_in(nodes: &[Node], style: skein_ui::Style) -> bool {
+    for node in nodes {
         if node.styles.as_slice().contains(&style) {
             return true;
         }
