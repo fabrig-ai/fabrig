@@ -300,7 +300,7 @@ fn o_and_slash_open_share_the_picked_rows_web_address() {
     let mut needs = waiting_at(false);
     let need = Row::Need { object: shared_question(&needs) };
     give(&mut needs, Event::Tab { tab: Tab::Needs });
-    row_web(&mut needs, need, b"http://127.0.0.1:8367/needs?project=3", true);
+    row_web(&mut needs, need, b"http://127.0.0.1:8367/Project/needs", true);
     let mut team = talk::roles_host();
     give(&mut team, Event::Tab { tab: Tab::Team });
     row_web(&mut team, Row::Role { project: 3, task: 7 }, b"http://127.0.0.1:8367/Project/team?role=7", true);

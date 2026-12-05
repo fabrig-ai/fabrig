@@ -91,15 +91,19 @@ impl World {
     fn deliver_needs(&mut self) {
         use temper_fixtures::client_documents as docs;
         let watch = self.starting_watch.expect("opening inbox watch");
+        let project = self.host.root.pages().address().inbox_filter().unwrap().project;
         let mut rows = List::with_capacity(2);
         for message in [FIRST_NEED, SECOND_NEED] {
             let object = c::ObjectKey::Question { task: TASK, message };
             let mut row = docs::entry(object, 3, message, Wall::from_nanos(message), None);
-            row.project = None;
+            row.project = project;
             rows.push(row).unwrap();
         }
-        let inbox = docs::inbox(rows, 2, c::Count { value: 0, limited: false }, 0, false);
+        let inbox = docs::inbox(rows.clone(), 2, c::Count { value: 0, limited: false }, 0, false);
         self.up(docs::inbox_delivery(watch, inbox));
+        if project.is_some() {
+            self.deliver_scoped_needs(project, &rows);
+        }
         for (message, words) in [(FIRST_NEED, b"First question?".as_slice()), (SECOND_NEED, b"Second question?")] {
             let read = self
                 .host
@@ -121,6 +125,38 @@ impl World {
                 result: Readout::Jig(c::ReadResult::Value(temper_client_view_kit::goal::question(
                     TASK, message, words,
                 ))),
+            });
+        }
+    }
+
+    fn deliver_scoped_needs(&mut self, project: Option<u32>, rows: &List<c::InboxEntry>) {
+        for group in [c::InboxReadGroup::Needs, c::InboxReadGroup::Updates] {
+            let read = self
+                .host
+                .out
+                .iter()
+                .find_map(|request| {
+                    let Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Read { read, what } } } =
+                        request
+                    else {
+                        return None;
+                    };
+                    let Readable::Jig(c::Read::Inbox { project: scope, group: section, .. }) = what else {
+                        return None;
+                    };
+                    (*scope == project && *section == group).then_some(*read)
+                })
+                .expect("scoped inbox read");
+            let page = c::InboxPage {
+                selection: None,
+                before: None,
+                rows: if group == c::InboxReadGroup::Needs { rows.clone() } else { List::with_capacity(0) },
+                after: None,
+                cut: false,
+            };
+            self.up(Up::ReadDone {
+                read,
+                result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(Box::new(page)))),
             });
         }
     }
@@ -207,6 +243,7 @@ impl World {
                 let root = &self.host.root;
                 let me = root.pages().me(root.client()).expect("typed address fixture has me");
                 page.at(root::address::project_named(me, &name).expect("named address fixture lists the project"))
+                    .expect("page fits the project")
             }
             other @ (Place::Approve { .. }
             | Place::Authorize { .. }
@@ -625,34 +662,58 @@ fn need_key(message: u64) -> root::address::NeedKey {
 
 #[test]
 fn needs_links_push_steps_replace_and_history_resolves_the_destination() {
-    let mut world = World::at(NEEDS_LIST);
+    check_needs_history(NEEDS_LIST, FIRST_NEED_PATH, SECOND_NEED_PATH);
+}
+
+const NAMED_NEEDS_LIST: &[u8] = b"/playground-widget/needs";
+const NAMED_FIRST_NEED: &[u8] = b"/playground-widget/needs/19?at=question-3";
+const NAMED_SECOND_NEED: &[u8] = b"/playground-widget/needs/19?at=question-4";
+
+#[test]
+fn named_needs_keep_the_selected_card_and_viewport_in_history() {
+    check_needs_history(NAMED_NEEDS_LIST, NAMED_FIRST_NEED, NAMED_SECOND_NEED);
+}
+
+#[test]
+fn a_missing_named_need_replaces_its_entry_with_its_scoped_list() {
+    let mut world = World::at(NAMED_NEEDS_LIST);
+    world.deliver_needs();
+    let missing = world.pop(b"/PLAYGROUND-WIDGET/needs/19?at=question-17");
+    assert_eq!(missing.entry, Some(Entry::Show { path: NAMED_NEEDS_LIST.into(), replace: true, keep: false }));
+    assert_eq!(world.addressed_need(), None);
+    assert_eq!(world.host.root.pages().address().inbox_filter().unwrap().project, Some(super::PLAYGROUND_PROJECT));
+    assert_eq!(missing.scroll, Some(RECORDED));
+}
+
+fn check_needs_history(list: &[u8], first: &[u8], second: &[u8]) {
+    let mut world = World::at(list);
     world.deliver_needs();
     world.patch();
     let links: Vec<_> = world.host.tree().nodes().iter().filter(|n| n.role == Role::Link).map(|n| n.id).collect();
     let link = links
         .into_iter()
-        .find(|id| world.host.href(*id).as_deref() == Some(FIRST_NEED_PATH))
+        .find(|id| world.host.href(*id).as_deref() == Some(first))
         .expect("a bound link to the exact need");
     let opened = world.report(Report::Act { node: link, act: Act::Press });
-    assert_eq!(opened.entry, Some(Entry::Show { path: FIRST_NEED_PATH.into(), replace: false, keep: false }));
+    assert_eq!(opened.entry, Some(Entry::Show { path: first.into(), replace: false, keep: false }));
     assert_eq!(world.addressed_need(), Some(need_key(FIRST_NEED)));
 
     let next = node(&world.host, Role::Button, b"Next need");
     let stepped = world.report(Report::Act { node: next, act: Act::Press });
-    assert_eq!(stepped.entry, Some(Entry::Show { path: SECOND_NEED_PATH.into(), replace: true, keep: false }));
+    assert_eq!(stepped.entry, Some(Entry::Show { path: second.into(), replace: true, keep: false }));
     assert_eq!(world.addressed_need(), Some(need_key(SECOND_NEED)));
 
-    let back = world.pop(NEEDS_LIST);
+    let back = world.pop(list);
     assert_eq!((back.entry, back.scroll), (None, Some(RECORDED)));
     assert_eq!(world.addressed_need(), None);
 
-    let path = world.history.gone_to(SECOND_NEED_PATH, RECORDED);
+    let path = world.history.gone_to(second, RECORDED);
     let returned = world.report(Report::Returned { path });
     assert_eq!((returned.entry, returned.scroll), (None, Some(RECORDED)));
     assert_eq!(world.addressed_need(), Some(need_key(SECOND_NEED)));
     assert!(world.host.root.pages().needs().toast().is_none());
 
-    let mut reloaded = World::at(SECOND_NEED_PATH);
+    let mut reloaded = World::at(second);
     assert_eq!(reloaded.addressed_need(), None);
     reloaded.deliver_needs();
     assert_eq!(reloaded.report(Report::Start).entry, None);

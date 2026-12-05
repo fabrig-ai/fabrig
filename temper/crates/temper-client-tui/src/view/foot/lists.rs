@@ -1,6 +1,11 @@
 //! The first standing list (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
 use super::{Binds, Event, OptionItem, Options, Words, look, text};
-use crate::{Own, PROJECT_INPUT, Scheme, Tui, WalkStep, theme::ThemeChoice, view::front, words::Word};
+use crate::{
+    Own, PROJECT_INPUT, Scheme, Tui, WalkStep,
+    theme::ThemeChoice,
+    view::{front, page_address},
+    words::Word,
+};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{
@@ -10,7 +15,7 @@ use skein_lib::{
 use skein_ui::{Builder, Role, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    address::{self, Filter},
+    address::Filter,
     pages::{
         Act,
         chat::Copy,
@@ -676,10 +681,8 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
         }
         shared::NeedAct::Review { words, address } => (words, address),
         shared::NeedAct::Web => {
-            let path =
-                address::print(&Address::Inbox { filter: Filter { project: prompt.project, ..Filter::ALL } }, None)
-                    .expect("an inbox path needs no project name");
-            (words.say(Word::OpenOnWeb, &[]), crate::origin::page(tui.address(), &path))
+            let page = Address::Inbox { filter: Filter { project: prompt.project, ..Filter::ALL } };
+            (words.say(Word::OpenOnWeb, &[]), page_address(root, tui.address(), &page))
         }
     };
     let mut items = List::with_capacity(2);

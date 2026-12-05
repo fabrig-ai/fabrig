@@ -889,7 +889,7 @@ fn browser_decision_rows_link_the_full_question_with_time_choice_and_status() {
         );
         assert_eq!(
             crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
-            Some(b"/needs/decided/1?project=1&kind=question".as_slice())
+            Some(b"/Shop/needs/decided/1?kind=question".as_slice())
         );
     }
 }
@@ -1368,10 +1368,9 @@ fn need_facts_name_the_unjudged_chat_and_keep_the_clocks_and_home_path() {
 
 #[test]
 fn home_need_opening_controls_are_canonical_links() {
-    for (across, project, href) in [
-        (false, Some(f::PROJECT), b"/needs/9?project=1&at=question-1".as_slice()),
-        (true, None, b"/needs/9?at=question-1"),
-    ] {
+    for (across, project, href) in
+        [(false, Some(f::PROJECT), b"/Shop/needs/9?at=question-1".as_slice()), (true, None, b"/needs/9?at=question-1")]
+    {
         let root = root();
         let mut builder = skein_ui::Builder::new(&f::tree_limits());
         let mut bindings = crate::frame::Bindings::new(128);
@@ -1398,7 +1397,17 @@ fn home_need_opening_controls_are_canonical_links() {
             assert_eq!(bindings.decode(link.token, Act::Press), Some(go(address.clone())));
             let url = d::address::print(&address, me).unwrap();
             assert_eq!(url.as_ref(), href);
-            assert_eq!(d::address::parse(&url), d::Place::Address(address));
+            let resolved = match d::address::parse(&url) {
+                d::Place::Address(address) => address,
+                d::Place::Named { name, page } => pages::resolve_name(me.expect("named link has me"), &name, page),
+                other @ (d::Place::Root
+                | d::Place::Approve { .. }
+                | d::Place::Authorize { .. }
+                | d::Place::AuthorizeMalformed
+                | d::Place::Missing
+                | d::Place::Public(_)) => panic!("expected a page address: {other:?}"),
+            };
+            assert_eq!(resolved, address);
         }
     }
 }

@@ -148,7 +148,11 @@ fn named_project_addresses_wait_for_the_first_me() {
     use crate::address::ProjectPage;
     for listed in [true, false] {
         for page in [ProjectPage::Home, ProjectPage::Settings, ProjectPage::Repositories, ProjectPage::Ask] {
-            let expected = if listed { page.clone().at(OTHER) } else { Address::Home { project: fixtures::PROJECT } };
+            let expected = if listed {
+                page.clone().at(OTHER).expect("ordinary project page")
+            } else {
+                Address::Home { project: fixtures::PROJECT }
+            };
             let mut f = fixture();
             event(&mut f, Event::Named { name: b"Other".as_slice().into(), page });
             assert!(f.pages.root_pending());

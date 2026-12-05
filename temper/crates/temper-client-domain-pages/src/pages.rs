@@ -809,6 +809,11 @@ impl Pages {
         self.landing.is_some()
     }
     #[must_use]
+    pub fn pending_inbox_path(&self) -> Option<Box<[u8]>> {
+        let Some(Landing::Named { name, page }) = &self.landing else { return None };
+        page.pending_inbox_path(name)
+    }
+    #[must_use]
     pub const fn address(&self) -> &Address {
         &self.address
     }
@@ -2471,12 +2476,15 @@ fn contains(me: &Me, project: Option<u32>) -> bool {
     false
 }
 
-/// Resolve a parsed project name against the current identity; a name not listed opens the root's Home.
+/// Resolve a parsed project page against the current identity; a missing page opens the root's Home.
 #[must_use]
 pub fn resolve_name(me: &Me, name: &[u8], page: ProjectPage) -> Address {
-    match crate::address::project_named(me, name) {
-        Some(project) => page.at(project),
-        None => rail::root_home(Some(me)),
+    if let Some(project) = crate::address::project_named(me, name)
+        && let Some(address) = page.at(project)
+    {
+        address
+    } else {
+        rail::root_home(Some(me))
     }
 }
 
