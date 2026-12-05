@@ -110,7 +110,7 @@ pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> R
 pub fn landing_exit(catalog: &Catalog<'_>) -> Result<Option<Way>, Refusal> {
     for name in names(catalog) {
         let way = read_way(catalog, &name)?;
-        if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
+        if is_landing_exit(&way) {
             return Ok(Some(way));
         }
     }
@@ -129,10 +129,9 @@ pub fn select_direct(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]
 
 /// Check a direct start's code input against the selected way, not its executor.
 pub fn check_direct_start(way: &Way, from: bool) -> Result<(), Refusal> {
-    let diff = takes_diff(way);
-    let why: &[u8] = if diff && !from {
+    let why: &[u8] = if !from && is_landing_exit(way) {
         b"` lands code you hand in: give --from BRANCH"
-    } else if from && !diff && !way.takes.contains(&method::Take::Branch) {
+    } else if from && !takes_diff(way) && !way.takes.contains(&method::Take::Branch) {
         b"` takes no code: leave out --from"
     } else {
         return check_conversation(way);
@@ -140,7 +139,7 @@ pub fn check_direct_start(way: &Way, from: bool) -> Result<(), Refusal> {
     Err(Refusal::Words(bytes::concat(&[b"way `", &way.name, why])))
 }
 
-/// Select the offered start of a follow, excluding ways that need a diff.
+/// Select the offered start of a follow, excluding landing exits.
 /// # Errors
 /// The way is not offered or it does not start with a change.
 pub fn follow_change(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>) -> Result<Way, Refusal> {
@@ -183,7 +182,7 @@ fn follow_start_names(catalog: &Catalog<'_>) -> Result<Box<[u8]>, Refusal> {
     let offered = read_offered(catalog)?;
     let mut names: List<&[u8]> = List::uncapped();
     for way in &offered {
-        if !takes_diff(way) {
+        if !is_landing_exit(way) {
             if !names.is_empty() {
                 names.push(b", ").expect("separator per offered way");
             }
@@ -209,7 +208,7 @@ pub fn named(project: &[u8], catalog: &Catalog<'_>, wanted: &[u8]) -> Result<Way
 }
 
 pub fn check_words_start(way: &Way) -> Result<(), Refusal> {
-    if takes_diff(way) {
+    if is_landing_exit(way) {
         return Err(Refusal::Words(bytes::concat(&[
             b"way `",
             &way.name,
@@ -312,14 +311,14 @@ pub fn list_names(names: &[method::Name]) -> Box<[u8]> {
     bytes::concat(pieces.as_slice())
 }
 
-/// List ways for a words-only start, or the whole offer if all need a diff.
+/// List ways for a words-only start, or the whole offer if all are landing exits.
 #[must_use]
 pub fn start_names(catalog: &Catalog<'_>) -> Box<[u8]> {
     let offered = names(catalog);
     let mut starts = List::with_capacity(u32::try_from(offered.len()).expect("bounded catalogue"));
     for name in &offered {
         match read_way(catalog, name) {
-            Ok(way) if takes_diff(&way) => {}
+            Ok(way) if is_landing_exit(&way) => {}
             Ok(_) | Err(_) => starts.push(name.clone()).expect("at most one start per offered name"),
         }
     }
@@ -363,7 +362,7 @@ pub fn offerings(
         for &input in start_inputs(recipe) {
             inputs.push(input.into()).expect("at most two recipe controls");
         }
-        if way.takes.contains(&method::Take::Branch) || way.takes.contains(&method::Take::Diff) {
+        if way.takes.contains(&method::Take::Branch) || takes_diff(&way) {
             inputs.push(b"from".as_slice().into()).expect("room for the source control");
         }
         offered
@@ -503,7 +502,7 @@ impl<'a> DefaultWay<'a> {
     }
 
     fn take(&mut self, way: &Way) -> bool {
-        if self.chosen || takes_diff(way) {
+        if self.chosen || is_landing_exit(way) {
             return false;
         }
         if let Some(name) = self.written
@@ -516,7 +515,7 @@ impl<'a> DefaultWay<'a> {
     }
 }
 
-/// The catalogue's named default, or the first offered way that does not take `diff`.
+/// The catalogue's named default, or the first offered way that isn't a landing exit.
 pub fn default(catalog: &Catalog<'_>) -> Result<Option<Way>, Refusal> {
     let mut choice = DefaultWay::new(catalog);
     if let Some(name) = choice.written {
@@ -543,7 +542,7 @@ pub fn granted(catalog: &Catalog<'_>, grant: &[method::Name]) -> Result<Option<W
     Ok(None)
 }
 
-/// One granted way, if offered and able to start without `diff`.
+/// One granted way, if offered and not a landing exit.
 pub fn granted_way(
     catalog: &Catalog<'_>,
     offered: &[method::Name],
@@ -553,7 +552,11 @@ pub fn granted_way(
         return Ok(None);
     }
     let way = read_way(catalog, name)?;
-    if takes_diff(&way) { Ok(None) } else { Ok(Some(way)) }
+    if is_landing_exit(&way) { Ok(None) } else { Ok(Some(way)) }
+}
+
+fn is_landing_exit(way: &Way) -> bool {
+    method::exit_kind(way) == Some(method::ExitKind::Landing)
 }
 
 fn takes_diff(way: &Way) -> bool {

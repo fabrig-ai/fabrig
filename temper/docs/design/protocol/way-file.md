@@ -320,13 +320,14 @@ with nonempty `takes`, in `offer` order (`temper-dir.md`, 3.1).
   only a change that writes the file is refused for it; anywhere else
   the way reads with no `takes`, the value every reader gives (7), so it
   is no exit, and a file that landed with it keeps reading (11).
-- **Several ways may take `diff`.** Each needs code to start. The first
-  landing exit in `offer` order is the project's: Save and `work start
-  --from` naming no way take it, and a delegate exit taking `diff` lands
-  an offer's commit or `--from`'s head through it
-  (`../domain/copies/offers.md`, 3.4).
-  No-code defaults, and the ways a standing role's brief lists for its
-  `start`, skip all of them. Neither delivery nor accept guesses a name.
+- **Several ways may take `diff`.** Only a landing exit needs code to
+  start. The first landing exit in `offer` order is the project's: Save
+  and `work start --from` naming no way take it, and a delegate exit
+  taking `diff` lands an offer's commit or `--from`'s head through it
+  (`../domain/copies/offers.md`, 3.4). A words-only start in a delegate
+  exit starts the work without a landing first. No-code defaults and a
+  standing role's brief for `start` skip only landing exits. Neither
+  delivery nor accept guesses a name.
 
 ### 4.5 `share`
 
@@ -628,8 +629,8 @@ In `temper-dir.md`, 8's order, a file's lines in order:
 
 - **`ways.toml`:** `[defaults]`' and `[tasks]`' keys and values (6),
   `[chat]`'s members (6.1), then `default`: a way's name,
-  ``.temper/ways.toml:3: `default`: a way's name``, never one taking
-  `diff`, ``.temper/ways.toml:3: `default` names `land`, which needs
+  ``.temper/ways.toml:3: `default`: a way's name``, never a landing
+  exit, ``.temper/ways.toml:3: `default` names `land`, which needs
   code handed in``; a table there is not read (`temper-dir.md`, 3.1).
 - **Each way's file:** its keys (2), `line`'s length among them where
   the tree it is laid on lacks the file, each recipe's members (3, 4), the
@@ -686,8 +687,9 @@ Focused, with fuzzy where it says, in the reader's crate.
   laid on nothing or the tree it is laid on holds it otherwise, and read
   with no `takes`, no fault and no exit where that tree holds it byte
   for byte or is itself; a handed change without `diff` refused; two
-  ways taking `diff` offered with no fault; either named as `default`
-  refused; the inputs of each stock way and of a project's own.
+  landing exits offered with no fault but neither allowed as `default`;
+  a delegate exit taking `diff` allowed as `default`; the inputs of each
+  stock way and of a project's own.
 - **`[chat]`** (6.1): read as written and left out; each member's fault,
   `holds` and `conversation` missing among them; `holds = ["copy"]` and
   `offers` in a way's file refused with their lines; a `[default]`
