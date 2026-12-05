@@ -36,6 +36,20 @@ pub fn call(number: u64, name: &[u8], input: &[u8], outcome: Option<&[u8]>) -> c
         parts: List::with_capacity(0),
     })
 }
+/// Add an already admitted display summary to the first assistant message of a synthetic turn.
+pub fn think(row: &mut c::DecodedActivityLine, words: &[u8]) {
+    let c::TurnRead::Decoded(turn) = &mut row.decoded.as_mut().expect("fixture archive").turn else {
+        panic!("fixture turn")
+    };
+    let message = turn.messages.get_mut(0).expect("fixture assistant message");
+    assert_eq!(message.speaker, c::Speaker::Assistant);
+    let mut blocks = List::with_capacity(message.blocks.len().checked_add(1).expect("fixture blocks fit"));
+    blocks.push(c::Block::Thinking(text(words))).expect("summary fits");
+    let old = core::mem::replace(&mut message.blocks, blocks);
+    for block in old.into_boxed() {
+        message.blocks.push(block).expect("ordinary blocks fit");
+    }
+}
 // Jig's translated vocabulary shares one text budget across a turn, including
 // call inputs and repeated result summaries (jig-protocol-transcript::Budget).
 fn received(value: &c::Text, left: &mut usize, cut: &mut bool, turn_text: u32) -> c::Text {

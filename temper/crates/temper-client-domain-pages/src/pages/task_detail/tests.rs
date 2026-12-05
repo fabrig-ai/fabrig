@@ -276,18 +276,30 @@ fn call_numbers(detail: &TaskDetail) -> Box<[u64]> {
 }
 
 #[test]
-fn agent_reads_tail_then_earlier_committed_calls() {
+fn agent_reads_tail_then_earlier_committed_calls_even_after_retry() {
     let (mut world, _, read) = World::reading_agent();
+    let read = retry_activity(&mut world, read, tail());
     world.answer(read, activity(&[TAIL], Some(older_cursor())));
     world.earlier();
-    let older = world.read(c::Read::Activity { task: TASK, before: Some(older_cursor()), thinking: true });
+    let earlier = c::Read::Activity { task: TASK, before: Some(older_cursor()), thinking: true };
+    let read = world.read(earlier.clone());
+    let read = retry_activity(&mut world, read, earlier);
     let continuation = c::Cursor::new(Box::from(b"next".as_slice()), 4).expect("continued cursor");
-    world.answer(older, activity(&[], Some(continuation.clone())));
-    let older = world.read(c::Read::Activity { task: TASK, before: Some(continuation), thinking: true });
-    world.answer(older, activity(&[EARLIER], None));
+    world.answer(read, activity(&[], Some(continuation.clone())));
+    let read = world.read(c::Read::Activity { task: TASK, before: Some(continuation), thinking: true });
+    world.answer(read, activity(&[EARLIER], None));
     assert_eq!(&*call_numbers(world.detail()), &[TAIL, EARLIER]);
     assert!(world.detail().thread().unwrap().live.is_empty());
     world.quiet();
+}
+
+fn retry_activity(world: &mut World, read: Token, expected: c::Read) -> Token {
+    world.answer(read, no_value(c::ReadNone::Busy));
+    let at = world.now.saturating_add(Duration::from_secs(1));
+    assert_eq!(world.detail().next_deadline(), Some(at));
+    world.quiet();
+    world.fire(at);
+    world.read(expected)
 }
 
 #[test]

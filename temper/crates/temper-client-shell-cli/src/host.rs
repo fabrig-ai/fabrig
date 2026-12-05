@@ -121,9 +121,7 @@ impl OneShot {
             Parsed::File { .. } => Class::Help,
         };
         let mut root = root::Root::new(&limits.root, startup.seed)?;
-        // A machine --call is still a file here; only direct activity JSON opts in.
-        if matches!(&call.parsed, Parsed::Call { call, json: true } if call.tool == temper_client_tools::jig::rows::ACTIVITY_AT)
-        {
+        if arguments::activity_thinking(&call.parsed) {
             root.show_activity_thinking();
         }
         let mut io = io::Io::new(&limits.io);

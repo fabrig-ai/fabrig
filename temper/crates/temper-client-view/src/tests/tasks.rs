@@ -1136,6 +1136,64 @@ fn tasks_draws_thinking_in_order_in_both_modes_and_keeps_disclosures_on_refresh(
 }
 
 #[test]
+fn tasks_reasoning_is_one_expandable_summary_per_turn_in_both_modes() {
+    const INPUT: &[u8] = b"Use the pinned count.";
+    const HEADING: &[u8] = b"Checking the count";
+    const SUMMARY: &[u8] = b"Checking the count\nThe table has three rows.";
+    const AGAIN: &[u8] = b"Checking for duplicates.";
+    const NOTE: &[u8] = b"The count is three.";
+    let admitted = incoming(2, 1, c::Requester::Person(23), INPUT);
+    let mut counted =
+        activity(3, b"", &[c::Block::Text(run::text(NOTE)), run::call(1, b"count", b"{}", Some(b"Three rows."))]);
+    read_fences(&mut counted, Some(1), 1);
+    run::think(&mut counted, b"**Checking the count**\nThe table has three rows.");
+    let mut reconsidered = activity(4, b"", &[]);
+    run::think(&mut reconsidered, AGAIN);
+    let confirmed = activity(5, b"", &[run::call(1, b"confirm", b"{}", Some(b"No duplicates."))]);
+    let expected = [INPUT, HEADING, b"The table has three rows.", NOTE, b"Three rows.", AGAIN, b"No duplicates."];
+    for raw in [false, true] {
+        let mut w = World::new();
+        let read = initial_activity_in(&mut w, document(false), raw);
+        w.answer(read, page(&[confirmed.clone(), reconsidered.clone(), counted.clone(), admitted.clone()], None));
+        let mut browser = f::view_of(f::browser_words());
+        let tree = w.shown(&mut browser);
+        said_in_order(tree, &expected);
+        assert!(!contains(tree, b"**"));
+        let mut summaries = [SUMMARY, AGAIN].into_iter();
+        for (at, row) in tree.nodes().iter().enumerate() {
+            if !row.styles.as_slice().contains(&crate::look::TASKS_TURN_THINKING) {
+                continue;
+            }
+            let words = summaries.next().expect("at most one summary per turn");
+            assert_eq!(row.role, Role::Disclosure);
+            assert!(!row.states.as_slice().contains(&State::Expanded));
+            assert_eq!(row.size, 2, "one shared folded and expanded text node");
+            assert!(tree.nodes()[at + 1].states.as_slice().contains(&State::ShownFolded));
+            assert_eq!(f::node_text(tree, at + 1).as_ref(), words);
+        }
+        assert_eq!(summaries.next(), None, "both summaries are present");
+        if raw {
+            assert!(!has_style(tree, crate::look::WORK_RUN));
+            assert_eq!(turn_ids(tree).len(), 3, "including the summary-only turn");
+        } else {
+            order(&named_ids(tree, Role::Disclosure, crate::look::WORK_RUN), &[b"count", b"confirm"]);
+            compact_run(tree, b"count", Some(b"3 s"), &[(b"count: Three rows.", false)]);
+            compact_run(tree, b"confirm", Some(b"1 s"), &[(b"confirm: No duplicates.", false)]);
+        }
+        let mut terminal = f::view();
+        w.shown(&mut terminal);
+        let print = terminal_text(&terminal);
+        let mut from = 0;
+        for words in expected {
+            let at = skein_lib::bytes::find_from(&print, words, from).expect("terminal says each line in order");
+            assert_eq!(skein_lib::bytes::count(&print, words, 2), 1, "terminal does not repeat the summary");
+            from = at + words.len();
+        }
+        assert_eq!(skein_lib::bytes::find(&print, b"**"), None);
+    }
+}
+
+#[test]
 fn tasks_transcript_places_the_unchanged_brief_only_at_an_established_first_turn() {
     const BRIEF: &[u8] = b"Check the manifest.\nLeave a note about each dependency.";
     let older = c::Cursor::new(b"older pages".as_slice().into(), 64).unwrap();

@@ -130,15 +130,16 @@ impl<'a> Compact<'a> {
             b.close();
             b.close();
         }
-        let Some((_, turn)) = row.decoded_turn() else { return };
+        let turn = decoded(row);
         if let Some(words) = thinking(turn) {
             self.flush(b, w);
+            // An earlier page can supply input without replacing this anchor.
             open_entry(b, w, key(129, position, 0), at);
             thinking_line(b, position, words);
             b.close();
             b.close();
         }
-        // Input and thinking have their own slots; neither shifts the other anchors.
+        let Some(turn) = turn else { return };
         let mut slot = 1_u64;
         for message in &turn.messages {
             for block in &message.blocks {
@@ -166,14 +167,8 @@ impl<'a> Compact<'a> {
 }
 
 fn raw_entry(b: &mut Builder, view: &Census<'_>, task: &c::Task, row: &c::DecodedActivityLine, inputs: Inputs<'_>) {
-    let turn = match row.decoded_turn() {
-        Some((_, turn)) => Some(turn),
-        None => None,
-    };
-    let summary = match turn {
-        Some(turn) => thinking(turn),
-        None => None,
-    };
+    let turn = decoded(row);
+    let summary = thinking(turn);
     if !inputs.visible() && summary.is_none() && !visible(turn) {
         return;
     }
@@ -232,15 +227,21 @@ fn visible(turn: Option<&c::Turn>) -> bool {
     false
 }
 
-fn thinking(turn: &c::Turn) -> Option<&[u8]> {
-    for message in &turn.messages {
-        if message.speaker == c::Speaker::Assistant {
-            for block in &message.blocks {
-                if let c::Block::Thinking(words) = block
-                    && !words.bytes().is_empty()
-                {
-                    return Some(words.bytes());
-                }
+fn decoded(row: &c::DecodedActivityLine) -> Option<&c::Turn> {
+    let (_, turn) = row.decoded_turn()?;
+    Some(turn)
+}
+
+fn thinking(turn: Option<&c::Turn>) -> Option<&[u8]> {
+    for message in &turn?.messages {
+        if message.speaker != c::Speaker::Assistant {
+            continue;
+        }
+        for block in &message.blocks {
+            if let c::Block::Thinking(words) = block
+                && !words.bytes().is_empty()
+            {
+                return Some(words.bytes());
             }
         }
     }

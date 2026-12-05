@@ -26,6 +26,7 @@ pub struct Reading {
     pub project: Option<u32>,
     pub specification: Option<super::specification::Specification>,
     pub chat_request_read: bool,
+    pub activity_thinking: bool,
     pub thread: Option<Thread>,
     pub talk: Option<super::talk::Reply>,
     pub questions: BTreeMap<(u64, u64), Option<Box<c::Question>>>,
@@ -53,6 +54,7 @@ impl Reading {
             project: None,
             specification: None,
             chat_request_read: false,
+            activity_thinking: false,
             thread: None,
             talk: None,
             questions: BTreeMap::new(),
@@ -256,6 +258,7 @@ fn start_detail(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut rea
         rows::ACTIVITY_AT => {
             let before = cursor(&reading.called.call, 1);
             let thinking = runner.activity_thinking.is_some() && reading.called.json;
+            reading.activity_thinking = thinking;
             read(runner, &mut reading, 1, c::Read::Activity { task, before, thinking }, out);
         }
         rows::ROLE_LIST_AT => {

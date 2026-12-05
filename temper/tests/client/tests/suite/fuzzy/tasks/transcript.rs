@@ -20,7 +20,7 @@ struct Record {
 enum Shown {
     Calls(Vec<(Box<[u8]>, bool)>),
     Words,
-    Thinking { displayed: bool },
+    Summary(Option<Box<[u8]>>),
     Admission,
     Incoming { admission: usize },
 }
@@ -58,34 +58,36 @@ fn calls(at: usize, rng: &mut Rng) -> Record {
     Record { row: turn(at, &blocks, None), shown: Shown::Calls(expected) }
 }
 
-fn thinking(at: usize, displayed: bool) -> Record {
+fn thinking(at: usize, cycle: usize, displayed: bool) -> Record {
     let mut row = turn(at, &[], None);
     // With the projection absent the same activity is not a text barrier.
-    if displayed {
-        let c::TurnRead::Decoded(turn) = &mut row.decoded.as_mut().expect("fixture archive").turn else {
-            panic!("fixture turn")
-        };
-        let message = turn.messages.get_mut(0).expect("assistant head");
-        message.blocks.push(c::Block::Thinking(run::text(b"Checking my work"))).expect("summary fits");
+    let words =
+        displayed.then(|| format!("Summary of interval {cycle}\nNo further notes.").into_bytes().into_boxed_slice());
+    if let Some(words) = &words {
+        run::think(&mut row, words);
     }
-    Record { row, shown: Shown::Thinking { displayed } }
+    Record { row, shown: Shown::Summary(words) }
 }
 
 fn story(rng: &mut Rng, summaries: &mut Rng) -> Vec<Record> {
     let mut records = Vec::new();
     for cycle in 0..CYCLES {
-        for call_turn in 0..rng.between(2, 3) {
-            records.push(calls(records.len(), rng));
-            if call_turn == 0 && summaries.chance(750) {
-                let displayed = summaries.chance(500);
-                records.push(thinking(records.len(), displayed));
+        let count = rng.between(2, 3);
+        let gap = summaries.between(1, count - 1);
+        for call in 0..count {
+            if call == gap {
+                records.push(thinking(records.len(), cycle, true));
             }
+            records.push(calls(records.len(), rng));
         }
         records.push(Record {
             row: turn(records.len(), &[c::Block::Text(run::text(b"Agent words"))], None),
             shown: Shown::Words,
         });
-        for _ in 0..rng.between(2, 3) {
+        for call in 0..rng.between(2, 3) {
+            if call == 1 && summaries.chance(375) {
+                records.push(thinking(records.len(), cycle, false));
+            }
             records.push(calls(records.len(), rng));
         }
         let admission = records.len();
@@ -133,7 +135,7 @@ fn check_runs(tree: &Tree, seed: u64, first: usize, records: &[Record]) {
     let expected: Vec<Vec<_>> = records[first..]
         .split(|record| match record.shown {
             Shown::Words => true,
-            Shown::Thinking { displayed } => displayed,
+            Shown::Summary(ref words) => words.is_some(),
             Shown::Incoming { admission } => admission >= first,
             Shown::Calls(_) | Shown::Admission => false,
         })
@@ -142,7 +144,7 @@ fn check_runs(tree: &Tree, seed: u64, first: usize, records: &[Record]) {
                 .iter()
                 .flat_map(|record| match &record.shown {
                     Shown::Calls(rows) => rows.as_slice(),
-                    Shown::Words | Shown::Thinking { .. } | Shown::Admission | Shown::Incoming { .. } => &[],
+                    Shown::Words | Shown::Summary(_) | Shown::Admission | Shown::Incoming { .. } => &[],
                 })
                 .map(|(name, failed)| (Some(name.as_ref()), *failed))
                 .collect::<Vec<_>>()
@@ -164,6 +166,39 @@ fn check_runs(tree: &Tree, seed: u64, first: usize, records: &[Record]) {
         })
         .collect();
     assert_eq!(runs, expected, "seed {seed}, loaded suffix from {first}: maximal intervals and turn-local call rows");
+}
+
+fn check_text(tree: &Tree, seed: u64, first: usize, records: &[Record]) {
+    let expected: Vec<&[u8]> = records[first..]
+        .iter()
+        .filter_map(|record| match &record.shown {
+            Shown::Words => Some(b"Agent words".as_slice()),
+            Shown::Summary(words) => words.as_deref(),
+            Shown::Incoming { admission } if *admission >= first => Some(b"Incoming words".as_slice()),
+            Shown::Calls(_) | Shown::Admission | Shown::Incoming { .. } => None,
+        })
+        .collect();
+    let actual: Vec<_> = tree
+        .nodes()
+        .iter()
+        .enumerate()
+        .filter_map(|(at, node)| {
+            let styles = node.styles.as_slice();
+            if styles.contains(&look::TASKS_TURN_THINKING) {
+                assert_eq!(node.role, Role::Disclosure);
+                assert!(tree.nodes()[at + 1].states.as_slice().contains(&skein_ui::State::ShownFolded));
+                Some(fixture::node_text(tree, at + 1))
+            } else if styles.contains(&look::TASKS_TURN_WORDS) || styles.contains(&look::TASKS_TURN_INPUT_WHOLE) {
+                Some(fixture::node_text(tree, at))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert!(
+        actual.iter().map(AsRef::as_ref).eq(expected.iter().copied()),
+        "seed {seed}, loaded suffix from {first}: turn text order"
+    );
 }
 
 fn sweep(seed: u64) {
@@ -207,6 +242,7 @@ fn sweep(seed: u64) {
         });
         temper_client_view::build(&mut view, &w.root, Wall::EPOCH, &mut Queue::uncapped());
         check_runs(view.tree(), seed, start, &records);
+        check_text(view.tree(), seed, start, &records);
         end = start;
         if end != 0 {
             let out = w.event(Event::Act { action: Action::Pages(Act::TasksEarlier) });

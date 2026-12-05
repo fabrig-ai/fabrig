@@ -123,6 +123,35 @@ fn encode_block(value: &Block, comma: &mut bool, out: &mut Encoder, budget: &mut
     }
 }
 
+#[cfg(test)]
+#[test]
+fn thinking_uses_only_spare_text_and_escaped_json_bytes() {
+    const WORDS: &[u8] = "É\n\"more\"".as_bytes();
+    const ORDINARY: &[u8] = br#"["ordinary"]"#;
+    fn page(out: &mut Encoder, mut room: ThinkingRoom) {
+        out.array_start();
+        room.write(WORDS, true, out);
+        out.string(b"ordinary");
+        out.array_end();
+    }
+    let cases: &[(usize, u32, &[u8])] = &[
+        (1, 200, ORDINARY), // Not even É fits in the remaining text budget.
+        (2, 200, "[{\"thinking\":\"É\"},\"ordinary\"]".as_bytes()),
+        (100, 17, ORDINARY), // An object delimiter, array separator and É need 18 bytes.
+        (100, 20, "[{\"thinking\":\"É\\n\"},\"ordinary\"]".as_bytes()),
+    ];
+    for &(text, encoded, expected) in cases {
+        let room = ThinkingRoom { seen: false, text, encoded };
+        let length = u32::try_from(ORDINARY.len()).expect("fixture bytes").checked_add(encoded).expect("fits");
+        let bounds = JsonLimits { depth: 2, length };
+        let mut measure = Encoder::measure(&bounds);
+        page(&mut measure, room);
+        let mut out = Encoder::write(measure.measured().expect("summary fits spare encoded room"), &bounds);
+        page(&mut out, room);
+        assert_eq!(out.finish().as_ref(), expected, "spare text {text}, JSON {encoded}");
+    }
+}
+
 pub(super) fn encode_call(value: &jig_client::contract::Call, out: &mut Encoder, budget: &mut super::Cut) {
     out.object_start();
     out.key(b"number");

@@ -144,7 +144,9 @@ fn json_bytes(
     bounds: skein_json::writer::Limits,
 ) -> Option<Box<[u8]>> {
     match document {
-        Document::ReadSet(reading, ..) if reading.called.call.tool == crate::jig::rows::ACTIVITY_AT => {
+        Document::ReadSet(reading, ..)
+            if reading.activity_thinking && reading.called.call.tool == crate::jig::rows::ACTIVITY_AT =>
+        {
             if let Some(jig_client::Readout::Jig(jig_client::contract::ReadResult::Value(
                 jig_client::contract::ReadValue::Activity(page),
             ))) = reading.pages.get(&1)
