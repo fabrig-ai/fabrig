@@ -129,7 +129,54 @@ Illustrative, a person in two projects, Hello and shop, on Hello's:
     rather than from the person's last look there. `open: false` leaves
     them, and a Home entered while the list stands reads them again.
 
-  Leaving Home leaves them all, as leaving any page does.
+  Leaving Home leaves none of the launchpad's own (*Read once, then kept
+  by watches*, below).
+- **Read once, then kept by watches** (the user's word of 2026-12-04,
+  agreed on 2026-12-05): the launchpad's state is the TUI's for its run,
+  not Home's page's, so that coming back from a chat draws it at once,
+  with no "Reading" and nothing moving in.
+  - *Opened* as Home is entered with the launchpad given: at the start,
+    and on `/project` (7, *Another project*), as above.
+  - *Kept:* leaving Home for another page, a chat, a talk or the
+    `NewChat` a place not yet started passes through (`README.md`, 2,
+    *Not yet started*), leaves none of the launchpad's reads. They stay
+    open by their watches, and each notification of one is taken while
+    that page stands as Home takes it: a delivery or an ending, and what
+    it opens in turn opened then, a listed need's asking task among
+    them. So the launchpad's state is current when it is drawn again,
+    never caught up then.
+  - *Coming back,* the root's return to `Home { project }` of the same
+    project opens none of them again and sends no read for them: Home
+    stands as kept, with what was notified while away;
+    `answered(root, project)` holds at once where it held when the person
+    left; and the TUI draws it in that report's frame (7, *Coming back*).
+  - *Which:* the reads the launchpad draws or waits on: the start's
+    reads (*Drawn together at the start*, below) and the decided
+    documents a walked need's reason reads. Home's other reads, the
+    browser Home's lists of the project's chats, goals, milestones and
+    changes, which the launchpad draws nothing from, go on leaving and
+    come on return as any page's do, so that they take none of a chat's
+    room; nothing drawn waits on them.
+  - *Until:* they are left as the root goes to another project's Home,
+    whose own open as at the start, or back to the start's address
+    (`../host.md`, 1, *Its pages*). The other projects' statuses stand
+    only while the list of projects does (above).
+  - *The look:* coming back is the launchpad shown again, not Home
+    entered again (`../../pages/home.md`, 1.1, *The look*): no entry
+    look goes and the sitting kept for the entry stands, so neither the
+    headline nor the brief moves on return. While away no look goes; on
+    return one goes at once, then every 10 minutes, as for Home shown
+    again after being hidden.
+  - *Later reads join them:* a read the launchpad opens later, a tab's
+    the first time it opens, the brief's once it has one, is kept the
+    same way from then.
+  - *Seen from the pages:* while another page stands, the root's page
+    surface answers for that page as before: `Pages::home()` and
+    `left_off()` are `None`, and what a chat or a talk holds of its own,
+    its inbox and its chats among them, is its own, so that no read or
+    word of a chat's is the launchpad's, nor the other way.
+  - *The browser unmoved:* no other shell gives `Event::Launchpad`, so a
+    browser's Home leaves its reads on leaving, as every page does.
 - **Other projects' needs** are counted by the session's own needs
   watch, unfiltered, which every page holds for the rail's count: for
   each of `me`'s projects, `Session::count(client, approvals,
@@ -209,8 +256,10 @@ Illustrative, a person in two projects, Hello and shop, on Hello's:
     frame where `answered` holds or the wall has reached that instant
     and 3 s, the instant the frame's `tick` asks for; it never begins
     again in the run. After it each part is drawn as its read answers,
-    as above: a read answering past the bound takes its place then, and
-    a Home entered again draws as its reads answer.
+    as above: a read answering past the bound takes its place then; the
+    launchpad come back to draws at once from what is kept (*Read once,
+    then kept by watches*), and another project's, gone to by
+    `/project`, as its reads answer.
   - *Around it:* before `me`, "Connecting to PLACE" stands (3); with no
     project nothing is waited for (7, *No project yet*), nor out of date
     (3). The sign-in not kept and the notes stand as ever; the
@@ -491,8 +540,9 @@ letter starts the walk. On a chat a chat's question is its own.
     Words that begin with "/", typed so, keep the row picked as the
     object in focus, `tui-picked` still drawn, so that `/open` opens its
     page (`README.md`, section 2, *`/open`*), and `/rename` and `/close`
-    act on a chat's; other words, Esc on a
-    command's list and leaving the launchpad clear it. A row no longer
+    act on a chat's; other words and Esc on a
+    command's list clear it, and leaving the launchpad keeps it for the
+    return (*Coming back*, below). A row no longer
     drawn, a chat ended or a need answered, returns the focus to the
     box. Left and any other key do nothing in the list, the keys that
     move the caret by a character or a word among them.
@@ -545,12 +595,32 @@ letter starts the walk. On a chat a chat's question is its own.
     chat's box's start (`README.md`, 1, *← at its
     start*) comes to the launchpad wanting that chat's row in Where you
     left off (4). The first frame that draws Where you left off picks
-    it, the list holding the focus as when Up enters it, so that Enter
-    goes straight back; the box keeps its words, dim. With no row for
-    it there, the focus is in the box, as from `/new`. A key given
-    before that frame, or leaving the launchpad, drops the want, so the
-    focus never moves from where the person last saw it.
-  - *Its state,* `Tui`'s: the row picked, by what it is (a chat's, the
+    it, the first frame back, its reads being kept (2, *Read once, then
+    kept by watches*), the list holding the focus as when Up enters it,
+    so that Enter goes straight back; the box keeps its words, dim. With
+    no row for it there, the focus is in the box, as from `/new`. A key
+    given before that frame, or leaving the launchpad, drops the want,
+    so the focus never moves from where the person last saw it.
+  - *Coming back* (the user's word of 2026-12-04, agreed on
+    2026-12-05): the launchpad comes back as the person left it, its
+    sections drawn from the kept reads in the first frame back (2), the
+    row they left picked. Leaving keeps the row picked and whether the
+    list holds the focus: Enter or Right on a chat's or a role's row,
+    which goes to its chat or talk, keeps that row picked, the list
+    holding the focus; any other way out keeps the pick as it stood, none
+    where the focus was in the box. Coming back from a chat, a talk or a
+    place not yet started, the first frame draws that row picked, the
+    focus where it was, and the box its words (`README.md`, 1, *Its words
+    kept*); but Left from a chat wants that chat's row (*Back from a
+    chat*), and `/new` comes back with the focus in the box and nothing
+    picked, a new chat being its errand. A row no longer drawn, a chat
+    ended or closed elsewhere while away or a need answered, is not
+    picked: the focus is in the box. Another project's
+    launchpad, by `/project`, starts with nothing picked. Until the
+    launchpad has tabs, its sections are the one tab the person comes
+    back to.
+  - *Its state,* `Tui`'s, kept for the run across leaving the launchpad
+    (*Coming back*): the row picked, by what it is (a chat's, the
     goal's or a role's task, a need's object, a Start row's command),
     and whether the list holds the focus; the chat whose row is wanted;
     the chat being closed from its row, until its answer; the view's
@@ -623,3 +693,13 @@ letter starts the walk. On a chat a chat's question is its own.
   a copy asks what its work needs on the chat (`copy.md`, 9). Default:
   close it from the chat, or on the web, until the launchpad can ask
   what the chat's own close asks.
+- **The watch room a chat keeps** (2, *Read once, then kept by
+  watches*): the launchpad's kept reads hold their watches beside a
+  chat's, in the client's 31 watches and 33 handles, and the engine's 31
+  per stream (jig's `client/domain/client/README.md`, section 11, and
+  `client/domain/contract/watches.md`, 1.2), where a chat's room for the
+  tasks it delegated was sized with
+  the pages it left closed. Raising the terminal's room, and the
+  engine's per stream with it, is the user's (asked 2026-12-05).
+  Default: the room stays, and a chat follows that many fewer of its
+  delegated tasks live.
