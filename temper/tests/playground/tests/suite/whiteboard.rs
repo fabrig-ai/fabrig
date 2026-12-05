@@ -221,6 +221,9 @@ pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
 
     go(page, Address::Inbox { filter: Filter { project: Some(PROJECT), ..Filter::ALL } });
     see(page, QUESTION);
+    let question =
+        page.wait(&Find::exactly_named(Role::Link, QUESTION), Some(&Act::Press), BOUND).expect("question link");
+    page.act(question, Act::Press).expect("open the question's page");
     for choice in [LAST, BOTH] {
         page.wait(&Find::exactly_named(Role::Button, choice), Some(&Act::Press), BOUND).expect("question choice");
     }

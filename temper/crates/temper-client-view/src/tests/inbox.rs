@@ -109,9 +109,8 @@ fn a_partys_amendment_draws_its_target_specification_authorities_and_offered_wit
     }
 }
 #[test]
-#[expect(clippy::disallowed_methods, reason = "the test locates the proposal's read, controls and send")]
+#[expect(clippy::disallowed_methods, reason = "the test locates the proposal's read, controls and return to the list")]
 fn withdrawing_an_open_amendment_confirms_then_returns_to_the_list_when_its_row_goes() {
-    use jig_client::{Down, UnlinkedRequest, Up};
     use skein_lib::{List, Wall};
     use skein_ui::Shortcut;
     use temper_client_domain::{
@@ -168,29 +167,7 @@ fn withdrawing_an_open_amendment_confirms_then_returns_to_the_list_when_its_row_
     let withdraw =
         dialog.iter().find(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Withdraw")).unwrap().id;
     page.event(Event::Act { action: crate::act(&mut view, withdraw, Act::Press).unwrap() });
-    let attempt = page
-        .out
-        .iter()
-        .find_map(|request| {
-            if let Request::Unlinked {
-                request: UnlinkedRequest::Down { down: Down::Send { attempt, request: jig_client::Ask::Jig(ask), .. } },
-            } = request
-            {
-                assert_eq!(**ask, c::Ask::Withdraw { project: fixtures::PROJECT, proposal: key.number });
-                Some(*attempt)
-            } else {
-                None
-            }
-        })
-        .expect("the confirm button sends Withdraw");
-    page.up(Up::Answer {
-        attempt,
-        envelope: skein_lib::RequestEnvelope::Final,
-        answer: Some(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Withdrawn {
-            proposal: key.number,
-        })))),
-        why: None,
-    });
+    acknowledge_withdrawal(&mut page, key.number);
     assert_eq!(page.root.pages().address(), &detail);
     let view = fixtures::browser_page_view(&page.root);
     let nav = &view.tree().nodes()[styled(view.tree(), look::NEED_NAV)];
@@ -218,6 +195,36 @@ fn withdrawing_an_open_amendment_confirms_then_returns_to_the_list_when_its_row_
     assert_eq!(main.role, Role::Main);
     assert!(!view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::NEED_NAV)));
     assert!(skein_lib::bytes::find(&fixtures::text(view.tree()), AMEND).is_none());
+}
+
+#[expect(clippy::disallowed_methods, reason = "the test locates the withdrawal request to answer it")]
+fn acknowledge_withdrawal(page: &mut fixtures::ReadPage, proposal: u64) {
+    use jig_client::{Down, UnlinkedRequest, Up};
+    use temper_client_domain::Request;
+
+    let attempt = page
+        .out
+        .iter()
+        .find_map(|request| {
+            if let Request::Unlinked {
+                request: UnlinkedRequest::Down { down: Down::Send { attempt, request: jig_client::Ask::Jig(ask), .. } },
+            } = request
+            {
+                assert_eq!(**ask, c::Ask::Withdraw { project: fixtures::PROJECT, proposal });
+                Some(*attempt)
+            } else {
+                None
+            }
+        })
+        .expect("the confirm button sends Withdraw");
+    page.up(Up::Answer {
+        attempt,
+        envelope: skein_lib::RequestEnvelope::Final,
+        answer: Some(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Withdrawn {
+            proposal,
+        })))),
+        why: None,
+    });
 }
 
 #[test]
