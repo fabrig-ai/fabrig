@@ -169,6 +169,8 @@ fn live_layout(
 }
 
 const IMPLEMENTER: u32 = 2;
+const COORDINATOR: u32 = 5;
+const QUESTION_PART: usize = 1;
 
 /// Release the named stock defaults, holding prior charter revisions for live tasks.
 #[expect(clippy::too_many_lines, reason = "the release comparison names every allowed setting row change")]
@@ -184,17 +186,17 @@ fn stock_release(
     use skein_lib::Reader;
     const STATUS: u32 = 9;
     const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
-    // Each number is paired with the parts whose words change in addition to the shared words.
-    const CHARTERS: [(u32, &[usize]); 9] = [
-        (IMPLEMENTER, &[]),
-        (5, &[1]), // The goal's shared and question-wake instructions change.
-        (STATUS, &[]),
-        (11, &[]), // Ask temper points to .temper/ways.toml for what reaches a person.
-        (13, &[1]),
-        (14, &[0, 1]), // Triager also gains the holding lines on the first wake.
-        (15, &[1]),
-        (16, &[1]),
-        (CHAT, &[]),
+    // Charter number, whether shared instructions change, and which parts change.
+    const CHARTERS: [(u32, bool, &[usize]); 9] = [
+        (IMPLEMENTER, true, &[]),
+        (COORDINATOR, true, &[QUESTION_PART]), // The goal's shared and question-wake instructions change.
+        (STATUS, true, &[]),
+        (11, true, &[]), // Ask temper points to .temper/ways.toml for what reaches a person.
+        (13, true, &[1]),
+        (14, true, &[0, 1]), // Triager also gains the holding lines on the first wake.
+        (15, true, &[1]),
+        (16, true, &[1]),
+        (CHAT, true, &[]),
     ];
     let key = |setting| keys::encode(&Key::Core(CoreKey::Settings(setting)), 64).expect("settings key").into_vec();
     let default_key = |number| key(settings::Key::Default(settings::Setting::Charter(number)));
@@ -225,7 +227,7 @@ fn stock_release(
     // named charter needs that release from its source default, not the result.
     let charters: Vec<_> = CHARTERS
         .into_iter()
-        .filter(|&(number, _)| {
+        .filter(|&(number, _, _)| {
             let old = read_default(&source.serving(&default_key(number)).expect("source charter"));
             let wire::Value::Charter(old) = &old.value else { panic!("source charter default") };
             let stock = stock.charters.iter().find(|c| c.number == number).expect("stock charter");
@@ -264,7 +266,7 @@ fn stock_release(
     };
     let expected_settings: Vec<_> = charters
         .iter()
-        .map(|&(n, _)| settings::Setting::Charter(n))
+        .map(|&(n, _, _)| settings::Setting::Charter(n))
         .chain(defaults.iter().map(|(setting, _, _)| *setting))
         .collect();
     let recorded_settings: Vec<_> = recorded.items.iter().map(|item| item.setting).collect();
@@ -273,7 +275,7 @@ fn stock_release(
     let mut changed = std::collections::BTreeSet::from([held]);
     release_agents(source, target, newest, &recorded.applications, &mut changed);
     let models = if charters.is_empty() { Vec::new() } else { source_models(before, source, &limits.settings, &names) };
-    for ((number, parts), item) in charters.into_iter().zip(charter_items) {
+    for ((number, shared_changes, parts), item) in charters.into_iter().zip(charter_items) {
         let setting = settings::Setting::Charter(number);
         assert_eq!(item.setting, setting);
         assert_eq!(item.replaced, settings::Replaced::Default);
@@ -284,7 +286,7 @@ fn stock_release(
         let prior = expected.revision;
         let wire::Value::Charter(charter) = &mut expected.value else { panic!("charter default") };
         assert_eq!(charter.number, number);
-        release_words(charter, stock, parts);
+        release_words(charter, stock, shared_changes, parts);
         if number == STATUS {
             // The status agent reads its project's live work itself (temper/docs/design/domain/forge/attention.md, 3).
             assert_eq!(charter.policy.tools, 0);
@@ -316,7 +318,9 @@ fn stock_release(
             "the old resolved charter is kept whole"
         );
 
-        old.policy.instructions.clone_from(&stock.policy.instructions);
+        if shared_changes {
+            old.policy.instructions.clone_from(&stock.policy.instructions);
+        }
         if number == STATUS {
             old.policy.tools = stock.policy.tools;
         }
@@ -520,9 +524,15 @@ fn release_executors(value: &mut jig_protocol_store::settings_v3::Value) {
 fn release_words(
     charter: &mut jig_protocol_store::settings_v3::Charter,
     stock: &jig_domain_core::Charter,
+    shared_changes: bool,
     parts: &[usize],
 ) {
-    assert_ne!(charter.policy.instructions, stock.policy.instructions);
+    assert_eq!(
+        charter.policy.instructions != stock.policy.instructions,
+        shared_changes,
+        "charter {} shared instructions change only as named",
+        stock.number
+    );
     if stock.number == IMPLEMENTER {
         const NEXT: &str = " `finish` runs the delivery checks.";
         const SENTENCE: &str = " Run checks in the foreground unless you have other work; if `shell` yields, collect its exit with `job`, not `wait`.";
@@ -530,7 +540,9 @@ fn release_words(
         let expected = old.replacen(NEXT, &format!("{SENTENCE}{NEXT}"), 1);
         assert_eq!(stock.policy.instructions.as_ref(), expected.as_bytes(), "only the test rule gains a sentence");
     }
-    charter.policy.instructions.clone_from(&stock.policy.instructions);
+    if shared_changes {
+        charter.policy.instructions.clone_from(&stock.policy.instructions);
+    }
     assert_eq!(charter.parts.as_slice().len(), stock.parts.len());
     for (index, (old, new)) in charter.parts.iter_mut().zip(&stock.parts).enumerate() {
         assert_eq!(old.on, new.on.0, "charter {} part {index} keeps its wake", stock.number);
@@ -542,9 +554,50 @@ fn release_words(
             stock.number
         );
         if changes {
+            if stock.number == COORDINATOR && index == QUESTION_PART {
+                release_question(&old.instructions, &new.instructions);
+            }
             old.instructions.clone_from(&new.instructions);
         }
     }
+}
+
+fn release_question(old: &[u8], stock: &[u8]) {
+    const EDITS: [(&str, &str); 3] = [
+        (
+            "An implementer checks its spec, asks, then waits idle: answer or defer before you go on with anything else. Read its words, question and only the cited code or design.",
+            "An implementer checks its spec before asking, then waits idle: answer before you go on with anything else. Read its words, question and only the code or design they cite.",
+        ),
+        (
+            concat!(
+                "  defer the question until the dependency ends; answer only once it lands.\n",
+                "  The engine relays your answer at once to the producer that started from it;\n",
+                "  its next run first merges g's landing tip, then delivers.\n",
+                "- **A question you can't answer yet:** defer it, with `message`'s `defer` form\n",
+                "  to its asker, naming what you wait for (the answer to the question you\n",
+                "  passed up, a task, or a time) and why. Never leave a question open without\n",
+                "  answering or deferring it.",
+            ),
+            concat!(
+                "  `subscribe` to the dependency; answer only once it lands. The engine relays your\n",
+                "  answer at once to the producer that started from it; its next run first merges\n",
+                "  g's landing tip, then delivers.",
+            ),
+        ),
+        (
+            "\n\nRecord each answer, and whether the design changed, in your report note.",
+            concat!(
+                "\n- Never answer what you have not settled; an unresolved choice of your person's parks only what it names.\n",
+                "\nRecord each answer, and whether the design changed, in your report note.",
+            ),
+        ),
+    ];
+    let mut expected = core::str::from_utf8(old).expect("kept coordinator question words").to_owned();
+    for (old, new) in EDITS {
+        assert_eq!(expected.matches(old).count(), 1, "each named question edit has one source");
+        expected = expected.replacen(old, new, 1);
+    }
+    assert!(expected.as_bytes() == stock, "only the named edits change the coordinator's question part");
 }
 
 fn source_models(
