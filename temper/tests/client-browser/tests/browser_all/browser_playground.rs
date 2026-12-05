@@ -147,7 +147,8 @@ fn whiteboard_arrives_on_the_built_playground() {
         Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, b"Try the playground") }),
         see(Find::text(b"playground/whiteboard")),
         Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Link, b"Work") }),
-        see(Find::text(b"Landed, last 24 h")),
+        // Work's visible heading is uppercased by the browser stylesheet.
+        see(Find::text(b"LANDED, LAST 24 H")),
         see(Find::text(b"Offline mode")),
         Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Link, b"Home") }),
         see(Find::text(b"7 landed today, Offline mode is three fifths done, and one question waits for you.")),
