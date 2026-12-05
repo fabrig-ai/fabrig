@@ -164,8 +164,9 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
 - **Its page on the web,** opened as `/open` opens a page (`README.md`,
   2, *`/open`*), which opens the same page for the row picked: a
   chat's, `/chats/T`; a piece's, `/tasks/T`; a need's, Needs you for
-  the project, `/needs?project=P`, whatever its kind, the page the
-  walk's "Open it on the web" opens (`launchpad.md`, 6); a role's, Team
+  the project, `/<project>/needs` (`../../web/addresses.md`, 1), whatever
+  its kind, the page the walk's "Open it on the web" opens
+  (`launchpad.md`, 6); a role's, Team
   with the role open, `Team { project, role: Some(task) }`, as a talk
   with it opens (`README.md`, 2, *`/open`*). Opening a page leaves the
   launchpad as it stands: the row stays picked, the list holding the
