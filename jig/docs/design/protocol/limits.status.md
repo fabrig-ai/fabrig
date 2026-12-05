@@ -12,5 +12,3 @@
   and a `u32` byte ceiling (`jig/crates/jig-protocol-config/src/clients.rs`,
   `public_index_bytes`), rather than the process's fit check, because
   configuration has no per-process estimate.
-- **Not yet:** 9, *A person's words*: `people.words` following the message
-  bound, and the formats' ceiling of 262,144 bytes [in flight: change 35324].

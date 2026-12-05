@@ -37,5 +37,3 @@ read's head explicit.
   `CHATBAR`, and they stand renamed `AGENT_PAGE` and `TASKBAR`, with `ENTRY` and
   `COMPOSER_AREA` kept, because an agent's task's page still draws them and the
   request keeps to chats' pages.
-- **Not yet:** 4: the Leave toast's "status" and a Now written as the
-  quiet "Updated its status: " row [in flight: change 35310].

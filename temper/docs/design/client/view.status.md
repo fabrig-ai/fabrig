@@ -63,5 +63,3 @@
   draws none of these, and the browser shows it only while it says "Offline", by a
   rule the request's overlay lacks. The terminal's first line prints the region's
   word (`line.md`, 4), and the story worlds read "Live" there.
-- **Not yet:** 4: `people.words` 106,462 on a box, its message bound [in
-  flight: change 35324].

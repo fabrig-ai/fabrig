@@ -4,6 +4,3 @@
 
 - **Not yet:** 1, *Its commands*: no `/web` in front [in flight: change
   8716].
-- **Not yet:** 1, *its status*, *A status written*, *The box* and *Leaving*:
-  the words "Status, HH:MM: ", the quiet "↻ Updated its status: " row,
-  "updates its status" [in flight: change 35310].

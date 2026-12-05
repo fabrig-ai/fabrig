@@ -7,6 +7,3 @@
 - **Not yet:** 2 and 4: a standing task never told that nothing is awaited, its finish committed as parked with its `Stood` line, ended by a cancel alone, held by no stall's bound; its budget carved again at a period's start and at a run's end, a hold for its budget lifted by its renewal.
 - **Not yet:** 5: sessions: a resuming charter's parts, a session begun at a claim, judged at a wake by a pure function, closed at a park, ended by a move or an amendment of its instructions, its tries started again, its record across a restart.
 - **Not yet:** 6 and 2: a standing task's own note scope, its Now whole in every brief within `brief_core_budgets.now`, and its brief with no contract and no transcript tail but a retry's.
-- **Not yet:** 6, *Its headline*: `headline` required on a standing
-  task's own Now, the refusal `Headline`, the headline made the Now's
-  first line [in flight: change 35312].
