@@ -498,6 +498,13 @@ program backend sends none of these messages, keeping its own history
   the original call. A pending replacement can expire or be cancelled
   without sending; the session gets one terminal. The replacement and
   all other failures follow the ordinary policy.
+- **The summary option takes no room.** Derived room, startup framing
+  and the guard measure the ordinary request, without the summary
+  option, so briefs and wakes are sized as if it were never asked. At
+  dispatch, when the request with the option passes a request or head
+  limit the ordinary one fits, the same call is measured and sent
+  without it. This is local: no provider call, no refusal notice and
+  nothing remembered.
 - **A failure's detail is the operator's.** The provider's text goes up
   with the failure, within skein's failure detail (limits-derivation.md, 1.2). The
   operator's line on standard error shows it clipped (limits.md, 2.4),
