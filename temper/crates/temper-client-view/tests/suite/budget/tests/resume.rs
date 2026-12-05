@@ -57,7 +57,7 @@ fn changed_subject(subject: &w::Owned, changed_status: bool) -> bool {
     }
     let subject = w::Subject::decode(&w::CEILINGS, &mut Reader::new(&subject.record)).unwrap();
     if let w::Subject::Tasks(tasks) = subject {
-        tasks.query.label == Some(fixture::GOALS)
+        tasks.query.work_roots || (!changed_status && tasks.query.label == Some(fixture::GOALS))
     } else if let w::Subject::Inbox(inbox) = subject {
         inbox.project == Some(PROJECT)
     } else {
@@ -97,14 +97,7 @@ fn reopened(
         firsts.push(first);
     }
     assert!(held.is_empty(), "every frame and page watch reopens");
-    assert_eq!(
-        deliveries,
-        match (changed, project.status.red) {
-            (false, _) => 0,
-            (true, false) => 2,
-            (true, true) => 3,
-        }
-    );
+    assert_eq!(deliveries, if changed { 3 } else { 0 });
     firsts
 }
 
@@ -210,7 +203,8 @@ fn changed_rows_and_needs_draw_from_the_resume_batch() {
             project,
             |project| {
                 project.goals[usize::from(!home)].chip.title = kit::task::document_words(TITLE);
-                add_need(project, added, if home { 101 } else { 3000 });
+                let selected = if home { 101 } else { project.milestones[0].chip.task };
+                add_need(project, added, selected);
                 if !home {
                     project.status.red = true;
                 }
@@ -223,7 +217,7 @@ fn changed_rows_and_needs_draw_from_the_resume_batch() {
             home::assert_progress_piece(page.view.tree(), TITLE);
             assert!(page.root.pages().goals().unwrap().needs_person(101));
         } else {
-            assert!(work_need_drawn(page.view.tree()), "the milestone draws the nested goal's needs state");
+            assert!(work_need_drawn(page.view.tree()), "the gathering root draws its selected need");
             contains(&main, "main red");
         }
     });

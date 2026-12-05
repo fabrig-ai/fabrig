@@ -1,4 +1,4 @@
-//! Work keeps one project's lists across its filters, then releases them for another
+//! Work holds its own roots and shares the project's facts with Home
 //! (temper/docs/design/client/pages/README.md and temper/docs/design/client/view-navigation.md, 1;
 //! temper/docs/design/testing/checks.md, 3).
 use jig_client::{Handle, Latest, contract as c};
@@ -309,28 +309,36 @@ fn filter(label: &[u8]) -> Find {
         .within(Box::new([Target::ExactRole { role: Role::Navigation, name: b"Work's filters".as_slice().into() }]))
 }
 
-fn handles(world: &ClientWorld, person: ClientId) -> [Handle; 3] {
-    let root = world.root(person).person();
-    let pages = root.pages();
-    let goals = pages.goals().expect("goals open").live;
-    let chats = pages.chats().expect("chats open").live;
-    // This world's first page has allocated at most its handle bound. Find the
-    // changes document by its type, without depending on its allocation order.
-    let bound = u64::from(client_limits().client.domain.handles);
-    let changes = (goals.number..goals.number + bound)
-        .find_map(|number| {
-            let handle = Handle { number, ..goals };
-            if let Some(document) = root.client().document(handle)
-                && let Some(Latest::Family(record)) = document.latest
-                && temper_client_domain::forge::changes::panel(record, client_limits().forge).is_some()
-            {
-                Some(handle)
-            } else {
-                None
-            }
+fn documents(world: &ClientWorld, person: ClientId) -> impl Iterator<Item = (Handle, &Latest)> {
+    use temper_client_domain::owner::Owner;
+    // Page handles in these scenarios all fit below this bound; rail's reserved handles are not the page's.
+    const HANDLES: u64 = 256;
+    let client = world.root(person).person().client();
+    (1..HANDLES).filter_map(|number| {
+        let handle = Handle { asker: Owner::Pages.asker(), number };
+        Some((handle, client.document(handle)?.latest?))
+    })
+}
+
+fn root_head(world: &ClientWorld, person: ClientId) -> (Handle, c::Tasks) {
+    documents(world, person)
+        .find_map(|(handle, latest)| {
+            let Latest::Jig(c::Delivery::Tasks(head)) = latest else { return None };
+            head.rows
+                .iter()
+                .any(|row| temper_client_domain::parts::work(row).is_some())
+                .then(|| (handle, head.as_ref().clone()))
         })
-        .expect("changes open");
-    [goals, changes, chats]
+        .expect("Work root window with engine-made parts")
+}
+
+fn changes_handle(world: &ClientWorld, person: ClientId) -> Handle {
+    documents(world, person)
+        .find_map(|(handle, value)| {
+            let Latest::Family(record) = value else { return None };
+            temper_client_domain::forge::changes::panel(record, client_limits().forge).map(|_| handle)
+        })
+        .expect("the project's changes watch")
 }
 
 fn first_project(world: &mut ClientWorld, person: ClientId) {
@@ -357,29 +365,24 @@ fn first_project(world: &mut ClientWorld, person: ClientId) {
 }
 
 #[test]
-fn work_keeps_one_projects_lists_across_filters_then_switches_projects() {
+fn work_releases_its_roots_on_other_filters_and_switches_projects() {
     let mut world = world();
     let all = Address::Work { project: FIRST, filter: WorkFilter::All };
     world.front().next_client_limits(client_limits());
     let person = world.client_with(fixtures::PARTY, all.clone(), client_limits(), client);
     first_project(&mut world, person);
-    assert_eq!(world.front().note_reads, 0, "Work takes reports from row parts");
-    let held = handles(&world, person);
-    let reads = (world.front().engine.loads.len(), world.front().note_reads, world.front().open_watches());
-    for (label, address, shown, hidden) in [
-        (b"Goals".as_slice(), Address::Goals { project: FIRST, filter: GoalsFilter::All }, FIRST_GOAL, FIRST_CHAT),
-        (b"All".as_slice(), all.clone(), FIRST_GOAL, SECOND_GOAL),
-    ] {
-        world.go(person, address.clone());
-        run(&mut world, person, vec![see(Find::text(shown)), gone(Find::text(hidden))]);
-        assert_eq!(world.root(person).person().pages().address(), &address, "{label:?} is a move");
-        assert_eq!(handles(&world, person), held, "{label:?} keeps all three reads");
-        assert_eq!(
-            (world.front().engine.loads.len(), world.front().note_reads, world.front().open_watches()),
-            (reads.0, reads.1, if address == all { reads.2 } else { reads.2 - 1 }),
-            "{label:?} keeps the lists, while only Work watches the branch status",
-        );
-    }
+    assert_eq!(world.front().note_reads, 0, "Work takes folded facts from row parts");
+    let roots = root_head(&world, person).0;
+    let changes = changes_handle(&world, person);
+    assert!(world.root(person).person().pages().goals().is_none());
+    world.go(person, Address::Goals { project: FIRST, filter: GoalsFilter::All });
+    run(&mut world, person, vec![see(Find::text(FIRST_GOAL)), gone(Find::text(FIRST_CHAT))]);
+    assert!(world.root(person).person().client().document(roots).is_none());
+    assert_eq!(changes_handle(&world, person), changes);
+    world.go(person, all.clone());
+    first_project(&mut world, person);
+    assert_ne!(root_head(&world, person).0, roots);
+    assert_eq!(changes_handle(&world, person), changes);
     // The sign-off wait supplies no Work filter; the shared chats route still opens.
     world.go(person, Address::Chats { filter: ChatsFilter::All });
     run(
@@ -390,7 +393,7 @@ fn work_keeps_one_projects_lists_across_filters_then_switches_projects() {
     assert_eq!(world.root(person).person().pages().address(), &Address::Chats { filter: ChatsFilter::All });
     world.go(person, all);
     run(&mut world, person, vec![see(Find::named(Role::Link, FIRST_GOAL)), gone(Find::text(FIRST_CHAT))]);
-    let first_handles = handles(&world, person);
+    let first_handles = [root_head(&world, person).0, changes_handle(&world, person)];
     run(
         &mut world,
         person,
@@ -448,14 +451,13 @@ fn work_number(world: &ClientWorld, person: ClientId) -> Option<&[u8]> {
         .and_then(|node| node.name.as_deref())
 }
 
-fn assert_tenth_work_line(world: &ClientWorld, person: ClientId) {
+fn assert_tenth_work_line(world: &ClientWorld, person: ClientId, state: &[u8]) {
     let nodes = world.tree(person).nodes();
     assert!(
         nodes
             .iter()
             .any(|node| node.role == (Role::Heading { level: 1 }) && node.name.as_deref() == Some(b"10 in flight."))
     );
-    assert!(nodes.iter().any(|node| node.role == Role::Link && node.name.as_deref() == Some("Goals · 10".as_bytes())));
     let (at, flight) = nodes
         .iter()
         .enumerate()
@@ -471,10 +473,10 @@ fn assert_tenth_work_line(world: &ClientWorld, person: ClientId) {
             row.iter().any(|node| node.role == Role::Link && node.name.as_deref() == Some(TENTH))
                 && row.iter().any(|node| {
                     node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_STATE)
-                        && node.text.iter().any(|run| run.text.as_ref() == b"moving")
+                        && node.text.iter().any(|run| run.text.as_ref() == state)
                 })
         }),
-        "In flight has the tenth goal's own moving line"
+        "In flight has the tenth goal's own {state:?} line"
     );
 }
 
@@ -504,7 +506,8 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
     let root = world.root(person).person();
     let tiles = temper_client_domain::pages::home::dashboard::facts(root, FIRST, None);
     assert_eq!(work_number(&world, person), Some(b"9".as_slice()), "the Dashboard holds {:?}", tiles.work);
-    let (handle, before) = goal_head(&world, person);
+    let (handle, before) = root_head(&world, person);
+    let changes = changes_handle(&world, person);
     assert!(before.more);
     assert_eq!(before.rows.len(), LIVE_WINDOW);
     assert!(before.live_tail.is_some());
@@ -514,7 +517,7 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
     let tenth = fixtures::start_report_work(world.front(), FIRST, 79, TENTH, Some(20));
     let outcome = world.run(Until::Time(world.now().saturating_add(Duration::from_secs(3))));
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
-    let (after_handle, after) = goal_head(&world, person);
+    let (after_handle, after) = root_head(&world, person);
     assert_eq!(after_handle, handle, "the open Dashboard keeps its watch");
     assert_eq!(after.rows.as_slice(), before.rows.as_slice());
     assert_eq!((after.more, after.ended_mark), (before.more, before.ended_mark));
@@ -555,7 +558,12 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
     world.go(person, Address::Work { project: FIRST, filter: WorkFilter::All });
     let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
-    assert_tenth_work_line(&world, person);
+    assert_tenth_work_line(&world, person, b"moving");
+    assert_eq!(root_head(&world, person).0, handle, "Home to Work keeps the root watch");
+    assert_eq!(changes_handle(&world, person), changes);
+    assert!(world.root(person).person().pages().goals().is_none(), "Work does not keep Home Progress's lists");
+
+    paused_delegate_reaches_work_and_home(&mut world, person, tenth, handle);
 
     world.go(person, Address::Goals { project: FIRST, filter: GoalsFilter::Live });
     run(
@@ -567,5 +575,38 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
             see(Find::named(Role::Link, TENTH)),
         ],
     );
-    assert_eq!(goal_head(&world, person).0, handle, "Work and Goals reuse Dashboard's rows");
+    assert!(world.root(person).person().client().document(handle).is_none(), "Goals releases the Work root list");
+    assert!(goal_head(&world, person).1.more);
+}
+
+fn paused_delegate_reaches_work_and_home(world: &mut ClientWorld, person: ClientId, tenth: u64, handle: Handle) {
+    // Only the delegate is held. The root's paused state originates in the engine's WorkPart.
+    let child = fixtures::delegate_report(world.front(), tenth);
+    ask(
+        world.front(),
+        80,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(FIRST),
+            jig_domain_contract::ops::Op::Stop { task: child, reason: b"Pause the review".as_slice().into() },
+        ),
+    );
+    let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    assert_tenth_work_line(world, person, b"paused");
+    assert_eq!(root_head(world, person).0, handle);
+    world.go(person, Address::Home { project: FIRST });
+    let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    assert_eq!(root_head(world, person).0, handle, "Work to Home keeps the root watch");
+    assert_eq!(work_number(world, person), Some(b"10".as_slice()));
+    let tiles = temper_client_domain::pages::home::dashboard::facts(world.root(person).person(), FIRST, None);
+    assert!(
+        tiles
+            .work
+            .expect("Work tile fits")
+            .expect("Work tile is ready")
+            .rows
+            .iter()
+            .any(|row| row.state == temper_client_domain::pages::work::WorkState::Paused && row.count == 1)
+    );
 }

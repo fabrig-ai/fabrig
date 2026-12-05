@@ -614,10 +614,6 @@ impl Milestones {
         }
         if self.answered { Some(false) } else { None }
     }
-    pub(super) fn usable(&self, client: &Client) -> bool {
-        self.live_list.query.is_none()
-            || (self.live_list.rows(client, self.live).is_some() && self.ended_read.usable(client, self.live))
-    }
     /// The project's milestone list has answered; a project without its template has none.
     #[must_use]
     pub fn known(&self, client: &Client) -> bool {

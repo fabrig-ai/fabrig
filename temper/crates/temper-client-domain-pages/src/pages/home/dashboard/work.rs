@@ -1,12 +1,12 @@
-//! The Work tile counts Work's placed In flight cards (temper/docs/design/client/pages/home.md, 1.1, Work).
+//! The Work tile counts Work's live way roots (temper/docs/design/client/pages/home.md, 1.1, Work).
 use super::{LINGER, name_slots};
 use crate::pages::{
-    Root, changes,
+    Root,
     work::{self, WorkState},
 };
 use core::cmp::Reverse;
-use jig_client::{State, TooLarge};
-use skein_lib::{List, Map, Time, Wall, earliest};
+use jig_client::TooLarge;
+use skein_lib::{List, Map, Time, earliest};
 
 const STATES: [WorkState; 8] = [
     WorkState::NeedsYou,
@@ -183,71 +183,31 @@ fn fire(until: &mut Option<Time>, now: Time) -> bool {
 }
 
 /// Don't turn a missing or refused source into a usable zero just because Work can place its other rows.
-pub(super) fn counts(root: &dyn Root, project: u32, wall: Wall) -> Result<Option<Counts>, TooLarge> {
-    let pages = root.pages();
-    let client = root.client();
-    let (Some(goals), Some(milestones), Some(chats), Some(changes), Some(needs)) =
-        (pages.goals(), pages.milestones(), pages.chats(), pages.changes(), &pages.needs().project)
-    else {
-        return Ok(None);
-    };
-    if pages.project() != Some(project) || needs.number != project || changes.project != project {
-        return Ok(None);
+pub(super) fn counts(root: &dyn Root, project: u32) -> Result<Option<Counts>, TooLarge> {
+    if let Some(refused) = work::flight_refusals(root, project).into_iter().flatten().next() {
+        return Err(refused);
     }
-    if let Some(refused) = [
-        goals.too_large(client),
-        milestones.too_large(client),
-        chats.too_large(client),
-        changes.too_large(client),
-        pages.needs().project_too_large(client, project),
-    ]
-    .into_iter()
-    .flatten()
-    .next()
+    if let Some(changes) = root.pages().changes()
+        && let Some(refused) = changes.too_large(root.client())
     {
         return Err(refused);
     }
-    let changes_shown = match changes.state() {
-        changes::State::Shown(_) => true,
-        changes::State::Loading | changes::State::Ended => false,
-    };
-    if !goals.usable(client)
-        || !milestones.usable(client)
-        || !chats.usable(client)
-        || !usable_needs(root, needs)
-        || !changes_shown
-    {
-        return Ok(None);
-    }
-    let Some(facts) = work::facts(root, project) else { return Ok(None) };
-    let work = work::place(&facts, wall);
-    if !work.known {
+    let Some(flight) = work::flight(root, project) else { return Ok(None) };
+    if !flight.usable {
         return Ok(None);
     }
     let mut by_state = [0_u32; STATES.len()];
     let mut reds = 0_u32;
-    for card in &work.in_flight {
-        reds = reds.checked_add(u32::from(card.reds_owed > 0)).expect("in flight count fits");
-        let class = work::state(root, &facts, card);
+    for piece in &flight.pieces {
+        reds = reds.checked_add(u32::from(piece.reds_owed > 0)).expect("in flight count fits");
         for (state, count) in STATES.into_iter().zip(&mut by_state) {
-            if state == class {
+            if state == piece.state {
                 *count = count.checked_add(1).expect("in flight count fits");
                 break;
             }
         }
     }
-    Ok(Some(Counts { total: work.in_flight.len(), by_state, reds }))
-}
-
-fn usable_needs(root: &dyn Root, needs: &crate::pages::needs::Project) -> bool {
-    if !needs.ended
-        && let Some(document) = root.client().document(needs.handle)
-        && document.state != State::Ended
-        && needs.latest(root.client()).is_some()
-    {
-        return true;
-    }
-    false
+    Ok(Some(Counts { total: flight.pieces.len(), by_state, reds }))
 }
 
 #[cfg(test)]

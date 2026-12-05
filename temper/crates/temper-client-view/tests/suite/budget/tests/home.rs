@@ -141,7 +141,10 @@ pub(super) fn cold(project: &Project, kept: List<jig_client::Record>, look_first
 fn assert_lists(batch: &w::Batch) {
     assert_eq!(
         page_members(batch),
-        ["watch 8", "read 8", "status", "summary", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes"]
+        [
+            "watch 8", "read 8", "roots", "status", "ways", "summary", "needs", "watch 9", "read 9", "watch 7",
+            "read 7", "changes"
+        ]
     );
 }
 

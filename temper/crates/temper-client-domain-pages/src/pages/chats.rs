@@ -422,9 +422,6 @@ impl Chats {
     pub fn known(&self, client: &Client) -> bool {
         self.live_list.query.is_none() || (self.page_answered && self.live_answered(client))
     }
-    pub(super) fn usable(&self, client: &Client) -> bool {
-        self.live_list.query.is_none() || (self.live(client).is_some() && self.ended_read.usable(client, self.live))
-    }
     pub(super) fn delivered(&self, client: &Client, project: u32) -> bool {
         let Some(query) = &self.live_list.query else { return false };
         query.project == Some(project) && self.page_delivered && self.live_answered(client)

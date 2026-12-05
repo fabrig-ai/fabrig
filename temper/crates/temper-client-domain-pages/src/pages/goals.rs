@@ -243,9 +243,7 @@ struct Row {
     milestone: Option<u64>,
     report: Option<report::Report>,
     attention: Option<temper_client_protocol_wire::v1::Attention>,
-    closing: temper_client_protocol_wire::v1::GoalClosing,
     reds_owed: u32,
-    live_tasks: Option<u32>,
 }
 
 #[derive(Debug)]
@@ -475,18 +473,8 @@ impl Goals {
                     }),
                     None => None,
                 };
-                rows.insert(
-                    line.chip.task,
-                    Row {
-                        milestone,
-                        report,
-                        attention: part.attention,
-                        closing: part.closing,
-                        reds_owed,
-                        live_tasks: part.live_tasks,
-                    },
-                )
-                .expect("live and ended goal rows fit");
+                rows.insert(line.chip.task, Row { milestone, report, attention: part.attention, reds_owed })
+                    .expect("live and ended goal rows fit");
             }
         }
         self.rows = rows;
@@ -496,9 +484,6 @@ impl Goals {
     pub fn known(&self, client: &Client) -> bool {
         self.live_list.query.is_none()
             || (self.page_answered && (self.live_list.answered() || self.too_large(client).is_some()))
-    }
-    pub(super) fn usable(&self, client: &Client) -> bool {
-        self.live_list.query.is_none() || (self.live(client).is_some() && self.ended_read.usable(client, self.live))
     }
     /// The project's needs watch has delivered or been refused.
     #[must_use]
@@ -525,10 +510,6 @@ impl Goals {
     #[must_use]
     pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
         client.document(self.live)?.too_large
-    }
-    #[must_use]
-    pub(super) fn live_tasks(&self, task: u64) -> Option<u32> {
-        self.rows.get(&task)?.live_tasks
     }
     #[must_use]
     pub fn live(&self, client: &Client) -> Option<&List<c::TaskLine>> {
@@ -582,9 +563,6 @@ impl Goals {
     }
     pub(super) fn attention(&self, task: u64) -> Option<&temper_client_protocol_wire::v1::Attention> {
         self.rows.get(&task)?.attention.as_ref()
-    }
-    pub(super) fn closing(&self, task: u64) -> Option<&temper_client_protocol_wire::v1::GoalClosing> {
-        Some(&self.rows.get(&task)?.closing)
     }
     pub(super) fn reds_owed(&self, task: u64) -> u32 {
         if let Some(row) = self.rows.get(&task) { row.reds_owed } else { 0 }

@@ -3395,9 +3395,36 @@ use home::dashboard::WorkState;
 
 fn work_opening() -> (Fixture, Queue<Request>, u32) {
     let mut limits = f::limits();
-    // Leave room for all three ended lists while the opening fixture holds its other reads unanswered.
+    // Leave room for Home Progress's ended lists while the opening fixture holds its other reads unanswered.
     limits.client.domain.reads = 12;
-    progress_opening_with_limits(limits)
+    let (mut f, opening, label) = progress_opening_with_limits(limits);
+    let ways = project_ways::watch(f::PROJECT, &limits.forge);
+    let mut name = None;
+    for request in &opening {
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
+            && Some(subject) == ways.as_ref()
+        {
+            name = Some(*watch);
+        }
+    }
+    up(
+        &mut f.root,
+        Up::FamilyDelivered {
+            watch: name.expect("Home's project ways watch"),
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::ways_panel(&temper_fixtures::client_documents::offered_ways(
+                    f::PROJECT,
+                    &[b"goal", b"gather", b"change"],
+                )),
+            },
+            digest: [0; 32],
+        },
+    );
+    (f, opening, label)
 }
 
 fn task_list_watch(opening: &Queue<Request>, part: u32) -> Token {
@@ -3428,11 +3455,10 @@ fn work_list_at(f: &mut Fixture, watch: Token, now: Time, rows: &[c::TaskLine]) 
 
 #[expect(clippy::disallowed_methods, reason = "the fixture compares positive states in display order")]
 fn check_work_tile(fixture: &Fixture, count: u32, states: &[(WorkState, u32)], reds: u32) {
-    let facts = pages::work::facts(&fixture.root, f::PROJECT).unwrap();
-    let work = pages::work::place(&facts, PROGRESS_WALL);
-    assert!(work.known, "{:?}", facts.known);
+    let flight = pages::work::flight(&fixture.root, f::PROJECT).expect("complete Work flight");
+    assert!(flight.usable);
     let tile = tile_facts(fixture, PROGRESS_WALL).work.unwrap().expect("usable Work sources");
-    assert_eq!(tile.count, work.in_flight.len(), "the tile counts placed cards, not source rows");
+    assert_eq!(tile.count, flight.pieces.len(), "the tile counts Work lines, not source rows");
     assert_eq!(tile.count, count);
     assert_eq!(
         tile.rows.iter().filter(|row| row.count > 0).map(|row| (row.state, row.count)).collect::<Box<[_]>>().as_ref(),
@@ -3441,35 +3467,44 @@ fn check_work_tile(fixture: &Fixture, count: u32, states: &[(WorkState, u32)], r
     assert_eq!(tile.reds.map_or(0, |row| row.count), reds);
 }
 
-fn check_work_card(fixture: &Fixture, item: pages::work::Item, state: WorkState, reds: u32) {
-    let facts = pages::work::facts(&fixture.root, f::PROJECT).unwrap();
-    let work = pages::work::place(&facts, PROGRESS_WALL);
-    for card in &work.in_flight {
-        if card.item == item {
-            assert_eq!(card.reds_owed, reds, "{item:?}");
-            assert_eq!(pages::work::state(&fixture.root, &facts, card), state, "{item:?}");
+fn check_work_piece(fixture: &Fixture, task: u64, state: WorkState, reds: u32) {
+    let flight = pages::work::flight(&fixture.root, f::PROJECT).unwrap();
+    for piece in &flight.pieces {
+        if piece.task == task {
+            assert_eq!(piece.reds_owed, reds, "task {task}");
+            assert_eq!(piece.state, state, "task {task}");
             return;
         }
     }
-    unreachable!("no card for {item:?}");
+    unreachable!("no piece for task {task}");
 }
 
 const REDS_OWED: u32 = 2; // Two findings blamed on one piece of work.
 
-fn work_goal(line: &mut c::TaskLine, milestone: Option<u64>, closing: w::GoalClosing, attention: Option<w::Attention>) {
-    work_goal_with_reds(line, milestone, closing, attention, 0);
+fn work_goal(line: &mut c::TaskLine, closing: w::GoalClosing, attention: Option<w::Attention>) {
+    work_goal_with_reds(line, closing, attention, 0);
 }
 
-fn work_goal_with_reds(
+fn work_goal_with_reds(line: &mut c::TaskLine, closing: w::GoalClosing, attention: Option<w::Attention>, reds: u32) {
+    temper_fixtures::client_documents::way_root(line, b"goal");
+    set_work_part(line, closing, attention, None, reds);
+}
+
+fn set_work_part(
     line: &mut c::TaskLine,
-    milestone: Option<u64>,
     closing: w::GoalClosing,
     attention: Option<w::Attention>,
-    reds: u32,
+    live_tasks: Option<w::MilestoneLiveGoals>,
+    reds_owed: u32,
 ) {
-    line.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part_with_work(
-        None, milestone, false, attention, closing, reds,
-    )]));
+    use w::Record;
+    line.parts = List::from_boxed(Box::new([c::RowPart::Value(jig_client::Family {
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        bytes: w::WorkPart { attention, reds_owed, closing, live_tasks, waiting_tasks: 0 }
+            .encode(&w::CEILINGS)
+            .unwrap(),
+    })]));
 }
 
 fn held_part(task: u64, category: jig_client_protocol_wire::HoldCategory) -> w::Attention {
@@ -3496,104 +3531,58 @@ fn hold_goal(goal: &mut c::TaskLine, reason: c::HoldCategory) {
 }
 
 #[test]
-fn dashboard_work_counts_each_placed_card_and_uses_whole_milestone_facts() {
+fn dashboard_work_counts_the_same_way_roots_as_work() {
     use WorkState::{Failed, Landing, Moving, Repairing, Waiting};
-    const CHILD: u64 = 813;
-    const OTHER_CHILD: u64 = 814;
-    const HIDDEN_GOALS: u32 = 1;
-    const COUNT: u32 = 4;
+    use temper_fixtures::client_documents::way_root;
     let (mut f, opening, label) = work_opening();
-    let chat = super::chats::chat_line();
-    deliver_progress_lists(&mut f, &opening, label, false, Some(&chat));
-    let repair = w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci });
-    let mut child = progress_goal(CHILD, b"Preferences layout");
-    work_goal(&mut child, Some(PROGRESS_MILESTONE), w::GoalClosing::None, Some(repair.clone()));
-    let other = progress_goal(OTHER_CHILD, b"Preferences actions");
-    // The part's lines carry no GoalPart. One more goal was cut from the part altogether.
-    let mut listed = child.clone();
-    listed.parts.clear();
-    let lines = [(listed, None), (other, None)];
+    deliver_progress_lists(&mut f, &opening, label, false, None);
+    // A conversation with recipes and a nested member are not Work lines.
+    let mut chat = super::chats::chat_line();
+    way_root(&mut chat, b"chat");
+    chat.flags.conversation = true;
+    let mut member = progress_goal(PROGRESS_DONE, b"Preferences layout");
+    way_root(&mut member, b"gather");
+    member.work = PROGRESS_MILESTONE;
     let mut lone = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    way_root(&mut lone, b"goal");
     lone.chip.phase = c::Phase::Waiting;
-    lone.chip.details.phase = c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: true };
-    let goals = task_list_watch(&opening, wire::GOAL_PART);
-    work_list_at(&mut f, goals, Time::ZERO, &[child, lone]);
-
-    let mut panel = progress_changes(3);
+    lone.chip.details.phase = c::ChipPhase::Waiting { dependencies: List::uncapped(), more: false, holds: true };
+    let mut change = progress_goal(PROGRESS_QUEUED, b"Fix links");
+    way_root(&mut change, b"change");
+    let mut panel = progress_changes(1);
     panel.attending.clear();
-    let queue = panel.queues.get_mut(0).unwrap();
-    queue.way = w::Way::Turn;
-    queue.in_flight = Some(w::TrainLanding {
-        task: TILE_WORK,
-        member: PROGRESS_QUEUED,
-        members: 1,
-        since: PROGRESS_WALL.as_nanos(),
-        step: w::LandingStep::Proving,
-        round: 1,
-        title: PROGRESS_TITLES[0].into(),
-        ready_since: PROGRESS_WALL.as_nanos(),
-        probe: None,
-        goal: None,
-        chat: None,
-        milestone: None,
-    });
-    // The first listed row repeats the in-flight member. The chat and the two
-    // nested goals own the other queued changes.
-    queue.changes.get_mut(1).unwrap().chat =
-        Some(w::ChangeFrom { task: chat.chip.task, title: chat.chip.title.bytes().into() });
-    let nested = queue.changes.get_mut(2).unwrap();
-    nested.goal = Some(w::ChangeFrom { task: CHILD, title: b"Preferences layout".as_slice().into() });
-    let mut extra = nested.clone();
-    extra.task = PROGRESS_NEWEST + 1;
-    extra.goal = Some(w::ChangeFrom { task: OTHER_CHILD, title: b"Preferences actions".as_slice().into() });
-    queue.changes.push(extra).unwrap();
     deliver_progress_changes(&mut f, &opening, &panel);
 
-    let milestones = task_list_watch(&opening, wire::MILESTONE_PART);
-    let mut milestone = progress_goal(PROGRESS_MILESTONE, b"Preferences");
-    let totals = w::MilestoneTotals {
-        task: PROGRESS_MILESTONE,
-        done: 0,
-        failed: 0,
-        closed: 0,
-        live: 3,
-        ended: None,
-        last_landing: None,
-        spent: 0,
-        reds: 0,
-    };
-    for (state, expected, attention, summary, failed) in [
+    let roots = task_list_watch(&opening, wire::WORK_PART);
+    let mut gathering = progress_goal(PROGRESS_MILESTONE, b"Preferences");
+    way_root(&mut gathering, b"gather");
+    for (state, expected, attention, summary) in [
         (
             Failed,
-            &[(Failed, 1), (Landing, 2), (Waiting, 1)][..],
+            &[(Failed, 1), (Landing, 1), (Waiting, 1)][..],
             Some(w::Attention::Failed(w::AttentionFailed { at: None })),
             Some(w::MilestoneLiveGoals::Landing),
-            ONE,
         ),
         (
             Repairing,
-            &[(Repairing, 1), (Landing, 2), (Waiting, 1)][..],
-            Some(repair),
+            &[(Repairing, 1), (Landing, 1), (Waiting, 1)][..],
+            Some(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci })),
             Some(w::MilestoneLiveGoals::Landing),
-            0,
         ),
-        (Landing, &[(Landing, 3), (Waiting, 1)][..], None, Some(w::MilestoneLiveGoals::Landing), 0),
-        (Waiting, &[(Landing, 2), (Waiting, 2)][..], None, Some(w::MilestoneLiveGoals::Waiting), 0),
-        (Moving, &[(Landing, 2), (Moving, 1), (Waiting, 1)][..], None, None, 0),
+        (Landing, &[(Landing, 2), (Waiting, 1)][..], None, Some(w::MilestoneLiveGoals::Landing)),
+        (Waiting, &[(Landing, 1), (Waiting, 2)][..], None, Some(w::MilestoneLiveGoals::Waiting)),
+        (Moving, &[(Landing, 1), (Moving, 1), (Waiting, 1)][..], None, None),
     ] {
         for (owed, red_pieces) in [(0, 0), (REDS_OWED, ONE)] {
-            let attention = attention.clone().or((owed > 0).then_some(w::Attention::Reds(w::AttentionReds { owed })));
-            milestone.parts = List::from_boxed(Box::new([temper_fixtures::milestones::part_with_facts(
-                None,
-                w::MilestoneTotals { reds: owed, failed, ..totals.clone() },
-                &lines,
-                HIDDEN_GOALS,
-                attention,
-                summary.clone(),
-            )]));
-            work_list_at(&mut f, milestones, Time::ZERO, core::slice::from_ref(&milestone));
-            check_work_tile(&f, COUNT, expected, red_pieces);
-            check_work_card(&f, pages::work::Item::Milestone(PROGRESS_MILESTONE), state, owed);
+            set_work_part(&mut gathering, w::GoalClosing::None, attention.clone(), summary.clone(), owed);
+            work_list_at(
+                &mut f,
+                roots,
+                Time::ZERO,
+                &[gathering.clone(), lone.clone(), change.clone(), member.clone(), chat.clone()],
+            );
+            check_work_tile(&f, 3, expected, red_pieces);
+            check_work_piece(&f, PROGRESS_MILESTONE, state, owed);
         }
     }
 }
@@ -3602,7 +3591,7 @@ fn work_with_live_goal() -> (Fixture, Token, c::TaskLine) {
     let (mut f, opening, label) = work_opening();
     deliver_progress_lists(&mut f, &opening, label, false, None);
     deliver_progress_changes(&mut f, &opening, &progress_changes(0));
-    let goals = task_list_watch(&opening, wire::GOAL_PART);
+    let goals = task_list_watch(&opening, wire::WORK_PART);
     let goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
     (f, goals, goal)
 }
@@ -3612,7 +3601,7 @@ fn dashboard_work_counts_an_unheld_closing_goal_as_moving() {
     let (mut f, goals, mut goal) = work_with_live_goal();
     goal.chip.phase = c::Phase::Idle;
     goal.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
-    work_goal(&mut goal, None, w::GoalClosing::Closing, None);
+    work_goal(&mut goal, w::GoalClosing::Closing, None);
     work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
     check_work_tile(&f, ONE, &[(WorkState::Moving, ONE)], 0);
 }
@@ -3660,10 +3649,10 @@ fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
         goal.chip.details.phase = phase;
         for (owed, red_pieces) in [(0, 0), (REDS_OWED, ONE)] {
             let attention = attention.clone().or((owed > 0).then_some(w::Attention::Reds(w::AttentionReds { owed })));
-            work_goal_with_reds(&mut goal, None, closing.clone(), attention, owed);
+            work_goal_with_reds(&mut goal, closing.clone(), attention, owed);
             work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
             check_work_tile(&f, ONE, &[(expected, ONE)], red_pieces);
-            check_work_card(&f, pages::work::Item::Goal(PROGRESS_ACTIVE), expected, owed);
+            check_work_piece(&f, PROGRESS_ACTIVE, expected, owed);
         }
     }
 }
@@ -3679,10 +3668,10 @@ fn a_reader_need_takes_precedence_without_hiding_owed_reds() {
     );
     deliver_needs(&mut f, List::from_boxed(Box::new([need])), ONE);
     for (owed, attention, red_pieces) in [(0, None, 0), (REDS_OWED, Some(progress_hold()), ONE)] {
-        work_goal_with_reds(&mut goal, None, w::GoalClosing::None, attention, owed);
+        work_goal_with_reds(&mut goal, w::GoalClosing::None, attention, owed);
         work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
         check_work_tile(&f, ONE, &[(WorkState::NeedsYou, ONE)], red_pieces);
-        check_work_card(&f, pages::work::Item::Goal(PROGRESS_ACTIVE), WorkState::NeedsYou, owed);
+        check_work_piece(&f, PROGRESS_ACTIVE, WorkState::NeedsYou, owed);
     }
 }
 
@@ -3703,48 +3692,31 @@ fn reds_change_moving_to_repairing_only_after_goal_work_is_done() {
     ] {
         goal.delegates_done = done;
         goal.delegates_total = total;
-        work_goal_with_reds(&mut goal, None, closing, attention, owed);
+        work_goal_with_reds(&mut goal, closing, attention, owed);
         work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
         check_work_tile(&f, ONE, &[(expected, ONE)], red_pieces);
-        check_work_card(&f, pages::work::Item::Goal(PROGRESS_ACTIVE), expected, owed);
+        check_work_piece(&f, PROGRESS_ACTIVE, expected, owed);
     }
 }
 
 #[test]
-fn a_whole_milestone_with_finished_goals_repairs_its_reds() {
+fn a_whole_gathering_with_finished_goals_repairs_its_reds() {
     use WorkState::{Moving, Repairing};
-    const TWO_GOALS: u32 = 2; // The fixture with one done and one live goal.
-    let (mut f, opening, label) = work_opening();
-    deliver_progress_lists(&mut f, &opening, label, false, None);
-    deliver_progress_changes(&mut f, &opening, &progress_changes(0));
-    let milestones = task_list_watch(&opening, wire::MILESTONE_PART);
-    let mut milestone = progress_goal(PROGRESS_MILESTONE, b"Preferences");
-    let totals = w::MilestoneTotals {
-        task: PROGRESS_MILESTONE,
-        done: ONE,
-        failed: 0,
-        closed: 0,
-        live: 0,
-        ended: None,
-        last_landing: None,
-        spent: 0,
-        reds: REDS_OWED,
-    };
-    for (whole, live, more, reds, red_pieces, expected) in [
-        (None, 0, ONE, REDS_OWED, ONE, Moving),
-        (Some(PROGRESS_WALL), ONE, TWO_GOALS, REDS_OWED, ONE, Moving),
-        (Some(PROGRESS_WALL), 0, ONE, 0, 0, Moving),
-        (Some(PROGRESS_WALL), 0, ONE, REDS_OWED, ONE, Repairing),
+    let (mut f, roots, mut gathering) = work_with_live_goal();
+    temper_fixtures::client_documents::way_root(&mut gathering, b"gather");
+    for (done, live, reds, red_pieces, expected) in [
+        (0, 0, REDS_OWED, ONE, Moving),
+        (ONE, ONE, REDS_OWED, ONE, Moving),
+        (2, 0, 0, 0, Moving),
+        (2, 0, REDS_OWED, ONE, Repairing),
     ] {
-        milestone.parts = List::from_boxed(Box::new([temper_fixtures::milestones::part(
-            whole,
-            w::MilestoneTotals { live, reds, ..totals.clone() },
-            &[],
-            more, // The entire delegate list was cut; totals are still exact.
-        )]));
-        work_list_at(&mut f, milestones, Time::ZERO, core::slice::from_ref(&milestone));
+        gathering.delegates_total = 2;
+        gathering.delegates_done = done;
+        gathering.chip.details.details.live_delegates = live;
+        set_work_part(&mut gathering, w::GoalClosing::None, None, None, reds);
+        work_list_at(&mut f, roots, Time::ZERO, core::slice::from_ref(&gathering));
         check_work_tile(&f, ONE, &[(expected, ONE)], red_pieces);
-        check_work_card(&f, pages::work::Item::Milestone(PROGRESS_MILESTONE), expected, reds);
+        check_work_piece(&f, PROGRESS_ACTIVE, expected, reds);
     }
 }
 
@@ -3754,9 +3726,9 @@ fn dashboard_work_does_not_fade_on_refusal_and_expires_on_its_monotonic_deadline
     assert_eq!(tile_facts(&f, PROGRESS_WALL).work, Ok(None), "unanswered lists don't count as zero");
     deliver_progress_lists(&mut f, &opening, label, false, None);
     deliver_progress_changes(&mut f, &opening, &progress_changes(0));
-    let goals = task_list_watch(&opening, wire::GOAL_PART);
+    let goals = task_list_watch(&opening, wire::WORK_PART);
     let mut goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
-    work_goal_with_reds(&mut goal, None, w::GoalClosing::None, Some(progress_hold()), REDS_OWED);
+    work_goal_with_reds(&mut goal, w::GoalClosing::None, Some(progress_hold()), REDS_OWED);
     let rows = core::slice::from_ref(&goal);
     work_list_at(&mut f, goals, Time::ZERO, rows);
     let refused = jig_client::TooLarge { field: "Tasks.rows", bound: 16 };
@@ -4192,7 +4164,7 @@ fn a_close_repair_changes_work_without_reclassifying_the_tasks_census() {
         (Some(close_attention(false)), WorkState::Repairing, Some(1)),
         (None, WorkState::Moving, Some(1)),
     ] {
-        work_goal(&mut goal, None, w::GoalClosing::Closing, attention);
+        work_goal(&mut goal, w::GoalClosing::Closing, attention);
         work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
         check_work_tile(&f, 1, &[(expected, 1)], 0);
         assert_eq!(tile_facts(&f, PROGRESS_WALL).running.unwrap().stuck, stuck);

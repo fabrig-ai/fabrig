@@ -81,7 +81,11 @@ mod tests {
                     {
                         w::Subject::Tasks(tasks) => {
                             assert!(tasks.query.phase.is_none(), "no phase-class watches in the page batch");
-                            if tasks.query.label != Some(3) {
+                            if tasks.query.work_roots {
+                                order.push("roots".into());
+                            } else if tasks.window == 1 {
+                                order.push(format!("rail {}", tasks.query.label.expect("rail label")));
+                            } else if tasks.query.label != Some(3) {
                                 order.push(format!("watch {}", tasks.query.label.expect("page label")));
                             }
                         }
@@ -104,6 +108,7 @@ mod tests {
                     match &wire::decode_watching(envelope.record.as_ref(), &f::CEILINGS).expect("watch").watch {
                         f::Watch::Changes(_) => order.push("changes".into()),
                         f::Watch::Status(_) => order.push("status".into()),
+                        f::Watch::Ways(_) => order.push("ways".into()),
                         _ => {}
                     }
                 }
@@ -135,12 +140,9 @@ mod tests {
             Address::Work { filter, .. } => {
                 let main = MainText::new(main);
                 if *filter == WorkFilter::All {
-                    for (n, _) in project.goals.iter().enumerate() {
-                        main.assert_contains(format!("Live goal {n}"));
-                    }
-                    for (n, _) in project.milestones.iter().enumerate() {
-                        let title = format!("Live milestone {n}");
-                        main.assert_contains(&title);
+                    for piece in project.work_roots() {
+                        let title = piece.chip.title.bytes();
+                        main.assert_contains(title);
                         let row = tree
                             .nodes()
                             .iter()
@@ -153,8 +155,7 @@ mod tests {
                                 let row = &tree.nodes()[at..end];
                                 row.iter()
                                     .any(|node| {
-                                        node.role == skein_ui::Role::Link
-                                            && node.name.as_deref() == Some(title.as_bytes())
+                                        node.role == skein_ui::Role::Link && node.name.as_deref() == Some(title)
                                     })
                                     .then_some(row)
                             })
@@ -169,10 +170,9 @@ mod tests {
                     assert!(skein_lib::bytes::find(&main.text, b"31 spent of 100").is_none());
                     for queue in &project.changes.queues {
                         for change in &queue.changes {
-                            assert_eq!(
-                                main.runs.contains(change.title.as_ref()),
-                                change.goal.is_none() && change.chat.is_none(),
-                                "only independent changes have a line"
+                            assert!(
+                                !main.runs.contains(change.title.as_ref()),
+                                "queue facts alone do not add a Work line"
                             );
                         }
                     }
@@ -190,11 +190,11 @@ mod tests {
                 assert_eq!(
                     name.as_ref(),
                     if project.goals.len() == 2 {
-                        b"Five in flight, two landed in the last 24 hours.".as_slice()
+                        b"Four in flight, two landed in the last 24 hours.".as_slice()
                     } else {
-                        b"63 in flight, 32 landed in the last 24 hours.".as_slice()
+                        b"16 in flight, 32 landed in the last 24 hours.".as_slice()
                     },
-                    "the heading counts the fixture's cards and landings"
+                    "the heading counts the fixture's roots and landings"
                 );
             }
             Address::Goals { filter, .. } => {
@@ -369,26 +369,18 @@ mod tests {
                 "each retained key keeps its route and identity"
             );
         }
-        let mut members = vec!["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes"];
-        if let Address::Work { .. } = address {
-            members.insert(2, "status");
-        }
+        let members = if let Address::Work { .. } = address {
+            assert!(root.pages().goals().is_none());
+            assert!(root.pages().milestones().is_none());
+            assert!(root.pages().chats().is_none());
+            vec!["roots", "status", "ways", "needs", "changes", "rail 8", "read 8", "rail 9", "read 9"]
+        } else {
+            assert!(root.pages().goals().expect("goals").known(root.client()));
+            assert!(root.pages().milestones().expect("milestones").known(root.client()));
+            assert!(root.pages().chats().expect("chats").known(root.client()));
+            vec!["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes"]
+        };
         assert_eq!(page_members(&page.engine.batches[0]), members);
-        assert!(
-            root.pages().goals().expect("goals").known(root.client()),
-            "goals answered: {:?}",
-            root.pages().goals()
-        );
-        assert!(
-            root.pages().milestones().expect("milestones").known(root.client()),
-            "milestones answered: {:?}",
-            root.pages().milestones()
-        );
-        assert!(
-            root.pages().chats().expect("chats").known(root.client()),
-            "chats answered: {:?}",
-            root.pages().chats()
-        );
         page.draw();
         drawn(page.view.tree(), project, &address);
         (cost, page)

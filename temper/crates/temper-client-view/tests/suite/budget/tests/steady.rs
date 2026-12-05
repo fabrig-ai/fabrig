@@ -137,7 +137,11 @@ fn changed_list_rows_draw_with_at_most_one_exchange() {
             watches(page)
                 .find(|open| {
                     if let Some(w::Subject::Tasks(tasks)) = subject(open) {
-                        tasks.query.label == Some(fixture::GOALS)
+                        if let Address::Work { .. } = address {
+                            tasks.query.work_roots
+                        } else {
+                            tasks.query.label == Some(fixture::GOALS)
+                        }
                     } else {
                         false
                     }
@@ -191,7 +195,7 @@ fn added_and_replaced_needs_come_from_the_project_watch() {
         let window = usize::try_from(fixture::limits().client.domain.rows).unwrap();
         let added = u64::try_from(window).unwrap() + 1;
         let replacement = added + 1;
-        let goal = if let Address::Work { .. } = address { 3000 } else { 101 };
+        let goal = if let Address::Work { .. } = address { project.milestones[0].chip.task } else { 101 };
         assert!(project.needs.iter().all(|(_, selected)| *selected != goal));
         project.needs.insert(0, (added, goal));
         if project.needs.len() > window {

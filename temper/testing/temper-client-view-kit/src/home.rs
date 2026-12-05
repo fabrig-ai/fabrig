@@ -107,6 +107,7 @@ pub struct DashboardEntry {
     pub root: d::Domain,
     pub status: Token,
     pub changes: Token,
+    pub work: Token,
     pub needs: Token,
     pub summary: Token,
 }
@@ -118,6 +119,7 @@ pub fn home_dashboard_entry() -> DashboardEntry {
         root,
         status: traffic.watch.expect("Home opens status"),
         changes: traffic.changes.expect("Home opens changes"),
+        work: traffic.work.expect("Home opens live work roots"),
         needs: traffic.needs.expect("Home opens needs"),
         summary: traffic.summary.expect("Home opens the project summary"),
     }
@@ -434,6 +436,7 @@ struct StatusTraffic {
     summary: Option<Token>,
     needs: Option<Token>,
     changes: Option<Token>,
+    work: Option<Token>,
     watch: Option<Token>,
     look: Option<Token>,
 }
@@ -611,6 +614,58 @@ fn settle_home_traffic(
                     continue;
                 }
                 answer_status_look(root, attempt)
+            }
+            jig_client::Down::Open { watch, subject, .. }
+                if Some(&subject) == d::pages::project_ways::watch(f::PROJECT, &home_limits().forge).as_ref() =>
+            {
+                let ways = temper_fixtures::client_documents::offered_ways(f::PROJECT, &[b"goal", b"change"]);
+                drive(
+                    root,
+                    d::Event::Client {
+                        event: jig_client::Event::Up {
+                            up: jig_client::Up::FamilyDelivered {
+                                watch,
+                                record: jig_client::Family {
+                                    family: wire::FORGE,
+                                    version: wire::CLIENT_VERSION,
+                                    bytes: wire::ways_panel(&ways),
+                                },
+                                digest: [0; 32],
+                            },
+                        },
+                    },
+                )
+            }
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                ..
+            } if query.work_roots => {
+                traffic.work = Some(watch);
+                let mut rows = List::uncapped();
+                if let Some(goals) = status.and_then(|fixture| fixture.goal_rows.as_ref()) {
+                    for row in &goals.live.rows {
+                        if row.recipes.is_some() && row.work == row.chip.task {
+                            rows.push(row.clone()).expect("fixture roots");
+                        }
+                    }
+                }
+                drive(
+                    root,
+                    d::Event::Client {
+                        event: jig_client::Event::Up {
+                            up: jig_client::Up::Watched {
+                                watch,
+                                event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                                    rows,
+                                    more: false,
+                                    ended_mark: 0,
+                                    live_tail: None,
+                                }))),
+                            },
+                        },
+                    },
+                )
             }
             jig_client::Down::Open {
                 watch,

@@ -3568,9 +3568,9 @@ fn work_tile_goal(
     attention: Option<w::Attention>,
 ) -> c::TaskLine {
     let mut line = progress_goal(task, b"Preferences", phase);
-    line.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part_with_closing(
-        None, None, false, attention, closing,
-    )]));
+    temper_fixtures::client_documents::way_root(&mut line, b"goal");
+    let reds = if let Some(w::Attention::Reds(owed)) = &attention { owed.owed } else { 0 };
+    line.parts = List::from_boxed(Box::new([super::work::work_part(attention, closing, reds)]));
     line
 }
 
@@ -3767,7 +3767,24 @@ fn dashboard_work_fades_a_signal_row_without_accenting_the_tile() {
         attention: w::Attention::ForgeHeld(w::AttentionForgeHeld { since: STATUS_NOW, hold: w::Hold::Repairs }),
     }]));
     f::home::deliver_changes(&mut page.root, page.changes, &panel);
+    let mut held = work_tile_goal(TILE_WORK, c::ChipPhase::Active(c::RunStage::Idle), w::GoalClosing::None, None);
+    temper_fixtures::client_documents::way_root(&mut held, b"change");
+    deliver(
+        &mut page.root,
+        page.work,
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            rows: List::from_boxed(Box::new([held])),
+            more: false,
+            ended_mark: 0,
+            live_tail: None,
+        })),
+    );
     check_work_styles(&status_view(&page.root, true), &[(WORK_STUCK_TITLE, &[STATE, SIGNAL])], true);
+    deliver(
+        &mut page.root,
+        page.work,
+        c::Delivery::Tasks(Box::new(c::Tasks { rows: List::uncapped(), more: false, ended_mark: 0, live_tail: None })),
+    );
     f::home::deliver_changes(&mut page.root, page.changes, &f::home::empty_changes());
     let mut view = status_view(&page.root, true);
     check_tile(&mut view, "Work", "0", &["stuck 0"], WORK_ADDRESS, true);

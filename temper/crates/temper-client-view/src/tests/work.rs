@@ -18,6 +18,25 @@ use temper_client_domain::{Address, Domain, Event, Place, Request, WorkFilter};
 
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
+use temper_fixtures::client_documents::{offered_ways, way_root};
+
+fn rooted(task: u64, title: &[u8], way: &[u8]) -> c::TaskLine {
+    let mut row = line(task, title);
+    way_root(&mut row, way);
+    row
+}
+
+pub(super) fn work_part(attention: Option<w::Attention>, closing: w::GoalClosing, reds_owed: u32) -> c::RowPart {
+    use w::Record;
+    c::RowPart::Value(jig_client::Family {
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        bytes: w::WorkPart { attention, closing, reds_owed, live_tasks: None, waiting_tasks: 0 }
+            .encode(&w::CEILINGS)
+            .unwrap(),
+    })
+}
+
 const NOW: Wall = Wall::from_nanos(1_792_656_000_000_000_000);
 
 const RECENT: u64 = 1_792_655_640_000_000_000;
@@ -25,8 +44,6 @@ const RECENT: u64 = 1_792_655_640_000_000_000;
 const GOAL: u64 = 1;
 
 const CHAT: u64 = 3;
-
-const DRAFT: u64 = 4;
 
 const QUEUED_GOAL: u64 = 11;
 
@@ -64,16 +81,21 @@ fn limits() -> temper_client_domain::Limits {
 struct Fixture {
     root: Domain,
     out: Queue<Request>,
-    goals: Token,
-    needs: Token,
+    roots: Token,
+    ways: Token,
     me: Token,
+    legacy_goals: Option<Token>,
+    legacy_chats: Option<Token>,
+    needs: Token,
     inbox: Token,
-    chats: Token,
     changes: Token,
 }
 
 impl Fixture {
     fn new() -> Self {
+        Self::at(Address::Work { project: f::PROJECT, filter: WorkFilter::All })
+    }
+    fn at(address: Address) -> Self {
         let (mut root, me, _, _, _, _, _, inbox) = f::root_at_with_values(
             Address::Models { project: f::PROJECT },
             &limits(),
@@ -99,32 +121,40 @@ impl Fixture {
         let mut fixture = Self {
             root,
             out: Queue::uncapped(),
-            goals: Token::new(0),
-            needs: Token::new(0),
+            roots: Token::new(0),
+            ways: Token::new(0),
             me,
+            legacy_goals: None,
+            legacy_chats: None,
+            needs: Token::new(0),
             inbox: inbox.expect("standing inbox watch"),
-            chats: Token::new(0),
             changes: Token::new(0),
         };
-        fixture.go(Address::Work { project: f::PROJECT, filter: WorkFilter::All });
+        fixture.go(address);
         for request in &fixture.out {
             if let Request::Unlinked {
                 request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = request
             {
                 match subject {
-                    Watchable::Jig(c::Subject::Tasks { query, .. }) => {
-                        if query.tracked == Some(true) {
-                            fixture.goals = *watch;
-                        } else {
-                            fixture.chats = *watch;
-                        }
+                    Watchable::Jig(c::Subject::Tasks { query, .. }) if query.work_roots => fixture.roots = *watch,
+                    Watchable::Jig(c::Subject::Tasks { query, .. })
+                        if query.label == Some(8) && query.parts.len() == 1 =>
+                    {
+                        fixture.legacy_goals = Some(*watch);
+                    }
+                    Watchable::Jig(c::Subject::Tasks { query, .. }) if query.label == Some(7) => {
+                        fixture.legacy_chats = Some(*watch);
                     }
                     Watchable::Family { .. } => {
                         if Some(subject.clone())
                             == temper_client_domain::forge::changes::watch(f::PROJECT, &limits().forge)
                         {
                             fixture.changes = *watch;
+                        } else if Some(subject.clone())
+                            == temper_client_domain::pages::project_ways::watch(f::PROJECT, &limits().forge)
+                        {
+                            fixture.ways = *watch;
                         }
                     }
                     Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), .. }) => fixture.needs = *watch,
@@ -132,7 +162,8 @@ impl Fixture {
                 }
             }
         }
-        assert_ne!(fixture.goals, fixture.chats);
+        assert_ne!(fixture.roots, Token::new(0));
+        assert_ne!(fixture.ways, Token::new(0));
         assert_ne!(fixture.needs, Token::new(0), "project needs watch");
         fixture
     }
@@ -191,22 +222,33 @@ impl Fixture {
         });
     }
     fn populate(&mut self, full: bool) {
-        let mut goal = line(GOAL, b"membership-handoff");
-        goal.label = 8;
-        goal.tracked = Some(1);
-        goal.delegates_done = 6;
+        let mut goal = rooted(GOAL, b"membership-handoff", b"goal");
         goal.delegates_total = 9;
-        goal.budget.numbers.spent = 31;
-        goal.budget.numbers.budget = 50;
-        goal.parts = list(&[temper_fixtures::client_documents::goal_part(
-            Some((b"Six of nine tasks landed.", Wall::from_nanos(RECENT))),
-            None,
-        )]);
-        self.live(self.goals, if full { core::slice::from_ref(&goal) } else { &[] });
-        let mut draft = line(DRAFT, b"Read barriers");
-        draft.parts = list(&[temper_fixtures::client_documents::chat_part(Some(b"Read barriers"))]);
-        let chat_lines = [line(CHAT, b"The comment is stale"), draft];
-        self.live(self.chats, if full { &chat_lines } else { &[] });
+        goal.delegates_done = 6;
+        if let Some(watch) = self.legacy_goals {
+            let mut legacy = goal.clone();
+            legacy.label = 8;
+            legacy.tracked = Some(1);
+            legacy.parts = list(&[temper_fixtures::client_documents::goal_part(
+                Some((b"Six of nine tasks landed.", Wall::from_nanos(RECENT))),
+                None,
+            )]);
+            self.live(watch, if full { core::slice::from_ref(&legacy) } else { &[] });
+        }
+        if let Some(watch) = self.legacy_chats {
+            let chats = [line(CHAT, b"The comment is stale")];
+            self.live(watch, if full { &chats } else { &[] });
+        }
+        let mut chat = rooted(CHAT, b"The comment is stale", b"chat");
+        chat.flags.conversation = true;
+        let work = [
+            goal,
+            rooted(INDEPENDENT, b"Witness rejoin test", b"change"),
+            rooted(DRAFT_CHANGE, b"Budget figures", b"change"),
+            chat,
+        ];
+        self.live(self.roots, if full { &work } else { &[] });
+        self.family(self.ways, wire::ways_panel(&offered_ways(f::PROJECT, &[b"goal", b"change", b"gather"])));
         for (read, what) in self.reads() {
             if let c::Read::Tasks { .. } = what {
                 self.answer(
@@ -321,7 +363,7 @@ fn question_need(task: u64) -> c::InboxEntry {
 /// The same Work cards on Home: the milestone, goal waiting on you, lone held change and chat.
 pub(super) fn home_progress_with_milestone() -> Domain {
     use temper_client_domain::pages::Act;
-    let mut page = Fixture::new();
+    let mut page = Fixture::at(Address::Home { project: f::PROJECT });
     page.populate(true);
     let mut panel = work_changes(true);
     // The third change was independent. Move it out of the queue, not out of Work.
@@ -372,7 +414,6 @@ pub(super) fn home_progress_with_milestone() -> Domain {
         }
     }
     page.project_needs(&[question_need(GOAL)]);
-    page.go(Address::Home { project: f::PROJECT });
     page.event(Event::Act { action: temper_client_domain::Action::Pages(Act::SkipToBegin) });
     page.root
 }
@@ -429,6 +470,7 @@ fn assert_work_line(page: &Fixture, title: &str, state: &str) {
 fn work_marks_a_lone_held_change_then_clears_it() {
     let mut page = Fixture::new();
     page.populate(false);
+    page.live(page.roots, &[rooted(DRAFT_CHANGE, b"Budget figures", b"change")]);
     let panel = lone_attending(w::Attention::ForgeHeld(w::AttentionForgeHeld {
         since: FORTY_MINUTES_AGO,
         hold: w::Hold::Repairs,
@@ -470,6 +512,7 @@ fn work_marks_a_lone_held_change_then_clears_it() {
 fn work_names_a_lone_repairing_change() {
     let mut page = Fixture::new();
     page.populate(false);
+    page.live(page.roots, &[rooted(DRAFT_CHANGE, b"Budget figures", b"change")]);
     let panel = lone_attending(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }));
     page.family(page.changes, wire::changes_panel(&panel));
     assert_work_line(&page, "Budget figures", "repairing");
@@ -504,8 +547,7 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
             "membership-handoff",
             "change",
             "Witness rejoin test",
-            "chat",
-            "The comment is stale",
+            "Budget figures",
             "Landed, last 24 h · 1",
             "in Store shape",
         ] {
@@ -528,7 +570,8 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
                 addresses.push(bindings.decode(binding.token, skein_ui::Act::Press)).unwrap();
             }
         }
-        for address in [Address::Task { task: GOAL }, Address::Task { task: INDEPENDENT }, Address::Chat { task: CHAT }]
+        for address in
+            [Address::Task { task: GOAL }, Address::Task { task: INDEPENDENT }, Address::Task { task: DRAFT_CHANGE }]
         {
             assert!(addresses.as_slice().contains(&Some(temper_client_domain::Action::Pages(
                 temper_client_domain::pages::Act::Go { address }
@@ -548,8 +591,9 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
 /// The same store answers again, with independent goal, milestone and needs turns.
 struct TurningWork {
     page: Fixture,
-    watch: Token,
     goals: List<c::TaskLine>,
+    goal_turn: Option<c::RowPart>,
+    milestone_turn: Option<c::RowPart>,
     milestone: c::TaskLine,
 }
 
@@ -557,74 +601,22 @@ impl TurningWork {
     fn new() -> Self {
         let mut page = Fixture::new();
         page.populate(false);
-        let watch = page.offer_milestone();
         let mut goals = List::uncapped();
-        let mut children = List::uncapped();
-        for (task, title, headline) in [
-            (3, b"K3 codec records".as_slice(), b"K3 lands the codec's shape".as_slice()),
-            (4, b"K4 codec reader", b"K4 keeps old records readable"),
-            (5, b"K5 codec writer", b"K5 writes the new shape"),
-            (6, b"K6 codec checks", b"K6 pins round trips"),
-        ] {
-            let mut goal = line(task, title);
-            goal.label = 8;
-            goal.tracked = Some(1);
-            goal.requester = c::Requester::Task(f::milestones::TASK);
-            goal.parts = list(&[temper_fixtures::client_documents::goal_part(
-                Some((headline, Wall::from_nanos(RECENT))),
-                Some(f::milestones::TASK),
-            )]);
-            if task == 3 {
-                goal.chip.phase = c::Phase::Active;
-                goal.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
-                goal.delegates_total = 1;
-            }
-            children.push((goal.clone(), Some(headline))).unwrap();
+        for (task, title) in [(1, b"Plain reader".as_slice()), (2, b"Plain writer")] {
+            let mut goal = rooted(task, title, b"goal");
+            goal.parts = list(&[work_part(None, w::GoalClosing::None, 1)]);
             goals.push(goal).unwrap();
         }
-        for (task, title, headline, at) in [
-            (1, b"Plain reader".as_slice(), b"The reader keeps its witness".as_slice(), Wall::from_nanos(RECENT)),
-            (2, b"Plain writer", b"The writer keeps its witness", NOW),
-        ] {
-            let mut goal = line(task, title);
-            goal.label = 8;
-            goal.tracked = Some(1);
-            goal.parts = list(&[temper_fixtures::client_documents::goal_part(Some((headline, at)), None)]);
-            goals.push(goal).unwrap();
-        }
-        let mut milestone = line(f::milestones::TASK, b"Codec shape");
-        milestone.label = f::milestones::LABEL;
-        milestone.tracked = Some(1);
-        let totals = w::MilestoneTotals {
-            task: f::milestones::TASK,
-            done: 2,
-            failed: 0,
-            closed: 0,
-            live: 4,
-            ended: None,
-            last_landing: None,
-            spent: 0,
-            reds: 0,
-        };
-        milestone.parts = list(&[f::milestones::part(None, totals, children.as_slice(), 0)]);
-        page.live(watch, core::slice::from_ref(&milestone));
-        page.live(page.goals, goals.as_slice());
-        let reads = page.reads();
-        assert_eq!(reads.len(), 1, "the milestone's ended read opens");
-        for (read, what) in reads {
-            let c::Read::Tasks { query, .. } = what else { panic!("only the milestone's ended read opens") };
-            assert_eq!(query.label, Some(f::milestones::LABEL));
-            page.answer(
-                read,
-                c::ReadValue::Tasks(Box::new(c::TaskPage {
-                    ended_mark: 0,
-                    live: List::uncapped(),
-                    live_after: None,
-                    ended: c::EndedGroup::None,
-                })),
-            );
-        }
-        let mut story = Self { page, watch, goals, milestone };
+        // Defensive check: a member returned as well as a root remains folded away.
+        let mut child = rooted(3, b"K3 codec records", b"gather");
+        child.requester = c::Requester::Task(f::milestones::TASK);
+        child.work = f::milestones::TASK;
+        goals.push(child).unwrap();
+        let mut milestone = rooted(f::milestones::TASK, b"Codec shape", b"gather");
+        milestone.delegates_total = 4;
+        milestone.parts = list(&[work_part(None, w::GoalClosing::None, 2)]);
+        let mut story = Self { page, goals, milestone, goal_turn: None, milestone_turn: None };
+        story.deliver_roots();
         story.inbox();
         assert!(story.page.reads().is_empty(), "the first inbox delivery is no move");
         story.needs();
@@ -633,21 +625,30 @@ impl TurningWork {
     }
 
     fn goals(&mut self, part: Option<c::RowPart>) {
-        let mut rows = self.goals.clone().into_boxed();
-        if let Some(part) = part {
-            for row in &mut rows {
-                row.parts = list(core::slice::from_ref(&part));
-            }
-        }
-        self.page.live(self.page.goals, &rows);
+        self.goal_turn = part;
+        self.deliver_roots();
     }
 
     fn milestone(&mut self, part: Option<c::RowPart>) {
-        let mut row = self.milestone.clone();
-        if let Some(part) = part {
-            row.parts = list(&[part]);
+        self.milestone_turn = part;
+        self.deliver_roots();
+    }
+
+    fn deliver_roots(&mut self) {
+        let mut rows = List::uncapped();
+        for goal in &self.goals {
+            let mut goal = goal.clone();
+            if let Some(part) = &self.goal_turn {
+                goal.parts = list(core::slice::from_ref(part));
+            }
+            rows.push(goal).unwrap();
         }
-        self.page.live(self.watch, &[row]);
+        let mut row = self.milestone.clone();
+        if let Some(part) = &self.milestone_turn {
+            row.parts = list(core::slice::from_ref(part));
+        }
+        rows.push(row).unwrap();
+        self.page.live(self.page.roots, rows.as_slice());
     }
 
     fn inbox(&mut self) {
@@ -774,38 +775,20 @@ fn work_draws_the_same_through_partial_answers_in_turns() {
 #[test]
 fn work_draws_a_replaced_project_need_past_the_rail_window_without_a_request() {
     let mut story = TurningWork::new();
-    let old = 6;
-    let new = 5;
-    let row = temper_fixtures::client_documents::entry(c::ObjectKey::PersonTask(new), f::PROJECT, 1, NOW, None);
-    let (folded, bindings) = story.page.tree(&f::browser_words());
-    let action = temper_client_domain::Action::Pages(temper_client_domain::pages::Act::ToggleWorkRow {
-        project: f::PROJECT,
-        task: f::milestones::TASK,
-    });
-    let mut opened = None;
-    for tag in styled(&folded, look::FLIGHT_TAG) {
-        if let Some(binding) = tag.binding
-            && let Some(bound) = bindings.decode(binding.token, skein_ui::Act::Press)
-            && bound == action
-        {
-            opened = Some(bound);
-        }
-    }
-    story.page.event(Event::Act { action: opened.expect("the milestone tag") });
-    let old_rows = story.page.tree(&f::browser_words()).0;
-    assert_needs_goal(&old_rows, "K6 codec checks", true);
-    assert_needs_goal(&old_rows, "K5 codec writer", false);
-    story.project_needs(row, &[new, f::milestones::TASK]);
+    let row = temper_fixtures::client_documents::entry(c::ObjectKey::PersonTask(5), f::PROJECT, 1, NOW, None);
+    let old = story.page.tree(&f::browser_words()).0;
+    assert_needs_goal(&old, "Codec shape", true);
+    assert_needs_goal(&old, "Plain reader", false);
+    story.project_needs(row, &[5, 1]);
     assert!(story.page.out.is_empty(), "project delivery needs no request behind the rail window");
-    let fresh_rows = story.page.tree(&f::browser_words()).0;
-    assert_needs_goal(&fresh_rows, "K6 codec checks", false);
-    assert_needs_goal(&fresh_rows, "K5 codec writer", true);
-    assert!(!story.page.root.pages().goals().unwrap().needs_person(old));
+    let fresh = story.page.tree(&f::browser_words()).0;
+    assert_needs_goal(&fresh, "Codec shape", false);
+    assert_needs_goal(&fresh, "Plain reader", true);
 }
 
 fn assert_needs_goal(tree: &Tree, title: &str, needs_person: bool) {
     for (at, row) in tree.nodes().iter().enumerate() {
-        if !row.styles.as_slice().contains(&look::FLIGHT_DETAIL) {
+        if !row.styles.as_slice().contains(&look::FLIGHT_LINE) {
             continue;
         }
         let end = at.checked_add(usize::try_from(row.size).expect("row node count")).expect("row extent");
@@ -824,18 +807,18 @@ fn origin(task: u64) -> w::ChangeFrom {
 
 #[test]
 fn work_shows_a_goal_repairing_its_close_check() {
-    use temper_fixtures::client_documents::{close_attention, goal_part_with_closing};
+    use temper_fixtures::client_documents::close_attention;
     const TITLE: &str = "A goal repairing its close check";
     let mut page = Fixture::new();
     page.populate(false);
-    let mut goal = line(GOAL, TITLE.as_bytes());
+    let mut goal = rooted(GOAL, TITLE.as_bytes(), b"goal");
     goal.label = 8;
     goal.tracked = Some(1);
     for (fact, state) in
         [(Some(close_attention(true)), "repairing"), (Some(close_attention(false)), "repairing"), (None, "moving")]
     {
-        goal.parts = list(&[goal_part_with_closing(None, None, true, fact, w::GoalClosing::Closing)]);
-        page.live(page.goals, core::slice::from_ref(&goal));
+        goal.parts = list(&[work_part(fact, w::GoalClosing::Closing, 0)]);
+        page.live(page.roots, core::slice::from_ref(&goal));
         assert!(page.reads().is_empty(), "the close figure needs no row reads");
         assert_work_line(&page, TITLE, state);
     }

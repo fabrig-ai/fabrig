@@ -1238,6 +1238,23 @@ pub fn task_budget(front: &mut Joint, task: u64) -> jig_domain_core::documents::
 pub fn goal_with_held_delegate(front: &mut Joint) -> (u64, u64) {
     *front = Joint::with_questions(SEED, &domain_limits());
     let goal = make_goal(front);
+    let parent = front.engine.last_assignment();
+    let held = delegate_report(front, goal);
+    let driver = &mut front.engine;
+    driver.answer(QUESTION_WORKER, parent.task, parent.attempt, NO_SPEND, tasks::End::Parked, engine::Parts::none());
+    driver.settle();
+    fail_delegate(driver, held);
+    driver.env.now = RETRY_AT;
+    engine::fire(&mut driver.root, &driver.env);
+    engine::release(&mut driver.root, &driver.env, &mut driver.out);
+    driver.collect();
+    driver.settle();
+    fail_delegate(driver, held);
+    assert!(matches!(driver.task(held).expect("delegate").phase, tasks::Phase::Held { .. }));
+    (goal, held)
+}
+/// Ask the just-started report goal for one named direct delegate.
+pub fn delegate_report(front: &mut Joint, goal: u64) -> u64 {
     let driver = &mut front.engine;
     let parent = driver.last_assignment();
     assert_eq!(parent.task, goal);
@@ -1258,18 +1275,7 @@ pub fn goal_with_held_delegate(front: &mut Joint) -> (u64, u64) {
     let Some(engine::CallAnswer::Delegated(children)) = driver.answered(DELEGATE_CALL) else {
         panic!("delegate admitted: {:?}", driver.answered(DELEGATE_CALL));
     };
-    let held = children[0].task;
-    driver.answer(QUESTION_WORKER, parent.task, parent.attempt, NO_SPEND, tasks::End::Parked, engine::Parts::none());
-    driver.settle();
-    fail_delegate(driver, held);
-    driver.env.now = RETRY_AT;
-    engine::fire(&mut driver.root, &driver.env);
-    engine::release(&mut driver.root, &driver.env, &mut driver.out);
-    driver.collect();
-    driver.settle();
-    fail_delegate(driver, held);
-    assert!(matches!(driver.task(held).expect("delegate").phase, tasks::Phase::Held { .. }));
-    (goal, held)
+    children[0].task
 }
 fn fail_delegate(driver: &mut Driver, held: u64) {
     let run = driver.last_assignment();

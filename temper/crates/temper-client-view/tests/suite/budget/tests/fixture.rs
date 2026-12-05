@@ -218,6 +218,13 @@ fn wire_line(line: &c::TaskLine) -> Box<[u8]> {
         let c::RowPart::Value(value) = part else { panic!("fixture part") };
         record.parts.push(w::RowPart::Value(owned(value.bytes.clone(), Some(value.family)))).expect("part");
     }
+    record.work = line.work;
+    record.recipes = line.recipes.as_ref().map(|ways| w::WorkRecipes {
+        name: ways.name.clone(),
+        source: ways.source.clone(),
+        revision: ways.revision,
+        shown: ways.shown.clone(),
+    });
     let record = record;
     record.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")
 }
@@ -373,6 +380,34 @@ impl Project {
         project.changes = panel;
         project
     }
+    pub fn work_roots(&self) -> impl Iterator<Item = c::TaskLine> + '_ {
+        // Fit a mix of roots in the complete watch window. The separate filter fixtures still fill their own lists.
+        let window = usize::try_from(limits().client.domain.rows).unwrap();
+        let agents = self.goals.len().min(window / 2);
+        self.goals
+            .iter()
+            .take(agents)
+            .chain(self.milestones.iter().take(window.checked_sub(agents).unwrap()))
+            .cloned()
+            .map(|mut row| {
+                let name: &[u8] = if row.label == MILESTONES { b"gather" } else { b"goal" };
+                temper_fixtures::client_documents::way_root(&mut row, name);
+                let part = f::WorkPart {
+                    attention: None,
+                    reds_owed: 0,
+                    closing: f::GoalClosing::None,
+                    live_tasks: None,
+                    waiting_tasks: 0,
+                };
+                row.parts = List::from_boxed(Box::new([c::RowPart::Value(jig_client::Family {
+                    family: wire::FORGE,
+                    version: wire::CLIENT_VERSION,
+                    bytes: part.encode(&f::CEILINGS).unwrap(),
+                })]));
+                row
+            })
+    }
+
     fn rows(&self, label: Option<u32>, ended: bool) -> &[c::TaskLine] {
         match (label, ended) {
             (Some(GOALS), false) => &self.goals,
@@ -400,15 +435,20 @@ impl Project {
                         pending: List::with_capacity(0),
                     }),
                     w::Subject::Tasks(tasks) => {
-                        assert_eq!(tasks.window, limits().client.domain.rows, "no narrower twin");
                         assert_eq!((&tasks.query.project), &Some(PROJECT), "the project's tasks");
-                        let rows = self.rows(tasks.query.label, false);
-                        w::DeliveryValue::Tasks(w::Tasks {
-                            live_tail: None,
-                            rows: pieces(rows.iter().map(wire_line)),
-                            more: false,
-                            ended_mark: self.ended_mark_for(tasks.query.label),
-                        })
+                        let (rows, ended_mark) = if tasks.query.work_roots {
+                            assert_eq!(tasks.window, limits().client.domain.rows);
+                            assert_eq!(tasks.query.label, None);
+                            assert_eq!(tasks.query.parts.len(), 1);
+                            assert_eq!(tasks.query.parts.get(0).unwrap().kind, wire::WORK_PART);
+                            (pieces(self.work_roots().map(|row| wire_line(&row))), 0)
+                        } else {
+                            assert!(tasks.window == 1 || tasks.window == limits().client.domain.rows);
+                            let rows = self.rows(tasks.query.label, false);
+                            let rows = rows.iter().take(usize::try_from(tasks.window).unwrap()).map(wire_line);
+                            (pieces(rows), self.ended_mark_for(tasks.query.label))
+                        };
+                        w::DeliveryValue::Tasks(w::Tasks { live_tail: None, rows, more: false, ended_mark })
                     }
                     w::Subject::Summary(summary) => {
                         assert_eq!(summary.project, PROJECT, "the project's summary");
@@ -573,6 +613,10 @@ impl Project {
     fn family_watch(&self, bytes: &[u8]) -> Box<[u8]> {
         let watching = wire::decode_watching(bytes, &f::CEILINGS).expect("family watch");
         match &watching.watch {
+            f::Watch::Ways(subject) => {
+                assert_eq!(subject.project, PROJECT);
+                wire::ways_panel(&temper_fixtures::client_documents::offered_ways(PROJECT, &[b"goal", b"gather"]))
+            }
             f::Watch::Changes(subject) => {
                 assert_eq!(subject.project, PROJECT, "the project's changes");
                 wire::changes_panel(&self.changes)

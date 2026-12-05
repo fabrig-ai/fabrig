@@ -27,7 +27,7 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
     b.open(Role::Main);
     b.style(look::MAIN);
     b.style(look::WORK_PAGE);
-    let placed = work::flight_with_facts(root, project);
+    let flight = work::flight(root, project);
     let clock = recent::Clock::new(times.now, words.zone_minutes);
     let landed = match recent::input(root, project) {
         Input::Ready(Some(rows)) => Some(recent::select(rows, &clock)),
@@ -40,26 +40,22 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
         Some(rows) => rows.rows.len(),
         None => 0,
     };
-    let cards = match &placed {
-        Some((_, cards)) => Some(cards),
+    let pieces = match &flight {
+        Some(flight) => Some(&flight.pieces),
         None => None,
     };
-    work_intro(b, root, words, project, times, cards, landed_count);
-    let chats_refused = match root.pages().chats() {
-        Some(chats) => chats.too_large(root.client()),
-        None => None,
-    };
-    if let Some((facts, cards)) = &placed
-        && !cards.is_empty()
+    work_intro(b, root, words, project, times, pieces, landed_count);
+    if let Some(pieces) = pieces
+        && !pieces.is_empty()
     {
-        section(b, words, Word::WorkFlightSection, cards.len(), Some(Word::WorkNewest));
-        flight_refusals(b, root, words, chats_refused);
-        flight::Rows { root, words, bindings, times, project, facts }.draw(b, cards.as_slice());
+        section(b, words, Word::WorkFlightSection, pieces.len(), Some(Word::WorkNewest));
+        flight_refusals(b, root, words, project);
+        flight::Rows { root, words, bindings, times, project }.draw(b, pieces.as_slice());
         b.close();
     } else {
-        flight_refusals(b, root, words, chats_refused);
+        flight_refusals(b, root, words, project);
     }
-    if placed.is_some()
+    if flight.is_some()
         && let Some(landed) = &landed
         && !landed.rows.is_empty()
     {
@@ -68,16 +64,10 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
     b.close();
 }
 
-fn flight_refusals(b: &mut Builder, root: &Domain, words: &Words, chats: Option<jig_client::TooLarge>) {
-    let goals = match root.pages().goals() {
-        Some(goals) => goals.too_large(root.client()),
-        None => None,
-    };
-    let milestones = match root.pages().milestones() {
-        Some(milestones) => milestones.too_large(root.client()),
-        None => None,
-    };
-    for (subject, refusal) in [(Word::Goals, goals), (Word::RailWork, milestones), (Word::Chats, chats)] {
+fn flight_refusals(b: &mut Builder, root: &Domain, words: &Words, project: u32) {
+    for (subject, refusal) in
+        [Word::RailWork, Word::SettingsWays, Word::NeedsYou].into_iter().zip(work::flight_refusals(root, project))
+    {
         if let Some(refused) = refusal {
             crate::common::too_large::part(b, words, &words.say(subject, &[]), refused);
         }
@@ -90,7 +80,7 @@ fn work_intro(
     words: &Words,
     project: u32,
     times: &mut Times,
-    flight: Option<&List<work::Card>>,
+    flight: Option<&List<work::Piece>>,
     landed: u32,
 ) {
     let name = super::project_name(root.pages().me(root.client()), project)

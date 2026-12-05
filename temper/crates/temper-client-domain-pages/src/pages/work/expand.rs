@@ -1,5 +1,4 @@
 //! Work's opened rows (temper/docs/design/client/pages/work.md, 1, Opening a line).
-use super::{Facts, Item, gather_pieces, on_milestone};
 use crate::pages::{Pages, Request, ended::EndedRead, goal, handle, unwatch};
 use crate::{Address, WorkFilter};
 use alloc::boxed::Box;
@@ -7,23 +6,18 @@ use jig_client::{Client, Handle, Latest, Link, Readable, Readout, Told, Watchabl
 use skein_lib::{List, Map, Queue, Wall, bytes::copy_of};
 use temper_client_domain_forge::parts;
 
-#[derive(Debug)]
-pub(in crate::pages) enum Open {
-    Milestone,
-    Goal(Box<GoalTasks>),
-}
-
-/// One direct delegate of an opened goal.
+/// One direct delegate of an opened piece.
 #[derive(Debug, PartialEq, Eq)]
-pub struct GoalTask {
+pub struct DirectTask {
     pub task: u64,
     pub title: Box<[u8]>,
-    pub state: GoalTaskState,
+    pub recipe: Option<Box<[u8]>>,
+    pub state: DirectTaskState,
     pub landed_at: Option<Wall>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GoalTaskState {
+pub enum DirectTaskState {
     Landed,
     Done,
     Running,
@@ -31,9 +25,9 @@ pub enum GoalTaskState {
     Closed,
 }
 
-/// Only the direct-delegate watch and first ended page of an opened goal.
+/// Only the direct-delegate watch and first ended page of an opened piece.
 #[derive(Debug)]
-pub struct GoalTasks {
+pub struct DirectTasks {
     task: u64,
     query: c::TaskQuery,
     live: Handle,
@@ -44,7 +38,7 @@ pub struct GoalTasks {
     clocks: Map<u64, Wall>,
 }
 
-impl GoalTasks {
+impl DirectTasks {
     fn open(project: u32, task: u64, window: u32, next: &mut u64, out: &mut Queue<Request>) -> Self {
         let mut asks = List::with_capacity(1);
         asks.push(parts::asks(temper_client_protocol_wire::CHANGE_PART)).expect("one part");
@@ -137,7 +131,7 @@ impl GoalTasks {
         let mut clocks = Map::uncapped();
         for (task, delegate) in &self.delegates(client) {
             let Some(line) = delegate.task_line else { continue };
-            if goal_task_state(delegate.chip).is_none() {
+            if direct_task_state(delegate.chip).is_none() {
                 continue;
             }
             let clock = match parts::change(line) {
@@ -169,14 +163,18 @@ impl GoalTasks {
 
     /// First ended page and live watch, in task-number order.
     #[must_use]
-    pub fn rows(&self, client: &Client) -> List<GoalTask> {
+    pub fn rows(&self, client: &Client) -> List<DirectTask> {
         let delegates = self.delegates(client);
         let mut rows = List::with_capacity(delegates.len());
         for (task, row) in &delegates {
-            let Some(state) = goal_task_state(row.chip) else { continue };
-            rows.push(GoalTask {
+            let Some(state) = direct_task_state(row.chip) else { continue };
+            rows.push(DirectTask {
                 task: *task,
                 title: copy_of(row.chip.title.bytes()),
+                recipe: match row.task_line {
+                    Some(line) => recipe(line),
+                    None => None,
+                },
                 state,
                 landed_at: self.clocks.get(task).copied(),
             })
@@ -186,12 +184,17 @@ impl GoalTasks {
     }
 }
 
-fn goal_task_state(chip: &c::Chip) -> Option<GoalTaskState> {
+// Jig retains the direct task's recipe, including for procedure children.
+fn recipe(line: &c::TaskLine) -> Option<Box<[u8]>> {
+    line.recipe.clone()
+}
+
+fn direct_task_state(chip: &c::Chip) -> Option<DirectTaskState> {
     let state = match goal::line(chip, false)? {
-        goal::Line::Landed => GoalTaskState::Landed,
-        goal::Line::Done => GoalTaskState::Done,
-        goal::Line::Running => GoalTaskState::Running,
-        goal::Line::Failed => GoalTaskState::Closed,
+        goal::Line::Landed => DirectTaskState::Landed,
+        goal::Line::Done => DirectTaskState::Done,
+        goal::Line::Running => DirectTaskState::Running,
+        goal::Line::Failed => DirectTaskState::Closed,
         goal::Line::WaitsOn(_)
         | goal::Line::WaitsOnTasks(_)
         | goal::Line::WaitsOnYou
@@ -199,8 +202,8 @@ fn goal_task_state(chip: &c::Chip) -> Option<GoalTaskState> {
         | goal::Line::Held
         | goal::Line::Waits => match chip.phase {
             c::Phase::Cancelled => return None,
-            c::Phase::Done => GoalTaskState::Done,
-            c::Phase::Ended | c::Phase::Failed => GoalTaskState::Closed,
+            c::Phase::Done => DirectTaskState::Done,
+            c::Phase::Ended | c::Phase::Failed => DirectTaskState::Closed,
             c::Phase::Waiting
             | c::Phase::Idle
             | c::Phase::Due
@@ -210,7 +213,7 @@ fn goal_task_state(chip: &c::Chip) -> Option<GoalTaskState> {
             | c::Phase::BackingOff
             | c::Phase::Active
             | c::Phase::Closing
-            | c::Phase::Held => GoalTaskState::Waiting,
+            | c::Phase::Held => DirectTaskState::Waiting,
         },
     };
     Some(state)
@@ -228,34 +231,18 @@ pub(in crate::pages) fn toggle(
         return false;
     }
     if let Some(open) = pages.work_rows.remove(&task) {
-        close(open, out);
+        open.leave(out);
         return true;
     }
-    let (Some(goals), Some(milestones), Some(chats), Some(changes)) =
-        (&pages.goals, &pages.milestones, &pages.chats, &pages.changes)
-    else {
-        return false;
-    };
-    if !goals.shown(client, milestones) || !chats.known(client) || !changes_known(changes, client) {
-        return false;
+    let Some(roots) = &pages.work_roots else { return false };
+    for row in roots.lines(client) {
+        if row.chip.task == task && row.delegates_total > 0 && roots.is_root(row) {
+            let tasks = DirectTasks::open(project, task, window, &mut pages.next, out);
+            pages.work_rows.insert(task, tasks).expect("one opening per task");
+            return true;
+        }
     }
-    let mut facts = Facts::default();
-    gather_pieces(&mut facts, goals, milestones, client);
-    let open = match item(&facts, task) {
-        Some(Item::Milestone(_)) => Open::Milestone,
-        Some(Item::Goal(_)) => Open::Goal(Box::new(GoalTasks::open(project, task, window, &mut pages.next, out))),
-        Some(Item::Change(_) | Item::Chat(_)) | None => return false,
-    };
-    pages.work_rows.insert(task, open).expect("one opening per task");
-    true
-}
-
-fn changes_known(changes: &crate::pages::changes::Changes, client: &Client) -> bool {
-    use crate::pages::changes::State;
-    match changes.state() {
-        State::Loading => changes.too_large(client).is_some(),
-        State::Shown(_) | State::Ended => true,
-    }
+    false
 }
 
 pub(in crate::pages) const fn project_of(address: &Address) -> Option<u32> {
@@ -279,20 +266,6 @@ fn in_project(pages: &Pages, client: &Client, project: u32) -> bool {
     false
 }
 
-fn item(facts: &Facts, task: u64) -> Option<Item> {
-    for milestone in &facts.milestones {
-        if milestone.task == task && milestone.live {
-            return Some(Item::Milestone(task));
-        }
-    }
-    for goal in &facts.goals {
-        if goal.task == task && goal.live && !on_milestone(facts, goal) {
-            return Some(Item::Goal(task));
-        }
-    }
-    None
-}
-
 /// A failed or still-cut list isn't evidence that a row went away.
 pub(in crate::pages) fn reconcile(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
     if pages.work_rows.is_empty() {
@@ -302,28 +275,25 @@ pub(in crate::pages) fn reconcile(pages: &mut Pages, client: &Client, out: &mut 
     if !in_project(pages, client, project) {
         return leave(pages, out);
     }
-    let (Some(goals), Some(milestones)) = (&pages.goals, &pages.milestones) else { return };
-    let confirmed_goals = goals.live_list.query.is_none() || goals.live(client).is_some();
-    let confirmed_milestones =
-        milestones.live_list.query.is_none() || milestones.live_list.rows(client, milestones.live).is_some();
-    if !confirmed_milestones {
+    let Some(roots) = &pages.work_roots else { return leave(pages, out) };
+    if !roots.usable(client) {
         return;
     }
-    let mut facts = Facts::default();
-    gather_pieces(&mut facts, goals, milestones, client);
+    let mut present = skein_lib::Set::with_capacity(u32::try_from(roots.lines(client).len()).expect("live rows fit"));
+    for row in roots.lines(client) {
+        if roots.is_root(row) {
+            present.insert(row.chip.task).expect("one key per live piece");
+        }
+    }
     let mut removed = List::with_capacity(pages.work_rows.len());
-    for (task, row) in &pages.work_rows {
-        let keep = match row {
-            Open::Milestone => item(&facts, *task) == Some(Item::Milestone(*task)),
-            Open::Goal(_) => !confirmed_goals || item(&facts, *task) == Some(Item::Goal(*task)),
-        };
-        if !keep {
+    for (task, _) in &pages.work_rows {
+        if !present.contains(task) {
             removed.push(*task).expect("at most one removal per open row");
         }
     }
     for task in &removed {
         if let Some(open) = pages.work_rows.remove(task) {
-            close(open, out);
+            open.leave(out);
         }
     }
 }
@@ -334,17 +304,15 @@ pub(in crate::pages) fn told(pages: &mut Pages, client: &Client, told: &Told, ou
     };
     let mut task = None;
     for (number, open) in &pages.work_rows {
-        if let Open::Goal(goal) = open
-            && (*handle == goal.live || *handle == goal.ended)
-        {
+        if *handle == open.live || *handle == open.ended {
             task = Some(*number);
             break;
         }
     }
     if let Some(task) = task
-        && let Some(Open::Goal(goal)) = pages.work_rows.get_mut(&task)
+        && let Some(open) = pages.work_rows.get_mut(&task)
     {
-        return goal.told(client, told, out);
+        return open.told(client, told, out);
     }
     false
 }
@@ -352,14 +320,6 @@ pub(in crate::pages) fn told(pages: &mut Pages, client: &Client, told: &Told, ou
 pub(in crate::pages) fn leave(pages: &mut Pages, out: &mut Queue<Request>) {
     let rows = core::mem::replace(&mut pages.work_rows, Map::uncapped());
     for (_, open) in &rows {
-        if let Open::Goal(goal) = open {
-            goal.leave(out);
-        }
-    }
-}
-
-fn close(open: Open, out: &mut Queue<Request>) {
-    if let Open::Goal(goal) = open {
-        goal.leave(out);
+        open.leave(out);
     }
 }
