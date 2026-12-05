@@ -592,6 +592,45 @@ fn an_earlier_delivery_prefers_the_existing_turn_to_the_tail() {
 }
 
 #[test]
+fn a_compact_run_keeps_its_long_name_in_the_native_summary() {
+    const COMMAND: &str =
+        "run release-report --source <manifest> --include dependencies,checks,artifacts --format markdown";
+    const SECOND: u64 = 1_000_000_000;
+    let mut world = World::at(DETAIL);
+    let (_, read) = world.awaiting_activity(TAIL);
+    let mut before = turn(TAIL - 1);
+    before.source.at = Wall::from_nanos(10 * SECOND);
+    let input = format!(r#"{{"command":"{COMMAND}"}}"#);
+    let c::Block::Call(mut call) = run::call(1, b"shell", input.as_bytes(), Some(b"Refused.")) else {
+        panic!("call fixture")
+    };
+    call.failed = true;
+    let mut called = turn_with(TAIL, &[c::Block::Call(call)]);
+    called.source.at = Wall::from_nanos(12 * SECOND);
+    world.activity_rows(read, Box::new([called, before]), None);
+    world.patch();
+
+    let disclosure = node(&world.host, Role::Disclosure, format!("Ran {COMMAND}").as_bytes());
+    let id = disclosure.0;
+    let name = format!("Ran {}", COMMAND.replace('<', "&lt;").replace('>', "&gt;"));
+    let html = world.page.html();
+    let (_, details) = html.split_once(&format!("<details data-node=\"{id}\" class=\"")).expect("native disclosure");
+    let (classes, content) = details.split_once("\">").expect("end of the details class");
+    assert!(!classes.contains('"'), "only classes on the native details: {classes}");
+    assert!(classes.split_ascii_whitespace().any(|class| class == "temper-tasks-run"));
+    let summary = format!(
+        "<summary title=\"{name}\"><span id=\"skein-ui-disclosure-name-{id}\">{name}</span>\
+         <span id=\"skein-ui-description-{id}\"> 1 failed · 2 s</span></summary>"
+    );
+    assert!(content.starts_with(&summary), "a single named and titled summary: {content}");
+    let (folded, _) = content.split_once("</details>").expect("end of the disclosure");
+    assert!(folded.split_once("</summary>").expect("one summary").1.contains("Refused."));
+    let mut ops = Vec::new();
+    assert_eq!(world.page.act(Native::Click { node: disclosure, modifier: false }, &mut ops), None);
+    assert!(ops.is_empty(), "the browser opens the native details without a shell action");
+}
+
+#[test]
 fn earlier_extends_the_leading_run_without_replacing_its_anchor() {
     let mut world = World::at(DETAIL);
     let (_, read) = world.awaiting_activity(TAIL);

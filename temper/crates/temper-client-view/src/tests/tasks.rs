@@ -718,7 +718,6 @@ fn tasks_detail_shows_spend_only_with_budgets_on() {
         for view in [f::page_view(&w.root), f::browser_page_view(&w.root)] {
             let tree = view.tree();
             assert!(f::find(tree, Role::Heading { level: 1 }, CLOSE).is_some());
-            assert!(f::find(tree, Role::Link, b"Open task").is_some());
             let visible = budgets == c::Budgets::On;
             assert_eq!(contains(tree, b"Spent"), visible);
             assert_eq!(contains(tree, b"932847"), visible);
@@ -727,12 +726,19 @@ fn tasks_detail_shows_spend_only_with_budgets_on() {
 }
 
 #[test]
-fn tasks_detail_links_to_its_list_and_full_task() {
+fn tasks_detail_head_names_the_task_and_only_the_kicker_links_back() {
     const LIST: &[u8] = b"/Shop/tasks?kind=alpha&state=running";
     const DETAIL: &[u8] = b"/Shop/tasks/19?kind=alpha&state=running";
+    const KNOWN: &[u8] = "alpha · Task 19".as_bytes();
     let mut w = World::new();
     let watch = detail_watch(&w.step(Event::Went { place: address::parse(DETAIL) }));
+    for view in [f::page_view(&w.root), f::browser_page_view(&w.root)] {
+        detail_head(view.tree(), b"Task 19", false);
+    }
     w.deliver(watch, c::Delivery::Task(Box::new(document(false))));
+    let print = terminal_text(&f::page_view(&w.root));
+    assert!(skein_lib::bytes::find(&print, KNOWN).is_some());
+    assert!(skein_lib::bytes::find(&print, b"Open task").is_none());
     for mut view in [f::page_view(&w.root), f::browser_page_view(&w.root)] {
         let tree = view.tree();
         let mut mains = 0_u32;
@@ -750,15 +756,31 @@ fn tasks_detail_links_to_its_list_and_full_task() {
             }
         }
         assert_eq!((mains, headings), (1, 1));
+        detail_head(tree, KNOWN, true);
         assert!(!has_style(tree, crate::look::TASKS_ROW));
         assert!(!contains(tree, b"Close task sheet"));
         let kickers = named_ids(tree, Role::Link, crate::look::WORK_KICKER);
         let (kicker, back) = kickers.get(0).expect("list kicker");
         assert!(kicker.ends_with(" · Tasks".as_bytes()));
-        let open = f::find(tree, Role::Link, b"Open task").expect("full task link");
+        assert!(f::find(tree, Role::Link, b"Open task").is_none());
         assert_eq!(crate::href(&mut view, *back, w.root.pages().me(w.root.client())).as_deref(), Some(LIST));
-        assert_eq!(crate::href(&mut view, open, None).as_deref(), Some(b"/tasks/19".as_slice()));
     }
+}
+
+fn detail_head(tree: &Tree, words: &[u8], dot: bool) {
+    for (at, head) in tree.nodes().iter().enumerate() {
+        if !head.styles.as_slice().contains(&crate::look::TASKS_DETAIL_HEAD) {
+            continue;
+        }
+        assert_eq!(head.size, 2, "the head holds only the kind and number line");
+        let kind = &tree.nodes()[at.checked_add(1).expect("one child")];
+        assert_eq!(kind.role, Role::Text);
+        assert!(kind.styles.as_slice().contains(&crate::look::TASKS_KIND));
+        assert_eq!(kind.styles.as_slice().contains(&crate::look::HOME_TILE_KIND), dot);
+        assert_eq!(f::node_text(tree, at).as_ref(), words);
+        return;
+    }
+    panic!("task detail head missing");
 }
 
 #[test]
@@ -984,6 +1006,33 @@ fn compact_run(tree: &Tree, name: &[u8], description: Option<&[u8]>, rows: &[(&[
     }
     assert_eq!(expected.len(), 0, "every call has a row");
     assert_eq!(disclosure.styles.as_slice().contains(&crate::look::WORK_FAILED), has_failure);
+}
+
+#[test]
+fn tasks_compact_keeps_the_long_run_name_and_failure_count_in_both_shells() {
+    const COMMAND: &[u8] =
+        b"run release-report --source <manifest> --include dependencies,checks,artifacts --format markdown";
+    const DESCRIPTION: &[u8] = "1 failed · 2 s".as_bytes();
+    use crate::words::accounts::join;
+    let input = join(&[br#"{"command":""#, COMMAND, br#""}"#]);
+    let name = join(&[b"Ran ", COMMAND]);
+    let row = join(&[b"shell ", COMMAND, b": failed: Refused."]);
+    let mut w = World::new();
+    let read = initial_activity(&mut w, document(false));
+    let before = activity(10, b"", &[c::Block::Text(run::text(b"I will check the release."))]);
+    let called = activity(12, b"", &[failed_call(1, b"shell", &input, b"Refused.")]);
+    w.answer(read, page(&[called, before], None));
+    for view in [f::browser_page_view(&w.root), f::page_view(&w.root)] {
+        let tree = view.tree();
+        let runs = named_ids(tree, Role::Disclosure, crate::look::TASKS_RUN);
+        order(&runs, &[&name]);
+        let (_, run) = runs.get(0).expect("one compact disclosure");
+        assert_eq!(tree.nodes()[node_at(tree, *run)].hint.as_deref(), Some(name.as_ref()));
+        compact_run(tree, &name, Some(DESCRIPTION), &[(&row, true)]);
+    }
+    let print = terminal_text(&f::page_view(&w.root));
+    let line = join(&[&name, b": ", DESCRIPTION]);
+    assert_eq!(skein_lib::bytes::count(&print, &line, 2), 1);
 }
 
 #[test]
@@ -1371,14 +1420,12 @@ fn tasks_raw_joins_earlier_input_without_displacing_the_retained_turn() {
     w.answer(read, page(&[last.clone(), middle], Some(earlier.clone())));
     let mut view = f::view_of(f::browser_words());
     let tree = w.shown(&mut view);
-    let open = f::find(tree, Role::Link, b"Open task").expect("full task link");
     let transcript = transcript_id(tree);
     let turns = turn_ids(tree);
     assert_eq!(turns.len(), 2);
     assert!(f::find(tree, Role::Heading { level: 2 }, b"Transcript, as each turn commits").is_some());
     assert!(!contains(tree, b"Release build settled."));
     said_in_order(tree, &[b"00:01:05", b"read_file", b"report", b"check"]);
-    assert_eq!(crate::href(&mut view, open, None).as_deref(), Some(b"/tasks/19".as_slice()));
     let earlier = take_read(
         &w.press(&mut view, Role::Button, b"Earlier turns"),
         &c::Read::Activity { task: 19, before: Some(earlier), thinking: true },

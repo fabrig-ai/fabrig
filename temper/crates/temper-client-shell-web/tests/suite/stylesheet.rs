@@ -368,6 +368,27 @@ fn tasks_transcript_contains_scroll_below_its_head() {
 }
 
 #[test]
+fn a_tasks_run_cuts_only_its_name_on_one_line() {
+    let summary = ".temper-tasks-transcript .temper-tasks-run > summary";
+    assert_eq!(property_values(summary, "display"), ["flex"]);
+    assert_eq!(property_values(summary, "flex-wrap"), ["nowrap"]);
+    assert_eq!(property_values(summary, "white-space"), ["nowrap"]);
+    let name = format!(r#"{summary} > [id^="skein-ui-disclosure-name-"]"#);
+    assert_eq!(property_values(&name, "flex"), ["0 1 auto"]);
+    assert_eq!(property_values(&name, "min-width"), ["0"]);
+    assert_eq!(property_values(&name, "overflow"), ["hidden"]);
+    assert_eq!(property_values(&name, "text-overflow"), ["ellipsis"]);
+    for fixed in [
+        format!("{summary}::before"),
+        format!(r#"{summary} > [id^="skein-ui-description-"]"#),
+        format!("{summary}::after"),
+    ] {
+        assert_eq!(property_values(&fixed, "flex"), ["none"], "{fixed}");
+        assert!(property_values(&fixed, "text-overflow").is_empty(), "{fixed}");
+    }
+}
+
+#[test]
 fn each_phone_target_stands_44_pixels() {
     let mut rules = Vec::new();
     for body in media_blocks("@media (max-width: 760px)") {

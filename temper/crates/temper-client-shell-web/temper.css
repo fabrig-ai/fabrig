@@ -3911,9 +3911,9 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-tasks-page .temper-work-chip::before { margin-inline-end: 0; }
 .temper-tasks-detail-body { display: flex; flex-direction: column; gap: 16px; }
 .temper-tasks-detail-body > .temper-work-kicker { align-self: flex-start; }
-.temper-tasks-detail-head, .temper-tasks-transcript-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
-.temper-tasks-detail-head > a, .temper-tasks-transcript-head > button:first-of-type { margin-inline-start: auto; }
-.temper-tasks-detail-head > a, .temper-tasks-transcript-head > button:not(.temper-work-chip) { border: 0; background: none; color: var(--gf-ink-2); font: 14px/1.5 var(--gf-sans); cursor: pointer; }
+.temper-tasks-transcript-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.temper-tasks-transcript-head > button:first-of-type { margin-inline-start: auto; }
+.temper-tasks-transcript-head > button:not(.temper-work-chip) { border: 0; background: none; color: var(--gf-ink-2); font: 14px/1.5 var(--gf-sans); cursor: pointer; }
 .temper-tasks-transcript-head > .temper-work-chip { cursor: pointer; }
 .temper-tasks-transcript-head > button:disabled { color: var(--gf-muted); cursor: default; }
 .temper-tasks-detail-body > .temper-tasks-detail-title { margin: 0; font-size: 20px; font-weight: 500; line-height: 1.3; }
@@ -3954,10 +3954,12 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-tasks-transcript-scroll > .temper-tasks-age { white-space: normal; overflow-wrap: anywhere; }
 .temper-tasks-turn { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: baseline; }
 .temper-tasks-transcript .temper-turn { display: block; white-space: normal; overflow-wrap: anywhere; }
-.temper-tasks-transcript .temper-work-run > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; list-style: none; color: var(--gf-muted); font: 13px/1.5 var(--gf-sans); }
-.temper-tasks-transcript .temper-work-run > summary::-webkit-details-marker { display: none; }
-.temper-tasks-transcript .temper-work-run > summary::before { content: ''; flex: none; width: 14px; height: 14px; background: center / contain no-repeat; }
-.temper-tasks-transcript .temper-work-run > summary > span { color: var(--gf-faint); }
+.temper-tasks-transcript .temper-tasks-run > summary { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; white-space: nowrap; list-style: none; color: var(--gf-muted); font: 13px/1.5 var(--gf-sans); }
+.temper-tasks-transcript .temper-tasks-run > summary::-webkit-details-marker { display: none; }
+.temper-tasks-transcript .temper-tasks-run > summary::before { content: ''; flex: none; width: 14px; height: 14px; background: center / contain no-repeat; }
+.temper-tasks-transcript .temper-tasks-run > summary::after { flex: none; }
+.temper-tasks-transcript .temper-tasks-run > summary > [id^="skein-ui-disclosure-name-"] { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.temper-tasks-transcript .temper-tasks-run > summary > [id^="skein-ui-description-"] { flex: none; color: var(--gf-faint); }
 .temper-tasks-turn p { margin: 0; }
 .temper-tasks-turn-clock { color: var(--gf-muted); font: 12px/1.5 var(--gf-mono); }
 .temper-tasks-turn-body { display: flex; flex-direction: column; gap: 4px; }

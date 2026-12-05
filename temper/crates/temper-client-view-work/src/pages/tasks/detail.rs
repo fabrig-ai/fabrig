@@ -13,13 +13,10 @@ use jig_client::{
 };
 use skein_lib::{Decimal, Duration, Wall};
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
-use temper_client_domain::{
-    Address,
-    pages::{
-        Act,
-        task_detail::{State as Read, TaskDetail},
-        tasks::{self, Phase},
-    },
+use temper_client_domain::pages::{
+    Act,
+    task_detail::{State as Read, TaskDetail},
+    tasks::{self, Phase},
 };
 
 pub(super) fn draw(
@@ -49,7 +46,7 @@ pub(super) fn draw(
     b.style(look::WORK_KICKER);
     b.text(Run::Plain, &kicker);
     b.close();
-    head(b, view, task, number, &task_name, bindings);
+    head(b, view, task, &task_name);
     if let Some(task) = task {
         let title = facts::title(view, &task.chip);
         b.open(Role::Heading { level: 1 });
@@ -87,19 +84,14 @@ pub(super) fn draw(
     b.close();
 }
 
-fn head(b: &mut Builder, view: &Census<'_>, task: Option<&c::Task>, number: u64, name: &[u8], bindings: &mut Bindings) {
-    let w = view.words;
+fn head(b: &mut Builder, view: &Census<'_>, task: Option<&c::Task>, name: &[u8]) {
     b.open(Role::Slot);
     b.style(look::TASKS_DETAIL_HEAD);
-    if let Some(task) = task {
-        if let Some(kind) = tasks::kind(&task.chip, view.me) {
-            let label = join(&[kind, &w.say(Word::ToolSeparator, &[]), name]);
-            view.kind_text(b, kind, &label);
-        }
-        let open = w.say(Word::TasksOpenTask, &[]);
-        bindings::link(b, &open, bindings.insert(Act::Go { address: Address::Task { task: number } }));
-        b.text(Run::Plain, &open);
-        b.close();
+    if let Some(task) = task
+        && let Some(kind) = tasks::kind(&task.chip, view.me)
+    {
+        let label = join(&[kind, &view.words.say(Word::ToolSeparator, &[]), name]);
+        view.kind_text(b, kind, &label);
     } else {
         text(b, Role::Text, look::TASKS_KIND, name);
     }

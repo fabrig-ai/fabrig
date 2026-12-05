@@ -1251,7 +1251,6 @@ pub enum Word {
     TasksLoading,
     TasksUnavailable,
     TasksSummaryUnavailable,
-    TasksOpenTask,
     TasksKind,
     TasksNoMatches,
     TasksShowAll,
@@ -2768,7 +2767,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3338;
+const PHRASES: u32 = 3337;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2808,10 +2807,10 @@ const PHRASES: u32 = 3338;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6239;
+const SEGMENTS: u32 = 6238;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 77370;
-const ALL: [Word; 2574] = [
+const ENGLISH_BYTES: u32 = 77361;
+const ALL: [Word; 2573] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3996,7 +3995,6 @@ const ALL: [Word; 2574] = [
     Word::TasksLoading,
     Word::TasksUnavailable,
     Word::TasksSummaryUnavailable,
-    Word::TasksOpenTask,
     Word::TasksKind,
     Word::TasksNoMatches,
     Word::TasksShowAll,
@@ -6622,7 +6620,6 @@ impl Word {
             Self::TasksLoading => 11056,
             Self::TasksUnavailable => 11058,
             Self::TasksSummaryUnavailable => 11059,
-            Self::TasksOpenTask => 11062,
             Self::TasksKind => 11090,
             Self::TasksNoMatches => 11095,
             Self::TasksShowAll => 11096,
@@ -9901,7 +9898,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksLoading => (&[b"Reading tasks\xe2\x80\xa6"], &[]),
         Word::TasksUnavailable => (&[b"Tasks are unavailable."], &[]),
         Word::TasksSummaryUnavailable => (&[b"The task counts are unavailable."], &[]),
-        Word::TasksOpenTask => (&[b"Open task"], &[]),
         Word::TasksKind => (&[b"Kind"], &[]),
         Word::TasksNoMatches => (&[b"No task matches."], &[]),
         Word::TasksShowAll => (&[b"Show all"], &[]),
