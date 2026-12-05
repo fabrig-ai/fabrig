@@ -185,6 +185,13 @@
   comments, `(forge.landings_kept + forge.landings_pending) *
   forge.landing_members + forge.changes` within the store's 8,192, both
   checked at start (below).
+- **A project's recent landings into main:** `forge.changes_landed_default`,
+  256 in both profiles, from 1 to 256, the rows supplied by `changes`
+  from the preceding 26 hours (`../../client/forge/records.md`, 9).
+  This is separate from `forge.changes_landed`, the Changes and Team
+  lists' recent landings on any branch. Each repository's recent
+  landing-branch history keeps up to 512 rows independently of its
+  verification log (`../../domain/after-landing-storage.md`, 1).
 ## 3. Overrides and refusals
 
 - **Overrides by dotted name:** the path of the field in its owner's
