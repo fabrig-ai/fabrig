@@ -21,8 +21,9 @@
     uppercase section title and a muted note or link at its right. The
     open list's "Needs you · N" gives N in signal ink, "N+" when cut,
     and "oldest first" at the right. *Answered* has "Home" at its right,
-    *Decided for you* has "Limits" (`home-decisions.md`, 1) and *Tell
-    temper* has "feedback becomes a finding" (`needs-you-tell.md`, 1).
+    *Decided for you* has "What reaches you" only on a project's list
+    (`home-decisions.md`, 1), and *Tell temper* has "feedback becomes a
+    finding" (`needs-you-tell.md`, 1).
   - *One line per need:* every open need, read or unread, is a link to
     its detail with the list's filter. Keep the existing order and count
     (`needs-you-state.md`, 1, *The open cards*). As on Tasks, use a 7 px

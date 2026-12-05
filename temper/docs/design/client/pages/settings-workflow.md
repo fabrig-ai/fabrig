@@ -91,11 +91,11 @@ where Ask temper is available.
     the `ways` document's `classes` (`../forge/records.md`), in words
     (`../../draft/surfaces.md`, section 7; `../../draft/autonomy-dial.md`,
     6; `../../domain/forge/attention.md`, 6), read only, with the
-    person's dial (*Its rows,* below). "Limits", on a filtered Needs you's
-    Decided for you (`home-decisions.md`, 1), opens How work runs with this
-    section's heading focused, so a browser brings it into view:
-    `Address` holds no anchor, and the page takes the request from
-    `Pages` once. A section "What reaches you", at its head's
+    person's dial (*Its rows,* below). "What reaches you", on a project's
+    Needs you under Decided for you (`home-decisions.md`, 1), opens How work
+    runs with this section's heading focused. The browser brings the heading
+    into view instead of scrolling to the top on that navigation. `Address`
+    holds no anchor, and the page takes the request from `Pages` once. A section "What reaches you", at its head's
     right, small and muted, "on PROJECT", or "on PROJECT; each project has
     its own" while `me` lists two projects or more. Under its head, once
     the `ways` document gives the classes, its columns side by side, a
@@ -351,8 +351,8 @@ where Ask temper is available.
   words; it all prints.
 - **What `.temper/` changes:** its classes change What reaches you's
   columns through the `ways` document, and its catalogue gives the ways above.
-  Home's "Show goals", "See the settings" and "Limits" open the tab,
-  `Address` having no anchors.
+  Home's "Show goals" and "See the settings" and Needs you's "What reaches
+  you" open the tab, `Address` having no anchors.
 
 ## 2. Open questions
 
@@ -365,8 +365,8 @@ where Ask temper is available.
   `how-approve`, at 1440, 1000 and 390 px, by day and by night, the
   agent's star and the person's ring on the chips; and walks on a box a
   landing that changes `.temper/ways.toml`'s classes, its subject moving
-  from "Asks you" to "Agents decide, then tell you", and "Limits"
-  bringing the section into view; the dial's select, which no mockup
+  from "Asks you" to "Agents decide, then tell you", and the "What reaches
+  you" link bringing the section into view; the dial's select, which no mockup
   draws (`../../draft/autonomy-dial.md`, 6), drawn as the page's other
   selects. Owner: temper/ui. Default: each difference a finding filed
   back as a repair.
