@@ -256,7 +256,7 @@ fn a_note_write_to_another_project_is_refused() {
             completion: COMPLETION,
             position: 0,
             carrying: None,
-            op: Box::new(Op::Note { entry, recalled: None, records: Box::new([]) }),
+            op: Box::new(Op::Note { entry, recalled: None, headline: None, records: Box::new([]) }),
         },
     };
     crate::try_step(&mut root, &env, event).unwrap();

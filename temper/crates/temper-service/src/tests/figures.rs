@@ -151,6 +151,7 @@ fn a_box_takes_payload_from_the_agents_setting_over_the_limit_floor() {
         let jig = &checked.engine.jig;
         assert_eq!(jig.limits.core.tasks.message_bytes, message);
         assert_eq!(jig.limits.core.tasks.result_bytes, message);
+        assert_eq!(jig.limits.core.people.words, message);
         assert_eq!(jig.limits.core.tasks.inbox_bytes, inbox);
         assert_eq!(jig.limits.hub.event_bytes, u64::from(message));
         assert_eq!(checked.engine.limits.checkout.message_bytes, payload);
@@ -175,9 +176,8 @@ fn a_box_derives_its_composed_carriers_from_its_agent() {
     }
     let agents = agents;
     let declaration = agent.declaration();
-    let (mut jig, own) =
-        crate::limits::base(40, 4096, temper_service_core::derived::Sources::agent(&declaration)).unwrap();
-    jig.core.people.words = jig.core.tasks.message_bytes;
+    let (jig, own) = crate::limits::base(40, 4096, temper_service_core::derived::Sources::agent(&declaration)).unwrap();
+    assert_eq!(jig.core.people.words, 8190);
     let part = startup::box_worker_with_limits(
         &document,
         &jig_protocol_config::Directories::working(),

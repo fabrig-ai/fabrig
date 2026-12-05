@@ -75,6 +75,17 @@ pub(in crate::tests) fn turn(blocks: &[c::Block]) -> c::DecodedActivityLine {
     row.decoded = Some(turn);
     row
 }
+pub(in crate::tests) fn transcript(
+    entries: Box<[crate::view::chat::Entry]>,
+) -> Box<[crate::view::chat::TranscriptEntry]> {
+    let mut keyed = List::uncapped();
+    for (index, entry) in entries.into_iter().enumerate() {
+        let key = skein_ui::Key { owner: crate::look::OWNER, kind: 0, a: u64::try_from(index).unwrap(), b: 0 };
+        keyed.push(crate::view::chat::TranscriptEntry { key, entry }).unwrap();
+    }
+    keyed.into_boxed()
+}
+
 pub(in crate::tests) fn chat_limits() -> d::Limits {
     let mut limits = f::limits();
     // The run watch carries the task address in its bounded raw input.
@@ -213,7 +224,9 @@ pub(in crate::tests) struct Input {
     pub(in crate::tests) streamed: Option<jig_client_protocol_wire::CurrentCall>,
     pub(in crate::tests) working: bool,
     pub(in crate::tests) older: bool,
+    pub(in crate::tests) hold_activity: bool,
     pub(in crate::tests) shown: Option<Shown>,
+    pub(in crate::tests) view_address: &'static [u8],
     pub(in crate::tests) question: bool,
     pub(in crate::tests) count_question: bool,
     pub(in crate::tests) session: bool,
@@ -244,7 +257,9 @@ impl Input {
             streamed: None,
             working: false,
             older: false,
+            hold_activity: false,
             shown: None,
+            view_address: p::ADDRESS,
             question: false,
             count_question: false,
             session: false,
@@ -307,6 +322,47 @@ fn activity_page(input: &Input, before: Option<c::Cursor>, answered: &mut bool) 
         after: None,
     }
 }
+fn activity_answer(read: skein_lib::Token, page: c::ActivityPage) -> jig_client::Up {
+    jig_client::Up::ReadDone {
+        read,
+        result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(Box::new(page)))),
+    }
+}
+
+#[expect(clippy::manual_map, reason = "the fixture uses the same explicit cursor choice as the page model")]
+pub(in crate::tests) fn reply_activity(
+    root: &mut Domain,
+    read: skein_lib::Token,
+    rows: Box<[c::DecodedActivityLine]>,
+    before: Option<&[u8]>,
+) -> Queue<d::Request> {
+    let page = c::ActivityPage {
+        rows: List::from_boxed(rows),
+        cut: false,
+        before: match before {
+            Some(bytes) => Some(c::Cursor::new(bytes.into(), 32).unwrap()),
+            None => None,
+        },
+        after: None,
+    };
+    chat_event(root, Event::Client { event: jig_client::Event::Up { up: activity_answer(read, page) } })
+}
+
+pub(in crate::tests) fn activity_read(mut out: Queue<d::Request>, cursor: &[u8]) -> skein_lib::Token {
+    loop {
+        if let d::Request::Unlinked {
+            request:
+                UnlinkedRequest::Down {
+                    down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Activity { before, .. }) },
+                },
+        } = out.pop().expect("an older activity read")
+        {
+            assert_eq!(before.unwrap().value.bytes(), cursor);
+            return read;
+        }
+    }
+}
+
 pub(in crate::tests) fn root(input: &Input) -> Domain {
     root_under(input, chat_limits())
 }
@@ -316,6 +372,7 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
 }
 
 pub(in crate::tests) struct Watches {
+    pub activity: Option<skein_lib::Token>,
     pub delegate: Option<skein_lib::Token>,
     pub task: Option<skein_lib::Token>,
     pub run: Option<skein_lib::Token>,
@@ -421,8 +478,16 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
     run.call.clone_from(&input.current);
     let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
     let mut activity_answered = false;
-    let mut watches =
-        Watches { delegate: None, task: None, run: None, goal: None, copy: None, ended: None, ways: None };
+    let mut watches = Watches {
+        activity: None,
+        delegate: None,
+        task: None,
+        run: None,
+        goal: None,
+        copy: None,
+        ended: None,
+        ways: None,
+    };
     while let Some(request) = out.pop() {
         let up = match request {
             d::Request::Unlinked {
@@ -538,13 +603,17 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
                     UnlinkedRequest::Down {
                         down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Notes { scope, .. }) },
                     },
-            } if input.talk && input.now => {
+            } if input.talk && (input.now || input.hold_activity) => {
                 let mut page = crate::tests::launchpad::team::now(scope);
-                let note = page.rows.get_mut(0).unwrap();
-                note.body = c::DocumentText::complete(text(
-                    b"two landings behind; porting the witness catch-up check, waiting on the handoff fix",
-                ));
-                note.changed = Some(Wall::from_nanos(418 * 60_000_000_000));
+                if input.now {
+                    let note = page.rows.get_mut(0).unwrap();
+                    note.body = c::DocumentText::complete(text(
+                        b"two landings behind; porting the witness catch-up check, waiting on the handoff fix",
+                    ));
+                    note.changed = Some(Wall::from_nanos(418 * 60_000_000_000));
+                } else {
+                    page.rows.clear();
+                }
                 Some(jig_client::Up::ReadDone {
                     read,
                     result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(Box::new(page)))),
@@ -668,12 +737,14 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
                     UnlinkedRequest::Down {
                         down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Activity { before, .. }) },
                     },
-            } => Some(jig_client::Up::ReadDone {
-                read,
-                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(Box::new(
-                    activity_page(input, before, &mut activity_answered),
-                )))),
-            }),
+            } => {
+                if input.hold_activity {
+                    assert!(watches.activity.replace(read).is_none());
+                    None
+                } else {
+                    Some(activity_answer(read, activity_page(input, before, &mut activity_answered)))
+                }
+            }
             d::Request::Unlinked {
                 request:
                     UnlinkedRequest::Down {
@@ -775,7 +846,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
             } => {
                 let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();
                 if let w::Read::View(view) = &reading.read {
-                    assert_eq!(view.address.as_ref(), p::ADDRESS);
+                    assert_eq!(view.address.as_ref(), input.view_address);
                     let result = match &input.shown {
                         None | Some(Shown::Asking) => None,
                         Some(Shown::Failed) => {

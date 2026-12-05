@@ -138,7 +138,7 @@
     {"accept":"dependencies","chat":"dependencies-chat"},
     {"chat":"offline-chat","request":"Plan offline mode","offer":"offline","way":"milestone","reads":[{"path":"docs/offline.md","cue":"# Working offline"}],"landed":"Offline mode landed. Boards can keep working when the connection drops."},
     {"accept":"offline","chat":"offline-chat"},
-    {"triager":"triager","words":"Triage Whiteboard's open issues","start":"cursor","read_issue":"Cursor jitters when zoomed past 400%","now":"#12: started the cursor jitter fix. #13 PDF export and #14 board sorting are left for you.","again":"#12: the cursor jitter fix is tracked. #13 PDF export and #14 board sorting are left for you."},
+    {"triager":"triager","words":"Triage Whiteboard's open issues","start":"cursor","read_issue":"Cursor jitters when zoomed past 400%","now":"#12: started the cursor jitter fix.\n#13 PDF export and #14 board sorting are left for you.","again":"#12: the cursor jitter fix is tracked.\n#13 PDF export and #14 board sorting are left for you."},
     {"chat":"japanese-chat","request":"Add Japanese translations","offer":"japanese","way":"land","reads":[{"path":"client/src/i18n/en.json","cue":"\"Share board\""}],"landed":"Japanese board labels landed on main."},
     {"await":["svg","viewers","undo","dependencies","queue","storage","backoff"]},
     {"accept":"japanese","chat":"japanese-chat"}
@@ -161,7 +161,7 @@
       {"title":"Ask for it","words":"Send the request. The chat writes a four-goal plan alongside it.","when":"request"},
       {"title":"Accept the offer","words":"Accept the milestone offer, then find it on Work.","when":"offer","points_at":"offer"},
       {"title":"Work starts","words":"The first goal starts on its own branch.","when":"accepted","points_at":"work"},
-      {"title":"Side by side","words":"The thread store landed. Watch pins and mentions run together on Work or in the terminal.","when":"concurrent-goals","points_at":"work"},
+      {"title":"Side by side","words":"The thread store landed. Watch pins and mentions run together on Home’s Dashboard or in the terminal.","when":"concurrent-goals","points_at":"work"},
       {"title":"A red","words":"A pin drifts from its shape when zoomed. The end-to-end job failed.","when":"ci-failed","points_at":"failed-check"},
       {"title":"Repaired","words":"The repair scales the pin offset with its shape. The checks are green again.","when":"ci-passed-again","points_at":"work"},
       {"title":"A question","words":"Choose who should stop seeing resolved comments on Needs you or in the terminal's /needs.","when":"question","points_at":"need"},

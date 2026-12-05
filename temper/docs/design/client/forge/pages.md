@@ -29,15 +29,14 @@
   playground runs, it lists the playground's forge and offers nothing
   to add (`family.md`, 7).
 - **Changes** (the user's greenfield mock's `changes.html`; `README.md`,
-  section 3): `Changes { project }`, at `/projects/<project>/changes`, Work
-  under its Changes filter (`../pages/work.md`, 1, *Work*), a
+  section 3): `Changes { project }`, at `/<project>/changes`, a
   project page in the rail's frame, a column as Home's, at most the one
   column's width (`../web/look.md`, 7) and centred, its parts 60 px apart, 32 on a phone. BRANCH below is
   the name of the one branch the queues go into; with none queued, the
   document's `landing` (`records.md`); with more than one, or no name to say, the
   heading says "landing" and the lede "its branch". In order:
-  - Work's head and filters (`../pages/work.md`, 1, *Work*), "Changes" current, in the
-    kicker's place;
+  - the shared head and filters (`../pages/work.md`, 1, *Its head*),
+    "Changes" current;
   - the heading, at level 2: "Nothing is on the way to BRANCH." with none
     queued; "One change is on the way to BRANCH."; from two to nine the
     number in words, "Three changes are on the way to BRANCH."; from ten
@@ -46,7 +45,7 @@
     then, while the document's `catching_up` is there, a line of its own
     in the muted colour, its words `../../domain/forge/catching-up.md`, 5's,
     "Catching up: 6 goal-branch reads, 2 uncertain writes"; the
-    landing's line is Work's head's. **The landing's line,** one function's,
+    landing's line is in the shared head. **The landing's line,** one function's,
     its parts joined by " · ": with something queued, "3 queued" and, once
     anything has landed, "last landed 6 min ago"; with nothing queued and
     something landed, "main last moved 1 h ago" and "nothing queued"; with
@@ -73,6 +72,6 @@
   *Where each row came from*). The page reads no row's task: a row the
   engine names nothing for yet has no mono part until its next
   delivery. Every row but "and N more" is a link to its
-  change's `Task { task }`. Until its first document, the page is Work's
-  head; with its watch refused or ended, Work's head and "Shown on the
+  change's `Task { task }`. Until its first document, the page is the shared
+  head; with its watch refused or ended, the shared head and "Shown on the
   forge." (`family.md`, 2). The terminal prints the page; the view is shared.

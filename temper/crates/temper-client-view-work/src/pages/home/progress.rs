@@ -1,7 +1,6 @@
 //! Brief's Progress list (temper/docs/design/client/pages/home.md, 1.1, Progress).
 use super::{
-    Address, Bindings, Facts, Shell, TimeForm, Times, Word, Words, WorkFilter, empty_shape, go, join_names, look,
-    open_section_head, text,
+    Act, Bindings, Facts, Shell, TimeForm, Times, Word, Words, empty_shape, join_names, look, open_section_head, text,
 };
 use alloc::boxed::Box;
 use jig_client::contract as c;
@@ -33,13 +32,12 @@ pub(super) fn draw(
 ) {
     let progress = progress(root, project, times.now, home);
     let heading = w.say(Word::HomeProgress, &[]);
-    let work = Address::Work { project, filter: WorkFilter::All };
     b.open(Role::Region);
     b.style(look::HOME_PROGRESS);
     b.name(&heading);
     open_section_head(b, &heading);
     match &progress {
-        Progress::Pieces { .. } => go(b, bindings, &w.say(Word::RailWork, &[]), work.clone(), None),
+        Progress::Pieces { .. } => dashboard_link(b, w, bindings, project),
         Progress::Purposes { at, .. } => {
             let at = times.say(w, TimeForm::Clock, *at);
             text(b, Role::Text, &w.say(Word::HomeGrouped, &[Hole::Name(at)]), None);
@@ -71,7 +69,7 @@ pub(super) fn draw(
             if more == 0 {
                 rows.len()
             } else {
-                more_note(b, w, bindings, work, more);
+                more_note(b, w, bindings, project, more);
                 PROGRESS_ROWS
             }
         }
@@ -104,14 +102,21 @@ fn pale_rows(b: &mut Builder) {
     }
 }
 
-fn more_note(b: &mut Builder, w: &Words, bindings: &mut Bindings, work: Address, more: u32) {
+fn more_note(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32, more: u32) {
     b.open(Role::Paragraph);
     b.style(look::HOME_PROGRESS_NOTE);
     if w.shell == Shell::Terminal {
         b.state(State::InlineActs);
     }
     w.text(b, Word::HomeProgressMore, &[Hole::Number(u64::from(more))]);
-    go(b, bindings, &w.say(Word::RailWork, &[]), work, None);
+    dashboard_link(b, w, bindings, project);
+    b.close();
+}
+
+fn dashboard_link(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32) {
+    let label = w.say(Word::RailWork, &[]);
+    crate::bindings::link(b, &label, bindings.insert(Act::OpenDashboard { project }));
+    b.text(Run::Plain, &label);
     b.close();
 }
 

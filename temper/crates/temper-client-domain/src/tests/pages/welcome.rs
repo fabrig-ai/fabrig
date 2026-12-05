@@ -631,10 +631,7 @@ fn with_a_playground_model_usable_reads_other_providers_lines() {
 #[test]
 fn the_playground_deployment_watch_follows_the_pages_need_for_a_model() {
     let (mut root, me, accounts, forges) = opened(true, Step::Model { way: None });
-    event(
-        &mut root,
-        Event::Went { place: Place::Address(Address::Work { project: f::PROJECT, filter: crate::WorkFilter::All }) },
-    );
+    event(&mut root, Event::Went { place: Place::Address(Address::Changes { project: f::PROJECT }) });
     account(&mut root, accounts, 18, false);
     let mut out = playground::deliver_playground_read(
         &mut root,

@@ -29,7 +29,7 @@
     head's right, "+ Hand an area to a role" (*Hand an area to a role*,
     below), while the person reading holds a role in the project. While
     the project has an area or a triager set, a table, as `team.html`'s:
-    the columns "Area", "What it covers", "Owner", "Their Now" and "This
+    the columns "Area", "What it covers", "Owner", "Their status" and "This
     week"; a row for each of the document's `areas`, in their order; then
     a last row, "Anything else", "What fits none of these", whose owner
     is the document's `holder`, the holder of what has no area. With
@@ -52,8 +52,9 @@
       table, small and muted, "These areas come from .temper/areas.toml
       at C12: a landing changes them.", C12 its commit's first twelve hex
       digits.
-    - *Their Now:* for a listed role, its Now's first line, while one is
-      read; for a party, their line, as their box says it (*A person's
+    - *Their status:* for a listed role, its Now's first line, its
+      headline (`../../domain/agent/standing.md`, 4, *People read it as
+      its status*), while one is read; for a party, their line, as their box says it (*A person's
       line*), while it is read; for any other holder, "–", muted.
     - *This week:* for a listed role, on its first row, what it has spent
       of its period's budget, as its row under Standing roles gives it,
@@ -122,7 +123,7 @@
       two areas or more, while it holds an area of the table but its last
       row and the person reading holds a role in the project (*Give the
       area back*, below).
-    - *its Now:* the kicker "Its Now · written at 06:58", the note's
+    - *its Now:* the kicker "Status · updated at 06:58", the note's
       `changed` as the view says a time, then its body as written: a
       line opening "- " a list item, the other lines paragraphs, nothing
       composed; a cut body ends "…". A role that has written none has no
@@ -140,8 +141,8 @@
     - *its sessions this week:* the kicker "Sessions this week", then a
       row for each session begun in the seven days before now, newest
       first, at most eight (*Its sessions*, below); then, small and muted,
-      "Each session starts fresh from its rules, its Now and what woke it,
-      and ends by writing its Now." That line is drawn with the rows, never
+      "Each session starts fresh from its rules, its status and what woke
+      it, and ends by updating its status." That line is drawn with the rows, never
       alone.
     - *its weekly report* (`../../domain/agent/standing.md`, 8): the
       kicker "Its weekly report · written Mon 06:00", the note's `changed`
@@ -435,7 +436,7 @@
       decoded as `temper_client_protocol_wire::v1::ProjectAreas`; the
       roles' watch for the sheet's roles; and `me` for whether the person
       reading owns the project.
-  - *In the rail* (`../view-navigation.md`, 1): "Team", after "Work", while the project has two
+  - *In the rail* (`../view-navigation.md`, 1): "Team", after "Needs you", while the project has two
     people or more or a standing role, current on `Team` whatever its
     `role`. Its count of people is the project's document's, and its
     count of roles the roles' watch's, both read on every project page for

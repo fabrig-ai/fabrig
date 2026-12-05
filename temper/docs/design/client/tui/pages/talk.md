@@ -7,7 +7,7 @@ choices under the box):
 
 ```
 Porter · a standing role · owns vsr-rs · this week 49 of 60
-Its Now, 06:58: two landings behind; porting the witness catch-up check, wait…
+Status, 06:58: Two landings behind; porting the witness catch-up check
 
 ❯ Why two behind? I thought a port took twenty minutes.
 
@@ -69,12 +69,18 @@ Its Now, 06:58: two landings behind; porting the witness catch-up check, wait…
     unscaled), or " · this period S of B" where the project's period is no
     week (`team::weekly`), while its budget is read. A part not read yet is
     left out.
-  - *its Now,* dim: "Its Now, HH:MM: " and its Now's first line
-    (`tui-hint`), HH:MM the note's `changed` as Team's kicker says the time
-    (`../../pages/team.md`, 1, *A role's card*); left out while none is
-    read. Read again as the role writes it, so a Now written in the talk
-    shows there, in the head's place, the one block of a talk that
-    changes once drawn.
+  - *its status,* dim (the user's word of 2026-12-05: a role's Now is
+    its status wherever a person reads it): "Status, HH:MM: " and its
+    Now's headline, its first line (jig's `domain/tasks/standing.md`, 6,
+    *Its headline*), in `tui-hint`, HH:MM the note's `changed` as Team's
+    kicker says the time (`../../pages/team.md`, 1, *A role's card*), or
+    "Status: " while no time is read; left out while none is read. A
+    headline is one row at most where the window holds 80 characters
+    after the prefix; a Now written before headlines, whose first line
+    may be a paragraph, is cut at a word with "…" to the one row as any
+    head row is, never wrapped. Read again as the role writes it, so a
+    Now written in the talk shows there, in the head's place, the one
+    block of a talk that changes once drawn.
 - **The conversation,** as a chat's (`chat.md`, 1, *The conversation*), of
   the person's open talk alone: the thread's lines after its opening
   (`Talking::from`), or every line read while the talk is open and its
@@ -83,6 +89,16 @@ Its Now, 06:58: two landings behind; porting the witness catch-up check, wait…
   delegated shows as a chat's does, its start and end lines in the talk
   and its waiting row above the box (`chat.md`, 1, *a delegate's start
   and end*; `waiting.md`), and never after the talk's last line.
+  - *A status written* (the user's request of 2026-12-05: "there should
+    be a one-line summary of that"): each `NowWritten` in its place
+    among the lines, a quiet row of one line, never the role's words:
+    "↻ Updated its status: " and its `line`, the headline, all in
+    `tui-hint`, with no "✦" (which marks what the role says to the
+    person), cut at a word with "…" to the conversation's width, never
+    wrapped; a line written before headlines, up to 512 bytes, is cut
+    the same. With every call shown (`chat.md`, 1, *Every call shown*,
+    Ctrl-t), the row stays and the run's `note` call that wrote the Now
+    shows whole, its body among it.
 - **The role's choices,** as an Ask temper chat's (`design-session.md`,
   section 1, *A reply's choices*), on every talk: a reply ending in a
   numbered list whose last item is "Tell it something else" stands as a
@@ -109,7 +125,7 @@ Its Now, 06:58: two landings behind; porting the witness catch-up check, wait…
   - The role's choices win over it while they stand, and it over nothing
     else: a list a command opens stands in its place.
 - **The box,** "Message": its placeholder, while the person's talk is
-  open, "Reply, or ← to leave. NAME writes its Now when you go."; while
+  open, "Reply, or ← to leave. NAME updates its status when you go."; while
   none is, "Talk to NAME, or ← to go back.". Enter sends its words as
   the talk's (`../../pages/talk.md`, 1, *Its words are talk*); a refusal,
   such as "talking with PARTY" while another person talks, is drawn under
@@ -119,7 +135,7 @@ Its Now, 06:58: two landings behind; porting the witness catch-up check, wait…
   project, which leaves the talk (`../../pages/talk.md`, 1, *Leaving the
   page leaves the talk*); with a talk of the person's open, the notice
   (`README.md`, section 1, *The notice*) says "Left NAME after 9 min ·
-  0.60. It writes its Now.", its length from the talk's `opened` to the
+  0.60. It updates its status.", its length from the talk's `opened` to the
   leaving, in whole minutes, at least 1, and its cost (`Talking::cost`) as
   the quiet line says it, ", COST" left out while unknown; with none open,
   no notice. `/new` leaves the talk too,

@@ -1,8 +1,9 @@
 //! A standing task's Now, gathered before its notes index and placed whole
 //! after its task (`jig/docs/design/domain/tasks/standing.md`, section 6).
 
+use super::{Call, calls::call_decision};
 use crate::{
-    Core, Limits,
+    CallKey, CallPart, Core, Limits, Output,
     routing::{NoteRoute, Work},
     runs::preparation::{NoteBrief, TextKind, TextRoom},
 };
@@ -24,23 +25,161 @@ fn scope(core: &Core, task: u64) -> Option<notes::Scope> {
     Some(notes::Scope::Goal { project: context.project, goal: task })
 }
 
-/// Only saved entries reach here, after whole or range revisions have their complete body.
-pub(crate) fn written(core: &Core, work: &mut Queue<Work>, entry: &notes::Entry) {
-    let (task, attempt) = match entry.author {
-        notes::Author::Task { task, attempt } => (task, attempt),
-        notes::Author::Party { .. } => return,
+#[derive(Debug, Hash)]
+pub(crate) struct Write {
+    pub(crate) entry: notes::New,
+    pub(crate) headline: Option<Box<[u8]>>,
+    pub(crate) change: Change,
+    pub(crate) records: Box<[u64]>,
+}
+
+#[derive(Debug, Hash)]
+pub(crate) enum Change {
+    Whole { recalled: Option<u32> },
+    Lines { recalled: u32, range: notes::LineRange },
+}
+
+pub(crate) fn write(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    out: &mut Queue<Output>,
+    call: Call,
+    write: Write,
+) {
+    let new = match write.change {
+        Change::Whole { recalled } => recalled.is_none(),
+        Change::Lines { .. } => false,
     };
-    let Some(row) = core.tasks.task(task) else { return };
-    if row.flags.ended_by != tasks::EndedBy::Standing
-        || entry.scope != (notes::Scope::Goal { project: row.project, goal: task })
-        || entry.description.as_ref() != b"now"
+    if new && write.entry.name != 0 {
+        refuse(core, out, call, notes::Refusal::Exists);
+    } else if !new && write.entry.name == 0 {
+        refuse(core, out, call, notes::Refusal::Missing);
+    } else if let Some(headline) = &write.headline
+        && !valid_headline(headline)
     {
+        refuse(core, out, call, notes::Refusal::Headline);
+    } else if !candidate(core, call.key.task, &write.entry) {
+        checked(core, env, work, out, call, write, false);
+    } else if !notes::valid_new(&write.entry, &env.limits.notes) {
+        refuse(core, out, call, notes::new_refusal(&write.entry, &env.limits.notes));
+    } else if core.notes.holds(&write.entry.scope) && !core.notes.busy() {
+        check_index(core, env, work, out, call, write);
+    } else {
+        let scope = write.entry.scope.clone();
+        let owner = core.begin_note_route(NoteRoute::CheckNow { to: call.to, key: call.key, write: Box::new(write) });
+        work.push(Work::Notes(notes::Event::Index { owner, scopes: List::from_boxed(Box::new([scope])), most: 0 }));
+    }
+}
+
+fn candidate(core: &Core, task: u64, entry: &notes::New) -> bool {
+    let Some(row) = core.tasks.task(task) else { return false };
+    row.flags.ended_by == tasks::EndedBy::Standing
+        && entry.scope == (notes::Scope::Goal { project: row.project, goal: task })
+        && entry.description.as_ref() == b"now"
+}
+
+#[expect(clippy::disallowed_methods, reason = "the headline rule counts Unicode scalars even for typed calls")]
+fn valid_headline(headline: &[u8]) -> bool {
+    // A Unicode scalar takes at most four bytes. Stop before scanning oversized input.
+    const MOST_BYTES: u32 = tasks::NOW_HEADLINE * 4;
+    if headline.len() > skein_lib::length::usize_of(MOST_BYTES) {
+        return false;
+    }
+    let Ok(text) = core::str::from_utf8(headline) else { return false };
+    let mut count = 0;
+    let mut words = false;
+    for ch in text.chars() {
+        if let '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{85}' | '\u{2028}' | '\u{2029}' = ch {
+            return false;
+        }
+        count = u32::checked_add(count, 1).expect("bounded headline bytes");
+        words |= !ch.is_whitespace();
+    }
+    words && count <= tasks::NOW_HEADLINE
+}
+
+pub(crate) fn check_index(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    out: &mut Queue<Output>,
+    call: Call,
+    write: Write,
+) {
+    if !core.current_proof(call.key.task, call.key.attempt) {
+        core.calls.release_pending_call(call.key);
         return;
     }
-    let end = bytes::line_end(&entry.body).unwrap_or(entry.body.len());
-    let line = entry.body.get(..end).expect("line end within body");
-    let line = bytes::utf8_prefix(line, skein_lib::length::usize_of(tasks::NOW_LINE));
-    work.push(Work::Tasks(tasks::Event::NowWritten { task, attempt, line: Box::from(line) }));
+    let is_now = match core.notes.first_described(&write.entry.scope, b"now") {
+        None => true,
+        // A new name follows all existing names; a revision can become the first.
+        Some(name) => write.entry.name != 0 && write.entry.name <= name,
+    };
+    checked(core, env, work, out, call, write, is_now);
+}
+
+fn checked(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    out: &mut Queue<Output>,
+    call: Call,
+    write: Write,
+    is_now: bool,
+) {
+    let Write { mut entry, headline, change, records } = write;
+    if headline.is_some() != is_now {
+        refuse(core, out, call, notes::Refusal::Headline);
+        return;
+    }
+    if let Change::Whole { .. } = change
+        && let Some(headline) = &headline
+    {
+        let separator: &[u8] = if entry.body.is_empty() { b"" } else { b"\n" };
+        let size = entry.body.len().saturating_add(separator.len()).saturating_add(headline.len());
+        let bound = env.limits.notes.body_bytes;
+        if size > skein_lib::length::usize_of(bound) {
+            refuse(
+                core,
+                out,
+                call,
+                notes::Refusal::PastBound { bytes: u32::try_from(size).unwrap_or(u32::MAX), bound },
+            );
+            return;
+        }
+        entry.body = bytes::concat(&[headline, separator, &entry.body]);
+    }
+    if entry.name == 0 {
+        let Some(name) = crate::fresh(&mut core.counters, crate::Family::Message) else {
+            refuse(core, out, call, notes::Refusal::Full);
+            return;
+        };
+        entry.name = name;
+    }
+    entry.author = notes::Author::Task { task: call.key.task, attempt: call.key.attempt };
+    let owner = core.begin_note_route(NoteRoute::Call { to: call.to, key: call.key, records, is_now });
+    let event = match change {
+        Change::Whole { recalled } => notes::Event::Write { owner, entry, recalled },
+        Change::Lines { recalled, range } => {
+            notes::Event::WriteLines { owner, entry, recalled, range, first_line: headline }
+        }
+    };
+    work.push(Work::Notes(event));
+}
+
+fn refuse(core: &mut Core, out: &mut Queue<Output>, call: Call, why: notes::Refusal) {
+    call_decision(core, out, call.to, call.key, CallPart::NoteRefused(why));
+}
+
+pub(crate) fn first_line(body: &[u8]) -> Box<[u8]> {
+    let end = bytes::line_end(body).unwrap_or(body.len());
+    let line = body.get(..end).expect("line end within body");
+    Box::from(bytes::utf8_prefix(line, skein_lib::length::usize_of(tasks::NOW_LINE)))
+}
+
+pub(crate) fn written(work: &mut Queue<Work>, key: CallKey, line: Box<[u8]>) {
+    work.push(Work::Tasks(tasks::Event::NowWritten { task: key.task, attempt: key.attempt, line }));
 }
 
 fn current(core: &Core, task: u64) -> bool {
@@ -50,7 +189,7 @@ fn current(core: &Core, task: u64) -> bool {
     }
 }
 
-pub(crate) fn gather(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) -> bool {
+pub(crate) fn gather(core: &mut Core, work: &mut Queue<Work>, task: u64) -> bool {
     let Some(scope) = scope(core, task) else { return false };
     match core.preparation.gather_room(TextKind::Now, task) {
         TextRoom::Retained => return false,
@@ -63,24 +202,16 @@ pub(crate) fn gather(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>,
     let mut scopes = List::with_capacity(1);
     scopes.push(scope).expect("one task scope");
     let owner = core.begin_note_route(NoteRoute::Now { task });
-    work.push(Work::Notes(notes::Event::Index { owner, scopes, most: env.limits.notes.lines }));
+    work.push(Work::Notes(notes::Event::Index { owner, scopes, most: 0 }));
     true
 }
 
-pub(crate) fn indexed(core: &mut Core, work: &mut Queue<Work>, task: u64, lines: List<notes::Line>) {
+pub(crate) fn indexed(core: &mut Core, work: &mut Queue<Work>, task: u64) {
     if !current(core, task) {
         return;
     }
-    // The index has no description filter. Choose within this scope's page.
-    let mut first = None;
-    for line in &lines {
-        if line.description.as_ref() == b"now" && Some(line.scope.clone()) == scope(core, task) {
-            first = Some(match first {
-                Some(name) => u64::min(name, line.name),
-                None => line.name,
-            });
-        }
-    }
+    let scope = scope(core, task).expect("standing task is preparing");
+    let first = core.notes.first_described(&scope, b"now");
     match first {
         Some(name) => {
             let owner = core.begin_note_route(NoteRoute::Now { task });
@@ -190,7 +321,8 @@ pub(crate) fn refused(core: &mut Core, work: &mut Queue<Work>, task: u64, why: n
         | notes::Refusal::Moved { .. }
         | notes::Refusal::PastEnd { .. }
         | notes::Refusal::PastBound { .. }
-        | notes::Refusal::RevisionExhausted => {
+        | notes::Refusal::RevisionExhausted
+        | notes::Refusal::Headline => {
             fail(work, task, brief::GatherFate::Permanent, b"the note could not be read");
         }
     }

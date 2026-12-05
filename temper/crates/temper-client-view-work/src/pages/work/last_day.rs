@@ -1,11 +1,10 @@
-//! The shared landing window on Work (temper/docs/design/client/pages/work.md, 1).
+//! The recent landing rows on Dashboard (temper/docs/design/client/pages/work.md, 1).
 use super::{
     Address, Bindings, Builder, Hole, Role, Run, Shell, TimeForm, Times, Word, Words, link, look, section, text, work,
 };
-use skein_lib::{Decimal, Wall};
-use skein_ui::Fraction;
+use skein_lib::Wall;
 use temper_client_protocol_wire::v1::ChangesLanded;
-use work::recent::{Clock, Landings, subject};
+use work::recent::{Landings, subject};
 
 const VISIBLE: usize = 8;
 
@@ -15,16 +14,12 @@ pub(super) fn draw(
     bindings: &mut Bindings,
     project: u32,
     times: &mut Times,
-    clock: &Clock,
     landed: &Landings<'_>,
 ) {
     section(b, words, Word::WorkDaySection, landed.rows.len(), None);
     link(b, words, bindings, &words.say(Word::Changes, &[]), Address::Changes { project });
     b.close();
     b.close();
-    if words.shell == Shell::Browser {
-        chart(b, words, clock, &landed.hours);
-    }
     let rows = landed.rows.as_slice();
     let (first, rest) = rows.split_at_checked(rows.len().min(VISIBLE)).expect("the cut is within the window");
     let mut list = Rows { words, bindings, times };
@@ -45,38 +40,6 @@ pub(super) fn draw(
         list.draw(b, rest);
         b.close();
     }
-    b.close();
-}
-
-fn chart(b: &mut Builder, words: &Words, clock: &Clock, hours: &[u32; 24]) {
-    let peak = hours.iter().copied().max().unwrap_or(1).max(1);
-    b.open(Role::Slot);
-    b.style(look::WORK_DAY_CHART);
-    b.open(Role::Slot);
-    b.style(look::WORK_DAY_HOURS);
-    for (index, &count) in hours.iter().enumerate() {
-        let hour = clock.label(u8::try_from(index).expect("clock hour index fits"));
-        b.open(Role::Meter);
-        b.style(look::WORK_DAY_HOUR);
-        b.name(&words.say(Word::HomeTileHour, &[Hole::Number(u64::from(hour))]));
-        b.fraction(Fraction { done: u64::from(count), total: u64::from(peak) });
-        b.run(Run::Plain, Decimal::of(u64::from(count)).as_bytes());
-        b.close();
-    }
-    b.close();
-    b.open(Role::Slot);
-    b.style(look::WORK_DAY_LABELS);
-    for index in [0, 6, 12, 18] {
-        let hour = clock.label(index);
-        let digits = Decimal::of(u64::from(hour));
-        if hour < 10 {
-            text(b, Role::Text, look::WORK_DAY_LABEL, &skein_lib::bytes::concat(&[b"0", digits.as_bytes()]));
-        } else {
-            text(b, Role::Text, look::WORK_DAY_LABEL, digits.as_bytes());
-        }
-    }
-    text(b, Role::Text, look::WORK_DAY_LABEL, &words.say(Word::WorkDayNow, &[]));
-    b.close();
     b.close();
 }
 

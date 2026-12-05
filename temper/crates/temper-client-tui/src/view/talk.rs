@@ -13,7 +13,7 @@ use skein_lib::{
 use skein_ui::{Builder, Role, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::{chat::Talking, team},
+    pages::{calls, chat::Talking, team},
 };
 use temper_client_view_words::words::{TimeForm, Word as Shared};
 
@@ -88,8 +88,7 @@ pub(crate) fn read(root: &Domain, words: &Words) -> Option<Head> {
                 }
                 None => words.say(Word::ItsNow, &[]),
             };
-            let end = skein_lib::bytes::find(&now.body, b"\n").unwrap_or(now.body.len());
-            Some(concat(&[&prefix, now.body.get(..end).expect("Now first line")]))
+            Some(concat(&[&prefix, calls::first_line(&now.body)]))
         }
         None => None,
     };

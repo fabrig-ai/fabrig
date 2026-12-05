@@ -389,39 +389,22 @@ fn loading_ended_and_empty_keep_their_own_words_and_the_landed_rule() {
 }
 
 #[test]
-fn work_is_current_for_changes_in_the_rail_and_tabbar() {
+fn changes_has_no_current_rail_link_or_phone_tab() {
     let (mut root, watch) = opened();
     show(&mut root, watch, &panel(&[], 0, false, b"main"));
-    let mut view = view(&root, true);
-    let mut changes = None;
+    let view = view(&root, true);
     for (index, node) in view.tree().nodes().iter().enumerate() {
         if node.styles.as_slice().contains(&look::RAIL_NAV) || node.styles.as_slice().contains(&look::TABBAR) {
             let end = index.checked_add(usize::try_from(node.size).unwrap()).unwrap();
-            let mut rows = List::with_capacity(4);
-            for child in view.tree().nodes().get(index..end).unwrap() {
-                if child.role == Role::Link {
-                    rows.push(child).unwrap();
-                }
-            }
-            if node.styles.as_slice().contains(&look::RAIL_NAV) {
-                assert_eq!(rows.len(), 4);
-                for (row, name) in rows.iter().zip([b"Home".as_slice(), b"Needs you", b"Work", b"How work runs"]) {
-                    assert_eq!(row.name.as_deref(), Some(name));
-                }
-                let row = rows.get(2).unwrap();
-                assert!(row.states.as_slice().contains(&skein_ui::State::Current));
-                changes = Some(row.id);
-            } else {
-                for row in &rows {
+            for row in &view.tree().nodes()[index..end] {
+                if row.role == Role::Link {
+                    assert_ne!(row.name.as_deref(), Some(b"Work".as_slice()));
                     assert_ne!(row.name.as_deref(), Some(b"Changes".as_slice()));
+                    assert!(!row.states.as_slice().contains(&skein_ui::State::Current));
                 }
             }
         }
     }
-    assert_eq!(
-        crate::href(&mut view, changes.unwrap(), root.pages().me(root.client())).as_deref(),
-        Some(b"/Shop/work".as_slice())
-    );
 }
 
 #[test]

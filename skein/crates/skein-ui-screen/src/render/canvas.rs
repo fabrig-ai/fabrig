@@ -3,10 +3,10 @@
 
 use skein_lib::{List, usize_of};
 use skein_ui::highlight::{Class, Language, Lexer};
-use skein_ui::{EntryKind, Node, Role, Tree};
+use skein_ui::{EntryKind, Key, Node, Role, Tree};
 
 use super::{Info, look_paint, words};
-use crate::{Align, Cell, Focus, Frame, Mark, Paint, Position, RegionLook, Theme, width};
+use crate::{Align, Anchor, Cell, Focus, Frame, Mark, Paint, Position, RegionLook, Theme, width};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Viewport {
@@ -111,6 +111,18 @@ struct Gap {
     cells: List<Ink>,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ItemStart {
+    key: Key,
+    row: u32,
+}
+
+#[derive(Debug)]
+struct ItemRows {
+    start: ItemStart,
+    end: u32,
+}
+
 #[derive(Debug)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -149,6 +161,7 @@ pub(super) struct Canvas {
     overlay: Option<Paint>,
     pins: Option<List<Option<u32>>>,
     pin_origin: u32,
+    keyed: Option<List<ItemRows>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -198,6 +211,7 @@ impl Canvas {
             overlay: None,
             pins: None,
             pin_origin: 0,
+            keyed: None,
         }
     }
 
@@ -215,6 +229,47 @@ impl Canvas {
 
     pub fn overlay(&mut self, paint: Option<Paint>) {
         self.overlay = paint;
+    }
+
+    pub fn measure_items(&mut self) {
+        self.keyed = Some(List::uncapped());
+    }
+
+    pub fn start_item(&self, key: Option<Key>) -> Option<ItemStart> {
+        self.keyed.as_ref()?;
+        Some(ItemStart { key: key?, row: self.content_row() })
+    }
+
+    pub fn end_item(&mut self, start: Option<ItemStart>) {
+        if let Some(start) = start
+            && let Some(items) = &mut self.keyed
+            && start.row < self.row
+        {
+            items.push(ItemRows { start, end: self.row }).expect("keyed spans fit memory");
+        }
+    }
+
+    pub fn anchored_row(&self, focus: &Focus) -> Option<u32> {
+        let anchor = focus.anchor?;
+        if focus.scroll != anchor.scroll {
+            return None;
+        }
+        for item in self.keyed.as_ref()? {
+            if item.start.key == anchor.key {
+                return Some(item.start.row.saturating_add(anchor.offset).min(item.end.saturating_sub(1)));
+            }
+        }
+        None
+    }
+
+    pub fn anchor_at(&self, row: u32) -> Option<Anchor> {
+        // Items are recorded on exit, so the innermost matching item wins.
+        for item in self.keyed.as_ref()? {
+            if item.start.row <= row && row < item.end {
+                return Some(Anchor { key: item.start.key, offset: row.saturating_sub(item.start.row), scroll: row });
+            }
+        }
+        None
     }
 
     pub fn measure_pins(&mut self, nodes: u32) {

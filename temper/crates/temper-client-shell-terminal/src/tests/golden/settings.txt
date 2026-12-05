@@ -10,15 +10,14 @@ demo:
   [7] Deployment
   [8] Home
   [9] Needs you
-  [10] Work
-  [11] How work runs (current)
-  [12] New change
-  [13] Set up temper
-  [14] Deployment
+  [10] How work runs (current)
+  [11] New change
+  [12] Set up temper
+  [13] Deployment
   * Pat
 How work runs:
-  [15] How work runs (current)
-  [16] Repositories
+  [14] How work runs (current)
+  [15] Repositories
 ## In demo
 The ways can't be read now.
 ## What reaches you
@@ -44,8 +43,8 @@ Whatever your dial.
 Written in .temper/ways.toml; a change there changes it.
 Questions a goal can answer from its plan
 Questions a goal can answer from its plan:
-  [17] ( ) Asked of me too
-  [18] (*) Not asked: each agent decides alone
+  [16] ( ) Asked of me too
+  [17] (*) Not asked: each agent decides alone
 ## Gates and tiers from files
 a landing changes them, an owner signs
 `playground/widget`
@@ -59,5 +58,5 @@ Its file was removed at 0123456789ab; its settings take over at the next start.
 `playground/manual`
 Its gates and tiers come from .temper/ci.toml at 111122223333.
 A read at feedbeeffeed was refused: unknown tier. The last good one holds.
-[19] Limits
-[20] Delete project
+[18] Limits
+[19] Delete project

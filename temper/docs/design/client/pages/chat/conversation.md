@@ -374,6 +374,15 @@ terminal draw the same path.
   blocks beyond that room say "Drawing VIEW…" without asking for a read.
   The same line shows while a read waits for its answer; a read refused
   or failed says in a line that the view could not be drawn, and the address.
+  An address naming the page's own chat's copy, `way NAME tN` with N the
+  page's chat, is read again too each time the copy's watch
+  (`../../tui/pages/copy.md`, 2, *Its copy*) names a head other than the
+  one it named when that address's last read was asked, a read asked
+  before the watch first answered included, whatever the last read
+  showed: its last answer stands until the new one comes, as the changes
+  pane reads (`../../tui/pages/copy.md`, 10), so a fault the chat mends is
+  seen gone at its next save. A delivery naming the same head asks no
+  read, and an address naming another chat is read as other views are.
 - **Drawn:** a path as temper's own drawing kind beside skein's flows,
   in fabrig.ai's language as the look request `ask-temper-ways` draws it:
   its stops on a line, a person's and an agent's above it, code's below,
@@ -386,8 +395,11 @@ terminal draw the same path.
   , *Drawn apart*). Who acts is the mark alone, the colours the
   look's (`../../web/look.md`): a person's ring the signal's, an agent's
   star ink, code's square grey. Under the path on Ask temper's page, its legend: an agent, an agent when needed, a person,
-  code, and the dotted line, "no merge tool above". A way draws its name and
-  line over its path; a proposal its two paths, "Before" and "After"; a
+  code, and the dotted line, "no merge tool above". A way is drawn as How
+  work runs draws its selected way (`../settings-workflow.md`, 1, *The
+  rows*): a heading, its `name`, then " · as it runs now" where `current`
+  holds and " · not landed yet" otherwise; its `line`; then the ways rail
+  (*The ways rail,* below) of its `path`, alone in its row; a proposal its two paths, "Before" and "After"; a
   charter or a rule its card, `who`, `name` and `facts`, as a list of
   terms; `roles` each role's card so, in its order; a `not_drawn` its words. The drawing's fallback, which the terminal
   prints, is a stop a line, its words and its actor in words ("produce,
@@ -443,10 +455,16 @@ terminal draw the same path.
   of the box high and 12 wide, its base on the scene's foot, where the
   card's top edge is; down the page there is no caret. Its fallback's lines are then buttons doing the same,
   expanded while their card shows, for the keyboard, a screen reader and
-  the fake person. In a reply nothing is pressed.
-- **The ways rail,** on How work runs (`../settings-workflow.md`, 1), draws
-  the same supplied `BranchPath`, not a second derivation. Its layout and
-  timing are the settings look's (`../../web/look-settings.md`, 1). The
+  the fake person. In a reply nothing is pressed but a way's rail,
+  whose stops' cards are the rail's own (*The ways rail,* below).
+- **The ways rail,** on How work runs (`../settings-workflow.md`, 1) and in a
+  way's view in a reply or the chat's document, draws
+  the same supplied `BranchPath`, not a second derivation, through the one
+  function How work runs calls, `temper-client-view-parts`' `ways::rail`:
+  its stops' cards on hover, focus and touch, its key under it, its run
+  animated, and its stop list where its words crowd. Its layout and
+  timing are the settings look's (`../../web/look-settings.md`, 1), scaled to
+  the reply's column there, its stop list alone on a phone. The
   stops' cards use the engine's words, including `line`. Hover or keyboard
   focus shows the card, and touch on a stop shows the same card; touch
   away, Escape and scrolling hide it. Focus keeps a visible stop marker
@@ -482,6 +500,13 @@ terminal draw the same path.
   at an older revision, and a decided proposal's paths, wait for a read of
   the settings as a revision left them. Default: the focused tables and
   gallery samples, which establish no rendered look.
+
+- **A way's rail in a reply** (3, *The ways rail*;
+  `../../../draft/describe-a-way.md`, 10): How work runs' rail is drawn
+  for a 720 px column, a reply's often narrower. Default: scaled to the
+  column, keeping its proportions, its stop list alone on a phone; the
+  look request after landing settles it, and a walk on a box has a chat
+  that writes a way draw it in its reply.
 
 - **The line's words** (1, *its calls*; `../../../draft/chat-reading.md`, 7): the user
   reads the table's verbs on a real chat. `read_file` and the forge's other reads

@@ -2,7 +2,8 @@
 //! temper/docs/design/testing/checks.md, 3).
 use crate::{app::Temper, front::Joint};
 use jig_client_kit::harness::{ClientId, Until, World};
-use skein_lib::{Duration, Secret};
+use jig_client_protocol_wire::{self as wire, Record as _};
+use skein_lib::{Duration, Reader, Secret};
 use skein_ui_screen::Size;
 use skein_ui_screen_terminal::Key;
 use temper_client_shell_tui::{
@@ -21,6 +22,14 @@ pub enum File {
     Engine,
 }
 
+/// Observe the native host's keyed Seen requests and whole stream deliveries.
+#[derive(Default)]
+pub struct Traffic {
+    pub requests: usize,
+    pub seen: Vec<wire::SeenThrough>,
+    pub documents: Vec<wire::Delivery>,
+}
+
 pub struct Tui {
     pub host: Host,
     pub who: ClientId,
@@ -35,6 +44,7 @@ pub struct Tui {
     pub sign_in_sends: usize,
     pub lends: Vec<Lend>,
     pub unlends: usize,
+    pub traffic: Option<Traffic>,
     file: File,
     waiting: bool,
 }
@@ -151,6 +161,7 @@ impl Tui {
             sign_in_sends: 0,
             lends: Vec::new(),
             unlends: 0,
+            traffic: None,
             file,
             waiting: front,
         };
@@ -210,6 +221,13 @@ impl Tui {
                     break;
                 }
                 for event in heard {
+                    if let Some(traffic) = &mut self.traffic
+                        && let jig_client::Event::Streamed { message: jig_client::Streamed::Record(bytes) } = &event
+                        && let wire::StreamEvent::Delivery(delivery) =
+                            wire::StreamEvent::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("stream record")
+                    {
+                        traffic.documents.push(delivery);
+                    }
                     self.report(world, Report::Heard(event));
                 }
             }
@@ -247,7 +265,21 @@ impl Tui {
 
     fn carry(&mut self, world: &mut World<Temper, Joint>, duties: Duties) {
         let now = world.now();
+        if let Some(traffic) = &mut self.traffic {
+            traffic.requests += duties.asked.len();
+        }
         for request in duties.asked {
+            if let Some(traffic) = &mut self.traffic
+                && let jig_client::Request::Exchange { message: jig_client::Message::Request(bytes), .. } = &request
+            {
+                let keyed = wire::Keyed::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("keyed request");
+                if keyed.owner == wire::Owner::Jig
+                    && let wire::Ask::Seen(seen) =
+                        wire::Ask::decode(&wire::CEILINGS, &mut Reader::new(&keyed.request)).expect("jig request")
+                {
+                    traffic.seen.push(seen.through);
+                }
+            }
             if let jig_client::Request::Exchange { message: jig_client::Message::ApprovalAsk(_), .. } = &request {
                 self.approval_asks += 1;
             }

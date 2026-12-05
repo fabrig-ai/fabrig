@@ -1,6 +1,6 @@
 //! The rail waits for the stream's hello (client/root.md, 1.4).
 use super::fixtures as f;
-use crate::{Address, Event, Request, WorkFilter};
+use crate::{Address, Event, Request};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use skein_lib::{Duration, List, Queue, Reader};
@@ -48,7 +48,7 @@ fn project_reads(out: &mut Queue<Request>) -> u32 {
 fn the_rails_project_is_read_once_in_the_hellos_batch() {
     let limits = f::limits();
     let env = f::env(&limits);
-    let address = Address::Work { project: f::PROJECT, filter: WorkFilter::All };
+    let address = Address::Home { project: f::PROJECT };
     let mut root = crate::new(&limits, f::SEED);
     let mut out = Queue::uncapped();
     crate::step(
@@ -136,7 +136,7 @@ fn the_hello_marks_the_previous_forge_layout_not_served() {
         &mut root,
         &env,
         Event::Start {
-            address: Address::Work { project: f::PROJECT, filter: WorkFilter::All },
+            address: Address::Home { project: f::PROJECT },
             kept: List::with_capacity(0),
             with: Some(jig_client::With::Transport),
         },

@@ -89,6 +89,7 @@ pub(super) fn note(driver: &mut Driver, run: &engine::Assignment, call: u64, nam
                 author: notes::Author::Task { task: 0, attempt: 0 },
             },
             recalled,
+            headline: None,
             records: Box::new([]),
         },
     );

@@ -1,6 +1,6 @@
 //! Inbox questions and the conversation around them, client/pages/README.md and client/root.md, 1.6.
 use jig_client_kit::harness::{ClientId, Fault, FrontFault, Until, World};
-use skein_fake_person::{Face, Find, Found, Step, TreeFace};
+use skein_fake_person::{Face, Find, Found, Step, Target, TreeFace};
 use skein_lib::Duration;
 use skein_ui::Role;
 use skein_world::domain::Verdict;
@@ -242,15 +242,8 @@ fn a_passed_up_plan_counts_once_in_needs_and_work() {
     let home = f::project();
     let Address::Home { project } = home else { panic!("the project's Home") };
     let client = world.client(f::PARTY, home);
-    follow(
-        &mut world,
-        client,
-        vec![
-            see(Find::exactly_named(Role::Button, b"Skip")),
-            Step::Press { find: Find::exactly_named(Role::Button, b"Skip") },
-            see(Find::exactly_named(Role::Link, b"Needs you 1")),
-        ],
-    );
+    super::work::open_dashboard(&mut world, client, project);
+    follow(&mut world, client, vec![see(Find::exactly_named(Role::Link, b"Needs you 1"))]);
     let tile = super::dashboard::work_tile(world.tree(client));
     let words: Vec<u8> =
         tile.iter().flat_map(|node| node.text.iter()).flat_map(|run| run.text.iter().copied()).collect();
@@ -268,11 +261,11 @@ fn a_passed_up_plan_counts_once_in_needs_and_work() {
             see(Find::exactly_named(Role::Heading { level: 1 }, b"Inbox")),
             see(Find::exactly_named(Role::Paragraph, b"1")),
             see(Find::text(PLAN)),
-            Step::Go { address: Address::Work { project, filter: temper_client_domain::WorkFilter::All } },
-            see(Find::text(b"In flight")),
-            see(Find::text(b"needs you")),
         ],
     );
+    super::work::open_dashboard(&mut world, client, project);
+    let flight = Target::ExactRole { role: Role::Region, name: "In flight · 1".as_bytes().into() };
+    follow(&mut world, client, vec![see(Find::text(b"needs you").within(Box::new([flight])))]);
 }
 
 #[test]

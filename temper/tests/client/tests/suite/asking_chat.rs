@@ -569,7 +569,6 @@ fn a_wide_charter_proposal_keeps_project_work_and_needs_live() {
     use jig_client_kit::harness::Until;
     use skein_fake_person::Find;
     use skein_ui::Role;
-    use temper_client_domain::WorkFilter;
 
     for count in [INCIDENT_ALTERNATIVES, ALTERNATIVES] {
         let (world, mut charter) = wide_catalogue();
@@ -587,8 +586,12 @@ fn a_wide_charter_proposal_keeps_project_work_and_needs_live() {
         let person = world.client_with(fixtures::PARTY, Address::Home { project: PROJECT }, limits, terminal_person);
         // Project Home shows the pending need in its rail; the card is on Needs you.
         see(&mut world, person, Find::exactly_named(Role::Link, b"Needs you 1"));
-        world.go(person, Address::Work { project: PROJECT, filter: WorkFilter::All });
-        see(&mut world, person, Find::exactly_named(Role::Heading { level: 1 }, b"Nothing in flight yet."));
+        super::work::open_dashboard(&mut world, person, PROJECT);
+        see(&mut world, person, Find::exactly_named(Role::Paragraph, b"Work"));
+        let root = world.root(person).person();
+        assert_eq!(root.pages().address(), &Address::Home { project: PROJECT });
+        let flight = temper_client_domain::pages::work::flight(root, PROJECT).expect("settled In flight reads");
+        assert!(flight.pieces.is_empty(), "the proposal chat is not a work root");
         world.go(person, project_inbox(PROJECT));
         see_proposal(&mut world, person);
         assert_eq!(rail(&world, person, PROJECT), 1);

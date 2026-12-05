@@ -31,6 +31,7 @@ pub enum Act {
     Add { name: Box<[u8]> },
     Remove { name: Box<[u8]> },
     Restore { name: Box<[u8]> },
+    Describe { words: Box<[u8]> },
     Change { name: Box<[u8]>, words: Box<[u8]> },
     Keep,
     Later,

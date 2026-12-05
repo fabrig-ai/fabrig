@@ -1,8 +1,12 @@
 //! How work runs' shared parts (temper/docs/design/client/pages/settings.md, 2).
 use super::fixtures as f;
 use crate::{
-    Address, Domain, Event, Place, Request,
-    pages::how::{self, Facts, Line, Parts, Path, Reaches, Read},
+    Action, Address, Domain, Event, Place, Request,
+    pages::{
+        Act,
+        how::{self, Facts, Line, Parts, Path, Reaches, Read},
+        project_ways::Act as WaysAct,
+    },
 };
 use jig_client::{Down, Readable, Readout, Up, contract as c};
 use skein_lib::{List, Queue, Token};
@@ -140,11 +144,14 @@ fn fixture(
     root
 }
 fn deliver_ways(root: &mut Domain, watch: Token, rows: List<w::PathRule>, classes: Option<&Classes>) {
-    let path = path();
-    let panel = w::WaysPanel {
+    publish_ways(root, watch, &ways_panel(rows, classes));
+}
+
+fn ways_panel(rows: List<w::PathRule>, classes: Option<&Classes>) -> w::WaysPanel {
+    w::WaysPanel {
         rules: w::PathRules { rows, note: Box::default() },
         project: f::PROJECT,
-        own: path,
+        own: path(),
         may_change: false,
         files: List::with_capacity(0),
         offered: List::with_capacity(0),
@@ -156,7 +163,10 @@ fn deliver_ways(root: &mut Domain, watch: Token, rows: List<w::PathRule>, classe
             Some(table) => temper_protocol_reaches::classes_record(table),
             None => None,
         },
-    };
+    }
+}
+
+fn publish_ways(root: &mut Domain, watch: Token, panel: &w::WaysPanel) {
     up(
         root,
         Up::FamilyDelivered {
@@ -164,7 +174,7 @@ fn deliver_ways(root: &mut Domain, watch: Token, rows: List<w::PathRule>, classe
             record: jig_client::Family {
                 family: wire::FORGE,
                 version: wire::CLIENT_VERSION,
-                bytes: wire::ways_panel(&panel),
+                bytes: wire::ways_panel(panel),
             },
             digest: [0; 32],
         },
@@ -200,6 +210,152 @@ fn path() -> w::BranchPath {
             .unwrap();
     }
     w::BranchPath { gathered: None, repository: None, branch: b"main".as_slice().into(), stops }
+}
+
+const LAND: &[u8] = b"land";
+const OLD_DRAFT: &[u8] = b"A different draft";
+const DESCRIBE: &[u8] =
+    b"Help me add a way of working to .temper/, and show it to me before it lands. Here is how I want work to run: ";
+const CHANGE: &[u8] = b"Help me change the land way in .temper/. Show it to me as it runs now and as you change it.";
+
+fn drafting_home(adopted: Option<bool>, may_change: bool, written_default: bool) -> Domain {
+    let (mut root, me_watch, forges_watch) = super::super::connect::opened(false);
+    up(
+        &mut root,
+        Up::Watched {
+            watch: me_watch,
+            event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me(false, false, true)))),
+        },
+    );
+    if let Some(adopted) = adopted {
+        let mut row = super::super::forges::wire_connection_row(
+            2,
+            w::Kind::Forgejo,
+            w::Mode::Connected,
+            w::Connection::NotConnected,
+            w::Offer::NotOffered,
+            None,
+        );
+        if adopted {
+            row.repositories.get_mut(0).expect("an adoption").project = f::PROJECT;
+        } else {
+            row.repositories = List::with_capacity(0);
+        }
+        super::super::forges::deliver_forges(
+            &mut root,
+            forges_watch,
+            jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::forges(&w::Forges {
+                    forges: List::from_boxed(Box::new([row])),
+                    full: List::with_capacity(0),
+                    linked: true,
+                }),
+            },
+        );
+    }
+    let watch =
+        opened(&event(&mut root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) }));
+    let panel = w::WaysPanel {
+        may_change,
+        written_default: written_default.then_some(w::WrittenDefault { key: None }),
+        offered: List::from_boxed(Box::new([w::WayRow {
+            name: LAND.into(),
+            headline: LAND.into(),
+            line: None,
+            exit: Some(w::ExitKind::Landing),
+            takes: List::with_capacity(0),
+            path: None,
+            faults: List::with_capacity(0),
+        }])),
+        ..ways_panel(List::with_capacity(0), None)
+    };
+    publish_ways(&mut root, watch, &panel);
+    root
+}
+
+fn catalogue_acts() -> [(WaysAct, &'static [u8]); 2] {
+    [
+        (WaysAct::Describe { words: DESCRIBE.into() }, DESCRIBE),
+        (WaysAct::Change { name: LAND.into(), words: CHANGE.into() }, CHANGE),
+    ]
+}
+
+fn draft_event(root: &mut Domain, event: Event) -> Queue<Request> {
+    let mut limits = f::limits();
+    // Use a composer that can hold either full prompt.
+    limits.client.domain.long_text = u32::try_from(DESCRIBE.len().max(CHANGE.len())).expect("short prompts");
+    let mut out = Queue::uncapped();
+    crate::step(root, &f::env(&limits), event, &mut out);
+    out
+}
+
+fn draft_act(root: &mut Domain, act: Act) -> Queue<Request> {
+    draft_event(root, Event::Act { action: Action::Pages(act) })
+}
+
+fn assert_unsent(out: &Queue<Request>) {
+    for request in out {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Send { .. } } } = request {
+            panic!("a way's composer sent a request");
+        }
+    }
+}
+
+#[test]
+fn a_way_chat_opens_with_its_words_unsent() {
+    for (draft, words) in catalogue_acts() {
+        let mut root = drafting_home(Some(true), true, true);
+        draft_act(&mut root, Act::ChatWords { words: OLD_DRAFT.into() });
+        let mut out = draft_act(&mut root, Act::WaysEdit { project: f::PROJECT, act: draft });
+        assert_eq!(out.pop(), Some(Request::Show { address: Address::NewChat, replace: false }));
+        assert!(out.is_empty());
+        assert_eq!(root.pages().chats().unwrap().words.as_ref(), OLD_DRAFT, "wait for navigation");
+        let out = draft_event(&mut root, Event::Went { place: Place::Address(Address::NewChat) });
+        let composer = root.pages().chats().unwrap();
+        assert_eq!(composer.words.as_ref(), words, "replace the old draft");
+        assert!(composer.start.is_none());
+        assert_unsent(&out);
+    }
+}
+
+#[test]
+fn a_way_chat_drops_held_words_when_navigation_is_interrupted() {
+    for (draft, _) in catalogue_acts() {
+        for (interruption, project) in [
+            (Event::Went { place: Place::Address(Address::Accounts) }, f::PROJECT),
+            (Event::Returned { place: Place::Address(Address::NewChat) }, f::PROJECT),
+            (Event::Went { place: Place::Address(Address::Settings { project: OTHER }) }, OTHER),
+        ] {
+            let mut root = drafting_home(Some(true), true, true);
+            let mut out = draft_act(&mut root, Act::WaysEdit { project: f::PROJECT, act: draft.clone() });
+            assert_eq!(out.pop(), Some(Request::Show { address: Address::NewChat, replace: false }));
+            draft_event(&mut root, interruption);
+            let out = draft_event(&mut root, Event::Went { place: Place::Address(Address::NewChat) });
+            assert_eq!(root.pages().project(), Some(project));
+            assert!(root.pages().chats().unwrap().words.is_empty());
+            assert_unsent(&out);
+        }
+    }
+}
+
+#[test]
+fn drafting_a_way_requires_a_home_and_changing_one_requires_edits() {
+    for (adopted, may_change, written_default, describe) in [
+        (None, true, true, false),
+        (Some(false), true, true, false),
+        (Some(true), false, true, true),
+        (Some(true), true, false, true),
+    ] {
+        let [add, change] = catalogue_acts();
+        for ((draft, _), shown) in [(add, describe), (change, false)] {
+            let mut root = drafting_home(adopted, may_change, written_default);
+            let mut out = draft_act(&mut root, Act::WaysEdit { project: f::PROJECT, act: draft });
+            assert_eq!(out.pop(), shown.then_some(Request::Show { address: Address::NewChat, replace: false }));
+            assert!(out.is_empty());
+        }
+    }
 }
 
 #[test]
@@ -975,7 +1131,7 @@ fn how_work_runs_holds_the_own_dial_and_reads_each_project() {
 }
 
 fn set_dial(root: &mut Domain, project: u32, position: w::ReachDial) -> Queue<Request> {
-    event(root, Event::Act { action: crate::Action::Pages(crate::pages::Act::SetDial { project, position }) })
+    event(root, Event::Act { action: Action::Pages(Act::SetDial { project, position }) })
 }
 
 #[test]

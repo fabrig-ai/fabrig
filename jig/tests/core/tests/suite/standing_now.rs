@@ -127,7 +127,7 @@ fn call(world: &mut World, completion: u32, action: ops::Op) -> core::CallPart {
     answer.clone()
 }
 
-fn note(scope: notes::Scope, name: u64, body: &[u8], recalled: Option<u32>) -> ops::Op {
+fn note(scope: notes::Scope, name: u64, headline: Option<&[u8]>, body: &[u8], recalled: Option<u32>) -> ops::Op {
     ops::Op::Note {
         entry: notes::New {
             name,
@@ -138,6 +138,7 @@ fn note(scope: notes::Scope, name: u64, body: &[u8], recalled: Option<u32>) -> o
             author: notes::Author::Party { party: support::OWNER },
         },
         recalled,
+        headline: headline.map(Box::from),
         records: Box::new([]),
     }
 }
@@ -146,7 +147,7 @@ fn note(scope: notes::Scope, name: u64, body: &[u8], recalled: Option<u32>) -> o
 fn a_standing_task_owns_its_now_scope_and_its_project_member_reads_it() {
     let (mut world, signed, task) = start(people::EndedBy::Standing, false, vec![]);
     let scope = notes::Scope::Goal { project: 1, goal: task };
-    let answer = call(&mut world, 1, note(scope.clone(), 0, b"Waiting for the answer", None));
+    let answer = call(&mut world, 1, note(scope.clone(), 0, Some(b"Waiting for the answer"), b"", None));
     let core::CallPart::NoteWritten { name, revision: 1, .. } = answer else { panic!("own scope: {answer:?}") };
     let answer = {
         world.run_read_at(
@@ -164,7 +165,7 @@ fn a_standing_task_owns_its_now_scope_and_its_project_member_reads_it() {
     world.end(tasks::End::Parked, 0);
     let message = wake(&mut world, 71);
     assert!(section(&world, Section::Now).expect("next Now").ends_with(b"Waiting for the answer"));
-    let answer = call(&mut world, 1, note(scope.clone(), name, b"Answer arrived", Some(1)));
+    let answer = call(&mut world, 1, note(scope.clone(), name, Some(b"Answer arrived"), b"", Some(1)));
     assert!(matches!(answer, core::CallPart::NoteWritten { revision: 2, .. }));
     world.turn(1, 0, Some(message), b"Updated the Now");
     world.end(tasks::End::Parked, 0);
@@ -218,7 +219,7 @@ fn a_standing_task_owns_its_now_scope_and_its_project_member_reads_it() {
         answer: authority::Answer::Refuse,
         findings: Box::new([authority::Finding::Scope { source: authority::Source::Task }]),
     };
-    assert_eq!(call(&mut world, 1, note(scope, name, b"Not mine", Some(2))), denied);
+    assert_eq!(call(&mut world, 1, note(scope, name, Some(b"Not mine"), b"", Some(2))), denied);
     assert_eq!(
         {
             world.run_read_at(
@@ -402,7 +403,7 @@ fn now_lines(writes: &[root::Write]) -> Vec<(u64, u64, Box<[u8]>)> {
         .collect()
 }
 
-fn saved_with_now(world: &World, name: u64, revision: u32, line: &[u8]) {
+fn saved_with_now(world: &World, name: u64, revision: u32, body: &[u8], line: &[u8]) {
     let decisions: Vec<_> = world
         .commits
         .iter()
@@ -410,7 +411,7 @@ fn saved_with_now(world: &World, name: u64, revision: u32, line: &[u8]) {
             writes.iter().any(|write| {
                 matches!(write,
                     root::Write::Save(root::Record::Core(core::Record::Notes(notes::Record::Entry(entry))))
-                        if entry.name == name && entry.revision == revision
+                        if entry.name == name && entry.revision == revision && entry.body.as_ref() == body
                 )
             })
         })
@@ -425,36 +426,92 @@ fn saved_with_now(world: &World, name: u64, revision: u32, line: &[u8]) {
 }
 
 #[test]
-fn each_now_write_saves_its_first_line_in_the_same_decision() {
+fn a_whole_or_range_now_write_saves_its_headline_in_the_same_decision() {
     let (mut world, _, task) = start(people::EndedBy::Standing, false, vec![]);
     let scope = notes::Scope::Goal { project: 1, goal: task };
-    let answer = call(&mut world, 1, note(scope.clone(), 0, b"Watching\r\nMore detail", None));
+    let headline = b"Triaged #34849; waiting on main's gate";
+    let answer = call(&mut world, 1, note(scope.clone(), 0, Some(headline), b"One\nTwo\nThree", None));
     let core::CallPart::NoteWritten { name, revision: 1, .. } = answer else { panic!("written: {answer:?}") };
-    saved_with_now(&world, name, 1, b"Watching");
+    saved_with_now(&world, name, 1, b"Triaged #34849; waiting on main's gate\nOne\nTwo\nThree", headline);
 
-    let first = "界".repeat(200); // 600 bytes: a 512-byte cut must stop at 510.
-    let body = format!("{first}\nMore detail");
-    let answer = call(&mut world, 2, note(scope.clone(), name, body.as_bytes(), Some(1)));
-    assert!(matches!(answer, core::CallPart::NoteWritten { revision: 2, .. }));
-    let cut = "界".repeat(170);
-    saved_with_now(&world, name, 2, cut.as_bytes());
-
-    let ops::Op::Note { entry, .. } = note(scope, name, b"New detail", Some(2)) else { unreachable!() };
+    // Replacing line 2 leaves lines 3 and 4 untouched: the headline was line 1.
+    let headline = "Passed ".to_owned() + &"界".repeat(73); // 80 scalar values, 226 bytes.
+    let ops::Op::Note { entry, .. } = note(scope, name, None, b"New detail", Some(1)) else { unreachable!() };
     let answer = call(
         &mut world,
-        3,
+        2,
         ops::Op::NoteLines {
             entry,
-            recalled: 2,
+            recalled: 1,
             range: notes::LineRange { first: 2, remove: 1, join: false },
+            headline: Some(headline.as_bytes().into()),
             records: Box::new([]),
         },
     );
-    assert!(matches!(answer, core::CallPart::NoteWritten { revision: 3, .. }));
-    saved_with_now(&world, name, 3, cut.as_bytes());
-    assert_eq!(world.commits.iter().map(|writes| now_lines(writes).len()).sum::<usize>(), 3);
+    assert!(matches!(answer, core::CallPart::NoteWritten { revision: 2, .. }), "{answer:?}");
+    let body = format!("{headline}\nNew detail\nTwo\nThree");
+    saved_with_now(&world, name, 2, body.as_bytes(), headline.as_bytes());
+    assert_eq!(world.commits.iter().map(|writes| now_lines(writes).len()).sum::<usize>(), 2);
     world.end(tasks::End::Parked, 0);
     world.close();
+}
+
+#[test]
+fn a_headline_is_required_only_on_the_standing_tasks_own_now() {
+    let (mut world, _, task) = start(people::EndedBy::Standing, false, vec![kept(20, b"now", b"Kept")]);
+    let scope = notes::Scope::Goal { project: 1, goal: task };
+    let before = world.commits.len();
+    let long = "界".repeat(81);
+    for (completion, headline) in
+        [None, Some(b"".as_slice()), Some(b"   "), Some(b"One\nTwo"), Some(b"One\rTwo"), Some(long.as_bytes())]
+            .into_iter()
+            .enumerate()
+    {
+        let whole = note(scope.clone(), 20, headline, b"Not saved", Some(3));
+        assert_eq!(
+            call(&mut world, u32::try_from(completion).unwrap() + 1, whole),
+            core::CallPart::NoteRefused(notes::Refusal::Headline)
+        );
+    }
+    let ops::Op::Note { entry, .. } = note(scope.clone(), 20, None, b"Not inserted", Some(3)) else { unreachable!() };
+    let range = ops::Op::NoteLines {
+        entry,
+        recalled: 3,
+        range: notes::LineRange { first: 1, remove: 1, join: false },
+        headline: None,
+        records: Box::new([]),
+    };
+    assert_eq!(call(&mut world, 7, range), core::CallPart::NoteRefused(notes::Refusal::Headline));
+
+    let mut other = note(scope.clone(), 0, Some(b"Misplaced"), b"Not saved", None);
+    let ops::Op::Note { entry, .. } = &mut other else { unreachable!() };
+    entry.description = b"report".as_slice().into();
+    assert_eq!(call(&mut world, 8, other), core::CallPart::NoteRefused(notes::Refusal::Headline));
+    // Another note described `now` is still not the lowest name.
+    let later = note(scope, 0, Some(b"Misplaced"), b"Not saved", None);
+    assert_eq!(call(&mut world, 9, later), core::CallPart::NoteRefused(notes::Refusal::Headline));
+    no_note_written(&world.commits[before..]);
+    world.end(tasks::End::Parked, 0);
+    world.close();
+
+    let (mut world, _, task) = start(people::EndedBy::Requester, false, vec![]);
+    let scope = notes::Scope::Goal { project: 1, goal: task };
+    let before = world.commits.len();
+    let other = note(scope, 0, Some(b"Misplaced"), b"Not saved", None);
+    assert_eq!(call(&mut world, 1, other), core::CallPart::NoteRefused(notes::Refusal::Headline));
+    no_note_written(&world.commits[before..]);
+    world.end(tasks::End::Parked, 0);
+    world.close();
+}
+
+fn no_note_written(commits: &[Vec<root::Write>]) {
+    assert!(
+        commits
+            .iter()
+            .flatten()
+            .all(|write| !matches!(write, root::Write::Save(root::Record::Core(core::Record::Notes(_)))))
+    );
+    assert!(commits.iter().all(|writes| now_lines(writes).is_empty()));
 }
 
 #[test]
@@ -468,9 +525,9 @@ fn other_notes_and_refused_now_writes_leave_no_now_line() {
             notes::Scope::Goal { project: 1, goal: task }
         };
         let mut action = if case == "refused" {
-            note(scope, 20, b"Not saved", Some(2))
+            note(scope, 20, Some(b"Not saved"), b"", Some(2))
         } else {
-            note(scope, 0, b"Not a standing task's Now", None)
+            note(scope, 0, None, b"Not a standing task's Now", None)
         };
         if case == "description" {
             let ops::Op::Note { entry, .. } = &mut action else { unreachable!() };
@@ -494,7 +551,8 @@ fn the_now_period_line_uses_the_tasks_funded_allotment() {
     assert!(
         section(&world, Section::Now).expect("Now").starts_with(b"None written yet.\nThis period: spent 0 of 80.\n")
     );
-    let answer = call(&mut world, 1, note(notes::Scope::Goal { project: 1, goal: task }, 0, b"Watching", None));
+    let answer =
+        call(&mut world, 1, note(notes::Scope::Goal { project: 1, goal: task }, 0, Some(b"Watching"), b"", None));
     assert!(matches!(answer, core::CallPart::NoteWritten { .. }));
     world.turn(1, 3, None, b"Spent this period");
     world.end(tasks::End::Parked, 3);

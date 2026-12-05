@@ -133,7 +133,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 425;
+pub const N: usize = 426;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -165,31 +165,11 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "team", world: Bare, address: Address::Team { project: 1, role: None }, then: Shown },
         Sample { name: "team-alone", world: Bare, address: Address::Team { project: 1, role: None }, then: Shown },
         Sample { name: "night-team", world: Bare, address: Address::Team { project: 1, role: None }, then: Shown },
-        Sample {
-            name: "rail-new-change",
-            world: Reference,
-            address: Address::Work { project: 1, filter: temper_client_domain::WorkFilter::All },
-            then: Shown,
-        },
-        Sample {
-            name: "rail-all-projects",
-            world: Reference,
-            address: Address::Work { project: 1, filter: temper_client_domain::WorkFilter::All },
-            then: Shown,
-        },
+        Sample { name: "rail-new-change", world: Reference, address: Address::Home { project: 1 }, then: Shown },
+        Sample { name: "rail-all-projects", world: Reference, address: Address::Home { project: 1 }, then: Shown },
         Sample { name: "rail-across", world: Reference, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
-        Sample {
-            name: "work",
-            world: Reference,
-            address: Address::Work { project: 1, filter: temper_client_domain::WorkFilter::All },
-            then: Shown,
-        },
-        Sample {
-            name: "work-pair",
-            world: Reference,
-            address: Address::Work { project: 1, filter: temper_client_domain::WorkFilter::All },
-            then: Shown,
-        },
+        Sample { name: "work", world: Reference, address: Address::Home { project: 1 }, then: Shown },
+        Sample { name: "work-pair", world: Reference, address: Address::Home { project: 1 }, then: Shown },
         Sample {
             name: "work-goals",
             world: Reference,
@@ -197,12 +177,7 @@ pub fn samples() -> [Sample; N] {
             then: Shown,
         },
         Sample { name: "work-changes", world: Reference, address: Address::Changes { project: 1 }, then: Shown },
-        Sample {
-            name: "work-empty",
-            world: Reference,
-            address: Address::Work { project: 1, filter: temper_client_domain::WorkFilter::All },
-            then: Shown,
-        },
+        Sample { name: "work-empty", world: Reference, address: Address::Home { project: 1 }, then: Shown },
         Sample { name: "told-not-set-up", world: Reference, address: Address::Told, then: Shown },
         Sample { name: "told-off", world: Reference, address: Address::Told, then: Shown },
         Sample { name: "told-on", world: Reference, address: Address::Told, then: Shown },
@@ -227,12 +202,7 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "members-refused", world: Reference, address: Address::Members, then: Shown },
         Sample { name: "limits", world: Reference, address: Address::Limits, then: Shown },
         Sample { name: "limits-not-owner", world: Reference, address: Address::Limits, then: Shown },
-        Sample {
-            name: "night-work",
-            world: Reference,
-            address: Address::Work { project: 1, filter: temper_client_domain::WorkFilter::All },
-            then: Shown,
-        },
+        Sample { name: "night-work", world: Reference, address: Address::Home { project: 1 }, then: Shown },
         Sample { name: "night-limits", world: Reference, address: Address::Limits, then: Shown },
         Sample { name: "how", world: FirstRun { step: 7 }, address: Address::Settings { project: 1 }, then: Shown },
         Sample {
@@ -746,6 +716,7 @@ pub fn samples() -> [Sample; N] {
         },
         Sample { name: "chat-view-proposal", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "chat-view-charter", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
+        Sample { name: "chat-view-way", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "ask-chat", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "ask-chat-proposal-deployment", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample {
@@ -1311,10 +1282,11 @@ fn special_mockup(name: &str) -> Option<String> {
 #[expect(clippy::too_many_lines, reason = "one address table maps the gallery pages to their mockups")]
 pub fn mockup(sample: &Sample) -> Option<String> {
     match sample.name {
-        "work" | "work-goals" | "work-changes" | "night-work" => {
+        "work-goals" | "work-changes" => {
             return Some("../web/whole-story/work.html".to_owned());
         }
-        "work-pair" | "rail-new-change" => return Some("../web/whole-story/pair/work.html".to_owned()),
+        // Dashboard is not pictured by the standalone Work mockups.
+        "work" | "work-pair" | "night-work" | "rail-new-change" => return None,
         _ => {}
     }
 
@@ -1410,8 +1382,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         Address::Task { task, .. } => ("task", Some(task)),
         Address::ConnectForge { .. } => ("connect-forge", None),
         Address::Forges => ("forges", None),
-        Address::Work { .. }
-        | Address::Goals { .. }
+        Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Changes { .. }
@@ -1473,7 +1444,6 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         | Address::Role { .. }
         | Address::Rule { .. }
         | Address::Repositories { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }

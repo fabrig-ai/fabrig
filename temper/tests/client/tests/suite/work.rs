@@ -1,4 +1,4 @@
-//! Work holds its own roots and shares the project's facts with Home
+//! Dashboard holds its own roots and shares the project's facts with Goals
 //! (temper/docs/design/client/pages/README.md and temper/docs/design/client/view-navigation.md, 1;
 //! temper/docs/design/testing/checks.md, 3).
 use jig_client::{Handle, Latest, contract as c};
@@ -9,7 +9,10 @@ use skein_fake_person::{Find, Step, Target};
 use skein_lib::{Duration, ReplyTo, Token};
 use skein_ui::{Role, State};
 use skein_world::domain::Verdict;
-use temper_client_domain::{Address, ChatsFilter, GoalsFilter, WorkFilter};
+use temper_client_domain::{
+    Action, Address, ChatsFilter, Event, GoalsFilter,
+    pages::{Act, work},
+};
 use temper_client_world::{app::Temper, fixtures, front::Joint};
 use temper_engine_domain as engine;
 use temper_engine_domain_world::{store::Store, walking};
@@ -256,9 +259,9 @@ fn front(client: &temper_client_domain::Limits, tasks: u32, project_tasks: u32, 
     limits.journal.result_bytes = 4096;
     limits.journal.run_bytes = 8192;
     limits.journal.transcript_bytes = 32768; // Whole task rows with the change's forge grants.
+    // The restart reads the stored rows for these projects, including their Home entry records.
+    limits.loads.rows = TASKS.max(slots);
     if slots > SLOTS {
-        // The cold restart oracle restores this larger fixture through bounded store pages.
-        limits.loads.rows = slots;
         limits.loads.bytes = 65_536;
         limits.loads.reply_bytes = 65_536;
     }
@@ -309,6 +312,17 @@ fn run(world: &mut ClientWorld, person: ClientId, steps: Vec<Step<Address>>) {
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
 }
+pub(super) fn open_dashboard(world: &mut ClientWorld, person: ClientId, project: u32) {
+    world.event(person, Event::Act { action: Action::Pages(Act::OpenDashboard { project }) }.into());
+}
+
+fn dismiss_to_begin(world: &mut ClientWorld, person: ClientId, project: u32) {
+    run(world, person, vec![]);
+    if temper_client_domain::pages::home::beginning(world.root(person).person(), project, skein_lib::Wall::EPOCH) {
+        run(world, person, vec![Step::Press { find: Find::exactly_named(Role::Button, b"Skip") }]);
+    }
+}
+
 fn filter(label: &[u8]) -> Find {
     Find::named(Role::Link, label)
         .within(Box::new([Target::ExactRole { role: Role::Navigation, name: b"Work's filters".as_slice().into() }]))
@@ -360,13 +374,15 @@ fn accepted_change_names_its_task_and_only_the_accepting_party_sees_its_chat() {
     let row = front.engine.task(change).expect("accepted change is live");
     let title = row.spec.words.split(|byte| *byte == b'\n').next().expect("task title").to_vec();
     assert_ne!(title, CHANGE, "the task and pull have different titles");
-    let address = Address::Work { project: FIRST, filter: WorkFilter::All };
+    let address = Address::Home { project: FIRST };
     let mut world =
         World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
-    // Opening Work needs no task-document read at all. The fixture consumes
+    // Folded Dashboard work needs no task-document read. The fixture consumes
     // this sentinel on any such request.
     world.front().task_read_ends.push_back(c::ReadNone::Busy);
     let owner = world.client_with(fixtures::PARTY, address.clone(), client_limits(), browser);
+    dismiss_to_begin(&mut world, owner, FIRST);
+    open_dashboard(&mut world, owner, FIRST);
     let suffix = " · from your chat “Hand over the checked change”";
     let hint = [title.as_slice(), suffix.as_bytes()].concat();
     assert_accepted_root(&mut world, owner, change, chat, &title, &hint, Some(b"Hand over the checked change"));
@@ -374,6 +390,8 @@ fn accepted_change_names_its_task_and_only_the_accepting_party_sees_its_chat() {
     let reader = ClientId(1);
     world.front().bind_dismissal_person(reader, READER, READER_SUBJECT);
     assert_eq!(world.client_with(READER, address, client_limits(), browser), reader);
+    dismiss_to_begin(&mut world, reader, FIRST);
+    open_dashboard(&mut world, reader, FIRST);
     assert_accepted_root(&mut world, reader, change, chat, &title, &title, None);
     assert_eq!(world.front().task_read_ends.pop_front(), Some(c::ReadNone::Busy));
     assert_eq!(world.front().note_reads, 0);
@@ -388,7 +406,7 @@ fn assert_accepted_root(
     hint: &[u8],
     source: Option<&[u8]>,
 ) {
-    run(world, person, vec![see(Find::exactly_named(Role::Heading { level: 1 }, b"One in flight."))]);
+    run(world, person, vec![see(Find::exactly_named(Role::Region, "In flight · 1".as_bytes()))]);
     let (_, head) = root_head(world, person);
     let row = head.rows.iter().find(|row| row.chip.task == change).expect("change's own root line");
     assert_eq!(row.work, change);
@@ -426,8 +444,7 @@ fn first_project(world: &mut ClientWorld, person: ClientId) {
         world,
         person,
         vec![
-            see(Find::text("project-1 · Work".as_bytes())),
-            see(Find::exactly_named(Role::Heading { level: 1 }, b"Two in flight.")),
+            see(Find::exactly_named(Role::Region, "In flight · 2".as_bytes())),
             gone(filter(b"All")),
             gone(filter(b"Drafts")),
             gone(filter(b"Goals")),
@@ -455,32 +472,29 @@ fn first_project(world: &mut ClientWorld, person: ClientId) {
 #[test]
 fn work_releases_its_roots_on_other_filters_and_switches_projects() {
     let mut world = world();
-    let all = Address::Work { project: FIRST, filter: WorkFilter::All };
     world.front().next_client_limits(client_limits());
-    let person = world.client_with(fixtures::PARTY, all.clone(), client_limits(), client);
-    first_project(&mut world, person);
-    assert_eq!(world.front().note_reads, 0, "Work takes folded facts from row parts");
-    let roots = root_head(&world, person).0;
-    let changes = changes_handle(&world, person);
-    assert!(world.root(person).person().pages().goals().is_none());
-    world.go(person, Address::Goals { project: FIRST, filter: GoalsFilter::All });
-    run(&mut world, person, vec![see(Find::text(FIRST_GOAL)), gone(Find::text(FIRST_CHAT))]);
-    assert!(world.root(person).person().client().document(roots).is_none());
-    assert_eq!(changes_handle(&world, person), changes);
-    world.go(person, all.clone());
-    first_project(&mut world, person);
-    assert_ne!(root_head(&world, person).0, roots);
-    assert_eq!(changes_handle(&world, person), changes);
-    // The sign-off wait supplies no Work filter; the shared chats route still opens.
-    world.go(person, Address::Chats { filter: ChatsFilter::All });
+    // The sign-off wait does not prevent the shared Chats route from opening.
+    let chats = Address::Chats { filter: ChatsFilter::All };
+    let person = world.client_with(fixtures::PARTY, chats.clone(), client_limits(), client);
     run(
         &mut world,
         person,
         vec![see(Find::text("project-1 · chats".as_bytes())), see(Find::named(Role::Link, b"+ New chat"))],
     );
-    assert_eq!(world.root(person).person().pages().address(), &Address::Chats { filter: ChatsFilter::All });
-    world.go(person, all);
-    run(&mut world, person, vec![see(Find::named(Role::Link, FIRST_GOAL)), gone(Find::text(FIRST_CHAT))]);
+    assert_eq!(world.root(person).person().pages().address(), &chats);
+    open_dashboard(&mut world, person, FIRST);
+    first_project(&mut world, person);
+    assert_eq!(world.front().note_reads, 0, "Work takes folded facts from row parts");
+    let roots = root_head(&world, person).0;
+    let changes = changes_handle(&world, person);
+    world.go(person, Address::Goals { project: FIRST, filter: GoalsFilter::All });
+    run(&mut world, person, vec![see(Find::text(FIRST_GOAL)), gone(Find::text(FIRST_CHAT))]);
+    assert!(world.root(person).person().client().document(roots).is_none());
+    assert_eq!(changes_handle(&world, person), changes);
+    open_dashboard(&mut world, person, FIRST);
+    first_project(&mut world, person);
+    assert_ne!(root_head(&world, person).0, roots);
+    assert_eq!(changes_handle(&world, person), changes);
     let first_handles = [root_head(&world, person).0, changes_handle(&world, person)];
     run(
         &mut world,
@@ -488,6 +502,21 @@ fn work_releases_its_roots_on_other_filters_and_switches_projects() {
         vec![
             Step::Press { find: Find::exactly_named(Role::Button, b"Harbour") },
             see(Find::exactly_named(Role::Disclosure, b"Harbour")),
+        ],
+    );
+    let root = world.root(person).person();
+    assert_eq!(root.pages().address(), &Address::Home { project: SECOND });
+    for handle in first_handles {
+        assert!(root.client().document(handle).is_none(), "first project's read released: {handle:?}");
+    }
+    // The switcher opens regular Home. Clear Harbour's setup before exercising its Dashboard.
+    dismiss_to_begin(&mut world, person, SECOND);
+    open_dashboard(&mut world, person, SECOND);
+    run(
+        &mut world,
+        person,
+        vec![
+            see(Find::exactly_named(Role::Region, "In flight · 1".as_bytes())),
             see(Find::named(Role::Link, SECOND_GOAL)),
             gone(Find::text(SECOND_CHAT)),
             gone(Find::text(b"draft-for-project-2")),
@@ -498,8 +527,6 @@ fn work_releases_its_roots_on_other_filters_and_switches_projects() {
             gone(Find::text(b"draft-for-project-1")),
         ],
     );
-    let root = world.root(person).person();
-    assert_eq!(root.pages().address(), &Address::Work { project: SECOND, filter: WorkFilter::All });
     assert!(
         world.tree(person).nodes().iter().any(|node| {
             node.role == Role::Button
@@ -508,9 +535,6 @@ fn work_releases_its_roots_on_other_filters_and_switches_projects() {
         }),
         "switcher names the second project as open"
     );
-    for handle in first_handles {
-        assert!(root.client().document(handle).is_none(), "first project's read released: {handle:?}");
-    }
 }
 
 const LIVE_WINDOW: u32 = 8;
@@ -541,11 +565,6 @@ fn work_number(world: &ClientWorld, person: ClientId) -> Option<&[u8]> {
 
 fn assert_tenth_work_line(world: &ClientWorld, person: ClientId, state: &[u8]) {
     let nodes = world.tree(person).nodes();
-    assert!(
-        nodes
-            .iter()
-            .any(|node| node.role == (Role::Heading { level: 1 }) && node.name.as_deref() == Some(b"10 in flight."))
-    );
     let (at, flight) = nodes
         .iter()
         .enumerate()
@@ -601,11 +620,10 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
         vec![
             see(Find::exactly_named(Role::Button, b"Skip")),
             Step::Press { find: Find::exactly_named(Role::Button, b"Skip") },
-            see(Find::exactly_named(Role::Link, b"Work")),
         ],
     );
-    let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
-    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    open_dashboard(&mut world, person, FIRST);
+    run(&mut world, person, vec![see(Find::exactly_named(Role::Region, "In flight · 9".as_bytes()))]);
     let root = world.root(person).person();
     let tiles = temper_client_domain::pages::home::dashboard::facts(root, FIRST, None);
     assert_eq!(work_number(&world, person), Some(b"9".as_slice()), "the Dashboard holds {:?}", tiles.work);
@@ -658,15 +676,10 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
             .map(|words| String::from_utf8_lossy(words.bytes()))
     );
 
-    world.go(person, Address::Work { project: FIRST, filter: WorkFilter::All });
-    let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
-    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
     assert_tenth_work_line(&world, person, b"moving");
-    assert_eq!(root_head(&world, person).0, handle, "Home to Work keeps the root watch");
     assert_eq!(changes_handle(&world, person), changes);
-    assert!(world.root(person).person().pages().goals().is_none(), "Work does not keep Home Progress's lists");
 
-    paused_delegate_reaches_work_and_home(&mut world, person, sign_in, ninth, tenth, handle, changes);
+    paused_delegate_reaches_the_line_and_tile(&mut world, person, sign_in, ninth, tenth, handle, changes);
 
     world.go(person, Address::Goals { project: FIRST, filter: GoalsFilter::Live });
     run(
@@ -683,7 +696,7 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
     assert!(goal_head(&world, person).1.more);
 }
 
-fn paused_delegate_reaches_work_and_home(
+fn paused_delegate_reaches_the_line_and_tile(
     world: &mut ClientWorld,
     person: ClientId,
     sign_in: u64,
@@ -720,13 +733,6 @@ fn paused_delegate_reaches_work_and_home(
     assert_eq!(piece.state, temper_client_domain::pages::work::WorkState::Paused, "{piece:?}");
     assert_tenth_work_line(world, person, b"paused");
     assert_eq!(observed, handle);
-    world.go(person, Address::Home { project: FIRST });
-    let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
-    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
-    let (retained, head) = root_head(world, person);
-    assert_eq!(retained, handle, "Work to Home keeps the root watch");
-    assert_eq!(head.rows.as_slice(), before.rows.as_slice());
-    assert_eq!(changes_handle(world, person), changes);
     assert_eq!(work_number(world, person), Some(b"10".as_slice()));
     let tiles = temper_client_domain::pages::home::dashboard::facts(world.root(person).person(), FIRST, None);
     assert!(
@@ -780,10 +786,6 @@ fn release_ninth_dependency(front: &mut Joint, sign_in: u64, ninth: u64) {
 #[test]
 fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
     use jig_domain_tasks as tasks;
-    use temper_client_domain::{
-        Action, Event,
-        pages::{Act, work},
-    };
     let mut front = Joint::with_stock_change_work(fixtures::SEED, &fixtures::domain_limits());
     let (change, writer) = fixtures::produced_stock_change(&mut front);
     front.engine.settle();
@@ -796,12 +798,13 @@ fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
 
     let mut world =
         World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
-    let person = world.client(fixtures::PARTY, Address::Work { project: FIRST, filter: WorkFilter::All });
-    let outcome = world.run(Until::Done);
-    assert!(matches!(outcome.verdict, Verdict::Passed), "settled running review: {outcome:?}");
+    let person = world.client_with(fixtures::PARTY, Address::Home { project: FIRST }, client_limits(), browser);
+    dismiss_to_begin(&mut world, person, FIRST);
+    open_dashboard(&mut world, person, FIRST);
+    run(&mut world, person, vec![see(Find::exactly_named(Role::Region, "In flight · 1".as_bytes()))]);
     super::change_page::finish_review(&mut world, review);
     let outcome = world.run(Until::Done);
-    assert!(matches!(outcome.verdict, Verdict::Passed), "settled Work: {outcome:?}");
+    assert!(matches!(outcome.verdict, Verdict::Passed), "settled Dashboard: {outcome:?}");
     assert!(world.front().engine.task(change).is_some(), "a person has not approved the landing");
     for child in [writer, review] {
         assert!(world.front().engine.task(child).is_none(), "child {child} ended");
@@ -812,12 +815,19 @@ fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
     let progress = piece.progress.expect("whole direct progress");
     assert_eq!((progress.done, progress.total), (2, 2));
 
-    world.event(
-        person,
-        Event::Act { action: Action::Pages(Act::ToggleWorkRow { project: FIRST, task: change }) }.into(),
-    );
-    let outcome = world.run(Until::Done);
-    assert!(matches!(outcome.verdict, Verdict::Passed), "settled opened row: {outcome:?}");
+    let tag = world
+        .tree(person)
+        .nodes()
+        .iter()
+        .find(|node| {
+            node.role == Role::Button
+                && node.name.as_deref() == Some(b"change")
+                && node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_TAG)
+        })
+        .expect("the change's tag on Dashboard");
+    assert!(tag.states.as_slice().contains(&State::Collapsed));
+    world.act(person, tag.id, skein_ui::Act::Press);
+    run(&mut world, person, vec![]);
     let root = world.root(person).person();
     let opened = root.pages().work_direct_tasks(change).expect("opened change").rows(root.client());
     let names = opened.as_slice().iter().map(|row| (row.task, row.recipe.as_deref())).collect::<Vec<_>>();

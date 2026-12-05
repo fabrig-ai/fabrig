@@ -375,7 +375,7 @@ fn team_draws_a_standing_roles_row_head_and_now() {
             (Role::Paragraph, "Only the first 16 are shown."),
             (Role::Paragraph, "A standing role · since 2 November · started by you"),
             (Role::Button, "Pause"),
-            (Role::Paragraph, "Its Now · written at 02:41"),
+            (Role::Paragraph, "Status · updated at 02:41"),
             (Role::Item, "A finding"),
             (Role::Paragraph, "Its next step."),
             (Role::Item, "Await a change"),
@@ -608,7 +608,7 @@ fn team_draws_rules_and_wakes_in_their_columns() {
         };
         let left = subtree(look::TEAM_LEFT);
         let right = subtree(look::TEAM_RIGHT);
-        for said in ["Its rules · change by proposal", "Reproduce before routing."] {
+        for said in ["Status", "Its rules · change by proposal", "Reproduce before routing."] {
             assert!(left.iter().any(|n| n.name.as_deref() == Some(said.as_bytes())), "{said} in left column");
         }
         let now = left.iter().position(|n| n.styles.as_slice().contains(&look::TEAM_NOW)).unwrap();

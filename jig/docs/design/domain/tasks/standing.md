@@ -311,6 +311,35 @@ while they are there.
   runs write it with the note tool, a first version whole, then
   revisions by its name and the revision they read
   (`../engine/briefs.md`, 2).
+- **Its headline** (the user's request of 2026-12-05: "the tool itself
+  could require some length-capped title that the agent must provide"):
+  the Now's first line, plain words a person reads, what the session
+  did and where things stand, which people read as the role's status.
+  - *Required:* every write of a standing task's own Now by its run,
+    whole or by lines, names `headline`, one line of at most 80
+    characters (Unicode scalar values) with a character other than a
+    space, beside its `body`. One missing, empty, holding a line break
+    or longer is refused, nothing written, by the note refusal
+    `Headline`, whose words say the rule and its bound so that the run
+    writes it again; so is a `headline` named on any other note, or by
+    a run of a task that does not stand. The refusal is stored as the
+    other note refusals are, in core's call parts, a variant added
+    after them, which its layout's plan converts (skein's
+    `data/codec/layouts.md`, 2). A person's edit of a Now, as of any
+    note, names none.
+  - *Where it goes:* a whole write stores the headline, a line break,
+    then `body`, or the headline alone where `body` is empty. A revision
+    by lines numbers the Now's lines as stored, the headline line 1, as
+    the brief and a recall show them; its range applies, then line 1
+    becomes the headline. The body's bound holds the result, as any
+    write's. So the next session reads the Now whole, its headline
+    first, and the rest as the run wrote it.
+  - *Why its first line,* and no field of its own: the first line is
+    already where a session says what it did, so that its `NowWritten`
+    line, the session's line on Team and a talk's status read it with
+    no change to the note's stored or sent forms; a Now written before
+    headlines, or edited by a person, keeps whatever first line it has,
+    and each reader cuts it to its row.
 - **Whole in every brief:** each run's brief of a standing task carries
   its Now, a required section of the core's after the task's, titled
   with the note's name, its revision and when it was written, or saying
@@ -327,7 +356,8 @@ while they are there.
   Now, made whole or revised, the core adds `NowWritten { attempt,
   line }` to the task's activity in the decision that saves the note:
   the run's attempt, and the body's first line, cut to 512 bytes at a
-  character's edge, as `Stood`'s words are. So a session's last
+  character's edge, as `Stood`'s words are: its headline, within 80
+  characters, for a Now written with one. So a session's last
   `NowWritten` says what it did, the first line being where its runs
   say it, and a client says which session wrote the Now without reading
   the note.

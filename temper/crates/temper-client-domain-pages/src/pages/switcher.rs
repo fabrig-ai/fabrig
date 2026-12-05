@@ -100,7 +100,6 @@ impl Switcher {
             | Address::Role { .. }
             | Address::Rule { .. }
             | Address::Repositories { .. }
-            | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }

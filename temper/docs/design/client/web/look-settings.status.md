@@ -30,4 +30,3 @@
   (`../../draft/usage-windows.md`). Stylesheet and view tests check the rules
   and tree; they establish no rendered equality.
 
-

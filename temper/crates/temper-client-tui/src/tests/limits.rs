@@ -437,7 +437,7 @@ fn chat_views() -> crate::view::chat::Chat {
         pane: None,
         to_end: 1,
         intro: None,
-        entries: Box::new([Entry::Viewed(pieces)]),
+        entries: f::conversation::transcript(Box::new([Entry::Viewed(pieces)])),
         accepted: Box::default(),
         notes: foot::Notes {
             lines: Box::default(),

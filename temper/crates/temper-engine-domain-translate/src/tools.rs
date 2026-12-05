@@ -91,12 +91,14 @@ pub enum Tool {
     /// Write or correct one scoped note by the revision this run recalled.
     Note {
         entry: jig_domain_core_vocabulary::notes::New,
+        headline: Option<Box<[u8]>>,
         recalled: Option<u32>,
         records: Box<[u64]>,
     },
     /// Replace a range of a note's body lines by the revision this run recalled.
     NoteLines {
         entry: jig_domain_core_vocabulary::notes::New,
+        headline: Option<Box<[u8]>>,
         recalled: u32,
         range: jig_domain_core_vocabulary::notes::LineRange,
         records: Box<[u64]>,

@@ -8,7 +8,7 @@ use skein_fake_person::{Find, Step, Target};
 use skein_lib::Duration;
 use skein_ui::{Role, Tree};
 use skein_world::domain::Verdict;
-use temper_client_domain::{Address, WorkFilter, address::Filter};
+use temper_client_domain::{Action, Address, Event, address::Filter, pages::Act};
 use temper_client_world::{
     app::{LIVE, Root, Temper, View},
     fixtures,
@@ -19,9 +19,8 @@ use temper_engine_domain_world::walking;
 
 type Clients = World<Temper, Joint>;
 const PROJECT: u32 = 1;
-// Measured Owned.record bytes: me 725, other Work deliveries at most 1,014,
-// the watched task at most 1,043; the pending inbox is 4,461 (4,463 in Work's
-// project-needs watch), and 719 after rejection. Only jig's receiver is
+// The task and recovered inbox fit; the pending inbox is 4,461 bytes
+// (4,463 in Dashboard's project-needs watch). Only jig's receiver is
 // narrowed; the domain and view keep the web preset.
 const BOUND: u64 = 2_048;
 const REFUSED: TooLarge = TooLarge { field: "Owned.record", bound: BOUND };
@@ -42,26 +41,32 @@ fn a_large_project_inbox_heals_without_reopening_the_link() {
     let mut receiving = limits;
     receiving.client.domain.document_bytes = BOUND;
     world.front().next_client_limits(receiving);
-    let work = Address::Work { project: PROJECT, filter: WorkFilter::All };
-    let person = world.client_with(fixtures::PARTY, work, limits, browser);
+    let person = world.client_with(fixtures::PARTY, Address::Home { project: PROJECT }, limits, browser);
     walk(&mut world, person, vec![see(Find::exactly_named(Role::Status, LIVE))]);
     let stream = world.front().client_stream(person).expect("Live has an open stream");
+    walk(&mut world, person, vec![Step::Press { find: Find::exactly_named(Role::Button, b"Skip") }]);
+    world.event(person, Event::Act { action: Action::Pages(Act::OpenDashboard { project: PROJECT }) }.into());
     walk(
         &mut world,
         person,
         vec![
             see(Find::exactly_named(Role::Link, b"Needs you")),
             see(Find::text(b"nothing has landed yet")),
-            see(Find::exactly_named(Role::Heading { level: 1 }, b"Nothing in flight yet.")),
             Step::Gone { find: Find::exactly_named(Role::Navigation, b"Work's filters"), within: fixtures::WITHIN },
         ],
     );
+
+    let root = world.root(person).person();
+    let work = temper_client_domain::pages::work::flight(root, PROJECT).expect("settled In flight reads");
+    assert!(work.pieces.is_empty());
+    let [_, _, needs] = temper_client_domain::pages::work::flight_refusals(root, PROJECT);
+    assert_eq!(needs, Some(REFUSED));
 
     let inbox = Address::Inbox { filter: Filter { project: Some(PROJECT), ..Filter::ALL } };
     world.go(person, inbox.clone());
     see_refusal(&mut world, person);
 
-    // Work, the chat, and Needs you use the same stream. The short proposal's
+    // Dashboard, the chat, and Needs you use the same stream. The short proposal's
     // chat can finish its turn while the large proposal is still pending.
     world.go(person, Address::Chat { task: small_task });
     walk(&mut world, person, vec![see(Find::text(SMALL_PROPOSAL))]);

@@ -73,8 +73,7 @@ fn looked(sent: &[WireRequest]) -> (Vec<ClientEvent>, Vec<[u8; 16]>) {
     (answers, kept)
 }
 
-pub(super) fn cold(project: &Project, kept: List<jig_client::Record>, look_first: bool) -> (Budget, Page) {
-    let reload = !kept.is_empty();
+fn with_status_held(project: &Project, kept: List<jig_client::Record>) -> (Page, Vec<ClientEvent>, u32) {
     let mut page = Page::open(address(), kept, project.me());
     let sent = page.take();
     assert_eq!(page_requests(&sent), 1);
@@ -89,6 +88,12 @@ pub(super) fn cold(project: &Project, kept: List<jig_client::Record>, look_first
         events.into_iter().partition(|event| delivery(event).is_some_and(|delivery| delivery.document == status));
     assert_eq!(held.len(), 1, "the first batch holds status");
     page.receive(rest);
+    (page, held, count)
+}
+
+pub(super) fn cold(project: &Project, kept: List<jig_client::Record>, look_first: bool) -> (Budget, Page) {
+    let reload = !kept.is_empty();
+    let (mut page, held, count) = with_status_held(project, kept);
     let sent = page.take();
     let (look, late_kept) = looked(&sent);
     assert!(late_kept.is_empty(), "kept requests go beside the initial page batch");
@@ -167,7 +172,7 @@ fn intro(main: &[u8], project: &Project) {
 
 fn drawn(tree: &Tree, project: &Project) {
     let main = kit::main_text(tree);
-    for removed in ["Decided for you", "Where things stand", "you last looked", "Need question 1?"] {
+    for removed in ["Decided for you", "Where things stand", "you last looked", "Need question 1?", "Latest"] {
         assert!(!has(&main, removed), "removed part: {removed}");
     }
     if project.beginning {
@@ -180,8 +185,15 @@ fn drawn(tree: &Tree, project: &Project) {
         return;
     }
     intro(&main, project);
-    contains(&main, "Progress");
-    contains(&main, "Latest");
+    if project.status.read.is_some() {
+        contains(&main, "In flight · ");
+        contains(&main, "Landed, last 24 h · ");
+        assert!(!has(&main, "Progress"));
+    } else {
+        contains(&main, "Progress");
+        assert!(!has(&main, "In flight · "));
+        assert!(!has(&main, "Landed, last 24 h · "));
+    }
     if project.goals.is_empty() && project.milestones.is_empty() {
         contains(&main, "Draft chat 0");
         contains(&main, "A chat suits one change.");
@@ -230,14 +242,7 @@ fn home_opens_whole_with_the_look_on_either_side_of_status() {
             project.status.unpaid = unpaid;
             let (cost, mut page) = cold(&project, List::with_capacity(0), look_first);
             let mode = if read { "Dashboard" } else { "Brief" };
-            let switch = page
-                .view
-                .tree()
-                .nodes()
-                .iter()
-                .find(|node| node.role == Role::Button && node.name.as_deref() == Some(mode.as_bytes()))
-                .expect("Home switch");
-            assert!(switch.states.as_slice().contains(&skein_ui::State::Pressed));
+            assert_pressed_mode(page.view.tree(), mode);
             if read && brief {
                 use domain::pages::{Act, home};
                 domain::step(
@@ -262,12 +267,101 @@ fn home_opens_whole_with_the_look_on_either_side_of_status() {
     }
 }
 
+pub(super) fn open_dashboard(page: &mut Page) {
+    domain::step(
+        &mut page.root,
+        &env(),
+        Event::Act { action: domain::Action::Pages(domain::pages::Act::OpenDashboard { project: PROJECT }) },
+        &mut page.out,
+    );
+    page.settle();
+}
+
+fn assert_pressed_mode(tree: &Tree, mode: &str) {
+    let switch = tree
+        .nodes()
+        .iter()
+        .find(|node| node.role == Role::Button && node.name.as_deref() == Some(mode.as_bytes()))
+        .expect("Home switch");
+    assert!(switch.states.as_slice().contains(&skein_ui::State::Pressed), "{mode} is pressed");
+}
+
+fn assert_dashboard(page: &mut Page, flight: &[u8]) {
+    assert_eq!(page.root.pages().address(), &address());
+    page.draw();
+    let tree = page.view.tree();
+    assert_pressed_mode(tree, "Dashboard");
+    let (index, _) = tree
+        .nodes()
+        .iter()
+        .enumerate()
+        .find(|(_, node)| node.role == Role::Region && node.name.as_deref() == Some(flight))
+        .expect("Dashboard's In flight board is visible");
+    contains(&kit::node_text(tree, index), "Live goal 0");
+    assert!(!tree.nodes().iter().any(|node| node.styles.as_slice().contains(&look::HOME_PROGRESS)));
+}
+
+#[test]
+fn opening_dashboard_in_place_keeps_the_address_and_all_watches() {
+    // Home's small fixture has two goals and one milestone on the roots watch.
+    const FLIGHT: &[u8] = "In flight · 3".as_bytes();
+    let project = project(false);
+    for first_status_held in [true, false] {
+        let (mut page, mut status, _) = with_status_held(&project, List::with_capacity(0));
+        let (look, kept) = looked(&page.take());
+        assert_eq!(look.len(), 1, "ordinary entry look");
+        assert_eq!(kept, Vec::<[u8; 16]>::new());
+        page.receive(look);
+        if !first_status_held {
+            page.receive(core::mem::take(&mut status));
+        }
+        page.draw();
+        assert_pressed_mode(page.view.tree(), "Brief");
+        assert_progress_piece(page.view.tree(), b"Live goal 0");
+
+        open_dashboard(&mut page);
+        assert!(page.take().is_empty(), "no address duty, keyed request, or watch reopen in place");
+        assert_dashboard(&mut page, FLIGHT);
+        if first_status_held {
+            page.receive(status);
+            assert!(page.take().is_empty(), "the unread brief does not cause new traffic");
+            assert_dashboard(&mut page, FLIGHT);
+        }
+    }
+}
+
+#[test]
+fn opening_dashboard_from_goals_moves_to_home_once() {
+    // The untrimmed fixture delivers two goals and two milestones as roots.
+    const FLIGHT: &[u8] = "In flight · 4".as_bytes();
+    let project = Project::new(false);
+    let goals = Address::Goals { project: PROJECT, filter: GoalsFilter::All };
+    let (_, mut page) = drive_work(goals, &project, List::with_capacity(0));
+    open_dashboard(&mut page);
+    assert_eq!(page.out.pop(), Some(Request::Show { address: address(), replace: false }));
+    let sent = page.take();
+    page.wave(&sent, &project);
+    let (look, kept) = looked(&page.take());
+    assert_eq!(look.len(), 1, "moving to Home still sends the ordinary entry look");
+    assert_eq!(kept, Vec::<[u8; 16]>::new());
+    page.receive(look);
+    assert!(page.take().is_empty(), "no second address duty or request when status and the look settle");
+    assert_dashboard(&mut page, FLIGHT);
+    assert!(!page.view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::GOALS_ROW)));
+}
+
 #[test]
 fn home_opens_whole_with_to_begin_showing() {
     both(|bounded| {
         let mut project = project(bounded);
         project.beginning = true;
-        cold(&project, List::with_capacity(0), false).0
+        let (cost, mut page) = cold(&project, List::with_capacity(0), false);
+        open_dashboard(&mut page);
+        assert!(page.take().is_empty(), "To begin still withholds the entry look");
+        page.draw();
+        drawn(page.view.tree(), &project);
+        assert!(!has(&kit::main_text(page.view.tree()), "In flight · "));
+        cost
     });
 }
 
