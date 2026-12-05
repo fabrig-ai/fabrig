@@ -15,7 +15,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | `Changes { project }` | `/projects/<project>/changes` |
   | `Waits { project, filter }` | `/projects/<project>/waits`, and its filter's query (`../pages/waits.md`, 1) |
   | `Work { project, filter }` | `/projects/<project>/work` |
-  | `Tasks` | `/projects/<project>/tasks` and `/projects/<project>/tasks/<task>`, with the list's picks and order in the query (`../pages/tasks.md`, 1) |
+  | `Tasks` | `/projects/<project>/tasks` and `/projects/<project>/tasks/<task>`, with the list's picks and order in the query and bare `raw` for the detail's Raw transcript (`../pages/tasks.md`, 1) |
   | `Settings { project }` | `/projects/<project>/settings` |
   | `Repositories { project }` | `/projects/<project>/settings/repositories` |
   | `Models { project }` | `/projects/<project>/settings/models` |
@@ -73,7 +73,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   address is replaced with the printed one. It reads numbers, not the
   person's projects: a project the person isn't in shows an empty
   inbox, which its unfiltered address undoes. The inbox's filter, the chats
-  list's (below), the open task on Tasks, the welcome's step,
+  list's (below), the open task and transcript mode on Tasks, the welcome's step,
   `ConnectForge`'s choice, `ConnectModel`'s way (below),
   `Approve`'s code (below) and
   `Authorize`'s query, kept as it came and never printed again, alone
@@ -181,7 +181,10 @@ The browser's addresses and navigation are split from [the browser overview](REA
 - **Tasks:** changing picks or order keeps the list's viewport. A task's
   own page is a new history entry, not an in-place selection. Back and
   Forward restore each entry's scroll. A new task page with a transcript
-  follows its end on opening (`../pages/tasks.md`, 3).
+  follows its end on opening (`../pages/tasks.md`, 3). Changing its
+  transcript mode replaces the entry and keeps its viewport and reads;
+  a canonical replacement during a history traversal still restores
+  the destination entry's scroll.
 - **A heading drawn after its page** (the answer of 2026-11-06 to the
   `ui-composer-focus` task `composer-focus`): a new entry whose level-1 heading
   isn't drawn yet, as a chat's isn't until its task is read, has the focus on the

@@ -48,7 +48,6 @@ refuses h::activity_to_domain
 with context h::activity_to_domain
 refuses h::word_result_to_domain
 with context h::word_result_to_domain
-with context h::archived_turn_to_domain
 refuses h::chip_to_domain
 with context h::chip_to_domain
 refuses h::authority_to_domain
@@ -463,7 +462,7 @@ record ObjectKeyPersonTask stands for value
 record ObjectKeyResult stands for value
 record ObjectKeyNote
 enum ObjectKey = c::ObjectKey { task tuple, proposal tuple, escalation tuple, person_task tuple, result tuple }
-record DecodedActivityLine = c::DecodedActivityLine { source boxed }
+record DecodedActivityLine by hand
 record ActivityPage by hand
 record SpendLine = c::SpendLine
 enum HistoryChange = c::HistoryChange
@@ -966,7 +965,7 @@ record OutputGap = c::OutputGap
 enum OutputPart = c::OutputPart { begin tuple, chunk tuple, gap tuple, end tuple }
 record OutputRecord = c::OutputRecord
 record OutputPage by hand
-enum Read = c::Read to record { notes { description via h::client_text }, setting tuple, revision tuple, revisions tuple }
+enum Read by hand
 record BeyondRefused stands for value
 enum Beyond = c::Beyond { refused tuple }
 record AdmissionBounded

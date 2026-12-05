@@ -389,7 +389,15 @@ impl World {
     ) {
         self.component.down(
             &self.env,
-            Request::Start { drop_reasoning: false, call: Token::new(token), endpoint, prompt, credential, deadlines },
+            Request::Start {
+                drop_reasoning: false,
+                reasoning_summary: true,
+                call: Token::new(token),
+                endpoint,
+                prompt,
+                credential,
+                deadlines,
+            },
             &mut self.above,
             &mut self.below,
         );

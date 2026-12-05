@@ -102,11 +102,19 @@ pub(super) fn tell_turn(conversation: &mut Conversation, out: &mut Queue<Request
     }
     let Cursor { dialect, sequence, told, pending } = &mut conversation.cursor;
     let usage = pending.take()?;
+    let display = conversation.display.take();
     let spent = conversation.spending.total;
     let Some(next) = sequence.checked_add(1) else {
         return Some(history::sequence_limit());
     };
     let messages = copied_messages(&conversation.transcript, *told);
+    let display = match display {
+        Some(mut display) if !conversation.window_turn && display.message >= *told => {
+            display.message = display.message.checked_sub(*told).expect("message is in the copied suffix");
+            Some(display)
+        }
+        Some(_) | None => None,
+    };
     *sequence = next;
     *told = conversation.transcript.len();
     let dialect = *dialect;
@@ -128,7 +136,7 @@ pub(super) fn tell_turn(conversation: &mut Conversation, out: &mut Queue<Request
         jobs: conversation.jobs.highest,
         messages,
     };
-    out.push(Request::Turn { opener: conversation.opener, turn });
+    out.push(Request::Turn { opener: conversation.opener, turn, display });
     None
 }
 

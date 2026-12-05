@@ -32,6 +32,8 @@ serde_json.workspace = true
 smith-transcript.workspace = true
 temper-client-protocol-wire.workspace = true
 jig-client-test-records.workspace = true
+jig-domain-core-vocabulary.workspace = true
+jig-protocol-engine-clients.workspace = true
 
 [lints.rust] # binary: tools/lints/design.md, 2.2
 unsafe_code = "forbid"

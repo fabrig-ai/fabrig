@@ -342,6 +342,7 @@ pub enum Act {
     MoreWaits,
     RefreshWaits,
     TasksEarlier,
+    TasksRaw,
     GoalsFilter {
         filter: crate::GoalsFilter,
     },
@@ -1098,6 +1099,12 @@ fn step_with_approvals(
         Event::Act { act: Act::Suggest { .. } | Act::Playground | Act::RetryPlayground } => {
             unreachable!("suggestions are resolved by the root")
         }
+        Event::Act { act: Act::TasksRaw } => {
+            if let Address::Tasks { project, task: Some(task), view, raw } = &pages.address {
+                let address = Address::Tasks { project: *project, task: Some(*task), view: view.clone(), raw: !raw };
+                out.push(Request::Replace { address });
+            }
+        }
         Event::Act { act: Act::TasksEarlier } => {
             if let Some(page) = &mut pages.task_detail {
                 page.earlier(out);
@@ -1338,7 +1345,7 @@ fn step_with_approvals(
                     let address = if *current == project {
                         pages.address.clone()
                     } else {
-                        Address::Tasks { project, task: None, view: crate::address::TasksView::all() }
+                        Address::Tasks { project, task: None, view: crate::address::TasksView::all(), raw: false }
                     };
                     out.push(Request::Show { address });
                 }
@@ -3091,6 +3098,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::MoreWaits
         | Act::RefreshWaits
         | Act::TasksEarlier
+        | Act::TasksRaw
         | Act::ChatFilter { .. }
         | Act::ClosedChats
         | Act::Filter { .. }

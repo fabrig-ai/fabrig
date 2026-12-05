@@ -31,6 +31,7 @@ mod replay_limits;
 mod replay_total;
 mod selective;
 mod stream_head;
+mod summaries;
 mod tool_identities;
 
 mod fuzzy {

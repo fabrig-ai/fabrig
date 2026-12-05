@@ -27,6 +27,7 @@ pub(super) fn draw(
     view: &Census<'_>,
     detail: Option<&TaskDetail>,
     number: u64,
+    raw: bool,
     bindings: &mut Bindings,
     times: &Times,
 ) {
@@ -64,7 +65,7 @@ pub(super) fn draw(
         let facts = Detail { view, task, state, wall };
         facts.facts(b, &title.words);
         if let c::ChipExecutor::Agent { .. } = task.chip.executor {
-            facts.transcript(b, bindings, thread);
+            facts.transcript(b, bindings, thread, raw);
         }
         facts.result(b);
         if let Some(detail) = detail
@@ -186,7 +187,7 @@ impl Detail<'_> {
         join(&[&w.say(label, &[]), &w.say(Word::ToolSeparator, &[]), &age])
     }
 
-    fn transcript(&self, b: &mut Builder, bindings: &mut Bindings, thread: Option<&Thread>) {
+    fn transcript(&self, b: &mut Builder, bindings: &mut Bindings, thread: Option<&Thread>, raw: bool) {
         let w = self.view.words;
         let label = w.say(Word::TasksTranscript, &[]);
         b.open(Role::Region);
@@ -200,6 +201,13 @@ impl Detail<'_> {
         b.open(Role::Slot);
         b.style(look::TASKS_TRANSCRIPT_HEAD);
         text(b, Role::Heading { level: 2 }, look::WORK_BYLINE, &label);
+        button(b, bindings, &w.say(Word::TasksRaw, &[]), Act::TasksRaw);
+        b.style(look::WORK_CHIP);
+        if raw {
+            b.state(State::Pressed);
+            b.style(look::WORK_CURRENT);
+        }
+        b.close();
         if let Some(thread) = thread {
             if !thread.lines.edges.reaches(End::After) {
                 button(b, bindings, &w.say(Word::TasksEarlierTurns, &[]), Act::TasksEarlier);
@@ -223,7 +231,7 @@ impl Detail<'_> {
             if thread.read_failed.is_some() {
                 text(b, Role::Status, look::TASKS_SIGNAL, &w.say(Word::TasksTranscriptUnavailable, &[]));
             }
-            transcript::draw(b, self.view, self.task, thread);
+            transcript::draw(b, self.view, self.task, thread, raw);
             if thread.lines.edges.reaches(End::Before) {
                 if self.state == Read::Live {
                     self.now_line(b);

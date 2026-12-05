@@ -108,6 +108,7 @@ pub(crate) struct StartContext {
 #[derive(Debug)]
 pub(crate) struct TurnHandoff {
     pub(crate) turn: Option<session::record::Turn>,
+    pub(crate) display: Option<session::record::TurnDisplay>,
 }
 
 /// Issued provider identity survives session closing and is consumed by its terminal.

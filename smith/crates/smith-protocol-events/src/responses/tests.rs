@@ -227,6 +227,7 @@ pub(crate) fn seen_completion() -> llm::Completion {
     llm::Completion {
         served: llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::new([]),
+        display_replay: Box::default(),
         content: Box::new([
             llm::Said::ToolCall {
                 id: b"oversized-call".to_vec().into(),
@@ -496,6 +497,7 @@ fn conversation_totals_keep_each_reported_counter_and_no_report_remains_unknown(
                     usage,
                     served: llm::ServedSpeed::Unreported,
                     reasoning_dropped: Box::new([]),
+                    display_replay: Box::default(),
                 };
                 book.received(request, &completion);
                 book.fact(

@@ -3527,7 +3527,7 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
 
 const WORK_ADDRESS: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
 fn tasks_address() -> Address {
-    Address::Tasks { project: f::PROJECT, task: None, view: d::address::TasksView::all() }
+    Address::Tasks { project: f::PROJECT, task: None, view: d::address::TasksView::all(), raw: false }
 }
 
 fn work_tile_root(goals: &[c::TaskLine], objects: &[c::ObjectKey]) -> d::Domain {

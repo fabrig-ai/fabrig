@@ -1108,8 +1108,12 @@ fn loaded_tail(transcript: Box<[u8]>) -> Box<[u8]> {
         },
         &mut out,
     );
-    let engine_store::Answer::Rows(engine_store::Rows::Turns { turns, more: false }) = window_reply(&mut out) else {
-        panic!("transcript loads carry protocol renderings")
+    brief_tail(window_reply(&mut out))
+}
+
+fn brief_tail(answer: engine_store::Answer) -> Box<[u8]> {
+    let engine_store::Answer::Rows(engine_store::Rows::Turns { turns, more: false }) = answer else {
+        panic!("transcript loads carry protocol renderings: {answer:?}")
     };
     assert_eq!(turns.len(), 1, "one rendering per stored turn");
     let settings = fixtures::engine();
@@ -1155,6 +1159,81 @@ fn a_loaded_turn_larger_than_the_tail_budget_keeps_its_texts_end() {
     assert!(tail.starts_with(b"[earlier text cut]\n"), "the cut is marked");
     assert!(tail.ends_with(b"\n"), "the rendering's own line end");
     assert!(tail[..tail.len() - 1].ends_with(&words[4000..]), "the newest words are kept");
+}
+
+fn stored_window(transcript: Box<[u8]>, payload: u32) -> engine_store::Answer {
+    use jig_protocol_store_kit::{DEPLOYMENT, header_record};
+    use jig_test_store_files::Directory;
+    use skein_lib::{Env, Time, Wall};
+
+    let (mut root, _, profile) = fixtures::store_limits();
+    let (checked, application) = crate::store::limits_with_application(&root, &root.forge, &profile).unwrap();
+    let limits = *checked.limits();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let mut disk = Directory::new(&limits);
+    let mut component = store::Store::on_directory(&checked, application, &[], disk.seeded());
+    component.owner_sets(crate::store::OWNER_SETS);
+    let owner = fixtures::OWNER;
+    let mut events = Queue::uncapped();
+    disk.request(
+        &mut component,
+        &env,
+        store::Request::Open { owner, root: disk.root(), installation: DEPLOYMENT, purpose: store::Purpose::Serve },
+        &mut events,
+    );
+    let Some(store::Event::Opened { last: 0, pending: false, .. }) = events.pop() else {
+        panic!("window store opened")
+    };
+    events.clear();
+    let turn = core::TurnRecord { transcript, ..window_turn(1, 0) };
+    disk.request(
+        &mut component,
+        &env,
+        store::Request::Commit {
+            number: 1,
+            writes: Box::new([
+                store::Write::Save(header_record(1)),
+                store::Write::Save(core::Record::Core(core::CoreRecord::Turn(turn))),
+            ]),
+        },
+        &mut events,
+    );
+    let Some(store::Event::Committed { number: 1, .. }) = events.pop() else { panic!("window turn committed") };
+    assert!(events.is_empty());
+
+    root.loads.transcript_bytes = payload;
+    root.loads.bytes = payload.checked_add(u32::try_from(size_of::<engine::Record>()).unwrap()).unwrap();
+    let mut routes = route::Routes::new(
+        &root,
+        temper_protocol_store::bounds(&root.forge, root.tasks.spec_bytes).unwrap(),
+        skein_lib::CryptoRng::new(&skein_lib::Secret::new(Box::new([7; 32])), 1).unwrap(),
+    );
+    let request = route::down(&mut routes, load_window((1, 1))).unwrap();
+    disk.request(&mut component, &env, request, &mut events);
+    let mut out = Queue::with_capacity(1);
+    route::up(&mut routes, events.pop().expect("one store window terminal"), &mut out);
+    assert!(events.is_empty() && routes.idle());
+    window_reply(&mut out)
+}
+
+#[test]
+fn a_committed_display_summary_cannot_cut_the_exact_window_or_its_saturated_brief() {
+    use smith_protocol_channel_fixtures::transcript::{SUMMARY_MARKER, responses_turn};
+
+    let mut words = skein_lib::bytes::zeroed(usize::try_from(engine::TRANSCRIPT_TAIL_BYTES).unwrap());
+    words.fill(b'w');
+    let ordinary = responses_turn(&words, "", 1);
+    let row_bytes = u32::try_from(ordinary.len()).unwrap();
+    let expected = brief_tail(stored_window(ordinary.clone(), row_bytes));
+    let answer = stored_window(responses_turn(&words, SUMMARY_MARKER, 1), row_bytes);
+    let engine_store::Answer::Rows(engine_store::Rows::Turns { turns, more: false }) = &answer else {
+        panic!("ordinary window fits: {answer:?}");
+    };
+    assert_eq!(turns.first().unwrap().0.transcript, ordinary);
+    let got = brief_tail(answer);
+    assert_eq!(got, expected);
+    assert!(got.starts_with(b"[earlier text cut]\n"), "tail is saturated");
+    assert!(skein_lib::bytes::find(&got, SUMMARY_MARKER.as_bytes()).is_none());
 }
 
 #[test]

@@ -262,7 +262,12 @@ impl Census<'_> {
     }
 
     fn control(&self, b: &mut Builder, bindings: &mut Bindings, words: &[u8], view: TasksView) {
-        button(b, bindings, words, Act::Go { address: Address::Tasks { project: self.project, task: None, view } });
+        button(
+            b,
+            bindings,
+            words,
+            Act::Go { address: Address::Tasks { project: self.project, task: None, view, raw: false } },
+        );
     }
 
     fn chip(&self, b: &mut Builder, bindings: &mut Bindings, label: &[u8], picked: bool, view: TasksView) {

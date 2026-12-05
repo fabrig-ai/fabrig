@@ -3,8 +3,9 @@ use super::super::{activity, history, inbox, objects, w};
 use super::rows;
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
+use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::reads;
-use skein_lib::List;
+use skein_lib::{List, length::len_u64};
 pub(super) fn activity(
     task: u64,
     page: &reads::Page,
@@ -17,30 +18,54 @@ pub(super) fn activity(
 
     let mut rows = List::with_capacity(page.rows.len());
     for row in &page.rows {
-        let (line, turn) = match row {
-            reads::PageRow::Activity { line, turn } => (line, turn),
-            reads::PageRow::EndedDelegate(_)
-            | reads::PageRow::History(_)
-            | reads::PageRow::Attempt(_)
-            | reads::PageRow::Hold(_)
-            | reads::PageRow::Inbox(_)
-            | reads::PageRow::Line(_)
-            | reads::PageRow::Note(_)
-            | reads::PageRow::Spend(_) => return Err(invalid),
-        };
-        rows.push(activity::page_turn(task, line, turn.as_ref(), private, limits)?).expect("selected rows fit");
+        let row = activity_row(row).ok_or(invalid)?;
+        rows.push(activity::page_turn_form(task, row.0, row.1, private, limits, false)?).expect("selected rows fit");
     }
-    Ok(w::ReadValue::Activity(w::ActivityPage {
-        cut: page.cut,
-        rows: rows::activity_pieces(
-            &rows,
-            limits.activity_page_rows.min(w::CEILINGS.activity_page_rows),
-            w::paths::ACTIVITY_PAGE_ROWS,
-            limits,
-        )?,
-        before: after,
-        after: before,
-    }))
+    let mut record = w::ActivityPage { cut: page.cut, rows: Box::new([]), before: after, after: before };
+    let pieces_bound = limits.activity_page_rows.min(w::CEILINGS.activity_page_rows);
+    let size = rows::activity_size(&rows, pieces_bound, limits)?;
+    let prefix = w::ReadValue::Activity(record.clone()).measure(limits)?;
+    let bound = activity::reply_room(prefix, limits)?.min(pieces_bound);
+    let mut spare = bound.checked_sub(size).ok_or(w::paths::OWNED_RECORD.problem(skein_codec::Reason::Bound))?;
+    // Only the ordinary rows and cursors determine whether the page fits.
+    // Withheld or otherwise uncarried rows never take bytes from the source here.
+    for (row, source) in rows.iter_mut().zip(page.rows.iter()) {
+        if spare == 0 {
+            break;
+        }
+        let source = activity_row(source).expect("ordinary activity row checked");
+        if let Some(reads::PageTurn::Carried(source)) = source.1
+            && let Some(w::ArchivedTurn { turn: w::TurnBytes::Carried(carried), .. }) = &mut row.decoded
+            && let Ok(rich) = u32::try_from(source.transcript.len())
+            && rich <= activity::carry_bound(limits)
+            && u64::from(rich) > len_u64(carried.bytes.len())
+        {
+            let ordinary = u32::try_from(carried.bytes.len()).expect("measured ordinary turn");
+            let extra = rich.checked_sub(ordinary).expect("rich is longer");
+            if let Some(left) = spare.checked_sub(extra) {
+                carried.bytes = skein_lib::bytes::copy_of(&source.transcript);
+                spare = left;
+            }
+        }
+    }
+    record.rows = rows::activity_pieces(&rows, bound.checked_sub(spare).expect("spare within the pieces"), limits);
+    Ok(w::ReadValue::Activity(record))
+}
+
+fn activity_row(
+    value: &reads::PageRow,
+) -> Option<(&jig_domain_core_vocabulary::tasks::ActivityLine, Option<&reads::PageTurn>)> {
+    match value {
+        reads::PageRow::Activity { line, turn } => Some((line, turn.as_ref())),
+        reads::PageRow::EndedDelegate(_)
+        | reads::PageRow::History(_)
+        | reads::PageRow::Attempt(_)
+        | reads::PageRow::Hold(_)
+        | reads::PageRow::Inbox(_)
+        | reads::PageRow::Line(_)
+        | reads::PageRow::Note(_)
+        | reads::PageRow::Spend(_) => None,
+    }
 }
 
 pub(super) fn history(

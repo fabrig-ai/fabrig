@@ -50,6 +50,47 @@ fn measured_head_and_body_equal_the_uploaded_wire() {
     }
 }
 
+fn upload_with_summary(input: Call, summary: bool) -> (client::Measured, Vec<u8>) {
+    let bounds = limits();
+    let measured =
+        client::measure_with_summary(&input.prompt, input.credential.as_ref(), &input.endpoint, &bounds, summary)
+            .expect("borrowed measurement");
+    let admitted = client::measure_request_with_summary(input, &bounds, false, summary).expect("owned measurement");
+    assert_eq!(admitted.measured(), measured);
+    let machine = Client::prepare_measured(admitted).expect("prepare with the measured summary option");
+    let mut world = World::prepared(machine, bounds, text_response(false), 47);
+    world.request(client::Request::Start);
+    world.run();
+    let head = world.sent.windows(4).position(|bytes| bytes == b"\r\n\r\n").expect("request head") + 4;
+    assert_eq!(u32::try_from(head).expect("bounded head"), measured.head);
+    let body = world.sent.split_off(head);
+    assert_eq!(u32::try_from(body.len()).expect("bounded body"), measured.body);
+    (measured, body)
+}
+
+#[test]
+fn the_measured_summary_option_reaches_the_responses_upload() {
+    for (summary, expected) in [
+        (true, br#""reasoning":{"effort":"low","summary":"auto"}"#.as_slice()),
+        (false, br#""reasoning":{"effort":"low"}"#.as_slice()),
+    ] {
+        let mut input = request(false);
+        input.prompt.reasoning_effort = Some(b"low".as_slice().into());
+        let (_, body) = upload_with_summary(input, summary);
+        assert!(skein_lib::bytes::find(&body, expected).is_some());
+    }
+}
+
+#[test]
+fn the_summary_option_does_not_change_anthropic_uploads() {
+    let [enabled, disabled] = [true, false].map(|summary| {
+        let mut input = request(true);
+        input.prompt.reasoning_effort = Some(b"low".as_slice().into());
+        upload_with_summary(input, summary)
+    });
+    assert_eq!(enabled, disabled);
+}
+
 #[test]
 fn measurement_and_preparation_make_the_same_entrance_refusals() {
     for anthropic in [false, true] {

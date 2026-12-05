@@ -89,6 +89,7 @@ jig-protocol-store-kit.workspace = true
 skein-fork.workspace = true
 skein-scratch.workspace = true
 smith-protocol-channel.workspace = true
+smith-protocol-channel-fixtures.workspace = true
 temper-limits-fixtures.workspace = true
 temper-reference-settings.workspace = true
 smith-transcript.workspace = true

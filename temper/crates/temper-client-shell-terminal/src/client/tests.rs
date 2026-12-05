@@ -548,7 +548,7 @@ fn a_chat_keeps_its_activity_read_through_local_exchange_pressure() {
     host.event(domain::Event::Client {
         event: jig_client::Event::Read {
             handle,
-            read: Readable::Jig(c::Read::Activity { task: fixtures::TASK, before: None }),
+            read: Readable::Jig(c::Read::Activity { task: fixtures::TASK, before: None, thinking: false }),
         },
     });
     assert!(host.out.is_empty(), "local pressure emits no failed page or exchange");

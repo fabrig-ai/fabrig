@@ -11,11 +11,16 @@ use skein_lib::{List, Writer, bytes};
 const TOOL_ERROR: &[u8] = b"Error: ";
 
 /// Measures the borrowed vocabulary without constructing a native request.
-pub(crate) fn measure_request(provider: Provider, prompt: &Prompt, limits: &openai::Limits) -> Result<u32, Error> {
+pub(crate) fn measure_request(
+    provider: Provider,
+    prompt: &Prompt,
+    limits: &openai::Limits,
+    reasoning_summary: bool,
+) -> Result<u32, Error> {
     validate_responses(provider, prompt, limits)?;
     let bounded = writer::Limits { depth: limits.depth, length: limits.request };
     let mut out = writer::Encoder::measure(&bounded);
-    write_request(&mut out, prompt, limits)?;
+    write_request(&mut out, prompt, limits, reasoning_summary)?;
     match openai::measured(out, bounded, crate::Cap::Request) {
         Ok(length) => Ok(length),
         Err(error) => Err(decode(error)),
@@ -25,8 +30,8 @@ pub(crate) fn measure_request(provider: Provider, prompt: &Prompt, limits: &open
 /// Writes directly into the reserved body; schemas, text and replay stay borrowed.
 #[cfg(test)]
 pub(crate) fn encode_request(provider: Provider, prompt: &Prompt, limits: &openai::Limits) -> Result<Box<[u8]>, Error> {
-    let length = measure_request(provider, prompt, limits)?;
-    encode_measured_request(prompt, limits, length)
+    let length = measure_request(provider, prompt, limits, true)?;
+    encode_measured_request(prompt, limits, length, true)
 }
 
 /// Writes the body held by the client's owned measurement witness.
@@ -34,9 +39,10 @@ pub(crate) fn encode_measured_request(
     prompt: &Prompt,
     limits: &openai::Limits,
     length: u32,
+    reasoning_summary: bool,
 ) -> Result<Box<[u8]>, Error> {
     let mut out = writer::Encoder::write(length, &writer::Limits { depth: limits.depth, length: limits.request });
-    write_request(&mut out, prompt, limits)?;
+    write_request(&mut out, prompt, limits, reasoning_summary)?;
     Ok(out.finish())
 }
 
@@ -47,7 +53,12 @@ fn validate_responses(provider: Provider, prompt: &Prompt, limits: &openai::Limi
     validate(prompt, provider, limits)
 }
 
-fn write_request(out: &mut writer::Encoder, prompt: &Prompt, limits: &openai::Limits) -> Result<(), Error> {
+fn write_request(
+    out: &mut writer::Encoder,
+    prompt: &Prompt,
+    limits: &openai::Limits,
+    reasoning_summary: bool,
+) -> Result<(), Error> {
     out.object_start();
     out.key(b"model");
     out.string(&prompt.model);
@@ -93,13 +104,7 @@ fn write_request(out: &mut writer::Encoder, prompt: &Prompt, limits: &openai::Li
         }
     }
     out.array_end();
-    if let Some(effort) = &prompt.reasoning_effort {
-        out.key(b"reasoning");
-        out.object_start();
-        out.key(b"effort");
-        out.string(effort);
-        out.object_end();
-    }
+    openai::write_reasoning_options(out, prompt.reasoning_effort.as_deref(), reasoning_summary);
     if let Some(affinity) = prompt.affinity {
         out.key(b"prompt_cache_key");
         out.string(&crate::affinity::uuid(&affinity.key));
@@ -211,22 +216,26 @@ fn write_reasoning(out: &mut writer::Encoder, replay: &Replay) -> Result<(), Err
             Ok(None) => break,
             Err(error) => return Err(decode_invalid(error, Invalid::Reasoning)),
         };
-        let kind = match openai::json::required(view, b"type") {
-            Ok(at) => match openai::json::value_at(view, at) {
-                Ok(kind) => kind,
-                Err(error) => return Err(decode_invalid(error, Invalid::Reasoning)),
-            },
-            Err(error) => return Err(decode_invalid(error, Invalid::Reasoning)),
-        };
-        match openai::json::text_ref(kind) {
-            Ok(b"" | b"message" | b"function_call" | b"function_call_output") => {
-                return Err(Error::Invalid { cause: Invalid::Reasoning });
-            }
-            Ok(_) => openai::json::write_view(out, view),
-            Err(error) => return Err(decode_invalid(error, Invalid::Reasoning)),
-        }
+        openai::write_replay_item(out, view, known_reasoning(view)?);
     }
     Ok(())
+}
+
+fn known_reasoning(view: (&skein_json::Document, openai::json::Span)) -> Result<bool, Error> {
+    let kind = match openai::json::required(view, b"type") {
+        Ok(at) => match openai::json::value_at(view, at) {
+            Ok(kind) => kind,
+            Err(error) => return Err(decode_invalid(error, Invalid::Reasoning)),
+        },
+        Err(error) => return Err(decode_invalid(error, Invalid::Reasoning)),
+    };
+    match openai::json::text_ref(kind) {
+        Ok(b"" | b"message" | b"function_call" | b"function_call_output") => {
+            Err(Error::Invalid { cause: Invalid::Reasoning })
+        }
+        Ok(kind) => Ok(kind == b"reasoning"),
+        Err(error) => Err(decode_invalid(error, Invalid::Reasoning)),
+    }
 }
 
 fn replay_text_ref<'a>(replay: Option<&'a Replay>, name: &[u8]) -> Result<Option<&'a [u8]>, Error> {
@@ -299,6 +308,7 @@ pub(crate) fn request(prompt: &Prompt, provider: Provider, limits: &openai::Limi
         tools: tools.into_boxed(),
         input: input.into_boxed(),
         effort: prompt.reasoning_effort.clone(),
+        reasoning_summary: prompt.reasoning_effort.is_some(),
         service_tier: prompt.speed.clone(),
         prompt_cache_key: match prompt.affinity {
             Some(affinity) => Some(bytes::copy_of(&crate::affinity::uuid(&affinity.key))),
@@ -423,7 +433,7 @@ fn validate_block(
             if role != Role::Assistant {
                 return Err(Error::Invalid { cause: Invalid::Role });
             }
-            charge_replay(Some(replay), provider, budget, limits, limits.reasoning, crate::Cap::Reasoning)?;
+            charge_reasoning(replay, provider, budget, limits)?;
         }
     }
     Ok(())
@@ -522,7 +532,7 @@ fn charge_replay(
                 Ok(None) => break,
                 Err(error) => return Err(decode_invalid(error, Invalid::Replay)),
             };
-            charge_replay_item(view, provider, maximum, cap, limits)?;
+            charge_replay_item(view, false, maximum, cap, limits)?;
         }
         charge_json(&replay.value, budget, limits)?;
     }
@@ -649,9 +659,40 @@ fn input_block(block: &Block, role: Role) -> Result<openai::Input, Error> {
         }
     }
 }
+fn charge_reasoning(
+    replay: &Replay,
+    provider: Provider,
+    budget: &mut u64,
+    limits: &openai::Limits,
+) -> Result<(), Error> {
+    if replay.provider != provider {
+        return Err(Error::Unsupported { cause: Unsupported::ReplayProvider });
+    }
+    let bounded = writer::Limits { depth: limits.depth, length: limits.request };
+    let mut measure = writer::Encoder::measure(&bounded);
+    measure.array_start();
+    let mut next = 0;
+    for _token in 0..openai::json::len(replay.value.view()) {
+        let view = match openai::response::reasoning::replay_item(&replay.value, &mut next) {
+            Ok(Some(view)) => view,
+            Ok(None) => break,
+            Err(error) => return Err(decode_invalid(error, Invalid::Replay)),
+        };
+        let known = known_reasoning(view)?;
+        charge_replay_item(view, known, limits.reasoning, crate::Cap::Reasoning, limits)?;
+        openai::write_replay_item(&mut measure, view, known);
+    }
+    measure.array_end();
+    let length = match openai::measured(measure, bounded, crate::Cap::Request) {
+        Ok(length) => length,
+        Err(error) => return Err(decode(error)),
+    };
+    charge(usize_of(length), budget, limits)
+}
+
 fn charge_replay_item(
     view: (&skein_json::Document, openai::json::Span),
-    provider: Provider,
+    known_reasoning: bool,
     maximum: u32,
     cap: crate::Cap,
     limits: &openai::Limits,
@@ -659,22 +700,6 @@ fn charge_replay_item(
     if openai::json::kind(view, 0) != Some(Kind::ObjectStart) {
         return Err(Error::Invalid { cause: Invalid::Replay });
     }
-    let known_reasoning = if cap == crate::Cap::Reasoning && provider != Provider::Anthropic {
-        let kind = match openai::json::field(view, b"type") {
-            Ok(kind) => kind,
-            Err(error) => return Err(decode_invalid(error, Invalid::Reasoning)),
-        };
-        match openai::json::optional_at(view, kind) {
-            Ok(Some(kind)) => match openai::json::text_ref(kind) {
-                Ok(kind) => kind == b"reasoning",
-                Err(error) => return Err(decode_invalid(error, Invalid::Reasoning)),
-            },
-            Ok(None) => false,
-            Err(error) => return Err(decode_invalid(error, Invalid::Reasoning)),
-        }
-    } else {
-        false
-    };
     if known_reasoning {
         let encrypted = match openai::json::field(view, b"encrypted_content") {
             Ok(encrypted) => encrypted,
@@ -1033,17 +1058,62 @@ mod tests {
     }
 
     #[test]
-    fn reasoning_runs_replay_each_native_item_in_order() {
-        let run = br#"[{"id":"r0","type":"reasoning","encrypted_content":"a","summary":[]},{"id":"r1","type":"reasoning","encrypted_content":"b","summary":[]},{"id":"r2","type":"reasoning","encrypted_content":"c","summary":[]}]"#;
+    fn prompt_effort_requests_an_automatic_summary_by_default() {
+        let mut prompt = prompt(Role::User, Block::Text { text: bytes::copy_of(b"hi"), replay: None });
+        prompt.reasoning_effort = Some(bytes::copy_of(b"low"));
+        let native = request(&prompt, Provider::OpenAi, &LIMITS).expect("both encoders agree");
+        assert!(native.reasoning_summary);
+        let body = openai::encode_request(&native, &LIMITS).expect("native request");
+        assert!(bytes::find(&body, br#""reasoning":{"effort":"low","summary":"auto"}"#).is_some());
+    }
+
+    fn encode_reasoning_run(run: &[u8]) -> Box<[u8]> {
         let block =
             part(Provider::OpenAi, openai::Part::Opaque { bytes: bytes::copy_of(run) }, &LIMITS).expect("bounded run");
         let prompt = prompt(Role::Assistant, block);
-        let native = request(&prompt, Provider::OpenAi, &LIMITS).expect("native replay");
-        let body = super::encode_request(Provider::OpenAi, &prompt, &LIMITS).expect("borrowed replay");
-        let offset = bytes::find(&body, run).expect("ordered input");
-        assert_eq!(body.get(offset..offset + run.len()), Some(run.as_slice()));
-        let native_body = openai::encode_request(&native, &LIMITS).expect("native encoder");
-        assert!(bytes::find(&native_body, run).is_some());
+        let native = request(&prompt, Provider::OpenAi, &LIMITS).expect("both encoders agree");
+        openai::encode_request(&native, &LIMITS).expect("native encoder")
+    }
+
+    #[test]
+    fn reasoning_runs_replay_each_native_item_in_order() {
+        let run = br#"[{"id":"r0","type":"reasoning","encrypted_content":"a","summary":[]},{"id":"r1","type":"reasoning","encrypted_content":"b","summary":[]},{"id":"r2","type":"reasoning","encrypted_content":"c","summary":[]}]"#;
+        assert!(bytes::find(&encode_reasoning_run(run), run).is_some());
+    }
+
+    #[test]
+    fn reasoning_runs_replay_in_order_with_empty_top_level_summaries() {
+        let run = br#"[{"id":"r0","type":"reasoning","summary":[{"type":"summary_text","text":"readable"}],"encrypted_content":"a","extra":{"summary":["keep"]}},{"id":"r1","type":"reasoning","encrypted_content":"b","summary":[]}]"#;
+        let expected = br#"[{"id":"r0","type":"reasoning","summary":[],"encrypted_content":"a","extra":{"summary":["keep"]}},{"id":"r1","type":"reasoning","encrypted_content":"b","summary":[]}]"#;
+        assert!(bytes::find(&encode_reasoning_run(run), expected).is_some());
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_macros, reason = "the fixture builds a synthetic summary above the next request cap")]
+    fn summaries_do_not_consume_the_next_request_s_cap() {
+        const WIRE: &[u8] = br#"{"model":"test","instructions":"","stream":true,"store":false,"include":["reasoning.encrypted_content"],"tools":[],"tool_choice":"auto","parallel_tool_calls":true,"input":[{"type":"reasoning","id":"r","encrypted_content":"cipher","summary":[]}],"text":{"verbosity":"low"}}"#;
+        const SUMMARY_TEXT_BYTES: usize = 1024; // Larger than the complete normalized request.
+        let text = "r".repeat(SUMMARY_TEXT_BYTES);
+        let replay = format!(
+            r#"{{"type":"reasoning","id":"r","encrypted_content":"cipher","summary":[{{"type":"summary_text","text":"{text}"}}]}}"#
+        );
+        let block =
+            part(Provider::OpenAi, openai::Part::Opaque { bytes: replay.into_bytes().into_boxed_slice() }, &LIMITS)
+                .expect("bounded retained item");
+        let prompt = prompt(Role::Assistant, block);
+        let at_bound = u32::try_from(WIRE.len()).unwrap();
+        let native = request(&prompt, Provider::OpenAi, &openai::Limits { request: at_bound, ..LIMITS })
+            .expect("both encoders admit the normalized size");
+        assert_eq!(openai::encode_request(&native, &LIMITS).unwrap().as_ref(), WIRE);
+        let one_short = openai::Limits { request: at_bound - 1, ..LIMITS };
+        assert_eq!(
+            super::encode_request(Provider::OpenAi, &prompt, &one_short),
+            Err(Error::limit(crate::Cap::Request, one_short.request)),
+        );
+        assert_eq!(
+            openai::encode_request(&native, &one_short),
+            Err(openai::DecodeError::limit(crate::Cap::Request, one_short.request)),
+        );
     }
 
     #[test]

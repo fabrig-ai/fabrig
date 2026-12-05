@@ -381,6 +381,8 @@ pub enum Level {
 pub enum NoticeKind {
     /// The service reports one reasoning item omitted by the model's opt-in.
     ReasoningDropped,
+    /// A Responses route rejected reasoning summaries; the worker stopped asking for this tuple.
+    SummaryUnsupported,
     /// The provider refused the credential.
     CredentialUnauthorized,
     /// The account reached its usage limit.

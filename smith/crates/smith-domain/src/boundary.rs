@@ -233,6 +233,8 @@ pub enum Request {
 
         /// Full concrete record including replay and terminal results.
         turn: smith_domain_session::record::Turn,
+        /// Whole-archive option, already counted within the record's handoff bound.
+        display: Option<smith_domain_session::record::TurnDisplay>,
     },
 
     /// Opaque declared main host tool, forwarded without interpreting its input.

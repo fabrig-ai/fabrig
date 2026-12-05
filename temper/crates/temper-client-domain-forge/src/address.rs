@@ -20,7 +20,7 @@ pub enum Address {
     Chat { task: u64 },
     Talk { project: u32, task: u64 },
     Task { task: u64 },
-    Tasks { project: u32, task: Option<u64>, view: TasksView },
+    Tasks { project: u32, task: Option<u64>, view: TasksView, raw: bool },
     Home { project: u32 },
     AllHome,
     Goals { project: u32, filter: GoalsFilter },
@@ -190,7 +190,7 @@ pub fn print(address: &Address) -> Box<[u8]> {
         Address::Task { task } => (b"tasks".as_slice(), Some(*task), b"".as_slice()),
         Address::Home { project } => (b"projects".as_slice(), Some(u64::from(*project)), b"".as_slice()),
         Address::Work { project, .. } => (b"projects".as_slice(), Some(u64::from(*project)), b"work".as_slice()),
-        Address::Tasks { project, task, view } => return tasks::print(*project, *task, view),
+        Address::Tasks { project, task, view, raw } => return tasks::print(*project, *task, view, *raw),
         Address::Goals { project, .. } => (b"projects".as_slice(), Some(u64::from(*project)), b"goals".as_slice()),
         Address::Team { project, role: Some(role) } => {
             return concat(&[
@@ -338,14 +338,14 @@ pub fn parse(path: &[u8]) -> Place {
         }
         (b"projects", _, b"tasks") => {
             let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Tasks { project, task: number_field(fields, b"task="), view: tasks::parse(fields) }
+            tasks::parse(project, number_field(fields, b"task="), fields)
         }
         (b"projects", _, tail) if tail.starts_with(b"tasks/") => {
             let Some(project) = project_decimal(number) else { return Place::Missing };
             let Some(task) = decimal(tail.strip_prefix(b"tasks/").expect("tasks prefix")) else {
                 return Place::Missing;
             };
-            Address::Tasks { project, task: Some(task), view: tasks::parse(fields) }
+            tasks::parse(project, Some(task), fields)
         }
         (b"projects", _, b"goals") => {
             let Some(project) = project_decimal(number) else { return Place::Missing };

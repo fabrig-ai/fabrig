@@ -19,8 +19,9 @@ use crate::{Document, Kind, Token};
 use skein_lib::stream::{Down, Up};
 use skein_lib::{Env, List, Queue, Stack, len_u64};
 
+mod supplement;
 mod tagged;
-use tagged::Pending;
+use tagged::{Pending, TagPlan};
 
 /// A static path selection supplied by the collector's owner.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -57,6 +58,10 @@ pub enum Keep {
     Into(&'static [Node]),
     /// Keep an object through the variant selected by its string tag.
     Tagged(&'static Tagged),
+    /// Keep a projection, or only its discriminant for selected event kinds.
+    Dispatch(&'static Dispatch),
+    /// Keep an empty array in the projection and observe typed text in a separate, lossy lane.
+    Supplement(&'static Supplement),
 }
 
 /// A tagged object selection supplied by the filter's owner.
@@ -67,6 +72,39 @@ pub struct Tagged {
     pub known: &'static [Variant],
     /// Decoded text bytes in an unknown or untagged object kept whole.
     pub unknown: Cap,
+}
+
+/// The ordinary fields are projected when the tag is absent or not in
+/// `ignore`. An ignored event retains just its tag, even when it comes last.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Dispatch {
+    pub tag: &'static [u8],
+    pub tag_cap: Cap,
+    pub children: &'static [Node],
+    pub ignore: &'static [&'static [u8]],
+}
+
+impl Dispatch {
+    /// Maximum text needed to recognize one of the ignored discriminants.
+    #[must_use]
+    pub fn ignored_tag_bytes(&self) -> u32 {
+        let mut bytes = 0;
+        for value in self.ignore {
+            bytes = bytes.max(u32::try_from(value.len()).expect("static discriminant length"));
+        }
+        bytes
+    }
+}
+
+/// One best-effort array of objects with typed text. The text of matching
+/// entries is joined with newlines; neither it nor its entry records takes
+/// room from the mandatory projection. A filter may observe one such path.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Supplement {
+    pub tag: &'static [u8],
+    pub value: &'static [u8],
+    pub text: &'static [u8],
+    pub bytes: u32,
 }
 
 /// One known tag value and its retained children, supplied by the owner.
@@ -186,6 +224,7 @@ pub struct Collector {
     limits: Limits,
     settled_tokens: u32,
     settled_text: u32,
+    supplement: supplement::Capture,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -204,6 +243,7 @@ enum Position {
     End,
     Ignored,
     Tag,
+    Supplement,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -239,6 +279,7 @@ impl Collector {
             limits: *limits,
             settled_tokens: 0,
             settled_text: 0,
+            supplement: supplement::Capture::new(plan.supplement, limits),
         })
     }
 
@@ -259,12 +300,39 @@ impl Collector {
         let progress = match self.state {
             State::Reading => match self.position {
                 Position::Skip => self.tokenizer.skip_progress(),
-                Position::Value(_) | Position::Key | Position::End | Position::Ignored | Position::Tag => 0,
+                Position::Value(_)
+                | Position::Key
+                | Position::End
+                | Position::Ignored
+                | Position::Tag
+                | Position::Supplement => 0,
             },
             State::Idle | State::Over | State::Closed => 0,
         };
         let skipped = self.skipped.checked_add(progress).expect("the delivered stream is bounded by u32 length");
         Counts { tokens: self.document.len(), text: self.document.text_len(), skipped }
+    }
+
+    /// Excludes an optional list if an accepted, decoded entry contains `value`,
+    /// before the entry can be clipped. The guard survives `restart`. It spends
+    /// at most `room` bytes of the caller's scratch; without room, or if the
+    /// check runs out of work, it omits optional text, not the document.
+    pub fn exclude_supplement(&mut self, value: &[u8], room: u64) {
+        assert!(self.state == State::Idle, "the supplement policy precedes collection");
+        self.supplement.exclude(value, room);
+    }
+
+    /// Releases the optional guard and discards any outstanding optional text.
+    /// False means the guard could not check under its bounds: discard even
+    /// earlier supplemental values from this stream's owner.
+    pub fn disable_supplement(&mut self) -> bool {
+        self.supplement.disable()
+    }
+
+    /// Takes the optional text once, after a successful collection. The
+    /// caller interprets it only if the selected document names its form.
+    pub fn take_supplement(&mut self) -> Box<[u8]> {
+        self.supplement.take()
     }
 
     /// Starts a new stream after the previous outcome, retaining all capacities.
@@ -283,6 +351,7 @@ impl Collector {
         self.settled_tokens = 0;
         self.settled_text = 0;
         self.skipped = 0;
+        self.supplement.reset();
         self.state = State::Idle;
     }
 }
@@ -309,7 +378,7 @@ pub fn collector_bound(limits: &Limits, caps: &[u32], filter: &Filter) -> Option
     // The output document is copied only after that delivery and token are gone.
     let planning = tagged::planning_bytes(&plan)?;
     let output = document::document_bound(&document::Limits { tokens: limits.tokens, text: limits.text })?;
-    let description = List::<&Tagged>::price(plan.tags.capacity())?;
+    let description = List::<TagPlan>::price(plan.tags.capacity())?;
     let transient = delivery.checked_add(token)?.max(output).max(description);
     let receiving = tokenizer
         .checked_add(walk)?
@@ -318,7 +387,8 @@ pub fn collector_bound(limits: &Limits, caps: &[u32], filter: &Filter) -> Option
         .checked_add(retained)?
         .checked_add(transient)?
         .checked_add(cap_bytes)?
-        .checked_add(candidates)?;
+        .checked_add(candidates)?
+        .checked_add(supplement::bound(plan.supplement, limits))?;
     // Static planning happens before the tokenizer and document are allocated.
     // Its stack never coexists with a delivery or emitted document.
     Some(receiving.max(candidates.checked_add(planning)?))
@@ -390,6 +460,8 @@ pub fn down(
             stop_tokenizer(collector, env, below);
             collector.document.clear();
             collector.walk.clear();
+            collector.supplement.disable();
+            collector.supplement.reset();
             collector.state = State::Closed;
             above.push(Event::Closed);
         }
@@ -492,12 +564,22 @@ fn demand(collector: &mut Collector, env: &Env<Limits>, below: &mut Queue<Down>)
     let request = match collector.position {
         Position::Skip => json::Request::Skip,
         Position::End => json::Request::Next,
-        Position::Tag => json::Request::Text(env.limits.tokenizer.string),
+        Position::Tag => {
+            let index = collector.walk.top().expect("tag frame").tag.expect("tag");
+            let pending = collector.tags.get(index).expect("tag");
+            let cap = match pending.plan {
+                TagPlan::Opaque(_) => env.limits.tokenizer.string,
+                TagPlan::Dispatch(dispatch) => cap_value(collector, dispatch.tag_cap).max(dispatch.ignored_tag_bytes()),
+            };
+            json::Request::Text(cap.max(copy_cap(collector)))
+        }
         Position::Ignored => json::Request::Text(copy_cap(collector)),
+        Position::Supplement => json::Request::Text(collector.supplement.demand().max(copy_cap(collector))),
         Position::Value(keep) => {
             let cap = match keep {
                 Keep::Text(cap) => cap_value(collector, cap),
-                Keep::Value | Keep::Into(_) | Keep::Tagged(_) => {
+                Keep::Supplement(_) => 0,
+                Keep::Value | Keep::Into(_) | Keep::Tagged(_) | Keep::Dispatch(_) => {
                     let room = match active_tag(collector) {
                         Some(index) => collector.tags.get(index).expect("tag").retention_room(),
                         None => {
@@ -514,13 +596,9 @@ fn demand(collector: &mut Collector, env: &Env<Limits>, below: &mut Queue<Down>)
             let cap = match frame.keep {
                 Keep::Value | Keep::Text(_) => env.limits.tokenizer.string,
                 Keep::Into(nodes) => field_cap(nodes),
-                Keep::Tagged(tag) => {
-                    let mut cap = u32::try_from(tag.tag.len()).expect("static name fits u32");
-                    for variant in tag.known {
-                        cap = cap.max(field_cap(variant.children));
-                    }
-                    cap
-                }
+                Keep::Tagged(tag) => TagPlan::Opaque(tag).key_bytes(),
+                Keep::Dispatch(dispatch) => TagPlan::Dispatch(dispatch).key_bytes(),
+                Keep::Supplement(_) => unreachable!("supplements use their own walk"),
             };
             assert!(cap <= env.limits.tokenizer.string, "the tokenizer retains every named field");
             json::Request::Text(cap.max(copy_cap(collector)))
@@ -536,7 +614,7 @@ fn cap_value(collector: &Collector, cap: Cap) -> u32 {
 fn copy_cap(collector: &Collector) -> u32 {
     let mut cap = 0;
     for tag in &collector.tags {
-        if tag.active && tag.copy_error.is_none() {
+        if tag.active && tag.copies() {
             cap = cap.max(tag.copy_room());
         }
     }
@@ -558,7 +636,9 @@ fn current_keep(collector: &Collector) -> Keep {
     match collector.position {
         Position::Value(keep) => keep,
         Position::Ignored => Keep::Into(&[]),
-        Position::Key | Position::Skip | Position::End | Position::Tag => unreachable!("a value is selected first"),
+        Position::Key | Position::Skip | Position::End | Position::Tag | Position::Supplement => {
+            unreachable!("a value is selected first")
+        }
     }
 }
 
@@ -586,9 +666,9 @@ fn capture(collector: &mut Collector, token: &Token) {
 fn capture_long(collector: &mut Collector) {
     for index in 0..collector.tags.len() {
         let tag = collector.tags.get_mut(index).expect("tag");
-        if tag.active && tag.copy_error.is_none() {
+        if tag.active && tag.copies() {
             tag.copy_error = Some(if tag.copy_room() <= collector.limits.tokenizer.string {
-                Error::TooMuchText { cap: Some(tag.filter.unknown) }
+                Error::TooMuchText { cap: tag.opaque() }
             } else {
                 Error::Tokenizer(json::Error::StringTooLong)
             });
@@ -597,6 +677,9 @@ fn capture_long(collector: &mut Collector) {
 }
 
 fn token(collector: &mut Collector, token: &Token) -> Result<(), Error> {
+    if (*token != Token::ArrayEnd || collector.position == Position::Supplement) && begin_supplement(collector) {
+        return supplement_token(collector, token);
+    }
     begin_value(collector);
     capture(collector, token);
     if prepare_tag(collector, token)? {
@@ -614,7 +697,12 @@ fn token(collector: &mut Collector, token: &Token) -> Result<(), Error> {
                     {
                         push_long(collector, len_u64(value.len()))?;
                     }
-                    Keep::Text(_) | Keep::Value | Keep::Into(_) | Keep::Tagged(_) => {
+                    Keep::Text(_)
+                    | Keep::Value
+                    | Keep::Into(_)
+                    | Keep::Tagged(_)
+                    | Keep::Dispatch(_)
+                    | Keep::Supplement(_) => {
                         push(collector, token)?;
                     }
                 }
@@ -630,6 +718,40 @@ fn token(collector: &mut Collector, token: &Token) -> Result<(), Error> {
             finish_field(collector);
         }
     }
+    Ok(())
+}
+
+fn begin_supplement(collector: &mut Collector) -> bool {
+    match collector.position {
+        Position::Value(Keep::Supplement(spec)) => {
+            begin_value(collector);
+            collector.supplement.begin(spec);
+            collector.position = Position::Supplement;
+            true
+        }
+        Position::Supplement => true,
+        Position::Value(Keep::Value | Keep::Text(_) | Keep::Into(_) | Keep::Tagged(_) | Keep::Dispatch(_))
+        | Position::Key
+        | Position::Skip
+        | Position::End
+        | Position::Ignored
+        | Position::Tag => false,
+    }
+}
+
+fn supplement_token(collector: &mut Collector, token: &Token) -> Result<(), Error> {
+    capture(collector, token);
+    if collector.supplement.token(token) {
+        finish_supplement(collector)?;
+    }
+    Ok(())
+}
+
+fn finish_supplement(collector: &mut Collector) -> Result<(), Error> {
+    push(collector, &Token::ArrayStart)?;
+    push(collector, &Token::ArrayEnd)?;
+    collector.position = after_value(collector);
+    finish_field(collector);
     Ok(())
 }
 
@@ -659,7 +781,7 @@ fn prepare_tag(collector: &mut Collector, token: &Token) -> Result<bool, Error> 
         }
     }
     match collector.position {
-        Position::Value(Keep::Tagged(_)) => match token {
+        Position::Value(Keep::Tagged(_) | Keep::Dispatch(_)) => match token {
             Token::ObjectStart | Token::ArrayEnd => {}
             Token::ObjectEnd
             | Token::ArrayStart
@@ -676,12 +798,13 @@ fn prepare_tag(collector: &mut Collector, token: &Token) -> Result<bool, Error> 
                 collector.position = Position::Ignored;
             }
         },
-        Position::Value(Keep::Value | Keep::Text(_) | Keep::Into(_))
+        Position::Value(Keep::Value | Keep::Text(_) | Keep::Into(_) | Keep::Supplement(_))
         | Position::Key
         | Position::Skip
         | Position::End
         | Position::Ignored
-        | Position::Tag => {}
+        | Position::Tag
+        | Position::Supplement => {}
     }
     Ok(false)
 }
@@ -702,35 +825,37 @@ fn open(collector: &mut Collector, token: &Token) -> Result<(), Error> {
     let mut keep = current_keep(collector);
     let mut stored = collector.position != Position::Ignored;
     match keep {
-        Keep::Tagged(_) if kind == Kind::ArrayStart => return Err(Error::NotTagged),
+        Keep::Tagged(_) | Keep::Dispatch(_) if kind == Kind::ArrayStart => return Err(Error::NotTagged),
         Keep::Value | Keep::Text(_) => keep = Keep::Value,
-        Keep::Into(_) | Keep::Tagged(_) => {}
+        Keep::Into(_) | Keep::Tagged(_) | Keep::Dispatch(_) | Keep::Supplement(_) => {}
     }
     let start = collector.document.len();
     let text_start = collector.document.text_len();
-    let tag = match keep {
-        Keep::Tagged(filter) => {
-            let (tokens, text) = match active_tag(collector) {
-                Some(parent) => collector.tags.get(parent).expect("parent").remaining(),
-                None => (
-                    collector.limits.tokens.checked_sub(collector.settled_tokens).expect("admitted settled tokens"),
-                    collector.limits.text.checked_sub(collector.settled_text).expect("admitted settled text"),
-                ),
-            };
-            let mut found = None;
-            for index in 0..collector.tags.len() {
-                let pending = collector.tags.get_mut(index).expect("tag");
-                if pending.filter == filter && !pending.active {
-                    pending.begin(collector.walk.len(), start, text_start, tokens, text);
-                    pending.capture(token);
-                    found = Some(index);
-                    break;
-                }
-            }
-            Some(found.expect("the static tagged node was allocated"))
-        }
-        Keep::Value | Keep::Text(_) | Keep::Into(_) => None,
+    let plan = match keep {
+        Keep::Tagged(filter) => Some(TagPlan::Opaque(filter)),
+        Keep::Dispatch(filter) => Some(TagPlan::Dispatch(filter)),
+        Keep::Value | Keep::Text(_) | Keep::Into(_) | Keep::Supplement(_) => None,
     };
+    let mut tag = None;
+    if let Some(plan) = plan {
+        let (tokens, text) = match active_tag(collector) {
+            Some(parent) => collector.tags.get(parent).expect("parent").remaining(),
+            None => (
+                collector.limits.tokens.checked_sub(collector.settled_tokens).expect("admitted settled tokens"),
+                collector.limits.text.checked_sub(collector.settled_text).expect("admitted settled text"),
+            ),
+        };
+        for index in 0..collector.tags.len() {
+            let pending = collector.tags.get_mut(index).expect("tag");
+            if pending.plan == plan && !pending.active {
+                pending.begin(collector.walk.len(), start, text_start, tokens, text);
+                pending.capture(token);
+                tag = Some(index);
+                break;
+            }
+        }
+        assert!(tag.is_some(), "the static tagged node was allocated");
+    }
     if stored {
         stored = push(collector, token)?;
     }
@@ -778,7 +903,7 @@ fn key(collector: &mut Collector, token: &Token, key: &[u8]) -> Result<(), Error
                     return Ok(());
                 }
             }
-            if key == pending.filter.tag {
+            if key == pending.plan.tag() {
                 push(collector, token)?;
                 collector.position = Position::Tag;
                 return Ok(());
@@ -788,7 +913,8 @@ fn key(collector: &mut Collector, token: &Token, key: &[u8]) -> Result<(), Error
         None => match frame.keep {
             Keep::Value | Keep::Text(_) => Some(Keep::Value),
             Keep::Into(nodes) => field(nodes, key),
-            Keep::Tagged(_) => unreachable!("tag has runtime state"),
+            Keep::Tagged(_) | Keep::Dispatch(_) => unreachable!("tag has runtime state"),
+            Keep::Supplement(_) => unreachable!("supplements use their own walk"),
         },
     };
     collector.position = match selected {
@@ -806,7 +932,7 @@ fn key(collector: &mut Collector, token: &Token, key: &[u8]) -> Result<(), Error
                         }
                     }
                 }
-                Keep::Value | Keep::Text(_) | Keep::Tagged(_) => {}
+                Keep::Value | Keep::Text(_) | Keep::Tagged(_) | Keep::Dispatch(_) | Keep::Supplement(_) => {}
             }
             if push(collector, token)? { Position::Value(keep) } else { ignored_position(collector) }
         }
@@ -826,7 +952,7 @@ fn has_parent(collector: &Collector, index: u32) -> bool {
 
 fn has_copy(collector: &Collector) -> bool {
     for tag in &collector.tags {
-        if tag.active && tag.copy_error.is_none() {
+        if tag.active && tag.copies() {
             return true;
         }
     }
@@ -905,20 +1031,36 @@ fn document_error(error: document::Error) -> Error {
 }
 
 fn long(collector: &mut Collector, length: u64) -> Result<(), Error> {
-    begin_value(collector);
+    if !begin_supplement(collector) {
+        begin_value(collector);
+    }
     capture_long(collector);
     match collector.position {
-        Position::Tag => return Err(Error::Tokenizer(json::Error::StringTooLong)),
+        Position::Tag => {
+            let index = collector.walk.top().expect("tag frame").tag.expect("tag");
+            let plan = collector.tags.get(index).expect("tag").plan;
+            let error = match plan {
+                TagPlan::Dispatch(dispatch) => Error::TooMuchText { cap: Some(dispatch.tag_cap) },
+                TagPlan::Opaque(_) => Error::Tokenizer(json::Error::StringTooLong),
+            };
+            if !has_parent(collector, index) {
+                return Err(error);
+            }
+            collector.tags.get_mut(index).expect("tag").deferred_error = Some(error);
+            collector.position = Position::Key;
+            finish_field(collector);
+        }
         Position::Key => match collector.walk.top().expect("key frame").keep {
             Keep::Value | Keep::Text(_) => return Err(Error::Tokenizer(json::Error::StringTooLong)),
-            Keep::Into(_) | Keep::Tagged(_) => collector.position = ignored_position(collector),
+            Keep::Into(_) | Keep::Tagged(_) | Keep::Dispatch(_) => collector.position = ignored_position(collector),
+            Keep::Supplement(_) => unreachable!("supplements use their own walk"),
         },
         Position::Value(Keep::Text(_)) => {
             push_long(collector, length)?;
             collector.position = after_value(collector);
             finish_field(collector);
         }
-        Position::Value(Keep::Value | Keep::Into(_) | Keep::Tagged(_)) => {
+        Position::Value(Keep::Value | Keep::Into(_) | Keep::Tagged(_) | Keep::Dispatch(_) | Keep::Supplement(_)) => {
             match active_tag(collector) {
                 Some(index) => {
                     let tag = collector.tags.get_mut(index).expect("tag");
@@ -946,6 +1088,11 @@ fn long(collector: &mut Collector, length: u64) -> Result<(), Error> {
             collector.position = after_value(collector);
             finish_field(collector);
         }
+        Position::Supplement => {
+            if collector.supplement.long() {
+                finish_supplement(collector)?;
+            }
+        }
         Position::Skip | Position::End => unreachable!("capped demand"),
     }
     Ok(())
@@ -954,6 +1101,7 @@ fn long(collector: &mut Collector, length: u64) -> Result<(), Error> {
 fn select(collector: &mut Collector, token: &Token, value: &[u8]) -> Result<(), Error> {
     let index = collector.walk.top().expect("tag's object").tag.expect("tagged frame");
     let pending = collector.tags.get_mut(index).expect("allocated tag");
+    let plan = pending.plan;
     let selected = pending.select(value);
     match selected {
         Ok(()) => {}
@@ -964,7 +1112,17 @@ fn select(collector: &mut Collector, token: &Token, value: &[u8]) -> Result<(), 
             collector.tags.get_mut(index).expect("tag").deferred_error = Some(error);
         }
     }
-    push(collector, token)?;
+    match plan {
+        TagPlan::Dispatch(dispatch)
+            if !dispatch.ignore.contains(&value)
+                && len_u64(value.len()) > u64::from(cap_value(collector, dispatch.tag_cap)) =>
+        {
+            push_long(collector, len_u64(value.len()))?;
+        }
+        TagPlan::Opaque(_) | TagPlan::Dispatch(_) => {
+            push(collector, token)?;
+        }
+    }
     collector.position = Position::Key;
     finish_field(collector);
     Ok(())
@@ -979,7 +1137,7 @@ fn begin_value(collector: &mut Collector) {
                 collector.tags.get_mut(index).expect("tag").begin_value(collector.tokenizer.token_wire().0);
             }
         }
-        Position::Key | Position::Skip | Position::End => {}
+        Position::Key | Position::Skip | Position::End | Position::Supplement => {}
     }
 }
 
@@ -1068,7 +1226,8 @@ fn array_position(keep: Keep, stored: bool, copy: bool) -> Position {
             }
             if copy { Position::Ignored } else { Position::Skip }
         }
-        Keep::Tagged(_) => unreachable!("tagged arrays are refused"),
+        Keep::Tagged(_) | Keep::Dispatch(_) => unreachable!("tagged arrays are refused"),
+        Keep::Supplement(_) => unreachable!("supplement arrays use their own walk"),
     }
 }
 

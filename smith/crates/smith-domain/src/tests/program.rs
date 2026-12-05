@@ -26,6 +26,7 @@ fn a_program_completion_without_usage_overflows() {
         completion: Completion {
             served: crate::llm::ServedSpeed::Unreported,
             reasoning_dropped: Box::default(),
+            display_replay: Box::default(),
             content: Box::default(),
             stop: Stop::EndTurn,
             usage: Usage::NONE,
@@ -52,6 +53,7 @@ fn a_program_overrun_is_spent() {
         completion: Completion {
             served: crate::llm::ServedSpeed::Unreported,
             reasoning_dropped: Box::default(),
+            display_replay: Box::default(),
             content: Box::default(),
             stop: Stop::EndTurn,
             usage,
@@ -115,6 +117,7 @@ fn a_program_spec_names_its_backend() {
         completion: Completion {
             served: crate::llm::ServedSpeed::Unreported,
             reasoning_dropped: Box::default(),
+            display_replay: Box::default(),
             content: Box::new([Said::Text { text: bytes(b"answer"), replay: None }]),
             stop: Stop::EndTurn,
             usage: Usage::ZERO,
@@ -155,6 +158,7 @@ fn open_program_final_choice_permits_only_text() {
         completion: Completion {
             served: crate::llm::ServedSpeed::Unreported,
             reasoning_dropped: Box::default(),
+            display_replay: Box::default(),
             content: Box::new([Said::Text { text: bytes(b"partial"), replay: None }]),
             stop: Stop::MaxTokens,
             usage: USAGE,
@@ -189,6 +193,7 @@ fn opaque_and_refusal_blocks_never_become_open_text_replies() {
             completion: Completion {
                 served: crate::llm::ServedSpeed::Unreported,
                 reasoning_dropped: Box::default(),
+                display_replay: Box::default(),
                 content,
                 stop: Stop::EndTurn,
                 usage: USAGE,

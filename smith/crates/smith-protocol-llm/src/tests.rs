@@ -26,6 +26,11 @@ fn replay_admits_an_ordered_run_beyond_one_reasoning_item() {
 
 #[test]
 fn completion_prices_one_reasoning_share_and_refuses_its_overflow() {
+    use skein_lib::Token;
+    use skein_llm::{Block, Completion, Json, Provider, Replay, Stop, Usage};
+    use smith_domain::{Below, Event, llm};
+    const BARE: &[u8] = br#"{"type":"reasoning","id":"rs","encrypted_content":"ciphertext","summary":[]}"#;
+    const RICH: &[u8] = br#"{"type":"reasoning","id":"rs","encrypted_content":"ciphertext","summary":[{"type":"summary_text","text":"Readable plan."}]}"#;
     let mut client = skein_llm_kit::limits();
     client.output_items = 4;
     client.reasoning = 32;
@@ -36,6 +41,67 @@ fn completion_prices_one_reasoning_share_and_refuses_its_overflow() {
     client.output_items = u32::MAX;
     assert_eq!(crate::limits::replay_limits(&client), None);
     assert_eq!(crate::completion_bound(&client, 4096), None);
+
+    let limits = direct_limits();
+    let replay_limits = crate::limits::replay_limits(&limits.client).expect("bounded replay");
+    let receive = |payload, maximum| {
+        let receiving = crate::fixture::receiving(&limits.client, 4096).expect("receiving");
+        let (_, mut context) = crate::prepare_component(
+            Token::new(4),
+            direct_prompt(),
+            crate::fixture::contract(),
+            None,
+            receiving,
+            &limits,
+        )
+        .expect("prepared context");
+        // Preparation proves the deployment-wide envelope; here exercise the terminal guard itself.
+        context.receiving.max_completion_bytes = maximum;
+        let native = Completion {
+            content: Box::new([
+                Block::Reasoning {
+                    replay: Replay {
+                        provider: Provider::OpenAi,
+                        value: Json::from_bytes(payload, &replay_limits).expect("provider envelope"),
+                    },
+                },
+                Block::Text { text: Box::from(*b"word"), replay: None },
+                Block::ToolCall {
+                    id: Box::from(*b"call"),
+                    name: Box::from(*b"unoffered"),
+                    arguments: Box::from(*b"{}"),
+                    replay: None,
+                },
+            ]),
+            stop: Stop::ToolUse,
+            usage: Usage { input: Some(12), output: Some(3), cache_read: None, cache_write: None, reasoning: Some(2) },
+            served: None,
+        };
+        let Event::Below(Below::Completed { owner, completion }) =
+            crate::completion(context, Provider::OpenAi, native)?
+        else {
+            panic!("typed completion")
+        };
+        assert_eq!(owner, Token::new(4));
+        Ok::<_, crate::Error>(completion)
+    };
+    let ordinary = skein_lib::len_u64(3 * size_of::<llm::Said>() + BARE.len() + 7 + 4 + 4 + 9 + 2);
+    let extra = skein_lib::len_u64(size_of::<llm::DisplayReplay>() + RICH.len() + 7);
+    let expected = receive(BARE, ordinary).expect("ordinary exact fit");
+    for (cap, keeps_display) in [(ordinary, false), (ordinary + extra - 1, false), (ordinary + extra, true)] {
+        let observed = receive(RICH, cap).expect("a summary never displaces a word or tool call");
+        assert_eq!(observed.content, expected.content);
+        assert_eq!((observed.stop, observed.usage), (expected.stop, expected.usage));
+        if keeps_display {
+            let [display] = observed.display_replay.as_ref() else { panic!("full alternate fits exactly") };
+            assert_eq!(display.block, 0);
+            let replay = Replay::from_bytes(&display.bytes, &replay_limits).expect("alternate envelope");
+            assert_eq!(replay.value.to_bytes(&replay_limits).expect("raw replay").as_ref(), RICH);
+        } else {
+            assert!(observed.display_replay.is_empty());
+        }
+    }
+    assert_eq!(receive(RICH, ordinary - 1), Err(crate::Error::Limit));
 }
 
 pub(crate) fn tools() -> tools::Limits {

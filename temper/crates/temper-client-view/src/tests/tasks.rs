@@ -7,7 +7,7 @@ use temper_client_domain::{self as d, Address, Event, Place, Request, address};
 use temper_fixtures::first_run as run;
 
 fn tasks_address(task: Option<u64>) -> Address {
-    Address::Tasks { project: f::PROJECT, task, view: address::TasksView::all() }
+    Address::Tasks { project: f::PROJECT, task, view: address::TasksView::all(), raw: false }
 }
 const CLOSE: &[u8] = b"Close: settle the branch before it lands";
 const UNTITLED: &[u8] = b"Task 19, untitled";
@@ -442,7 +442,7 @@ fn tasks_picks_intersect_without_changing_census_counts() {
     w.go(stuck.clone());
     order(&rows(w.shown(&mut view)), &[UNTITLED, BUMPED]);
     let row_address = shown_address(&w.press(&mut view, Role::Link, UNTITLED));
-    assert_eq!(row_address, Address::Tasks { project: f::PROJECT, task: Some(19), view: picks.clone() });
+    assert_eq!(row_address, Address::Tasks { project: f::PROJECT, task: Some(19), view: picks.clone(), raw: false });
     w.go(row_address);
     w.go(tasks_address(None));
     order(&rows(w.shown(&mut view)), &[UNTITLED, BUMPED, FIRST, OTHER, IDLE, CLOSE]);
@@ -540,7 +540,7 @@ fn tasks_draws_a_single_keyed_census_in_each_order() {
 fn tasks_a_cut_or_unavailable_census_is_not_a_no_match() {
     let mut w = World::new();
     let view = address::TasksView { kinds: Box::new([b"gone".as_slice().into()]), ..address::TasksView::all() };
-    let (list, counts) = handles(&w.go(Address::Tasks { project: f::PROJECT, task: None, view }));
+    let (list, counts) = handles(&w.go(Address::Tasks { project: f::PROJECT, task: None, view, raw: false }));
     let mut view = f::view_of(f::browser_words());
     w.deliver(counts, census_summary(1));
     let out = w.deliver(
@@ -640,10 +640,15 @@ fn incoming(position: u64, message: u64, by: c::Requester, words: &[u8]) -> c::D
 }
 
 fn initial_activity(w: &mut World, task: c::Task) -> Token {
-    let watch = detail_watch(&w.go(tasks_address(Some(19))));
+    initial_activity_in(w, task, false)
+}
+
+fn initial_activity_in(w: &mut World, task: c::Task, raw: bool) -> Token {
+    let address = Address::Tasks { project: f::PROJECT, task: Some(19), view: address::TasksView::all(), raw };
+    let watch = detail_watch(&w.go(address));
     let out = w.deliver(watch, c::Delivery::Task(Box::new(task)));
     assert_eq!(out.len(), 1, "running task starts the committed reader, not a live run watch");
-    take_read(&out, &c::Read::Activity { task: 19, before: None })
+    take_read(&out, &c::Read::Activity { task: 19, before: None, thinking: true })
 }
 
 #[test]
@@ -767,11 +772,11 @@ fn tasks_direct_ended_detail_resolves_its_requester_chain() {
 }
 
 #[test]
-fn tasks_transcript_shows_committed_input_agent_words_and_calls_in_one_entry() {
+fn tasks_raw_keeps_committed_input_words_and_calls_in_one_entry() {
     const INPUT: &[u8] = b"Check the release.\nUse the pinned version.";
     const SAID: &[u8] = b"I checked the release.\nHere is what I found.";
     let mut w = World::new();
-    let read = initial_activity(&mut w, document(false));
+    let read = initial_activity_in(&mut w, document(false), true);
     let admitted = incoming(60, 7, c::Requester::Person(23), INPUT);
     let mut failure = run::call(2, b"read_file", b"guide.txt", Some(b"File not found."));
     let c::Block::Call(call) = &mut failure else { panic!("call") };
@@ -796,9 +801,16 @@ fn tasks_transcript_shows_committed_input_agent_words_and_calls_in_one_entry() {
         .into(),
     );
     let opaque = activity(80, b"", &[c::Block::Opaque { dialect: run::text(b"opaque dialect"), size: 77 }]);
-    w.answer(read, page(&[opaque, later, turn, admitted], None));
+    let earlier = c::Cursor::new(b"previous".as_slice().into(), 64).unwrap();
+    w.answer(read, page(&[opaque, later, turn, admitted], Some(earlier)));
     let mut browser = f::view_of(f::browser_words());
     let tree = w.shown(&mut browser);
+    let raw = f::find(tree, Role::Button, b"Raw").expect("Raw chip");
+    let raw_at = node_at(tree, raw);
+    let earlier_at = node_at(tree, f::find(tree, Role::Button, b"Earlier turns").expect("Earlier control"));
+    assert!(raw_at < earlier_at);
+    assert!(tree.nodes()[raw_at].styles.as_slice().contains(&crate::look::WORK_CHIP));
+    assert!(tree.nodes()[raw_at].states.as_slice().contains(&State::Pressed));
     assert_eq!(crate::look::NAMES.style(crate::look::TASKS_TURN), Some(b"temper-tasks-turn".as_slice()));
     let turns = turn_ids(tree);
     assert_eq!(turns.len(), 2, "opaque-only turn leaves no visible entry");
@@ -837,6 +849,9 @@ fn tasks_transcript_shows_committed_input_agent_words_and_calls_in_one_entry() {
         assert!(!contains(tree, hidden), "not shown: {hidden:?}");
     }
 
+    let Some(d::Action::Pages(d::pages::Act::TasksRaw)) = crate::act(&mut browser, raw, Press::Press) else {
+        panic!("Raw chip requests a mode replacement");
+    };
     let mut terminal = f::view();
     w.shown(&mut terminal);
     let print = terminal_text(&terminal);
@@ -850,6 +865,331 @@ fn tasks_transcript_shows_committed_input_agent_words_and_calls_in_one_entry() {
         b"File not found.",
     ] {
         assert!(skein_lib::bytes::find(&print, said).is_some(), "terminal says {said:?}");
+    }
+}
+
+fn failed_call(number: u64, tool: &[u8], input: &[u8], outcome: &[u8]) -> c::Block {
+    let c::Block::Call(mut call) = run::call(number, tool, input, Some(outcome)) else { panic!("call fixture") };
+    call.failed = true;
+    c::Block::Call(call)
+}
+
+fn compact_run(tree: &Tree, name: &[u8], description: Option<&[u8]>, rows: &[(&[u8], bool)]) {
+    let at = node_at(tree, f::find(tree, Role::Disclosure, name).expect("run disclosure"));
+    let disclosure = &tree.nodes()[at];
+    assert!(disclosure.styles.as_slice().contains(&crate::look::WORK_RUN));
+    assert!(!disclosure.states.as_slice().contains(&State::Expanded));
+    assert_eq!(disclosure.description.as_deref(), description);
+    let end = at.checked_add(usize::try_from(disclosure.size).expect("subtree fits")).expect("subtree end fits");
+    let mut expected = rows.iter();
+    let mut has_failure = false;
+    for node in &tree.nodes()[at..end] {
+        if node.role == Role::Paragraph {
+            let (name, failed) = expected.next().expect("no extra call row");
+            assert_eq!(node.name.as_deref(), Some(*name));
+            assert_eq!(node.styles.as_slice().contains(&crate::look::WORK_FAILED), *failed);
+            has_failure |= failed;
+        }
+    }
+    assert_eq!(expected.len(), 0, "every call has a row");
+    assert_eq!(disclosure.styles.as_slice().contains(&crate::look::WORK_FAILED), has_failure);
+}
+
+#[test]
+fn tasks_compact_runs_end_only_at_displayed_text() {
+    const INPUT: &[u8] = b"Check the manifest.\nUse the pinned version.";
+    const NAME: &[u8] = b"Ran 1 command, delegate, document";
+    const FAILED: &[u8] = "1 failed · 10 s".as_bytes();
+    let mut w = World::new();
+    let read = initial_activity(&mut w, document(false));
+    let first = activity(10, b"", &[run::call(2, b"shell", br#"{"command":"make check"}"#, Some(b"Checks passed."))]);
+    let opaque = activity(15, b"", &[c::Block::Opaque { dialect: run::text(b"opaque dialect"), size: 77 }]);
+    let second = activity(
+        20,
+        b"Hidden tool output for call 2",
+        &[
+            failed_call(2, b"delegate", br#"{"title":"Review the release"}"#, b"Delegation refused."),
+            run::call(3, b"document", br#"{"action":"write"}"#, Some(b"Document saved.")),
+        ],
+    );
+    let admission = incoming(25, 7, c::Requester::Person(23), INPUT);
+    let mut joined = activity(30, b"", &[]);
+    read_fences(&mut joined, Some(7), 7);
+    let between = activity(
+        42,
+        b"",
+        &[
+            c::Block::Text(run::text(b"I checked the manifest.")),
+            failed_call(2, b"report", b"{}", b"Report refused."),
+            c::Block::Text(run::text(b"I will check again.")),
+        ],
+    );
+    let tail = activity(50, b"", &[run::call(2, b"finish", b"{}", Some(b"Finished."))]);
+    w.answer(read, page(&[tail, between, joined, admission, second, opaque, first], None));
+    let mut browser = f::view_of(f::browser_words());
+    let tree = w.shown(&mut browser);
+    let raw = f::find(tree, Role::Button, b"Raw").expect("Raw chip");
+    assert!(!tree.nodes()[node_at(tree, raw)].states.as_slice().contains(&State::Pressed));
+    order(&named_ids(tree, Role::Disclosure, crate::look::WORK_RUN), &[NAME, b"report", b"finish"]);
+    compact_run(
+        tree,
+        NAME,
+        Some(FAILED),
+        &[
+            (b"shell make check: Checks passed.", false),
+            (b"delegate Review the release: failed: Delegation refused.", true),
+            (b"document write: Document saved.", false),
+        ],
+    );
+    let report = "1 failed · 12 s".as_bytes();
+    compact_run(tree, b"report", Some(report), &[(b"report: failed: Report refused.", true)]);
+    compact_run(tree, b"finish", Some(b"8 s"), &[(b"finish: Finished.", false)]);
+    let mut clocks = List::uncapped();
+    for (at, node) in tree.nodes().iter().enumerate() {
+        if node.styles.as_slice().contains(&crate::look::TASKS_TURN_CLOCK) {
+            clocks.push(f::node_text(tree, at)).unwrap();
+        }
+    }
+    let expected_clocks = [b"00:00:30", b"00:00:42", b"00:00:42"];
+    assert_eq!(clocks.as_slice().len(), expected_clocks.len());
+    for (said, expected) in clocks.iter().zip(expected_clocks) {
+        assert_eq!(said.as_ref(), expected);
+    }
+    assert!(f::find(tree, Role::Disclosure, "person 23 · Check the manifest.…".as_bytes()).is_some());
+    said_in_order(
+        tree,
+        &[
+            b"Document saved.",
+            b"00:00:30",
+            INPUT,
+            b"I checked the manifest.",
+            b"Report refused.",
+            b"I will check again.",
+            b"Finished.",
+            b"now",
+        ],
+    );
+    for hidden in [b"opaque dialect".as_slice(), b"Hidden tool output"] {
+        assert!(!contains(tree, hidden));
+    }
+
+    let mut terminal = f::view();
+    w.shown(&mut terminal);
+    let print = terminal_text(&terminal);
+    for said in [
+        NAME,
+        FAILED,
+        b"`shell` make check: Checks passed.",
+        b"failed: Delegation refused.",
+        "person 23 · Check the manifest.".as_bytes(),
+        b"report: 1 failed",
+        report,
+        b"finish: 8 s",
+        b"Raw",
+    ] {
+        assert_eq!(skein_lib::bytes::count(&print, said, 2), 1, "terminal says {said:?} once");
+    }
+}
+
+const THINKING: &[u8] = b"Checking the count\nA second line.";
+const ONLY_THINKING: &[u8] = b"Recounting independently.";
+const INPUT_TO_COUNT: &[u8] = b"Count the items.";
+const COUNTED: &[u8] = b"I counted the items.";
+
+fn with_thinking(mut row: c::DecodedActivityLine, words: &[u8]) -> c::DecodedActivityLine {
+    // The usual fixture models the default decode. Add the display block after it.
+    let c::TurnRead::Decoded(turn) = &mut row.decoded.as_mut().expect("archive").turn else {
+        panic!("decoded activity")
+    };
+    let assistant = turn.messages.get_mut(0).expect("assistant message");
+    let mut blocks = List::with_capacity(3);
+    blocks.push(c::Block::Thinking(run::text(words))).unwrap();
+    for block in &assistant.blocks {
+        blocks.push(block.clone()).unwrap();
+    }
+    assistant.blocks = blocks;
+    row
+}
+
+fn count_turns() -> [c::DecodedActivityLine; 6] {
+    let input = incoming(10, 7, c::Requester::Person(23), INPUT_TO_COUNT);
+    let mut counted = with_thinking(
+        activity(
+            20,
+            b"",
+            &[c::Block::Text(run::text(COUNTED)), run::call(1, b"report", b"{}", Some(b"Reported the count."))],
+        ),
+        b"**Checking the count**\nA second line.",
+    );
+    read_fences(&mut counted, Some(7), 7);
+    let opaque = activity(25, b"", &[c::Block::Opaque { dialect: run::text(b"opaque dialect"), size: 77 }]);
+    let check = activity(30, b"", &[run::call(1, b"check", b"{}", Some(b"Checked the count."))]);
+    let thinking = with_thinking(activity(40, b"", &[]), ONLY_THINKING);
+    let finish = activity(50, b"", &[run::call(1, b"finish", b"{}", Some(b"Finished the count."))]);
+    [finish, thinking, check, opaque, counted, input]
+}
+
+fn thinking_ids(tree: &Tree) -> List<NodeId> {
+    let mut ids = List::with_capacity(2);
+    for (at, node) in tree.nodes().iter().enumerate() {
+        if node.styles.as_slice().contains(&crate::look::TASKS_TURN_THINKING) {
+            assert_eq!(node.role, Role::Disclosure);
+            assert!(!node.states.as_slice().contains(&State::Expanded));
+            assert_eq!(node.size, 2);
+            let child = &tree.nodes()[at.checked_add(1).expect("one child")];
+            assert_eq!(child.role, Role::Text);
+            assert!(child.states.as_slice().contains(&State::ShownFolded));
+            let expected = if ids.is_empty() { THINKING } else { ONLY_THINKING };
+            assert_eq!(f::node_text(tree, at).as_ref(), expected);
+            ids.push(node.id).expect("one disclosure per thinking turn");
+        }
+    }
+    assert_eq!(ids.len(), 2, "one independently expandable disclosure per thinking turn");
+    ids
+}
+
+fn check_count_transcript(tree: &Tree, raw: bool) {
+    said_in_order(
+        tree,
+        &[
+            INPUT_TO_COUNT,
+            THINKING,
+            COUNTED,
+            b"Reported the count.",
+            b"Checked the count.",
+            b"00:00:40",
+            ONLY_THINKING,
+            b"Finished the count.",
+            b"now",
+        ],
+    );
+    assert!(!contains(tree, b"**Checking the count**"));
+    assert!(!contains(tree, b"opaque dialect"));
+    let turns = turn_ids(tree);
+    if raw {
+        assert_eq!(turns.len(), 4, "thinking-only and mixed turns are whole, along with two call turns");
+        let mixed = f::node_text(tree, node_at(tree, turns.as_slice()[0]));
+        for words in [b"00:00:20".as_slice(), INPUT_TO_COUNT, THINKING, COUNTED, b"Reported the count."] {
+            assert!(skein_lib::bytes::find(&mixed, words).is_some());
+        }
+        assert_eq!(
+            f::node_text(tree, node_at(tree, turns.as_slice()[2])).as_ref(),
+            b"00:00:40Recounting independently."
+        );
+        assert!(!has_style(tree, crate::look::WORK_RUN));
+    } else {
+        let runs = named_ids(tree, Role::Disclosure, crate::look::WORK_RUN);
+        assert_eq!(runs.len(), 2, "only the displayed thinking between calls splits the run");
+        let first = f::node_text(tree, node_at(tree, runs.as_slice()[0].1));
+        assert!(skein_lib::bytes::find(&first, b"Reported the count.").is_some());
+        assert!(skein_lib::bytes::find(&first, b"Checked the count.").is_some());
+        compact_run(tree, b"finish", Some(b"10 s"), &[(b"finish: Finished the count.", false)]);
+    }
+}
+
+fn check_thinking_print(print: &[u8]) {
+    use skein_lib::bytes::{count, find};
+    let start = find(print, b"Checking the count").expect("first thinking line");
+    let rest = print.get(start..).unwrap();
+    let (first, later) = rest.split_at_checked(find(rest, b"\n").expect("end of first line")).unwrap();
+    assert_eq!(first, b"Checking the count");
+    assert!(later.trim_ascii_start().starts_with(b"A second line.\n"));
+    assert_eq!(count(print, b"Recounting independently.", 2), 1);
+    assert!(find(print, b"**Checking the count**").is_none());
+}
+
+#[test]
+fn tasks_draws_thinking_in_order_in_both_modes_and_keeps_disclosures_on_refresh() {
+    for raw in [false, true] {
+        let mut w = World::new();
+        let out = w.go(Address::Tasks { project: f::PROJECT, task: Some(19), view: address::TasksView::all(), raw });
+        let watch = detail_watch(&out);
+        let mut task = document(false);
+        task.activity = 50;
+        let expect = c::Read::Activity { task: 19, before: None, thinking: true };
+        let read = take_read(&w.deliver(watch, c::Delivery::Task(Box::new(task.clone()))), &expect);
+        let rows = count_turns();
+        w.answer(read, page(&rows, None));
+        let mut browser = f::view_of(f::browser_words());
+        let tree = w.shown(&mut browser);
+        check_count_transcript(tree, raw);
+        let ids = thinking_ids(tree);
+
+        let mut terminal = f::view();
+        assert_eq!(thinking_ids(w.shown(&mut terminal)).len(), 2, "the same disclosures in the line tree");
+        let print = terminal_text(&terminal);
+        check_thinking_print(&print);
+
+        task.activity = 60;
+        let read = take_read(&w.deliver(watch, c::Delivery::Task(Box::new(task))), &expect);
+        let newest = activity(60, b"", &[c::Block::Text(run::text(b"The count is unchanged."))]);
+        let mut refreshed = List::uncapped();
+        refreshed.push(newest).unwrap();
+        for row in rows {
+            refreshed.push(row).unwrap();
+        }
+        w.answer(read, page(refreshed.as_slice(), None));
+        let tree = w.shown(&mut browser);
+        assert_eq!(thinking_ids(tree), ids, "refresh leaves each native disclosure at its original node");
+        assert!(contains(tree, b"The count is unchanged."));
+    }
+}
+
+#[test]
+fn tasks_reasoning_is_one_expandable_summary_per_turn_in_both_modes() {
+    const INPUT: &[u8] = b"Use the pinned count.";
+    const HEADING: &[u8] = b"Checking the count";
+    const SUMMARY: &[u8] = b"Checking the count\nThe table has three rows.";
+    const AGAIN: &[u8] = b"Checking for duplicates.";
+    const NOTE: &[u8] = b"The count is three.";
+    let admitted = incoming(2, 1, c::Requester::Person(23), INPUT);
+    let mut counted =
+        activity(3, b"", &[c::Block::Text(run::text(NOTE)), run::call(1, b"count", b"{}", Some(b"Three rows."))]);
+    read_fences(&mut counted, Some(1), 1);
+    run::think(&mut counted, b"**Checking the count**\nThe table has three rows.");
+    let mut reconsidered = activity(4, b"", &[]);
+    run::think(&mut reconsidered, AGAIN);
+    let confirmed = activity(5, b"", &[run::call(1, b"confirm", b"{}", Some(b"No duplicates."))]);
+    let expected = [INPUT, HEADING, b"The table has three rows.", NOTE, b"Three rows.", AGAIN, b"No duplicates."];
+    for raw in [false, true] {
+        let mut w = World::new();
+        let read = initial_activity_in(&mut w, document(false), raw);
+        w.answer(read, page(&[confirmed.clone(), reconsidered.clone(), counted.clone(), admitted.clone()], None));
+        let mut browser = f::view_of(f::browser_words());
+        let tree = w.shown(&mut browser);
+        said_in_order(tree, &expected);
+        assert!(!contains(tree, b"**"));
+        let mut summaries = [SUMMARY, AGAIN].into_iter();
+        for (at, row) in tree.nodes().iter().enumerate() {
+            if !row.styles.as_slice().contains(&crate::look::TASKS_TURN_THINKING) {
+                continue;
+            }
+            let words = summaries.next().expect("at most one summary per turn");
+            assert_eq!(row.role, Role::Disclosure);
+            assert!(!row.states.as_slice().contains(&State::Expanded));
+            assert_eq!(row.size, 2, "one shared folded and expanded text node");
+            assert!(tree.nodes()[at + 1].states.as_slice().contains(&State::ShownFolded));
+            assert_eq!(f::node_text(tree, at + 1).as_ref(), words);
+        }
+        assert_eq!(summaries.next(), None, "both summaries are present");
+        if raw {
+            assert!(!has_style(tree, crate::look::WORK_RUN));
+            assert_eq!(turn_ids(tree).len(), 3, "including the summary-only turn");
+        } else {
+            order(&named_ids(tree, Role::Disclosure, crate::look::WORK_RUN), &[b"count", b"confirm"]);
+            compact_run(tree, b"count", Some(b"3 s"), &[(b"count: Three rows.", false)]);
+            compact_run(tree, b"confirm", Some(b"1 s"), &[(b"confirm: No duplicates.", false)]);
+        }
+        let mut terminal = f::view();
+        w.shown(&mut terminal);
+        let print = terminal_text(&terminal);
+        let mut from = 0;
+        for words in expected {
+            let at = skein_lib::bytes::find_from(&print, words, from).expect("terminal says each line in order");
+            assert_eq!(skein_lib::bytes::count(&print, words, 2), 1, "terminal does not repeat the summary");
+            from = at + words.len();
+        }
+        assert_eq!(skein_lib::bytes::find(&print, b"**"), None);
     }
 }
 
@@ -890,7 +1230,7 @@ fn tasks_transcript_places_the_unchanged_brief_only_at_an_established_first_turn
         w.answer(read, activity_page(&[first, began], before, page_cut));
         let mut browser = f::view_of(f::browser_words());
         let tree = w.shown(&mut browser);
-        assert_eq!(turn_ids(tree).len(), 1);
+        assert_eq!(turn_ids(tree).len(), if expected.is_some() { 2 } else { 1 });
         if let Some(summary) = expected {
             assert!(f::find(tree, Role::Disclosure, summary.as_bytes()).is_some(), "brief disclosure: {summary}");
             said_in_order(tree, &[BRIEF, b"I read the task."]);
@@ -904,7 +1244,7 @@ fn tasks_transcript_places_the_unchanged_brief_only_at_an_established_first_turn
 }
 
 #[test]
-fn tasks_detail_joins_an_earlier_admission_without_displacing_the_retained_turn() {
+fn tasks_raw_joins_earlier_input_without_displacing_the_retained_turn() {
     let mut w = World::new();
     let mut failure = run::call(2, b"read_file", b"guide.txt", Some(b"File not found."));
     if let c::Block::Call(call) = &mut failure {
@@ -935,7 +1275,7 @@ fn tasks_detail_joins_an_earlier_admission_without_displacing_the_retained_turn(
         weight = weight.checked_add(row.weight()).expect("fixture window fits");
     }
     w.env.limits.window_bytes = Some(weight);
-    let read = initial_activity(&mut w, document(false));
+    let read = initial_activity_in(&mut w, document(false), true);
     let earlier = c::Cursor::new(b"previous".as_slice().into(), 64).unwrap();
     w.answer(read, page(&[last.clone(), middle], Some(earlier.clone())));
     let mut view = f::view_of(f::browser_words());
@@ -950,7 +1290,7 @@ fn tasks_detail_joins_an_earlier_admission_without_displacing_the_retained_turn(
     assert_eq!(crate::href(&mut view, open).as_deref(), Some(b"/tasks/19".as_slice()));
     let earlier = take_read(
         &w.press(&mut view, Role::Button, b"Earlier turns"),
-        &c::Read::Activity { task: 19, before: Some(earlier) },
+        &c::Read::Activity { task: 19, before: Some(earlier), thinking: true },
     );
     assert_eq!(turn_ids(w.shown(&mut view)), turns, "earlier read leaves the current turns drawn");
     let more = c::Cursor::new(b"one more".as_slice().into(), 64).unwrap();
@@ -967,7 +1307,7 @@ fn tasks_detail_joins_an_earlier_admission_without_displacing_the_retained_turn(
     assert!(!contains(tree, b"An outgoing notice"));
     let earlier = take_read(
         &w.press(&mut view, Role::Button, b"Earlier turns"),
-        &c::Read::Activity { task: 19, before: Some(more) },
+        &c::Read::Activity { task: 19, before: Some(more), thinking: true },
     );
     w.answer(earlier, page(&[oldest], None));
     let tree = w.shown(&mut view);
@@ -976,7 +1316,7 @@ fn tasks_detail_joins_an_earlier_admission_without_displacing_the_retained_turn(
     assert!(!has_style(tree, crate::look::TASKS_TRANSCRIPT_TAIL));
     let newer = take_read(
         &w.press(&mut view, Role::Button, b"Later turns"),
-        &c::Read::ActivityBeside { task: 19, position: 65, side: c::Side::Later },
+        &c::Read::ActivityBeside { task: 19, position: 65, side: c::Side::Later, thinking: true },
     );
     w.answer(newer, page(&[last], None));
     let tree = w.shown(&mut view);

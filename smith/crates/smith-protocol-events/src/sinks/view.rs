@@ -280,6 +280,7 @@ fn notice(value: &Notice) -> Notice {
                 smith_events::NoticeKind::Unknown(smith_events::clip(text).into())
             }
             smith_events::NoticeKind::ReasoningDropped
+            | smith_events::NoticeKind::SummaryUnsupported
             | smith_events::NoticeKind::CredentialUnauthorized
             | smith_events::NoticeKind::AccountLimited
             | smith_events::NoticeKind::AccountRefused

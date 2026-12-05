@@ -219,6 +219,10 @@ fn install(store: &mut Store, transcript_bytes: u32) {
 }
 
 fn party_scene(file: bool, transcript: &[u8]) -> (Store, Box<[u8]>) {
+    party_scene_with(file, &[fixtures::window_turn(LIVE, 1, 1, b"one"), fixtures::turn(LIVE, 1, 2, transcript)])
+}
+
+fn party_scene_with(file: bool, turns: &[TurnRecord; 2]) -> (Store, Box<[u8]>) {
     let mut store = fixtures::opened();
     install(&mut store, WIDE);
     let mut writes = List::with_capacity(4);
@@ -245,7 +249,6 @@ fn party_scene(file: bool, transcript: &[u8]) -> (Store, Box<[u8]>) {
     } else {
         fixtures::committed(&mut store, writes.into_boxed());
     }
-    let turns = [fixtures::window_turn(LIVE, 1, 1, b"one"), fixtures::turn(LIVE, 1, 2, transcript)];
     let mut above = Queue::uncapped();
     let mut below = fixtures::below();
     crate::down(
@@ -262,7 +265,7 @@ fn party_scene(file: bool, transcript: &[u8]) -> (Store, Box<[u8]>) {
         &mut above,
         &mut below,
     );
-    let disk = if file { fixtures::written(&mut store, below, &turns) } else { Box::new([]) };
+    let disk = if file { fixtures::written(&mut store, below, turns) } else { Box::new([]) };
     (store, disk)
 }
 
@@ -305,6 +308,141 @@ fn activity_and_party_turn_answers_match_files_including_oversize_evidence() {
                 }
                 super::history_logs::equal(got, expected);
             }
+        }
+    }
+}
+
+fn display_window(after: Option<u64>, row_bytes: u32, bytes: u32) -> TranscriptRead {
+    TranscriptRead::Window {
+        task: LIVE,
+        attempt: 1,
+        turn: 1,
+        after,
+        limits: Some(crate::WindowPage { row_bytes, bytes, turn_overhead: TURN_SLOT }),
+    }
+}
+
+const TURN_SLOT: u32 = 32;
+const LATER_WORDS: &[u8] = &[b'x'; 800];
+
+fn display_turns(summary: &str) -> [TurnRecord; 2] {
+    use smith_protocol_channel_fixtures::transcript::responses_turn;
+    [
+        fixtures::window_turn(LIVE, 1, 1, &responses_turn(b"the first turn", summary, 1)),
+        fixtures::turn(LIVE, 1, 2, LATER_WORDS),
+    ]
+}
+
+#[test]
+fn file_and_log_windows_fit_ordinary_payloads_but_advance_by_physical_extent() {
+    use smith_protocol_channel_fixtures::transcript::SUMMARY_MARKER;
+
+    let ordinary = display_turns("");
+    let enriched = display_turns(SUMMARY_MARKER);
+    let payload = u32::try_from(ordinary[0].transcript.len()).unwrap();
+    let later = u32::try_from(ordinary[1].transcript.len()).unwrap();
+    let first_page = payload + TURN_SLOT;
+    let full_page = first_page + later + TURN_SLOT;
+    assert!(enriched[0].transcript.len() > ordinary[0].transcript.len());
+
+    for file in [true, false] {
+        for source in [&ordinary, &enriched] {
+            let (mut store, disk) = party_scene_with(file, source);
+            let first_frame = wrapped_bytes(&store, &ordinary[0]);
+            let budget = first_frame + wrapped_bytes(&store, &ordinary[1]);
+            let cursor = if file { wrapped_bytes(&store, &source[0]) } else { length(&store, &source[0]) };
+            let disk = file.then_some(disk.as_ref());
+            let read = display_window(None, later, full_page);
+            assert_eq!(
+                page(ask(&mut store, disk, transcript(read, 2, budget))),
+                (Box::from(ordinary.as_slice()), None, None)
+            );
+
+            let expected = Box::from(&ordinary[..1]);
+            let read = display_window(None, payload, first_page);
+            assert_eq!(page(ask(&mut store, disk, transcript(read, 2, first_frame))), (expected, Some(cursor), None));
+            let read = display_window(Some(cursor), later, later + TURN_SLOT);
+            assert_eq!(
+                page(ask(&mut store, disk, transcript(read, 2, budget))),
+                (Box::from(&ordinary[1..]), None, None)
+            );
+
+            let (turns, next, cut) =
+                page(ask(&mut store, disk, transcript(display_window(None, payload - 1, first_page), 2, budget)));
+            assert_eq!((turns.len(), next, cut), (1, Some(cursor), Some(payload)));
+            assert_eq!(turns[0].turn, 1);
+            assert!(turns[0].transcript.is_empty());
+        }
+    }
+}
+
+fn wrapped_bytes(store: &Store, turn: &TurnRecord) -> u64 {
+    u64::try_from(crate::transcripts::frame::encode(turn, &store.codec_limits).unwrap().len()).unwrap()
+}
+
+fn read_activity(
+    store: &mut Store,
+    disk: Option<&[u8]>,
+    rows: u32,
+    bytes: u64,
+) -> (Box<[reads::Row]>, Option<reads::Position>) {
+    let mut range = fixtures::read(fixtures::ALICE, reads::Scope::Activity { task: LIVE });
+    range.rows = rows;
+    range.bytes = bytes;
+    let events = ask(store, disk, Request::Read { owner: OWNER, range });
+    let Some(Event::Read { result: engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }), .. }) =
+        events.into_iter().next()
+    else {
+        panic!("activity page")
+    };
+    (rows, next)
+}
+
+fn evidence(row: &reads::Row) -> &[u8] {
+    let Record::Core(CoreRecord::Turn(turn)) = row.related.as_ref().unwrap_or(&row.value) else {
+        panic!("joined turn evidence: {row:?}");
+    };
+    &turn.transcript
+}
+
+#[test]
+fn an_activity_page_reclaims_earlier_display_room_for_a_later_ordinary_row() {
+    use smith_protocol_channel_fixtures::transcript::SUMMARY_MARKER;
+
+    let ordinary = display_turns("");
+    let enriched = display_turns(SUMMARY_MARKER);
+    for file in [true, false] {
+        let (mut cleared, cleared_disk) = party_scene_with(file, &ordinary);
+        let (mut archived, archived_disk) = party_scene_with(file, &enriched);
+        let cleared_disk = file.then_some(cleared_disk.as_ref());
+        let archived_disk = file.then_some(archived_disk.as_ref());
+        let (expected, next) = read_activity(&mut cleared, cleared_disk, 2, PARTY_ROOM);
+        assert_eq!((expected.len(), &next), (2, &None));
+        let exact = expected.first().unwrap().owned_bytes().unwrap() + expected.get(1).unwrap().owned_bytes().unwrap();
+        let (first, cursor) = read_activity(&mut archived, archived_disk, 1, exact);
+        assert_eq!(evidence(&first[0]), enriched[0].transcript.as_ref(), "spare workspace holds display");
+        assert!(cursor.is_some());
+        let (both, cursor) = read_activity(&mut archived, archived_disk, 2, exact);
+        assert_eq!((both, cursor), (expected, next), "keep both ordinary rows, not display in the prefix");
+        let (with_surplus, next) = read_activity(&mut archived, archived_disk, 2, PARTY_ROOM);
+        assert_eq!(with_surplus.len(), 2);
+        assert_eq!(next, None);
+        assert_eq!(evidence(&with_surplus[0]), enriched[0].transcript.as_ref());
+
+        let scope = reads::Scope::Turn { task: LIVE, attempt: 1, turn: 1 };
+        let engine_store::Answer::Rows(engine_store::Rows::Read { rows, next: None }) =
+            party_read(&mut cleared, cleared_disk, scope.clone(), PARTY_ROOM)
+        else {
+            panic!("ordinary point")
+        };
+        let exact = rows[0].owned_bytes().unwrap();
+        for (bound, body) in [(exact, &ordinary[0].transcript), (PARTY_ROOM, &enriched[0].transcript)] {
+            let engine_store::Answer::Rows(engine_store::Rows::Read { rows, next: None }) =
+                party_read(&mut archived, archived_disk, scope.clone(), bound)
+            else {
+                panic!("ordinary point within its bound")
+            };
+            assert_eq!(evidence(&rows[0]), body.as_ref());
         }
     }
 }

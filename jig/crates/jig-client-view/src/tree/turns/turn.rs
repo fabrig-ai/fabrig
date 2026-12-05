@@ -42,6 +42,7 @@ pub(super) fn turn(
         words.text(b, phrase, &[]);
         for block in &message.blocks {
             match block {
+                Block::Thinking(_) => {}
                 Block::Text(text) => skein_ui::markdown::read(text.bytes(), 2, b),
                 Block::Opaque { dialect, size } => {
                     words.text(b, JigPhrase::OpaqueDialect, &[crate::words::name(dialect.bytes())]);

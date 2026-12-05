@@ -1,4 +1,5 @@
-//! The list view carried by both Tasks paths (temper/docs/design/client/pages/tasks.md, 1–2).
+//! The census view and transcript mode in Tasks addresses (temper/docs/design/client/pages/tasks.md, 1–2).
+use super::Address;
 use alloc::boxed::Box;
 use core::cmp::Ordering;
 use jig_domain_contract::summary::Phase;
@@ -52,10 +53,11 @@ pub fn tasks_kind_key(kind: &[u8]) -> (bool, &[u8]) {
     (kind == b"job", kind)
 }
 
-pub(super) fn parse(query: &[u8]) -> TasksView {
+pub(super) fn parse(project: u32, task: Option<u64>, query: &[u8]) -> Address {
     let mut kinds = Set::with_capacity(u32::try_from(query.len()).unwrap_or(u32::MAX));
     let mut states = List::with_capacity(7);
     let mut order = None;
+    let mut raw = false;
     let mut rest = query;
     for _ in 0..query.len() {
         if rest.is_empty() {
@@ -75,6 +77,8 @@ pub(super) fn parse(query: &[u8]) -> TasksView {
                     states.push(phase).expect("each of the seven states is kept once");
                 }
             }
+        } else if field == b"raw" {
+            raw = task.is_some();
         } else if order.is_none() {
             order = match field {
                 b"order=kind" => Some(TasksOrder::Kind),
@@ -95,11 +99,12 @@ pub(super) fn parse(query: &[u8]) -> TasksView {
             sorted_states.push(phase).expect("one entry per counted state");
         }
     }
-    TasksView {
+    let view = TasksView {
         kinds: sorted_kinds.into_boxed(),
         states: sorted_states.into_boxed(),
         order: order.unwrap_or(TasksOrder::State),
-    }
+    };
+    Address::Tasks { project, task, view, raw }
 }
 
 fn decode_kind(value: &[u8]) -> Option<Box<[u8]>> {
@@ -130,7 +135,7 @@ fn write_decoded(value: &[u8], out: &mut Writer) -> Option<()> {
     Some(())
 }
 
-pub(super) fn print(project: u32, task: Option<u64>, view: &TasksView) -> Box<[u8]> {
+pub(super) fn print(project: u32, task: Option<u64>, view: &TasksView, raw: bool) -> Box<[u8]> {
     let mut kinds = Set::with_capacity(u32::try_from(view.kinds.len()).expect("Tasks picks fit u32"));
     for kind in &view.kinds {
         if !kind.is_empty() {
@@ -138,9 +143,9 @@ pub(super) fn print(project: u32, task: Option<u64>, view: &TasksView) -> Box<[u
         }
     }
     let mut size = Writer::measure(usize::MAX);
-    write_path(project, task, view, &kinds, &mut size).expect("Tasks path fits usize");
+    write_path(project, task, view, raw, &kinds, &mut size).expect("Tasks path fits usize");
     let mut path = Writer::new(size.written());
-    write_path(project, task, view, &kinds, &mut path).expect("measured Tasks path fits");
+    write_path(project, task, view, raw, &kinds, &mut path).expect("measured Tasks path fits");
     path.finish()
 }
 
@@ -148,6 +153,7 @@ fn write_path(
     project: u32,
     task: Option<u64>,
     view: &TasksView,
+    raw: bool,
     kinds: &Set<(bool, &[u8])>,
     path: &mut Writer,
 ) -> Result<(), Overflow> {
@@ -184,10 +190,18 @@ fn write_path(
         }
     }
     let order = match view.order {
-        TasksOrder::State => return Ok(()),
-        TasksOrder::Kind => b"order=kind".as_slice(),
-        TasksOrder::Recent => b"order=recent".as_slice(),
+        TasksOrder::State => None,
+        TasksOrder::Kind => Some(b"order=kind".as_slice()),
+        TasksOrder::Recent => Some(b"order=recent".as_slice()),
     };
-    path.put(separator)?;
-    path.put(order)
+    if let Some(order) = order {
+        path.put(separator)?;
+        path.put(order)?;
+        separator = b"&";
+    }
+    if raw && task.is_some() {
+        path.put(separator)?;
+        path.put(b"raw")?;
+    }
+    Ok(())
 }

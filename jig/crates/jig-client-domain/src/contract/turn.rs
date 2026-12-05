@@ -79,6 +79,8 @@ pub enum Speaker {
 pub enum Block {
     /// Words as written.
     Text(Text),
+    /// Optional reasoning summary for a human-facing activity display.
+    Thinking(Text),
     /// An uninterpreted provider block, with its dialect and byte count.
     Opaque { dialect: Text, size: u64 },
     /// A tool call.

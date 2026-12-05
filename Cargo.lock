@@ -2250,6 +2250,8 @@ dependencies = [
  "skein-rows",
  "skein-scratch",
  "skein-sim",
+ "smith-protocol-channel-fixtures",
+ "smith-protocol-replay",
  "smith-transcript",
 ]
 
@@ -2367,6 +2369,7 @@ dependencies = [
  "jig-client-domain",
  "skein-codegen",
  "skein-lib",
+ "skein-llm",
  "smith-domain-session",
  "smith-protocol-translate",
  "smith-shapes",
@@ -2471,6 +2474,7 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
+ "jig-protocol-store-kit",
  "jig-test-domain",
  "jig-test-layouts",
  "jig-test-profile",
@@ -2483,6 +2487,7 @@ dependencies = [
  "skein-lib",
  "skein-sim",
  "skein-world",
+ "smith-protocol-channel-fixtures",
  "tempfile",
 ]
 
@@ -4955,6 +4960,7 @@ dependencies = [
  "skein-heap",
  "skein-json",
  "skein-lib",
+ "skein-llm",
  "smith-channel",
  "smith-charter",
  "smith-domain-session",
@@ -4963,6 +4969,7 @@ dependencies = [
  "smith-events-fixtures",
  "smith-local-protocol",
  "smith-protocol-llm",
+ "smith-protocol-replay",
  "smith-protocol-translate",
  "smith-transcript",
 ]
@@ -5352,6 +5359,7 @@ dependencies = [
  "smith-local-domain-fixtures",
  "smith-local-protocol-codec",
  "smith-local-protocol-fixtures",
+ "smith-protocol-replay",
  "smith-protocol-translate",
  "smith-transcript",
 ]
@@ -5527,6 +5535,8 @@ name = "smith-protocol-channel-fixtures"
 version = "0.0.0"
 dependencies = [
  "skein-channel",
+ "skein-lib",
+ "skein-llm",
  "smith-channel",
  "smith-charter",
  "smith-protocol-channel",
@@ -5677,6 +5687,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "smith-protocol-replay"
+version = "0.0.0"
+dependencies = [
+ "skein-lib",
+ "skein-llm",
+ "smith-transcript",
+]
+
+[[package]]
 name = "smith-protocol-translate"
 version = "0.0.0"
 dependencies = [
@@ -5690,6 +5709,7 @@ dependencies = [
  "smith-domain",
  "smith-domain-session",
  "smith-domain-tools",
+ "smith-protocol-replay",
  "smith-transcript",
 ]
 
@@ -6466,6 +6486,8 @@ dependencies = [
  "jig-client-protocol-wire",
  "jig-client-shell-native",
  "jig-client-test-records",
+ "jig-domain-core-vocabulary",
+ "jig-protocol-engine-clients",
  "serde_json",
  "skein-forge",
  "skein-http",
@@ -7563,6 +7585,7 @@ dependencies = [
  "smith-host-domain",
  "smith-host-protocol-fixtures",
  "smith-protocol-channel",
+ "smith-protocol-channel-fixtures",
  "smith-protocol-translate",
  "smith-transcript",
  "temper-client-domain-forge",
@@ -7933,6 +7956,7 @@ dependencies = [
  "smith-domain-run",
  "smith-domain-session",
  "smith-protocol-channel",
+ "smith-protocol-channel-fixtures",
  "smith-protocol-translate",
  "smith-transcript",
  "temper-box-machine",

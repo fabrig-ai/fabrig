@@ -1678,7 +1678,7 @@ fn committed<'a>(
                     }
                 }
             }
-            if let c::Block::Opaque { .. } = block {
+            if let c::Block::Thinking(_) | c::Block::Opaque { .. } = block {
                 continue;
             }
             if let c::Block::Text(value) = block
@@ -1743,7 +1743,9 @@ fn committed<'a>(
                     b.close();
                     b.close();
                 }
-                c::Block::Opaque { .. } => unreachable!("opaque blocks are hidden"),
+                c::Block::Thinking(_) | c::Block::Opaque { .. } => {
+                    unreachable!("thinking and opaque blocks are hidden")
+                }
                 c::Block::Call(call) => {
                     card_clock(b, clock.as_deref());
                     if let Some(chat) = drawing.document {

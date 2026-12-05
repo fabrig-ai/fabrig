@@ -64,6 +64,36 @@ fn complete_requests(bytes: &[u8]) -> usize {
     count
 }
 
+#[test]
+fn start_selects_the_prepared_body_s_summary_option() {
+    for (reasoning_summary, expected) in [
+        (true, br#""reasoning":{"effort":"low","summary":"auto"}"#.as_slice()),
+        (false, br#""reasoning":{"effort":"low"}"#.as_slice()),
+    ] {
+        let mut input = skein_llm_kit::call(7);
+        input.prompt.reasoning_effort = Some(b"low".as_slice().into());
+        let endpoints = plaintext_endpoints(skein_llm_kit::limits(), input.endpoint);
+        let mut component = Component::new(endpoints, &limits()).expect("valid component");
+        component.keep_bodies();
+        component.down(
+            &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits() },
+            Request::Start {
+                call: input.owner,
+                endpoint: 0,
+                prompt: input.prompt,
+                credential: input.credential,
+                deadlines: Deadlines::none(),
+                drop_reasoning: false,
+                reasoning_summary,
+            },
+            &mut Queue::uncapped(),
+            &mut Queue::uncapped(),
+        );
+        let body = component.pop_body().expect("admitted and prepared at Start");
+        assert!(skein_lib::bytes::find(&body.bytes, expected).is_some());
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "the story drives both calls through one connection")]
 fn run(seed: u64) -> (Trace, (u32, u32, bool)) {
     let call = skein_llm_kit::call(7);
@@ -76,6 +106,7 @@ fn run(seed: u64) -> (Trace, (u32, u32, bool)) {
         &env,
         Request::Start {
             drop_reasoning: false,
+            reasoning_summary: true,
             call: Token::new(7),
             endpoint: 0,
             prompt: call.prompt,
@@ -160,6 +191,7 @@ fn run(seed: u64) -> (Trace, (u32, u32, bool)) {
                 &env,
                 Request::Start {
                     drop_reasoning: false,
+                    reasoning_summary: true,
                     call: Token::new(8),
                     endpoint: 0,
                     prompt: second.prompt,
@@ -271,6 +303,7 @@ fn per_call_reasoning_policy(endpoint_default: bool) {
                     credential: input.credential,
                     deadlines: Deadlines::none(),
                     drop_reasoning: started < 2,
+                    reasoning_summary: true,
                 },
                 &mut up,
                 &mut io,
@@ -393,6 +426,7 @@ fn a_paused_owner_holds_the_connection_s_reads_and_its_reuse() {
             &env,
             Request::Start {
                 drop_reasoning: false,
+                reasoning_summary: true,
                 call: owner,
                 endpoint: 0,
                 prompt: call.prompt,

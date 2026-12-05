@@ -113,7 +113,7 @@ pub(crate) fn activity_from_record(value: w::Activity, limits: &Limits) -> Resul
     })
 }
 
-pub(crate) fn archived_turn_fields(value: &w::ArchivedTurn, limits: &Limits) -> c::ArchivedTurn {
+pub(crate) fn archived_turn_fields(value: &w::ArchivedTurn, limits: &Limits, thinking: bool) -> c::ArchivedTurn {
     let opt0 = match &value.read {
         Some(item) => Some(*item),
         None => None,
@@ -125,7 +125,7 @@ pub(crate) fn archived_turn_fields(value: &w::ArchivedTurn, limits: &Limits) -> 
         read: opt0,
         at: Wall::from_nanos(value.at),
         turn: match &value.turn {
-            w::TurnBytes::Carried(row) => carried_turn_fields(&row.bytes, limits),
+            w::TurnBytes::Carried(row) => carried_turn_fields(&row.bytes, limits, thinking),
             w::TurnBytes::TooLarge(row) => {
                 c::TurnRead::Undecodable { why: c::TurnProblem::TooLarge { bytes: row.bytes } }
             }
@@ -133,7 +133,11 @@ pub(crate) fn archived_turn_fields(value: &w::ArchivedTurn, limits: &Limits) -> 
     }
 }
 
-pub(crate) fn activity_page_fields(value: &w::ActivityPage, limits: &Limits) -> Result<c::ActivityPage, w::Problem> {
+pub(crate) fn activity_page_fields(
+    value: &w::ActivityPage,
+    limits: &Limits,
+    thinking: bool,
+) -> Result<c::ActivityPage, w::Problem> {
     let opt0 = match &value.before {
         Some(item) => Some(cursor_fields(item, limits)?),
         None => None,
@@ -144,16 +148,17 @@ pub(crate) fn activity_page_fields(value: &w::ActivityPage, limits: &Limits) -> 
     };
     Ok(c::ActivityPage {
         cut: value.cut,
-        rows: activity_line_piece(&value.rows, limits, limits.client().rows)?,
+        rows: activity_line_piece(&value.rows, limits, limits.client().rows, thinking)?,
         before: opt0,
         after: opt1,
     })
 }
 
-pub(crate) fn activity_line_piece(
+fn activity_line_piece(
     bytes: &[u8],
     limits: &Limits,
     bound: u32,
+    thinking: bool,
 ) -> Result<List<c::DecodedActivityLine>, w::Problem> {
     let mut reader = Reader::new(bytes);
     let mut rows = List::with_capacity(bound);
@@ -161,7 +166,12 @@ pub(crate) fn activity_line_piece(
     for _ in 0..=bound {
         let Some(item) = crate::translate::next_piece(&mut reader, &mut sum, limits)? else { return Ok(rows) };
         let row = w::DecodedActivityLine::decode(limits.receiving(), &mut Reader::new(&item))?;
-        let row = client::decoded_activity_line_to_domain(row, limits)?;
+        let source = Box::new(client::activity_line_to_domain(row.source, limits)?);
+        let decoded = match &row.decoded {
+            Some(archive) => Some(archived_turn_fields(archive, limits, thinking)),
+            None => None,
+        };
+        let row = c::DecodedActivityLine { source, decoded };
         if rows.push(row).is_err() {
             return Err(too_large());
         }
