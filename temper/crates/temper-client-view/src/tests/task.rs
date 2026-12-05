@@ -1274,7 +1274,16 @@ fn an_agent_pages_conversation_draws_its_runs_but_not_its_milestones() {
     for (position, line) in [
         (1, c::Activity::RunBegan { attempt: 1, why: c::RunWhy::Made, resumed: false, fresh: None }),
         (2, c::Activity::Milestone { position: 2 }),
-        (3, c::Activity::RunEnded { attempt: 1, end: c::RunEnd::Finished, spent: 0 }),
+        (
+            3,
+            c::Activity::RunEnded {
+                attempt: 1,
+                end: c::RunEnd::Finished,
+                spent: 0,
+                bound: None,
+                cut: List::with_capacity(0),
+            },
+        ),
     ] {
         page.rows
             .push(jig_client::contract::DecodedActivityLine {

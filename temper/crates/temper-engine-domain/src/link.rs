@@ -85,7 +85,17 @@ impl Domain {
         };
         let end = if invalid { None } else { fail_review(self, run.raw(), attempt.raw(), &answer) };
         Link::Ended {
-            ended: Box::new(port::Ended { run, attempt, answer, end, saved, invalid_saved, invalid, part: None }),
+            ended: Box::new(port::Ended {
+                run,
+                attempt,
+                answer,
+                end,
+                saved,
+                invalid_saved,
+                invalid,
+                part: None,
+                stopped: tasks::RunStop::empty(),
+            }),
             parts,
         }
     }

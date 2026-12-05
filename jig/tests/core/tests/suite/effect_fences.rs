@@ -423,6 +423,7 @@ fn deliver_answer(
                 invalid_saved: false,
                 invalid: false,
                 part: None,
+                stopped: tasks::RunStop::empty(),
             })),
         ),
     )

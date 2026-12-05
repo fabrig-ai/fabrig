@@ -81,7 +81,7 @@ ActivityNotified: ceilings encoded=4456757 decoded=4457472; at_most(3) encoded=9
 ActivityNowWritten: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
 ActivityPage: ceilings encoded=16779343 decoded=16779328; at_most(3) encoded=24 decoded=9
 ActivityRunBegan: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
-ActivityRunEnded: ceilings encoded=153 decoded=128; at_most(3) encoded=28 decoded=3
+ActivityRunEnded: ceilings encoded=4327 decoded=4480; at_most(3) encoded=63 decoded=60
 ActivitySessionEnded: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 ActivitySide: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ActivityStood: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
@@ -901,6 +901,10 @@ RevisionRow: ceilings encoded=500 decoded=640; at_most(3) encoded=94 decoded=60
 RevisionsPage: ceilings encoded=16010 decoded=23808; at_most(3) encoded=292 decoded=492
 RowPart: ceilings encoded=16777228 decoded=16777216; at_most(3) encoded=41 decoded=36
 Rules: ceilings encoded=103028372 decoded=103043264; at_most(3) encoded=309 decoded=549
+RunBound: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+RunBoundSpend: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+RunBoundTime: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+RunBoundTurns: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 RunEnd: ceilings encoded=137 decoded=128; at_most(3) encoded=12 decoded=3
 RunEndFailed: ceilings encoded=136 decoded=128; at_most(3) encoded=11 decoded=3
 RunEndSuspended: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0

@@ -1610,7 +1610,16 @@ impl World {
         let attempt = self.runs[&task];
         let reply_to = self.to();
         let call = self.call;
-        self.send(Event::Activation { reads_project: false, reply_to, task, attempt, end, saved: None, cause });
+        self.send(Event::Activation {
+            reads_project: false,
+            reply_to,
+            task,
+            attempt,
+            end,
+            saved: None,
+            cause,
+            stopped: jig_domain_tasks::RunStop::empty(),
+        });
         self.replies[&call].clone()
     }
 

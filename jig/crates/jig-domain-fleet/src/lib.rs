@@ -87,6 +87,7 @@ pub use channel::{JobRefusal, JobShort, JobShortfall, job_short};
 pub use domain::{Domain, fire, resume, step};
 pub use facts::Fact;
 pub use history::{BoundsRefusal, Figures, HelloRefusal, HelloRefusalRecord, HelloRefused};
+pub use jig_domain_contract::ops::RunStop;
 pub use limits::{Limits, valid};
 pub use progress::{Activity, Observation, Report};
 

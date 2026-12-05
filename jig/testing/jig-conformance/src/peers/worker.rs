@@ -119,6 +119,7 @@ impl Peers {
                     invalid_saved: false,
                     invalid: false,
                     part: None,
+                    stopped: jig_domain_tasks::RunStop::empty(),
                 });
                 return Arrival::Ended(host::Channel(Token::new(channel)), ended);
             }

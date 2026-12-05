@@ -1283,7 +1283,7 @@ fn invalid_run_ends_draw_their_reason() {
         (Class::Invalid, Some(Reason::UnreadableResult), Some(full_reason.into_boxed_str()), full_line.as_ref()),
     ] {
         let end = c::RunEnd::Failed { class, invalid_reason, unreadable };
-        let event = c::Activity::RunEnded { attempt: 3, end, spent: 0 };
+        let event = c::Activity::RunEnded { attempt: 3, end, spent: 0, bound: None, cut: List::with_capacity(0) };
         for words in [fixtures::words(), fixtures::browser_words()] {
             let mut builder = Builder::new(&fixtures::tree_limits());
             crate::pages::task::owner_activity(&mut builder, &event, &words, None);
@@ -1303,7 +1303,7 @@ fn the_run_log_names_each_ordinary_ending() {
         (c::RunEnd::Failed { class: c::HoldFailure::Run, invalid_reason: None, unreadable: None }, b"Run 3 failed"),
         (c::RunEnd::Finished, b"Run 3 ended"),
     ] {
-        let event = c::Activity::RunEnded { attempt: ATTEMPT, end, spent: 0 };
+        let event = c::Activity::RunEnded { attempt: ATTEMPT, end, spent: 0, bound: None, cut: List::with_capacity(0) };
         let mut builder = Builder::new(&fixtures::tree_limits());
         crate::pages::task::owner_activity(&mut builder, &event, &fixtures::browser_words(), None);
         assert_eq!(fixtures::text(&builder.finish()).as_ref(), expected, "{event:?}");
@@ -1343,7 +1343,13 @@ fn suspended_run_ends_draw_the_worker_and_cause_instead_of_ended() {
             let mut builder = Builder::new(&fixtures::tree_limits());
             crate::pages::task::owner_activity(
                 &mut builder,
-                &c::Activity::RunEnded { attempt: 4, end: c::RunEnd::Suspended { worker: 2, why }, spent: 0 },
+                &c::Activity::RunEnded {
+                    attempt: 4,
+                    end: c::RunEnd::Suspended { worker: 2, why },
+                    spent: 0,
+                    bound: None,
+                    cut: List::with_capacity(0),
+                },
                 &words,
                 None,
             );

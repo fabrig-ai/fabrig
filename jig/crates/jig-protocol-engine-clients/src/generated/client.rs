@@ -1923,6 +1923,15 @@ pub fn run_fresh_to_record(value: &jig_domain_core_vocabulary::tasks::Fresh) -> 
 }
 
 #[must_use]
+pub fn run_bound_to_record(value: &jig_domain_core_vocabulary::tasks::RunBound) -> jig_client_protocol_wire::v44::RunBound {
+    match value {
+        jig_domain_core_vocabulary::tasks::RunBound::Turns(held) => jig_client_protocol_wire::v44::RunBound::Turns(jig_client_protocol_wire::v44::RunBoundTurns { value: *held }),
+        jig_domain_core_vocabulary::tasks::RunBound::Time(held) => jig_client_protocol_wire::v44::RunBound::Time(jig_client_protocol_wire::v44::RunBoundTime { value: *held }),
+        jig_domain_core_vocabulary::tasks::RunBound::Spend(held) => jig_client_protocol_wire::v44::RunBound::Spend(jig_client_protocol_wire::v44::RunBoundSpend { value: *held }),
+    }
+}
+
+#[must_use]
 pub fn activity_decided_proposal_to_record(value: &jig_domain_core_vocabulary::tasks::DecidedProposal) -> jig_client_protocol_wire::v44::ActivityDecidedProposal {
     let jig_domain_core_vocabulary::tasks::DecidedProposal { number: field_000000, made: field_000001 } = value;
     jig_client_protocol_wire::v44::ActivityDecidedProposal {

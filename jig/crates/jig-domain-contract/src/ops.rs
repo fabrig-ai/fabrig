@@ -611,6 +611,72 @@ pub enum TaskResult {
     },
 }
 
+/// The part of a run's budget that ran out, and its configured bound.
+/// See `jig/docs/design/domain/tasks/lifecycle.md`, 12.1.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum RunBound {
+    Turns(u32),
+    Time(Duration),
+    Spend(u64),
+}
+
+/// Descriptions of background commands cut short, in start order.
+pub type CutDescriptions = Box<[Box<[u8]>]>;
+
+/// What stopped the run, independent of how its outcome settles the task.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RunStop {
+    bound: Option<RunBound>,
+    cut: CutDescriptions,
+}
+
+impl RunStop {
+    pub const COMMANDS: u32 = 16;
+    pub const DESCRIPTION_BYTES: u32 = 256;
+
+    #[must_use]
+    pub fn empty() -> Self {
+        Self { bound: None, cut: Box::new([]) }
+    }
+
+    /// Keep up to 16 descriptions in start order, each whole UTF-8 of at most 256 bytes.
+    #[must_use]
+    pub fn new(bound: Option<RunBound>, cut: CutDescriptions) -> Option<Self> {
+        if cut.len() > skein_lib::length::usize_of(Self::COMMANDS) {
+            return None;
+        }
+        for description in &cut {
+            if description.len() > skein_lib::length::usize_of(Self::DESCRIPTION_BYTES)
+                || !skein_lib::bytes::is_utf8(description)
+            {
+                return None;
+            }
+        }
+        Some(Self { bound, cut })
+    }
+
+    #[must_use]
+    pub fn into_parts(self) -> (Option<RunBound>, CutDescriptions) {
+        (self.bound, self.cut)
+    }
+
+    #[must_use]
+    pub fn owned_bytes(&self) -> u64 {
+        cut_bytes(&self.cut)
+    }
+}
+
+/// Owned bytes in the description array and its contents, not its inline handle.
+#[must_use]
+pub fn cut_bytes(cut: &[Box<[u8]>]) -> u64 {
+    use skein_lib::length::len_u64;
+    let mut bytes = len_u64(size_of_val(cut));
+    for description in cut {
+        bytes = bytes.checked_add(len_u64(description.len())).expect("allocated descriptions fit in u64");
+    }
+    bytes
+}
+
 /// Root-to-tasks activation terminal, fenced by task/attempt; a terminal may park or retry without
 /// ending the task. (domain/tasks/lifecycle.md, section 2, and domain/tasks/lifecycle-holds.md, section 1, and domain/tasks/lifecycle.md, section 7).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

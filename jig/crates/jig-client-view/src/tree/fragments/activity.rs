@@ -280,7 +280,7 @@ fn line(b: &mut Builder, value: &Activity, words: &Words, limits: &jig_client::D
             caption(b, words, if *resumed { P::Resumed } else { P::NotResumed });
             fresh_cause(b, *fresh, words);
         }
-        Activity::RunEnded { attempt, end: value, spent } => {
+        Activity::RunEnded { attempt, end: value, spent, .. } => {
             if let RunEnd::Suspended { .. } = value {
                 end(b, value, *attempt, words);
             } else {

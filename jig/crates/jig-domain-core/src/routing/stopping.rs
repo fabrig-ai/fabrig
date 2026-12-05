@@ -51,6 +51,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
                 cause: tasks::Cause::Unpriced,
                 end: tasks::End::Recheck,
                 saved: None,
+                stopped: tasks::RunStop::empty(),
             },
             &mut out,
         );

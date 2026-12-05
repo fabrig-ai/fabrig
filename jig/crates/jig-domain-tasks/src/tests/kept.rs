@@ -138,6 +138,7 @@ fn an_agent_finish_waits_for_live_delegates_unless_it_cancels_them() {
             cause: Cause::Priced { cumulative: 2 },
             end: End::Finished { result: TaskResult::Report { words: b"ready".as_slice().into() }, cancel_delegates },
             saved: Some(saved.clone()),
+            stopped: crate::RunStop::empty(),
         });
         assert!(
             out.iter().any(|request| {

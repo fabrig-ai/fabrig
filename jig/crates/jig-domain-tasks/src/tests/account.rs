@@ -81,6 +81,7 @@ fn an_account_wait_releases_reserve_and_charges_once_without_a_try() {
         cause: crate::Cause::Priced { cumulative: 3 },
         end: crate::End::Recheck,
         saved: None,
+        stopped: crate::RunStop::empty(),
     };
     h.send(terminal());
     h.send(terminal());
@@ -171,6 +172,7 @@ fn the_next_claim_keeps_the_replacement_account() {
         cause: crate::Cause::Priced { cumulative: 0 },
         end: crate::End::Recheck,
         saved: None,
+        stopped: crate::RunStop::empty(),
     });
     h.send(Event::Prepare { reply_to: to(), task: TASK });
     claim(&mut h, 2, PREFERENCE, 10);

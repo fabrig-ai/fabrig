@@ -80,7 +80,13 @@ fn run_ended() -> w::DecodedActivityLine {
             task: CHAT,
             position: FINISHED,
             at: RUN_END,
-            line: w::Activity::RunEnded(w::ActivityRunEnded { attempt: ATTEMPT, end: w::RunEnd::Parked, spent: 0 }),
+            line: w::Activity::RunEnded(w::ActivityRunEnded {
+                attempt: ATTEMPT,
+                end: w::RunEnd::Parked,
+                spent: 0,
+                bound: None,
+                cut: skein_lib::List::with_capacity(0),
+            }),
         },
         decoded: None,
     }

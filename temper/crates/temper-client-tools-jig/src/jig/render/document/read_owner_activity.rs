@@ -63,7 +63,7 @@ pub(super) fn encode_owner_activity(
             out.object_end();
             out.object_end();
         }
-        jig_client::contract::Activity::RunEnded { attempt, end, spent } => {
+        jig_client::contract::Activity::RunEnded { attempt, end, spent, .. } => {
             out.object_start();
             out.key(b"run_ended");
             out.object_start();

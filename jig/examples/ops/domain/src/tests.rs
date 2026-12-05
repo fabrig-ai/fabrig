@@ -667,6 +667,7 @@ fn host_event(up: host::LinkUp) -> Event {
             invalid_saved: false,
             invalid: false,
             part: None,
+            stopped: jig_domain_tasks::RunStop::empty(),
         })),
         other => port::In::Up(other),
     };

@@ -174,6 +174,7 @@ pub use activity::{
     lines_per_decision,
 };
 pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, valid_spec};
+pub use jig_domain_contract::ops::{CutDescriptions, RunBound, RunStop};
 
 /// The smallest answer capacity for a new report to a person or role.
 pub const REPORT_FLOOR: u32 = 256;

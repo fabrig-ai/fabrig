@@ -1710,6 +1710,7 @@ pub enum Event {
         /// Bounded root-supplied activation outcome; tasks normalizes invalid outcomes. A
         /// park/retry need not end the task.
         end: End,
+        stopped: crate::RunStop,
         /// Full set of resource names with saved state; absent preserves the previous set.
         saved: Option<Box<[SavedResource]>>,
         /// `Priced` worker cumulative expense or unpriced topology/readiness cause; root owns exact

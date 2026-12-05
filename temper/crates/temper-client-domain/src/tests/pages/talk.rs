@@ -279,7 +279,7 @@ fn activity(position: u64, line: c::Activity) -> c::DecodedActivityLine {
     }
 }
 fn ended(spent: u64) -> c::Activity {
-    c::Activity::RunEnded { attempt: 1, end: c::RunEnd::Parked, spent }
+    c::Activity::RunEnded { attempt: 1, end: c::RunEnd::Parked, spent, bound: None, cut: List::with_capacity(0) }
 }
 #[test]
 fn talking_facts_follow_the_reader_newest_opening_runs_budget_and_lowest_now() {

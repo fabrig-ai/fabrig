@@ -128,6 +128,7 @@ fn invalid_assignment(channel: Channel, run: Token, attempt: Token) -> jig_domai
             invalid_saved: false,
             invalid: false,
             part: None,
+            stopped: tasks::RunStop::empty(),
         })),
     )
 }

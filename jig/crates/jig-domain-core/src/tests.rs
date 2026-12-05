@@ -4588,6 +4588,7 @@ fn terminal_fixture(outcome: jig_domain_fleet::Outcome) -> Box<jig_domain_fleet:
         refused: Box::new([]),
         part: None,
         bytes: 0,
+        stopped: tasks::RunStop::empty(),
     })
 }
 
@@ -4627,6 +4628,7 @@ fn step_answer(core: &mut Core, env: &Env<Limits>, answer: FencedAnswer) -> Queu
                 untooled,
                 part: None,
                 bytes: 0,
+                stopped: tasks::RunStop::empty(),
             }),
         },
     )

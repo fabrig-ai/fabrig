@@ -1709,7 +1709,8 @@ fn run_end(position: u64, millis: u64) -> c::DecodedActivityLine {
 }
 
 fn timed_end(position: u64, millis: u64, attempt: u64, end: c::RunEnd) -> c::DecodedActivityLine {
-    let mut end = line(position, c::Activity::RunEnded { attempt, end, spent: 0 });
+    let mut end =
+        line(position, c::Activity::RunEnded { attempt, end, spent: 0, bound: None, cut: List::with_capacity(0) });
     end.source.at = wall_ms(millis);
     end
 }

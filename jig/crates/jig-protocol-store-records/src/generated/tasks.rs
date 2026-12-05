@@ -3541,6 +3541,33 @@ pub fn fresh_to_domain(record: crate::tasks_v13::Fresh) -> jig_domain_core_vocab
 }
 
 #[must_use]
+pub fn run_bound_to_record(value: &jig_domain_core_vocabulary::tasks::RunBound) -> crate::tasks_v13::RunBound {
+    match value {
+        jig_domain_core_vocabulary::tasks::RunBound::Turns(held) => crate::tasks_v13::RunBound::Turns(crate::tasks_v13::RunBoundTurns { value: *held }),
+        jig_domain_core_vocabulary::tasks::RunBound::Time(held) => crate::tasks_v13::RunBound::Time(crate::tasks_v13::RunBoundTime { value: *held }),
+        jig_domain_core_vocabulary::tasks::RunBound::Spend(held) => crate::tasks_v13::RunBound::Spend(crate::tasks_v13::RunBoundSpend { value: *held }),
+    }
+}
+
+#[must_use]
+pub fn run_bound_to_domain(record: crate::tasks_v13::RunBound) -> jig_domain_core_vocabulary::tasks::RunBound {
+    match record {
+        crate::tasks_v13::RunBound::Turns(held) => jig_domain_core_vocabulary::tasks::RunBound::Turns({
+            let crate::tasks_v13::RunBoundTurns { value: held } = held;
+            held
+        }),
+        crate::tasks_v13::RunBound::Time(held) => jig_domain_core_vocabulary::tasks::RunBound::Time({
+            let crate::tasks_v13::RunBoundTime { value: held } = held;
+            held
+        }),
+        crate::tasks_v13::RunBound::Spend(held) => jig_domain_core_vocabulary::tasks::RunBound::Spend({
+            let crate::tasks_v13::RunBoundSpend { value: held } = held;
+            held
+        }),
+    }
+}
+
+#[must_use]
 pub fn decided_proposal_to_record(value: &jig_domain_core_vocabulary::tasks::DecidedProposal) -> crate::tasks_v13::DecidedProposal {
     let jig_domain_core_vocabulary::tasks::DecidedProposal { number: field_000000, made: field_000001 } = value;
     crate::tasks_v13::DecidedProposal {
@@ -3586,6 +3613,7 @@ pub fn session_end_to_domain(record: crate::tasks_v13::SessionEnd) -> jig_domain
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn line_to_record(value: &jig_domain_core_vocabulary::tasks::Line, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Line, crate::tasks_v13::Problem> {
     Ok(match value {
         jig_domain_core_vocabulary::tasks::Line::Words { message: field_000000, by: field_000001, kind: field_000002, words: field_000003 } => crate::tasks_v13::Line::Words(crate::tasks_v13::ActivityWords {
@@ -3611,10 +3639,27 @@ pub fn line_to_record(value: &jig_domain_core_vocabulary::tasks::Line, context: 
                 None => None,
             }
         }),
-        jig_domain_core_vocabulary::tasks::Line::RunEnded { attempt: field_000000, end: field_000001, spent: field_000002 } => crate::tasks_v13::Line::RunEnded(crate::tasks_v13::EndedLine {
+        jig_domain_core_vocabulary::tasks::Line::RunEnded { attempt: field_000000, end: field_000001, spent: field_000002, bound: field_000003, cut: field_000004 } => crate::tasks_v13::Line::RunEnded(crate::tasks_v13::EndedLine {
             attempt: *field_000000,
             end: end_kind_to_record(field_000001),
-            spent: *field_000002
+            spent: *field_000002,
+            bound: match field_000003 {
+                Some(item) => {
+                    let converted = run_bound_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            },
+            cut: {
+                let source = field_000004;
+                let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::ENDED_LINE_CUT.problem(skein_codec::Reason::Bound)) };
+                let mut translated = skein_lib::List::with_capacity(count);
+                for item in source.as_ref() {
+                    let converted = item.clone();
+                    assert!(translated.push(converted).is_ok(), "one output per source item");
+                }
+                translated
+            }
         }),
         jig_domain_core_vocabulary::tasks::Line::Turn { reply: field_000000, attempt: field_000001, turn: field_000002, read: field_000003 } => crate::tasks_v13::Line::Turn(crate::tasks_v13::TurnLine {
             reply: *field_000000,
@@ -3722,11 +3767,28 @@ pub fn line_to_domain(record: crate::tasks_v13::Line, context: &mut crate::codec
             }
         },
         crate::tasks_v13::Line::RunEnded(held) => {
-            let crate::tasks_v13::EndedLine { attempt: field_000000, end: field_000001, spent: field_000002 } = held;
+            let crate::tasks_v13::EndedLine { attempt: field_000000, end: field_000001, spent: field_000002, bound: field_000003, cut: field_000004 } = held;
             jig_domain_core_vocabulary::tasks::Line::RunEnded {
                 attempt: field_000000,
                 end: end_kind_to_domain(field_000001),
-                spent: field_000002
+                spent: field_000002,
+                bound: match field_000003 {
+                    Some(item) => {
+                        let converted = run_bound_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                cut: {
+                    let source = field_000004;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = item;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                }
             }
         },
         crate::tasks_v13::Line::Turn(held) => {

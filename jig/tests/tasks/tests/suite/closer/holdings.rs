@@ -74,6 +74,7 @@ fn stage_end(world: &mut World, end: tasks::End) {
         end,
         saved: None,
         cause: tasks::Cause::Unpriced,
+        stopped: tasks::RunStop::empty(),
     });
 }
 

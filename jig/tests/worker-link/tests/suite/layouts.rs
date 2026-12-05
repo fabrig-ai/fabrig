@@ -875,6 +875,7 @@ fn retry_on_another_channel(channel: Token, up: &host::LinkUp, hello: &link::Hel
                 untooled: false,
                 part: None,
                 bytes: 0,
+                stopped: fleet::RunStop::empty(),
             }),
         },
         &mut out,

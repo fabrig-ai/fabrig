@@ -114,6 +114,7 @@ fn park(core: &mut Core, env: &Env<Limits>, attempt: u64) {
             end: tasks::End::Parked,
             saved: None,
             cause: tasks::Cause::Unpriced,
+            stopped: jig_domain_tasks::RunStop::empty(),
         },
     ));
     assert_eq!(phase(core), &tasks::Phase::Active(tasks::Active::Idle));

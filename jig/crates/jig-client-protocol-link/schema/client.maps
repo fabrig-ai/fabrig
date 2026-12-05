@@ -425,6 +425,10 @@ enum SuspendWhy = c::SuspendWhy
 record RunEndSuspended
 enum RunEnd = c::RunEnd
 enum RunFresh = c::RunFresh
+record RunBoundTurns stands for value
+record RunBoundTime stands for value
+record RunBoundSpend stands for value
+enum RunBound = c::RunBound { turns tuple, time tuple, spend tuple }
 enum SessionEnd = c::SessionEnd
 enum Activity by hand
 record ActivityLine = c::ActivityLine { at via s::wall }

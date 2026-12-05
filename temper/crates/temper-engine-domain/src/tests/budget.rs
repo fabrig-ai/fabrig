@@ -121,6 +121,7 @@ pub(super) fn host_callbacks(
                     invalid_saved: false,
                     invalid: false,
                     part: None,
+                    stopped: tasks::RunStop::empty(),
                 })),
             ),
         );

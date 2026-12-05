@@ -2966,6 +2966,24 @@ pub fn run_fresh_to_domain(record: jig_client_protocol_wire::v44::RunFresh) -> j
 }
 
 #[must_use]
+pub fn run_bound_to_domain(record: jig_client_protocol_wire::v44::RunBound) -> jig_client_domain::contract::RunBound {
+    match record {
+        jig_client_protocol_wire::v44::RunBound::Turns(held) => jig_client_domain::contract::RunBound::Turns({
+            let jig_client_protocol_wire::v44::RunBoundTurns { value: held } = held;
+            held
+        }),
+        jig_client_protocol_wire::v44::RunBound::Time(held) => jig_client_domain::contract::RunBound::Time({
+            let jig_client_protocol_wire::v44::RunBoundTime { value: held } = held;
+            held
+        }),
+        jig_client_protocol_wire::v44::RunBound::Spend(held) => jig_client_domain::contract::RunBound::Spend({
+            let jig_client_protocol_wire::v44::RunBoundSpend { value: held } = held;
+            held
+        }),
+    }
+}
+
+#[must_use]
 pub fn session_end_to_domain(record: jig_client_protocol_wire::v44::SessionEnd) -> jig_client_domain::contract::SessionEnd {
     match record {
         jig_client_protocol_wire::v44::SessionEnd::Quiet => jig_client_domain::contract::SessionEnd::Quiet,

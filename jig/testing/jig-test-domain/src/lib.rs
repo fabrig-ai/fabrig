@@ -871,6 +871,7 @@ fn host_end(
         invalid_saved: false,
         invalid: false,
         part: None,
+        stopped: tasks::RunStop::empty(),
     };
     core::Event::Host(Channel(channel), host::In::Ended(Box::new(ended)))
 }
