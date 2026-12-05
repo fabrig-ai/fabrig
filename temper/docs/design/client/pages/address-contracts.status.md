@@ -1,6 +1,6 @@
 # address-contracts: status
 
-2026-12-03. Where the tree's code lags or departs from [address-contracts.md](address-contracts.md).
+2026-12-05. Where the tree's code lags or departs from [address-contracts.md](address-contracts.md).
 
 
 - **Departs:** *A chat's terminal*: the quiet line says "N spent · of B",

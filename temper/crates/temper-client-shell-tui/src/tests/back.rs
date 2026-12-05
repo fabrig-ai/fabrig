@@ -57,7 +57,7 @@ pub(super) fn family(host: &mut Host, watch: u64, record: Box<[u8]>) {
     admit(host, duties);
 }
 
-fn empty_tasks() -> w::Tasks {
+pub(super) fn empty_tasks() -> w::Tasks {
     w::Tasks { live_tail: None, ended_mark: 0, rows: Box::default(), more: false }
 }
 
@@ -129,10 +129,8 @@ pub(super) fn answered_home() -> (Host, u64, u64, Duties) {
 
 fn older(host: &mut Host) -> Duties {
     typed(host, HOME_WORDS);
-    for key in [Key::Up, Key::Down] {
-        host.frame();
-        host.report(Report::Key(key));
-    }
+    host.frame();
+    host.report(Report::Key(Key::Up));
     host.frame();
     host.report(Report::Key(Key::Enter))
 }
@@ -145,9 +143,7 @@ fn picked(host: &mut Host, task: u64, title: &str, words: &[u8]) {
     assert!(host.frame().cursor().is_none());
     assert!(text(host).lines().any(|line| line.starts_with(&format!(" ❯ {title}"))));
     assert_eq!(host.event_of(&Key::Enter), Some(go(task)));
-    let mut appended = words.to_vec();
-    appended.push(b'x');
-    assert_eq!(host.event_of(&Key::Char('x')), Some(Event::Typed { value: appended.into() }));
+    assert_eq!(host.event_of(&Key::Char('x')), None, "the list still holds the focus");
 }
 
 fn closed(message: &Message) -> Option<u64> {
@@ -314,7 +310,12 @@ fn new_keeps_the_box_and_ctrl_n_and_ctrl_p_go_round() {
     assert_eq!(host.root.pages().address(), &HOME);
     assert_eq!(host.view.picked(), None, "/new does not want a row");
     assert!(host.frame().cursor().is_some());
-    for (key, row) in [(Key::Control(b'n'), Some(Row::Chat { task: NEWEST })), (Key::Control(b'p'), None)] {
+    for (key, row) in [
+        (Key::Control(b'n'), Some(Row::Chat { task: NEWEST })),
+        (Key::Control(b'p'), None),
+        (Key::Control(b'p'), Some(Row::Chat { task: OLDER })),
+        (Key::Control(b'n'), None),
+    ] {
         assert_eq!(host.event_of(&key), Some(Event::Picked { row }));
         host.report(Report::Key(key));
         assert_eq!(host.view.picked(), row.map(|row| (row, true)));
@@ -327,7 +328,7 @@ fn new_keeps_the_box_and_ctrl_n_and_ctrl_p_go_round() {
 fn a_place_not_yet_started_keeps_the_box_side_pick() {
     let (mut host, _, _, _) = answered_home();
     host.frame();
-    host.report(Report::Key(Key::Up));
+    host.report(Report::Key(Key::Down));
     typed(&mut host, b"/ask");
     give(&mut host, Event::Send);
     left(&mut host);
@@ -380,6 +381,8 @@ fn back_picks_the_design_session_and_typing_resumes_the_launchpad_box() {
     assert_eq!(host.view.picked(), None);
     finish_launchpad_wait(&mut host);
     picked(&mut host, DESIGN, "Choices  ", b"");
+    host.report(Report::Key(Key::Escape));
+    host.frame();
     host.report(Report::Key(Key::Char('x')));
     assert_eq!(host.view.picked(), None);
     assert_eq!(host.words(), b"x");
@@ -416,10 +419,10 @@ fn returning_without_a_chat_row_does_not_pick_on_later_updates() {
     assert!(host.frame().cursor().is_some());
 }
 
-#[test]
-fn a_chat_window_moves_one_row_and_is_kept_on_return() {
-    const CHATS: u64 = 14;
-    const FIRST: u64 = 20;
+const CHATS: u64 = 14;
+const FIRST: u64 = 20;
+
+fn many_chats() -> Host {
     let mut rows = Vec::new();
     for index in 0..CHATS {
         let title = format!("Chat {:02}", index + 1);
@@ -430,12 +433,47 @@ fn a_chat_window_moves_one_row_and_is_kept_on_return() {
         rows.push(row.encode(&w::CEILINGS).unwrap());
     }
     let tasks = tasks_with_parts(&w::Tasks { rows: pieces(&rows), ..empty_tasks() }, 2);
-    let mut host = launchpad_with_rows(&tasks);
+    launchpad_with_rows(&tasks)
+}
+
+#[test]
+fn page_keys_move_by_the_seated_window_and_stop_at_either_end() {
+    const VISIBLE: u64 = 7; // 18 rows, less the bands, tab lines and scroll hints.
+    let mut host = many_chats();
+    host.report(Report::Resize(Size { columns: 80, rows: 18 }));
+    host.frame();
+    host.report(Report::Key(Key::Down));
+    for (key, task) in [
+        (Key::PageDown, FIRST + VISIBLE),
+        (Key::PageUp, FIRST),
+        (Key::End, FIRST + CHATS - 1),
+        (Key::PageDown, FIRST + CHATS - 1),
+        (Key::PageUp, FIRST + CHATS - 1 - VISIBLE),
+        (Key::Home, FIRST),
+        (Key::PageUp, FIRST),
+    ] {
+        let row = Row::Chat { task };
+        host.frame();
+        assert_eq!(host.event_of(&key), Some(Event::Picked { row: Some(row) }), "{key:?}");
+        empty(&host.report(Report::Key(key)));
+        assert_eq!(host.view.picked(), Some((row, true)));
+        assert!(host.frame().cursor().is_none());
+    }
+}
+
+#[test]
+fn a_chat_window_moves_one_row_and_is_kept_on_return() {
+    let mut host = many_chats();
     host.report(Report::Resize(Size { columns: 80, rows: 24 }));
     let first = text(&mut host);
     assert!(first.contains("↓ 1 more  ·  c shows closed"), "{first}");
     assert!(first.contains("Chat 13") && !first.contains("Chat 14"), "{first}");
     host.report(Report::Key(Key::Up));
+    let last = text(&mut host);
+    assert!(last.contains("↑ 1 more") && last.contains("❯ Chat 14"), "{last}");
+    host.report(Report::Key(Key::Escape));
+    host.frame();
+    host.report(Report::Key(Key::Down));
     for _ in 0..12 {
         host.report(Report::Key(Key::Down));
         host.frame();

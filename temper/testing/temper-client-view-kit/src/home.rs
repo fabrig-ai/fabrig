@@ -162,7 +162,7 @@ fn home_documents(
     status: Option<&StatusFixture>,
     empty_changes_delivery: EmptyChanges,
 ) -> (d::Domain, Token, StatusTraffic) {
-    let (mut root, me_watch, accounts, settings, needs_watch) = f::home_root(&home_limits(), rows, dismissed);
+    let (mut root, me_watch, accounts, _settings, needs_watch) = f::home_root(&home_limits(), rows, dismissed);
     let template_root = f::chat::messaging_root();
     let template_me = template_root.pages().me(template_root.client()).unwrap();
     let mut me = root.pages().me(root.client()).unwrap().clone();
@@ -269,28 +269,30 @@ fn home_documents(
             }
         }
     }
-    let mut lines = List::with_capacity(1);
-    lines
-        .push(c::SettingLine {
-            name: None,
-            setting: c::Setting::Application { kind: 2, scope: f::PROJECT, number: 1 },
-            shown: None,
-            follows: if configured { c::SettingFollows::Change } else { c::SettingFollows::Default },
-            last: None,
-            application: None,
-        })
-        .unwrap();
     if settings_delivered {
-        deliver(
-            &mut root,
-            settings,
-            c::Delivery::Settings(Box::new(c::SettingsDocument {
-                newest: 0,
-                settings: lines,
-                held: List::with_capacity(0),
-                pending: List::with_capacity(0),
-            })),
-        );
+        let watch = ways_watch(&out).expect("Home opens the project's ways");
+        let mut panel = starter_ways(configured);
+        panel.offered = List::from_boxed(Box::new([
+            w::WayRow {
+                name: b"change".as_slice().into(),
+                headline: b"Land a change".as_slice().into(),
+                line: None,
+                exit: None,
+                takes: List::with_capacity(0),
+                path: None,
+                faults: List::with_capacity(0),
+            },
+            w::WayRow {
+                name: b"goal".as_slice().into(),
+                headline: b"Run a goal".as_slice().into(),
+                line: None,
+                exit: None,
+                takes: List::with_capacity(0),
+                path: None,
+                faults: List::with_capacity(0),
+            },
+        ]));
+        deliver_ways(&mut root, watch, &panel);
     }
     let mut rows = List::with_capacity(1);
     if chat {
@@ -319,6 +321,71 @@ fn home_documents(
     let traffic =
         settle_home_traffic(&mut root, &mut out, needs.as_ref(), chats.as_ref(), status, empty_changes_delivery);
     (root, accounts, traffic)
+}
+
+#[must_use]
+pub fn ways_watch(out: &Queue<d::Request>) -> Option<Token> {
+    let ways = d::pages::project_ways::watch(f::PROJECT, &home_limits().forge).unwrap();
+    out.iter().find_map(|request| {
+        if let d::Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
+        } = request
+            && *subject == ways
+        {
+            Some(*watch)
+        } else {
+            None
+        }
+    })
+}
+
+#[must_use]
+pub fn starter_ways(own_ways: bool) -> w::WaysPanel {
+    w::WaysPanel {
+        project: f::PROJECT,
+        own: w::BranchPath {
+            branch: b"main".as_slice().into(),
+            repository: None,
+            stops: List::from_boxed(Box::new([w::Stop {
+                actor: w::Actor::Bar,
+                step: w::PathStep::Merge,
+                words: b"main".as_slice().into(),
+                needed: false,
+                over: Box::default(),
+                opens: w::Opens::Nothing,
+                card: w::Card { who: Box::default(), name: Box::default(), facts: List::with_capacity(0), line: None },
+            }])),
+            gathered: None,
+        },
+        rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
+        may_change: false,
+        files: List::with_capacity(0),
+        offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
+        writing: None,
+        own_ways,
+        written_default: None,
+        classes: None,
+    }
+}
+
+pub fn deliver_ways(root: &mut d::Domain, watch: Token, panel: &w::WaysPanel) {
+    drive(
+        root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::FamilyDelivered {
+                    watch,
+                    record: jig_client::Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: wire::ways_panel(panel),
+                    },
+                    digest: [0; 32],
+                },
+            },
+        },
+    );
 }
 
 pub fn read_done(root: &mut d::Domain, read: Token, value: c::ReadValue) -> Queue<d::Request> {

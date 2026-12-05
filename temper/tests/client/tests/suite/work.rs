@@ -673,6 +673,7 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
         &mut world,
         person,
         vec![
+            see(Find::exactly_named(Role::Link, "Goals · 10".as_bytes())),
             see(Find::exactly_named(Role::Button, b"Under way")),
             see(Find::exactly_named(Role::Heading { level: 2 }, b"10 goals, 10 under way.")),
             see(Find::named(Role::Link, TENTH)),

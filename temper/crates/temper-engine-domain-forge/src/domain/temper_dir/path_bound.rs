@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use jig_domain_core_vocabulary::ProjectCharter;
 use skein_forge::api;
 use skein_lib::{Decimal, List, Set, bytes, len_u64};
-use temper_engine_domain_ways::{self as ways, Inputs, NESTED_STOPS, Start, candidate_start, stop_count};
+use temper_engine_domain_ways::{self as ways, Inputs, NESTED_STOPS, Start, candidate_start, offered_stop_count};
 use temper_protocol_temper_dir::{
     DeploymentCharters, Fault, Holding, Into, Reading, Verdict, WaysToml, judge_files, judge_files_with_omissions,
     read_way, read_ways_toml,
@@ -45,7 +45,7 @@ fn read_way_faults(d: &Domain, provider: api::Repository, reading: &Reading) -> 
     for file in &read_files {
         files.push((file.path.as_ref(), file.bytes.as_ref())).expect("one entry per file");
     }
-    way_faults(d, repository, files.as_slice(), &defaults, deployment)
+    way_faults(d, repository, files.as_slice(), &defaults, deployment, reading.delivery_hook())
 }
 
 impl Domain {
@@ -53,7 +53,7 @@ impl Domain {
     #[must_use]
     pub fn judge_temper_revision(&self, revision: &DotTemperRevision, deployment: &DeploymentCharters) -> Verdict {
         let files = revision_files(revision);
-        let faults = retained_way_faults(self, revision.project, files.as_slice(), deployment);
+        let faults = retained_way_faults(self, revision, files.as_slice(), deployment);
         judge_files(files.as_slice(), deployment, faults.as_slice())
     }
 
@@ -62,7 +62,7 @@ impl Domain {
     pub fn judge_temper_revision_with_omissions(&self, revision: &DotTemperRevision) -> (Verdict, Set<Box<[u8]>>) {
         let deployment = self.deployment_charters();
         let files = revision_files(revision);
-        let faults = retained_way_faults(self, revision.project, files.as_slice(), deployment);
+        let faults = retained_way_faults(self, revision, files.as_slice(), deployment);
         let laid_on = if let Some(last) = self.temper_revision(revision.project) {
             revision_files(last)
         } else {
@@ -84,7 +84,7 @@ pub fn revision_files(revision: &DotTemperRevision) -> List<(&[u8], &[u8])> {
 
 fn retained_way_faults(
     domain: &Domain,
-    project: u32,
+    revision: &DotTemperRevision,
     files: &[(&[u8], &[u8])],
     deployment: &DeploymentCharters,
 ) -> List<Fault> {
@@ -95,9 +95,16 @@ fn retained_way_faults(
         }
     }
     if let Some(defaults) = defaults
-        && let Some(repository) = domain.home(project)
+        && let Some(repository) = domain.home(revision.project)
     {
-        way_faults(domain, repository, files, &defaults, deployment)
+        way_faults(
+            domain,
+            repository,
+            files,
+            &defaults,
+            deployment,
+            revision.home == repository.provider && revision.delivery_hook,
+        )
     } else {
         List::uncapped()
     }
@@ -109,6 +116,7 @@ fn way_faults(
     files: &[(&[u8], &[u8])],
     defaults: &WaysToml,
     deployment: &DeploymentCharters,
+    delivery_hook: bool,
 ) -> List<Fault> {
     let mut charters = None;
     let mut inputs = None;
@@ -130,7 +138,7 @@ fn way_faults(
         }
         let inputs = inputs.as_mut().expect("project floor gathered once");
         inputs.start = Start::Way(Box::new(start));
-        let count = stop_count(inputs);
+        let count = offered_stop_count(inputs, delivery_hook);
         if count > NESTED_STOPS
             && let Start::Way(start) = &inputs.start
         {

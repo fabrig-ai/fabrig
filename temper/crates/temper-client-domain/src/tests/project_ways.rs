@@ -16,6 +16,7 @@ const STOPS: u32 = 24;
 struct Fixture {
     root: Domain,
     watch: Token,
+    dismissed: Token,
 }
 
 fn event(root: &mut Domain, event: Event) -> Queue<Request> {
@@ -45,14 +46,16 @@ fn fixture() -> Fixture {
     let mut root = crate::unlinked(&f::limits(), f::SEED);
     let me = f::start(&mut root, List::with_capacity(0));
     up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
-    up(
+    let session = up(
         &mut root,
         Up::Watched { watch: me, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(f::chats::me()))) },
     );
+    let want_facts = crate::forge::dismissed::watch(&f::limits().forge).unwrap();
+    let dismissed = opened(&session, &want_facts).expect("signed-in party's dismissal watch");
     let out = go(&mut root, Address::Ask { project: f::PROJECT });
     let watch = opened(&out, &project_ways::watch(f::PROJECT, &f::limits().forge).unwrap()).expect("Ask ways watch");
     up(&mut root, Up::Watched { watch, event: c::WatchEvent::Opened });
-    Fixture { root, watch }
+    Fixture { root, watch, dismissed }
 }
 fn path(branch: &[u8]) -> w::BranchPath {
     w::BranchPath {

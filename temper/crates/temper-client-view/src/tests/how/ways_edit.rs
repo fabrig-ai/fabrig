@@ -8,7 +8,6 @@ const CHANGE: &[u8] = b"change";
 const GOAL: &[u8] = b"goal";
 const MILESTONE: &[u8] = b"milestone";
 const REVIEW: &[u8] = b"Review the change";
-const SAVE: &[u8] = b"Save";
 const VISIBLE_CHANGE: u64 = 81;
 const SAVED_CHANGE: u64 = 37;
 const BRANCH: &[u8] = b"ways-3";
@@ -21,7 +20,9 @@ const WRITE_FAULT: &[u8] = b".temper/: the batch changes no file";
 struct World {
     root: d::Domain,
     watch: Token,
+    me: Token,
     panel: w::WaysPanel,
+    limits: d::Limits,
 }
 
 fn family(bytes: Box<[u8]>) -> Family {
@@ -42,10 +43,14 @@ fn row(name: &[u8]) -> w::WayRow {
 
 impl World {
     fn open(written_default: Option<w::WrittenDefault>) -> Self {
+        Self::open_under(written_default, f::domain_limits())
+    }
+
+    fn open_under(written_default: Option<w::WrittenDefault>, limits: d::Limits) -> Self {
         let address = Address::Settings { project: f::PROJECT };
-        let (mut root, ..) = f::root_at_with_values(
-            Address::Team { project: f::PROJECT, role: None },
-            &f::domain_limits(),
+        let (mut root, me, ..) = f::root_at_with_values(
+            Address::Home { project: f::PROJECT },
+            &limits,
             b"acme",
             None,
             None,
@@ -55,7 +60,7 @@ impl World {
         );
         up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
         let out = event(&mut root, d::Event::Went { place: d::Place::Address(address) });
-        let wanted = pages::project_ways::watch(f::PROJECT, &f::domain_limits().forge).unwrap();
+        let wanted = pages::project_ways::watch(f::PROJECT, &limits.forge).unwrap();
         let watch = out
             .iter()
             .find_map(|request| {
@@ -83,7 +88,7 @@ impl World {
             written_default,
             classes: None,
         };
-        let mut world = Self { root, watch, panel };
+        let mut world = Self { root, watch, me, panel, limits };
         world.publish_panel();
         world
     }
@@ -100,14 +105,37 @@ impl World {
         self.publish_panel();
     }
 
+    fn select(&mut self, name: &[u8]) {
+        let out = self.press_role(Role::Tab, name);
+        assert!(out.is_empty(), "selection makes no wire request or navigation");
+    }
+
     fn press(&mut self, name: &[u8]) -> Queue<d::Request> {
+        self.press_role(Role::Button, name)
+    }
+
+    fn press_role(&mut self, role: Role, name: &[u8]) -> Queue<d::Request> {
         let mut view = view(&self.root, true);
-        let id = f::find(view.tree(), Role::Button, name).expect("reachable How work runs button");
-        let action = crate::act(&mut view, id, Act::Press).expect("button bound to a page act");
-        event(&mut self.root, d::Event::Act { action })
+        let id = f::find(view.tree(), role, name).expect("reachable catalogue control");
+        let action = crate::act(&mut view, id, Act::Press).expect("catalogue control bound to a page act");
+        self.step(d::Event::Act { action })
+    }
+
+    fn step(&mut self, event: d::Event) -> Queue<d::Request> {
+        let mut out = Queue::uncapped();
+        d::step(
+            &mut self.root,
+            &skein_lib::Env { now: skein_lib::Time::ZERO, wall: f::NOW, limits: self.limits },
+            event,
+            &mut out,
+        );
+        out
     }
 
     fn draft(&mut self, button: &[u8]) -> (Token, w::WaysBatchRead, Box<[u8]>) {
+        if let Some(name) = button.strip_prefix(b"Move ").and_then(|words| words.strip_suffix(b" earlier")) {
+            self.select(name);
+        }
         self.press(button).iter().find_map(|request| {
             if let d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { scope, record, .. } } } } = request
                 && let w::Read::WaysBatch(batch) = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
@@ -123,7 +151,21 @@ impl World {
         if let Some(words) = fault {
             ways.get_mut(0).expect("first edited row").faults = List::from_boxed(Box::new([words.into()]));
         }
-        let reply = w::WaysBatchAnswer { ways, faults: List::with_capacity(0), past: 0, exits: List::with_capacity(0) };
+        let exits = List::from_boxed(
+            ways.iter()
+                .filter_map(|row| {
+                    let base = self.panel.offered.iter().find(|base| base.name == row.name)?;
+                    Some(w::ChatExit {
+                        name: row.name.clone(),
+                        kind: base.exit.clone()?,
+                        headline: row.headline.clone(),
+                        line: row.line.clone(),
+                        takes: base.takes.clone(),
+                    })
+                })
+                .collect(),
+        );
+        let reply = w::WaysBatchAnswer { ways, faults: List::with_capacity(0), past: 0, exits };
         up(
             &mut self.root,
             Up::ReadDone {
@@ -134,7 +176,7 @@ impl World {
     }
 
     fn save(&mut self) -> (Token, RequestKey, Box<[u8]>) {
-        let mut out = self.press(SAVE);
+        let mut out = self.press(REVIEW);
         let mut stored = event(&mut self.root, d::Event::Client { event: jig_client::Event::Stored });
         while let Some(extra) = stored.pop() {
             out.push(extra);
@@ -190,12 +232,7 @@ fn receipt(view: &crate::View, words: &[u8]) {
     let tree = view.tree();
     let id = f::find(tree, Role::Paragraph, words).expect("exact Save receipt as paragraph name");
     let paragraph = tree.find(id).expect("receipt node");
-    let leaves = super::children(super::subtree(tree, paragraph));
-    assert_eq!(leaves.len(), 1);
-    let leaf = leaves.first().unwrap();
-    assert_eq!(leaf.role, Role::Text);
-    assert_eq!(leaf.text.len(), 1);
-    assert_eq!(leaf.text.get(0).unwrap().text.as_ref(), words);
+    assert_eq!(f::nodes_text(super::subtree(tree, paragraph)).as_ref(), words);
 }
 
 fn no_success(view: &crate::View) {
@@ -237,11 +274,12 @@ fn a_save_submits_exactly_the_previewed_order_and_written_default() {
 
 #[test]
 fn an_older_panel_draws_ways_without_allowing_order_edits() {
-    let world = World::open(None);
+    let mut world = World::open(None);
+    world.select(GOAL);
     let view = view(&world.root, true);
-    assert!(f::find(view.tree(), Role::Text, GOAL).is_some());
+    assert!(f::find(view.tree(), Role::Tab, GOAL).is_some());
     assert!(f::find(view.tree(), Role::Button, b"Move goal earlier").is_none());
-    assert!(f::find(view.tree(), Role::Button, SAVE).is_none());
+    assert!(f::find(view.tree(), Role::Button, REVIEW).is_none());
 }
 
 #[test]
@@ -258,7 +296,12 @@ fn a_pushed_save_names_its_branch_and_landing_instruction() {
     let view = view(&world.root, true);
     receipt(&view, NEXT_PUSHED);
     assert!(f::find(view.tree(), Role::Paragraph, PUSHED).is_none());
-    assert!(f::find(view.tree(), Role::Link, REVIEW).is_none());
+    let link = f::find(view.tree(), Role::Link, REVIEW).expect("live written change");
+    let mut view = view;
+    assert_eq!(
+        crate::act(&mut view, link, Act::Press),
+        Some(d::Action::Pages(pages::Act::Go { address: Address::Task { task: VISIBLE_CHANGE } }))
+    );
 }
 
 #[test]
@@ -311,7 +354,8 @@ fn a_faulted_preview_draws_its_fault_and_withholds_save() {
     world.preview(read, &batch, Some(PREVIEW_FAULT));
     let view = view(&world.root, true);
     assert!(f::find(view.tree(), Role::Paragraph, PREVIEW_FAULT).is_some());
-    assert!(f::find(view.tree(), Role::Button, SAVE).is_none());
+    let button = f::find(view.tree(), Role::Button, REVIEW).expect("disabled review");
+    assert!(view.tree().find(button).unwrap().states.as_slice().contains(&skein_ui::State::Disabled));
     no_success(&view);
 }
 
@@ -323,7 +367,19 @@ fn a_pending_save_draws_no_success() {
     world.writing(VISIBLE_CHANGE);
     let pending = view(&world.root, true);
     assert!(f::find(pending.tree(), Role::Paragraph, "Saving ways…".as_bytes()).is_some());
-    no_success(&pending);
+    let link = f::find(pending.tree(), Role::Link, REVIEW).expect("independent watch link");
+    assert!(
+        !pending
+            .tree()
+            .nodes()
+            .iter()
+            .any(|node| node.name.as_deref().is_some_and(|name| name.starts_with(b"Pushed to ")))
+    );
+    let mut pending = pending;
+    assert_eq!(
+        crate::act(&mut pending, link, Act::Press),
+        Some(d::Action::Pages(pages::Act::Go { address: Address::Task { task: VISIBLE_CHANGE } }))
+    );
 }
 
 #[test]
@@ -332,9 +388,300 @@ fn a_refused_save_draws_its_fault_and_no_success() {
     let (attempt, _) = submit(&mut world, b"Move goal earlier");
     world.answer(
         attempt,
-        w::Outcome::WaysRefused(w::WaysRefused { faults: List::from_boxed(Box::new([WRITE_FAULT.into()])), past: 0 }),
+        w::Outcome::WaysRefused(w::WaysRefused { faults: List::from_boxed(Box::new([WRITE_FAULT.into()])), past: 2 }),
     );
     let refused = view(&world.root, true);
     assert!(f::find(refused.tree(), Role::Paragraph, WRITE_FAULT).is_some());
+    let words = f::browser_words().say(crate::words::Word::WaysMoreFaults, &[skein_ui::phrases::Hole::Number(2)]);
+    assert!(f::find(refused.tree(), Role::Paragraph, &words).is_some());
     no_success(&refused);
+}
+
+#[test]
+fn tabs_keep_their_named_way_across_reordered_and_removed_offers() {
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    world.panel.offered.get_mut(0).unwrap().headline = b"Land a change".as_slice().into();
+    let unselected = world.panel.offered.get_mut(1).unwrap();
+    unselected.line = Some(b"An unselected way's line.".as_slice().into());
+    unselected.path = Some(super::path());
+    world.panel.offered.get_mut(2).unwrap().headline = b"Work toward a goal".as_slice().into();
+    world.panel.offered.get_mut(2).unwrap().line = Some(b"Here are the engine's exact words.".as_slice().into());
+    world.publish_panel();
+    world.select(b"Work toward a goal");
+    world.panel.offered = List::from_boxed(Box::new([
+        world.panel.offered.get(1).unwrap().clone(),
+        world.panel.offered.get(2).unwrap().clone(),
+        world.panel.offered.get(0).unwrap().clone(),
+    ]));
+    world.publish_panel();
+    for browser in [true, false] {
+        let view = view(&world.root, browser);
+        let tree = view.tree();
+        let tabs = super::styled(tree, crate::look::CATALOGUE_TABS);
+        let selected = super::named(tabs, Role::Tab, b"Work toward a goal");
+        assert_eq!(selected.states.as_slice(), &[skein_ui::State::Selected]);
+        assert!(selected.styles.as_slice().contains(&crate::look::CATALOGUE_SELECTED));
+        let pane = super::styled(tree, crate::look::CATALOGUE_PANE);
+        super::named(if browser { pane } else { tabs }, Role::Paragraph, b"Here are the engine's exact words.");
+        assert_eq!(f::find(tree, Role::Paragraph, b"An unselected way's line.").is_some(), !browser);
+        assert!(!tree.nodes().iter().any(|n| n.styles.as_slice().contains(&crate::look::WAY_RAIL)));
+        assert!(!pane.iter().any(|n| n.drawing.is_some()));
+        assert!(f::find(tree, Role::Button, b"Move goal earlier").is_some());
+    }
+    world.panel.offered.swap_remove(1).unwrap();
+    world.publish_panel();
+    let page = view(&world.root, true);
+    let tab = super::named(super::styled(page.tree(), crate::look::CATALOGUE_TABS), Role::Tab, MILESTONE);
+    assert!(tab.states.as_slice().contains(&skein_ui::State::Selected));
+}
+
+fn gallery(name: &[u8], kind: w::GalleryKind, needs: Option<&[u8]>) -> w::GalleryRow {
+    w::GalleryRow {
+        name: name.into(),
+        kind,
+        line: b"Gallery words.".as_slice().into(),
+        needs: needs.map(Box::<[u8]>::from),
+        files: List::with_capacity(0),
+        path: None,
+    }
+}
+
+#[test]
+fn the_gallery_lists_its_kinds_and_marks_a_named_addition_pending() {
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    world.panel.own.repository = Some(b"acme/shop".as_slice().into());
+    world.panel.own_ways = false;
+    world.panel.gallery = List::from_boxed(Box::new([
+        gallery(CHANGE, w::GalleryKind::Way, None),
+        gallery(b"hotfix", w::GalleryKind::Way, None),
+        gallery(b"fast", w::GalleryKind::Defaults, None),
+        gallery(b"review", w::GalleryKind::Floor, None),
+        gallery(b"librarian", w::GalleryKind::Grant, None),
+        gallery(b"held", w::GalleryKind::Way, Some(b"Needs a model")),
+    ]));
+    world.publish_panel();
+    let page = view(&world.root, true);
+    let tree = page.tree();
+    super::named(tree.nodes(), Role::Text, b"the 3 that come with temper");
+    let gallery = super::styled(tree, crate::look::CATALOGUE_GALLERY);
+    let names: Vec<_> = gallery
+        .iter()
+        .filter(|n| n.styles.as_slice().contains(&crate::look::CATALOGUE_NAME))
+        .map(|n| n.name.as_deref().unwrap())
+        .collect();
+    assert_eq!(names, [b"hotfix".as_slice(), b"fast", b"review", b"librarian", b"held"]);
+    for words in [b"sets defaults".as_slice(), b"sets the floor", b"a standing role's grant", b"Needs a model"] {
+        super::named(gallery, Role::Text, words);
+    }
+    assert_eq!(gallery.iter().filter(|node| node.role == Role::Button).count(), 1);
+    let clean = super::styled(tree, crate::look::CATALOGUE_FOOT);
+    assert!(
+        f::nodes_text(clean).starts_with(b"Nothing is written to acme/shop until you add, change or remove a way.")
+    );
+    let (_, batch, _) = world.draft(b"Add");
+    assert_eq!(batch.offer.last().unwrap().as_ref(), b"hotfix");
+    let page = view(&world.root, true);
+    let gallery = super::styled(page.tree(), crate::look::CATALOGUE_GALLERY);
+    super::named(gallery, Role::Text, b"Added");
+    assert!(!gallery.iter().any(|node| node.role == Role::Button));
+    let foot = super::styled(page.tree(), crate::look::CATALOGUE_FOOT);
+    assert!(f::nodes_text(foot).starts_with(b"hotfix added. temper writes it as one change to acme/shop"));
+}
+
+#[test]
+fn the_removed_way_keeps_its_tab_and_the_last_exit_has_a_named_guard() {
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    let landing = world.panel.offered.get_mut(0).unwrap();
+    landing.exit = Some(w::ExitKind::Landing);
+    landing.takes = List::from_boxed(Box::new([w::ExitTake::Diff]));
+    world.panel.offered.get_mut(2).unwrap().line = Some(b"Goal line".as_slice().into());
+    world.publish_panel();
+    let page = view(&world.root, true);
+    let remove = super::named(page.tree().nodes(), Role::Button, b"Remove");
+    assert!(remove.states.as_slice().contains(&skein_ui::State::Disabled));
+    assert_eq!(remove.description.as_deref(), Some(b"A chat needs at least one way to offer".as_slice()));
+    world.select(GOAL);
+    let (read, batch, _) = world.draft(b"Remove");
+    world.preview(read, &batch, None);
+    let page = view(&world.root, true);
+    let tab = super::named(page.tree().nodes(), Role::Tab, GOAL);
+    assert!(tab.states.as_slice().contains(&skein_ui::State::Selected));
+    let pill = super::named(super::subtree(page.tree(), tab), Role::Text, b"removed");
+    assert!(pill.styles.as_slice().contains(&crate::look::CATALOGUE_PILL));
+    let selected_way = super::styled(page.tree(), crate::look::CATALOGUE_PANE);
+    assert!(
+        super::named(selected_way, Role::Paragraph, b"Goal line")
+            .styles
+            .as_slice()
+            .contains(&crate::look::CATALOGUE_REMOVED)
+    );
+    super::named(selected_way, Role::Button, b"Put back");
+}
+
+#[test]
+fn change_opens_the_ask_composer_without_sending_or_writing() {
+    let mut world = World::open_under(Some(w::WrittenDefault { key: None }), f::document::limits());
+    let offered = f::asking_me(world.root.pages().me(world.root.client()).unwrap().clone());
+    f::deliver_me(&mut world.root, world.me, offered);
+    world.select(GOAL);
+    let out = world.press(b"Change");
+    let address = Address::Ask { project: f::PROJECT };
+    let mut showed = false;
+    for request in &out {
+        if let d::Request::Show { address: shown, replace: false } = request {
+            showed = *shown == address;
+        }
+        if let d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Send { .. } } } = request {
+            panic!("Change sent a request instead of prefilling the composer");
+        }
+    }
+    assert!(showed);
+    world.step(d::Event::Went { place: d::Place::Address(address) });
+    let chats = world.root.pages().chats().unwrap();
+    assert_eq!(chats.words.as_ref(), b"Help me change the goal way. Show its whole edited file in this chat's document and propose a change of its own.");
+    assert!(chats.start.is_none());
+}
+
+#[test]
+fn the_keep_refusal_stays_local_and_later_is_offered_without_changes() {
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    world.panel.own_ways = false;
+    world.publish_panel();
+    let page = view(&world.root, true);
+    super::named(page.tree().nodes(), Role::Button, b"Later");
+    super::named(page.tree().nodes(), Role::Button, b"Keep these");
+    let mut out = world.press(b"Keep these");
+    let mut stored = event(&mut world.root, d::Event::Client { event: jig_client::Event::Stored });
+    while let Some(request) = stored.pop() {
+        out.push(request);
+    }
+    let attempt =
+        out.iter()
+            .find_map(|request| {
+                if let d::Request::Unlinked {
+                    request:
+                        UnlinkedRequest::Down { down: Down::Send { attempt, request: Ask::Family { record, .. }, .. } },
+                } = request
+                    && let w::Request::Dismiss(_) =
+                        wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request
+                {
+                    Some(*attempt)
+                } else {
+                    None
+                }
+            })
+            .expect("Keep these asks for its dismissal");
+    world.answer(attempt, w::Outcome::Unknown);
+    let page = view(&world.root, true);
+    super::named(page.tree().nodes(), Role::Paragraph, b"temper couldn't keep that. Try again.");
+    super::named(page.tree().nodes(), Role::Button, b"Keep these");
+}
+
+#[test]
+fn a_fresh_settings_visit_links_to_the_live_written_change_without_a_keyed_receipt() {
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    world.writing(VISIBLE_CHANGE);
+    event(&mut world.root, d::Event::Went { place: d::Place::Address(Address::Ask { project: f::PROJECT }) });
+    event(&mut world.root, d::Event::Went { place: d::Place::Address(Address::Settings { project: f::PROJECT }) });
+    let mut view = view(&world.root, true);
+    super::named(view.tree().nodes(), Role::Paragraph, b"Change how work runs");
+    let id = f::find(view.tree(), Role::Link, REVIEW).expect("the ways watch names its live change");
+    assert_eq!(
+        crate::act(&mut view, id, Act::Press),
+        Some(d::Action::Pages(pages::Act::Go { address: Address::Task { task: VISIBLE_CHANGE } }))
+    );
+}
+
+#[test]
+fn a_delivered_watch_without_a_catalogue_says_it_cannot_be_read() {
+    let mut world = World::open(None);
+    world.panel.offered.clear();
+    world.publish_panel();
+    for browser in [true, false] {
+        let view = view(&world.root, browser);
+        super::named(view.tree().nodes(), Role::Heading { level: 2 }, b"In acme");
+        super::named(view.tree().nodes(), Role::Paragraph, b"The ways can't be read now.");
+        assert!(f::find(view.tree(), Role::Tabs, b"In acme").is_none());
+    }
+}
+
+#[test]
+fn a_matching_preview_projects_its_selected_headline_line_and_path() {
+    use w::{Actor, PathStep};
+
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    let (read, batch, _) = world.draft(b"Move goal earlier");
+    let mut ways = List::from_boxed(batch.offer.iter().map(|name| row(name)).collect());
+    let goal = ways.get_mut(1).unwrap();
+    goal.headline = b"Preview's goal".as_slice().into();
+    goal.line = Some(b"Only the batch's line.".as_slice().into());
+    let stops = [
+        (Actor::Person, PathStep::Ask, b"you talk".as_slice()),
+        (Actor::Agent, PathStep::Plan, b"plan"),
+        (Actor::Agent, PathStep::ProduceMany, "build ×n".as_bytes()),
+        (Actor::Code, PathStep::Check, b"CI"),
+        (Actor::Bar, PathStep::Branch, b"release/next"),
+    ];
+    goal.path = Some(w::BranchPath {
+        repository: None,
+        branch: b"release/next".as_slice().into(),
+        gathered: Some(w::Gathered { first: 1, end: 4, recipe: b"build-goal".as_slice().into() }),
+        stops: List::from_boxed(
+            stops
+                .iter()
+                .cloned()
+                .map(|(actor, step, words)| w::Stop {
+                    actor,
+                    step,
+                    words: words.into(),
+                    needed: false,
+                    over: Box::default(),
+                    opens: w::Opens::Nothing,
+                    card: w::Card {
+                        name: Box::default(),
+                        who: Box::default(),
+                        line: None,
+                        facts: List::with_capacity(0),
+                    },
+                })
+                .collect(),
+        ),
+    });
+    let answer = w::WaysBatchAnswer { ways, exits: List::with_capacity(0), faults: List::with_capacity(0), past: 0 };
+    up(
+        &mut world.root,
+        Up::ReadDone {
+            read,
+            result: Readout::Family { family: wire::FORGE, record: Some(answer.encode(&w::CEILINGS).unwrap()) },
+        },
+    );
+    for browser in [true, false] {
+        let view = view(&world.root, browser);
+        let tree = view.tree();
+        let selected = super::named(super::styled(tree, crate::look::CATALOGUE_TABS), Role::Tab, b"Preview's goal");
+        assert!(selected.states.as_slice().contains(&skein_ui::State::Selected));
+        let container = if browser { crate::look::CATALOGUE_PANE } else { crate::look::CATALOGUE_TABS };
+        super::named(super::styled(tree, container), Role::Paragraph, b"Only the batch's line.");
+        let pane = super::styled(tree, crate::look::CATALOGUE_PANE);
+        let figure = pane
+            .iter()
+            .find(|node| node.styles.as_slice().contains(&crate::look::WAY_RAIL_FIGURE))
+            .expect("the rail is in the preview's pane");
+        let drawing = figure.drawing.as_ref().expect("preview path draws a rail");
+        let mut scene = skein_ui::scene::Scene::new(&view.limits().tree);
+        assert!(crate::paths::draw_any(drawing.kind, &drawing.data, 720, 0, &mut scene));
+        let band = (0..u32::try_from(scene.marks().len()).expect("scene size"))
+            .find(|at| scene.styles(*at).contains(&crate::look::WAY_RAIL_BAND_WORDS))
+            .expect("the batch's gathered band reaches the drawing");
+        assert_eq!(scene.data(band), "BUILD-GOAL ×n · at once".as_bytes());
+        let fallback = super::subtree(tree, figure);
+        super::named(fallback, Role::List, b"The way a change goes");
+        for (actor, _, words) in &stops {
+            if *actor == Actor::Bar {
+                assert!(f::nodes_text(fallback).ends_with(words));
+            } else {
+                super::named(fallback, Role::Disclosure, words);
+            }
+        }
+    }
 }

@@ -23,7 +23,9 @@ impl Host {
     }
 
     pub(super) fn paste_key(&self, key: &Key) -> Option<EditKey> {
-        if !matches!(key, Key::Paste(_) | Key::PasteTooLong | Key::Backspace) {
+        if !matches!(key, Key::Paste(_) | Key::PasteTooLong | Key::Backspace)
+            || (*key == Key::Backspace && self.view.list_focused())
+        {
             return None;
         }
         if let Some(node) = link_field(&self.view, &self.focus)

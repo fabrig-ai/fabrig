@@ -17,19 +17,12 @@ demo:
   [14] Deployment
   * Pat
 demo · how work runs
-demo runs settings of its own, drawn below. Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.
+demo runs settings of its own, drawn below.
 How work runs:
   [15] How work runs (current)
   [16] Repositories
-## The path of a change
-the way: its own
-demo runs settings of its own.
-The way a change goes:
-  - [17] you ask, a person
-  - [18] produce, an agent
-  - [19] review, an agent
-  - main, a branch
-agent, when needed, person, code; no merge tool above
+## In demo
+The ways can't be read now.
 ## What reaches you
 on demo
 Agents decide, then tell you
@@ -53,12 +46,12 @@ Whatever your dial.
 Written in .temper/ways.toml; a change there changes it.
 Questions a goal can answer from its plan
 Questions a goal can answer from its plan:
-  [20] ( ) Asked of me too
-  [21] (*) Not asked: each agent decides alone
-[22] Limits
-[23] Delete project
+  [17] ( ) Asked of me too
+  [18] (*) Not asked: each agent decides alone
+[19] Limits
+[20] Delete project
 Delete demo?
   ## Delete demo?
   demo leaves every list, and its chats, goals and notes are deleted. Its repositories stay on their forges. This can’t be undone.
-  [24] Keep it
-  [25] Delete project
+  [21] Keep it
+  [22] Delete project

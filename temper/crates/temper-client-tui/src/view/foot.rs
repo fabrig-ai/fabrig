@@ -161,7 +161,9 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         Some(task) => Some(task.project),
         None => root.pages().project(),
     };
-    let rename = root.pages().chat_name();
+    let name = root.pages().chat_name();
+    let renaming = name.is_some();
+    let rename = if chat.is_some() { name } else { None };
     let value = if let Some(name) = rename {
         copy_of(name.words())
     } else {
@@ -219,7 +221,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     let signing_in = root.client().link().state == Link::SignedOut && tui.local() != Local::Signing;
     let (mut list, projects_open, project_tick) = if signing_in {
         (None, false, None)
-    } else if rename.is_some() {
+    } else if renaming {
         (front::quit(root, tui, words), false, None)
     } else {
         match lists::read(root, tui, words, &value, wall) {
@@ -335,7 +337,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         projects_open,
         project_tick,
         row_close: root.pages().row_close_prepared(),
-        renaming: rename.is_some(),
+        renaming,
         talk_name,
         talk_session: match talking {
             Some(talking) => super::talk::session(root, talking, words, wall),
@@ -683,6 +685,7 @@ pub(crate) fn draw(
     words: &Words,
     binds: &mut Binds,
     row_keys: Option<Word>,
+    keys_shown: bool,
 ) -> Option<Event> {
     let Some(composer) = &part.composer else {
         bottom(b, &part.state, part.style, words);
@@ -731,7 +734,8 @@ pub(crate) fn draw(
             }
             b.close();
         }
-        quiet(b, part, words, row_keys);
+        let key_hint = if keys_shown { Some(Word::KeysClose) } else { row_keys };
+        quiet(b, part, words, key_hint);
         part.renaming.then_some(Event::Act { act: Act::ChatName(chat_name::Act::Cancel) })
     };
     b.close();

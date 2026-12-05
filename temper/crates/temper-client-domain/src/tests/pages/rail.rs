@@ -82,7 +82,7 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
         (
             "to begin",
             Facts { beginning: true, ..BASE },
-            Parts { needs_you: false, work: false, how: true, new: New::Hidden, ..ORDINARY },
+            Parts { needs_you: false, work: false, how: true, new: New::Chat, ..ORDINARY },
             Tabs { needs: false, work: false, deployment: true, ..ORDINARY_TABS },
         ),
         (
@@ -105,7 +105,7 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
                 team: false,
                 ask: true,
                 how: true,
-                new: New::Hidden,
+                new: New::Chat,
             },
             Tabs { needs: false, count: NEEDS, cut: true, work: false, ask: true, deployment: true },
         ),

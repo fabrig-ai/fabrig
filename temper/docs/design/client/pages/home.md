@@ -61,7 +61,10 @@
     1.1), which the Tasks tile counts (*Its tiles*). The Work tile uses
     Work's live root list, ways and needs, in the same batch. A move
     between Home and Work keeps their shared watches open. The look, sent beside the
-    batch, is outside the count as kept requests are. A card a delivery
+    batch, is outside the count as kept requests are. To begin may wait for further
+    closed-chat pages to settle whether this person has a chat here
+    (`home-to-begin.md`, 1); neither the frame nor the other first
+    reads wait. A card a delivery
     leaves off its row is read in one more exchange, however many it
     leaves off (`needs-you-state.md`, 1, *The needs' rows*). Open, it
     holds to Work's rule for an open page (`work.md`, 1, *Its budget*,

@@ -142,7 +142,7 @@ fn assert_lists(batch: &w::Batch) {
     assert_eq!(
         page_members(batch),
         [
-            "watch 8", "read 8", "roots", "status", "ways", "summary", "needs", "watch 9", "read 9", "watch 7",
+            "watch 8", "read 8", "ways", "roots", "status", "summary", "needs", "watch 9", "read 9", "watch 7",
             "read 7", "changes"
         ]
     );
@@ -172,8 +172,9 @@ fn drawn(tree: &Tree, project: &Project) {
     }
     if project.beginning {
         contains(&main, "To begin");
-        contains(&main, "Tell temper how you work");
-        contains(&main, "In your own words:");
+        contains(&main, "Start a chat");
+        contains(&main, "One conversation for any size of work");
+        contains(&main, "Choose how work runs");
         assert!(!has(&main, "Landing: "));
         assert!(!has(&main, "Dashboard"));
         return;

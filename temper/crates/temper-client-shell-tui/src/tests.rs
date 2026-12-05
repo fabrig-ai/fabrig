@@ -1,6 +1,8 @@
 use jig_client_protocol_wire::Record as _;
 #[path = "tests/back.rs"]
 mod back;
+#[path = "tests/bare_word.rs"]
+mod bare_word;
 #[path = "tests/close.rs"]
 mod close;
 #[path = "tests/copy.rs"]
@@ -25,6 +27,8 @@ mod events;
 mod follow;
 #[path = "tests/goal.rs"]
 mod goal;
+#[path = "tests/keys.rs"]
+mod keys;
 #[path = "tests/lending.rs"]
 mod lending;
 #[path = "tests/named.rs"]
@@ -389,7 +393,7 @@ fn control_t_records_the_frame_before_calls_are_shown() {
     // The recorder's fake supplies the chat rows, not the other launchpad reads.
     let now = now.max(live.saturating_add(START_WAIT));
     report(&mut host, now, Report::Due);
-    report(&mut host, now, Report::Key(Key::Up));
+    report(&mut host, now, Report::Key(Key::Down));
     report(&mut host, now, Report::Key(Key::Enter));
     assert_eq!(host.root.pages().address(), &Address::Chat { task: NEWEST });
     let before = host.frame().print();
@@ -1779,7 +1783,7 @@ fn typing_open_opens_the_selected_launchpad_chat() {
             host.report(Report::Resize(size));
             host.frame();
             if selected {
-                host.report(Report::Key(Key::Up));
+                host.report(Report::Key(Key::Down));
                 host.frame();
                 assert_eq!(host.state().picked().map(|(row, _)| row), Some(Row::Chat { task: NEWEST }));
             }
@@ -1941,13 +1945,17 @@ fn check_typed_open(host: &mut Host, size: Size, address: &[u8]) {
 
 #[test]
 fn launchpad_selection_clears_after_command_composition() {
-    for (words, key) in [("", Key::Char('a')), ("/", Key::Escape), ("/open", Key::Escape), ("/new", Key::Enter)] {
+    for (words, key) in [("/open", Key::Delete), ("/", Key::Escape), ("/open", Key::Escape), ("/new", Key::Enter)] {
         let mut host = left_off_host();
         host.frame();
-        host.report(Report::Key(Key::Up));
+        host.report(Report::Key(Key::Down));
         host.frame();
         key_words(&mut host, words);
         assert_eq!(host.state().picked().map(|(row, _)| row), Some(Row::Chat { task: NEWEST }), "{words}: composing");
+        if key == Key::Delete {
+            // Removing the leading slash makes the words stop keeping the row.
+            host.report(Report::Key(Key::Home));
+        }
         host.report(Report::Key(key));
         host.frame();
         assert_eq!(host.state().picked(), None, "{words}: cleared");
@@ -2515,37 +2523,37 @@ fn keys_typed_during_the_file_sign_in_stay_in_the_box() {
         let start = start_local(&mut host, front, true, None, None);
         assert!(start.local);
         assert!(text(&mut host).contains(first));
-        empty(&host.report(Report::Key(Key::Char('a'))));
-        assert!(text(&mut host).contains("❯ a"), "first frame, front {front}");
+        empty(&host.report(Report::Key(Key::Char('x'))));
+        assert!(text(&mut host).contains("❯ x"), "first frame, front {front}");
         assert_eq!((host.state().field()).len(), 0);
         let signing = host.report(Report::Local { link: Some(local_link("127.0.0.1:8367", LOCAL_SECRET)) });
         let exchange = local_exchange(&signing);
         assert_eq!(signing.asked.len(), 1, "only the sign-in request");
         empty(&host.report(Report::Key(Key::Enter)));
         assert!(text(&mut host).contains("Still signing in"));
-        assert_eq!(host.words(), b"a");
+        assert_eq!(host.words(), b"x");
         let duties = reply(&mut host, exchange, sign_in_bytes(&signed_in_answer()));
         admit(&mut host, duties);
-        assert_eq!(host.words(), b"a", "the sign-in's link change keeps words");
+        assert_eq!(host.words(), b"x", "the sign-in's link change keeps words");
         empty(&host.report(Report::Key(Key::Enter)));
-        assert_eq!(host.words(), b"a", "Enter before the hello keeps words");
+        assert_eq!(host.words(), b"x", "Enter before the hello keeps words");
         assert!(text(&mut host).contains("Still signing in"));
         let hello = hello_for_me(&host, launchpad_me(false));
         let duties =
             host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }));
         let duties = admit(&mut host, duties);
         let me = watch(&duties, &w::Subject::Me);
-        assert_eq!(host.words(), b"a", "no project keeps words");
-        assert!(text(&mut host).contains("❯ a"));
+        assert_eq!(host.words(), b"x", "no project keeps words");
+        assert!(text(&mut host).contains("❯ x"));
         let duties = delivery(&mut host, me, &w::DeliveryValue::Me(launchpad_me(true)));
         admit(&mut host, duties);
         assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
-        assert_eq!(host.root.pages().chats().expect("Home composer").words.as_ref(), b"a");
-        assert!(text(&mut host).contains("❯ a"));
+        assert_eq!(host.root.pages().chats().expect("Home composer").words.as_ref(), b"x");
+        assert!(text(&mut host).contains("❯ x"));
         let duties = host.report(Report::Key(Key::Enter));
         let duties = admit(&mut host, duties);
         let (_, work) = copy_start::one_start(&duties);
-        assert_eq!(work.words.as_ref(), b"a");
+        assert_eq!(work.words.as_ref(), b"x");
     }
 }
 
@@ -3315,6 +3323,7 @@ fn wanted_read(message: &Message, wanted: &str) -> bool {
                     | (w::Read::Activity(_), "activity")
                     | (w::Read::Notes(_), "notes")
                     | (w::Read::Proposal(_), "proposal")
+                    | (w::Read::Tasks(_), "closed chats")
             ) {
                 return true;
             }
@@ -4297,11 +4306,11 @@ fn bare_chats_opens_the_project_chat_list() {
 }
 
 #[test]
-fn up_and_enter_open_the_newest_chat_in_the_project() {
+fn down_and_enter_open_the_newest_chat_in_the_project() {
     let tasks = home_tasks(false);
     let mut host = launchpad_with_rows(&tasks);
     assert!(!text(&mut host).contains("/chats "));
-    host.report(Report::Key(Key::Up));
+    host.report(Report::Key(Key::Down));
     host.frame();
     assert_eq!(host.state().picked().map(|(row, _)| row), Some(Row::Chat { task: NEWEST }));
     host.report(Report::Key(Key::Enter));

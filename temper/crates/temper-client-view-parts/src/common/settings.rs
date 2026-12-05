@@ -122,7 +122,7 @@ pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
         && root.pages().me(root.client()).is_some()
         && crate::common::project_name(root.pages().me(root.client()), project).is_none()
     {
-        text(b, Role::Heading { level: 1 }, &super::how::head(root, w, project).0, look::SETTINGS_HEADLINE);
+        text(b, Role::Heading { level: 1 }, &super::how::head(root, w, project).heading, look::SETTINGS_HEADLINE);
         return;
     }
     if tab == Tab::HowWorkRuns {
@@ -165,12 +165,12 @@ pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
         b.open(Role::Slot);
         b.style(look::SETTINGS_INTRO);
         let name = project_name(root, w, project);
-        let kicker = if deployment {
-            w.say(Word::DeploymentTitle, &[])
-        } else {
-            w.say(Word::SettingsKicker, &[Hole::Name(name.clone())])
+        let how = if tab == Tab::HowWorkRuns { Some(super::how::head(root, w, project)) } else { None };
+        let optional = match &how {
+            Some(intro) => intro.optional,
+            None => false,
         };
-        text(b, Role::Paragraph, &kicker, look::SETTINGS_KICKER);
+        kicker(b, w, deployment, optional, &name);
         let (heading, lede) = match tab {
             Tab::HowWorkRuns => (Word::SettingsHowHeading, Word::HowChange),
             Tab::Repositories => (Word::SettingsRepositoriesHeading, Word::SettingsRepositoriesLede),
@@ -182,7 +182,7 @@ pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
             Tab::Limits => (Word::LimitsHeading, Word::LimitsLede),
         };
         let title = match tab {
-            Tab::HowWorkRuns => super::how::head(root, w, project).0,
+            Tab::HowWorkRuns => how.as_ref().expect("How work runs has an intro").heading.clone(),
             Tab::Repositories => w.say(heading, &[Hole::Name(name.clone())]),
             Tab::Forges | Tab::Accounts | Tab::Models | Tab::Builders | Tab::Members | Tab::Limits => {
                 w.say(heading, &[])
@@ -191,7 +191,7 @@ pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
         text(b, Role::Heading { level: 1 }, &title, look::SETTINGS_HEADLINE);
         let lede = match tab {
             Tab::Repositories => w.say(lede, &[Hole::Name(name)]),
-            Tab::HowWorkRuns => super::how::head(root, w, project).1,
+            Tab::HowWorkRuns => how.expect("How work runs has an intro").lede,
             Tab::Forges | Tab::Accounts | Tab::Models | Tab::Builders | Tab::Members | Tab::Limits => w.say(lede, &[]),
         };
         text(b, Role::Paragraph, &lede, look::SETTINGS_LEDE);
@@ -236,6 +236,23 @@ fn deployment(tab: Tab) -> bool {
     match tab {
         Tab::HowWorkRuns | Tab::Repositories => false,
         Tab::Accounts | Tab::Forges | Tab::Models | Tab::Builders | Tab::Members | Tab::Limits => true,
+    }
+}
+
+fn kicker(b: &mut Builder, w: &Words, deployment: bool, optional: bool, name: &[u8]) {
+    if optional {
+        b.open(Role::Slot);
+        b.style(look::HOW_KICKER);
+        text(b, Role::Paragraph, &w.say(Word::BeginSettingsKicker, &[Hole::Name(name.into())]), look::SETTINGS_KICKER);
+        text(b, Role::Text, &w.say(Word::HomeOptional, &[]), look::HOW_OPTIONAL);
+        b.close();
+    } else {
+        let kicker = if deployment {
+            w.say(Word::DeploymentTitle, &[])
+        } else {
+            w.say(Word::SettingsKicker, &[Hole::Name(name.into())])
+        };
+        text(b, Role::Paragraph, &kicker, look::SETTINGS_KICKER);
     }
 }
 

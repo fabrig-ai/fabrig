@@ -7,7 +7,7 @@ use jig_domain_core_vocabulary::ProjectCharter;
 use skein_lib::{Decimal, List, Map, bytes};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_ways::{self as ways, work::offers};
-use temper_protocol_temper_dir::{FloorReviewer, Way, WaysToml};
+use temper_protocol_temper_dir::{AgentCharter, Executor, FloorReviewer, Recipe, Way, WaysToml};
 
 mod agents;
 mod charter;
@@ -229,6 +229,55 @@ fn role_name(number: u32) -> Box<[u8]> {
     }
 }
 
+/// Chat facts shared by the rows of one preview, kept apart from landing inputs.
+#[derive(Clone, Copy, Debug)]
+pub struct Preview<'a> {
+    pub delivery_hook: bool,
+    pub facts: Option<&'a ProjectFacts>,
+}
+
+/// The deployment's chat agent for this reader; a named project charter can override its card.
+#[must_use]
+fn preview_chat(facts: &ProjectFacts, settings: &[u8]) -> Option<ways::Agent> {
+    use jig_domain_core_vocabulary::people::TemplateExecutor;
+    for charter in &facts.charters {
+        if charter.name.as_deref() == Some(settings) {
+            return agent(facts, charter.number, true);
+        }
+    }
+    if settings != b"chat" {
+        return None;
+    }
+    for template in &facts.templates {
+        if template.number == 1
+            && let TemplateExecutor::Charter(number) = template.executor
+        {
+            return agent(facts, number, true);
+        }
+    }
+    None
+}
+
+fn project_chat<'a>(defaults: &'a WaysToml, charters: &'a [ProjectCharter]) -> Option<(&'a Recipe, &'a [u8])> {
+    let Executor::Agent { charter, settings, .. } = &defaults.chat.executor else { return None };
+    let (name, settings) = match charter {
+        AgentCharter::Named(name) => (name, None),
+        AgentCharter::Composed { instructions, .. } => (instructions.first()?, settings.as_deref()),
+    };
+    for charter in charters {
+        if &charter.name == name {
+            return Some((&defaults.chat, settings.unwrap_or(&charter.settings)));
+        }
+    }
+    None
+}
+
+fn delivery_hook(forge: &forge::Domain, project: u32) -> bool {
+    let Some(home) = forge.home(project) else { return false };
+    let Some(row) = forge.temper_revision(project) else { return false };
+    row.home == home.provider && row.number != 0 && row.commit.is_some() && row.delivery_hook
+}
+
 /// Draw one offered way over the reader's branch and landing rules.
 #[must_use]
 #[expect(clippy::manual_map, reason = "step code projects optional paths and exits without closures")]
@@ -238,15 +287,34 @@ pub fn way_row(
     reviewer: Option<&FloorReviewer>,
     charters: &[ProjectCharter],
     inputs: &ways::Inputs,
+    preview: Preview<'_>,
 ) -> ways::WayRow {
+    let kind = temper_protocol_ways::exit_kind(way);
     let path = if let Some(start) = ways::candidate_start(way, defaults, reviewer, charters) {
         let with_start = ways::Inputs { start: ways::Start::Way(Box::new(start)), ..inputs.clone() };
-        Some(ways::derive(&with_start))
+        let project_chat = project_chat(defaults, charters);
+        let chat = if kind == Some(temper_protocol_ways::ExitKind::Landing)
+            && let Some(facts) = preview.facts
+        {
+            let settings = if let Some((_, settings)) = project_chat { settings } else { b"chat" };
+            preview_chat(facts, settings)
+        } else {
+            None
+        };
+        let project_chat = if let Some((recipe, _)) = project_chat { Some(recipe) } else { None };
+        Some(ways::derive_offered(
+            &with_start,
+            ways::Offer {
+                delegate: kind == Some(temper_protocol_ways::ExitKind::Delegate),
+                delivery_hook: preview.delivery_hook,
+                chat: chat.as_ref(),
+                project_chat,
+            },
+        ))
     } else {
         None
     };
-    let exit =
-        if let Some(kind) = temper_protocol_ways::exit_kind(way) { Some(offers::exit_kind_view(kind)) } else { None };
+    let exit = if let Some(kind) = kind { Some(offers::exit_kind_view(kind)) } else { None };
     ways::WayRow {
         name: way.name.clone(),
         headline: way.headline.clone(),
@@ -262,15 +330,17 @@ fn offered(
     forge: &forge::Domain,
     project: u32,
     inputs: &ways::Inputs,
+    preview: Preview<'_>,
 ) -> (Box<[ways::WayRow]>, Option<ways::WrittenDefault>) {
     let catalog = offers::catalog(forge.home(project), forge.temper_revision(project)).ok();
-    draw_catalogue(catalog.as_ref(), forge.deployment_charters().reviewer.as_ref(), inputs)
+    draw_catalogue(catalog.as_ref(), forge.deployment_charters().reviewer.as_ref(), inputs, preview)
 }
 
 fn draw_catalogue(
     catalog: Option<&offers::Catalog<'_>>,
     reviewer: Option<&FloorReviewer>,
     inputs: &ways::Inputs,
+    preview: Preview<'_>,
 ) -> (Box<[ways::WayRow]>, Option<ways::WrittenDefault>) {
     let Some(catalog) = catalog else { return (Box::default(), None) };
     let Ok(offered) = offers::read_offered(catalog) else { return (Box::default(), None) };
@@ -290,7 +360,7 @@ fn draw_catalogue(
     };
     let mut rows = List::with_capacity(u32::try_from(offered.len()).expect("bounded catalogue"));
     for way in &offered {
-        rows.push(way_row(way, defaults, reviewer, &charters, inputs)).expect("one row per offered way");
+        rows.push(way_row(way, defaults, reviewer, &charters, inputs, preview)).expect("one row per offered way");
     }
     let key = match catalog {
         offers::Catalog::Stock => None,
@@ -309,7 +379,8 @@ pub fn document(
 ) -> ways::WaysDocument {
     let own_inputs = inputs(facts, forge, project, kind, &[], None, None);
     let own = ways::derive(&own_inputs);
-    let (offered, written_default) = offered(forge, project, &own_inputs);
+    let preview = Preview { delivery_hook: delivery_hook(forge, project), facts: Some(facts) };
+    let (offered, written_default) = offered(forge, project, &own_inputs, preview);
     ways::WaysDocument {
         project,
         own,
@@ -317,7 +388,7 @@ pub fn document(
         may_change: facts.role == jig_domain_core_vocabulary::people::Role::Owner,
         files: repository_files(forge, project),
         offered,
-        gallery: gallery::document(forge, project, &own_inputs),
+        gallery: gallery::document(forge, project, &own_inputs, preview),
         writing: None,
         own_ways: own_ways(forge, project),
         written_default,

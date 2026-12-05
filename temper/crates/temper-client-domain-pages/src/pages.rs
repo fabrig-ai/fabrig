@@ -116,6 +116,7 @@ pub struct Pages {
     shown: u64,
     pub inbox: Option<inbox::Inbox>,
     pub home: Option<home::Home>,
+    chat_sheet: Option<u32>,
     work_status: Option<work::status::BranchWatch>,
     quiet_looks: skein_lib::Set<jig_client::Key>,
     all_home: Option<all_home::AllHome>,
@@ -217,6 +218,10 @@ pub enum Act {
     /// Skip this project's To begin (client/pages/README.md).
     Home(home::Act),
     SkipToBegin,
+    OpenNewChatSheet {
+        project: u32,
+    },
+    CloseNewChatSheet,
     /// Ready's name field.
     DefaultName {
         words: Box<[u8]>,
@@ -458,6 +463,7 @@ impl Pages {
             shown: 0,
             inbox: None,
             home: None,
+            chat_sheet: None,
             work_status: None,
             quiet_looks: skein_lib::Set::with_capacity(u32::MAX),
             decided: decided::Store::new(),
@@ -665,6 +671,10 @@ impl Pages {
         self.home.as_ref()
     }
     #[must_use]
+    pub const fn new_chat_sheet(&self) -> Option<u32> {
+        self.chat_sheet
+    }
+    #[must_use]
     pub fn work_branch(&self) -> Option<&work::Branch> {
         self.work_status.as_ref()?.branch()
     }
@@ -814,6 +824,34 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
         let parts = root.parts();
         needs::act(parts.pages, env, parts.client, parts.forge.approvals(), act, out);
         root.pages_mut().shown = root.pages().shown.checked_add(1).expect("pages shown count fits");
+        return;
+    }
+    if let Event::Act { act: Act::OpenNewChatSheet { project } } = &event
+        && !home::beginning(root, *project, env.wall)
+    {
+        return;
+    }
+    if let Event::Act {
+        act: Act::WaysEdit { project, act: act @ (project_ways::Act::Keep | project_ways::Act::Later) },
+    } = &event
+    {
+        if root.pages().address() != &(Address::Settings { project: *project })
+            || home::project_ways_step(root, *project) != Some(false)
+        {
+            return;
+        }
+        let parts = root.parts();
+        if let project_ways::Act::Later = act {
+            if let Some(ways) = &mut parts.pages.project_ways {
+                ways.leave_settings(out);
+            }
+            out.push(Request::Show { address: Address::Home { project: *project } });
+            return;
+        }
+        if let Some(ways) = &mut parts.pages.project_ways {
+            ways.keep(parts.client, &mut parts.pages.serial, env.limits.forge, out);
+        }
+        parts.pages.shown = parts.pages.shown.checked_add(1).expect("pages shown count fits");
         return;
     }
     let parts = root.parts();
@@ -977,6 +1015,7 @@ fn step_with_approvals(
             pages.rail_handles = RailHandles::None;
             pages.switcher.close();
             pages.chat_name = None;
+            pages.chat_sheet = None;
             leave_project_needs(pages, out);
             if let Some(inbox) = pages.inbox.take() {
                 pages.next = pages.next.max(inbox.leave(out));
@@ -1118,10 +1157,20 @@ fn step_with_approvals(
             }
         }
         Event::Act { act: Act::WaysEdit { project, act } } => {
-            if pages.address == (Address::Settings { project })
-                && let Some(page) = &mut pages.project_ways
-            {
-                page.act(act, &mut pages.next, &mut pages.serial, env.limits.forge, out);
+            if pages.address == (Address::Settings { project }) {
+                if let project_ways::Act::Change { name, words } = act {
+                    if let Some(page) = &pages.project_ways
+                        && page.change_allowed(client, &name)
+                        && !words.is_empty()
+                        && let Some(me) = pages.me(client)
+                        && jig_client::shapes::template(me, project, chats::ASKING_TEMPLATE).is_some()
+                    {
+                        pages.ask_with = Some((project, composer::held(words, env.limits.client.domain.long_text).0));
+                        out.push(Request::Show { address: Address::Ask { project } });
+                    }
+                } else if let Some(page) = &mut pages.project_ways {
+                    page.act(act, client, &mut pages.next, &mut pages.serial, env.limits.forge, out);
+                }
             }
         }
         Event::Act { act: Act::Suggest { .. } | Act::Playground | Act::RetryPlayground } => {
@@ -1285,13 +1334,26 @@ fn step_with_approvals(
                 home.skip(project, env.limits.forge, &mut pages.serial, out);
             }
         }
+        Event::Act { act: Act::OpenNewChatSheet { project } } => {
+            if home::entry_project(pages) == Some(project)
+                && !pages.launchpad
+                && match &pages.home {
+                    Some(home) => home.add.is_none(),
+                    None => true,
+                }
+            {
+                pages.chat_sheet = Some(project);
+            }
+        }
+        Event::Act { act: Act::CloseNewChatSheet } => pages.chat_sheet = None,
         Event::Act { act: Act::AdoptFirst } => {
             if let Address::Home { project } = pages.address {
                 adopt(pages, env, project, out);
             }
         }
         Event::Act { act: Act::AddOpen { start } } => {
-            if start != crate::forge::forges::Start::Sample
+            if pages.chat_sheet.is_none()
+                && start != crate::forge::forges::Start::Sample
                 && start != crate::forge::forges::Start::Nothing
                 && let Address::Home { project } = pages.address
             {
@@ -1425,6 +1487,7 @@ fn step_with_approvals(
         Event::Act { act: Act::SignOut } => out.push(Request::Client(jig_client::Event::SignOut)),
         Event::Act { act: Act::Go { address } } => {
             if address != pages.address {
+                pages.chat_sheet = None;
                 pages.switcher.supersede();
             }
             out.push(Request::Show { address });
@@ -1634,6 +1697,13 @@ fn step_with_approvals(
         goals.configure(work_me, project, client, &env.limits, out);
     }
     let signed_in = work_me.is_some();
+    // Wait for me so the ways watch joins the opening batch, even with kept requests on reload.
+    if signed_in
+        && !pages.on_launchpad()
+        && let Some(project) = home::entry_project(pages)
+    {
+        watch_project_ways(pages, project, env, out);
+    }
     configure_work_reads(pages, env, client, signed_in, out);
     // Home's project watches join the opening batch after the hello, beside the lists.
     if let (Some(me), Some(home)) = (work_me, &mut pages.home) {
@@ -1653,8 +1723,10 @@ fn step_with_approvals(
             reads.configure(work_me, project, client, &env.limits, env.wall, out);
         }
     }
+    let checking_chat = !pages.launchpad && home::entry_project(pages).is_some();
     if let Some(chats) = &mut pages.chats {
         chats.configure(if chats_offered { work_me } else { None }, project, &env.limits, out);
+        chats.check_start(checking_chat, work_me, &mut pages.next, out);
         chats.reconcile(client);
     }
     if me.is_some()
@@ -1697,6 +1769,12 @@ fn step_with_approvals(
         pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
     }
 }
+fn watch_project_ways(pages: &mut Pages, project: u32, env: &Env<Limits>, out: &mut Queue<Request>) {
+    if pages.project_ways.is_none() {
+        pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env.limits.forge, out));
+    }
+}
+
 fn configure_work_reads(
     pages: &mut Pages,
     env: &Env<Limits>,
@@ -1715,8 +1793,10 @@ fn configure_work_reads(
     if pages.work_status.is_none() {
         pages.work_status = Some(work::status::BranchWatch::open(project, env.limits.forge, &mut pages.next, out));
     }
-    if pages.project_ways.is_none() && client.link().state == Link::Live {
-        pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env.limits.forge, out));
+    if let Address::Work { .. } = pages.address
+        && client.link().state == Link::Live
+    {
+        watch_project_ways(pages, project, env, out);
     }
 }
 
@@ -2350,6 +2430,10 @@ fn went(
     if returned || work::expand::project_of(&address) != work::expand::project_of(&pages.address) {
         work::expand::leave(pages, out);
     }
+    let changing = returned || pages.address != address;
+    if changing {
+        pages.chat_sheet = None;
+    }
     if returned || piece_project(&address, launchpad) != piece_project(&pages.address, was_launchpad) {
         leave_work_reads(pages, out);
     }
@@ -2382,7 +2466,6 @@ fn went(
     } else {
         leave_tasks(pages, out);
     }
-    let changing = returned || pages.address != address;
     let lists = work_lists_project(&address, launchpad);
     let keep_work_lists = !returned && lists.is_some() && lists == work_lists_project(&pages.address, was_launchpad);
     let changes_project = lists.or(piece_project(&address, launchpad));
@@ -2587,8 +2670,17 @@ fn went(
         if let Some(page) = pages.how.take() {
             page.leave(out);
         }
-        let next_ways = ways_project(&address, launchpad);
-        let keep_ways = !returned && next_ways.is_some() && next_ways == ways_project(&pages.address, was_launchpad);
+        let keep_ways = !returned
+            && match &pages.project_ways {
+                Some(ways) => {
+                    let project = ways.project();
+                    let entering_ways =
+                        address == (Address::Ask { project }) || address == (Address::Settings { project });
+                    ways_project(&address, launchpad) == Some(project)
+                        && (!entering_ways || pages.address != (Address::Home { project }))
+                }
+                None => false,
+            };
         if keep_ways {
             if let Some(page) = &mut pages.project_ways {
                 page.leave_settings(out);
@@ -2657,7 +2749,7 @@ fn went(
             }
             pages.chat = Some(chat);
         }
-        if let Address::Ask { project } | Address::Settings { project } = address
+        if let Address::Settings { project } = address
             && pages.project_ways.is_none()
         {
             pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env.limits.forge, out));
@@ -2863,8 +2955,9 @@ fn page_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, 
     {
         return true;
     }
+    let me = pages.me(client);
     if let Some(chats) = &mut pages.chats
-        && chats.told(told.clone(), client, &pages.address, out)
+        && (chats.start_told(&told, me, &mut pages.next, out) || chats.told(told.clone(), client, &pages.address, out))
     {
         return true;
     }
@@ -3179,6 +3272,8 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::WaysEdit { .. }
         | Act::Home(_)
         | Act::SkipToBegin
+        | Act::OpenNewChatSheet { .. }
+        | Act::CloseNewChatSheet
         | Act::Playground
         | Act::RetryPlayground
         | Act::Suggest { .. }
@@ -3460,6 +3555,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
     }
     match link {
         Link::SignedOut | Link::OutOfDate => {
+            pages.chat_sheet = None;
             work::expand::leave(pages, out);
             leave_work_reads(pages, out);
             leave_work_ways(pages, out);

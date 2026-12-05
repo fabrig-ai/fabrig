@@ -471,6 +471,20 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
     {
         crate::frame::tabbar(&mut builder, root, &view.forge_words, &mut view.pages, project, times.now);
     }
+    if let Some(project) = root.pages().new_chat_sheet()
+        && rail_project == Some(project)
+        && !terminal
+    {
+        crate::new_chat_sheet::draw(
+            &mut builder,
+            root,
+            &view.forge_words,
+            &mut view.pages,
+            &mut view.accounts,
+            project,
+            view.sign_in.origin.as_deref(),
+        );
+    }
     crate::frame::toast(&mut builder, root, &view.forge_words, &mut view.pages);
     if let Some(open) = root.pages().hand_area() {
         crate::pages::team::hand_sheet(&mut builder, root, open, &view.forge_words, &mut view.pages);

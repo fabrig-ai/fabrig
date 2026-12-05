@@ -1,12 +1,17 @@
 //! Draw the gallery over the project (temper/docs/design/protocol/way-gallery.md, 2).
-use super::{forge, read_card_lines, way_row, ways};
+use super::{Preview, forge, read_card_lines, way_row, ways};
 use alloc::boxed::Box;
 use skein_lib::List;
 use temper_protocol_temper_dir::{FloorReviewer, WaysToml, read_way, read_ways_toml};
 use temper_protocol_ways::{GalleryEntry, GalleryKind, gallery, stock_ways_toml};
 use ways::work::offers::WAYS_TOML;
 
-pub(super) fn document(forge: &forge::Domain, project: u32, inputs: &ways::Inputs) -> Box<[ways::GalleryRow]> {
+pub(super) fn document(
+    forge: &forge::Domain,
+    project: u32,
+    inputs: &ways::Inputs,
+    preview: Preview<'_>,
+) -> Box<[ways::GalleryRow]> {
     let mut tree = List::uncapped();
     let mut defaults = None;
     if let Some(home) = forge.home(project)
@@ -27,7 +32,7 @@ pub(super) fn document(forge: &forge::Domain, project: u32, inputs: &ways::Input
         None => stock_ways_toml(),
     };
     let reviewer = forge.deployment_charters().reviewer.as_ref();
-    rows(tree.as_slice(), &defaults, reviewer, inputs)
+    rows(tree.as_slice(), &defaults, reviewer, inputs, preview)
 }
 
 pub(super) fn rows(
@@ -35,12 +40,13 @@ pub(super) fn rows(
     defaults: &WaysToml,
     reviewer: Option<&FloorReviewer>,
     inputs: &ways::Inputs,
+    preview: Preview<'_>,
 ) -> Box<[ways::GalleryRow]> {
     let mut rows = List::uncapped();
     let mut inputs = inputs.clone();
     inputs.card_charters.project = read_card_lines(tree);
     for entry in gallery() {
-        rows.push(row(entry, tree, defaults, reviewer, &inputs)).expect("one row per gallery entry");
+        rows.push(row(entry, tree, defaults, reviewer, &inputs, preview)).expect("one row per gallery entry");
     }
     rows.into_boxed()
 }
@@ -51,6 +57,7 @@ pub(super) fn row(
     defaults: &WaysToml,
     reviewer: Option<&FloorReviewer>,
     inputs: &ways::Inputs,
+    preview: Preview<'_>,
 ) -> ways::GalleryRow {
     let mut row = ways::GalleryRow {
         name: entry.name.into(),
@@ -70,7 +77,7 @@ pub(super) fn row(
     }
     row.files = files.into_boxed();
     if entry.kind == GalleryKind::Way {
-        row.path = path(entry, tree, defaults, reviewer, inputs);
+        row.path = path(entry, tree, defaults, reviewer, inputs, preview);
     }
     row
 }
@@ -81,6 +88,7 @@ fn path(
     defaults: &WaysToml,
     reviewer: Option<&FloorReviewer>,
     inputs: &ways::Inputs,
+    preview: Preview<'_>,
 ) -> Option<ways::Path> {
     let mut files = List::uncapped();
     let mut way = None;
@@ -105,7 +113,7 @@ fn path(
         }
     }
     let charters = forge::project_charters(files.as_slice());
-    way_row(&way, override_defaults.as_ref().unwrap_or(defaults), reviewer, &charters, &inputs).path
+    way_row(&way, override_defaults.as_ref().unwrap_or(defaults), reviewer, &charters, &inputs, preview).path
 }
 
 fn sets_file(entry: &GalleryEntry, path: &[u8]) -> bool {

@@ -744,6 +744,7 @@ mod tests {
         DotTemperRevision {
             project: 1,
             method: true,
+            delivery_hook: false,
             number: 1,
             home: skein_forge::api::Repository { forge: 1, repository: 1 },
             commit: None,

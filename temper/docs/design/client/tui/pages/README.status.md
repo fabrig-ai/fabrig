@@ -1,6 +1,6 @@
 # pages: status
 
-2026-12-04. Where the tree's code lags or departs from [README.md](README.md).
+2026-12-05. Where the tree's code lags or departs from [README.md](README.md).
 
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
@@ -38,4 +38,3 @@ Latest, cards at their calls and the remaining TUI controls stay in
 `../../README.md`, section 5, owned by temper/tui.
 The read-once gap remains `../../../draft/chat-reading.status.md`, 3; parsed-block work is `../../README.md`, section 5's. Request differences remain explicit
 in `../../../draft/tui.status.md`; no rendered-equality result is supplied.
-

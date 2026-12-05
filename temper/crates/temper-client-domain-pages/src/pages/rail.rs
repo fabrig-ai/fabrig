@@ -33,7 +33,7 @@ pub struct Parts {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum New {
-    Hidden,
+    Chat,
     Change,
 }
 
@@ -56,7 +56,7 @@ pub fn parts(facts: &Facts) -> Parts {
         team: !facts.beginning && (members || standing_roles),
         ask: facts.asking,
         how: true,
-        new: if facts.beginning { New::Hidden } else { New::Change },
+        new: if facts.beginning { New::Chat } else { New::Change },
     }
 }
 

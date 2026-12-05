@@ -2,8 +2,6 @@
 
 2026-12-03. Where the design lags or departs from [ways-gallery.md](ways-gallery.md).
 
-- **Design lags:**
-  - The whole document: no page shows an entry or draws its path, though the `ways` watch carries every entry and each built way's path (`../protocol/way-gallery.md`, 2): the pages are W14's (`../protocol/way-gallery.md`, 6).
 - **Design departs:**
   - 3.1: the docs rule is written `sets = ["docs"]` with `unless_only = true`, `../protocol/way-file.md`, 6's form, where the draft names the sets in `unless_only` itself; and the entry carries Hand it over's and Milestone's files with `ci` left out, and the floor's rule 1 without CI as settings (`../protocol/way-gallery.md`, 2). Goal 21403's designer decided, 2026-11-29, keeping the draft's meaning in the form the reader has.
   - 3.2: Sensitive paths is a default, `.temper/ways.toml`'s set `auth` with `reaches = "must-ask"` and a `[[defaults.rules]]` asking two owners, not the floor's settings (`../protocol/way-gallery.md`, 2): `autonomy-dial.md`, 2 retires kind 8 and refuses a live landing rule naming sets, so changing it is a change to `.temper/` an owner signs off, not one no landing makes. Goal 33331's designer decided, 2026-12-04, the newer draft winning where the two conflict.

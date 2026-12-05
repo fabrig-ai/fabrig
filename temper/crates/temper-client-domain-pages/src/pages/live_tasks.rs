@@ -138,6 +138,11 @@ impl LiveList {
         }
     }
 
+    /// The watch or its current complete-list read has answered, even if the read was refused.
+    pub(super) const fn scan_settled(&self) -> bool {
+        self.ended() || (self.window.is_some() && !self.read.pending())
+    }
+
     pub(super) fn page(&mut self, told: &Told, env: &Env<Limits>, next: &mut u64, out: &mut Queue<Request>) -> bool {
         let (Some(query), Told::Page { handle, page }) = (&self.query, told) else { return false };
         let clock = RowClock::new(env.wall, env.now);

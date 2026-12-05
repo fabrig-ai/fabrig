@@ -1,6 +1,6 @@
 # ways: status
 
-2026-11-29. Where the design lags or departs from [ways.md](ways.md). Its sections 3, 6 and 8 moved to [ways-recipes.md](ways-recipes.md), [ways-charters.md](ways-charters.md) and [ways-temper-dir.md](ways-temper-dir.md), each with its own status.
+2026-12-05. Where the design lags or departs from [ways.md](ways.md). Its sections 3, 6 and 8 moved to [ways-recipes.md](ways-recipes.md), [ways-charters.md](ways-charters.md) and [ways-temper-dir.md](ways-temper-dir.md), each with its own status.
 
 - **Design lags:**
   - 4: `../domain/ways/README.md`, 2: the web's and the TUI's starts are today's chats, from templates, holding no copy, until [one-door.md](one-door.md)'s C5 and C6 ([one-door.execution.md](one-door.execution.md)).
@@ -13,4 +13,4 @@
   - 11: Ask temper reviews nothing after an upgrade, and the store keeps no release a project's files were reviewed against: W11, left out for now (the user, 2026-11-27).
 - **Design departs:** none.
 - **Open:**
-  - 12: everything a person sees, for the next pass.
+  - 12: How work runs shows the catalogue and gallery (`../client/pages/settings-workflow.md`, 1); New offering the ways and the charter preview remain for the next pass (W14).

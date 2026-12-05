@@ -326,6 +326,12 @@ fn ready_home(launchpad: bool) -> (Across, Queue<Request>) {
     let (mut fixture, out) = picker_home(&[FIRST, SECOND, THIRD], launchpad);
     own_chats(&mut fixture, &out);
     assert!(looks(&fixture.frame(&[FIRST, SECOND, THIRD])).is_empty(), "forge unsettled");
+    if !launchpad {
+        // An ended project ways watch settles the step without completing it.
+        let ways = fixture.watch(pages::project_ways::watch(FIRST, &fixture.limits.forge).unwrap());
+        fixture.up(Up::Watched { watch: ways, event: c::WatchEvent::Opened });
+        fixture.up(Up::WatchEnded { watch: ways, end: c::WatchEnd::SubjectEnded });
+    }
     assert!(looks(&fixture.settle()).is_empty(), "root is still To begin");
     let dismissed = List::from_boxed(Box::new([w::PersonFact::ToBegin(w::ToBegin { project: FIRST })]));
     let out = fixture.family(

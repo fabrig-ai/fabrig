@@ -318,8 +318,15 @@ fn initial_document(
                     return None;
                 }
                 f::Watch::Status(_) => wire::project_status(&status()),
-                f::Watch::Ways(ways) => {
-                    wire::ways_panel(&temper_fixtures::client_documents::offered_ways(ways.project, &[b"goal"]))
+                f::Watch::Ways(subject) => {
+                    assert_eq!(subject.project, PLAYGROUND_PROJECT);
+                    let mut panel = if work {
+                        temper_fixtures::client_documents::offered_ways(subject.project, &[b"goal"])
+                    } else {
+                        temper_client_view_kit::home::starter_ways(false)
+                    };
+                    panel.project = subject.project;
+                    wire::ways_panel(&panel)
                 }
                 f::Watch::Dismissed => wire::dismissals(&f::Dismissals {
                     dismissed: List::from_boxed(Box::new([f::PersonFact::ToBegin(f::ToBegin {

@@ -1,7 +1,9 @@
 //! Chats and their document provenance (temper/docs/design/client/pages/README.md).
 //! The live list is completed independently of the bounded closed page.
 mod copy_start;
+mod started;
 pub use copy_start::CopyRefusal;
+use started::ClosedStart;
 
 use super::{
     Request,
@@ -52,6 +54,7 @@ pub struct Chats {
     filtered_closed: Option<List<c::TaskLine>>,
     first: bool,
     ended_read: EndedRead,
+    closed_start: Option<ClosedStart>,
     page_delivered: bool,
     page_answered: bool,
 }
@@ -81,6 +84,7 @@ impl Chats {
             filtered_closed: None,
             first: true,
             ended_read: EndedRead::new(),
+            closed_start: None,
             page_delivered: false,
             page_answered: false,
         }
@@ -98,6 +102,7 @@ impl Chats {
     }
     pub fn leave(&mut self, out: &mut Queue<Request>) -> u64 {
         self.live_list.end(out);
+        self.stop_start_check(out);
         for handle in [self.live, self.closed, self.goals] {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }

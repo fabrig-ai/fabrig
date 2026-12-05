@@ -18,7 +18,6 @@ mod ways_edit;
 
 const CHANGE: &str =
     "Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.";
-const REVIEW: u32 = 3;
 
 fn event(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
     let mut out = Queue::uncapped();
@@ -40,7 +39,6 @@ struct Case {
     lede: &'static str,
     may_change: bool,
     asking: bool,
-    open: bool,
     roles: Option<bool>,
 }
 #[expect(clippy::too_many_lines, reason = "one fixture delivers the project, budget and ways watch for each state")]
@@ -159,11 +157,19 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
             own: path(),
             may_change: case.may_change,
             files: List::with_capacity(0),
-            offered: List::with_capacity(0),
+            offered: List::from_boxed(Box::new([w::WayRow {
+                name: b"patch".as_slice().into(),
+                headline: b"Patch a small thing".as_slice().into(),
+                line: Some(b"Make a small change, then review it.".as_slice().into()),
+                exit: Some(w::ExitKind::Landing),
+                takes: List::with_capacity(0),
+                path: Some(path()),
+                faults: List::with_capacity(0),
+            }])),
             gallery: List::with_capacity(0),
             writing: None,
-            own_ways: false,
-            written_default: None,
+            own_ways: true,
+            written_default: Some(w::WrittenDefault { key: None }),
             classes: None,
         };
         up(
@@ -178,12 +184,6 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
                 digest: [0; 32],
             },
         );
-        if case.open {
-            event(
-                &mut root,
-                d::Event::Act { action: d::Action::Pages(pages::Act::WayStop { project: f::PROJECT, stop: REVIEW }) },
-            );
-        }
     }
     (root, watch)
 }
@@ -253,8 +253,48 @@ fn own_way() -> Case {
         lede: "Shop runs settings of its own, drawn below.",
         may_change: true,
         asking: true,
-        open: false,
         roles: None,
+    }
+}
+
+#[test]
+fn settings_intro_and_foot_use_the_ways_dismissal_not_home_or_skip() {
+    const OTHER_PROJECT: u32 = 95;
+    let mut page = f::ReadPage::new(Address::Models { project: f::PROJECT });
+    page.event(d::Event::Went { place: d::Place::Address(Address::Settings { project: f::PROJECT }) });
+    let watch = f::home::ways_watch(&page.out).expect("Settings opens ways without Home");
+    f::home::deliver_ways(&mut page.root, watch, &f::home::starter_ways(false));
+    let skip = w::PersonFact::ToBegin(w::ToBegin { project: f::PROJECT });
+    for kept in [false, true] {
+        let project = if kept { f::PROJECT } else { OTHER_PROJECT };
+        let dismissal = w::PersonFact::Ways(w::WaysKept { project });
+        super::home::dismissals(&mut page, Box::new([skip.clone(), dismissal]));
+        assert!(page.root.pages().home().is_none());
+        assert_eq!(pages::home::project_ways_step(&page.root, f::PROJECT), Some(kept));
+        let (heading, lede) = if kept {
+            ("A way of its own", "Shop runs settings of its own, drawn below.")
+        } else {
+            (
+                "Talk first, then pick how it runs",
+                "Once a chat's work takes shape, it offers one of these ways; you accept, and code runs it. They're plain files you can keep, change or add to, now or any time.",
+            )
+        };
+        for browser in [false, true] {
+            let view = view(&page.root, browser);
+            let intro = styled(view.tree(), look::SETTINGS_INTRO);
+            named(intro, Role::Heading { level: 1 }, heading.as_bytes());
+            named(intro, Role::Paragraph, lede.as_bytes());
+            assert_eq!(intro.iter().any(|node| node.name.as_deref() == Some(b"Optional")), !kept);
+            assert_eq!(f::find(view.tree(), Role::Button, b"Later").is_some(), !kept);
+            if !kept {
+                named(intro, Role::Paragraph, "Shop · how work runs".as_bytes());
+            }
+            if !browser {
+                let printed = super::home::printed(&view);
+                assert!(skein_lib::bytes::find(&printed, heading.as_bytes()).is_some());
+                assert!(skein_lib::bytes::find(&printed, lede.as_bytes()).is_some());
+            }
+        }
     }
 }
 
@@ -263,24 +303,23 @@ fn own_way() -> Case {
     clippy::too_many_lines,
     reason = "one state table checks the page's heading, drawing, budget and shared controls in both shells"
 )]
-fn parts_draw_the_projects_own_way_and_path() {
+fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
     for case in [
         Case { name: "reading", read: 0, heading: "How work runs in Shop.", lede: "", ..own_way() },
         Case { name: "ended", read: 1, heading: "How work runs in Shop.", lede: "", ..own_way() },
         own_way(),
         Case { name: "roles", roles: Some(true), ..own_way() },
         Case { name: "empty roles", roles: Some(false), ..own_way() },
-        Case { name: "open reviewer", open: true, ..own_way() },
         Case { name: "member", may_change: false, ..own_way() },
         Case { name: "Ask absent", asking: false, ..own_way() },
     ] {
         let (root, _) = fixture(&case);
-        for (browser, mut view) in [view(&root, false), view(&root, true)].into_iter().enumerate() {
+        for mut view in [view(&root, false), view(&root, true)] {
             let tree = view.tree();
             assert_eq!(skein_ui::outline::check(tree), None, "{}", case.name);
             let main = subtree(tree, tree.nodes().iter().find(|n| n.role == Role::Main).unwrap());
             named(main, Role::Heading { level: 1 }, case.heading.as_bytes());
-            let lede = if case.lede.is_empty() { CHANGE.to_owned() } else { format!("{} {CHANGE}", case.lede) };
+            let lede = if case.lede.is_empty() { CHANGE } else { case.lede };
             named(styled(tree, look::SETTINGS_INTRO), Role::Paragraph, lede.as_bytes());
             assert!(styled(tree, look::SETTINGS_COL)[0].styles.as_slice().contains(&look::HOW_WIDE));
             assert_eq!(main.iter().any(|n| n.name.as_deref() == Some(b"Ask temper to change this")), case.asking);
@@ -289,7 +328,15 @@ fn parts_draw_the_projects_own_way_and_path() {
                 .filter(|n| n.role == Role::Heading { level: 2 })
                 .map(|n| n.name.as_deref().unwrap())
                 .collect();
-            let mut expected = vec![b"The path of a change".as_slice(), b"What reaches you"];
+            let mut expected = vec![b"In Shop".as_slice(), b"What reaches you"];
+            assert_eq!(
+                f::find(tree, Role::Link, b"Describe a way").is_some(),
+                case.read == 2 && case.asking && case.may_change
+            );
+            assert_eq!(
+                f::find(tree, Role::Button, b"Change").is_some(),
+                case.read == 2 && case.asking && case.may_change
+            );
             if case.roles == Some(true) {
                 expected.push(b"Roles");
             }
@@ -347,151 +394,15 @@ fn parts_draw_the_projects_own_way_and_path() {
                 );
                 continue;
             }
-            assert_eq!(f::nodes_text(styled(tree, look::HOW_WAY)).as_ref(), b"the way: its own");
-            assert!(!main.iter().any(|n| [Role::Tabs, Role::Tab, Role::Menu, Role::MenuItem].contains(&n.role)));
+            let tabs = styled(tree, look::CATALOGUE_TABS);
+            let tab = named(tabs, Role::Tab, b"Patch a small thing");
+            assert!(tab.states.as_slice().contains(&State::Selected));
+            named(main, Role::Paragraph, b"Make a small change, then review it.");
             assert!(!main.iter().any(|n| n.styles.as_slice().contains(&look::WAY_ASK)));
-            for absent in [b"Keep it".as_slice(), b"Use this", b"Stock ways", b"Stock ways:"] {
-                assert!(!main.iter().any(|n| n.name.as_deref() == Some(absent)), "absent: {absent:?}");
-            }
-            let line = b"Shop runs settings of its own.";
-            let head = styled(tree, look::WAY_HEAD);
-            assert_eq!(f::nodes_text(styled(tree, look::WAY_LINE)).as_ref(), line, "{}", case.name);
-            let head_children = children(head);
-            assert_eq!(head_children.len(), 1);
-            assert!(head_children[0].styles.as_slice().contains(&look::WAY_LINE));
-            let panel = styled(tree, look::WAYS_PANEL);
-            assert_eq!(panel[0].name.as_deref(), Some(b"How work runs".as_slice()));
-            assert!(!panel.iter().any(|n| n.role == Role::Table));
-            assert!(!panel.iter().any(|n| n.role == Role::Button
-                && (n.name.as_deref() == Some(b"Keep it") || n.name.as_deref() == Some(b"Use this"))));
-            assert!(
-                main.iter().position(|n| n.id == head[0].id).unwrap()
-                    < main.iter().position(|n| n.id == panel[0].id).unwrap()
-            );
-            let drawing = panel
-                .iter()
-                .find(|n| n.drawing.as_ref().is_some_and(|d| d.kind == paths::KIND))
-                .expect("shown way has a path drawing");
-            let mut scene = skein_ui::scene::Scene::new(&view.limits().tree);
-            assert!(paths::draw(paths::KIND, &drawing.drawing.as_ref().unwrap().data, 720, 0, &mut scene));
-            assert_eq!(
-                scene.height(),
-                Some(if case.open { 154 } else { 140 }),
-                "open card has 14 pixels for its caret"
-            );
-            assert_eq!(
-                (0..scene.marks().len())
-                    .any(|index| scene.styles(u32::try_from(index).unwrap()).contains(&look::WAYS_CARET)),
-                case.open
-            );
-            let drawing_id = drawing.id;
-            let fallback = subtree(tree, drawing);
-            let expected = [
-                "you ask, a person",
-                "produce, an agent",
-                "check, code",
-                "review, an agent",
-                "repair, an agent, when needed (tests, review)",
-                "conflict, code, when needed",
-                "main, a branch",
-                "verify, code",
-            ];
-            assert_eq!(
-                fallback
-                    .iter()
-                    .filter(|n| n.role == Role::Item)
-                    .map(|n| core::str::from_utf8(n.name.as_deref().unwrap()).unwrap())
-                    .collect::<Vec<_>>(),
-                expected
-            );
-            let mut buttons = Vec::new();
-            for (index, item) in fallback.iter().filter(|n| n.role == Role::Item).enumerate() {
-                let content = children(subtree(tree, item));
-                if index == 6 {
-                    assert_eq!(content[0].role, Role::Text, "a branch bar has no act");
-                } else {
-                    let button = content[0];
-                    assert_eq!(button.role, Role::Button);
-                    assert_eq!(button.name, item.name);
-                    assert_eq!(
-                        button.states.as_slice().contains(&State::Expanded),
-                        case.open && index == usize::try_from(REVIEW).unwrap()
-                    );
-                    buttons.push((button.id, u32::try_from(index).unwrap()));
-                }
-            }
-            let foot = children(styled(tree, look::WAYS_FOOT));
-            assert_eq!(foot.len(), 1, "the legend has no act beside it");
-            assert!(foot[0].styles.as_slice().contains(&look::WAYS_LEGEND));
-            assert_eq!(
-                f::nodes_text(styled(tree, look::WAYS_LEGEND)).as_ref(),
-                if browser == 1 {
-                    b"agentwhen neededpersoncodeno merge tool above".as_slice()
-                } else {
-                    b"agent, when needed, person, code; no merge tool above".as_slice()
-                }
-            );
-            let panel_children = children(panel);
-            let drawing_at = panel_children.iter().position(|n| n.id == drawing.id).unwrap();
-            assert!(
-                panel_children[drawing_at + 1 + usize::from(case.open)].styles.as_slice().contains(&look::WAYS_FOOT)
-            );
-            if case.open {
-                assert!(
-                    panel_children[drawing_at + 1].styles.as_slice().contains(&look::WAYS_ZOOM),
-                    "card follows drawing, leaving its caret's room"
-                );
-            }
-            assert_eq!(main.iter().any(|n| n.styles.as_slice().contains(&look::WAYS_ZOOM)), case.open);
-            if case.open {
-                named(main, Role::Link, "Open the reviewer ›".as_bytes());
-            }
-            if browser == 0 {
-                let mut print = skein_ui_text::Print::new(&view.limits().tree).unwrap();
-                skein_ui_text::render(tree, b"temper", None, &mut print);
-                let text = core::str::from_utf8(print.text.as_slice()).unwrap();
-                let lines: Vec<_> = text.lines().collect();
-                let actual: Vec<_> = lines
-                    .iter()
-                    .filter_map(|line| expected.iter().find(|words| line.contains(**words)).copied())
-                    .collect();
-                assert_eq!(actual, expected, "one fallback line per stop, in path order: {text}");
-                if case.roles == Some(true) {
-                    let mut after = 0;
-                    for name in ["Chat", "Coding agent", "Status agent"] {
-                        after += text[after..].find(name).expect("role prints in order") + name.len();
-                    }
-                    assert!(text.contains("Read its instructions ›"));
-                }
-                if case.open {
-                    assert!(text.contains("Open the reviewer ›"));
-                }
-                let mut ordered = vec![core::str::from_utf8(line).unwrap(), expected[0]];
-                if case.open {
-                    ordered.push("Open the reviewer ›");
-                }
-                ordered.push("agent, when needed, person, code; no merge tool above");
-                assert!(!text.contains("Stock ways:"));
-                let mut after = text.find("The path of a change").unwrap();
-                for part in ordered {
-                    after += text[after..].find(part).unwrap_or_else(|| panic!("missing ordered {part}: {text}"))
-                        + part.len();
-                }
-            }
             for (id, charter) in role_links {
                 assert_eq!(
                     crate::act(&mut view, id, Act::Press),
                     Some(d::Action::Pages(pages::Act::Go { address: Address::Role { project: f::PROJECT, charter } }))
-                );
-            }
-            assert_eq!(
-                crate::act(&mut view, drawing_id, Act::Drawing { data: Box::new([u8::try_from(REVIEW).unwrap()]) }),
-                Some(d::Action::Pages(pages::Act::WayStop { project: f::PROJECT, stop: REVIEW }))
-            );
-            for (id, stop) in buttons {
-                assert_eq!(
-                    crate::act(&mut view, id, Act::Press),
-                    Some(d::Action::Pages(pages::Act::WayStop { project: f::PROJECT, stop }))
                 );
             }
             if case.asking {
@@ -504,7 +415,10 @@ fn parts_draw_the_projects_own_way_and_path() {
             }
         }
     }
-    // The shared page drawing and an unpressed reply read the same wire marks.
+}
+
+#[test]
+fn ask_keeps_its_own_path_and_the_reply_draws_it_read_only() {
     let (mut root, _) = fixture(&own_way());
     event(&mut root, d::Event::Went { place: d::Place::Address(Address::Ask { project: f::PROJECT }) });
     for browser in [false, true] {
@@ -545,7 +459,6 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
             lede: "",
             may_change: false,
             asking,
-            open: false,
             roles: Some(true),
         });
         for (rows, note, review) in [

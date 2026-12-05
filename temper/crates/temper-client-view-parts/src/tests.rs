@@ -16,6 +16,7 @@ mod new_chat;
 mod output;
 mod playground;
 mod public;
+mod rail;
 mod repository_link;
 pub(crate) mod shared;
 pub(crate) mod welcome;
