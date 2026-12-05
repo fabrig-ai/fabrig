@@ -805,6 +805,29 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
     {
         return;
     }
+    if let Event::Act {
+        act: Act::WaysEdit { project, act: act @ (project_ways::Act::Keep | project_ways::Act::Later) },
+    } = &event
+    {
+        if root.pages().address() != &(Address::Settings { project: *project })
+            || project_ways::settings_step(root, *project) != Some(false)
+        {
+            return;
+        }
+        let parts = root.parts();
+        if let project_ways::Act::Later = act {
+            if let Some(ways) = &mut parts.pages.project_ways {
+                ways.leave_settings(out);
+            }
+            out.push(Request::Show { address: Address::Home { project: *project } });
+            return;
+        }
+        if let Some(ways) = &mut parts.pages.project_ways {
+            ways.keep(parts.client, &mut parts.pages.serial, env.limits.forge, out);
+        }
+        parts.pages.shown = parts.pages.shown.checked_add(1).expect("pages shown count fits");
+        return;
+    }
     let parts = root.parts();
     step_with_approvals(parts.pages, env, parts.client, parts.forge.approvals(), event, out);
     chats::refresh(root, out);
@@ -1106,10 +1129,20 @@ fn step_with_approvals(
             }
         }
         Event::Act { act: Act::WaysEdit { project, act } } => {
-            if pages.address == (Address::Settings { project })
-                && let Some(page) = &mut pages.project_ways
-            {
-                page.act(act, &mut pages.next, &mut pages.serial, env.limits.forge, out);
+            if pages.address == (Address::Settings { project }) {
+                if let project_ways::Act::Change { name, words } = act {
+                    if let Some(page) = &pages.project_ways
+                        && page.change_allowed(client, &name)
+                        && !words.is_empty()
+                        && let Some(me) = pages.me(client)
+                        && jig_client::shapes::template(me, project, chats::ASKING_TEMPLATE).is_some()
+                    {
+                        pages.ask_with = Some((project, composer::held(words, env.limits.client.domain.long_text).0));
+                        out.push(Request::Show { address: Address::Ask { project } });
+                    }
+                } else if let Some(page) = &mut pages.project_ways {
+                    page.act(act, client, &mut pages.next, &mut pages.serial, env.limits.forge, out);
+                }
             }
         }
         Event::Act { act: Act::Suggest { .. } | Act::Playground | Act::RetryPlayground } => {

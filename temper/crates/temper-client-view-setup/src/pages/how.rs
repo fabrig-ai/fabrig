@@ -1,4 +1,4 @@
-//! How work runs' heading, path, reaches, roles and budget (temper/docs/design/client/pages/settings.md, 2).
+//! How work runs' reaches, roles and budget (temper/docs/design/client/pages/settings.md, 2).
 pub(crate) use crate::common::how::{Who, chip, project_name, text};
 use crate::{
     bindings::Bindings,
@@ -11,58 +11,10 @@ use skein_lib::bytes::{concat, copy_of};
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    pages::{
-        Act,
-        how::{self, Path},
-    },
+    pages::{Act, how},
 };
 use temper_client_protocol_wire::v1 as wire;
 
-pub(crate) fn path(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
-    let parts = how::parts(&how::facts(root, project));
-    super::settings::section_head(b, &w.say(Word::HowPath, &[]));
-    match parts.path {
-        Path::Reading => {
-            b.close();
-            b.close();
-            return;
-        }
-        Path::Ended => {
-            b.close();
-            text(b, Role::Paragraph, &w.say(Word::WaysEnded, &[]), look::WAYS_SAYS);
-            b.close();
-            return;
-        }
-        Path::TooLarge(refused) => {
-            b.close();
-            crate::common::too_large::part(b, w, &w.say(Word::HowPath, &[]), refused);
-            b.close();
-            return;
-        }
-        Path::Shown => {}
-    }
-    let ways = root.pages().project_ways().expect("parts has a shown read");
-    let name = w.say(Word::HowItsOwn, &[]);
-    text(b, Role::Text, &w.say(Word::HowWay, &[Hole::Name(name)]), look::HOW_WAY);
-    b.close();
-    super::ways::head(b, &project_name(root, w, project), w);
-    let path = ways.path().expect("parts has a shown path");
-    b.open(Role::Group);
-    b.name(&w.say(Word::SettingsHowTab, &[]));
-    b.style(look::WAYS_PANEL);
-    super::ways::drawing(b, path, ways.open(), w, bindings, project);
-    if let Some(open) = ways.open()
-        && let Some(stop) = path.stops.get(open)
-    {
-        super::ways::card(b, stop, w, bindings, project);
-    }
-    b.open(Role::Slot);
-    b.style(look::WAYS_FOOT);
-    super::ways::legend(b, w);
-    b.close();
-    b.close();
-    b.close();
-}
 pub(crate) fn rules(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
     let Some(parts) = how::parts(&how::facts(root, project)).rules else { return };
     let ways = root.pages().project_ways().expect("parts names a shown read");

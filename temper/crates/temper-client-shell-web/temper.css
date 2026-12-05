@@ -4002,6 +4002,39 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
   .temper-tasks-row-words:has(.temper-tasks-why) > :first-child { max-width: 100%; }
 }
 
+/* Choosing ways (client/web/look-settings.md, 1). */
+.temper-settings-section:has(> .temper-catalogue-layout) { container-type: inline-size; }
+.temper-catalogue-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); align-items: start; gap: 16px; }
+.temper-catalogue-tabs { display: grid; min-width: 0; gap: 2px; }
+.temper-catalogue-tab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 8px; color: var(--gf-ink); font-size: 15px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.temper-catalogue-tab:hover, .temper-catalogue-selected, .temper-catalogue-pane { background: var(--gf-hover); }
+.temper-catalogue-pane { min-width: 0; padding: 18px 24px 14px; border-radius: 8px; }
+.temper-catalogue-pane-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px 16px; }
+.temper-catalogue-line, .temper-catalogue-pane-head > .temper-catalogue-removed { margin: 0; max-width: 560px; min-height: 3.1em; font-size: 14px; line-height: 1.55; }
+.temper-catalogue-removed { opacity: .35; }
+.temper-catalogue-acts, .temper-catalogue-foot-acts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.temper-catalogue-quiet { border: 0; padding: 0; background: none; color: var(--gf-muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.temper-catalogue-quiet:hover:not(:disabled) { color: var(--gf-ink); }
+.temper-catalogue-quiet:disabled { opacity: .55; cursor: default; }
+.temper-catalogue-guard + [id^="skein-ui-description-"] { color: var(--gf-muted); font-size: 12px; }
+.temper-catalogue-pill { padding: 1px 6px; border: 1px solid var(--gf-line-2); border-radius: 999px; color: var(--gf-muted); font-size: 11.5px; font-weight: 400; }
+.temper-catalogue-path { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; margin: 16px 0 0; list-style: none; color: var(--gf-muted); font-size: 13px; }
+.temper-catalogue-note { margin: 24px 0 0; }
+.temper-catalogue-note h3, .temper-catalogue-note p { margin: 0 0 4px; }
+.temper-catalogue-muted, .temper-catalogue-status { color: var(--gf-muted); font-size: 13px; overflow-wrap: anywhere; }
+.temper-catalogue-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; margin: 8px 0 0; padding: 0; list-style: none; }
+.temper-catalogue-gallery-row { border-top: 1px solid var(--gf-line); padding: 10px 0; }
+.temper-catalogue-name { font-family: var(--gf-mono); font-size: 13.5px; font-weight: 500; }
+.temper-catalogue-foot { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; border-top: 1px solid var(--gf-line); padding-top: 14px; margin-top: 18px; }
+.temper-catalogue-foot > p { margin: 0; flex: 1 1 100%; }
+.temper-catalogue-foot-acts .temper-settings-primary:disabled { opacity: .45; cursor: default; }
+@container (width < 884px) {
+  .temper-catalogue-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .temper-catalogue-gallery { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* The Settings way's rail, not the project's own path. */
 .temper-way-rail { min-width: 0; }
 .temper-way-rail-figure { margin: 0; }

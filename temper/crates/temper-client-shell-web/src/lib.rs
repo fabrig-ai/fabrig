@@ -16,6 +16,8 @@ use skein_ui_web::{
 };
 #[cfg(target_arch = "wasm32")]
 use std::{cell::RefCell, rc::Rc};
+#[cfg(any(test, target_arch = "wasm32"))]
+mod catalogue;
 #[cfg(target_arch = "wasm32")]
 mod focus;
 pub mod host;
@@ -174,6 +176,7 @@ fn start_signed_in(settings: internal::Internal) {
         .and_then(|meta| meta.get_attribute("content"));
     let record = settings.recording(record_content.as_deref());
     let mount = document.get_element_by_id("app").expect("bundle mount");
+    catalogue::install(&document);
     let facts = platform::facts();
     let path = window.location().pathname().expect("path") + &window.location().search().expect("query");
     #[cfg(debug_assertions)]
@@ -380,11 +383,14 @@ impl<P: ShellPlatform> Shell<P> {
         let viewport = self.viewport.take().unwrap_or(host::Viewport::Restore);
         let plan = self.tasks_viewport.paint(self.host.task_frame());
         let correction = viewport::web::Correction::sample(plan.motion);
+        let document = web_sys::window().expect("window").document().expect("document");
+        let had_tab_focus = catalogue::has_tab_focus(&document);
         if matches!(viewport, host::Viewport::Keep | host::Viewport::InPlace) {
             self.dom.apply_keeping_scroll(ops);
         } else {
             self.dom.apply(ops);
         }
+        catalogue::patched(&document, had_tab_focus);
         viewport::web::Patched { viewport, ready: plan.ready, correction }
     }
     /// The host's report, or none for the shell's recording marks and saves; the timer told it fired.

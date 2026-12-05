@@ -2543,6 +2543,36 @@ pub enum Word {
     NeedPathSuggests,
     NeedPathSet,
     NeedPathAlways,
+    CatalogueIn,
+    CatalogueStock,
+    CatalogueOwn,
+    CatalogueRemoved,
+    CatalogueRemove,
+    CatalogueRestore,
+    CatalogueLastExit,
+    CatalogueChange,
+    CatalogueAsk,
+    CatalogueYourOwn,
+    CatalogueDescribeLine,
+    CatalogueDescribe,
+    CatalogueGallery,
+    CatalogueGalleryLine,
+    CatalogueDefaults,
+    CatalogueFloor,
+    CatalogueGrant,
+    CatalogueAdd,
+    CatalogueAdded,
+    CatalogueRemovedNote,
+    CatalogueAddedNote,
+    CatalogueOrderNote,
+    CatalogueCleanNote,
+    CatalogueEditedNote,
+    CatalogueRepository,
+    CatalogueKeep,
+    CatalogueKeeping,
+    CatalogueKeepRefused,
+    CatalogueLater,
+    CatalogueMove,
     WayRailJudgement,
     WayRailAuthority,
     WayRailMechanics,
@@ -2655,7 +2685,9 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
-const PHRASES: u32 = 3231;
+// Choosing ways adds 30 phrases (client/pages/settings-workflow.md, 1).
+// The ways rail adds eight phrases (client/web/look-settings.md, 1).
+const PHRASES: u32 = 3261;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2692,10 +2724,12 @@ const PHRASES: u32 = 3231;
 // Close-check attention adds five literal and hole segments.
 // Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
 // A question path adds its node words, join and judgement segments.
-const SEGMENTS: u32 = 6032;
+// Choosing ways adds 46 literal and hole segments.
+// The ways rail adds ten literal and hole segments.
+const SEGMENTS: u32 = 6078;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 74524;
-const ALL: [Word; 2467] = [
+const ENGLISH_BYTES: u32 = 75332;
+const ALL: [Word; 2497] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5137,6 +5171,36 @@ const ALL: [Word; 2467] = [
     Word::NeedPathSuggests,
     Word::NeedPathSet,
     Word::NeedPathAlways,
+    Word::CatalogueIn,
+    Word::CatalogueStock,
+    Word::CatalogueOwn,
+    Word::CatalogueRemoved,
+    Word::CatalogueRemove,
+    Word::CatalogueRestore,
+    Word::CatalogueLastExit,
+    Word::CatalogueChange,
+    Word::CatalogueAsk,
+    Word::CatalogueYourOwn,
+    Word::CatalogueDescribeLine,
+    Word::CatalogueDescribe,
+    Word::CatalogueGallery,
+    Word::CatalogueGalleryLine,
+    Word::CatalogueDefaults,
+    Word::CatalogueFloor,
+    Word::CatalogueGrant,
+    Word::CatalogueAdd,
+    Word::CatalogueAdded,
+    Word::CatalogueRemovedNote,
+    Word::CatalogueAddedNote,
+    Word::CatalogueOrderNote,
+    Word::CatalogueCleanNote,
+    Word::CatalogueEditedNote,
+    Word::CatalogueRepository,
+    Word::CatalogueKeep,
+    Word::CatalogueKeeping,
+    Word::CatalogueKeepRefused,
+    Word::CatalogueLater,
+    Word::CatalogueMove,
     Word::WayRailJudgement,
     Word::WayRailAuthority,
     Word::WayRailMechanics,
@@ -7649,6 +7713,36 @@ impl Word {
             Self::NeedPathSuggests => 4565,
             Self::NeedPathSet => 4566,
             Self::NeedPathAlways => 4567,
+            Self::CatalogueIn => 4568,
+            Self::CatalogueStock => 4569,
+            Self::CatalogueOwn => 4570,
+            Self::CatalogueRemoved => 4571,
+            Self::CatalogueRemove => 4572,
+            Self::CatalogueRestore => 4573,
+            Self::CatalogueLastExit => 4574,
+            Self::CatalogueChange => 4575,
+            Self::CatalogueAsk => 4576,
+            Self::CatalogueYourOwn => 4577,
+            Self::CatalogueDescribeLine => 4578,
+            Self::CatalogueDescribe => 4579,
+            Self::CatalogueGallery => 4580,
+            Self::CatalogueGalleryLine => 4581,
+            Self::CatalogueDefaults => 4582,
+            Self::CatalogueFloor => 4583,
+            Self::CatalogueGrant => 4584,
+            Self::CatalogueAdd => 4585,
+            Self::CatalogueAdded => 4586,
+            Self::CatalogueRemovedNote => 4587,
+            Self::CatalogueAddedNote => 4588,
+            Self::CatalogueOrderNote => 4589,
+            Self::CatalogueCleanNote => 4590,
+            Self::CatalogueEditedNote => 4591,
+            Self::CatalogueRepository => 4592,
+            Self::CatalogueKeep => 4593,
+            Self::CatalogueKeeping => 4594,
+            Self::CatalogueKeepRefused => 4595,
+            Self::CatalogueLater => 4596,
+            Self::CatalogueMove => 4597,
             Self::WayRailJudgement => 4680,
             Self::WayRailAuthority => 4681,
             Self::WayRailMechanics => 4682,
@@ -7749,6 +7843,9 @@ pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
 
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    if kind == HoleKind::Name && (word == Word::CatalogueCleanNote || word == Word::CatalogueEditedNote) {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.branch_path_repository_some);
+    }
     if word == Word::NeedPathAsks {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
     }
@@ -9233,6 +9330,36 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WayRailHint => (&[b"Point at a stop to see who does what there."], &[]),
         Word::WayRailBand => (&[b"", b" \xc3\x97n \xc2\xb7 at once"], &[Name]),
         Word::NeedPathAlways => (&[b"always"], &[]),
+        Word::CatalogueIn => (&[b"In ", b""], &[Name]),
+        Word::CatalogueStock => (&[b"the ", b" that come with temper"], &[Number]),
+        Word::CatalogueOwn => (&[b"the ", b" in .temper/ways.toml"], &[Number]),
+        Word::CatalogueRemoved => (&[b"removed"], &[]),
+        Word::CatalogueRemove => (&[b"Remove"], &[]),
+        Word::CatalogueRestore => (&[b"Put back"], &[]),
+        Word::CatalogueLastExit => (&[b"A chat needs at least one way to offer"], &[]),
+        Word::CatalogueChange => (&[b"Change"], &[]),
+        Word::CatalogueAsk => (&[b"Help me change the ", b" way. Show its whole edited file in this chat's document and propose a change of its own."], &[Name]),
+        Word::CatalogueYourOwn => (&[b"Your own"], &[]),
+        Word::CatalogueDescribeLine => (&[b"Describe how you want a kind of work to run. Ask temper knows every part a way is made of, and proposes its file."], &[]),
+        Word::CatalogueDescribe => (&[b"Describe a way"], &[]),
+        Word::CatalogueGallery => (&[b"From the gallery"], &[]),
+        Word::CatalogueGalleryLine => (&[b"ways shipped with temper; each can be changed after"], &[]),
+        Word::CatalogueDefaults => (&[b"sets defaults"], &[]),
+        Word::CatalogueFloor => (&[b"sets the floor"], &[]),
+        Word::CatalogueGrant => (&[b"a standing role's grant"], &[]),
+        Word::CatalogueAdd => (&[b"Add"], &[]),
+        Word::CatalogueAdded => (&[b"Added"], &[]),
+        Word::CatalogueRemovedNote => (&[b"", b" removed"], &[Name]),
+        Word::CatalogueAddedNote => (&[b"", b" added"], &[Name]),
+        Word::CatalogueOrderNote => (&[b"order changed"], &[]),
+        Word::CatalogueCleanNote => (&[b"Nothing is written to ", b" until you add, change or remove a way. Then temper writes it all as one change, which you read before it lands."], &[Name]),
+        Word::CatalogueEditedNote => (&[b"temper writes it as one change to ", b", which you read before it lands."], &[Name]),
+        Word::CatalogueRepository => (&[b"the repository"], &[]),
+        Word::CatalogueKeep => (&[b"Keep these"], &[]),
+        Word::CatalogueKeeping => (&[b"Keeping ways\xe2\x80\xa6"], &[]),
+        Word::CatalogueKeepRefused => (&[b"temper couldn't keep that. Try again."], &[]),
+        Word::CatalogueLater => (&[b"Later"], &[]),
+        Word::CatalogueMove => (&[b"Move earlier"], &[]),
         Word::BeginThreeLeft => (&[b"Three steps left. Skip them if you like; New chat and How work runs stay in the rail."], &[]),
         Word::BeginTwoLeft => (&[b"Two steps left. Skip them if you like; New chat and How work runs stay in the rail."], &[]),
         Word::BeginOneLeft => (&[b"One step left. Skip it if you like; it stays in the rail."], &[]),

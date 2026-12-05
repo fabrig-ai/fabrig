@@ -1830,27 +1830,27 @@ pub const NAMES: Names<'static> = Names {
         b"temper-reserved-1017",
         b"temper-reserved-1018",
         b"temper-reserved-1019",
-        b"temper-reserved-1020",
-        b"temper-reserved-1021",
-        b"temper-reserved-1022",
-        b"temper-reserved-1023",
-        b"temper-reserved-1024",
-        b"temper-reserved-1025",
-        b"temper-reserved-1026",
-        b"temper-reserved-1027",
-        b"temper-reserved-1028",
-        b"temper-reserved-1029",
-        b"temper-reserved-1030",
-        b"temper-reserved-1031",
-        b"temper-reserved-1032",
-        b"temper-reserved-1033",
-        b"temper-reserved-1034",
-        b"temper-reserved-1035",
-        b"temper-reserved-1036",
-        b"temper-reserved-1037",
-        b"temper-reserved-1038",
-        b"temper-reserved-1039",
-        b"temper-reserved-1040",
+        b"temper-catalogue-layout",
+        b"temper-catalogue-tabs",
+        b"temper-catalogue-tab",
+        b"temper-catalogue-selected",
+        b"temper-catalogue-pane",
+        b"temper-catalogue-muted",
+        b"temper-catalogue-removed",
+        b"temper-catalogue-pill",
+        b"temper-catalogue-line",
+        b"temper-catalogue-pane-head",
+        b"temper-catalogue-acts",
+        b"temper-catalogue-quiet",
+        b"temper-catalogue-path",
+        b"temper-catalogue-gallery",
+        b"temper-catalogue-gallery-row",
+        b"temper-catalogue-name",
+        b"temper-catalogue-foot",
+        b"temper-catalogue-foot-acts",
+        b"temper-catalogue-status",
+        b"temper-catalogue-note",
+        b"temper-catalogue-guard",
         b"temper-reserved-1041",
         b"temper-reserved-1042",
         b"temper-reserved-1043",
@@ -2618,6 +2618,29 @@ pub const NEW_CHAT_PROMPT: Style = Style { owner: owner(), token: 998 };
 pub const NEW_CHAT_FOOT: Style = Style { owner: owner(), token: 999 };
 pub const HOW_OPTIONAL: Style = Style { owner: owner(), token: 1000 };
 pub const HOW_KICKER: Style = Style { owner: owner(), token: 1001 };
+
+// Choosing ways (temper/docs/design/client/web/look-settings.md, 1).
+pub const CATALOGUE_LAYOUT: Style = Style { owner: owner(), token: 1020 };
+pub const CATALOGUE_TABS: Style = Style { owner: owner(), token: 1021 };
+pub const CATALOGUE_TAB: Style = Style { owner: owner(), token: 1022 };
+pub const CATALOGUE_SELECTED: Style = Style { owner: owner(), token: 1023 };
+pub const CATALOGUE_PANE: Style = Style { owner: owner(), token: 1024 };
+pub const CATALOGUE_MUTED: Style = Style { owner: owner(), token: 1025 };
+pub const CATALOGUE_REMOVED: Style = Style { owner: owner(), token: 1026 };
+pub const CATALOGUE_PILL: Style = Style { owner: owner(), token: 1027 };
+pub const CATALOGUE_LINE: Style = Style { owner: owner(), token: 1028 };
+pub const CATALOGUE_PANE_HEAD: Style = Style { owner: owner(), token: 1029 };
+pub const CATALOGUE_ACTS: Style = Style { owner: owner(), token: 1030 };
+pub const CATALOGUE_QUIET: Style = Style { owner: owner(), token: 1031 };
+pub const CATALOGUE_PATH: Style = Style { owner: owner(), token: 1032 };
+pub const CATALOGUE_GALLERY: Style = Style { owner: owner(), token: 1033 };
+pub const CATALOGUE_GALLERY_ROW: Style = Style { owner: owner(), token: 1034 };
+pub const CATALOGUE_NAME: Style = Style { owner: owner(), token: 1035 };
+pub const CATALOGUE_FOOT: Style = Style { owner: owner(), token: 1036 };
+pub const CATALOGUE_FOOT_ACTS: Style = Style { owner: owner(), token: 1037 };
+pub const CATALOGUE_STATUS: Style = Style { owner: owner(), token: 1038 };
+pub const CATALOGUE_NOTE: Style = Style { owner: owner(), token: 1039 };
+pub const CATALOGUE_GUARD: Style = Style { owner: owner(), token: 1040 };
 
 // The ways rail (temper/docs/design/client/web/look-settings.md, 1).
 pub const WAY_RAIL: Style = Style { owner: owner(), token: 1070 };

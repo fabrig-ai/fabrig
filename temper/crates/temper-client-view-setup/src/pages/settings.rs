@@ -56,7 +56,6 @@ pub fn how_work_runs(
     if !missing(b, root, w, bindings, project) {
         b.open(Role::Slot);
         b.style(look::SETTINGS_BODY);
-        super::how::path(b, root, w, bindings, project);
         super::ways_edit::draw(b, root, w, bindings, project);
         super::how::reaches(b, root, w, bindings, forge, project);
         super::how::rules(b, root, w, bindings, project);

@@ -1,135 +1,403 @@
-//! The offered order and its Save on How work runs (temper/docs/design/client/pages/settings-workflow.md, 1).
+//! The offered catalogue and gallery (temper/docs/design/client/pages/settings-workflow.md, 1).
 use crate::{
     bindings::Bindings,
     look,
-    words::{Word, Words},
+    words::{Shell, Word, Words},
 };
-use skein_ui::{Builder, Role, Run, phrases::Hole};
+use alloc::boxed::Box;
+use core::hash::Hasher;
+use skein_lib::{List, StateHasher};
+use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
     pages::{
         Act,
-        project_ways::{self, Edit, Preview},
+        chats::ASKING_TEMPLATE,
+        project_ways::{self as ways, ProjectWays, Removal},
     },
 };
+use temper_client_protocol_wire::v1 as w;
 
-pub(super) fn draw(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
+mod foot;
+
+struct Row<'a> {
+    name: &'a [u8],
+    headline: &'a [u8],
+    line: Option<&'a [u8]>,
+    path: Option<&'a w::BranchPath>,
+    faults: &'a [Box<[u8]>],
+    removed: bool,
+}
+
+pub(super) fn draw(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32) {
     let Some(ways) = root.pages().project_ways() else { return };
-    let edit = ways.edit();
-    let offered = ways.offered();
-    if offered.is_empty()
-        && let Edit::Clean = edit
+    let project_name = super::settings::project_name(root, words, project);
+    let title = words.say(Word::CatalogueIn, &[Hole::Name(project_name)]);
+    super::settings::section_head(b, &title);
+    let panel = match ways.state() {
+        ways::State::Shown(panel) if ways.too_large(root.client()).is_none() => Some(panel.as_ref()),
+        ways::State::Shown(_) | ways::State::Loading | ways::State::Ended => None,
+    };
+    let catalogue = if let Some(panel) = panel
+        && (panel.written_default.is_some() || !panel.offered.is_empty())
     {
-        return;
-    }
-    super::settings::section_head(b, &w.say(Word::WaysOffered, &[]));
-    b.close();
-    if let Edit::Draft(draft) = edit {
-        for (index, name) in draft.offer().iter().enumerate() {
-            row(b, w, bindings, project, name, index != 0);
-        }
+        let source = if panel.own_ways { Word::CatalogueOwn } else { Word::CatalogueStock };
+        let count = u64::from(panel.offered.len());
+        text(b, Role::Text, &words.say(source, &[Hole::Number(count)]), look::CATALOGUE_MUTED);
+        Some(panel)
     } else {
-        let movable = ways.can_edit_order() && edit.sending().is_none();
-        for (index, row_value) in offered.iter().enumerate() {
-            row(b, w, bindings, project, &row_value.name, index != 0 && movable);
-        }
+        None
+    };
+    b.close();
+    if let Some(catalogue) = catalogue {
+        draw_catalogue(b, root, words, bindings, project, ways, catalogue, &title);
+    } else if let Some(refused) = ways.too_large(root.client()) {
+        crate::common::too_large::part(b, words, &title, refused);
+    } else if let ways::State::Ended | ways::State::Shown(_) = ways.state() {
+        foot::line(b, &words.say(Word::WaysEnded, &[]));
     }
-    status(b, root, w, bindings, project, edit);
+    foot::draw(b, root, words, bindings, project, ways, panel, catalogue.is_some());
     b.close();
 }
 
-fn row(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32, name: &[u8], movable: bool) {
+#[expect(clippy::too_many_arguments, reason = "the catalogue shares the frame's bindings and project")]
+fn draw_catalogue(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    ways: &ProjectWays,
+    panel: &w::WaysPanel,
+    title: &[u8],
+) {
+    let editable = ways.can_edit(root.client());
+    let ask = editable
+        && match root.pages().me(root.client()) {
+            Some(me) => jig_client::shapes::template(me, project, ASKING_TEMPLATE).is_some(),
+            None => false,
+        };
+    let shown = rows(ways, panel);
+    if !shown.is_empty() {
+        let selected = ways.selected();
+        b.open(Role::Slot);
+        b.style(look::CATALOGUE_LAYOUT);
+        b.open(Role::Tabs);
+        b.name(title);
+        b.style(look::CATALOGUE_TABS);
+        for row in &shown {
+            tab(b, words, bindings, project, row, selected == Some(row.name));
+        }
+        b.close();
+        let mut earlier = false;
+        for row in &shown {
+            if selected == Some(row.name) {
+                pane(b, words, bindings, project, ways, row, &shown, editable, ask, earlier);
+                break;
+            }
+            earlier |= !row.removed;
+        }
+        b.close();
+    }
     b.open(Role::Slot);
-    b.style(look::SETTINGS_SETTING);
-    crate::cards::text(b, Role::Text, name);
-    if movable {
-        button(
+    b.style(look::CATALOGUE_NOTE);
+    crate::cards::text(b, Role::Heading { level: 3 }, &words.say(Word::CatalogueYourOwn, &[]));
+    text(b, Role::Paragraph, &words.say(Word::CatalogueDescribeLine, &[]), look::CATALOGUE_MUTED);
+    if ask {
+        super::settings::button_to(
             b,
-            &w.say(Word::WaysMoveEarlier, &[Hole::Name(name.into())]),
-            bindings,
-            Act::WaysEdit { project, act: project_ways::Act::MoveEarlier { name: name.into() } },
+            &words.say(Word::CatalogueDescribe, &[]),
+            bindings.insert(Act::Go { address: Address::Ask { project } }),
+            false,
         );
     }
     b.close();
+    gallery(b, words, bindings, project, ways, panel, editable);
 }
 
-fn button(b: &mut Builder, name: &[u8], bindings: &mut Bindings, act: Act) {
+#[expect(clippy::manual_find, reason = "step code uses a loop to find the row by name")]
+fn find_row<'a>(rows: &'a [w::WayRow], name: &[u8]) -> Option<&'a w::WayRow> {
+    for row in rows {
+        if row.name.as_ref() == name {
+            return Some(row);
+        }
+    }
+    None
+}
+
+fn from_row(row: &w::WayRow, removed: bool, path: bool) -> Row<'_> {
+    Row {
+        name: &row.name,
+        headline: if row.headline.is_empty() { &row.name } else { &row.headline },
+        line: row.line.as_deref(),
+        path: if path { row.path.as_ref() } else { None },
+        faults: row.faults.as_slice(),
+        removed,
+    }
+}
+
+fn rows<'a>(ways: &'a ProjectWays, panel: &'a w::WaysPanel) -> List<Row<'a>> {
+    let Some(draft) = ways.edit().draft() else {
+        let mut shown = List::with_capacity(panel.offered.len());
+        for row in &panel.offered {
+            shown.push(from_row(row, false, true)).ok().expect("one row per offer");
+        }
+        return shown;
+    };
+    let answered = if let Some(answer) = draft.answer() { answer.ways.as_slice() } else { &[] };
+    let mut shown = List::with_capacity(u32::try_from(draft.picks().len()).expect("bounded picks"));
+    for pick in draft.picks() {
+        let name = &pick.name;
+        let row = if let Some(row) = find_row(answered, name) {
+            from_row(row, false, true)
+        } else if let Some(row) = find_row(panel.offered.as_slice(), name) {
+            from_row(row, pick.removed, pick.removed)
+        } else {
+            let mut line = None;
+            let mut path = None;
+            for entry in &panel.gallery {
+                if entry.name == *name {
+                    line = Some(entry.line.as_ref());
+                    if pick.removed {
+                        path = entry.path.as_ref();
+                    }
+                    break;
+                }
+            }
+            Row { name, headline: name, line, path, faults: &[], removed: pick.removed }
+        };
+        shown.push(row).ok().expect("one row per pick");
+    }
+    shown
+}
+
+fn tab(b: &mut Builder, words: &Words, bindings: &mut Bindings, project: u32, row: &Row<'_>, selected: bool) {
+    let mut named = StateHasher::new();
+    named.write(row.name);
+    b.open(Role::Slot);
+    b.key(skein_ui::Key { owner: look::owner(), kind: 106, a: u64::from(project), b: named.finish() });
+    b.open(Role::Tab);
+    b.style(look::CATALOGUE_TAB);
+    if selected {
+        b.state(State::Selected);
+        b.style(look::CATALOGUE_SELECTED);
+    }
+    b.name(row.headline);
+    b.text(Run::Plain, row.headline);
+    b.bind(bindings.insert(Act::WaysEdit { project, act: ways::Act::Select { name: row.name.into() } }));
+    if row.removed {
+        text(b, Role::Text, &words.say(Word::CatalogueRemoved, &[]), look::CATALOGUE_PILL);
+    }
+    b.close();
+    if words.shell == Shell::Terminal
+        && let Some(line) = row.line
+    {
+        way_line(b, row, line);
+    }
+    for fault in row.faults {
+        foot::line(b, fault);
+    }
+    b.close();
+}
+
+#[expect(clippy::too_many_arguments, reason = "one pane projects the selected way and its available acts")]
+fn pane(
+    b: &mut Builder,
+    words: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    ways: &ProjectWays,
+    row: &Row<'_>,
+    shown: &List<Row<'_>>,
+    editable: bool,
+    ask: bool,
+    earlier: bool,
+) {
+    b.open(Role::Group);
+    b.name(row.headline);
+    b.style(look::CATALOGUE_PANE);
+    b.open(Role::Slot);
+    b.style(look::CATALOGUE_PANE_HEAD);
+    if words.shell == Shell::Browser
+        && let Some(line) = row.line
+    {
+        way_line(b, row, line);
+    }
+    if editable {
+        b.open(Role::Slot);
+        b.style(look::CATALOGUE_ACTS);
+        row_acts(b, words, bindings, project, ways, row, ask, earlier);
+        b.close();
+    }
+    b.close();
+    if let Some(path) = row.path {
+        let mut paths = List::with_capacity(shown.len());
+        for other in shown {
+            if other.name != row.name
+                && let Some(path) = other.path
+            {
+                paths.push(path).expect("at most one path per shown way");
+            }
+        }
+        b.open(Role::Slot);
+        if row.removed {
+            b.style(look::CATALOGUE_REMOVED);
+        }
+        selected_path(b, path, paths.as_slice(), words);
+        b.close();
+    }
+    b.close();
+}
+
+fn way_line(b: &mut Builder, row: &Row<'_>, line: &[u8]) {
+    text(b, Role::Paragraph, line, if row.removed { look::CATALOGUE_REMOVED } else { look::CATALOGUE_LINE });
+}
+
+/// The selected pane's path seam. Every available alternative shares its axis-label clearance.
+fn selected_path(b: &mut Builder, path: &w::BranchPath, _all_paths: &[&w::BranchPath], _words: &Words) {
+    b.open(Role::List);
+    b.style(look::CATALOGUE_PATH);
+    b.name(&path.branch);
+    for stop in &path.stops {
+        crate::cards::text(b, Role::Item, &stop.words);
+    }
+    b.close();
+}
+
+#[expect(clippy::too_many_arguments, reason = "the offered acts share the panel permissions and selection")]
+fn row_acts(
+    b: &mut Builder,
+    words: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    ways: &ProjectWays,
+    row: &Row<'_>,
+    ask: bool,
+    earlier: bool,
+) {
+    let name = row.name;
+    if row.removed {
+        let act = if ways.room() { Some(ways::Act::Restore { name: name.into() }) } else { None };
+        quiet(b, &words.say(Word::CatalogueRestore, &[]), act, None, bindings, project);
+        return;
+    }
+    if earlier {
+        let label = words.say(Word::WaysMoveEarlier, &[Hole::Name(name.into())]);
+        let caption = words.say(Word::CatalogueMove, &[]);
+        open_quiet(b, &label, Some(ways::Act::MoveEarlier { name: name.into() }), bindings, project);
+        b.text(Run::Plain, &caption);
+        b.close();
+    }
+    if ask {
+        let prompt = words.say(Word::CatalogueAsk, &[Hole::Name(name.into())]);
+        quiet(
+            b,
+            &words.say(Word::CatalogueChange, &[]),
+            Some(ways::Act::Change { name: name.into(), words: prompt }),
+            None,
+            bindings,
+            project,
+        );
+    }
+    let (act, reason) = match ways.removal(name) {
+        Removal::Allowed => (Some(ways::Act::Remove { name: name.into() }), None),
+        Removal::LastExit => (None, Some(words.say(Word::CatalogueLastExit, &[]))),
+        Removal::Unknown => (None, None),
+    };
+    quiet(b, &words.say(Word::CatalogueRemove, &[]), act, reason.as_deref(), bindings, project);
+}
+
+fn open_quiet(b: &mut Builder, name: &[u8], act: Option<ways::Act>, bindings: &mut Bindings, project: u32) {
     b.open(Role::Button);
-    b.style(look::SETTINGS_BTN);
+    b.style(look::CATALOGUE_QUIET);
     b.name(name);
-    b.bind(bindings.insert(act));
+    if let Some(act) = act {
+        b.bind(bindings.insert(Act::WaysEdit { project, act }));
+    } else {
+        b.state(State::Disabled);
+    }
+}
+
+fn quiet(
+    b: &mut Builder,
+    name: &[u8],
+    act: Option<ways::Act>,
+    reason: Option<&[u8]>,
+    bindings: &mut Bindings,
+    project: u32,
+) {
+    open_quiet(b, name, act, bindings, project);
+    if let Some(reason) = reason {
+        b.style(look::CATALOGUE_GUARD);
+        b.description(reason);
+    }
     b.text(Run::Plain, name);
     b.close();
 }
 
-fn status(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, edit: &Edit) {
-    match edit {
-        Edit::Clean => {}
-        Edit::Draft(draft) => match draft.preview() {
-            Preview::Reading(_) => line(b, &w.say(Word::WaysPreviewing, &[])),
-            Preview::Unavailable => line(b, &w.say(Word::WaysPreviewUnavailable, &[])),
-            Preview::Ready(preview) => {
-                button(
-                    b,
-                    &w.say(Word::Save, &[]),
-                    bindings,
-                    Act::WaysEdit { project, act: project_ways::Act::Save { preview: *preview } },
-                );
-            }
-            Preview::Faulted(answer) => {
-                for way in &answer.ways {
-                    for fault in &way.faults {
-                        line(b, fault);
-                    }
-                }
-                for fault in &answer.faults {
-                    line(b, fault);
-                }
-                more(b, w, answer.past);
-            }
-        },
-        Edit::Pending(_) => line(b, &w.say(Word::WaysSaving, &[])),
-        Edit::Opened(task) => super::settings::button_to(
-            b,
-            &w.say(Word::WaysReviewChange, &[]),
-            bindings.insert(Act::Go { address: Address::Task { task: *task } }),
-            false,
-        ),
-        Edit::Pushed(result) => {
-            let branch = skein_lib::bytes::utf8_replaced(&result.branch);
-            line(
-                b,
-                &w.say(
-                    Word::WaysPushed,
-                    &[
-                        Hole::Name(branch.clone()),
-                        Hole::Name(super::settings::project_name(root, w, project)),
-                        Hole::Name(branch),
-                    ],
-                ),
-            );
-        }
-        Edit::Refused(refused) => {
-            line(b, &w.say(Word::WaysSaveRefused, &[]));
-            for fault in &refused.faults {
-                line(b, fault);
-            }
-            more(b, w, refused.past);
-        }
-        Edit::CoreRefused(refusal) => {
-            line(b, &w.say(Word::WaysSaveRefused, &[]));
-            line(b, refusal);
-        }
-        Edit::Unconfirmed => line(b, &w.say(Word::WaysSaveUnconfirmed, &[])),
+fn gallery(
+    b: &mut Builder,
+    words: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    ways: &ProjectWays,
+    panel: &w::WaysPanel,
+    editable: bool,
+) {
+    if panel.gallery.is_empty() {
+        return;
     }
+    b.open(Role::Slot);
+    b.style(look::CATALOGUE_NOTE);
+    crate::cards::text(b, Role::Heading { level: 3 }, &words.say(Word::CatalogueGallery, &[]));
+    text(b, Role::Paragraph, &words.say(Word::CatalogueGalleryLine, &[]), look::CATALOGUE_MUTED);
+    b.open(Role::List);
+    b.style(look::CATALOGUE_GALLERY);
+    for entry in &panel.gallery {
+        if find_row(panel.offered.as_slice(), &entry.name).is_some() {
+            continue;
+        }
+        b.open(Role::Item);
+        b.style(look::CATALOGUE_GALLERY_ROW);
+        text(b, Role::Text, &entry.name, look::CATALOGUE_NAME);
+        text(b, Role::Paragraph, &entry.line, look::CATALOGUE_MUTED);
+        if let Some(needs) = &entry.needs {
+            text(b, Role::Text, needs, look::CATALOGUE_MUTED);
+        } else {
+            gallery_act(b, words, bindings, project, ways, entry, editable);
+        }
+        b.close();
+    }
+    b.close();
+    b.close();
 }
 
-fn more(b: &mut Builder, w: &Words, past: u32) {
-    if past != 0 {
-        line(b, &w.say(Word::WaysMoreFaults, &[Hole::Number(u64::from(past))]));
-    }
+fn gallery_act(
+    b: &mut Builder,
+    words: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    ways: &ProjectWays,
+    entry: &w::GalleryRow,
+    editable: bool,
+) {
+    let tag = match entry.kind {
+        w::GalleryKind::Defaults => Word::CatalogueDefaults,
+        w::GalleryKind::Floor => Word::CatalogueFloor,
+        w::GalleryKind::Grant => Word::CatalogueGrant,
+        w::GalleryKind::Way => {
+            if let Some(draft) = ways.edit().draft()
+                && draft.offer().contains(&entry.name)
+            {
+                text(b, Role::Text, &words.say(Word::CatalogueAdded, &[]), look::CATALOGUE_PILL);
+            } else if editable && ways::gallery_addable(entry) {
+                let act = if ways.room() { Some(ways::Act::Add { name: entry.name.clone() }) } else { None };
+                quiet(b, &words.say(Word::CatalogueAdd, &[]), act, None, bindings, project);
+            }
+            return;
+        }
+    };
+    text(b, Role::Text, &words.say(tag, &[]), look::CATALOGUE_MUTED);
 }
 
-fn line(b: &mut Builder, words: &[u8]) {
-    crate::cards::text(b, Role::Paragraph, words);
-}
+use super::settings::text;
