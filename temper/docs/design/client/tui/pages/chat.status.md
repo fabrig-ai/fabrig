@@ -14,4 +14,9 @@
   conversation as Codex's does in a terminal's normal screen, whose
   scrollback takes it away too. The goal's designer's choice,
   2026-12-04.
+- **Not yet:** 1, *a delegate's start and end* and *a card*: a delegate
+  is a card after the conversation's last line, whatever its state, and
+  no line stands at its call or its end [in flight: change 35164].
+- **Not yet:** 1, *The working row*, *While the chat waits*: the row
+  says "waiting on 1 delegate" [in flight: change 35167].
 

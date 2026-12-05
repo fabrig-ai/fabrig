@@ -1,6 +1,10 @@
 # box: status
 
-2026-11-29. Where the tree's code lags or departs from [box.md](box.md).
+2026-12-05. Where the tree's code lags or departs from [box.md](box.md).
+
+- **Not yet:** 11, *Its tests*: the working sitting's stories wait on
+  the chat drawn "waiting on 1 delegate", not on its waiting row [in
+  flight: change 35167].
 
 
 - **Not yet:** *`/log`*: in front, Enter on the welcome's box

@@ -20,6 +20,9 @@
   a space in the box, the caret after it, where it goes to its place
   not yet started; no such place is drawn or kept [in flight: change
   4200].
+- **Not yet:** 2, *The TUI's own commands* and *`/help`'s note*: no
+  `/waiting`, and `/help` says no "Ctrl-g shows what it waits on" [in
+  flight: change 35171].
 
 The document's shared words and lists, Home's template-5 composer,
 launchpad and chat, question choices and command handling have no known

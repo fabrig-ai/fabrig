@@ -18,3 +18,8 @@
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
+- **Not yet:** *Its regions*: no `tui-waits-on` [in flight: change
+  35167].
+- **Not yet:** *Its regions* and *Its tokens*: a talk's head is drawn in
+  `tui-top`, with `tui-title` and `tui-address` in its border [in
+  flight: change 35160].

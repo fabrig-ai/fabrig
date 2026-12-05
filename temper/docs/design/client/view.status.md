@@ -1,6 +1,12 @@
 # view: status
 
-2026-12-03. Where the tree's code lags or departs from [view.md](view.md).
+2026-12-05. Where the tree's code lags or departs from [view.md](view.md).
+
+- **Not yet:** 5, *In the terminal*: the page watches no task a `start`
+  call names [in flight: change 35162].
+- **Not yet:** 5, *In the terminal*: the TUI draws a delegate as a card
+  after the window's last line, and no line at its call or its end [in
+  flight: change 35164].
 
 
 
