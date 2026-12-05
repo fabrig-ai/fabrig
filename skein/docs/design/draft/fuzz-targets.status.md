@@ -8,4 +8,3 @@
   - 5: `skein/docs/design/oauth/issuer.md`, 9 says nothing of fuzzing.
   - 3: `skein/docs/design/testing/layout.md`, 1 names no world's `fuzz/`.
   - 6: the run's design, a `design.md` under `tools/fuzz/`, is not written.
-- **Open:** whether every workspace build compiles libFuzzer's C++; whether the milestone runs each target for 60 seconds; libFuzzer's limits and the default time (Open questions).
