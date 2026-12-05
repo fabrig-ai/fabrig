@@ -1218,7 +1218,7 @@ fn stored_window(transcript: Box<[u8]>, payload: u32) -> engine_store::Answer {
 
 #[test]
 fn a_committed_display_summary_cannot_cut_the_exact_window_or_its_saturated_brief() {
-    use jig_protocol_store_kit::transcript::{SUMMARY_MARKER, responses_turn};
+    use smith_protocol_channel_fixtures::transcript::{SUMMARY_MARKER, responses_turn};
 
     let mut words = skein_lib::bytes::zeroed(usize::try_from(engine::TRANSCRIPT_TAIL_BYTES).unwrap());
     words.fill(b'w');

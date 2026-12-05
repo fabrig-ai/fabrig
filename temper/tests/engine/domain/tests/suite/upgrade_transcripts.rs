@@ -168,7 +168,7 @@ fn display_wake(
 
 #[test]
 fn recovered_display_bytes_change_neither_the_fresh_brief_nor_the_resumed_parts() {
-    use jig_protocol_store_kit::transcript::{SUMMARY_MARKER, responses_turn};
+    use smith_protocol_channel_fixtures::transcript::{SUMMARY_MARKER, responses_turn};
 
     let words = vec![b'w'; usize::try_from(engine::TRANSCRIPT_TAIL_BYTES).unwrap()];
     let ordinary = responses_turn(&words, "", 1);
