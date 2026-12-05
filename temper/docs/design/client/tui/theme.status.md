@@ -18,6 +18,3 @@
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
-- **Not yet:** 1 and 2: no amber in the palette, no region `tui-tabs`,
-  and none of the launchpad's tab, state and need tokens; `tui-left-off`
-  not yet `tui-rows` [in flight: change 34329].
