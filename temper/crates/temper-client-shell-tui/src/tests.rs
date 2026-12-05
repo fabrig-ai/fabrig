@@ -103,6 +103,8 @@ fn start_look(host: &mut Host, credential: Option<Secret>, background: Option<Rg
     start_at(host, credential, background, boxed, crate::start::testing::origin(), None)
 }
 
+const START_SIZE: Size = Size { columns: 80, rows: 24 };
+
 fn start_at(
     host: &mut Host,
     credential: Option<Secret>,
@@ -116,7 +118,7 @@ fn start_at(
         box_log: Box::default(),
         site: Box::default(),
         front: false,
-        size: Size { columns: 80, rows: 24 },
+        size: START_SIZE,
         scheme: Some(Scheme::Dark),
         background,
         plain: false,
@@ -1648,6 +1650,61 @@ fn the_live_hosts_due_draws_the_launchpad_sections() {
     let drawn = text(&mut host);
     assert!(!drawn.contains("Reading Project…"), "{drawn}");
     assert!(drawn.lines().any(|line| line.trim() == "Start"), "{drawn}");
+}
+
+// Three header rows, three box rows, and the quiet line.
+const LAUNCHPAD_BANDS: u16 = 7;
+
+#[test]
+fn the_first_launchpad_frame_tells_the_tui_its_body_rows() {
+    let mut host = started_launchpad();
+    host.frame();
+    let rows = START_SIZE.rows - LAUNCHPAD_BANDS;
+    assert_eq!(host.focus.rows, rows);
+    assert_eq!(host.state().body_rows(), rows);
+    assert_eq!(host.laid_for, [0, rows]);
+}
+
+fn framed_launchpad() -> Host {
+    let mut host = started_launchpad();
+    host.frame();
+    host
+}
+
+#[test]
+fn resizing_lays_the_launchpad_for_its_new_body_rows() {
+    const RESIZED: Size = Size { columns: 110, rows: 32 };
+    let mut host = framed_launchpad();
+    host.report(Report::Resize(RESIZED));
+    host.frame();
+    // These bands are the same height at both widths.
+    let rows = RESIZED.rows - LAUNCHPAD_BANDS;
+    assert_eq!(host.laid_for, [START_SIZE.rows - LAUNCHPAD_BANDS, rows]);
+    assert_eq!(host.state().body_rows(), rows);
+    assert_eq!(host.focus.rows, rows);
+}
+
+#[test]
+fn a_wrapping_box_takes_one_row_from_the_body() {
+    // The box needs two columns for its prompt and one for the caret.
+    const ONE_LINE: usize = START_SIZE.columns as usize - 3;
+    let mut host = started_launchpad();
+    typed(&mut host, &[b'x'; ONE_LINE]);
+    host.frame();
+    host.report(Report::Key(Key::Char('x')));
+    host.frame();
+    let before = START_SIZE.rows - LAUNCHPAD_BANDS;
+    assert_eq!(host.state().body_rows(), before - 1);
+    assert_eq!(host.laid_for, [before, before - 1]);
+}
+
+#[test]
+fn the_commands_list_takes_rows_from_the_body() {
+    let mut host = framed_launchpad();
+    let before = host.state().body_rows();
+    host.report(Report::Key(Key::Char('/')));
+    host.frame();
+    assert!(host.state().body_rows() < before);
 }
 
 const NEWEST: u64 = 9;

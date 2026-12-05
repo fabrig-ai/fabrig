@@ -37,6 +37,7 @@ pub struct Tui {
     revision: u64,
     written: u64,
     columns: u16,
+    body_rows: u16,
     aside: Option<ObjectKey>,
     offers_aside: Map<u64, u32>,
     offer_refusal_aside: Option<(u64, usize)>,
@@ -219,6 +220,10 @@ pub enum Told {
     Size {
         columns: u16,
     },
+    /// The rows left after laying the window's top and bottom bands.
+    Body {
+        rows: u16,
+    },
     Went,
     LaunchpadHidden {
         project: u32,
@@ -361,6 +366,7 @@ impl Tui {
             revision: 0,
             written: 0,
             columns: 0,
+            body_rows: 0,
             aside: None,
             offers_aside: Map::uncapped(),
             offer_refusal_aside: None,
@@ -507,6 +513,11 @@ impl Tui {
     #[must_use]
     pub const fn columns(&self) -> u16 {
         self.columns
+    }
+    /// Rows available to the body in the last frame, or zero before the first frame.
+    #[must_use]
+    pub const fn body_rows(&self) -> u16 {
+        self.body_rows
     }
     #[must_use]
     pub const fn aside(&self) -> Option<ObjectKey> {
@@ -1074,6 +1085,11 @@ impl Tui {
             Told::Size { columns } => {
                 let changed = self.columns != columns;
                 self.columns = columns;
+                changed
+            }
+            Told::Body { rows } => {
+                let changed = self.body_rows != rows;
+                self.body_rows = rows;
                 changed
             }
             Told::Closing { chat } => {
