@@ -672,11 +672,15 @@ fn a_deployments_proposal_shows_in_each_project_its_owner_owns() {
         see_proposal(&mut world, person);
         assert_eq!(rail(&world, person, project), 1);
     }
+    // A shell steps the link's queued callbacks in order from one read, before drawing again.
+    world.front().batch_link_callbacks(person);
     world.go(person, project_inbox(3));
     world.run(jig_client_kit::harness::Until::Steps(64));
     let root = world.root(person).person();
-    assert!(root.pages().inbox().unwrap().delivered(root.client()));
-    assert!(root.pages().inbox().unwrap().cards.is_empty());
+    let inbox = root.pages().inbox().unwrap();
+    assert!(inbox.delivered(root.client()));
+    assert!(inbox.known(), "project 3's filtered needs answered whole");
+    assert!(inbox.cards.is_empty());
     assert_eq!(rail(&world, person, 3), 0);
     let inbox = text(&mut world, agent, &[b"inbox", b"--json"]);
     assert!(inbox.contains("\"projects\":[1,2]"), "{inbox}");

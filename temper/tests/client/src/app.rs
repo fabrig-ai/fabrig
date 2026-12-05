@@ -56,8 +56,18 @@ pub enum View {
 #[derive(Debug)]
 pub enum Event {
     Root(domain::Event),
-    Call { number: u32, call: temper_client_tools::jig::call::Call, json: bool, value: Option<skein_lib::Secret> },
-    Start { address: Address, kept: List<skein_lib::RequestRecord<jig_client::Held>> },
+    /// A person's watch and read callbacks, in link order from one fixture poll.
+    LinkBatch(Vec<jig_client::Up>),
+    Call {
+        number: u32,
+        call: temper_client_tools::jig::call::Call,
+        json: bool,
+        value: Option<skein_lib::Secret>,
+    },
+    Start {
+        address: Address,
+        kept: List<skein_lib::RequestRecord<jig_client::Held>>,
+    },
 }
 impl From<domain::Event> for Event {
     fn from(event: domain::Event) -> Self {
@@ -69,9 +79,32 @@ impl Event {
     pub fn root(&self) -> Option<&domain::Event> {
         match self {
             Self::Root(event) => Some(event),
-            Self::Start { .. } | Self::Call { .. } => None,
+            Self::Start { .. } | Self::Call { .. } | Self::LinkBatch(_) => None,
         }
     }
+}
+
+fn link_receipts(up: &jig_client::Up) -> Vec<Receipt> {
+    let mut receipts = observe::up_received(up);
+    if let jig_client::Up::ReadDone {
+        result:
+            jig_client::Readout::Jig(jig_client::contract::ReadResult::Value(jig_client::contract::ReadValue::Task(task))),
+        ..
+    }
+    | jig_client::Up::Watched {
+        event:
+            jig_client::contract::WatchEvent::Document { value: jig_client::contract::Delivery::Task(task), .. }
+            | jig_client::contract::WatchEvent::Delivered(jig_client::contract::Delivery::Task(task)),
+        ..
+    } = up
+        && let Some(hold) = &task.hold
+    {
+        receipts.push(Receipt::Card {
+            key: observe::key(jig_client::contract::ObjectKey::Escalation(task.chip.task)),
+            revisions: vec![(2, hold.revision().value)],
+        });
+    }
+    receipts
 }
 
 /// The same small story capacities as ops's jig profile.
@@ -132,6 +165,11 @@ impl App for Temper {
         match event {
             Event::Call { .. } => panic!("person received agent call"),
             Event::Root(event) => domain::step(root, env, event, out),
+            Event::LinkBatch(batch) => {
+                for up in batch {
+                    domain::step(root, env, domain::Event::Client { event: jig_client::Event::Up { up } }, out);
+                }
+            }
             Event::Start { address, kept } => {
                 domain::step(
                     root,
@@ -478,36 +516,12 @@ impl App for Temper {
             return match event {
                 Event::Start { .. } => vec![Receipt::Started],
                 Event::Call { .. } => vec![],
+                Event::LinkBatch(batch) => batch.iter().flat_map(link_receipts).collect(),
                 Event::Root(_) => unreachable!(),
             };
         };
         match event {
-            domain::Event::Client { event: jig_client::Event::Up { up } } => {
-                let mut receipts = observe::up_received(up);
-                if let jig_client::Up::ReadDone {
-                    result:
-                        jig_client::Readout::Jig(jig_client::contract::ReadResult::Value(
-                            jig_client::contract::ReadValue::Task(task),
-                        )),
-                    ..
-                }
-                | jig_client::Up::Watched {
-                    event:
-                        jig_client::contract::WatchEvent::Document {
-                            value: jig_client::contract::Delivery::Task(task), ..
-                        }
-                        | jig_client::contract::WatchEvent::Delivered(jig_client::contract::Delivery::Task(task)),
-                    ..
-                } = up
-                    && let Some(hold) = &task.hold
-                {
-                    receipts.push(Receipt::Card {
-                        key: observe::key(jig_client::contract::ObjectKey::Escalation(task.chip.task)),
-                        revisions: vec![(2, hold.revision().value)],
-                    });
-                }
-                receipts
-            }
+            domain::Event::Client { event: jig_client::Event::Up { up } } => link_receipts(up),
             domain::Event::SignedOut => vec![Receipt::Parked],
             domain::Event::Push(_)
             | domain::Event::Copied { .. }
