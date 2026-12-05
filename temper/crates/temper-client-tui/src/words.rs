@@ -20,6 +20,8 @@ pub enum Word {
     ShowClosed,
     HideClosed,
     NoOpenChats,
+    ChatWaitTag,
+    ChatWaitCount,
     OpenHead,
     ClosedHead,
     NoRoleWorks,
@@ -330,7 +332,7 @@ pub enum Word {
     PaneEitherFolds,
     KeyEscPane,
 }
-pub(crate) const ALL: [Word; 319] = [
+pub(crate) const ALL: [Word; 321] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -341,6 +343,8 @@ pub(crate) const ALL: [Word; 319] = [
     Word::ShowClosed,
     Word::HideClosed,
     Word::NoOpenChats,
+    Word::ChatWaitTag,
+    Word::ChatWaitCount,
     Word::OpenHead,
     Word::ClosedHead,
     Word::NoRoleWorks,
@@ -669,6 +673,7 @@ enum Slot {
     Clock,
     Step,
     Label,
+    DelegateTag,
     Title,
     CopyName,
     CopyPath,
@@ -690,6 +695,7 @@ impl Slot {
             | Self::Clock
             | Self::Step
             | Self::Label
+            | Self::DelegateTag
             | Self::Title
             | Self::CopyName
             | Self::CopyPath
@@ -703,6 +709,8 @@ impl Slot {
             Self::LogLine => crate::limits::LOG_LINE.saturating_mul(3),
             Self::End => 40,
             Self::Title => domain.client.domain.text,
+            // The article and the 32-byte WorkRecipes name (jig client wire).
+            Self::DelegateTag => 3 + 32,
             Self::CopyName => {
                 let forge = &temper_client_protocol_wire::v1::CEILINGS;
                 domain.client.domain.text.max(forge.adoption_name).max(forge.adoption_landing_some).saturating_mul(3)
@@ -743,6 +751,8 @@ impl Word {
             Self::ShowClosed => 420,
             Self::HideClosed => 421,
             Self::NoOpenChats => 422,
+            Self::ChatWaitTag => 470,
+            Self::ChatWaitCount => 471,
             Self::OpenHead => 451,
             Self::ClosedHead => 423,
             Self::NoRoleWorks => 424,
@@ -1125,6 +1135,8 @@ impl Word {
             Self::ReadingBrief => (&[b"Reading ", b"'s brief\xe2\x80\xa6"], &[Slot::Title]),
             Self::YourWorkInFlight => (&[b"Your work in flight"], &[]),
             Self::DirectTasks => (&[b"", b" of ", b""], &[Slot::Number, Slot::Number]),
+            Self::ChatWaitTag => (&[b"waiting on ", b""], &[Slot::DelegateTag]),
+            Self::ChatWaitCount => (&[b"waiting on ", b""], &[Slot::Number]),
             Self::CopyHead => (&[b"Its copy of ", b""], &[Slot::CopyName]),
             Self::CopyHeadUnknown => (&[b"Its copy"], &[]),
             Self::CopyFrom => (&[b"from ", b" at ", b""], &[Slot::CopyName, Slot::Label]),

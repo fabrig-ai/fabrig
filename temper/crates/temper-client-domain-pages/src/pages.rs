@@ -1755,11 +1755,13 @@ fn step_with_approvals(
         }
     }
     let checking_chat = !pages.launchpad && home::entry_project(pages).is_some();
-    if let Some(chats) = &mut pages.chats {
+    let chats_changed = if let Some(chats) = &mut pages.chats {
         chats.configure(if chats_offered { work_me } else { None }, project, &env.limits, out);
         chats.check_start(checking_chat, work_me, &mut pages.next, out);
-        chats.reconcile(client);
-    }
+        chats.reconcile(client)
+    } else {
+        false
+    };
     if me.is_some()
         && client.link().state == Link::Live
         && let Some(changes) = &mut pages.changes
@@ -1780,6 +1782,7 @@ fn step_with_approvals(
         inbox.configure(client, &env.limits, out);
         pages.next = pages.next.max(inbox.next);
     }
+    launchpad::configure_lone_delegates(pages, env, client, signed_in, chats_changed, out);
     if let Some(roots) = &mut pages.work_roots {
         roots.retain_parts();
     }
@@ -1977,7 +1980,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if pages.needs.told(&told, client, env.now, env.limits.forge) {
         return true;
     }
-    if pages.projects.told(&told, client, env.limits.forge, out) {
+    if launchpad::lone_delegate_told(pages, &told) || pages.projects.told(&told, client, env.limits.forge, out) {
         return true;
     }
     if pages.decided.told(&told, client, env.limits.forge, out) {
