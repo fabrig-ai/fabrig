@@ -471,10 +471,11 @@ which a frame's text doesn't show.
     person's words an answer replies to have scrolled above the
     conversation's top row, the top row shows them instead: "❯ " and
     their first line, on the band, cut to one row with "…" where longer.
-    Which words: the last person's words, the chat's request among
-    them, whose first row lies above the row the conversation would
-    show first, so that paging up pins the prompt of the turn being
-    read; none while the words' first row is in view, nor above the
+    Which words: those of the turn at the conversation's top row, the
+    last person's words, the chat's request among them, whose first row
+    lies at or above the row the conversation would show first, so that
+    paging up pins the prompt of the turn being read; none where that
+    first row is the top row itself, the words in view, nor above the
     chat's first words. It is a row of the conversation's own, taken
     from it, never covering one: the conversation shows one row fewer
     under it, the same rows from the top while the person reads back
