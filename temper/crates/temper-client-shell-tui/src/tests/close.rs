@@ -766,7 +766,10 @@ fn a_lost_row_close_keeps_its_pick_and_says_why() {
 #[test]
 fn leaving_before_a_row_close_answer_does_not_move_or_notice() {
     let enter = Event::Act { act: Act::Go { address: Address::Chat { task: OLDER } } };
-    for leave in [[enter].as_slice(), [Event::Own { command: Own::Ask }, Event::Back].as_slice()] {
+    for (leave, expected_pick) in [
+        ([enter].as_slice(), None),
+        ([Event::Own { command: Own::Ask }, Event::Back].as_slice(), Some((FIRST_CHAT, true))),
+    ] {
         let mut host = launchpad_close_host(0);
         let exchange = close_from_row(&mut host, FIRST_CHAT);
         for event in leave {
@@ -774,11 +777,13 @@ fn leaving_before_a_row_close_answer_does_not_move_or_notice() {
         }
         let address = host.root.pages().address().clone();
         let focus = host.state().focus();
+        let picked = host.view.picked();
+        assert_eq!(picked, expected_pick);
         done(&mut host, exchange);
         assert!(host.state().notice().is_none());
         assert!(!host.state().closed_chat(NEWEST));
         assert_eq!(host.root.pages().address(), &address);
         assert_eq!(host.state().focus(), focus);
-        assert_eq!(host.view.picked(), None);
+        assert_eq!(host.view.picked(), picked);
     }
 }

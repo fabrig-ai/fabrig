@@ -126,6 +126,7 @@ struct Watched {
 )]
 pub struct Store {
     projects: List<Watched>,
+    background: Option<u32>,
     pub more: bool,
     pub shown: Option<Id>,
     // Session watches count down below the four fixed handles; page-local reads grow up.
@@ -134,7 +135,8 @@ pub struct Store {
 impl Store {
     pub(super) fn new() -> Self {
         Self {
-            projects: List::with_capacity(PROJECTS),
+            projects: List::with_capacity(super::decided::WITH_LAUNCHPAD),
+            background: None,
             more: false,
             shown: None,
             next: u64::MAX.checked_sub(4).expect("reserved findings handles"),
@@ -146,7 +148,11 @@ impl Store {
         let project = card.project?;
         let parsed = question(need)?;
         for held in &self.projects {
-            if held.project != project || held.open_ended || held.group_too_large.is_some() {
+            if self.background == Some(project)
+                || held.project != project
+                || held.open_ended
+                || held.group_too_large.is_some()
+            {
                 continue;
             }
             let document = held.open_document.as_ref()?;
@@ -172,7 +178,8 @@ impl Store {
     }
     fn ready(&self, need: Need<'_>) -> bool {
         let Need::Existing(needs::Need::Card(card)) = need else { return true };
-        if let Some(parsed) = question(need)
+        if self.background != card.project
+            && let Some(parsed) = question(need)
             && !parsed.findings.is_empty()
         {
             for held in &self.projects {
@@ -188,7 +195,8 @@ impl Store {
         let mut refusals = List::with_capacity(self.projects.len());
         if filter.goal.is_none() && (filter.kind.is_none() || filter.kind == Some(Kind::Finding)) {
             for held in &self.projects {
-                if (filter.project.is_none() || filter.project == Some(held.project))
+                if self.background != Some(held.project)
+                    && (filter.project.is_none() || filter.project == Some(held.project))
                     && let Some(refused) = held.too_large
                 {
                     refusals.push(refused).expect("one refusal per watched project");
@@ -224,7 +232,7 @@ impl Store {
     pub fn cards(&self) -> Box<[&Card]> {
         let mut cards = List::with_capacity(CARDS);
         for project in &self.projects {
-            if project.too_large.is_some() {
+            if self.background == Some(project.project) || project.too_large.is_some() {
                 continue;
             }
             for card in &project.cards {
@@ -279,7 +287,8 @@ impl Store {
             return true;
         }
         for held in &self.projects {
-            if (project.is_none() || project == Some(held.project))
+            if self.background != Some(held.project)
+                && (project.is_none() || project == Some(held.project))
                 && held.too_large.is_none()
                 && let Some(document) = &held.document
                 && document.cut
@@ -1020,14 +1029,17 @@ fn shown_route(root: &dyn Root) -> Option<u32> {
     reason = "the store correlates its person's, open findings' and goal menu watches together"
 )]
 pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
-    let wanted = super::decided::wanted(&*root);
+    let mut wanted = super::decided::wanted(&*root);
     let more = match root.pages().me(root.client()) {
         Some(me) => wanted.len() == PROJECTS && me.projects.len() > wanted.len(),
         None => false,
     };
-    let mut groups = Set::with_capacity(PROJECTS);
-    if let Some(inbox) = root.pages().inbox() {
-        for card in &root.pages().needs().open(inbox) {
+    let background = super::decided::keep_launchpad(&mut wanted, root.pages());
+    let capacity = super::decided::WITH_LAUNCHPAD;
+    let mut groups = Set::with_capacity(capacity);
+    let pages = root.pages();
+    for inbox in [pages.inbox(), pages.kept_inbox()].into_iter().flatten() {
+        for card in &pages.needs().open(inbox) {
             if let Some(project) = card.project
                 && wanted.as_slice().contains(&project)
                 && let Some(parsed) = question(Need::Existing(needs::Need::Card(card)))
@@ -1041,10 +1053,10 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
     let mut requests = Queue::uncapped();
     let parts = root.parts();
     let pages = parts.pages;
-    let mut kept = List::with_capacity(PROJECTS);
-    for held in core::mem::replace(&mut pages.needs.findings.projects, List::with_capacity(PROJECTS)).into_boxed() {
+    let mut kept = List::with_capacity(capacity);
+    for held in core::mem::replace(&mut pages.needs.findings.projects, List::with_capacity(capacity)).into_boxed() {
         if wanted.as_slice().contains(&held.project) {
-            kept.push(held).expect("four projects");
+            kept.push(held).expect("page projects and launchpad fit");
         } else {
             requests.push(jig_client::Event::Unwatch { handle: held.handle });
             if let Some(handle) = held.open_handle {
@@ -1077,11 +1089,12 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
                 goals_too_large: None,
                 cards: List::with_capacity(ROWS),
             })
-            .expect("four projects");
+            .expect("page projects and launchpad fit");
             requests.push(jig_client::Event::Watch { handle, subject });
         }
     }
     pages.needs.findings.projects = kept;
+    pages.needs.findings.background = background;
     pages.needs.findings.more = more;
     for held in pages.needs.findings.projects.iter_mut() {
         if groups.contains(&held.project) && held.open_handle.is_none() {

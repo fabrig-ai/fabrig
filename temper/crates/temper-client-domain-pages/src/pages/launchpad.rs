@@ -1,9 +1,224 @@
 //! The TUI's launchpad reads (temper/docs/design/client/tui/pages/launchpad.md, 2 and 7).
-use super::{Pages, Request, Root, Routing, all_home::ACROSS, needs::Need, team};
+use super::{Pages, Request, Root, Routing, all_home::ACROSS, chats, home, inbox, needs, needs::Need, team};
 use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Key, Latest, Outcome, Told, Watchable, contract as c, shapes};
 use skein_lib::{Env, List, Queue, Wall};
+
+/// The launchpad's page reads while another page stands. The foreground owns
+/// its own Home, inbox, composer and team slots.
+#[derive(Debug)]
+pub(super) struct Kept {
+    project: u32,
+    home: home::Home,
+    left_off: LeftOff,
+    inbox: Option<inbox::Inbox>,
+    needs: Option<needs::Project>,
+    chats: Option<chats::Chats>,
+    team: team::Team,
+}
+
+impl Kept {
+    pub(super) fn depart(pages: &mut Pages, address: &Address, out: &mut Queue<Request>) {
+        if pages.kept_launchpad.is_some() && clears(address, pages.kept_project()) {
+            Self::discard(pages, out);
+        }
+        let Address::Home { project } = pages.address else { return };
+        let Some(left_off) = pages.left_off.take() else { return };
+        let mut home = pages.home.take().expect("launchpad owns Home");
+        if clears(address, Some(project)) {
+            home.leave(out);
+            left_off.leave(out);
+            super::leave_project_needs(pages, out);
+            pages.team.leave(out);
+            return;
+        }
+        home.pause_looks();
+        if let Some(chats) = &mut pages.chats {
+            chats.leave_composer();
+        }
+        let mut team = team::Team::default();
+        core::mem::swap(&mut pages.team, &mut team);
+        pages.kept_launchpad = Some(Box::new(Self {
+            project,
+            home,
+            left_off,
+            inbox: pages.inbox.take(),
+            needs: pages.needs.project.take(),
+            chats: pages.chats.take(),
+            team,
+        }));
+    }
+
+    pub(super) fn enter(pages: &mut Pages, project: u32, out: &mut Queue<Request>) {
+        if let Some(kept) = pages.kept_launchpad.take() {
+            assert!(kept.project == project, "a different project's launchpad was left before entry");
+            pages.home = Some(kept.home);
+            pages.left_off = Some(kept.left_off);
+            pages.inbox = kept.inbox;
+            super::leave_project_needs(pages, out);
+            pages.needs.project = kept.needs;
+            if let Some(mut chats) = core::mem::replace(&mut pages.chats, kept.chats) {
+                pages.next = pages.next.max(chats.leave(out));
+            }
+            pages.team.leave(out);
+            pages.team = kept.team;
+        } else {
+            pages.home = Some(home::Home::new(project));
+            if pages.launchpad {
+                pages.left_off = Some(LeftOff::new(project, &mut pages.next));
+                // The composer and /chats use these; To begin also counts Ask temper from them.
+                pages.chats = Some(chats::Chats::new(pages.next));
+                pages.next = pages.next.checked_add(3).expect("launchpad chat handles fit");
+            }
+        }
+    }
+
+    pub(super) fn discard(pages: &mut Pages, out: &mut Queue<Request>) {
+        if let Some(mut kept) = pages.kept_launchpad.take() {
+            kept.home.leave(out);
+            kept.left_off.leave(out);
+            if let Some(project) = kept.needs {
+                project.leave(out);
+            }
+            if let Some(inbox) = kept.inbox {
+                pages.next = pages.next.max(inbox.leave(out));
+            }
+            if let Some(mut chats) = kept.chats {
+                pages.next = pages.next.max(chats.leave(out));
+            }
+            kept.team.leave(out);
+        }
+    }
+
+    pub(super) fn configure(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+        let me = pages.me(client);
+        let Some(kept) = &mut pages.kept_launchpad else { return };
+        kept.left_off.configure(me, &env.limits, out);
+        if me.is_some() {
+            kept.home.watch_status(&mut pages.next, env.limits.forge, out);
+            if kept.needs.is_none() {
+                kept.needs = Some(needs::Project::open(kept.project, &env.limits, &mut pages.next, out));
+            }
+        }
+        if let Some(project) = &kept.needs {
+            configure_inbox(&mut kept.inbox, project, &mut pages.next, env, client, out);
+        }
+        if let Some(chats) = &mut kept.chats {
+            chats.configure(me, Some(kept.project), &env.limits, out);
+            chats.reconcile(client);
+        }
+        if client.link().state == jig_client::Link::Live
+            && let Some(me) = me
+        {
+            kept.team.configure(
+                &Address::Home { project: kept.project },
+                true,
+                me.party.number,
+                env,
+                client,
+                &mut pages.next,
+                out,
+            );
+        }
+    }
+
+    pub(super) fn told(
+        pages: &mut Pages,
+        env: &Env<Limits>,
+        client: &Client,
+        told: &Told,
+        out: &mut Queue<Request>,
+    ) -> bool {
+        let Some(kept) = &mut pages.kept_launchpad else { return false };
+        // Ways is a session watch. A kept Home reads its document without owning its tells.
+        if let Told::Changed { handle } | Told::Ended { handle, .. } = told
+            && *handle == forge::ways::handle()
+        {
+            return false;
+        }
+        if kept.left_off.told(told)
+            || kept.home.told(told, client, env.limits.forge, env.now, out)
+            || kept.team.told(env, client, told, out)
+            || super::receive_project_needs(&mut kept.needs, &mut kept.inbox, &mut pages.next, client, told, out)
+        {
+            return true;
+        }
+        if let Some(chats) = &mut kept.chats
+            && (chats.live_list.page(told, env, &mut pages.next, out)
+                || chats.told(told.clone(), client, &Address::Home { project: kept.project }, out))
+        {
+            return true;
+        }
+        if let Some(inbox) = &mut kept.inbox {
+            inbox.next = inbox.next.max(pages.next);
+            let handled = inbox.told(client, env.now, told.clone(), &env.limits, out);
+            pages.next = inbox.next;
+            return handled;
+        }
+        false
+    }
+
+    pub(super) fn fire(
+        &mut self,
+        now: skein_lib::Time,
+        link: jig_client::Link,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) {
+        self.team.fire(now, out);
+        if let Some(chats) = &mut self.chats {
+            chats.live_list.fire(now, link, next, out);
+        }
+    }
+
+    pub(super) fn next_deadline(&self) -> Option<skein_lib::Time> {
+        let chats = match &self.chats {
+            Some(chats) => chats.live_list.next_deadline(),
+            None => None,
+        };
+        super::activity::earliest(self.team.next_deadline(), chats)
+    }
+}
+
+pub(super) fn configure_inbox(
+    inbox: &mut Option<inbox::Inbox>,
+    project: &needs::Project,
+    next: &mut u64,
+    env: &Env<Limits>,
+    client: &Client,
+    out: &mut Queue<Request>,
+) {
+    if inbox.is_none() {
+        let mut read = inbox::Inbox::for_launchpad(project, *next, &env.limits);
+        if let Some(latest) = project.latest(client) {
+            read.show_launchpad(project, latest, out);
+        }
+        *next = read.next;
+        *inbox = Some(read);
+    }
+}
+
+fn clears(address: &Address, kept: Option<u32>) -> bool {
+    if let Address::Home { project } = address { kept != Some(*project) } else { start_address(address) }
+}
+
+pub(super) fn start_address(address: &Address) -> bool {
+    *address == (Address::Inbox { filter: crate::address::Filter::ALL })
+}
+
+impl Pages {
+    pub(super) fn kept_project(&self) -> Option<u32> {
+        match &self.kept_launchpad {
+            Some(kept) => Some(kept.project),
+            None => None,
+        }
+    }
+
+    pub(super) fn kept_inbox(&self) -> Option<&inbox::Inbox> {
+        self.kept_launchpad.as_ref()?.inbox.as_ref()
+    }
+}
 
 /// Whether the open launchpad Home has whole answers for its start's reads.
 #[must_use]
@@ -28,7 +243,7 @@ pub fn answered(root: &dyn Root, project: u32) -> bool {
 
 /// The selected project's open needs, once its inbox watch has delivered.
 #[must_use]
-pub fn needs(root: &dyn Root, project: u32) -> super::home::Needs {
+pub fn needs(root: &dyn Root, project: u32) -> home::Needs {
     let pages = root.pages();
     if let Some(inbox) = pages.inbox()
         && inbox.filter.project == Some(project)
@@ -37,7 +252,7 @@ pub fn needs(root: &dyn Root, project: u32) -> super::home::Needs {
     {
         return pages.needs().counted(inbox, root.forge().approvals());
     }
-    super::home::Needs::Unknown
+    home::Needs::Unknown
 }
 
 /// The last activity from the list's status watch: unknown until delivered, then a time or no activity.
@@ -202,14 +417,16 @@ fn status_activity(client: &Client, handle: Handle, project: u32, limits: forge:
 /// Keep the asking tasks for the displayed needs, without adding reads to browser Home.
 pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
     let pages = root.pages();
-    let (Some(_), Some(inbox)) = (pages.left_off(), pages.inbox()) else { return };
+    let inbox = if pages.left_off.is_some() { pages.inbox() } else { pages.kept_inbox() };
+    let Some(inbox) = inbox else { return };
     if !inbox.known() {
         return;
     }
     let cards = pages.needs().launchpad_needs(inbox, root.forge().approvals()).map(card_handle);
     let mut requests = Queue::uncapped();
     let pages = root.pages_mut();
-    let inbox = pages.inbox.as_mut().expect("launchpad inbox");
+    let inbox = if let Some(kept) = &mut pages.kept_launchpad { &mut kept.inbox } else { &mut pages.inbox };
+    let inbox = inbox.as_mut().expect("launchpad inbox");
     inbox.next = inbox.next.max(pages.next);
     inbox.launchpad_tasks(&cards, &mut requests);
     pages.next = inbox.next;
@@ -372,7 +589,7 @@ impl Pages {
         let row = self.left_off()?.chat(client, task)?;
         let me = self.me(client)?;
         if row.ended_at.is_some()
-            || super::chats::ended(&row.chip)
+            || chats::ended(&row.chip)
             || row.chip.details.details.live_delegates != 0
             || !super::contains(me, Some(row.project))
         {

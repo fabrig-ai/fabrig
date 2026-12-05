@@ -85,6 +85,17 @@ impl Chats {
             page_answered: false,
         }
     }
+    // A launchpad keeps the lists, not a start's ability to navigate after leaving.
+    pub(super) fn leave_composer(&mut self) {
+        self.start = None;
+        self.opening = None;
+        self.starting_copy = false;
+        self.words = Box::default();
+        self.beyond = 0;
+        self.refusal = None;
+        self.outcome = None;
+        self.copy_refusal = None;
+    }
     pub fn leave(&mut self, out: &mut Queue<Request>) -> u64 {
         self.live_list.end(out);
         for handle in [self.live, self.closed, self.goals] {

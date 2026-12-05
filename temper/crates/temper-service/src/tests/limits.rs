@@ -907,7 +907,7 @@ fn a_room_past_what_the_views_hold_is_refused() {
     let document = engine_overrides(br#""clients.streams":126322568"#);
     let problems = fixtures::named(&document, &jig_protocol_config::Directories::working()).unwrap_err();
     assert_eq!(crate::startup::lines(&problems).as_ref(),
-        b"engine.limits.overrides.clients.streams: must agree with representable watch rooms (clients.streams times 31, with two slots per watch)\n");
+        b"engine.limits.overrides.clients.streams: must agree with representable watch rooms (clients.streams times 48, with two slots per watch)\n");
     let mut settings = fixtures::engine();
     settings.jig.limits.clients.streams = u32::MAX;
     assert!(limits::engine(&settings.jig.limits, &settings.limits).is_none());

@@ -204,6 +204,7 @@ fn client_env() -> Env<client::Limits> {
                 exchanges: 8,
             },
             forge: client::forge::Limits { field_bytes: 256, checks: 8 },
+            launchpad: 0,
             row_uses: 8,
             window_bytes: None,
             opening: client::limits::Opening::Weight,

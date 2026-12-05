@@ -88,11 +88,21 @@ fn a_delegates_tasks_stop_at_the_receivers_bound() {
 #[test]
 fn delegation_watches_leave_room_for_the_chats_other_watches() {
     let mut limits = fixtures::limits();
-    // Trials and a running trial task occupy two session watches.
-    for (reads, watches, expected) in [(16, 18, 11), (2, 18, 2), (16, 5, 0), (16, 4, 0)] {
+    // The browser and terminal have the same room beside their session and page watches.
+    for (reads, watches, launchpad, expected) in [
+        (16, 18, 0, 11),
+        (2, 18, 0, 2),
+        (16, 5, 0, 0),
+        (16, 4, 0, 0),
+        (32, 31, 0, 24),
+        (32, 48, 17, 24),
+        (32, 24, 17, 0),
+        (32, 23, 17, 0),
+    ] {
         limits.client.domain.reads = reads;
         limits.client.domain.watches = watches;
-        assert_eq!(delegation::bound(&limits), expected);
+        limits.launchpad = launchpad;
+        assert_eq!(delegation::bound(&limits), expected, "reads={reads}, watches={watches}, launchpad={launchpad}");
     }
 }
 #[test]

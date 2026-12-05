@@ -409,7 +409,7 @@ fn engine_over_and_stock(
         problems.push(
             Path::root().member(b"limits").member(b"overrides").member(b"clients.streams"),
             config::What::Because(
-                b"must agree with representable watch rooms (clients.streams times 31, with two slots per watch)",
+                b"must agree with representable watch rooms (clients.streams times 48, with two slots per watch)",
             ),
         );
     }

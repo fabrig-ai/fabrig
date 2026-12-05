@@ -62,12 +62,15 @@ fn assert_endpoint_and_profile_edits_are_not_refused(
 }
 
 #[test]
-fn the_browsers_client_bounds_are_the_terminals() {
-    assert_eq!(
-        temper_client_shell_web::limits::client(),
-        temper_client_shell_terminal::limits::native().client,
-        "the browser receives what the terminal does (client/README.md, 2)"
-    );
+fn the_terminal_adds_the_launchpads_room_to_the_browsers() {
+    // The launchpad's room (temper/docs/design/client/tui/pages/launchpad.md, 2).
+    const LAUNCHPAD: u32 = 17;
+    let mut web = temper_client_shell_web::limits::client();
+    let terminal = temper_client_shell_terminal::limits::native().client;
+    web.launchpad += LAUNCHPAD;
+    web.client.domain.watches += LAUNCHPAD;
+    web.client.domain.handles += LAUNCHPAD;
+    assert_eq!(web, terminal, "all other client bounds match");
 }
 
 #[test]

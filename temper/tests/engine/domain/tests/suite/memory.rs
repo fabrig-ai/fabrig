@@ -361,10 +361,10 @@ fn candidate_rosters_waiting_snapshots_keyed_history_and_recovery_fit_counted_me
     meter.check(measured, bound, &limits);
 }
 
-// Measured peaks: 130,053 bytes at 26 watches; 506,965 at 208, including the
+// Measured peaks: 210,837 bytes at 48 watches; 958,861 at 384, including the
 // driver and fake store. 25% headroom, rounded up to two significant digits.
-const ONE_STREAM_WATCH_HEAP_CEILING: u64 = 170_000;
-const EIGHT_STREAM_WATCH_HEAP_CEILING: u64 = 640_000;
+const ONE_STREAM_WATCH_HEAP_CEILING: u64 = 270_000;
+const EIGHT_STREAM_WATCH_HEAP_CEILING: u64 = 1_200_000;
 const WATCH_ROOM_SEED: u64 = 91; // The direct driver's configuration.
 const WATCH_ROOM_PROJECT: u32 = 1; // Walking's seeded project.
 const FIRST_ROOM_WATCH: u64 = 10_000;
@@ -401,17 +401,17 @@ fn watch_room_query(label: u32) -> jig_domain_core::documents::Watched {
 #[test]
 fn a_full_watch_room_fits_its_heap_ceiling() {
     assert_eq!(watch_room_root_heap(1), watch_room_root_heap(8), "unused watch room allocates nothing");
-    for (streams, room, ceiling) in [(1, 26, ONE_STREAM_WATCH_HEAP_CEILING), (8, 208, EIGHT_STREAM_WATCH_HEAP_CEILING)]
-    {
+    for (streams, ceiling) in [(1, ONE_STREAM_WATCH_HEAP_CEILING), (8, EIGHT_STREAM_WATCH_HEAP_CEILING)] {
         for distinct in [false, true] {
-            full_watch_room_peak(streams, room, distinct, ceiling);
+            full_watch_room_peak(streams, distinct, ceiling);
         }
     }
 }
 
-fn full_watch_room_peak(streams: u32, room: u32, distinct: bool, ceiling: u64) {
+fn full_watch_room_peak(streams: u32, distinct: bool, ceiling: u64) {
     use jig_domain_core::documents::Window;
     use temper_engine_domain_world::walking;
+    let room = streams * root::WATCHES_PER_STREAM;
     let mut limits = root::Limits { streams, ..walking::limits() };
     limits.journal.deliveries = SHIPPED_JOURNAL_DELIVERIES;
     limits.watermark = root::default_watermark(&limits.journal);

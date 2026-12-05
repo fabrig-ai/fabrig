@@ -771,8 +771,8 @@ fn returning_to_home_never_restarts_the_wait() {
             tui.step(Told::Went);
             frame_at(&mut view, &mut tui, &root, end);
         }
-        // A returned Home lacks LeftOff's answers. Even a wall adjustment cannot restart the wait.
-        assert!(!d::pages::launchpad::answered(&root, PROJECT));
+        // The wait stays ended even if the first Home reached the bound before answering.
+        assert_eq!(d::pages::launchpad::answered(&root, PROJECT), end == NOW);
         frame_at(&mut view, &mut tui, &root, NOW);
         assert_eq!(tui.launchpad_deadline(), None);
         f::find(view.tree(), Role::Paragraph, b"Start");
@@ -1664,7 +1664,6 @@ fn the_left_off_chats_are_ordered_and_bounded() {
                 goal(20, 0, PARTY, false),
             ],
         );
-        assert!(root.pages().goals().is_some(), "fixture reads goals");
         let part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
         assert_eq!(usize::try_from(part.left_off.len()).unwrap(), expected.len(), "{name}");
         for (row, (task, kind)) in part.left_off.iter().zip(expected) {

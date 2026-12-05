@@ -150,6 +150,7 @@ pub fn limits() -> Limits {
         Limits {
             forge: forge::Limits { field_bytes: 256, checks: 8 },
             client,
+            launchpad: 0,
             row_uses: 8,
             window_bytes: None,
             opening: temper_client_domain::limits::Opening::Whole,
