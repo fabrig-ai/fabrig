@@ -205,8 +205,10 @@ desktop browsers are well supported (the user, 10-26).
   tour; add comments to boards in the milestone tour. The screenplay
   carries both, with a reviewer asking for one change in the pair,
   and concurrent goals, one repaired CI failure and a question in the
-  milestone. The story's delays belong to scripts and CI jobs, not
-  to a switch that slows down the whole world.
+  milestone. After the four comments goals land, the project brief
+  reflects the completed work from its ordinary inputs. The story's
+  delays belong to scripts and CI jobs, not to a switch that slows
+  down the whole world.
 
 ### 5.3 From the ladder
 
@@ -340,8 +342,13 @@ desktop browsers are well supported (the user, 10-26).
   drives the shipped web host with skein's fake person. Walk Whiteboard
   from the welcome through arrival: check the repository, seven landed
   and three in-flight pieces, four chats, the question, Triager and brief
-  on their ordinary reads, by title as well as count. The Widget fixture
-  continues to witness its own operations.
+  on their ordinary reads, by title as well as count. In two fresh
+  starts, walk Pair on a change and Run a milestone through their guides
+  in both orders, with no reset between tours. Observe the pair's home
+  landing; for the milestone, observe the two overlapping runs, the
+  pins landing's failed and repaired checks, the Needs you answer and
+  all four goals landed. The Widget fixture continues to witness its
+  own operations.
 - **Arrival timing:** start at the signed-in visitor's Try the playground
   and stop when the arrival marks first all hold. Measure the native
   walk and the browser worker's world composition at 1×, reporting host
@@ -381,9 +388,12 @@ desktop browsers are well supported (the user, 10-26).
   story should not decide at those limits (section 8). State by name
   with its reason any limit counted by payload alone or whose doubling
   makes startup refuse.
-- **In a browser, outside the gate:** the browser tier walks Whiteboard on
-  the built playground in headless Chromium (`client/web/testing.md`
-  ), and measures the download from the bundle's files (raw,
+- **In a browser, outside the gate:** the browser tier walks Whiteboard's
+  pair tour through its landing on the built playground in headless
+  Chromium (`client/web/testing.md`). It checks arrival at Home, the
+  real dialog's dismissal, the prefilled composer and a fresh guide
+  after Start over; Set up temper opens Forge. It measures the download
+  from the bundle's files (raw,
   and each compressed alone by the machine's `gzip`, a tool beside the
   code under test; one invocation emits an independent gzip member per
   file and the test counts their concatenated bytes), and the memory's
