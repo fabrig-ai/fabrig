@@ -2,6 +2,7 @@
 
 2026-12-05. Where the tree's code lags or departs from [addresses.md](addresses.md).
 
+- **Not yet:** 1, *Links opening Dashboard*: `/work` opens its own page and Home has no Dashboard entry hint [in flight: change 35287].
 - **Design departs:** 1, *A need's address* and *A decision's number*: the
   requested paths are kept, but links include a selector for exact needs
   and project context for decisions. A task may have several messages or
