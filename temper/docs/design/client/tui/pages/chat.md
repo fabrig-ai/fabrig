@@ -352,9 +352,14 @@ which a frame's text doesn't show.
     - *Why a line:* the working row no longer says "Worked for" once
       the agent stops (*The working row*): the line says it where the
       turn ended, and stays.
+  - *a run's end without a reply,* stopped, refused, at its limit,
+    failed or lost: a line in its "Worked for" line's place, in
+    `tui-hint` (`run-end.md`);
+  - *a turn's thinking:* "∴" and its summary, before the turn's words
+    and calls, while Config shows it or Ctrl-t (`thinking.md`);
   - *not drawn,* as in the browser's terminal: the speakers' names, the
     turns' times, a turn's opaque blocks, a run's beginning, and its
-    end but as its time (*a turn's time*, above);
+    end but as its time or its line (above);
     and, the TUI's, a document's write, since the pane shows the draft
     and marks what the turn wrote (`design-session.md`, section 1), and "Being
     sent" and "Sent", the conversation showing the words.
@@ -550,11 +555,22 @@ which a frame's text doesn't show.
       at all (`design-session.md`, section 1, *The pane's states*), the
       same blank row and row stand above the rule over the box, in the
       region `tui-working` (`../theme.md`), as they stood before.
+  - *While it waits on its own command* (the user's request of
+    2026-12-05: "I didn't see that the agent was waiting"): while the
+    run's state names a background command it started still running
+    (`RunState.background`, `jig/docs/design/domain/engine/views.md`,
+    6), the row says so in place of "Working", as below but for its
+    words and time: "Waiting on: " and the command's description, where
+    one runs and its call gave one, "Waiting on a command it started"
+    where it gave none, "Waiting on 2 commands it started" for more;
+    its time from the oldest's `began`; cut at a word to the row
+    (`thinking.md`, 2, *Cut at a word to the row*).
   - *While the agent works,* the chat active as Home's rows word it
     (its status Starting, Writing, Tool or Working, where the browser's
     running line says "Working" or "Using tool X", `shared::running`):
     its mark (*Its mark moves*, below), a space and "Working" (the view's
-    `RunningWork`, `tui-running`), then " · " and its time, then what
+    `RunningWork`, `tui-running`), or the newest thinking's heading
+    where it shows (`thinking.md`, 2), then " · " and its time, then what
     Esc does (*What Esc does*, below), " · Esc stops it" or " · Esc
     folds the pane" (`tui-hint`). Illustrative:
 
@@ -642,7 +658,9 @@ which a frame's text doesn't show.
     they grow: the conversation has no indicator of its own, not even
     before the first word or call of a turn; the browser keeps its three
     dots there.
-- **The foot:** the box, "Reply, or ← to leave.", and the quiet line,
+- **The foot:** the box, "Reply, or ← to leave." ("Send anything to
+  carry on, or ← to leave." after a run's end that asks it, `run-end.md`,
+  2), and the quiet line,
   "paused · a message resumes it" on a chat the person paused. On a
   chat that has ended the box takes commands alone, its placeholder
   "/new starts another chat, or ← to leave.", and words that are

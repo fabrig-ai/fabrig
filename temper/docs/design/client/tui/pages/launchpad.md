@@ -43,7 +43,7 @@ its Chats tab open, the box holding the focus:
 
 - **Its parts, in order:** the header (`README.md`, 3); the tab row
   (below); the open tab, one at a time: Chats (4), Needs you (5), Team
-  (7) or Brief (3); then the notes (7); then the foot (`README.md`,
+  (7), Brief (3) or Config (`config.md`); then the notes (7); then the foot (`README.md`,
   *The foot*). The user's request of 2026-12-05, agreed with its mocks:
   the sections stacked on one screen didn't scale, so the body becomes
   one tab at a time, as Codex's agent list and Claude Code's agents
@@ -53,7 +53,8 @@ its Chats tab open, the box holding the focus:
   row the header keeps under it (`README.md`, 3), on every tab, which
   stays in view whatever the open tab holds (`../theme.md`, *Its regions*):
   the tabs' names in this order, "Chats", "Needs you", "Team", "Brief",
-  three spaces between two, each but Brief's with its count after a
+  "Config" (the user's request of 2026-12-05, `config.md`),
+  three spaces between two, each but Brief's and Config's with its count after a
   space: Chats' its open chats (4), Needs you's the quiet line's count
   of the project, "3" or "3+" (`Session::count`, 5), Team's its rows
   (7, *Team*); a count is left out at none and until its read answers.

@@ -665,7 +665,9 @@ that main never parks into stopping one unknowingly.
   the program goes on running it, as its child, after telling its
   result.
   - *Its words:* the input's `description`, else its command's first
-    line, cut at a character to 256 bytes.
+    line, cut at a character to 256 bytes, for the refusal; the
+    channel tells its `description` alone, none without one
+    (channel.md, section 4, *A background command*).
   - *Its id:* the program's, the `backgroundTaskId` of the result
     record's `tool_use_result`; a result with none gives it no id.
 - **Running until the program says it ended:** a `system` record of

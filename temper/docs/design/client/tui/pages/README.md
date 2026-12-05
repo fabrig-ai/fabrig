@@ -631,7 +631,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   its keys, a line each, the user's word of 2026-11-27: "Enter sends",
   "Tab completes a command"; on a chat, a talk and in a place not yet
   started "← at the start goes back"; on the launchpad with a project
-  "? shows the keys" (`keys.md`, 6); "PgUp and PgDn read back"; on a
+  "? shows the keys" (`keys.md`, 6) and "5 opens Config, your
+  preferences" (`config.md`); "PgUp and PgDn read back"; on a
   chat whose pane can show "Esc closes a list, folds the pane or stops
   the agent", on another chat "Esc stops
   the agent or closes a list", elsewhere "Esc closes a list"; on a chat
