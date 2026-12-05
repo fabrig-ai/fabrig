@@ -6,6 +6,7 @@
 there is no known gap in that projection. Older public history is deferred
 in `after-landing.md`, section 14. The log's other gaps and the retained change rows remain below.
 
+- **Not yet:** 1: retain the landed piece and its enclosing piece with the log's other facts [in flight: change 34540].
 - **Not yet:** 1: no `trailers` or `trailer_bytes` limit;
   a push from outside temper and trailers stay out of the log
   until `after-landing.md`, sections 8 and 9 need them.

@@ -27,8 +27,8 @@
     traversal isn't a replacement. Ended marks alone don't traverse a
     live list. Where a live and ended copy coexist, the live one wins.
   - **Its budget** (`../../draft/archive/page-round-trips.md`, section 2): a cold
-    open of Work, a reload among them, under each of its filters (All,
-    Goals' four, Changes), is drawn whole in two waves and two
+    open or reload of Work, Goals under each of its four filters, or
+    Changes is drawn whole in two waves and two
     requests after its page and bundle, whatever the project's size: the
     stream, whose hello brings `me` (`../root.md`, 1.4), then one batch
     (jig's `protocol/client/default-http.md`, 6) carrying every read and
@@ -41,7 +41,7 @@
       its folded line draws, and the frame's rail and bar.
     - *Outside it:* the cursor reads of a cut live list (*Complete live
       lists*), after its watch says it is cut; a person's acts ("More
-      goals", opening a goal, choosing a filter); values the stream brings
+      goals", opening a piece, choosing a filter); values the stream brings
       later; a lost connection's retries; answers busy; and, on a reload, the keyed
       requests the small store kept, which leave on their own routes
       beside the batch, with their keys, and hold nothing of the page.
@@ -88,8 +88,8 @@
       moving (`../forge/parts.md`, 6), a card left off
       (`needs-you-state.md`, 1, *The needs' rows*), or a row the person
       opens; and what one settling starts goes in one exchange
-      (`../../draft/archive/page-round-trips.md`, section 3). So Work under each
-      filter, and Home (`home.md`, 1, *Its budget*), send no request
+      (`../../draft/archive/page-round-trips.md`, section 3). Work,
+      the separate filter pages, and Home (`home.md`, 1, *Its budget*) send no request
       across a run of deliveries that move neither what they draw nor a
       live tail, and at most one exchange for a change in a whole list or
       a new need. Cursor reads use the cut live list's own pace. Its tests
