@@ -640,7 +640,12 @@ fn incoming(position: u64, message: u64, by: c::Requester, words: &[u8]) -> c::D
 }
 
 fn initial_activity(w: &mut World, task: c::Task) -> Token {
-    let watch = detail_watch(&w.go(tasks_address(Some(19))));
+    initial_activity_in(w, task, false)
+}
+
+fn initial_activity_in(w: &mut World, task: c::Task, raw: bool) -> Token {
+    let address = Address::Tasks { project: f::PROJECT, task: Some(19), view: address::TasksView::all(), raw };
+    let watch = detail_watch(&w.go(address));
     let out = w.deliver(watch, c::Delivery::Task(Box::new(task)));
     assert_eq!(out.len(), 1, "running task starts the committed reader, not a live run watch");
     take_read(&out, &c::Read::Activity { task: 19, before: None })
@@ -767,11 +772,11 @@ fn tasks_direct_ended_detail_resolves_its_requester_chain() {
 }
 
 #[test]
-fn tasks_transcript_shows_committed_input_agent_words_and_calls_in_one_entry() {
+fn tasks_raw_keeps_committed_input_words_and_calls_in_one_entry() {
     const INPUT: &[u8] = b"Check the release.\nUse the pinned version.";
     const SAID: &[u8] = b"I checked the release.\nHere is what I found.";
     let mut w = World::new();
-    let read = initial_activity(&mut w, document(false));
+    let read = initial_activity_in(&mut w, document(false), true);
     let admitted = incoming(60, 7, c::Requester::Person(23), INPUT);
     let mut failure = run::call(2, b"read_file", b"guide.txt", Some(b"File not found."));
     let c::Block::Call(call) = &mut failure else { panic!("call") };
@@ -796,9 +801,16 @@ fn tasks_transcript_shows_committed_input_agent_words_and_calls_in_one_entry() {
         .into(),
     );
     let opaque = activity(80, b"", &[c::Block::Opaque { dialect: run::text(b"opaque dialect"), size: 77 }]);
-    w.answer(read, page(&[opaque, later, turn, admitted], None));
+    let earlier = c::Cursor::new(b"previous".as_slice().into(), 64).unwrap();
+    w.answer(read, page(&[opaque, later, turn, admitted], Some(earlier)));
     let mut browser = f::view_of(f::browser_words());
     let tree = w.shown(&mut browser);
+    let raw = f::find(tree, Role::Button, b"Raw").expect("Raw chip");
+    let raw_at = node_at(tree, raw);
+    let earlier_at = node_at(tree, f::find(tree, Role::Button, b"Earlier turns").expect("Earlier control"));
+    assert!(raw_at < earlier_at);
+    assert!(tree.nodes()[raw_at].styles.as_slice().contains(&crate::look::WORK_CHIP));
+    assert!(tree.nodes()[raw_at].states.as_slice().contains(&State::Pressed));
     assert_eq!(crate::look::NAMES.style(crate::look::TASKS_TURN), Some(b"temper-tasks-turn".as_slice()));
     let turns = turn_ids(tree);
     assert_eq!(turns.len(), 2, "opaque-only turn leaves no visible entry");
@@ -837,6 +849,9 @@ fn tasks_transcript_shows_committed_input_agent_words_and_calls_in_one_entry() {
         assert!(!contains(tree, hidden), "not shown: {hidden:?}");
     }
 
+    let Some(d::Action::Pages(d::pages::Act::TasksRaw)) = crate::act(&mut browser, raw, Press::Press) else {
+        panic!("Raw chip requests a mode replacement");
+    };
     let mut terminal = f::view();
     w.shown(&mut terminal);
     let print = terminal_text(&terminal);
@@ -850,6 +865,129 @@ fn tasks_transcript_shows_committed_input_agent_words_and_calls_in_one_entry() {
         b"File not found.",
     ] {
         assert!(skein_lib::bytes::find(&print, said).is_some(), "terminal says {said:?}");
+    }
+}
+
+fn failed_call(number: u64, tool: &[u8], input: &[u8], outcome: &[u8]) -> c::Block {
+    let c::Block::Call(mut call) = run::call(number, tool, input, Some(outcome)) else { panic!("call fixture") };
+    call.failed = true;
+    c::Block::Call(call)
+}
+
+fn compact_run(tree: &Tree, name: &[u8], description: Option<&[u8]>, rows: &[(&[u8], bool)]) {
+    let at = node_at(tree, f::find(tree, Role::Disclosure, name).expect("run disclosure"));
+    let disclosure = &tree.nodes()[at];
+    assert!(disclosure.styles.as_slice().contains(&crate::look::WORK_RUN));
+    assert!(!disclosure.states.as_slice().contains(&State::Expanded));
+    assert_eq!(disclosure.description.as_deref(), description);
+    let end = at.checked_add(usize::try_from(disclosure.size).expect("subtree fits")).expect("subtree end fits");
+    let mut expected = rows.iter();
+    let mut has_failure = false;
+    for node in &tree.nodes()[at..end] {
+        if node.role == Role::Paragraph {
+            let (name, failed) = expected.next().expect("no extra call row");
+            assert_eq!(node.name.as_deref(), Some(*name));
+            assert_eq!(node.styles.as_slice().contains(&crate::look::WORK_FAILED), *failed);
+            has_failure |= failed;
+        }
+    }
+    assert_eq!(expected.len(), 0, "every call has a row");
+    assert_eq!(disclosure.styles.as_slice().contains(&crate::look::WORK_FAILED), has_failure);
+}
+
+#[test]
+fn tasks_compact_runs_end_only_at_displayed_text() {
+    const INPUT: &[u8] = b"Check the manifest.\nUse the pinned version.";
+    const NAME: &[u8] = b"Ran 1 command, delegate, document";
+    const FAILED: &[u8] = "1 failed · 10 s".as_bytes();
+    let mut w = World::new();
+    let read = initial_activity(&mut w, document(false));
+    let first = activity(10, b"", &[run::call(2, b"shell", br#"{"command":"make check"}"#, Some(b"Checks passed."))]);
+    let opaque = activity(15, b"", &[c::Block::Opaque { dialect: run::text(b"opaque dialect"), size: 77 }]);
+    let second = activity(
+        20,
+        b"Hidden tool output for call 2",
+        &[
+            failed_call(2, b"delegate", br#"{"title":"Review the release"}"#, b"Delegation refused."),
+            run::call(3, b"document", br#"{"action":"write"}"#, Some(b"Document saved.")),
+        ],
+    );
+    let admission = incoming(25, 7, c::Requester::Person(23), INPUT);
+    let mut joined = activity(30, b"", &[]);
+    read_fences(&mut joined, Some(7), 7);
+    let between = activity(
+        42,
+        b"",
+        &[
+            c::Block::Text(run::text(b"I checked the manifest.")),
+            failed_call(2, b"report", b"{}", b"Report refused."),
+            c::Block::Text(run::text(b"I will check again.")),
+        ],
+    );
+    let tail = activity(50, b"", &[run::call(2, b"finish", b"{}", Some(b"Finished."))]);
+    w.answer(read, page(&[tail, between, joined, admission, second, opaque, first], None));
+    let mut browser = f::view_of(f::browser_words());
+    let tree = w.shown(&mut browser);
+    let raw = f::find(tree, Role::Button, b"Raw").expect("Raw chip");
+    assert!(!tree.nodes()[node_at(tree, raw)].states.as_slice().contains(&State::Pressed));
+    order(&named_ids(tree, Role::Disclosure, crate::look::WORK_RUN), &[NAME, b"report", b"finish"]);
+    compact_run(
+        tree,
+        NAME,
+        Some(FAILED),
+        &[
+            (b"shell make check: Checks passed.", false),
+            (b"delegate Review the release: failed: Delegation refused.", true),
+            (b"document write: Document saved.", false),
+        ],
+    );
+    let report = "1 failed · 12 s".as_bytes();
+    compact_run(tree, b"report", Some(report), &[(b"report: failed: Report refused.", true)]);
+    compact_run(tree, b"finish", Some(b"8 s"), &[(b"finish: Finished.", false)]);
+    let mut clocks = List::uncapped();
+    for (at, node) in tree.nodes().iter().enumerate() {
+        if node.styles.as_slice().contains(&crate::look::TASKS_TURN_CLOCK) {
+            clocks.push(f::node_text(tree, at)).unwrap();
+        }
+    }
+    let expected_clocks = [b"00:00:30", b"00:00:42", b"00:00:42"];
+    assert_eq!(clocks.as_slice().len(), expected_clocks.len());
+    for (said, expected) in clocks.iter().zip(expected_clocks) {
+        assert_eq!(said.as_ref(), expected);
+    }
+    assert!(f::find(tree, Role::Disclosure, "person 23 · Check the manifest.…".as_bytes()).is_some());
+    said_in_order(
+        tree,
+        &[
+            b"Document saved.",
+            b"00:00:30",
+            INPUT,
+            b"I checked the manifest.",
+            b"Report refused.",
+            b"I will check again.",
+            b"Finished.",
+            b"now",
+        ],
+    );
+    for hidden in [b"opaque dialect".as_slice(), b"Hidden tool output"] {
+        assert!(!contains(tree, hidden));
+    }
+
+    let mut terminal = f::view();
+    w.shown(&mut terminal);
+    let print = terminal_text(&terminal);
+    for said in [
+        NAME,
+        FAILED,
+        b"`shell` make check: Checks passed.",
+        b"failed: Delegation refused.",
+        "person 23 · Check the manifest.".as_bytes(),
+        b"report: 1 failed",
+        report,
+        b"finish: 8 s",
+        b"Raw",
+    ] {
+        assert_eq!(skein_lib::bytes::count(&print, said, 2), 1, "terminal says {said:?} once");
     }
 }
 
@@ -890,7 +1028,7 @@ fn tasks_transcript_places_the_unchanged_brief_only_at_an_established_first_turn
         w.answer(read, activity_page(&[first, began], before, page_cut));
         let mut browser = f::view_of(f::browser_words());
         let tree = w.shown(&mut browser);
-        assert_eq!(turn_ids(tree).len(), 1);
+        assert_eq!(turn_ids(tree).len(), if expected.is_some() { 2 } else { 1 });
         if let Some(summary) = expected {
             assert!(f::find(tree, Role::Disclosure, summary.as_bytes()).is_some(), "brief disclosure: {summary}");
             said_in_order(tree, &[BRIEF, b"I read the task."]);
@@ -904,7 +1042,7 @@ fn tasks_transcript_places_the_unchanged_brief_only_at_an_established_first_turn
 }
 
 #[test]
-fn tasks_detail_joins_an_earlier_admission_without_displacing_the_retained_turn() {
+fn tasks_raw_joins_earlier_input_without_displacing_the_retained_turn() {
     let mut w = World::new();
     let mut failure = run::call(2, b"read_file", b"guide.txt", Some(b"File not found."));
     if let c::Block::Call(call) = &mut failure {
@@ -935,7 +1073,7 @@ fn tasks_detail_joins_an_earlier_admission_without_displacing_the_retained_turn(
         weight = weight.checked_add(row.weight()).expect("fixture window fits");
     }
     w.env.limits.window_bytes = Some(weight);
-    let read = initial_activity(&mut w, document(false));
+    let read = initial_activity_in(&mut w, document(false), true);
     let earlier = c::Cursor::new(b"previous".as_slice().into(), 64).unwrap();
     w.answer(read, page(&[last.clone(), middle], Some(earlier.clone())));
     let mut view = f::view_of(f::browser_words());

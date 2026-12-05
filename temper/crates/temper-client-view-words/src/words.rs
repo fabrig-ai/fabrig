@@ -1262,6 +1262,7 @@ pub enum Word {
     TasksNotAvailable,
     TasksSince,
     TasksTranscript,
+    TasksRaw,
     TasksEarlierTurns,
     TasksLaterTurns,
     TasksTranscriptUnavailable,
@@ -2615,7 +2616,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
-const PHRASES: u32 = 3191;
+const PHRASES: u32 = 3192;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2651,10 +2652,10 @@ const PHRASES: u32 = 3191;
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
 // Close-check attention adds five literal and hole segments.
 // Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
-const SEGMENTS: u32 = 5968;
+const SEGMENTS: u32 = 5969;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73453;
-const ALL: [Word; 2427] = [
+const ENGLISH_BYTES: u32 = 73456;
+const ALL: [Word; 2428] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3851,6 +3852,7 @@ const ALL: [Word; 2427] = [
     Word::TasksNotAvailable,
     Word::TasksSince,
     Word::TasksTranscript,
+    Word::TasksRaw,
     Word::TasksEarlierTurns,
     Word::TasksLaterTurns,
     Word::TasksTranscriptUnavailable,
@@ -6332,6 +6334,7 @@ impl Word {
             Self::TasksNotAvailable => 11071,
             Self::TasksSince => 11072,
             Self::TasksTranscript => 11110,
+            Self::TasksRaw => 11116,
             Self::TasksEarlierTurns => 11111,
             Self::TasksLaterTurns => 11112,
             Self::TasksTranscriptUnavailable => 11113,
@@ -9297,6 +9300,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksNotAvailable => (&[b"Unavailable"], &[]),
         Word::TasksSince => (&[b"", b" since ", b""], &[Name, Name]),
         Word::TasksTranscript => (&[b"Transcript, as each turn commits"], &[]),
+        Word::TasksRaw => (&[b"Raw"], &[]),
         Word::TasksEarlierTurns => (&[b"Earlier turns"], &[]),
         Word::TasksLaterTurns => (&[b"Later turns"], &[]),
         Word::TasksTranscriptUnavailable => (&[b"Could not read the transcript."], &[]),

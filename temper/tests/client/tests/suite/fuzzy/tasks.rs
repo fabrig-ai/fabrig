@@ -1,4 +1,5 @@
 //! Paged census under reordered watch delivery and navigation (client/pages/tasks.md, 1).
+mod transcript;
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{Env, List, Queue, Rng, Time, Token, Wall};
 use std::ops::Range;

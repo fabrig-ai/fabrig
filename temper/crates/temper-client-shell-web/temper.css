@@ -274,6 +274,7 @@ html:root[data-night]:has(#app) {
 
 /* The dark line icons, turned light. */
 :root[data-night] .temper-agent-page details.temper-work-run > summary::before,
+:root[data-night] #app .temper-tasks-transcript details.temper-work-run > summary::before,
 :root[data-night] #app > .temper-session:where(:not(.temper-terminal)) :is(.temper-task-card, .temper-turn-tool > summary, div.temper-turn-tool)::before,
 :root[data-night] #app > .temper-session:where(:not(.temper-terminal)) details.temper-work-run > summary::before,
 :root[data-night] #app > .temper-session:where(:not(.temper-terminal)) .temper-seg > button::before,
@@ -1898,18 +1899,18 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session :is(.temper-turn-tool, .temper-task-card) > .temper-details > * { margin: 0; font: inherit; }
 #app > .temper-session :is(.temper-turn-tool, .temper-task-card) > :is(a, button) { padding: 0; border: 0; background: none; color: var(--gf-muted); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; font-size: 13px; }
 /* The line: what the run did and how long it took, in words; it opens to one row a call. */
-#app > .temper-session details.temper-work-run > summary { cursor: pointer; }
-#app > .temper-session details.temper-work-run > summary::before { background-image: url(files/doc.svg); }
-#app > .temper-session details.temper-work-run > summary::after { content: '›' / ''; display: inline-block; margin-left: -2px; color: var(--gf-faint); transition: transform .15s; }
-#app > .temper-session details.temper-work-run[open] > summary::after { transform: rotate(90deg); }
+:is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-run > summary { cursor: pointer; }
+:is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-run > summary::before { background-image: url(files/doc.svg); }
+:is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-run > summary::after { content: '›' / ''; display: inline-block; margin-left: -2px; color: var(--gf-faint); transition: transform .15s; }
+:is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-run[open] > summary::after { transform: rotate(90deg); }
 #app > .temper-session details.temper-work-running > summary > [id^="skein-ui-description-"]::after { content: '…' / ''; animation: chat-typing 1s infinite ease-in-out; }
-#app > .temper-session details.temper-work-run > .temper-work-calls { display: flex; flex-direction: column; gap: 3px; margin: 8px 0 2px 24px; }
-#app > .temper-session .temper-work-calls > p { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; font-size: 12.5px; color: var(--gf-muted); }
-#app > .temper-session .temper-work-calls code { min-width: 74px; font: 12px var(--gf-mono); color: var(--gf-ink-2); }
-#app > .temper-session .temper-work-calls .temper-work-out { color: var(--gf-faint); }
-#app > .temper-session details.temper-work-failed > summary > [id^="skein-ui-description-"] { color: var(--gf-signal); }
-#app > .temper-session details.temper-work-failed > summary > [id^="skein-ui-description-"]::before { content: ', ' / ''; margin-left: -6px; }
-#app > .temper-session .temper-work-calls > .temper-work-failed > .temper-work-out { color: var(--gf-signal); }
+:is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-run > .temper-work-calls { display: flex; flex-direction: column; gap: 3px; margin: 8px 0 2px 24px; }
+:is(#app > .temper-session, #app .temper-tasks-transcript) .temper-work-calls > p { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; font-size: 12.5px; color: var(--gf-muted); }
+:is(#app > .temper-session, #app .temper-tasks-transcript) .temper-work-calls code { min-width: 74px; font: 12px var(--gf-mono); color: var(--gf-ink-2); }
+:is(#app > .temper-session, #app .temper-tasks-transcript) .temper-work-calls .temper-work-out { color: var(--gf-faint); }
+:is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-failed > summary > [id^="skein-ui-description-"] { color: var(--gf-signal); }
+:is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-failed > summary > [id^="skein-ui-description-"]::before { content: ', ' / ''; margin-left: -6px; }
+:is(#app > .temper-session, #app .temper-tasks-transcript) .temper-work-calls > .temper-work-failed > .temper-work-out { color: var(--gf-signal); }
 /* Conversation cards use the mock's proposal, independently of the inbox. */
 #app > .temper-session .temper-thread-inner .temper-card:not(.temper-task-card) { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 20px 22px; border: 0; border-radius: 12px; background: var(--gf-surface); box-shadow: 0 1px 2px var(--gf-shadow-soft), 0 0 0 1px var(--gf-shadow-edge); }
 #app > .temper-session .temper-thread-inner .temper-card:not(.temper-task-card) > * { margin: 0; }
@@ -3950,7 +3951,8 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-tasks-detail-body > .temper-work-kicker { align-self: flex-start; }
 .temper-tasks-detail-head, .temper-tasks-transcript-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .temper-tasks-detail-head > a, .temper-tasks-transcript-head > button:first-of-type { margin-inline-start: auto; }
-.temper-tasks-detail-head > a, .temper-tasks-transcript-head > button { border: 0; background: none; color: var(--gf-ink-2); font: 14px/1.5 var(--gf-sans); cursor: pointer; }
+.temper-tasks-detail-head > a, .temper-tasks-transcript-head > button:not(.temper-work-chip) { border: 0; background: none; color: var(--gf-ink-2); font: 14px/1.5 var(--gf-sans); cursor: pointer; }
+.temper-tasks-transcript-head > .temper-work-chip { cursor: pointer; }
 .temper-tasks-transcript-head > button:disabled { color: var(--gf-muted); cursor: default; }
 .temper-tasks-detail-body > .temper-tasks-detail-title { margin: 0; font-size: 20px; font-weight: 500; line-height: 1.3; }
 .temper-tasks-detail-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; font-size: 14px; }
@@ -3960,7 +3962,13 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-tasks-transcript-head { position: sticky; top: 0; z-index: 1; background: var(--gf-paper); border-bottom: 1px solid var(--gf-line); padding: 8px 0; }
 .temper-tasks-transcript-head > h2 { margin: 0; font-size: 14px; }
 .temper-tasks-transcript-tail { height: 1px; }
-.temper-tasks-turn { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--gf-line); }
+.temper-tasks-transcript :is(.temper-tasks-turn, .temper-turn) { padding: 8px 0; border-bottom: 1px solid var(--gf-line); }
+.temper-tasks-turn { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: baseline; }
+.temper-tasks-transcript .temper-turn { display: block; white-space: normal; overflow-wrap: anywhere; }
+.temper-tasks-transcript .temper-work-run > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; list-style: none; color: var(--gf-muted); font: 13px/1.5 var(--gf-sans); }
+.temper-tasks-transcript .temper-work-run > summary::-webkit-details-marker { display: none; }
+.temper-tasks-transcript .temper-work-run > summary::before { content: ''; flex: none; width: 14px; height: 14px; background: center / contain no-repeat; }
+.temper-tasks-transcript .temper-work-run > summary > span { color: var(--gf-faint); }
 .temper-tasks-turn p { margin: 0; }
 .temper-tasks-turn-clock { color: var(--gf-muted); font: 12px/1.5 var(--gf-mono); }
 .temper-tasks-turn-body { display: flex; flex-direction: column; gap: 4px; }

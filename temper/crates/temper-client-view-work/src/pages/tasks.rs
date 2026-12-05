@@ -22,10 +22,10 @@ use temper_client_domain::{
 
 pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32, times: &Times) {
     let Some(census) = root.pages().tasks() else { return };
-    let Address::Tasks { task, view: addressed, .. } = root.pages().address() else { return };
+    let Address::Tasks { task, view: addressed, raw, .. } = root.pages().address() else { return };
     let view = Census { tasks: census, words, me: root.pages().me(root.client()), project, addressed };
     if let Some(number) = task {
-        detail::draw(b, &view, root.pages().task_detail(), *number, bindings, times);
+        detail::draw(b, &view, root.pages().task_detail(), *number, *raw, bindings, times);
     } else {
         view.list(b, bindings);
     }

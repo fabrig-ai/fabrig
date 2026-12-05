@@ -7,7 +7,8 @@ use web_sys::{Document, Element, Window};
 const TRANSCRIPT: &str = "main.temper-tasks-detail .temper-tasks-transcript";
 const HEAD: &str = ".temper-tasks-transcript-head";
 const TAIL: &str = ".temper-tasks-transcript-tail";
-const TURN: &str = ".temper-tasks-turn";
+// Raw turns and compact text and run slots are all keyed scroll anchors.
+const ENTRY: &str = ".temper-tasks-turn, .temper-turn";
 
 pub(crate) struct Patched {
     pub viewport: Viewport,
@@ -31,13 +32,13 @@ impl Correction {
                 let Some(transcript) = scroll_region(&document) else { return Self::None };
                 let visible =
                     query(&transcript, TAIL).is_some_and(|tail| band(&document, &transcript).sees(span(&tail)));
-                if visible && query(&transcript, TURN).is_some() { Self::Tail } else { Self::None }
+                if visible && query(&transcript, ENTRY).is_some() { Self::Tail } else { Self::None }
             }
             Motion::HoldTurn => {
                 let document = web_sys::window().expect("window").document().expect("document");
                 let Some(transcript) = scroll_region(&document) else { return Self::None };
                 let band = band(&document, &transcript);
-                let turns = transcript.query_selector_all(TURN).expect("Tasks turn selector");
+                let turns = transcript.query_selector_all(ENTRY).expect("Tasks transcript entry selector");
                 // The transcript window bounds these candidates. A keyed node that survives
                 // replay is still the same element, even if its neighbors were dropped.
                 let anchors = (0..turns.length()).filter_map(|at| {
@@ -56,7 +57,7 @@ impl Correction {
             Self::Tail => {
                 let Some(transcript) = scroll_region(document) else { return };
                 let Some(tail) = query(&transcript, TAIL) else { return };
-                if query(&transcript, TURN).is_none() {
+                if query(&transcript, ENTRY).is_none() {
                     return;
                 }
                 band(document, &transcript).show_tail(span(&tail))

@@ -88,7 +88,10 @@ impl World {
     }
 
     fn activity(&mut self, read: Token, rows: &[u64], before: Option<c::Cursor>) {
-        let rows = rows.iter().copied().map(turn).collect::<Box<[_]>>();
+        self.activity_rows(read, rows.iter().copied().map(turn).collect(), before);
+    }
+
+    fn activity_rows(&mut self, read: Token, rows: Box<[c::DecodedActivityLine]>, before: Option<c::Cursor>) {
         let page = c::ActivityPage { rows: List::from_boxed(rows), before, after: None, cut: false };
         self.up(Up::ReadDone {
             read,
@@ -103,6 +106,21 @@ impl World {
             .iter()
             .filter(|node| node.styles.as_slice().contains(&temper_client_view::look::TASKS_TURN))
             .map(|node| node.id)
+    }
+
+    fn run_anchor(&self) -> NodeId {
+        self.host
+            .tree()
+            .nodes()
+            .iter()
+            .find(|node| node.styles.as_slice().contains(&temper_client_view::look::TURN))
+            .expect("keyed run slot")
+            .id
+    }
+
+    fn request_earlier(&mut self) -> Token {
+        self.host.event(Event::Act { action: root::Action::Pages(root::pages::Act::TasksEarlier) });
+        self.reading(Some(earlier_cursor()))
     }
 
     fn go(&mut self, to: &[u8]) -> Draw {
@@ -145,8 +163,12 @@ impl World {
 }
 
 fn turn(position: u64) -> c::DecodedActivityLine {
-    let words = run::message(c::Speaker::Assistant, &[c::Block::Text(run::text(b"Committed turn"))]);
-    let mut row = run::turn(position, 9, u32::try_from(position).expect("fixture turn number"), &[words], 128);
+    turn_with(position, &[c::Block::Text(run::text(b"Committed turn"))])
+}
+
+fn turn_with(position: u64, blocks: &[c::Block]) -> c::DecodedActivityLine {
+    let message = run::message(c::Speaker::Assistant, blocks);
+    let mut row = run::turn(position, 9, u32::try_from(position).expect("fixture turn number"), &[message], 128);
     row.source.task = TASK;
     row.decoded.as_mut().expect("fixture turn archive").task = TASK;
     row
@@ -295,6 +317,34 @@ fn an_opening_detail_waits_for_real_committed_turns() {
 }
 
 #[test]
+fn earlier_in_raw_keeps_the_existing_whole_turn() {
+    let mut world = World::at(RAW_DETAIL);
+    let (_, read) = world.awaiting_activity(TAIL);
+    let committed = turn_with(
+        TAIL,
+        &[run::call(1, b"check", b"{}", Some(b"Checked.")), c::Block::Text(run::text(b"Committed turn"))],
+    );
+    world.activity_rows(read, Box::new([committed]), Some(earlier_cursor()));
+    world.report(Report::Start);
+    let tail = world.turn_nodes().next().expect("marked tail turn");
+    let raw = node(&world.host, Role::Button, b"Raw");
+    let earlier = node(&world.host, Role::Button, b"Earlier turns");
+    let nodes = world.host.tree().nodes();
+    let raw_at = nodes.iter().position(|node| node.id == raw).expect("Raw chip");
+    let earlier_at = nodes.iter().position(|node| node.id == earlier).expect("Earlier control");
+    assert!(raw_at < earlier_at);
+    assert!(nodes[raw_at].states.as_slice().contains(&skein_ui::State::Pressed));
+    let html = world.page.html();
+    assert!(html.find("Committed turn").expect("agent words") < html.find("Checked.").expect("call outcome"));
+    assert!(!html.contains("temper-work-run"));
+
+    let read = world.request_earlier();
+    world.activity(read, &[EARLIER], None);
+    assert_eq!(world.report(Report::Start).motion, Motion::HoldTurn);
+    assert_eq!(world.turn_nodes().last(), Some(tail));
+}
+
+#[test]
 fn an_earlier_delivery_prefers_the_existing_turn_to_the_tail() {
     let mut world = World::at(DETAIL);
     let (_, read) = world.awaiting_activity(TAIL);
@@ -302,12 +352,33 @@ fn an_earlier_delivery_prefers_the_existing_turn_to_the_tail() {
     world.report(Report::Start);
     let tail = world.turn_nodes().next().expect("marked tail turn");
 
-    let earlier = node(&world.host, Role::Button, b"Earlier turns");
-    world.host.act(earlier, Act::Press);
-    let read = world.reading(Some(earlier_cursor()));
+    let read = world.request_earlier();
     world.activity(read, &[EARLIER], None);
     assert_eq!(world.report(Report::Start).motion, Motion::HoldTurn);
     assert_eq!(world.turn_nodes().last(), Some(tail));
+}
+
+#[test]
+fn earlier_extends_the_leading_run_without_replacing_its_anchor() {
+    let mut world = World::at(DETAIL);
+    let (_, read) = world.awaiting_activity(TAIL);
+    let latest = turn_with(TAIL, &[run::call(1, b"check", b"{}", Some(b"Checked."))]);
+    world.activity_rows(read, Box::new([latest]), Some(earlier_cursor()));
+    assert_eq!(world.report(Report::Start).motion, Motion::OpenTail);
+    let anchor = world.run_anchor();
+    let disclosure = node(&world.host, Role::Disclosure, b"check");
+
+    let read = world.request_earlier();
+    let previous = turn_with(
+        EARLIER,
+        &[c::Block::Text(run::text(b"Before the run")), run::call(1, b"plan", b"{}", Some(b"Planned."))],
+    );
+    world.activity_rows(read, Box::new([previous]), None);
+    assert_eq!(world.report(Report::Start).motion, Motion::HoldTurn);
+    assert_eq!(world.run_anchor(), anchor);
+    assert_eq!(node(&world.host, Role::Disclosure, b"plan, check"), disclosure);
+    let html = world.page.html();
+    assert!(html.find("Planned.").expect("earlier call") < html.find("Checked.").expect("retained call"));
 }
 
 #[test]
