@@ -1,7 +1,10 @@
 # programs-claude-code: status
 
-2026-11-27. Where the tree's code lags or departs from [programs-claude-code.md](programs-claude-code.md).
+2026-12-05. Where the tree's code lags or departs from [programs-claude-code.md](programs-claude-code.md).
 
+- **Not yet:** 1.4, 1.5, 1.12: a `Bash` call's `run_in_background` and
+  `description` are not read, `system/task_notification` is dropped, and
+  a background command is not held. [in flight: change 35453]
 
 Section 1.1 has no known gap in each program's file answers or in an
 answer not asked for. The agent service hands a file answer to main or

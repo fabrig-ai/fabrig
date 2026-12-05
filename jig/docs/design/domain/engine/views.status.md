@@ -1,7 +1,10 @@
 # views: status
 
-2026-12-04. Where the tree's code lags or departs from [views.md](views.md).
+2026-12-05. Where the tree's code lags or departs from [views.md](views.md).
 
+- **Not yet:** 6, *The commands a run left running*: no run state names
+  its background commands, and `RunState` has no `background`. [in
+  flight: change 35484]
 
 
 

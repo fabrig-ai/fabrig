@@ -1,7 +1,11 @@
 # records: status
 
-2026-12-02. Where jig's code lags or departs from [records.md](records.md).
+2026-12-05. Where jig's code lags or departs from [records.md](records.md).
 
+- **Not yet:** 1: `FactValue` carries no background command begun or
+  ended. [in flight: change 35484]
+- **Not yet:** 1: the worker forwards no smith `background` record as a
+  fact. [in flight: change 35486]
 - **Not yet:** 2: the engine's own slots' link: no crate composes their worker (`../../domain/hosts/README.status.md`).
 - **Not yet:** 1: the hello lists live attempts and those with retained
   answers, but omits an attempt with only retained turns or parts.

@@ -15,6 +15,8 @@
   `tui-mark-cyan`, `tui-mark-blue` or `tui-mark-violet` [in flight:
   change 3431].
 - **Not yet:** *Its tokens*: no `tui-why`; a need's " · asked AGO" is not drawn [in flight: change 784].
+- **Not yet:** 2, *Its tokens*: no `tui-warn`. [in flight: change 35473]
+- **Not yet:** 2, *Its tokens*: no `tui-thinking`. [in flight: change 35483]
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].

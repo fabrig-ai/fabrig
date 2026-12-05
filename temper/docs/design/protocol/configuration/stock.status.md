@@ -1,7 +1,18 @@
 # stock: status
 
-2026-12-04. Where the tree's code lags or departs from [stock.md](stock.md).
+2026-12-05. Where the tree's code lags or departs from [stock.md](stock.md).
 
+- **Not yet:** 3, *Charter 17, the chat's*: its run is 800 turns and
+  28,800 s, not of no bound. [in flight: change 35481]
+- **Design departs:** 3, *Charter 17, the chat's*: the request asks a
+  chat's run be unbounded in turns and time, its reserve and wind-down
+  applying only where a bound is set; jig's none gives the run its
+  host's own ceiling (smith's `smith/docs/design/domain/budget.md`,
+  *Turns or time of none*), 4,096 turns and 24 hours on the stock
+  agent, where the reserve applies, since smith bounds every run by
+  what its host carries. The request offered the largest value admitted
+  where no none exists; this takes it per host. The goal's designer's
+  choice, 2026-12-05.
 
 - **Not yet:** charter 13 and template 7, a standing role's, its host families and wake policy, and the stock models' prompt cache's life, `cache_life_ms` 300,000 but the scripted model's (`../../domain/agent/standing.md`, sections 2 and 4).
 

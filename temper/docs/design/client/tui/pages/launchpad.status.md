@@ -10,3 +10,5 @@
   acceptor's read carries: the request is for the person's own work,
   and a milestone or goal started from their chat, funded by them, is
   theirs. The goal's designer's choice, 2026-12-05.
+- **Not yet:** 1, *The tab row*: no Config tab. [in flight: change
+  35472]

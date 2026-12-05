@@ -1,7 +1,9 @@
 # tools: status
 
-2026-11-26. Where smith's code lags or departs from [tools.md](tools.md).
+2026-12-05. Where smith's code lags or departs from [tools.md](tools.md).
 
+- **Not yet:** 10: the program's background commands are not held as
+  work still running. [in flight: change 35453]
 - **Not yet:** 2, 5: commands in the workspace's view, through skein's
   contained trees. A command runs with `sh` in its own process group
   (`smith-protocol-machine/src/process.rs`), with the agent user's

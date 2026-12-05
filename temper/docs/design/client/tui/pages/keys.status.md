@@ -14,3 +14,6 @@
   lists no commands: it is the commands a word after "/" begins
   (`README.md`, 2, *The list*). The goal's designer's choice,
   2026-12-05.
+- **Not yet:** 2, 3 and 6: `5`, Config in the Tab order, a preference's
+  row's keys and the keys screen's line for them. [in flight: change
+  35472]
