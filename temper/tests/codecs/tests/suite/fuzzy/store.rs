@@ -596,6 +596,7 @@ fn verification_row(
     });
     row_and_key(mutations, &row, rng, bounds);
     let row = forge::Stored::LandingLog(forge::LandingLog {
+        recent_main: None,
         repository,
         landings: Box::new([forge::LoggedLanding {
             checks: None,

@@ -120,7 +120,7 @@ pub use follows::{
 };
 pub use forge_user::{FORGE_PROVIDER, key_user, user_key};
 pub use landed_draft_row::{LandedDraft, draft_path};
-pub use landing_log::LOGGED_TITLE_BYTES;
+pub use landing_log::{LOGGED_TITLE_BYTES, SHOWN_RECENT_LANDINGS};
 pub use make::{BOT_EMAIL, BOT_LOGIN};
 pub use making::{
     MakeFailure, MakeFrom, MakeInto, MakeRefusal, MakeStep, MakingFailed, MakingKey, MakingState, RepositoryMaking,

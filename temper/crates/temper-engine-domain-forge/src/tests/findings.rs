@@ -57,6 +57,7 @@ fn move_fixture() -> (Domain, Finding) {
         .insert(
             REPO,
             LandingLog {
+                recent_main: None,
                 repository: REPO,
                 landings: Box::new([
                     LoggedLanding {

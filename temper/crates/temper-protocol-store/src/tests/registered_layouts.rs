@@ -664,6 +664,7 @@ fn earlier_landing_members_and_change_rows_default_goal_facts() {
     cold.goal_title = goal_title.clone();
     cold.draft = draft.clone();
     let log = d::LandingLog {
+        recent_main: None,
         repository: cold.repository,
         landings: Box::new([d::LoggedLanding {
             checks: None,
@@ -900,6 +901,7 @@ fn an_earlier_landing_red_defaults_test_ids_and_many_names() {
     let mut work = Workspace::new();
     assert!(work.fit(&write_old));
     let stored = d::Stored::LandingLog(d::LandingLog {
+        recent_main: None,
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([d::LoggedLanding {
             checks: None,
@@ -961,7 +963,7 @@ fn an_earlier_landing_red_defaults_test_ids_and_many_names() {
 }
 
 #[test]
-fn an_earlier_landing_log_defaults_member_goals_and_tier_entries() {
+fn an_earlier_landing_log_defaults_member_goals_tier_entries_and_recent_main() {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
         schema,
@@ -969,7 +971,12 @@ fn an_earlier_landing_log_defaults_member_goals_and_tier_entries() {
     use temper_engine_domain_forge_vocabulary as d;
     let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
     let mut before = family.current.to_owned();
-    for field in [" goal: option u64 = none", " milestone: option u64 = none", " tiers: list 32 LoggedTier = []"] {
+    for field in [
+        " goal: option u64 = none",
+        " milestone: option u64 = none",
+        " tiers: list 32 LoggedTier = []",
+        " recent_main: option RecentMain = none",
+    ] {
         before = before.replacen(field, "", 1);
     }
     let old = schema::parse(before.as_bytes()).unwrap();
@@ -980,6 +987,16 @@ fn an_earlier_landing_log_defaults_member_goals_and_tier_entries() {
     let mut work = Workspace::new();
     assert!(work.fit(&write_old));
     let stored = d::Stored::LandingLog(d::LandingLog {
+        recent_main: Some(d::RecentMain {
+            branch: b"main".as_slice().into(),
+            changes: Box::new([d::RecentLanding {
+                at: skein_lib::Wall::from_nanos(124),
+                commit: [7; 32],
+                task: 51,
+                title: b"member".as_slice().into(),
+                signed: Box::new([]),
+            }]),
+        }),
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([d::LoggedLanding {
             checks: None,
@@ -1010,6 +1027,7 @@ fn an_earlier_landing_log_defaults_member_goals_and_tier_entries() {
     let bounds = crate::bounds(&super::fixtures::LIMITS, super::fixtures::LIMITS.client.op_bytes).unwrap();
     let decoded = crate::records::decode(current.as_slice(), &bounds).unwrap();
     let d::Stored::LandingLog(row) = decoded else { panic!("landing log") };
+    assert!(row.recent_main.is_none());
     assert_eq!(row.landings.len(), 1);
     assert_eq!(row.landings[0].commit, [7; 32]);
     assert!(row.landings[0].tiers.is_empty());
@@ -1036,6 +1054,7 @@ fn an_earlier_landing_member_defaults_fixes() {
     let old_root = old.root(b"Row", Some(b"landing_log")).unwrap();
     let new_root = new.root(b"Row", Some(b"landing_log")).unwrap();
     let mut stored = d::Stored::LandingLog(d::LandingLog {
+        recent_main: None,
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([d::LoggedLanding {
             checks: None,

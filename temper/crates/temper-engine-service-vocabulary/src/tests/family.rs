@@ -3892,11 +3892,9 @@ fn looked_and_status_translate_both_ways() {
         );
     }
 }
-#[test]
-fn the_worst_small_changes_document_fits_its_decision() {
+fn worst_changes_document(limits: &crate::limits::Limits) -> forge::Document {
     const REPOSITORY_BYTES: usize = 2048; // ChangesQueue.repository, the wire ceiling.
     let from = Some(forge::ChangeFrom { task: 1, title: Box::from([b'f'; 256]) });
-    let limits = crate::limits::stock();
     let mut queues = List::with_capacity(32);
     // The view retains at most 32 queues; each train can have a live landing and a waiting change.
     for task in 0..limits.forge.changes.min(32) {
@@ -3961,9 +3959,15 @@ fn the_worst_small_changes_document_fits_its_decision() {
             })
             .unwrap();
     }
-    let document = forge::Document::Changes(forge::ChangesView {
+    let mut landed_default = List::with_capacity(limits.forge.changes_landed_default);
+    for task in 0..limits.forge.changes_landed_default {
+        let mut row = landed.get(0).expect("stock has all-branch rows").clone();
+        row.task = 1_000 + u64::from(task);
+        landed_default.push(row).unwrap();
+    }
+    forge::Document::Changes(forge::ChangesView {
         catching_up: None,
-        landed_default: landed.clone().into_boxed(),
+        landed_default: landed_default.into_boxed(),
         landed_default_more: 0,
         project: 1,
         landing: repeated(b'b', limits.forge.name_bytes),
@@ -3973,15 +3977,43 @@ fn the_worst_small_changes_document_fits_its_decision() {
         landed_more: 0,
         attending: Box::new([]),
         attending_more: 0,
-    });
+    })
+}
+
+#[test]
+fn the_worst_small_changes_document_fits_its_decision() {
+    let limits = crate::limits::stock();
+    let document = worst_changes_document(&limits);
     let bytes = document.owned_bytes();
     // This charges both the shared Document enum's inline storage and the owned rows.
-    assert_eq!(bytes, 204_312, "the stock's worst changes document's measured floor");
+    let bytes_per_landed = size_of::<forge::ChangesLanded>()
+        + 4 * forge::LOGGED_TITLE_BYTES
+        + forge::SIGN_OFFS * (size_of::<forge::ChangesSigned>() + 256);
+    assert_eq!(
+        bytes,
+        204_312
+            + usize::try_from(limits.forge.changes_landed_default - limits.forge.changes_landed).unwrap()
+                * bytes_per_landed
+    );
     assert!(
         bytes <= usize::try_from(limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)).unwrap(),
         "changes document owns {bytes} bytes; allowance {}",
         limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)
     );
+    let jig = jig_protocol_config::stock();
+    let panel_bound = w::ChangesPanel::encoded_bound(&w::CEILINGS).unwrap();
+    assert!(panel_bound <= u64::from(jig.clients.wire.owned_record));
+    let bytes = family::document(document, &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
+    assert!(u64::try_from(bytes.len()).unwrap() <= panel_bound);
+    let record = jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes };
+    let got = temper_client_domain_forge::forge::changes::panel(
+        &record,
+        temper_client_domain_forge::forge::Limits { field_bytes: 256, checks: 8 },
+    )
+    .unwrap();
+    assert_eq!(got.landed.len(), limits.forge.changes_landed);
+    assert_eq!(got.landed_default.len(), limits.forge.changes_landed_default);
+    assert_eq!(got.landed_default.last().unwrap().task, 999 + u64::from(limits.forge.changes_landed_default));
 }
 
 #[test]

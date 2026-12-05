@@ -1205,6 +1205,37 @@ fn changes_attending_round_trips() {
 }
 
 #[test]
+fn changes_landed_default_has_an_independent_wire_bound() {
+    let mut panel = attending_panel();
+    let count = 256;
+    let mut rows = List::with_capacity(count + 1);
+    for task in 0..count {
+        rows.push(v1::ChangesLanded {
+            signed: List::with_capacity(0),
+            task: u64::from(task),
+            title: b"Landed into main".as_slice().into(),
+            at: u64::from(task),
+            commit: [7; 32],
+            default_branch: true,
+            goal: None,
+            chat: None,
+            milestone: None,
+        })
+        .unwrap();
+    }
+    panel.landed_default = rows;
+    let bytes = crate::changes_panel(&panel);
+    let bounds = v1::Limits { changes_panel_landed: 16, changes_panel_queues: 16, ..v1::CEILINGS };
+    assert_eq!(crate::decode_changes_panel(&bytes, &bounds), Some(panel.clone()));
+    let smaller = v1::Limits { changes_panel_landed_default: count - 1, ..bounds };
+    let refusal = v1::paths::CHANGES_PANEL_LANDED_DEFAULT.problem(skein_codec::Reason::Bound);
+    assert_eq!(v1::ChangesPanel::decode(&smaller, &mut Reader::new(&bytes)), Err(refusal));
+    let extra = panel.landed_default.last().unwrap().clone();
+    panel.landed_default.push(extra).unwrap();
+    assert_eq!(panel.measure(&bounds), Err(refusal));
+}
+
+#[test]
 fn earlier_changes_panel_defaults_attending() {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
@@ -1213,7 +1244,8 @@ fn earlier_changes_panel_defaults_attending() {
     use skein_lib::Buffer;
 
     let source = crate::CLIENT_SCHEMA;
-    let (prefix, fields) = source.split_once(" attending: list 32 ChangesAttending").unwrap();
+    let old_source = source.replacen("landed_default: list 256", "landed_default: list 32", 1);
+    let (prefix, fields) = old_source.split_once(" attending: list 32 ChangesAttending").unwrap();
     let (_, suffix) = fields.split_once(" }").unwrap();
     let old_source = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
     let old = schema::parse(&old_source).unwrap();

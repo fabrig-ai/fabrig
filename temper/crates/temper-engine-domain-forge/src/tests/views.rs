@@ -560,7 +560,7 @@ fn logged(task: u64, commit: u8, at: u64, branch: &[u8]) -> LoggedLanding {
     }
 }
 fn log(d: &mut Domain, repository: skein_forge::api::Repository, landings: Box<[LoggedLanding]>) {
-    outputs(d, Event::Restore { record: Stored::LandingLog(LandingLog { repository, landings }) });
+    outputs(d, Event::Restore { record: Stored::LandingLog(LandingLog { recent_main: None, repository, landings }) });
 }
 fn marked(out: &[Request]) -> bool {
     for request in out {
@@ -881,6 +881,9 @@ fn changes_limits_accept_the_bounds_and_refuse_outside() {
         assert!(!valid(&Limits { changes_rows: count, ..LIMITS }));
         assert!(!valid(&Limits { changes_landed: count, ..LIMITS }));
     }
+    for (count, accepted) in [(0, false), (1, true), (256, true), (257, false)] {
+        assert_eq!(valid(&Limits { changes_landed_default: count, ..LIMITS }), accepted);
+    }
 }
 
 #[test]
@@ -919,7 +922,7 @@ fn changes_history_keeps_default_landings_apart_with_their_commit_and_branch_kin
         ]),
     );
     log(&mut d, OTHER_REPO, Box::new([logged(25, 25, 25, b"trunk")]));
-    let limits = Limits { changes_landed: 2, ..LIMITS };
+    let limits = Limits { changes_landed: 2, changes_landed_default: 2, ..LIMITS };
     let Document::Changes(got) =
         d.document(changes_subject(PROJECT), ApplicationScope::Project(PROJECT), 1, env().wall, &limits).unwrap()
     else {
@@ -982,6 +985,88 @@ fn changes_history_keeps_default_landings_apart_with_their_commit_and_branch_kin
     );
     assert_eq!(got.landed_default_more, 1);
     assert_eq!(got.landing.as_ref(), b"main", "a push without changes still names the latest branch");
+}
+
+#[test]
+fn recent_main_survives_goal_branch_churn() {
+    const MAIN: u8 = 42;
+    let mut d = changes_setup(&[]);
+    for (branch, commits) in [(b"main".as_slice(), 1..=MAIN), (b"goal/7", MAIN + 1..=MAIN + 20)] {
+        let mut row = fixtures::opening_row();
+        row.base = branch.into();
+        for number in commits {
+            let task = u64::from(number);
+            row.task = task;
+            row.change.task = task;
+            d.changes.insert(task, row.clone()).unwrap();
+            landing_log::landed(
+                &mut d,
+                Wall::from_nanos(task),
+                [number; 32],
+                task,
+                Box::new([]),
+                &mut Queue::uncapped(),
+            );
+            d.changes.remove(&task);
+        }
+    }
+    let got = changes(&d);
+    assert_eq!(got.landed.len(), usize::try_from(LIMITS.changes_landed).unwrap());
+    for row in &got.landed {
+        assert!(!row.default_branch && row.task > u64::from(MAIN));
+    }
+    assert_eq!(got.landed_default_more, 0);
+    assert_eq!(got.landed_default.len(), usize::from(MAIN));
+    for (row, number) in got.landed_default.iter().zip((1..=MAIN).rev()) {
+        assert_eq!(
+            (row.task, row.at, row.commit, row.default_branch),
+            (u64::from(number), Wall::from_nanos(u64::from(number)), [number; 32], true)
+        );
+    }
+}
+
+#[test]
+fn recent_main_combines_captures_and_eligible_legacy_rows_across_repositories() {
+    let mut d = changes_setup(&[]);
+    let mut repository = adopted();
+    repository.provider = OTHER_REPO;
+    repository.home = false;
+    repository.landing = b"trunk".as_slice().into();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(repository) });
+    let log_row = LandingLog {
+        repository: REPO,
+        landings: Box::new([logged(1, 1, 10, b"main"), logged(2, 2, 11, b"main"), logged(3, 3, 12, b"main")]),
+        recent_main: Some(RecentMain {
+            branch: b"main".as_slice().into(),
+            changes: Box::new([RecentLanding {
+                at: Wall::from_nanos(14),
+                commit: [3; 32],
+                task: 3,
+                title: b"captured".as_slice().into(),
+                signed: Box::new([]),
+            }]),
+        }),
+    };
+    outputs(&mut d, Event::Restore { record: Stored::LandingLog(log_row) });
+    // The second repository's log still has the old layout and no capture. Identity is per repository.
+    log(&mut d, OTHER_REPO, Box::new([logged(3, 3, 13, b"trunk")]));
+    let now = Wall::from_nanos(10 + RECENT_SPAN.as_nanos());
+    for count in [2, 3] {
+        let limits = Limits { changes_landed_default: count, ..LIMITS };
+        let got = d.changes_view(PROJECT, now, &limits).unwrap();
+        assert_eq!(got.landed_default.len(), usize::try_from(count).unwrap());
+        for (row, (task, at, title)) in
+            got.landed_default.iter().zip([(3, 14, b"captured".as_slice()), (3, 13, TITLE), (2, 11, TITLE)])
+        {
+            assert_eq!((row.task, row.at.as_nanos(), row.title.as_ref()), (task, at, title));
+        }
+        assert_eq!(got.landed_default_more, 3 - count);
+        assert_eq!(got.landed.len(), 4, "general history keeps both layouts' log rows regardless of age");
+    }
+    d.repositories.get_mut(&REPO).unwrap().landing = b"new-main".as_slice().into();
+    let got = d.changes_view(PROJECT, now, &LIMITS).unwrap();
+    assert_eq!(got.landed_default.len(), 1);
+    assert_eq!(got.landed_default[0].at.as_nanos(), 13);
 }
 
 #[test]

@@ -21,6 +21,16 @@ fn a_merge_logs_its_change_with_its_title() {
         let out = merged(&mut d, CHANGE, FIRST);
         let expected = LandingLog {
             repository: REPO,
+            recent_main: Some(RecentMain {
+                branch: b"main".as_slice().into(),
+                changes: Box::new([RecentLanding {
+                    at: env().wall,
+                    commit: FIRST,
+                    task: CHANGE,
+                    title: title.clone(),
+                    signed: Box::new([]),
+                }]),
+            }),
             landings: Box::new([LoggedLanding {
                 checks: None,
                 tiers: Box::new([]),
@@ -218,13 +228,134 @@ fn a_commit_logged_already_gains_the_change() {
     );
     assert_eq!(saved(&out).len(), 1);
     assert!(saved(&merged(&mut d, SECOND, FIRST)).is_empty());
-    assert!(saved(&merged(&mut d, OLDER_REPAIR, FIRST)).is_empty());
+    assert_eq!(saved(&merged(&mut d, OLDER_REPAIR, FIRST)).len(), 1, "main capture does not need verdict member room");
     let row = d.landing_log(REPO).unwrap();
     assert_eq!(row.landings.len(), 1);
     assert_eq!(row.landings[0].at, env().wall);
     assert_eq!(row.landings[0].changes.len(), 2);
     assert_eq!(row.landings[0].changes[0].task, CHANGE);
     assert_eq!(row.landings[0].changes[1].task, SECOND);
+}
+
+#[test]
+fn a_main_observation_of_a_goal_commit_is_saved_once_beside_its_verdict() {
+    use crate::tests::outputs;
+
+    for member_room in [false, true] {
+        let goal = b"goal/7";
+        let mut d = configured_domain(&[(TIER, None)]);
+        d.landing.limits.landing_members = if member_room { 2 } else { 1 };
+        d.landing.projects.get_mut(&PROJECT).unwrap().1[0].tiers[0].follows = Follows::Branch(goal.as_slice().into());
+        add_change(&mut d, CHANGE, goal);
+        let prior = saved(&merged(&mut d, CHANGE, FIRST))[0].clone();
+        assert!(prior.recent_main.is_none());
+        assert_eq!(prior.landings[0].tiers[0].verdict, LoggedVerdict::Verifying);
+
+        add_change(&mut d, SECOND, b"main");
+        let title = b"Land the goal".as_slice();
+        d.changes.get_mut(&SECOND).unwrap().title = title.into();
+        let sign = SignOff { person: 7, head: HEAD, at: env().wall };
+        let later = Wall::from_nanos(env().wall.as_nanos() + 1);
+        let mut out = Queue::uncapped();
+        landing_log::landed(&mut d, later, FIRST, SECOND, Box::new([sign]), &mut out);
+        let mut marked = false;
+        for request in &out {
+            if let Request::Marked { tasks } = request {
+                marked |= tasks.contains(&changes_subject(PROJECT));
+            }
+        }
+        assert!(marked, "capture marks the changes subject even without a new verdict-log member");
+        let saved_rows = saved(&out);
+        let [row] = saved_rows.as_ref() else { panic!("one saved repository log") };
+        assert_eq!(row.landings.len(), 1);
+        let landing = &row.landings[0];
+        assert_eq!(
+            (&landing.branch, landing.at, &landing.tiers),
+            (&prior.landings[0].branch, env().wall, &prior.landings[0].tiers)
+        );
+        assert_eq!(landing.changes.len(), if member_room { 2 } else { 1 });
+        assert_eq!(landing.changes[0], prior.landings[0].changes[0]);
+        assert_eq!(
+            row.recent_main,
+            Some(RecentMain {
+                branch: b"main".as_slice().into(),
+                changes: Box::new([RecentLanding {
+                    at: later,
+                    commit: FIRST,
+                    task: SECOND,
+                    title: title.into(),
+                    signed: Box::new([sign])
+                }]),
+            })
+        );
+
+        d.changes.get_mut(&SECOND).unwrap().title = b"Replay".as_slice().into();
+        let mut replay = Queue::uncapped();
+        landing_log::landed(&mut d, Wall::from_nanos(later.as_nanos() + 1), FIRST, SECOND, Box::new([]), &mut replay);
+        assert!(saved(&replay).is_empty());
+        assert_eq!(d.landing_log(REPO), Some(row));
+
+        let mut cold = domain();
+        outputs(&mut cold, Event::Restore { record: Stored::Repository(adopted()) });
+        outputs(&mut cold, Event::Restore { record: Stored::LandingLog(row.clone()) });
+        let panel = cold.changes_view(PROJECT, later, &LIMITS).unwrap();
+        let [shown] = panel.landed_default.as_ref() else { panic!("one main landing") };
+        assert_eq!((shown.task, shown.title.as_ref(), shown.at, shown.commit), (SECOND, title, later, FIRST));
+        assert!(shown.default_branch);
+        assert_eq!(
+            shown.signed.as_ref(),
+            &[ChangesSigned { name: None, person: sign.person, head: sign.head, at: sign.at }]
+        );
+        for row in &panel.landed {
+            assert_eq!(row.at, env().wall);
+            assert!(!row.default_branch);
+        }
+    }
+}
+
+#[test]
+fn a_main_capture_discards_expired_rows_and_caps_the_repository_history() {
+    let bound = landing_log::RECENT_LANDINGS;
+    for expires in [false, true] {
+        let mut d = configured_domain(&[]);
+        let span = RECENT_SPAN.as_nanos();
+        let mut changes = List::with_capacity(bound);
+        for task in 1..=bound {
+            let at = Wall::from_nanos(u64::from(task));
+            changes
+                .push(RecentLanding {
+                    at,
+                    commit: FIRST,
+                    task: u64::from(task),
+                    title: b"Previous".as_slice().into(),
+                    signed: Box::new([]),
+                })
+                .unwrap();
+        }
+        d.landing_logs
+            .insert(
+                REPO,
+                LandingLog {
+                    repository: REPO,
+                    landings: Box::new([]),
+                    recent_main: Some(RecentMain { branch: b"main".as_slice().into(), changes: changes.into_boxed() }),
+                },
+            )
+            .unwrap();
+        add_change(&mut d, CHANGE, b"main");
+        let wall = Wall::from_nanos(if expires { span + 2 } else { u64::from(bound) + 1 });
+        let mut out = Queue::uncapped();
+        landing_log::landed(&mut d, wall, LAST, CHANGE, Box::new([]), &mut out);
+        let logs = saved(&out);
+        let rows = &logs[0].recent_main.as_ref().unwrap().changes;
+        let first = if expires { 3 } else { 2 };
+        assert_eq!(rows.len(), usize::try_from(bound + 2 - first).unwrap());
+        for (row, task) in rows.iter().zip(first..=bound) {
+            assert_eq!(row.task, u64::from(task));
+        }
+        let newest = rows.last().unwrap();
+        assert_eq!((newest.at, newest.commit, newest.task), (wall, LAST, CHANGE));
+    }
 }
 
 #[test]

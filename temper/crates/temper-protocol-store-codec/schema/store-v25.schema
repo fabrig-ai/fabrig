@@ -557,7 +557,9 @@ record MilestoneLanding { at: u64 goal: u64 change: u64 }
 enum MilestoneOutcome { complete, ended, closed }
 record MilestoneEnd { at: u64 outcome: MilestoneOutcome done: u32 failed: u32 closed: u32 spent: u64 }
 record MilestoneRow { project: u32 task: u64 name: bytes 256 last_landing: option MilestoneLanding ended: option MilestoneEnd }
-record LandingLog { repository: Repository landings: list 256 LoggedLanding }
+record RecentLanding { at: u64 commit: fixed 32 task: u64 title: bytes 256 signed: list 8 SignOff }
+record RecentMain { branch: bytes 4096 changes: list 512 RecentLanding }
+record LandingLog { repository: Repository landings: list 256 LoggedLanding recent_main: option RecentMain = none }
 
 record StatusPurpose { name: bytes 80 pieces: list 16 u64 }
 record StatusBrief { first was sentence: bytes 200 dropped lede: bytes 600 = 0x at: u64 landed: u64 findings: option fixed 32 = none main: u64 = 0 more: list 3 bytes 200 = [] purposes: list 4 StatusPurpose = [] }

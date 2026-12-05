@@ -56,7 +56,7 @@ ChangeSubject: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ChangeWait: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChangesAttending: ceilings encoded=21090 decoded=22056; at_most(3) encoded=58 decoded=100
 ChangesLanded: ceilings encoded=3592 decoded=3584; at_most(3) encoded=276 decoded=213
-ChangesPanel: ceilings encoded=2159399 decoded=2259712; at_most(3) encoded=3077 decoded=4791
+ChangesPanel: ceilings encoded=2964007 decoded=3101952; at_most(3) encoded=3077 decoded=4791
 ChangesQueue: ceilings encoded=39173 decoded=40704; at_most(3) encoded=391 decoded=414
 ChangesQueued: ceilings encoded=1092 decoded=1024; at_most(3) encoded=80 decoded=12
 ChangesSigned: ceilings encoded=309 decoded=256; at_most(3) encoded=56 decoded=3

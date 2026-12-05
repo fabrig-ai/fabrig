@@ -9067,8 +9067,84 @@ pub fn milestone_row_to_domain(record: crate::v25::MilestoneRow) -> temper_engin
     }
 }
 
+pub fn recent_landing_to_record(value: &temper_engine_domain_forge_vocabulary::RecentLanding) -> Result<crate::v25::RecentLanding, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::RecentLanding { at: field_000000, commit: field_000001, task: field_000002, title: field_000003, signed: field_000004 } = value;
+    Ok(crate::v25::RecentLanding {
+        at: skein_codec::convert::wall_to_record(field_000000),
+        commit: *field_000001,
+        task: *field_000002,
+        title: field_000003.clone(),
+        signed: {
+            let source = field_000004;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::RECENT_LANDING_SIGNED.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = sign_off_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+#[must_use]
+pub fn recent_landing_to_domain(record: crate::v25::RecentLanding) -> temper_engine_domain_forge_vocabulary::RecentLanding {
+    let crate::v25::RecentLanding { at: field_000000, commit: field_000001, task: field_000002, title: field_000003, signed: field_000004 } = record;
+    temper_engine_domain_forge_vocabulary::RecentLanding {
+        at: skein_codec::convert::wall_to_domain(field_000000),
+        commit: field_000001,
+        task: field_000002,
+        title: field_000003,
+        signed: {
+            let source = field_000004;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = sign_off_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+pub fn recent_main_to_record(value: &temper_engine_domain_forge_vocabulary::RecentMain) -> Result<crate::v25::RecentMain, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::RecentMain { branch: field_000000, changes: field_000001 } = value;
+    Ok(crate::v25::RecentMain {
+        branch: field_000000.clone(),
+        changes: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::RECENT_MAIN_CHANGES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = recent_landing_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+#[must_use]
+pub fn recent_main_to_domain(record: crate::v25::RecentMain) -> temper_engine_domain_forge_vocabulary::RecentMain {
+    let crate::v25::RecentMain { branch: field_000000, changes: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::RecentMain {
+        branch: field_000000,
+        changes: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = recent_landing_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
 pub fn landing_log_to_record(value: &temper_engine_domain_forge_vocabulary::LandingLog) -> Result<crate::v25::LandingLog, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::LandingLog { repository: field_000000, landings: field_000001 } = value;
+    let temper_engine_domain_forge_vocabulary::LandingLog { repository: field_000000, landings: field_000001, recent_main: field_000002 } = value;
     Ok(crate::v25::LandingLog {
         repository: repository_to_record(field_000000),
         landings: {
@@ -9080,12 +9156,19 @@ pub fn landing_log_to_record(value: &temper_engine_domain_forge_vocabulary::Land
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        recent_main: match field_000002 {
+            Some(item) => {
+                let converted = recent_main_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 pub fn landing_log_to_domain(record: crate::v25::LandingLog, context: &crate::records::Context) -> Result<temper_engine_domain_forge_vocabulary::LandingLog, crate::v25::Problem> {
-    let crate::v25::LandingLog { repository: field_000000, landings: field_000001 } = record;
+    let crate::v25::LandingLog { repository: field_000000, landings: field_000001, recent_main: field_000002 } = record;
     Ok(temper_engine_domain_forge_vocabulary::LandingLog {
         repository: repository_to_domain(field_000000),
         landings: {
@@ -9097,6 +9180,13 @@ pub fn landing_log_to_domain(record: crate::v25::LandingLog, context: &crate::re
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
+        },
+        recent_main: match field_000002 {
+            Some(item) => {
+                let converted = recent_main_to_domain(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }

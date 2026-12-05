@@ -378,7 +378,7 @@ LandingHanded: ceilings encoded=32963 decoded=32960; at_most(3) encoded=168 deco
 LandingLastPrepare: ceilings encoded=209 decoded=128; at_most(3) encoded=87 decoded=6
 LandingLeave: ceilings encoded=75 decoded=0; at_most(3) encoded=75 decoded=0
 LandingLeftChange: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-LandingLog: ceilings encoded=561011978 decoded=569616384; at_most(3) encoded=2845 decoded=4842
+LandingLog: ceilings encoded=561372435 decoded=569997312; at_most(3) encoded=3466 decoded=5574
 LandingMember: ceilings encoded=39719 decoded=39808; at_most(3) encoded=407 decoded=192
 LandingOperation: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LandingOwnHold: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
@@ -547,6 +547,8 @@ ReceiptRow: ceilings encoded=5267018 decoded=5298848; at_most(3) encoded=287 dec
 ReceiptRun: ceilings encoded=2068 decoded=2048; at_most(3) encoded=23 decoded=3
 ReceiptTest: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
 ReceiptTests: ceilings encoded=4199566 decoded=4219008; at_most(3) encoded=44 decoded=87
+RecentLanding: ceilings encoded=696 decoded=640; at_most(3) encoded=203 decoded=147
+RecentMain: ceilings encoded=360456 decoded=380928; at_most(3) encoded=620 decoded=732
 RecipeChanged: ceilings encoded=57 decoded=32; at_most(3) encoded=28 decoded=3
 RecordedMerge: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 Recorder: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0

@@ -4541,6 +4541,23 @@ pub struct TierRepair {
 pub struct LandingLog {
     pub repository: skein_forge::api::Repository,
     pub landings: Box<[LoggedLanding]>,
+    pub recent_main: Option<RecentMain>,
+}
+
+/// The adopted landing branch's display history, independent of tier judging.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RecentMain {
+    pub branch: Box<[u8]>,
+    pub changes: Box<[RecentLanding]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RecentLanding {
+    pub at: skein_lib::Wall,
+    pub commit: skein_forge::api::Commit,
+    pub task: u64,
+    pub title: Box<[u8]>,
+    pub signed: Box<[SignOff]>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedLanding {
