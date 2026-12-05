@@ -1670,8 +1670,8 @@ fn the_live_hosts_due_draws_the_launchpad_sections() {
     assert_eq!(host.view.tab(), Some(Tab::Chats), "{drawn}");
 }
 
-// Three header rows, two tab rows, three box rows, and the quiet line.
-const LAUNCHPAD_BANDS: u16 = 9;
+// Four header rows (including the blank row below), two tab rows, three box rows, and the quiet line.
+const LAUNCHPAD_BANDS: u16 = 10;
 
 #[test]
 fn the_first_launchpad_frame_tells_the_tui_its_body_rows() {
