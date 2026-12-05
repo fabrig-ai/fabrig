@@ -3,7 +3,6 @@
 2026-12-05. Where the tree's code lags or departs from [testing.md](testing.md).
 
 - **Not yet:** 6: story 19 has no passing run on record; written and compiled while its goal was built, it runs after landing (`README.md`, section 3).
-- **Not yet:** 6: story 19 stops at its job's end, and does not follow the ended goal to the job nor reopen its page by its address [in flight: change 34158].
 
 
 - **Not yet:** 2, 3, 6: the tier holds twelve test functions. Its merged
