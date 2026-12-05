@@ -652,7 +652,11 @@ impl Protocol {
                             answer: core::SettledAnswer::Host { error: rendered.error(), body: rendered.text().into() },
                         })])
                     }
+                    engine::HostDelivery::Ways { to, from, room, answer } if self.host_calls => {
+                        Ok(vec![temper_engine_service_vocabulary::tools::render_ways(to, &answer, from, room)])
+                    }
                     other @ (engine::HostDelivery::Settings { .. }
+                    | engine::HostDelivery::Ways { .. }
                     | engine::HostDelivery::See { .. }
                     | engine::HostDelivery::Message { .. }
                     | engine::HostDelivery::Answer { .. }) => Err(Box::new(engine::Request::Worker(

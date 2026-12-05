@@ -193,7 +193,7 @@ const MESSAGE_WHOLE: &[u8] = br#"{"type":"object","properties":{"target":{"type"
 
 const PLAN_CHANGE: Spec = Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"producer":{"type":"integer","minimum":1,"description":"Charter; omit: default."},"questions":{"type":"string","enum":["none","up"],"description":"Omit: project default."},"changes":{"type":"array","minItems":1,"items":{"type":"object","properties":{"recipe":{"type":"string"},"words":{"type":"string","minLength":1},"producer":{"type":"integer","minimum":1},"questions":{"type":"string","enum":["none","up"]}},"required":["words"]},"description":"Batch: all options go inside each item."}},"description":"More: way, ci, up_to_date, approvals (role only); name, landing, after, branch, merge, llm, repairs. read_docs search \"change\" on host-tools."}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Kept };
 
-pub(crate) const SPECS: [Spec; 36] = [
+pub(crate) const SPECS: [Spec; 37] = [
     crate::finding::SPEC,
     crate::red::SPEC,
     crate::follow::SPEC,
@@ -248,6 +248,14 @@ pub(crate) const SPECS: [Spec; 36] = [
     READ_FORGE_SPEC,
     READ_ISSUES_SPEC,
     READ_CI_SPEC,
+    Spec {
+        name: b"read_ways",
+        description: b"How work runs: what=ways now, copy judges your copy's saved head, take gives a stock way's or charter's files it lacks; from=next.",
+        schema: br#"{"type":"object","properties":{"what":{"enum":["ways","copy","take"]},"name":{"type":"string"},"from":{"type":"integer"}},"required":["what"]}"#,
+        effect: run::HostEffect::Read,
+        whole: Some(br#"{"type":"object","properties":{"what":{"type":"string","enum":["ways","copy","take"],"description":"ways: how work runs now; copy: your copy's saved head judged; take: name's files your copy lacks."},"name":{"type":"string","description":"For take: a gallery way's name, or a deployment charter's."},"from":{"type":"integer","description":"Byte offset after next:; default 0.","minimum":0}},"required":["what"]}"#),
+        offer: Offer::Family(FAMILIES.read),
+    },
     Spec { name: b"read_docs", description: b"Read pages: {topic,from} gives text then next: OFFSET or end; {search} finds sections holding every word.", schema: br#"{"type":"object","properties":{"topic":{"type":"string","description":"Page, e.g. index."},"from":{"type":"integer","description":"Offset after next:; default 0.","minimum":0},"search":{"type":"string","description":"Up to 8 words, all required."}}}"#, effect: run::HostEffect::Read, whole: None, offer: Offer::Every },
     SEE,
     DOCUMENT,
@@ -474,6 +482,7 @@ pub fn call_in(
                 None => 0,
             },
         },
+        b"read_ways" => crate::ways::decode(&value)?,
         b"settings" => crate::settings::read(&value, input.bytes())?,
         b"read_docs" => {
             let answer = match docs::read(&value)? {

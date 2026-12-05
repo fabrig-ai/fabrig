@@ -1,17 +1,27 @@
 //! Draw one of the copy's judged ways (temper/docs/design/domain/copies/ways.md, 4).
-use super::{Ask, CopyWays, Domain, Judged};
-use crate::ways::{View, WayView};
+use super::CopyWays;
+use crate::way_pages::{forge, way_now};
 use alloc::boxed::Box;
+use jig_domain_core::reads::ProjectFacts;
+use jig_domain_core_vocabulary::people::Kind;
 use skein_lib::{Decimal, bytes};
-use temper_engine_domain_reporting::way_pages::way_now;
 use temper_engine_domain_translate::project_ways::not_drawn;
+use temper_engine_domain_ways::{View, WayView};
 use temper_protocol_ways::judgement::way_path;
 
 const WORDS: usize = 512;
 const WAY_LINE: usize = 256;
 
-pub(super) fn draw(domain: &Domain, ask: &Ask, name: &[u8], judged: Judged) -> View {
-    let Judged { ways, facts } = judged;
+/// Draw one judged way for the same reader as the project's current way.
+#[must_use]
+pub fn view(
+    forge: &forge::Domain,
+    ask: &super::Ask,
+    kind: Kind,
+    name: &[u8],
+    ways: &CopyWays,
+    facts: &ProjectFacts,
+) -> View {
     if !ways.read {
         return faults(&ways.faults, ways.past);
     }
@@ -23,7 +33,7 @@ pub(super) fn draw(domain: &Domain, ask: &Ask, name: &[u8], judged: Judged) -> V
         }
     }
     let Some(row) = found else {
-        return not_offered(ask.task, name, &ways);
+        return not_offered(ask.task, name, ways);
     };
     if !row.faults.is_empty() {
         return faults(&row.faults, 0);
@@ -36,7 +46,7 @@ pub(super) fn draw(domain: &Domain, ask: &Ask, name: &[u8], judged: Judged) -> V
     let Some(path) = &row.path else {
         return not_drawn(&[b"way ", name, b" lands nothing; it has no path"]);
     };
-    let now = way_now(&domain.forge, ask.project, &facts, ask.reader.kind, name);
+    let now = way_now(forge, ask.project, facts, kind, name);
     let current = match now {
         View::Way(now) => &now.path == path,
         View::Path(_)

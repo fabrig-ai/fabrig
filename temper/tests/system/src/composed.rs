@@ -1403,6 +1403,9 @@ impl World {
                         ),
                     }
                 }
+                engine::HostDelivery::Ways { to, from, room, answer } => {
+                    return Ok(vec![temper_engine_service_vocabulary::tools::render_ways(to, &answer, from, room)]);
+                }
                 engine::HostDelivery::See { to, line, from, answer } => {
                     let (body, error) = temper_engine_smith::see_answer(
                         &line,

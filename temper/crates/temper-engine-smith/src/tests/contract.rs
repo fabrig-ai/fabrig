@@ -355,6 +355,15 @@ fn read_models_starts_at_contract_twenty_one() {
 }
 
 #[test]
+fn read_ways_starts_at_contract_twenty_six() {
+    const TOOL: &[u8] = b"read_ways";
+    let input = br#"{"what":"ways"}"#;
+    assert_eq!(decode(&CONTRACT, 25, TOOL, input).unwrap_err(), Problem::UnknownTool);
+    let Decoded::Call(call) = decode(&CONTRACT, 26, TOOL, input).unwrap() else { panic!("ways read") };
+    assert_eq!(call.tool, engine::Tool::ReadWays { read: engine::WaysRead::Ways, from: 0 });
+}
+
+#[test]
 fn message_holding_defer_requires_contract_twenty() {
     use jig_domain_tasks::DeferUntil;
     let by_subject = br#"{"form":"defer","holding":"finding 2/174","words":"Waiting.","until":{"task":9}}"#;

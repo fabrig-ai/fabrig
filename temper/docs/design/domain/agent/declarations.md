@@ -27,7 +27,7 @@ engine already decides each call by (`temper/crates/temper-engine-domain-transla
 | effect | `effect_forge` |
 | note | `note` |
 | recall | `recall` |
-| read | `read_task`, `read_forge`, `read_issues`, `read_ci` |
+| read | `read_task`, `read_forge`, `read_issues`, `read_ci`, `read_ways` |
 | settings | `settings`, and `propose_settings` in its configuring form |
 | ask | `see`, `document`, `remember`, and `propose_settings` in its asking form |
 
@@ -80,17 +80,19 @@ engine already decides each call by (`temper/crates/temper-engine-domain-transla
   - the coder's, charter 2 (read and message, 514), where its change's
     questions go up, so that its authority holds message
     (`../forge/change/questions.md`): `message`, `introduce`, `mark_read`,
-    `read_task`, `read_docs`, `read_forge`, `read_issues` and `read_ci`,
-    beside smith's own tools; with questions `none`, the same without
-    `message`, `introduce` and `mark_read`;
+    `read_task`, `read_docs`, `read_forge`, `read_issues`, `read_ci` and
+    `read_ways`, beside smith's own tools; with questions `none`, the same
+    without `message`, `introduce` and `mark_read`;
   - the reviewer's, charter 4 (read, 512): `read_task`, `read_forge`,
-    `read_issues`, `read_ci` and `read_docs`;
+    `read_issues`, `read_ci`, `read_ways` and `read_docs`;
   - the goal's, charter 5 (every family but settings and asking, 1,023),
     under policy 1's authority, which leaves out decide, propose and
-    effect: the delegate family's six, the message family's three, the
-    control family's five, the subscribe family's three, `note`, `recall`,
-    the read family's four and `read_docs`, 24 tools; in a way's work,
-    `start` in `goal`'s and `change`'s place, 23;
+    effect: the delegate family's `delegate`, `finding`, `red` and
+    `follow`, since a goal is declared neither `goal` nor `change`
+    (`tools-start.md`, 1), the message family's three, the control
+    family's five, the subscribe family's three, `note`, `recall`, the
+    read family's five and `read_docs`, 23 tools; in a way's work,
+    `start` beside them, 24;
   - the chat's, charter 17, the read and message families like the
     coder's, with delivery in its copy (`../copies/README.md`, 4);
     a standing role's, charters 13 to 16, including `start` and the
@@ -158,7 +160,7 @@ are.
   - the stock goal's, charter 5 at policy 1's authority, 14,336 bytes at
     most;
   - the stock coder's, charter 2 at the authority of a change's producer
-    whose questions go up, 4,096 bytes at most, and exactly the seven tools
+    whose questions go up, 4,096 bytes at most, and exactly the tools
     section 1 lists;
   - the reviewer's, the read family's tools and `read_docs`.
 - **Every other offer,** each family's alone, every family's, and each
@@ -203,6 +205,10 @@ smith's `Grants.contract` (smith's `protocol/charter.md`, 2).
   no earlier version declares, so no kept declaration differs and none
   needs an adapter; a run under 20 or earlier is never declared it, and
   its charter carries no `more`.
+- **Version 26 declares `read_ways`** (`tools-ways.md`, 6), from 25, as
+  21 declared `read_models`: no earlier version declares it, so no kept
+  declaration needs an adapter, and a run under 25 or earlier is never
+  declared it.
 - **A run keeps its contract across a redeploy:** a run started under 1 to
   5 is answered under it. A new attempt, resumed or fresh, is started
   under 6 (`temper/crates/temper-engine-smith/src/start.rs`), and its

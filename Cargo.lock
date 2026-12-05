@@ -8143,6 +8143,7 @@ dependencies = [
  "temper-engine-service-stock",
  "temper-protocol-brief",
  "temper-protocol-reaches",
+ "temper-protocol-ways",
  "temper-settings-form",
  "temper-test-env",
 ]

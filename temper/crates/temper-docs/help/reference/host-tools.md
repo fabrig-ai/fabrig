@@ -2,21 +2,21 @@
 
 Kind: reference
 
-Every tool temper adds to its runs' own: what it does, as a run reads it,
-whether it reads or writes, and the members of its input.
+Temper's host tools: uses, effects, offers, and whole inputs.
 
-Use only tools in your run's list. Optional unless required; bounds inclusive.
+Use only your run's list.
+Optional unless required; bounds inclusive. Names in parentheses: Shared forms.
 
-File, pull-file and compare replies fit the smaller of `core.call_answer_bytes`
-less tool name and agents' `declared.tool_payload`. Oversized compares refuse.
-Refusals give the bound (unnamed for unknown checks, forge if figureless), exact
-size or bytes read so far, and recovery.
+File, pull-file, compare cap: min(`core.call_answer_bytes` minus tool name,
+agents' `declared.tool_payload`). Oversize compares refuse. Refusals give bound
+(unknown checks unnamed; forge if figureless), exact size or bytes read,
+and recovery.
 
-File cuts keep `[file truncated]`, size and recovery if room. `max_bytes`: raw
-prefix, no offset. Cuts are incomplete. Shorten paths or raise limits if
-metadata won't fit. Oversized pull-file pages keep paths if room, marking
-omitted vs absent contents. List head/base dirs for missing paths. Read at
-head/base commits; resolve base separately. Page for more files.
+`max_bytes`: raw prefix, no offset. Cuts incomplete; keep `[file truncated]`,
+size and recovery if room. Metadata too large: shorten paths or raise limits.
+Oversize pull-file pages keep paths if room; mark omitted vs absent contents.
+List head/base dirs for missing paths. Read at head/base commits (resolve base
+separately). Page for more files.
 
 ## finding
 
@@ -109,7 +109,7 @@ Offered where the run's charter names the delegate family and its authority hold
 - `into`: integer >=1. Person only; use temper ctl work start --into.
 - `ci`: boolean. Require CI for base landings.
 - `up_to_date`: boolean. Require up-to-date base landings.
-- `approvals`: array. Base approvals. Shared form: `approvals`.
+- `approvals`: array. Base approvals. (`approvals`).
 - `priority`: integer >=0. Lower first.
 - `deadline`: integer >=1. Seconds from this call, within your grant.
 - `recipe`: text. Delegated recipe; omit if only one.
@@ -121,7 +121,7 @@ Offered where the run's charter names the delegate family and its authority hold
 - `repairs`: text. Commit.
 - `producer`: integer >=1. Charter.
 - `llm`: object. Model choices.
-- `questions`: text. none or up. Shared form: `questions`.
+- `questions`: text. none or up. (`questions`).
 
 ## goal
 
@@ -133,7 +133,7 @@ Offered only to runs declared it by a previous build.
 - `way`: text. Role: way named in your grant.
 - `ci`: boolean. Role: CI for base landings.
 - `up_to_date`: boolean. Role: up to date for base landings.
-- `approvals`: array. Role: base approvals. Empty for none. Shared form: `approvals`.
+- `approvals`: array. Role: base approvals. Empty for none. (`approvals`).
 - `recipe`: text. Delegated agent recipe, not for advisors.
 - `words`: text; required. Complete brief.
 - `advisor`: boolean. Only from a goal: survey, change nothing.
@@ -149,13 +149,13 @@ Offered only to runs declared it by a previous build.
 - `way`: text. Standing role only: start a way named in your grant.
 - `ci`: boolean. Standing role only: require CI for base landings, within your grant.
 - `up_to_date`: boolean. Standing role only: require up-to-date base landings, within your grant.
-- `approvals`: array. Standing role only: approvals for base landings, within your grant. Empty for none. Shared form: `approvals`.
+- `approvals`: array. Standing role only: approvals for base landings, within your grant. Empty for none. (`approvals`).
 - `recipe`: text. Delegated change recipe in a way; omit if only one.
 - `words`: text. Change's complete brief.
 - `repository`: text. owner/name; omit if sole writable.
 - `name`: text. A name for after.
 - `landing`: text. goal/name; omit: held goal/base.
-- `branch`: text. mine: goal into base; omit: a new. Shared form: `branch`.
+- `branch`: text. mine: goal into base; omit: a new. (`branch`).
 - `merge`: text. Catch-up: 40/64 hex commit.
 - `after`: array. Task IDs/earlier names.
 - `producer`: integer >=1. Producer charter; omit: forge default.
@@ -164,21 +164,21 @@ Offered only to runs declared it by a previous build.
   - `way`: text. Standing role only: start a way named in your grant.
   - `ci`: boolean. Standing role only: require CI for base landings, within your grant.
   - `up_to_date`: boolean. Standing role only: require up-to-date base landings, within your grant.
-  - `approvals`: array. Standing role only: approvals for base landings, within your grant. Empty for none. Shared form: `approvals`.
+  - `approvals`: array. Standing role only: approvals for base landings, within your grant. Empty for none. (`approvals`).
   - `recipe`: text. Delegated change recipe in a way; omit if only one.
   - `words`: text; required. Change's complete brief.
   - `repository`: text. owner/name; omit if sole writable.
   - `name`: text. A name for after.
   - `landing`: text. goal/name; omit: held goal/base.
-  - `branch`: text. mine: goal into base; omit: a new. Shared form: `branch`.
+  - `branch`: text. mine: goal into base; omit: a new. (`branch`).
   - `merge`: text. Catch-up: 40/64 hex commit.
   - `after`: array. Task IDs/earlier names.
   - `producer`: integer >=1. Producer charter; omit: forge default.
   - `llm`: object. producer/review:{main:{model,effort,speed},sub_agents:[{model,effort,speed}]}; speed by name or standard.
   - `repairs`: text. Red landing's 40/64 hex merge commit.
-  - `questions`: text. up, none; omit: project setting. Shared form: `questions`.
+  - `questions`: text. up, none; omit: project setting. (`questions`).
 - `repairs`: text. Red landing's 40/64 hex merge commit.
-- `questions`: text. up, none; omit: project setting. Shared form: `questions`.
+- `questions`: text. up, none; omit: project setting. (`questions`).
 
 ## delegate
 
@@ -195,7 +195,7 @@ Offered where the run's charter names the delegate family and its authority hold
     - `code`: integer >=0.
     - `person`: integer >=0.
     - `role`: integer >=0.
-  - `spec`: object; required. Shared form: `spec`.
+  - `spec`: object; required. (`spec`).
   - `contract`: object; required. Report: words; change: connector,change_kind,words; verdict: choices.
     - `kind`: one of `report|change|verdict`; required.
     - `words`: integer >=0. The most bytes the answer may hold. A person's or a role's report: at least 256; a question to a person takes 4096.
@@ -204,15 +204,15 @@ Offered where the run's charter names the delegate family and its authority hold
     - `choices`: array.
       - `code`: integer >=0; required.
       - `words`: integer >=0; required.
-  - `authority`: object; required. Whole: restate every member you keep. Shared form: `authority`.
+  - `authority`: object; required. Whole: restate every member you keep. (`authority`).
   - `deadline_seconds`: integer >=1. It must end this many seconds after it is made. Give this or authority.budget.deadline; with neither, it ends with you.
-  - `tracked`: object. Track it as a goal at this priority, the lower first. Leave it out for an untracked task. Shared form: `tracked`.
+  - `tracked`: object. Track it as a goal at this priority, the lower first. Leave it out for an untracked task. (`tracked`).
   - `dependencies`: array.
     - `kind`: one of `batch|existing`; required.
     - `number`: integer >=0; required.
-  - `wake`: object. Shared form: `wake`.
-  - `llm`: object. main {model, effort, speed}: effort optional, speed optional by name or standard; subagents and account optional. Shared form: `llm`.
-  - `symbolic_grants`: array. Shared form: `grants`.
+  - `wake`: object. (`wake`).
+  - `llm`: object. main {model, effort, speed}: effort optional, speed optional by name or standard; subagents and account optional. (`llm`).
+  - `symbolic_grants`: array. (`grants`).
 
 ## amend
 
@@ -226,14 +226,14 @@ Offered where the run's charter names the control family and its authority holds
 - `amendment`: object; required. The reason, which its live run hears, and what changes: tracked, instructions, spec, authority, dependencies, wake, llm.
   - `reason`: text; required. What the delegate's live run hears, unless new instructions replace it.
   - `tracked`: object or string. {priority} tracks it as a goal, the lower first; untracked stops tracking it.
-    - Alternative: object. Shared form: `tracked`.
+    - Alternative: object. (`tracked`).
     - Alternative: one of `untracked`.
   - `instructions`: text. Its own instructions, whole; empty leaves it none.
-  - `spec`: object. Shared form: `spec`.
-  - `authority`: object. Whole: restate every member you keep. A deadline is budget.deadline. Shared form: `authority`.
+  - `spec`: object. (`spec`).
+  - `authority`: object. Whole: restate every member you keep. A deadline is budget.deadline. (`authority`).
   - `dependencies`: array. The whole list of the existing tasks it waits on.
-  - `wake`: object. Shared form: `wake`.
-  - `llm`: object. main {model, effort, speed}: effort optional, speed optional by name or standard; subagents and account optional. Shared form: `llm`.
+  - `wake`: object. (`wake`).
+  - `llm`: object. main {model, effort, speed}: effort optional, speed optional by name or standard; subagents and account optional. (`llm`).
 
 ## mark_read
 
@@ -451,7 +451,7 @@ A read.
 Offered where the run's charter names the settings family and its authority holds it.
 
 - `setting`: object. One setting's whole value, named as a settings file names it.
-  - `kind`: text; required. The setting's kind. Shared form: `kind`.
+  - `kind`: text; required. The setting's kind. (`kind`).
   - `number`: integer [1, 4294967295]. Number; template-goal: its template's. Omit for rules/welcome/agents/limit kinds/unnumbered project settings.
   - `project`: integer [1, 4294967295]. Project settings: required; landing-rule: optional, absent=deployment; charter-words/template-goal/welcome: none.
 - `revision`: integer [1, 4294967295]. Alone, that revision's record: its items and who decided it. With a charter, the charter as that held revision has it.
@@ -473,7 +473,7 @@ Offered where the run's charter names the settings family and its authority hold
   - `revision`: integer [1, 4294967295]; required.
 - `items`: array. The changes, at most one per setting. Supply exactly one of items or note.
   - `setting`: object; required. The setting, named as a settings file names it.
-    - `kind`: text; required. The setting's kind. Shared form: `kind`.
+    - `kind`: text; required. The setting's kind. (`kind`).
     - `number`: integer >=1. Number; template-goal: its template's. Omit for rules/welcome/agents/limit kinds/unnumbered project settings.
     - `project`: integer [1, 4294967295]. Project settings: required; landing-rule: optional, absent=deployment; charter-words/template-goal/welcome: none.
   - `set`: any value. Its whole new value, as a settings file holds it; forge-charter takes a charter number. Read the setting first.
@@ -563,6 +563,17 @@ Offered where the run's charter names the read family and its authority holds it
 - `what=job`: requires commit, run, job, attempt; takes repository, commit, run, job, attempt, max_bytes.
 - `what=statuses`: requires commit; takes repository, commit, page.
 
+## read_ways
+
+How work runs: what=ways now, copy judges your copy's saved head, take gives a stock way's or charter's files it lacks; from=next.
+
+A read.
+Offered where the run's charter names the read family and its authority holds it.
+
+- `what`: one of `ways|copy|take`; required. ways: how work runs now; copy: your copy's saved head judged; take: name's files your copy lacks.
+- `name`: text. For take: a gallery way's name, or a deployment charter's.
+- `from`: integer >=0. Byte offset after next:; default 0.
+
 ## read_docs
 
 Read pages: {topic,from} gives text then next: OFFSET or end; {search} finds sections holding every word.
@@ -609,7 +620,7 @@ Offered to an asking run, where its authority holds the asking family.
 ### authority
 
 - `tools`: integer >=0; required. The tool families, as a bit set.
-- `grants`: array; required. Shared form: `grants`.
+- `grants`: array; required. (`grants`).
 - `delegation`: object; required.
   - `kinds`: array; required.
     - `kind`: one of `agent|procedure|role`; required.
@@ -624,14 +635,14 @@ Offered to an asking run, where its authority holds the asking family.
   - `connector`: integer >=0; required.
   - `pattern`: object; required.
     - `segments`: array; required.
-    - `terminal`: text; required. Shared form: `terminal`.
+    - `terminal`: text; required. (`terminal`).
     - `last`: text; required.
 
 ### wake
 
-- `words`: object; required. Shared form: `words`.
-- `notices`: object; required. Shared form: `words`.
-- `news`: object; required. Shared form: `words`.
+- `words`: object; required. (`words`).
+- `notices`: object; required. (`words`).
+- `news`: object; required. (`words`).
 - `results`: one of `never|each|last_or_failure`; required.
 - `questions`: boolean; required.
 - `answers`: boolean; required.
@@ -639,8 +650,8 @@ Offered to an asking run, where its authority holds the asking family.
 
 ### llm
 
-- `main`: object; required. Shared form: `main`.
-- `subagents`: array. Shared form: `main`.
+- `main`: object; required. (`main`).
+- `subagents`: array. (`main`).
 - `account`: integer >=0.
 
 ### spec
@@ -659,7 +670,7 @@ Offered to an asking run, where its authority holds the asking family.
 - `connector`: integer >=0; required.
 - `kind`: integer >=0; required.
 - `segments`: array; required.
-- `terminal`: text; required. Shared form: `terminal`.
+- `terminal`: text; required. (`terminal`).
 - `last`: text; required.
 
 ### kind

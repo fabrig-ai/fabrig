@@ -8,7 +8,9 @@ use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain::{self as engine, Delivery, Event, PartyInput, ways};
 use temper_engine_domain_forge::{self as forge, settings};
-use temper_engine_domain_world::{direct::Driver, fixtures, forge_stand::ForgeStand, kinds, store::Store};
+use temper_engine_domain_world::{
+    direct::Driver, fixtures, forge_stand::ForgeStand, host_tool::host_tool, kinds, store::Store,
+};
 
 #[path = "ways/roles.rs"]
 mod roles;
@@ -469,7 +471,6 @@ fn view_agent(driver: &mut Driver) -> engine::Assignment {
 }
 
 fn view_proposal(driver: &mut Driver, run: &engine::Assignment) -> (u64, u64) {
-    use temper_engine_domain_world::host_tool::host_tool;
     let value = serde_json::json!({
         "pattern":{"segments":["6272616e6368"],"last":{"open":""}},
         "enforce":true,"ci":false,"up_to_date":false,"gates":[],
@@ -915,32 +916,124 @@ fn see(driver: &mut Driver, completion: u32, line: &[u8], error: bool) -> String
     text
 }
 
-#[test]
-fn see_ways_follows_the_project_path_after_a_rule_changes() {
-    let mut driver = path_driver(true);
-    driver.hello(Token::new(7));
+fn ask_about_ways(driver: &mut Driver) -> engine::Assignment {
+    const WORKER: Token = Token::new(7);
+    const CHAT: u8 = 31;
+    driver.hello(WORKER);
     driver.settle();
+    let intent = driver.chat_ask(PROJECT, b"How do we work?");
     driver.send(Event::Party(PartyInput::Act {
-        act: Box::new({
-            let intent = driver.chat_ask(PROJECT, b"How do we work?");
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(1001)),
-                    sign_in: driver.session(),
-                    key: [31; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
+        act: Box::new(jig_domain_contract::ops::Act {
+            by: jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(u64::from(CHAT))),
+                sign_in: driver.session(),
+                key: [CHAT; 16],
+            },
+            scope: intent.scope,
+            ops: intent.ops,
+            compound: intent.compound,
         }),
         carrying: None,
         models: Box::new([]),
         kinds: Box::new([]),
     }));
     driver.settle();
+    driver.last_assignment()
+}
+
+const READ_WAYS: &[u8] = b"read_ways";
+const WAYS: &[u8] = br#"{"what":"ways"}"#;
+const FIRST_CALL: u32 = 1;
+
+#[test]
+fn a_chat_reads_the_same_ways_as_ask_temper() {
+    let mut driver = path_driver(false);
+    let chat = ask_about_ways(&mut driver);
+    let ask = see(&mut driver, FIRST_CALL, b"ways", false);
+    let footer = ask.rfind("\nsee: ").expect("see ways footer");
+    let ways = &ask[..=footer];
+    let applied = driver.store.applied;
+    let (body, error) = host_tool(&mut driver, &chat, FIRST_CALL + 1, READ_WAYS, WAYS);
+    assert!(!error, "{}", String::from_utf8_lossy(&body));
+    assert_eq!(body.as_ref().strip_suffix(b"end\n"), Some(ways.as_bytes()));
+    assert_eq!(driver.store.applied, applied, "the ways read keeps no call record");
+}
+
+fn owner_goal() -> (Driver, engine::Assignment) {
+    use temper_engine_domain_world::{budget, starting, walking};
+    const ADOPT: u8 = 79;
+    const START: u8 = 80;
+    const ALLOTMENT: u64 = 50;
+    const GOAL_WORDS: u32 = 32; // The walking fixture's goal report size.
+    const GOAL_AND_DELEGATE_DEPTH: u32 = 2;
+    let mut limits = kinds::limits();
+    limits.tasks.spec_bytes = 512; // The report way's task carries its work binding.
+    limits.tasks.parameters = 4;
+    limits.tasks.inbox_bytes = 512; // The goal reserves the delegate's report and its terminal words.
+    limits.tasks.depth = GOAL_AND_DELEGATE_DEPTH;
+    limits.fleet.slots = 2; // The goal and its reader run together.
+    let mut config = walking::config(kinds::SEED);
+    config.core.defaults.rules.ceiling.delegation.depth = GOAL_AND_DELEGATE_DEPTH;
+    let policy = &mut config.core.seed_projects[0].policy.policy;
+    policy.ceiling.delegation.depth = GOAL_AND_DELEGATE_DEPTH;
+    policy.roles[0].authority.delegation.depth = GOAL_AND_DELEGATE_DEPTH;
+    fixtures::way_shapes(&mut config);
+    starting::scripted_goal_settings(&mut config, GOAL_WORDS);
+    let configs = [temper_engine_domain_world::oracle::config::copy(&config), config];
+    let mut driver = Driver::configured(Store::with_limits(&limits), configs, &limits);
+    driver.send(temper_engine_domain_world::protocol::hello_slots(budget::CHANNEL, limits.fleet.slots, Box::new([])));
+    driver.settle();
+    driver.sign_in();
+    driver.settle();
+    let delegate = b"delegates = { report = {} }\n[tasks.report]\nexecutor = { agent = 'goal' }\n";
+    let [offer, charter, recipe] = starting::REPORT_GOAL else { unreachable!("report goal fixture") };
+    let way = skein_lib::bytes::concat(&[recipe.1, delegate]);
+    driver.adopt_way_home(ADOPT, &[*offer, *charter, (recipe.0, &way)], &[]);
+    let task = driver.start_work(
+        START,
+        starting::goal_call(
+            b"goal",
+            PROJECT,
+            b"Learn how the project works",
+            jig_test_profile::fixtures::Goal { budget: ALLOTMENT, priority: 1, deadline: None },
+        ),
+    );
+    let goal = budget::latest(&driver, task);
+    (driver, goal)
+}
+
+#[test]
+fn a_goals_delegate_reads_ways_for_the_goals_requester() {
+    const DELEGATION: u64 = 81;
+    let (mut driver, goal) = owner_goal();
+    let mut member = fixtures::report_delegate(b"Read the ways", Box::new([]));
+    member.authority.tools = jig_domain_tasks::Tools(jig_domain_core::ToolFamilies::JIG.read.0);
+    let member = driver.recipe_member(goal.task, b"report", member);
+    fixtures::tool_call(&mut driver, &goal, DELEGATION, engine::Tool::Delegate { batch: Box::new([member]) });
+    let Some(engine::CallAnswer::Delegated(tasks)) = driver.answered(DELEGATION) else {
+        panic!("the goal's delegate: {:?}", driver.answered(DELEGATION))
+    };
+    let run = temper_engine_domain_world::budget::latest(&driver, tasks[0].task);
+    let (body, error) = host_tool(&mut driver, &run, FIRST_CALL, READ_WAYS, WAYS);
+    let body = std::str::from_utf8(&body).expect("UTF-8 ways");
+    assert!(!error, "{body}");
+    assert!(body.contains("you ask (a person)"), "{body}");
+}
+
+#[test]
+fn the_copy_form_refuses_a_goal_without_a_copy() {
+    let (mut driver, goal) = owner_goal();
+    let (body, error) = host_tool(&mut driver, &goal, FIRST_CALL, READ_WAYS, br#"{"what":"copy"}"#);
+    assert_eq!((body.as_ref(), error), (b"read_ways: this task holds no copy".as_slice(), true));
+}
+
+#[test]
+fn see_ways_follows_the_project_path_after_a_rule_changes() {
+    const PATH_START: &str = "The way a change goes\n- you ask (a person)\n- produce (an agent)\n";
+    let mut driver = path_driver(true);
+    ask_about_ways(&mut driver);
     let text = see(&mut driver, 1, b"ways", false);
-    assert!(text.starts_with("Yours · now\nyou ask (a person) → produce (an agent) → check (code)"), "{text}");
+    assert_eq!(text.strip_prefix(PATH_START).and_then(|path| path.lines().next()), Some("- check (code)"), "{text}");
     assert!(!text.contains("Agents review"), "{text}");
     ack(&mut driver);
     let mut own = rule();
@@ -951,7 +1044,11 @@ fn see_ways_follows_the_project_path_after_a_rule_changes() {
     let document = documents(&driver).last().copied().expect("changed ways");
     assert!(!document.own.stops.iter().any(|stop| stop.words.as_ref() == b"check"));
     let text = see(&mut driver, 2, b"ways", false);
-    assert!(text.starts_with("Yours · now\nyou ask (a person) → produce (an agent) → review (an agent)"), "{text}");
+    assert_eq!(
+        text.strip_prefix(PATH_START).and_then(|path| path.lines().next()),
+        Some("- review (an agent)"),
+        "{text}"
+    );
     let text = see(&mut driver, 3, b"way \"You approve\"", true);
     assert_eq!(text, format!("see: no address way \"You approve\"; addresses: {}", temper_engine_smith::ADDRESSES));
 }

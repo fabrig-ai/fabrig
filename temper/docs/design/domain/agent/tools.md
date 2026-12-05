@@ -175,6 +175,11 @@
     named: `It may also run on any other model the deployment offers;
     read_models lists them.`, the same bytes whatever the catalogue
     holds (`room.md`, 4.3).
+- **How work runs, read by a run.** `read_ways {what, name?, from?}`,
+  of the read family, says how the project's work runs now, judges the
+  run's own copy's `.temper/` at its saved head, and gives the stock's
+  files a copy lacks (`tools-ways.md`). It decides nothing and keeps no
+  named-call record.
 - **A run's subscriptions take its task's room.** `subscribe`, to a task
   or a timer, and `subscribe_forge` each take one of the task's
   subscriptions, in its one room of `tasks.subscriptions` and one more

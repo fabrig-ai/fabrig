@@ -1325,7 +1325,7 @@ fn an_asking_chat_reads_each_address() {
             "landing-rule:",
             false,
         ),
-        ("ways", "Yours · now", "You may change this project's settings.", false),
+        ("ways", "The way a change goes\n", "You may change this project's settings.", false),
         ("bogus", "see: no address bogus; addresses:", temper_engine_smith::ADDRESSES, true),
         (
             "settings charter 99",

@@ -78,6 +78,7 @@ pub(super) fn call(body: Call, task_room: u32) -> CallInput {
         | Tool::ReadBranchFile { .. }
         | Tool::ReadForge { .. }
         | Tool::ReadNamed { .. }
+        | Tool::ReadWays { .. }
         | Tool::Red(_)
         | Tool::Rejected(_)
         | Tool::RejectedControl(_)

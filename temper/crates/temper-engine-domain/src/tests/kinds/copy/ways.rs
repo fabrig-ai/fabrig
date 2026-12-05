@@ -62,10 +62,9 @@ fn a_copy_way_checks_closed_then_copy_then_home_before_forge() {
     // The closed answer wins even while the old copy record is still held and the home is unread.
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     let ask = Ask {
-        reader: Reader { party: 1, kind: jig_domain_people::Kind::Person },
         project: PROJECT,
         task: holder,
-        asker: Asker::View { name: ASKED.into() },
+        asker: Asker::View { name: ASKED.into(), reader: Reader { party: 1, kind: jig_domain_people::Kind::Person } },
     };
     copy_ways::read_visible(&mut domain, &env, &mut decision, READ_REPLY, ask, false);
     accept_test_decision(&mut domain, &env.limits.journal, decision, false);
