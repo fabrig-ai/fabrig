@@ -368,7 +368,8 @@
     weekly figures: `rows`, the verification log's newest landing-branch
     rows before the age cut used for `landed_default`, up to the
     `forge.changes_landed` bound; and `more`, what it cut. Each row
-    carries the change task, time and sign-offs only. On a document
+    carries the change task, time and at most eight signer party
+    numbers, not review heads or names. On a document
     from before it, Team reads `landed_default` and its `more` as before;
   - `attending`, at most 32, each change of the project in its held or
     repairing step whose row names no goal and no chat (*Where each row
