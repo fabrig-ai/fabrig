@@ -485,21 +485,27 @@ fn the_choice_token_stays_on_the_composer_slot() {
 }
 
 #[test]
-fn the_adoption_page_keeps_its_heading() {
+fn the_adoption_page_starts_at_its_tabs() {
     let view = fixtures::page_view(&fixtures::adoption_root());
-    let heading: Box<[skein_ui::Style]> = Box::from([SETTINGS_HEADLINE]);
-    assert_eq!(fixtures::styles(view.tree(), Role::Heading { level: 1 }).as_ref(), [heading]);
-    let mut found = false;
+    let mut column = false;
+    let mut tabs = false;
     for node in view.tree().nodes() {
-        if node.styles.as_slice().contains(&SETTINGS_COL) {
-            assert_eq!(node.role, Role::Slot);
+        let styles = node.styles.as_slice();
+        if node.role == (Role::Heading { level: 1 }) {
+            assert!(!styles.contains(&SETTINGS_HEADLINE));
         }
-        if node.styles.as_slice().contains(&PAGEBAR) {
+        assert!(!styles.contains(&PAGEBAR));
+        if styles.contains(&SETTINGS_COL) {
             assert_eq!(node.role, Role::Slot);
-            found = true;
+            column = true;
+        }
+        if styles.contains(&SETTINGS_TABS) {
+            assert_eq!(node.role, Role::Navigation);
+            tabs = true;
         }
     }
-    assert!(!found);
+    assert!(column, "missing settings column");
+    assert!(tabs, "missing settings tabs");
 }
 
 #[test]

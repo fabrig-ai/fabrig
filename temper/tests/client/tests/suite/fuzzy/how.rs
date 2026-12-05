@@ -6,7 +6,7 @@ use skein_ui::{Builder, Role};
 use std::collections::BTreeSet;
 use temper_client_domain::{
     forge,
-    pages::how::{self, Facts, Head, Line, Path, Read},
+    pages::how::{self, Facts, Line, Path, Read},
 };
 use temper_client_protocol_wire::v1 as w;
 use temper_client_view::paths;
@@ -72,23 +72,20 @@ fn random_rules(rng: &mut Rng) -> List<w::PathRule> {
     rows
 }
 
-// The oracle reads 5.13's rules independently: no figure means no Budgets row,
-// the template alone offers Ask, and only an answered read names a way.
+// Rules by path need a shown row; the template independently allows adding a rule.
 fn check_parts(facts: &Facts, seed: u64, step: u32) {
     let shown = how::parts(facts);
-    assert_eq!(shown.ask, facts.asking, "seed {seed}, step {step}, {facts:?}: Ask follows its template");
     assert_eq!(shown.reaches, facts.classes, "seed {seed}, step {step}, {facts:?}: reaches follows its read");
     assert_eq!(shown.several, facts.several, "seed {seed}, step {step}, {facts:?}: head follows project count");
-    let (head, path) = match facts.read {
-        Read::Reading => (Head::Reading, Path::Reading),
-        Read::Ended => (Head::Reading, Path::Ended),
-        Read::TooLarge(refused) => (Head::Reading, Path::TooLarge(refused)),
-        Read::Shown => (Head::Own, Path::Shown),
+    let path = match facts.read {
+        Read::Reading => Path::Reading,
+        Read::Ended => Path::Ended,
+        Read::TooLarge(refused) => Path::TooLarge(refused),
+        Read::Shown => Path::Shown,
     };
-    assert_eq!(shown.head, head, "seed {seed}, step {step}, {facts:?}: heading follows the read");
     assert_eq!(shown.path, path, "seed {seed}, step {step}, {facts:?}: path follows the read");
     let rules = if path == Path::Shown && !facts.rules.is_empty() {
-        Some(how::Rules { add: shown.ask, review: facts.rules.iter().any(|row| !row.review.is_empty()) })
+        Some(how::Rules { add: facts.asking, review: facts.rules.iter().any(|row| !row.review.is_empty()) })
     } else {
         None
     };

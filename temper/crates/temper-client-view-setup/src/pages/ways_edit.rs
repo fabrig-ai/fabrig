@@ -7,7 +7,7 @@ use crate::{
 use alloc::boxed::Box;
 use core::hash::Hasher;
 use skein_lib::{List, StateHasher};
-use skein_ui::{Builder, Role, Run, State, phrases::Hole};
+use skein_ui::{Builder, Role, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
     pages::{
@@ -187,6 +187,9 @@ fn tab(b: &mut Builder, words: &Words, bindings: &mut Bindings, project: u32, ro
         b.style(look::CATALOGUE_SELECTED);
     }
     b.name(row.headline);
+    if words.shell == Shell::Browser {
+        b.hint(row.headline);
+    }
     b.bind(bindings.insert(Act::WaysEdit { project, act: ways::Act::Select { name: row.name.into() } }));
     if row.removed {
         text(b, Role::Text, &words.say(Word::CatalogueRemoved, &[]), look::CATALOGUE_PILL);
@@ -276,9 +279,11 @@ fn row_acts(
     }
     if earlier {
         let label = words.say(Word::WaysMoveEarlier, &[Hole::Name(name.into())]);
-        let caption = words.say(Word::CatalogueMove, &[]);
         open_quiet(b, &label, Some(ways::Act::MoveEarlier { name: name.into() }), bindings, project);
-        b.text(Run::Plain, &caption);
+        if words.shell == Shell::Browser {
+            b.style(look::CATALOGUE_MOVE);
+            b.hint(&label);
+        }
         b.close();
     }
     if ask {
@@ -324,7 +329,6 @@ fn quiet(
         b.style(look::CATALOGUE_GUARD);
         b.description(reason);
     }
-    b.text(Run::Plain, name);
     b.close();
 }
 

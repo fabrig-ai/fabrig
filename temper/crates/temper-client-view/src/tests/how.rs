@@ -16,9 +16,6 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 
 mod ways_edit;
 
-const CHANGE: &str =
-    "Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.";
-
 fn event(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
     let mut out = Queue::uncapped();
     d::step(
@@ -35,8 +32,6 @@ fn up(root: &mut d::Domain, up: Up) {
 struct Case {
     name: &'static str,
     read: u8,
-    heading: &'static str,
-    lede: &'static str,
     may_change: bool,
     asking: bool,
     roles: Option<bool>,
@@ -246,67 +241,52 @@ fn view(root: &d::Domain, browser: bool) -> crate::View {
 }
 
 fn own_way() -> Case {
-    Case {
-        name: "own way",
-        read: 2,
-        heading: "A way of its own",
-        lede: "Shop runs settings of its own, drawn below.",
-        may_change: true,
-        asking: true,
-        roles: None,
-    }
+    Case { name: "own way", read: 2, may_change: true, asking: true, roles: None }
 }
 
 #[test]
 fn settings_intro_and_foot_use_the_ways_dismissal_not_home_or_skip() {
     const OTHER_PROJECT: u32 = 95;
     let mut page = f::ReadPage::new(Address::Models { project: f::PROJECT });
+    let me = f::asking_me(page.root.pages().me(page.root.client()).unwrap().clone());
+    f::deliver_me(&mut page.root, page.me.unwrap(), me);
     page.event(d::Event::Went { place: d::Place::Address(Address::Settings { project: f::PROJECT }) });
     let watch = f::home::ways_watch(&page.out).expect("Settings opens ways without Home");
     f::home::deliver_ways(&mut page.root, watch, &f::home::starter_ways(false));
     let skip = w::PersonFact::ToBegin(w::ToBegin { project: f::PROJECT });
-    for kept in [false, true] {
-        let project = if kept { f::PROJECT } else { OTHER_PROJECT };
+    for (project, kept) in [(OTHER_PROJECT, false), (f::PROJECT, true)] {
         let dismissal = w::PersonFact::Ways(w::WaysKept { project });
         super::home::dismissals(&mut page, Box::new([skip.clone(), dismissal]));
-        assert!(page.root.pages().home().is_none());
         assert_eq!(pages::home::project_ways_step(&page.root, f::PROJECT), Some(kept));
-        let (heading, lede) = if kept {
-            ("A way of its own", "Shop runs settings of its own, drawn below.")
-        } else {
-            (
-                "Talk first, then pick how it runs",
-                "Once a chat's work takes shape, it offers one of these ways; you accept, and code runs it. They're plain files you can keep, change or add to, now or any time.",
-            )
-        };
         for browser in [false, true] {
             let view = view(&page.root, browser);
-            let intro = styled(view.tree(), look::SETTINGS_INTRO);
-            named(intro, Role::Heading { level: 1 }, heading.as_bytes());
-            named(intro, Role::Paragraph, lede.as_bytes());
-            assert_eq!(intro.iter().any(|node| node.name.as_deref() == Some(b"Optional")), !kept);
-            assert_eq!(f::find(view.tree(), Role::Button, b"Later").is_some(), !kept);
-            if !kept {
+            let tree = view.tree();
+            let col = styled(tree, look::SETTINGS_COL);
+            let tabs = styled(tree, look::SETTINGS_TABS);
+            let intro = styled_opt(tree, look::SETTINGS_INTRO);
+            assert_eq!(intro.is_none(), kept);
+            assert!(f::find(tree, Role::Link, b"Ask temper to change this").is_none());
+            assert_eq!(f::find(tree, Role::Button, b"Later").is_some(), !kept);
+            if let Some(intro) = intro {
+                assert_eq!(col[1].id, intro.id);
+                assert_eq!(col[usize::try_from(intro.size).unwrap() + 1].id, tabs[0].id);
+                let intro = subtree(tree, intro);
                 named(intro, Role::Paragraph, "Shop · how work runs".as_bytes());
-            }
-            if !browser {
-                let printed = super::home::printed(&view);
-                assert!(skein_lib::bytes::find(&printed, heading.as_bytes()).is_some());
-                assert!(skein_lib::bytes::find(&printed, lede.as_bytes()).is_some());
+                named(intro, Role::Text, b"Optional");
+                named(intro, Role::Heading { level: 1 }, b"Talk first, then pick how it runs");
+                named(intro, Role::Paragraph, b"Once a chat's work takes shape, it offers one of these ways; you accept, and code runs it. They're plain files you can keep, change or add to, now or any time.");
+            } else {
+                assert_eq!(col[1].id, tabs[0].id);
             }
         }
     }
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one state table checks the page's heading, drawing, budget and shared controls in both shells"
-)]
 fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
     for case in [
-        Case { name: "reading", read: 0, heading: "How work runs in Shop.", lede: "", ..own_way() },
-        Case { name: "ended", read: 1, heading: "How work runs in Shop.", lede: "", ..own_way() },
+        Case { name: "reading", read: 0, ..own_way() },
+        Case { name: "ended", read: 1, ..own_way() },
         own_way(),
         Case { name: "roles", roles: Some(true), ..own_way() },
         Case { name: "empty roles", roles: Some(false), ..own_way() },
@@ -318,11 +298,7 @@ fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
             let tree = view.tree();
             assert_eq!(skein_ui::outline::check(tree), None, "{}", case.name);
             let main = subtree(tree, tree.nodes().iter().find(|n| n.role == Role::Main).unwrap());
-            named(main, Role::Heading { level: 1 }, case.heading.as_bytes());
-            let lede = if case.lede.is_empty() { CHANGE } else { case.lede };
-            named(styled(tree, look::SETTINGS_INTRO), Role::Paragraph, lede.as_bytes());
-            assert!(styled(tree, look::SETTINGS_COL)[0].styles.as_slice().contains(&look::HOW_WIDE));
-            assert_eq!(main.iter().any(|n| n.name.as_deref() == Some(b"Ask temper to change this")), case.asking);
+            assert!(f::find(tree, Role::Link, b"Ask temper to change this").is_none());
             let headings: Vec<_> = main
                 .iter()
                 .filter(|n| n.role == Role::Heading { level: 2 })
@@ -405,17 +381,6 @@ fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
                     Some(d::Action::Pages(pages::Act::Go { address: Address::Role { project: f::PROJECT, charter } }))
                 );
             }
-            if case.asking {
-                let id = named(view.tree().nodes(), Role::Link, b"Ask temper to change this").id;
-                assert_eq!(
-                    crate::href(&mut view, id, root.pages().me(root.client())).as_deref(),
-                    Some(b"/Shop/ask".as_slice())
-                );
-                assert_eq!(
-                    crate::act(&mut view, id, Act::Press),
-                    Some(d::Action::Pages(pages::Act::Go { address: Address::Ask { project: f::PROJECT } }))
-                );
-            }
         }
     }
 }
@@ -455,15 +420,7 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
     let payments = row(b"payments/**", b"an agent", b"two of you", b"once two have signed this head");
     let bare = row(b"src/**", b"", b"", b"on its own");
     for asking in [false, true] {
-        let (mut root, watch) = fixture(&Case {
-            name: "rules",
-            read: 2,
-            heading: "",
-            lede: "",
-            may_change: false,
-            asking,
-            roles: Some(true),
-        });
+        let (mut root, watch) = fixture(&Case { name: "rules", read: 2, may_change: false, asking, roles: Some(true) });
         for (rows, note, review) in [
             (vec![], b"not drawn without rows".as_slice(), false),
             (vec![bare.clone()], b"".as_slice(), false),
@@ -876,6 +833,9 @@ pub(crate) fn subtree<'a>(tree: &'a Tree, node: &Node) -> &'a [Node] {
 
 pub(crate) fn styled(tree: &Tree, style: Style) -> &[Node] {
     subtree(tree, tree.nodes().iter().find(|n| n.styles.as_slice().contains(&style)).unwrap())
+}
+fn styled_opt(tree: &Tree, style: Style) -> Option<&Node> {
+    tree.nodes().iter().find(|node| node.styles.as_slice().contains(&style))
 }
 
 pub(crate) fn children(nodes: &[Node]) -> Vec<&Node> {

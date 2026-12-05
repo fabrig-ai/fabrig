@@ -136,8 +136,8 @@ fn text(b: &mut Builder, role: Role, words: &[u8], style: Option<skein_ui::Style
     b.close();
 }
 
-/// The selected way in Settings: one scene, an ordinary stop list with its
-/// cards, and a key. Other paths only reserve a shared axis-label position.
+/// The selected way in Settings: a scene if the words fit, an ordinary
+/// stop list with its cards, and a key.
 pub fn rail(b: &mut Builder, path: &wire::BranchPath, all_paths: &[&wire::BranchPath], w: &Words) {
     use temper_client_view_words::rail::{DATA, KIND, data};
 

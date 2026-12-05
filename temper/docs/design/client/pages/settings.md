@@ -4,20 +4,19 @@
 
 - **Settings and Deployment** (`../../draft/surfaces.md`, sections 7 and 8):
   two frames of tabs, each tab a page in the rail's frame, in one `.col` as
-  Home's (the one column's width, `../web/look.md`, 7, gap 60; 32 on a phone). *How work runs*, the project's
+  Home's (`../web/look.md`, 7, gap 60; 32 on a phone). The How work runs
+  tab takes the wide column (`../web/look-settings.md`, 1). *How work runs*, the project's
   process, holds the tabs How work runs and Repositories, "How work runs"
   current in the rail; *Deployment*, the deployment's own, holds Accounts,
   Forges, Models, Workers, Members and Limits, "Deployment" current at the
   rail's foot (`../view-navigation.md`, 1). Builders is Workers on the page; its address and the
   code's names stay.
-  - *Its head:* the kicker, "PROJECT · how work runs" on How work runs' tabs
-    and "Deployment" on Deployment's, then, by tab, the level-1 heading and
-    the lede:
+  - *Its head:* the project's two tabs open directly, except for How work
+    runs' optional To begin intro (`settings-workflow.md`, 1). Deployment's
+    kicker is "Deployment", then, by tab, the level-1 heading and the lede:
 
     | Tab | Heading | Lede |
     |---|---|---|
-    | How work runs | the way the project runs (2, *The page*) | that way's line, then how to change it (2, *The page*) |
-    | Repositories | What PROJECT works on. | The repositories chats and goals in PROJECT read and change. |
     | Forges | Where your code lives. | Each forge temper is connected to, or setting up. Add one to bring its repositories to temper. |
     | Accounts | What agents run on. | The LLM accounts temper’s agents run on for you. A task keeps its account: while the account is limited, the task waits for it. |
     | Models | What the picker offers. | The models your accounts can run, by what pays for them. Each model can be left off the picker; a task keeps the model it has. |

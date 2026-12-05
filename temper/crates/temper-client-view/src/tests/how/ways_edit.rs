@@ -435,6 +435,18 @@ fn tabs_keep_their_named_way_across_reordered_and_removed_offers() {
     assert!(tab.states.as_slice().contains(&skein_ui::State::Selected));
 }
 
+#[test]
+fn the_long_way_headline_is_whole_in_name_and_hover_text() {
+    const HEADLINE: &[u8] = b"Make a change with another pair of eyes, then check it again before landing it where the whole team can read it";
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    world.panel.offered.get_mut(0).unwrap().headline = HEADLINE.into();
+    world.publish_panel();
+    let page = view(&world.root, true);
+    let tabs = super::styled(page.tree(), crate::look::CATALOGUE_TABS);
+    let headline = super::named(tabs, Role::Tab, HEADLINE);
+    assert_eq!(headline.hint.as_deref(), Some(HEADLINE));
+}
+
 fn gallery(name: &[u8], kind: w::GalleryKind, needs: Option<&[u8]>) -> w::GalleryRow {
     w::GalleryRow {
         name: name.into(),
@@ -443,6 +455,40 @@ fn gallery(name: &[u8], kind: w::GalleryKind, needs: Option<&[u8]>) -> w::Galler
         needs: needs.map(Box::<[u8]>::from),
         files: List::with_capacity(0),
         path: None,
+    }
+}
+
+#[test]
+fn catalogue_buttons_draw_their_bound_labels_once() {
+    use pages::project_ways::Act as Edit;
+    const HOTFIX: &[u8] = b"hotfix";
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    let offered = f::asking_me(world.root.pages().me(world.root.client()).unwrap().clone());
+    f::deliver_me(&mut world.root, world.me, offered);
+    world.panel.offered.get_mut(0).unwrap().exit = Some(w::ExitKind::Landing);
+    world.panel.gallery = List::from_boxed(Box::new([gallery(HOTFIX, w::GalleryKind::Way, None)]));
+    world.publish_panel();
+    world.select(GOAL);
+    for browser in [true, false] {
+        let mut page = view(&world.root, browser);
+        for (label, act) in [
+            (b"Change".as_slice(), Edit::Change { name: GOAL.into(), words: b"Help me change the goal way. Show its whole edited file in this chat's document and propose a change of its own.".as_slice().into() }),
+            (b"Remove", Edit::Remove { name: GOAL.into() }),
+            (b"Add", Edit::Add { name: HOTFIX.into() }),
+        ] {
+            let button = super::named(page.tree().nodes(), Role::Button, label);
+            let id = button.id;
+            // A named button already draws its name; an extra run also draws in the browser.
+            assert_eq!(f::nodes_text(super::subtree(page.tree(), button)).as_ref(), b"", "{label:?}");
+            assert_eq!(crate::act(&mut page, id, Act::Press), Some(d::Action::Pages(pages::Act::WaysEdit { project: f::PROJECT, act })));
+        }
+        if !browser {
+            let printed = super::super::home::printed(&page);
+            let printed = core::str::from_utf8(&printed).unwrap();
+            for label in ["Change", "Remove", "Add", "Move goal earlier"] {
+                assert_eq!(printed.lines().filter(|line| line.ends_with(&format!("] {label}"))).count(), 1, "{label}");
+            }
+        }
     }
 }
 

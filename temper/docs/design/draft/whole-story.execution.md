@@ -201,9 +201,10 @@ Each fills what the mockups draw and no draft delivered (the user,
   person, the head and when. Work's "signed by", Team's counts and the
   brief read them.
 - **P3e:** words a person or Ask temper writes with a setting, kept with
-  it: a charter's line on Roles, How work runs' headline and lede, and a
-  tier's description. Without one, Roles shows the instructions' first
-  sentence.
+  it: a charter's line on Roles and a tier's description. Without one,
+  Roles shows the instructions' first sentence. The saved headlines and
+  ledes name and explain the ways, not the page's intro
+  (`../client/pages/settings-workflow.md`, 1).
 - **P3f:** a goal's template says whether its coordinator designs first
   and whether it makes a close-out, so the path draws "design" and
   "close-out" from the settings rather than guessing from instructions.

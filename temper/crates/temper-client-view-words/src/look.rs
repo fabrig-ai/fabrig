@@ -1981,6 +1981,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-flight-way-6",
         b"temper-flight-way-other",
         b"temper-flight-recipe",
+        b"temper-catalogue-move",
     ],
     regions: &[b"temper-link"],
 };
@@ -2684,6 +2685,7 @@ pub const HOW_KICKER: Style = Style { owner: owner(), token: 1001 };
 pub const CATALOGUE_LAYOUT: Style = Style { owner: owner(), token: 1020 };
 pub const CATALOGUE_TABS: Style = Style { owner: owner(), token: 1021 };
 pub const CATALOGUE_TAB: Style = Style { owner: owner(), token: 1022 };
+pub const CATALOGUE_MOVE: Style = Style { owner: owner(), token: 1170 };
 pub const CATALOGUE_SELECTED: Style = Style { owner: owner(), token: 1023 };
 pub const CATALOGUE_PANE: Style = Style { owner: owner(), token: 1024 };
 pub const CATALOGUE_MUTED: Style = Style { owner: owner(), token: 1025 };
@@ -2776,17 +2778,69 @@ pub const WORK_DAY_INSIDE: Style = Style { owner: owner(), token: 1159 };
 pub const WORK_DAY_COMMIT: Style = Style { owner: owner(), token: 1160 };
 pub const WORK_DAY_FOLD: Style = Style { owner: owner(), token: 1161 };
 
-pub const FLIGHT_WAY_1: Style = Style { owner: owner(), token: 1032 };
-pub const FLIGHT_WAY_2: Style = Style { owner: owner(), token: 1033 };
-pub const FLIGHT_WAY_3: Style = Style { owner: owner(), token: 1034 };
-pub const FLIGHT_WAY_4: Style = Style { owner: owner(), token: 1035 };
-pub const FLIGHT_WAY_5: Style = Style { owner: owner(), token: 1036 };
-pub const FLIGHT_WAY_6: Style = Style { owner: owner(), token: 1037 };
-pub const FLIGHT_WAY_OTHER: Style = Style { owner: owner(), token: 1038 };
-pub const FLIGHT_RECIPE: Style = Style { owner: owner(), token: 1039 };
+pub const FLIGHT_WAY_1: Style = Style { owner: owner(), token: 1162 };
+pub const FLIGHT_WAY_2: Style = Style { owner: owner(), token: 1163 };
+pub const FLIGHT_WAY_3: Style = Style { owner: owner(), token: 1164 };
+pub const FLIGHT_WAY_4: Style = Style { owner: owner(), token: 1165 };
+pub const FLIGHT_WAY_5: Style = Style { owner: owner(), token: 1166 };
+pub const FLIGHT_WAY_6: Style = Style { owner: owner(), token: 1167 };
+pub const FLIGHT_WAY_OTHER: Style = Style { owner: owner(), token: 1168 };
+pub const FLIGHT_RECIPE: Style = Style { owner: owner(), token: 1169 };
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    #[expect(
+        clippy::disallowed_macros,
+        clippy::disallowed_methods,
+        reason = "the test reads this module's declarations and parses their literal token numbers"
+    )]
+    fn each_style_declaration_has_its_own_token() {
+        use alloc::collections::BTreeMap;
+        let mut tokens = BTreeMap::new();
+        for statement in include_str!("look.rs").split(';') {
+            let Some((head, value)) = statement.rsplit_once('=') else { continue };
+            let Some((declaration, ty)) = head.rsplit_once(':') else { continue };
+            if ty.trim() != "Style" {
+                continue;
+            }
+            let line = declaration.trim_end().lines().last().expect("style declaration").trim();
+            let Some((visibility, name)) = line.split_once("const ") else { continue };
+            if !(visibility.is_empty() || visibility.starts_with("pub")) {
+                continue;
+            }
+            let name = name.trim();
+            // An alias has no slot of its own. Reject it instead of skipping its declaration.
+            let Some((_, token)) = value.split_once("token:") else {
+                panic!("style {name} must declare its own token, not an alias");
+            };
+            let token = token.trim_start().split([',', '}']).next().expect("style token");
+            let token = token.trim().parse::<u16>().expect("literal style token");
+            assert_eq!(tokens.insert(token, name), None, "duplicate style token {token} on {name}");
+        }
+        assert!(!tokens.is_empty(), "read style declarations from look.rs");
+    }
+
+    #[test]
+    fn flight_styles_resolve_to_their_own_class_names() {
+        use super::{
+            FLIGHT_RECIPE, FLIGHT_WAY_1, FLIGHT_WAY_2, FLIGHT_WAY_3, FLIGHT_WAY_4, FLIGHT_WAY_5, FLIGHT_WAY_6,
+            FLIGHT_WAY_OTHER, NAMES,
+        };
+        for (style, name) in [
+            (FLIGHT_WAY_1, "temper-flight-way-1"),
+            (FLIGHT_WAY_2, "temper-flight-way-2"),
+            (FLIGHT_WAY_3, "temper-flight-way-3"),
+            (FLIGHT_WAY_4, "temper-flight-way-4"),
+            (FLIGHT_WAY_5, "temper-flight-way-5"),
+            (FLIGHT_WAY_6, "temper-flight-way-6"),
+            (FLIGHT_WAY_OTHER, "temper-flight-way-other"),
+            (FLIGHT_RECIPE, "temper-flight-recipe"),
+        ] {
+            assert_eq!(NAMES.style(style), Some(name.as_bytes()), "{name}");
+        }
+    }
+
     #[test]
     fn homes_facts_and_byline_keep_their_own_style_names() {
         use super::{HOME_BYLINE, HOME_FACTS, NAMES};

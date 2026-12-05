@@ -153,49 +153,57 @@ fn drive(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
     out
 }
 #[test]
+#[expect(clippy::too_many_lines, reason = "one table checks both frames' introductions and the tabs they bind")]
 fn every_tab_draws_its_head_and_tabs_in_order() {
-    for (address, heading, lede, current) in [
-        (
-            Address::Settings { project: f::PROJECT },
-            "How work runs in Shop.",
-            "Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.",
-            0,
-        ),
-        (repositories(), "What Shop works on.", "The repositories chats and goals in Shop read and change.", 1),
+    for (address, intro, current) in [
+        (settings(), None, 0),
+        (repositories(), None, 1),
         (
             Address::Forges,
-            "Where your code lives.",
-            "Each forge temper is connected to, or setting up. Add one to bring its repositories to temper.",
+            Some((
+                "Where your code lives.",
+                "Each forge temper is connected to, or setting up. Add one to bring its repositories to temper.",
+            )),
             1,
         ),
         (
             Address::Accounts,
-            "What agents run on.",
-            "The LLM accounts temper’s agents run on for you. A task keeps its account: while the account is limited, the task waits for it.",
+            Some((
+                "What agents run on.",
+                "The LLM accounts temper’s agents run on for you. A task keeps its account: while the account is limited, the task waits for it.",
+            )),
             0,
         ),
         (
             Address::Models { project: f::PROJECT },
-            "What the picker offers.",
-            "The models your accounts can run, by what pays for them. Each model can be left off the picker; a task keeps the model it has.",
+            Some((
+                "What the picker offers.",
+                "The models your accounts can run, by what pays for them. Each model can be left off the picker; a task keeps the model it has.",
+            )),
             2,
         ),
         (
             Address::Builders { project: f::PROJECT },
-            "Where agents work.",
-            "The machines temper’s agents run on, each with its places and whether it’s up. An owner adds one by its secret’s digest.",
+            Some((
+                "Where agents work.",
+                "The machines temper’s agents run on, each with its places and whether it’s up. An owner adds one by its secret’s digest.",
+            )),
             3,
         ),
         (
             Address::Members,
-            "Who may do what.",
-            "Each project’s people and services, and the role each holds there. Who owns an area of a project is its Team’s.",
+            Some((
+                "Who may do what.",
+                "Each project’s people and services, and the role each holds there. Who owns an area of a project is its Team’s.",
+            )),
             4,
         ),
         (
             Address::Limits,
-            "What this deployment holds.",
-            "Every limit, its stock and setting, and the figure in force. An owner can change settings; each row says when a change applies.",
+            Some((
+                "What this deployment holds.",
+                "Every limit, its stock and setting, and the figure in force. An owner can change settings; each row says when a change applies.",
+            )),
             5,
         ),
     ] {
@@ -206,12 +214,19 @@ fn every_tab_draws_its_head_and_tabs_in_order() {
             assert_eq!(skein_ui::outline::check(tree), None);
             assert_eq!(main(tree)[0].styles.as_slice(), &[look::MAIN, look::SETTINGS]);
             let col = styled(tree, look::SETTINGS_COL);
-            let intro = styled(tree, look::SETTINGS_INTRO);
-            assert_eq!(col[1].id, intro[0].id);
-            let text = String::from_utf8_lossy(&f::nodes_text(intro)).into_owned();
-            assert_eq!(text, format!("{}{heading}{lede}", if how { "Shop · how work runs" } else { "Deployment" }));
-            assert_eq!(intro.iter().filter(|n| n.role == Role::Heading { level: 1 }).count(), 1);
             let nav = styled(tree, look::SETTINGS_TABS);
+            let intro_node = col.iter().find(|node| node.styles.as_slice().contains(&look::SETTINGS_INTRO));
+            if let Some((heading, lede)) = intro {
+                let intro = subtree(tree, intro_node.expect("deployment introduction").id);
+                assert_eq!(col[1].id, intro[0].id);
+                let text = String::from_utf8_lossy(&f::nodes_text(intro)).into_owned();
+                assert_eq!(text, format!("Deployment{heading}{lede}"));
+                assert_eq!(intro.iter().filter(|n| n.role == Role::Heading { level: 1 }).count(), 1);
+            } else {
+                assert!(intro_node.is_none());
+                assert_eq!(col[1].id, nav[0].id);
+                assert_eq!(col[0].styles.as_slice().contains(&look::HOW_WIDE), current == 0);
+            }
             assert_eq!(nav[0].role, Role::Navigation);
             assert_eq!(
                 nav[0].name.as_deref(),

@@ -869,7 +869,6 @@ static HOLDS: [Holds; samples::N] = [
                 style: look::CATALOGUE_LINE,
                 text: &["Describe a change. One agent writes it, another reviews it, and temper lands it."],
             },
-            Part::Named { role: Role::Link, name: "Ask temper to change this" },
             Part::Catalogue { picked: "Change", own: false },
             Part::RailStop { name: "review", actor: temper_client_protocol_wire::v1::Actor::Agent },
             Part::RailStop { name: "verify", actor: temper_client_protocol_wire::v1::Actor::Code },
@@ -912,7 +911,6 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
             Part::SelectedOption { select: "Your dial", option: "As set" },
             Part::Absent { role: Role::Select, name: "Away until" },
-            Part::Named { role: Role::Link, name: "Ask temper to change this" },
             Part::Catalogue { picked: "Change", own: false },
             Part::RailStop { name: "you approve", actor: temper_client_protocol_wire::v1::Actor::Person },
             Part::Drawing { style: look::WAY_RAIL_BAR, count: 1 },
@@ -927,9 +925,8 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-draft",
-        heading: "A way of its own",
+        heading: "",
         parts: &[
-            Part::Named { role: Role::Link, name: "Ask temper to change this" },
             Part::Catalogue { picked: "Goal", own: false },
             Part::RailStop { name: "draft", actor: temper_client_protocol_wire::v1::Actor::Person },
             Part::RailStop { name: "goal branch", actor: temper_client_protocol_wire::v1::Actor::Bar },
@@ -977,11 +974,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-yours",
-        heading: "A way of its own",
+        heading: "",
         parts: &[
             Part::StyledText { style: look::CATALOGUE_LINE, text: &["Hello runs settings of its own."] },
-            Part::Named { role: Role::Paragraph, name: "Hello runs settings of its own, drawn below." },
-            Part::Named { role: Role::Link, name: "Ask temper to change this" },
             Part::Catalogue { picked: "Hello's way", own: true },
             Part::RailStop { name: "produce", actor: temper_client_protocol_wire::v1::Actor::Agent },
             Part::RailStop { name: "main", actor: temper_client_protocol_wire::v1::Actor::Bar },
@@ -995,7 +990,6 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Talk first, then pick how it runs",
         parts: &[
             Part::Catalogue { picked: "Change", own: false },
-            Part::Named { role: Role::Link, name: "Ask temper to change this" },
             Part::RailStop { name: "review", actor: temper_client_protocol_wire::v1::Actor::Agent },
             Part::Drawing { style: look::WAY_RAIL_BAR, count: 1 },
             Part::StyledText {
@@ -1022,7 +1016,6 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Talk first, then pick how it runs",
         parts: &[
             Part::Catalogue { picked: "Change", own: false },
-            Part::Named { role: Role::Link, name: "Ask temper to change this" },
             Part::RailStop { name: "review", actor: temper_client_protocol_wire::v1::Actor::Agent },
             Part::Drawing { style: look::WAY_RAIL_BAR, count: 1 },
             Part::StyledText {
@@ -1035,7 +1028,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-follows",
-        heading: "A way of its own",
+        heading: "",
         parts: &[
             Part::Catalogue { picked: "Goal", own: false },
             Part::Named { role: Role::Heading { level: 2 }, name: "What follows a landing" },
@@ -1078,7 +1071,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "night-how-follows",
-        heading: "A way of its own",
+        heading: "",
         parts: &[
             Part::Catalogue { picked: "Goal", own: false },
             Part::Named { role: Role::Heading { level: 2 }, name: "What follows a landing" },
@@ -1108,7 +1101,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-reaches",
-        heading: "A way of its own",
+        heading: "",
         parts: &[
             Part::Catalogue { picked: "Goal", own: false },
             Part::Named { role: Role::Heading { level: 2 }, name: "What reaches you" },
@@ -1127,7 +1120,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "night-how-reaches",
-        heading: "A way of its own",
+        heading: "",
         parts: &[
             Part::Catalogue { picked: "Goal", own: false },
             Part::Named { role: Role::Heading { level: 2 }, name: "What reaches you" },
@@ -1147,7 +1140,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-rules",
-        heading: "A way of its own",
+        heading: "",
         parts: &[
             Part::Catalogue { picked: "Draft first, with the protocol core asking you", own: true },
             Part::RailStop { name: "you (if protocol core)", actor: temper_client_protocol_wire::v1::Actor::Person },
@@ -1161,7 +1154,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-rules-card",
-        heading: "A way of its own",
+        heading: "",
         parts: &[
             Part::Catalogue { picked: "Draft first, with the protocol core asking you", own: true },
             HOW_RULES_TABLE,
@@ -1186,7 +1179,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "how-team",
-        heading: "A way of its own",
+        heading: "",
         parts: &[
             Part::Reader { role: jig_client::contract::HeldRole::Owner },
             Part::Catalogue { picked: "Shop's way", own: true },
@@ -1207,7 +1200,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "night-how-team",
-        heading: "A way of its own",
+        heading: "",
         parts: &[
             Part::Catalogue { picked: "Shop's way", own: true },
             HOW_TEAM_TABLE,
@@ -4105,7 +4098,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "repositories",
-        heading: "What tally works on.",
+        heading: "",
         parts: &[
             Part::Named { role: Role::Navigation, name: "How work runs" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Repositories · 1" },
@@ -4115,7 +4108,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "repositories-making",
-        heading: "What Hello works on.",
+        heading: "",
         parts: &[
             Part::Named { role: Role::Heading { level: 2 }, name: "Repositories · 0" },
             Part::Named { role: Role::Text, name: "acme/other" },
@@ -4128,7 +4121,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "repositories-none",
-        heading: "What gallery works on.",
+        heading: "",
         parts: &[
             Part::Named { role: Role::Text, name: "No repository yet" },
             Part::Text { text: "A chat in gallery starts once a repository is in, in its own copy of it." },
@@ -4155,7 +4148,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "settings",
-        heading: "How work runs in tally.",
+        heading: "",
         parts: &[
             Part::Absent { role: Role::Heading { level: 2 }, name: "Ways of working" },
             Part::Absent { role: Role::Check, name: "Away switch" },
@@ -4166,22 +4159,14 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "settings-drafts-off",
-        heading: "How work runs in tally.",
+        heading: "",
         parts: &[Part::Absent { role: Role::Check, name: "Chats can write drafts" }],
     },
-    Holds {
-        name: "settings-goals-off",
-        heading: "How work runs in tally.",
-        parts: &[Part::Absent { role: Role::Check, name: "Goals" }],
-    },
-    Holds {
-        name: "settings-changes-off",
-        heading: "How work runs in tally.",
-        parts: &[Part::Absent { role: Role::Check, name: "Changes" }],
-    },
+    Holds { name: "settings-goals-off", heading: "", parts: &[Part::Absent { role: Role::Check, name: "Goals" }] },
+    Holds { name: "settings-changes-off", heading: "", parts: &[Part::Absent { role: Role::Check, name: "Changes" }] },
     Holds {
         name: "settings-all-hidden",
-        heading: "How work runs in tally.",
+        heading: "",
         parts: &[
             Part::Absent { role: Role::Heading { level: 2 }, name: "What the project shows" },
             Part::Absent { role: Role::Check, name: "Chats can write drafts" },
@@ -4190,7 +4175,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "settings-goals",
-        heading: "How work runs in tally.",
+        heading: "",
         parts: &[
             Part::Absent { role: Role::Heading { level: 2 }, name: "What the project shows" },
             Part::Absent { role: Role::Check, name: "Chats can write drafts" },
@@ -4200,7 +4185,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "settings-chat-open",
-        heading: "How work runs in tally.",
+        heading: "",
         parts: &[
             Part::Absent { role: Role::Heading { level: 2 }, name: "What the project shows" },
             Part::Absent { role: Role::Check, name: "Chats can write drafts" },
@@ -4211,7 +4196,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "settings-refused",
-        heading: "How work runs in tally.",
+        heading: "",
         parts: &[
             Part::Absent { role: Role::Heading { level: 2 }, name: "What the project shows" },
             Part::Absent { role: Role::Check, name: "Chats can write drafts" },
@@ -4263,7 +4248,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "sheet-adopt",
-        heading: "What factory works on.",
+        heading: "",
         parts: &[
             Part::Named { role: Role::Dialog, name: "Add repositories to factory" },
             Part::Named { role: Role::Search, name: "Find by name" },
@@ -4271,12 +4256,12 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "sheet-searching",
-        heading: "What factory works on.",
+        heading: "",
         parts: &[Part::Named { role: Role::Button, name: "Adopt 2 repositories" }],
     },
     Holds {
         name: "sheet-none",
-        heading: "What factory works on.",
+        heading: "",
         parts: &[
             Part::Value { role: Role::TextField, name: "Owner", value: "sam" },
             Part::Named { role: Role::Disclosure, name: "Not listed" },
@@ -4284,16 +4269,16 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "sheet-few",
-        heading: "What factory works on.",
+        heading: "",
         parts: &[
             Part::Absent { role: Role::Search, name: "Find by name" },
             Part::Named { role: Role::Check, name: "sam/widget" },
         ],
     },
-    Holds { name: "sheet-empty", heading: "What factory works on.", parts: &[Part::Text { text: "None reachable." }] },
+    Holds { name: "sheet-empty", heading: "", parts: &[Part::Text { text: "None reachable." }] },
     Holds {
         name: "sheet-copy",
-        heading: "What Hello works on.",
+        heading: "",
         parts: &[
             Part::Value {
                 role: Role::TextArea,
@@ -4305,7 +4290,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "sheet-copy-lines",
-        heading: "What Hello works on.",
+        heading: "",
         parts: &[
             Part::Named { role: Role::Button, name: "Use it" },
             Part::Named { role: Role::Button, name: "Adopt it" },
@@ -4315,7 +4300,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "sheet-empty-source",
-        heading: "What Hello works on.",
+        heading: "",
         parts: &[
             Part::Value { role: Role::TextField, name: "Organization", value: "work" },
             Part::Named { role: Role::Button, name: "Make it" },
@@ -4323,7 +4308,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "sheet-from-home",
-        heading: "What Hello works on.",
+        heading: "",
         parts: &[
             Part::Named { role: Role::Dialog, name: "Add repositories to Hello" },
             Part::Selected { name: "Adopt" },
@@ -4333,7 +4318,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "sheet-from-chats",
-        heading: "What Hello works on.",
+        heading: "",
         parts: &[
             Part::Named { role: Role::Dialog, name: "Add repositories to Hello" },
             Part::Value { role: Role::TextField, name: "Owner", value: "" },

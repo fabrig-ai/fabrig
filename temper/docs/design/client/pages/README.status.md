@@ -66,8 +66,8 @@ and refinement remain `../README.md`, section 5's after-landing work.
 The document and `../view-navigation.md`, section 1 have Ask temper at `/projects/<project>/ask`,
 in the rail after Work and as Ask in the phone tabs, returning to the
 newest open Ask temper chat. Template 5 starts its chat; without it no
-chat starts. `settings.md`, section 2 offers no configuring chat, and How work runs
-reaches Ask temper by "Ask temper to change this" alone. The
+chat starts. How work runs offers Ask temper through ways and rules
+(`settings-workflow.md`, 1), not from its top. The
 post-landing walk and M3b's views remain `../README.md`, section 5's work.
 
 The document, **Only you** and its row of *A page's parts*, and `accounts-words.md`, 1,
