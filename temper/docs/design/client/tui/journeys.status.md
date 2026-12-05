@@ -2,9 +2,6 @@
 
 2026-12-05. Where temper's code lags or departs from [journeys.md](journeys.md).
 
-- **Not yet:** 6.1 and 8.2: with no background answered, the TUI draws
-  no band, where these say it draws dark on the neutral band [in
-  flight: change 34985].
 - **Not yet:** 4.2: the recording print's mismatch diagnostic in
   `temper/crates/temper-client-journeys-tool/src/run.rs` points to
   section 8, the box session, rather than sections 4 and 6.1's replay

@@ -15,15 +15,3 @@
   scrollback takes it away too. The goal's designer's choice,
   2026-12-04.
 
-- **Not yet:** 1, *The rule above the box*: the rule carries the
-  project's name and " / " before the title, and leaves them out
-  second as the window narrows [in flight: change 34991].
-- **Not yet:** 1, *The conversation*: the person's words lie on the
-  band only where the terminal answered its background, their "❯" dim
-  there; else dim after an accent "❯" [in flight: change 34985].
-- **Not yet:** 1, *Reading back*, *The prompt pinned*: no prompt is
-  pinned on the conversation's top row [in flight: change 34992].
-- **Not yet:** 1, *The working row* (*What Esc does*, *A narrow
-  window*) and *Leaving and stopping*: Esc stops the agent's turn with
-  the pane open, and the row says " · Esc stops it" whatever the pane
-  shows [in flight: change 34991].

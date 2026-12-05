@@ -18,14 +18,3 @@
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
-- **Not yet:** 1 and 2, *The band*: where the terminal answered no
-  background there is no band, no `theme::neutral_band`, and the
-  person's words are dim after an accent "❯"; on the answered band
-  their "❯" is dim, not accent and bold (`tui-said`), and a list's
-  active item and the launchpad's picked row have no band without an
-  answer [in flight: change 34985].
-- **Not yet:** 2, *Its tokens*: `tui-said` does not pin [in flight:
-  change 34992].
-- **Not yet:** 2, *Its tokens*: `tui-hint` draws no " · Esc folds the
-  pane", and `tui-faint` still draws " / " in the rule above the box
-  [in flight: change 34991].

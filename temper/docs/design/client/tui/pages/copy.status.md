@@ -17,11 +17,3 @@
   too, where the request read it without: the root reads no width and
   half shows as all below `HALVES`, and the diff adds no forge read.
   The goal's designer's choice, 2026-12-05.
-- **Not yet:** 10, *The pane* and *The quiet line*: Esc does not fold
-  the pane; the quiet line says "pane: half · Ctrl-o widens" and
-  "since BRANCH · PgUp PgDn scroll · Ctrl-o folds" [in flight: change
-  34991].
-- **Not yet:** 10, *A busy forge* and *The last turn*: a read whose
-  forge read was refused busy is drawn as a refusal, "connector
-  admission busy", and not asked again; with no turn answer held, the
-  last turn draws nothing [in flight: change 34987].

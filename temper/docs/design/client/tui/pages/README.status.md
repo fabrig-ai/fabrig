@@ -2,10 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 1, *Esc*, and 2, *`/help`'s note*: Esc with no list
-  standing stops the agent's turn though the chat's pane is open, and
-  the note says "Esc stops the agent or closes a list" on a chat whose
-  pane can show [in flight: change 34991].
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].
