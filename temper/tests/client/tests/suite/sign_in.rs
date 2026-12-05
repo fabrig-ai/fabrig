@@ -21,7 +21,7 @@ fn at(path: &[u8]) -> Address {
     address
 }
 fn printed(root: &Root) -> Vec<u8> {
-    address::print(root.person().pages().address()).as_ref().to_vec()
+    address::print(root.person().pages().address(), None).expect("fixed page path").as_ref().to_vec()
 }
 fn returned(source: u32) -> Address {
     at(format!("/accounts/connect?provider={}&way=sign-in&source={source}", h::PROVIDER).as_bytes())

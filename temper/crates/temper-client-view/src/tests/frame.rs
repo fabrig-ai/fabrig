@@ -701,7 +701,10 @@ fn the_rail_holds_projects_navigation_and_foot_in_order() {
     for mut view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
         assert_switcher(view.tree(), b"Shop", &[(b"Shop", true), (b"Second", false)]);
         let id = fixtures::find(view.tree(), Role::Link, b"Team for Shop").expect("Team in the switcher");
-        assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/projects/1/team".as_slice()));
+        assert_eq!(
+            crate::href(&mut view, id, root.pages().me(root.client())).as_deref(),
+            Some(b"/Shop/team".as_slice())
+        );
         assert_eq!(
             crate::act(&mut view, id, Act::Press),
             Some(Action::Pages(pages::Act::Go {
@@ -1010,8 +1013,8 @@ fn projects_me_leaves_unnamed_take_their_numbers_in_the_rail() {
         },
     );
     let view = fixtures::page_view(&root);
-    assert_rail(&view, b"Project 1");
-    for name in [b"Project 1", b"Project 2"] {
+    assert_rail(&view, b"Project-1");
+    for name in [b"Project-1", b"Project-2"] {
         assert!(fixtures::person_find(view.tree(), Role::Button, name).is_some(), "a person finds {name:?}");
     }
 }
@@ -1319,9 +1322,12 @@ fn browser_google_sign_in_has_the_mark_heading_and_return_link() {
         }
         let link = fixtures::find(view.tree(), Role::Link, b"Continue with Google").unwrap();
         assert_eq!(view.tree().find(link).unwrap().styles.as_slice(), [crate::look::OUTSIDE_PRIMARY]);
-        assert_eq!(crate::href(&mut view, link).as_deref(), Some(expected));
+        assert_eq!(crate::href(&mut view, link, root.pages().me(root.client())).as_deref(), Some(expected));
         let public = fixtures::find(view.tree(), Role::Link, b"Read public projects").unwrap();
-        assert_eq!(crate::href(&mut view, public).as_deref(), Some(b"https://temper.example.com/public".as_slice()));
+        assert_eq!(
+            crate::href(&mut view, public, root.pages().me(root.client())).as_deref(),
+            Some(b"https://temper.example.com/public".as_slice())
+        );
     }
 }
 #[test]
@@ -1415,7 +1421,7 @@ fn the_brand_links_by_shell_with_its_accessible_label() {
         let at = at.expect("brand position");
         assert_eq!(fixtures::node_text(view.tree(), at).as_ref(), b"temper");
         assert!(view.tree().nodes()[at].styles.as_slice().contains(&crate::look::BRAND));
-        assert_eq!(crate::href(&mut view, brand).as_deref(), Some(path));
+        assert_eq!(crate::href(&mut view, brand, root.pages().me(root.client())).as_deref(), Some(path));
         assert_eq!(crate::act(&mut view, brand, Act::Press), Some(Action::Pages(pages::Act::Go { address })));
     }
 }
@@ -2270,7 +2276,7 @@ fn a_sign_in_waiting_at_root_or_a_missing_path_returns_to_root() {
         );
         let link = fixtures::find(view.tree(), Role::Link, b"Continue with Google").unwrap();
         assert_eq!(
-            crate::href(&mut view, link).as_deref(),
+            crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
             Some(b"https://temper.example/sign-in/google?then=/".as_slice())
         );
     }

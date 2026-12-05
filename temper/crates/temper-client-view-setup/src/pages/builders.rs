@@ -19,27 +19,25 @@ use temper_client_domain::{
 pub fn main(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
     settings::main(b);
     settings::open(b, root, w, bindings, project, Tab::Builders);
-    if !settings::missing(b, root, w, bindings, project) {
-        let read = match root.pages().builders() {
-            Some(page) => page.read(root.client()),
-            None => Read::Unknown,
-        };
-        match read {
-            Read::NoRole => crate::cards::text(b, Role::Paragraph, &w.say(Word::BuildersNoRole, &[])),
-            Read::Unknown => {
-                settings::section_head(b, &w.say(Word::SettingsBuildersTab, &[]));
-                b.close();
-                b.close();
-            }
-            Read::TooLarge(refused) => {
-                let title = w.say(Word::SettingsBuildersTab, &[]);
-                settings::section_head(b, &title);
-                b.close();
-                crate::common::too_large::part(b, w, &title, refused);
-                b.close();
-            }
-            Read::Hosts(deployment) => workers(b, root, deployment, w, bindings, times),
+    let read = match root.pages().builders() {
+        Some(page) => page.read(root.client()),
+        None => Read::Unknown,
+    };
+    match read {
+        Read::NoRole => crate::cards::text(b, Role::Paragraph, &w.say(Word::BuildersNoRole, &[])),
+        Read::Unknown => {
+            settings::section_head(b, &w.say(Word::SettingsBuildersTab, &[]));
+            b.close();
+            b.close();
         }
+        Read::TooLarge(refused) => {
+            let title = w.say(Word::SettingsBuildersTab, &[]);
+            settings::section_head(b, &title);
+            b.close();
+            crate::common::too_large::part(b, w, &title, refused);
+            b.close();
+        }
+        Read::Hosts(deployment) => workers(b, root, deployment, w, bindings, times),
     }
     b.close();
     b.close();

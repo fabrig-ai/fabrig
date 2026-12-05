@@ -5,7 +5,7 @@ ctl forge connect forgejo-admin {forgejo.admin} --first work/hello --project Hel
 ctl forge list --until made:1
 ctl account add-key 1 {model.key} --key qa-model
 ctl account list --until usable
-web reload "/projects/1"
+web reload "/Hello"
 web see "work/hello is in Hello"
 ctl project show Hello
 web see "Hello is ready."

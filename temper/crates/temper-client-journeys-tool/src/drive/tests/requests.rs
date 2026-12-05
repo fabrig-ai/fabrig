@@ -18,7 +18,7 @@ fn request(id: &str, method: &str, path: &str) -> Event {
     sent(id, "L2", false, method, &format!("{ORIGIN}{path}"))
 }
 fn document() -> Event {
-    sent("D2", "L2", true, "GET", &format!("{ORIGIN}/projects/1/work"))
+    sent("D2", "L2", true, "GET", &format!("{ORIGIN}/Hello/work"))
 }
 fn answered(id: &str) -> Event {
     Event::PageAnswered { id: id.as_bytes().into() }

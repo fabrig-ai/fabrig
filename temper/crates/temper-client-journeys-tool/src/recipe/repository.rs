@@ -165,7 +165,7 @@ pub fn turn_landing_clients_plans_a_full_deployment_walk_from_the_turn_landing_c
             "turn-landing:9 ctl project show Hello",
             "turn-landing:10 ctl forge list --until connected:1",
             "turn-landing:11 ctl forge repositories 1",
-            "turn-landing-clients:3 web reload \"/projects/1\"",
+            "turn-landing-clients:3 web reload \"/Hello\"",
             "turn-landing-clients:4 web see \"work/hello is in Hello\"",
             "turn-landing-clients:5 tui see \"Ask temper\"",
             "walk: web reload \"/\"",
@@ -490,7 +490,7 @@ pub fn tui_call_held_waits_for_the_live_call_and_reply_before_checking_the_launc
         [
             br#"forge push forgejo work/hello qa-held "Hold held.txt's read for 7 s" ".fake-forge/reads" "held.txt""#
                 .as_slice(),
-            br#"web reload "/projects/1""#,
+            br#"web reload "/Hello""#,
             br#"tui see "Ask temper""#,
             br#"tui key paste "What does held.txt on qa-held say?""#,
             b"tui key enter",

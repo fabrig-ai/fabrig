@@ -80,7 +80,9 @@ fn the_flow_shows_the_step_its_row_is_at() {
         Address::Welcome { step: Step::Forge { forge: Some(Choice::Elsewhere) } },
         Address::ConnectForge { forge: Some(Choice::Elsewhere) },
     ] {
-        let Place::Address(parsed) = crate::address::parse(&crate::address::print(&address)) else {
+        let Place::Address(parsed) =
+            crate::address::parse(&crate::address::print(&address, None).expect("fixed page path"))
+        else {
             panic!("forge address");
         };
         assert_eq!(parsed, address);
@@ -549,7 +551,7 @@ fn a_set_up_carries_the_repository_name_regardless_of_the_current_project() {
                     public: None,
                     project,
                     name: jig_client::contract::DocumentText::complete(
-                        jig_client::contract::Text::new(b"Project 1".as_slice().into(), 64).expect("project name"),
+                        jig_client::contract::Text::new(b"Project-1".as_slice().into(), 64).expect("project name"),
                     ),
                     role: c::HeldRole::Owner,
                     pool: None,

@@ -1,13 +1,13 @@
 recipe 1
 after "b0-plan"
-web reload "/projects/2"
+web reload "/widget"
 web see "To begin"
 web press button "Skip"
 web see "Two things need you."
 ctl task answer 1 2 "Go ahead. The CSV's first line must be the header fruit,count." --key qa-b0-answer
 ctl task show 2 --until ended
 ctl task show 1 --until phase:idle
-web reload "/projects/2"
+web reload "/widget"
 web see "One piece of work landed since you last looked."
 web see "landed"
 check

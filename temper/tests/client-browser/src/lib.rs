@@ -646,7 +646,7 @@ mod tests {
             ("/forges/connect?forge=1", true),
             ("/chats", true),
             ("/", true),
-            ("/projects/1/settings/repositories", true),
+            ("/Demo/settings/repositories", true),
             ("/forges/1/github", true),
             ("/forges//github/manifest", true),
             ("/forges/1x/github/manifest", true),

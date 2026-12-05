@@ -142,7 +142,7 @@ fn browser_start_failures_close_before_stops_and_classify_with_deployment_tails(
 #[test]
 fn full_deployment_lines_and_end_use_the_engine_origin_and_close_clients_first() {
     let mut machine = ready_page();
-    opened(&line(&mut machine, "web reload \"/projects/1\""), b"http://127.0.0.1:4101/projects/1");
+    opened(&line(&mut machine, "web reload \"/Hello\""), b"http://127.0.0.1:4101/Hello");
     step(&mut machine, Event::FaceDone(Ok(())));
     assert!(answer(&step(&mut machine, Event::Found(Some(NodeId(1))))).failed.is_none());
     running_tui(&mut machine);

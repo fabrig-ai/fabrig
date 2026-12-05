@@ -293,7 +293,7 @@ fn escape_sets_aside_a_talks_proposal_without_leaving() {
 fn a_talk_keeps_tell_open_and_quit_but_exit_leaves() {
     let mut host = talk_host(true, true);
     give(&mut host, Event::Own { command: Own::Open });
-    assert!(host.opens.iter().any(|opening| matches!(opening, crate::host::Opening::Page { address } if address.as_ref() == b"http://127.0.0.1:8367/projects/3/team?role=7")));
+    assert!(host.opens.iter().any(|opening| matches!(opening, crate::host::Opening::Page { address } if address.as_ref() == b"http://127.0.0.1:8367/Project/team?role=7")));
     typed(&mut host, b"/tell The export button is grey");
     give(&mut host, Event::Send);
     let tell = host.root.pages().tell().unwrap();
@@ -384,5 +384,5 @@ fn telling_on_a_roles_talk_files_in_its_area() {
     admit(&mut host, duties);
     let (_, file) = super::tell::send(&mut host, b"/tell The port is stuck").expect("one filing");
     assert_eq!(file.area.as_deref(), Some(b"ports".as_slice()));
-    assert_eq!(file.body.as_ref(), b"The port is stuck\n\nPage: /projects/3/talk/7 (Porter)");
+    assert_eq!(file.body.as_ref(), b"The port is stuck\n\nPage: /Project/talk/7 (Porter)");
 }

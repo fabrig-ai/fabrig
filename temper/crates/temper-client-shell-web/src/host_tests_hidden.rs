@@ -14,7 +14,7 @@ const NEED: &[u8] = b"Which label should we use?";
 
 #[test]
 fn hidden_home_draws_the_changed_goal_and_new_question_once_when_shown() {
-    hidden_project(b"/projects/7", |tree, shown| {
+    hidden_project(b"/playground-widget", |tree, shown| {
         let count = if shown { b"Needs you 1".as_slice() } else { b"Needs you".as_slice() };
         let links =
             tree.nodes().iter().filter(|node| node.role == skein_ui::Role::Link && node.name.as_deref() == Some(count));
@@ -25,7 +25,7 @@ fn hidden_home_draws_the_changed_goal_and_new_question_once_when_shown() {
 
 #[test]
 fn hidden_work_draws_the_changed_goal_and_its_needs_state_once_when_shown() {
-    hidden_project(b"/projects/7/work", |tree, shown| {
+    hidden_project(b"/playground-widget/work", |tree, shown| {
         let title = if shown { AFTER } else { BEFORE };
         let row = tree
             .nodes()
@@ -41,7 +41,7 @@ fn hidden_work_draws_the_changed_goal_and_its_needs_state_once_when_shown() {
 
 #[test]
 fn web_visibility_resumes_the_keyed_home_look_without_redrawing() {
-    let (mut host, opened) = opened_project(b"/projects/7");
+    let (mut host, opened) = opened_project(b"/playground-widget");
     // Settle Home's last opening fact while the browser is hidden.
     quiet(&mut host, Report::Visibility(Hidden));
     quiet(&mut host, opened.forges);

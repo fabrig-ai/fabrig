@@ -18,8 +18,7 @@ use temper_client_domain::{
 pub fn main(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
     settings::main(b);
     settings::open(b, root, w, bindings, project, Tab::Models);
-    if !settings::missing(b, root, w, bindings, project)
-        && let Some(me) = root.pages().me(root.client())
+    if let Some(me) = root.pages().me(root.client())
         && let Some(models) = choice::offer(me, project)
     {
         let mut default = None;

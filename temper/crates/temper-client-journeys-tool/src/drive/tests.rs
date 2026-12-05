@@ -412,7 +412,7 @@ fn browser_and_ctl_lines_answer_their_effects() {
     );
     assert_eq!(answer(&step(&mut m, Event::Found(Some(NodeId(9))))).print(), "ok\n");
     assert!(
-        matches!(line(&mut m, r#"web reload "/projects/1?tab=home""#).as_slice(), [Action::Open(url)] if url.as_ref() == b"http://127.0.0.1:9/projects/1?tab=home")
+        matches!(line(&mut m, r#"web reload "/Hello?tab=home""#).as_slice(), [Action::Open(url)] if url.as_ref() == b"http://127.0.0.1:9/Hello?tab=home")
     );
     step(&mut m, Event::FaceDone(Ok(())));
     step(&mut m, Event::Found(Some(NodeId(1))));

@@ -11,7 +11,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
-    Address, ChatsFilter, Domain,
+    Address, Domain,
     forge::{
         self, listed,
         ways::{self, Route},
@@ -24,25 +24,6 @@ pub(super) fn main(b: &mut Builder) {
     b.style(look::MAIN);
     b.style(look::SETTINGS);
 }
-pub(super) fn missing(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) -> bool {
-    if root.pages().me(root.client()).is_some()
-        && crate::pages::project_name(root.pages().me(root.client()), project).is_none()
-    {
-        let word = if let Address::Settings { .. } = root.pages().address() {
-            match temper_client_domain::pages::team::missing(root, project) {
-                temper_client_domain::pages::team::Missing::Reading => return true,
-                temper_client_domain::pages::team::Missing::Deleted => Word::ProjectDeleted,
-                temper_client_domain::pages::team::Missing::NotOurs => Word::ProjectNotYours,
-            }
-        } else {
-            Word::ProjectNotYours
-        };
-        crate::cards::text(b, Role::Paragraph, &w.say(word, &[Hole::Number(u64::from(project))]));
-        link(b, w, bindings, Word::Chats, Address::Chats { filter: ChatsFilter::All });
-        return true;
-    }
-    false
-}
 pub fn how_work_runs(
     b: &mut Builder,
     root: &Domain,
@@ -53,25 +34,23 @@ pub fn how_work_runs(
 ) {
     main(b);
     open(b, root, w, bindings, project, Tab::HowWorkRuns);
-    if !missing(b, root, w, bindings, project) {
-        b.open(Role::Slot);
-        b.style(look::SETTINGS_BODY);
-        super::ways_edit::draw(b, root, w, bindings, project);
-        super::how::reaches(b, root, w, bindings, forge, project);
-        super::how::rules(b, root, w, bindings, project);
-        super::how::follows(b, root, w, project);
-        super::how::files(b, root, w, project);
-        super::how::roles(b, root, w, bindings, project);
-        super::how::budgets(b, root, w, project);
-        link(b, w, bindings, Word::LimitsTab, Address::Limits);
-        if temper_client_domain::pages::delete_project::offered(root.pages().me(root.client()), project) {
-            b.open(Role::Button);
-            b.name(&w.say(Word::DeleteProject, &[]));
-            b.bind(bindings.insert(Act::DeleteProject { project }));
-            b.close();
-        }
+    b.open(Role::Slot);
+    b.style(look::SETTINGS_BODY);
+    super::ways_edit::draw(b, root, w, bindings, project);
+    super::how::reaches(b, root, w, bindings, forge, project);
+    super::how::rules(b, root, w, bindings, project);
+    super::how::follows(b, root, w, project);
+    super::how::files(b, root, w, project);
+    super::how::roles(b, root, w, bindings, project);
+    super::how::budgets(b, root, w, project);
+    link(b, w, bindings, Word::LimitsTab, Address::Limits);
+    if temper_client_domain::pages::delete_project::offered(root.pages().me(root.client()), project) {
+        b.open(Role::Button);
+        b.name(&w.say(Word::DeleteProject, &[]));
+        b.bind(bindings.insert(Act::DeleteProject { project }));
         b.close();
     }
+    b.close();
     b.close();
     crate::confirm::delete_project(b, root, w, bindings);
     b.close();
@@ -166,9 +145,7 @@ pub fn repositories(
 ) {
     main(b);
     open(b, root, w, bindings, project, Tab::Repositories);
-    if !missing(b, root, w, bindings, project) {
-        repository_section(b, root, w, bindings, project, sign_in, forge);
-    }
+    repository_section(b, root, w, bindings, project, sign_in, forge);
     if let Address::Adopt { .. } = root.pages().address() {
         crate::forge::sheet::draw(b, root, w, bindings, forge, project);
     }

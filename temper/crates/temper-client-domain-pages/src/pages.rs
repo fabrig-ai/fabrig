@@ -1,7 +1,7 @@
 //! temper's pages own their handles and navigation (client/root.md, 1.1).
 //! Home and Work keep their drawing when resumed without changes (temper/docs/design/client/pages/work.md, 1, Shown again).
 use crate::ChatsFilter;
-use crate::{Address, Limits, owner::Owner};
+use crate::{Address, Limits, address::ProjectPage, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{
     Client, Handle, Latest, Link, Readable, Told, Watchable,
@@ -111,7 +111,7 @@ pub struct Pages {
     dial_writes: how::DialWrites,
     limits_focus: u64,
     address: Address,
-    root_pending: bool,
+    landing: Option<Landing>,
     project: Option<u32>,
     watching: bool,
     accounts_watching: bool,
@@ -392,10 +392,17 @@ pub enum Act {
     },
 }
 #[derive(Debug)]
+enum Landing {
+    Home,
+    Named { name: Box<[u8]>, page: ProjectPage },
+}
+
+#[derive(Debug)]
 pub enum Event {
     Push(told::Report),
     Started,
     Root,
+    Named { name: Box<[u8]>, page: ProjectPage },
     Left,
     AccountKey { value: skein_lib::Secret },
     SignInAddress { value: skein_lib::Secret },
@@ -457,7 +464,7 @@ impl Pages {
             dial_writes: how::DialWrites::new(),
             limits_focus: 0,
             address: Address::Inbox { filter: crate::address::Filter::ALL },
-            root_pending: false,
+            landing: None,
             project: None,
             watching: false,
             accounts_watching: false,
@@ -795,7 +802,7 @@ impl Pages {
     }
     #[must_use]
     pub const fn root_pending(&self) -> bool {
-        self.root_pending
+        self.landing.is_some()
     }
     #[must_use]
     pub const fn address(&self) -> &Address {
@@ -896,6 +903,7 @@ fn step_with_approvals(
         Event::Push(_)
         | Event::Started
         | Event::Root
+        | Event::Named { .. }
         | Event::Left
         | Event::AccountKey { .. }
         | Event::SignInAddress { .. }
@@ -910,24 +918,14 @@ fn step_with_approvals(
         Event::Act { act: Act::SetDial { project, position } } => how::set_dial(pages, client, project, position, out),
         Event::Push(report) => pages.told.report(report, &mut pages.serial, env.limits.forge, out),
         Event::Started => started(pages, out),
-        Event::Root => {
-            launchpad::Kept::discard(pages, out);
-            if pages.launchpad {
-                launchpad::Kept::depart(pages, &Address::Inbox { filter: crate::address::Filter::ALL }, out);
-            }
-            went(pages, env, client, Address::AllHome, false, out);
-            pages.root_pending = true;
-        }
+        Event::Root => wait_to_land(pages, env, client, Landing::Home, out),
+        Event::Named { name, page } => wait_to_land(pages, env, client, Landing::Named { name, page }, out),
         Event::Went { address } | Event::Returned { address } => {
-            team::hand::leave(pages, out);
-            if (returning || pages.address != address)
-                && let Some(chat) = &pages.chat
-            {
-                chat.leave_talk(client, &mut pages.serial, out);
-            }
-            went(pages, env, client, address, returning, out);
-            if let Some(project) = address_project(&pages.address) {
-                choose_project(pages, client, project);
+            if let Some(home) = unlisted_home(client, &address) {
+                open(pages, env, client, home.clone(), returning, out);
+                out.push(Request::Replace { address: home });
+            } else {
+                open(pages, env, client, address, returning, out);
             }
         }
         Event::SignInKept { source, address, refused } => {
@@ -1008,7 +1006,7 @@ fn step_with_approvals(
             work::expand::leave(pages, out);
             leave_work_status(pages, out);
             launchpad::Kept::discard(pages, out);
-            pages.root_pending = false;
+            pages.landing = None;
             if let Some(mut reads) = pages.milestones.take() {
                 reads.leave(out);
             }
@@ -1075,7 +1073,9 @@ fn step_with_approvals(
         Event::Act { act: Act::ChatName(act) } => chat_name::act(pages, act, out),
         Event::Act { act: Act::Finding(act) } => findings::act(pages, env, approvals, act, out),
         Event::Act { act: Act::TellWords { words } } => pages.tell_words = words,
-        Event::Act { act: Act::Tell { project, words, about } } => tell::act(pages, env, project, &words, about, out),
+        Event::Act { act: Act::Tell { project, words, about } } => {
+            tell::act(pages, env, client, project, &words, about, out);
+        }
         Event::Act { act: Act::LimitSettings(act) } => limit_settings::act(pages, client, &env.limits, act, out),
         Event::Act { act: Act::Needs(act) } => needs::act(pages, env, client, approvals, act, out),
         Event::Act { act: Act::Choice(act) } => choice::act(pages, client, act, out),
@@ -1500,6 +1500,10 @@ fn step_with_approvals(
         Event::Told { told: Told::Changed { handle } } if handle == me_handle() => {
             redraw = me_needs_redraw(pages, client);
             me_changed(pages, client, out);
+            if let Some(home) = unlisted_home(client, &pages.address) {
+                open(pages, env, client, home.clone(), false, out);
+                out.push(Request::Replace { address: home });
+            }
             pages.team.me_changed(&pages.address, client);
             if let Some(chat) = &mut pages.chat {
                 chat.me_changed(client, out);
@@ -1526,11 +1530,18 @@ fn step_with_approvals(
             }
         }
     }
-    if pages.root_pending
-        && let Some(me) = accounts::current_me(client)
+    if let Some(me) = accounts::current_me(client)
+        && let Some(landing) = pages.landing.take()
     {
-        pages.root_pending = false;
-        out.push(Request::Replace { address: rail::root_home(Some(me)) });
+        let address = match landing {
+            Landing::Home => rail::root_home(Some(me)),
+            Landing::Named { name, page } => {
+                let address = resolve_name(me, &name, page);
+                open(pages, env, client, address.clone(), false, out);
+                address
+            }
+        };
+        out.push(Request::Replace { address });
     }
     if pages.watching && !pages.accounts_watching && link == Link::Live {
         pages.accounts_watching = true;
@@ -1869,7 +1880,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if limit_settings::told(pages, &told, env.now, &env.limits) {
         return true;
     }
-    if delete_project::told(pages, &told, out) {
+    if delete_project::told(pages, &told) {
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         return false;
     }
@@ -2090,7 +2101,7 @@ fn started(pages: &mut Pages, out: &mut Queue<Request>) {
     if let Some(mut page) = pages.waits.take() {
         page.reset(out);
     }
-    pages.root_pending = false;
+    pages.landing = None;
     if let Some(page) = pages.how.take() {
         page.leave(out);
     }
@@ -2360,6 +2371,50 @@ fn contains(me: &Me, project: Option<u32>) -> bool {
     false
 }
 
+/// Resolve a parsed project name against the current identity; a name not listed opens the root's Home.
+#[must_use]
+pub fn resolve_name(me: &Me, name: &[u8], page: ProjectPage) -> Address {
+    match crate::address::project_named(me, name) {
+        Some(project) => page.at(project),
+        None => rail::root_home(Some(me)),
+    }
+}
+
+fn unlisted_home(client: &Client, address: &Address) -> Option<Address> {
+    let project = address.project()?;
+    let me = accounts::current_me(client)?;
+    if contains(me, Some(project)) { None } else { Some(rail::root_home(Some(me))) }
+}
+
+fn wait_to_land(pages: &mut Pages, env: &Env<Limits>, client: &Client, landing: Landing, out: &mut Queue<Request>) {
+    launchpad::Kept::discard(pages, out);
+    if pages.launchpad {
+        launchpad::Kept::depart(pages, &Address::Inbox { filter: crate::address::Filter::ALL }, out);
+    }
+    open(pages, env, client, Address::AllHome, false, out);
+    pages.landing = Some(landing);
+}
+
+fn open(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    client: &Client,
+    address: Address,
+    returning: bool,
+    out: &mut Queue<Request>,
+) {
+    team::hand::leave(pages, out);
+    if (returning || pages.address != address)
+        && let Some(chat) = &pages.chat
+    {
+        chat.leave_talk(client, &mut pages.serial, out);
+    }
+    went(pages, env, client, address, returning, out);
+    if let Some(project) = address_project(&pages.address) {
+        choose_project(pages, client, project);
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "one navigation transition releases page reads and opens its destination")]
 fn went(
     pages: &mut Pages,
@@ -2369,7 +2424,7 @@ fn went(
     returned: bool,
     out: &mut Queue<Request>,
 ) {
-    pages.root_pending = false;
+    pages.landing = None;
     if work::expand::project_of(&address) != work::expand::project_of(&pages.address) {
         work::expand::leave(pages, out);
     }
@@ -3276,40 +3331,7 @@ fn work_project(address: &Address) -> Option<u32> {
 }
 
 fn address_project(address: &Address) -> Option<u32> {
-    match address {
-        Address::Home { project }
-        | Address::Talk { project, .. }
-        | Address::Work { project, .. }
-        | Address::Goals { project, .. }
-        | Address::Waits { project, .. }
-        | Address::Tasks { project, .. }
-        | Address::Changes { project }
-        | Address::Team { project, .. }
-        | Address::Settings { project }
-        | Address::Models { project }
-        | Address::Builders { project }
-        | Address::Role { project, .. }
-        | Address::Rule { project, .. }
-        | Address::Repositories { project }
-        | Address::Ask { project }
-        | Address::Tell { project } => Some(*project),
-        Address::AllHome
-        | Address::Inbox { .. }
-        | Address::Chats { .. }
-        | Address::NewChat
-        | Address::Told
-        | Address::Remembered
-        | Address::Members
-        | Address::Limits
-        | Address::Accounts
-        | Address::Forges
-        | Address::ConnectForge { .. }
-        | Address::ConnectModel { .. }
-        | Address::Welcome { .. }
-        | Address::Chat { .. }
-        | Address::Task { .. }
-        | Address::Adopt { .. } => None,
-    }
+    if let Address::Adopt { .. } = address { None } else { address.project() }
 }
 
 fn choose_project(pages: &mut Pages, client: &Client, project: u32) {

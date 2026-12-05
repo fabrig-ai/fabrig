@@ -398,8 +398,10 @@ fn team_draws_a_standing_roles_row_head_and_now() {
             Some(Action::Pages(Act::Go { address: Address::Team { project: 7, role: Some(52) } }))
         );
         assert_eq!(
-            temper_client_domain::address::print(&Address::Team { project: 7, role: Some(52) }).as_ref(),
-            b"/projects/7/team?role=52"
+            temper_client_domain::address::print(&Address::Team { project: 7, role: Some(52) }, Some(&shop_me()))
+                .expect("listed project path")
+                .as_ref(),
+            b"/shop/team?role=52"
         );
         assert!(row.iter().any(|n| n.name.as_deref() == Some(b"- A finding")));
         let head = nodes
@@ -619,7 +621,10 @@ fn team_draws_rules_and_wakes_in_their_columns() {
             bindings.decode(proposal.binding.unwrap().token, skein_ui::Act::Press),
             Some(Action::Pages(Act::Go { address: address.clone() }))
         );
-        assert_eq!(temper_client_domain::address::print(&address).as_ref(), b"/projects/7/settings/roles/13");
+        assert_eq!(
+            temper_client_domain::address::print(&address, Some(&shop_me())).expect("listed project path").as_ref(),
+            b"/shop/settings/roles/13"
+        );
         for said in
             ["Wakes on", "News from the forge, on 2 topics", "A timer", "Task 61's result", "Not all are shown."]
         {
@@ -777,4 +782,10 @@ fn team_draws_the_weekly_report_after_sessions_with_the_nows_body_rules() {
             }
         }
     }
+}
+
+fn shop_me() -> jig_client::contract::Me {
+    let mut me = temper_client_view_kit::fixture_me(b"shop");
+    me.projects.get_mut(0).unwrap().project = 7;
+    me
 }

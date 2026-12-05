@@ -191,7 +191,10 @@ fn an_answer_points_once_and_replaces_the_page_address() {
         d::Tab::Point { to: ISSUER.into() },
     ];
     assert_eq!(front.tabs, expected);
-    assert_eq!(d::address::print(root.person().pages().address()).as_ref(), returned_path(source));
+    assert_eq!(
+        d::address::print(root.person().pages().address(), None).expect("fixed page path").as_ref(),
+        returned_path(source)
+    );
     assert_eq!(front.shows.last(), Some(&(root.person().pages().address().clone(), true)));
     assert_eq!(front.leaves.len(), 0);
     view(&root);
@@ -396,7 +399,7 @@ fn a_held_welcome_sign_in_moves_on_once_when_the_watch_makes_its_account() {
 #[test]
 fn a_reloaded_welcome_sign_in_moves_on_once_when_the_watch_makes_its_account() {
     let (mut front, mut root, source) = welcome_sign_in();
-    let path = d::address::print(root.person().pages().address());
+    let path = d::address::print(root.person().pages().address(), None).expect("fixed page path");
     let Place::Address(address) = d::address::parse(&path) else { panic!("welcome source address") };
     accounts::reopen(&mut front, &mut root, address);
     assert_eq!(
@@ -496,7 +499,7 @@ fn an_unknown_return_source_is_removed_and_the_way_can_start_again() {
     let Place::Address(address) = d::address::parse(&returned_path(u32::MAX)) else { panic!("returned address") };
     accounts::reopen(&mut front, &mut root, address);
     assert_eq!(
-        d::address::print(root.person().pages().address()).as_ref(),
+        d::address::print(root.person().pages().address(), None).expect("fixed page path").as_ref(),
         format!("/accounts/connect?provider={}&way=sign-in", accounts::PROVIDER).as_bytes()
     );
     assert!(

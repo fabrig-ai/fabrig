@@ -159,7 +159,10 @@ fn tabs_put_models_between_forges_and_workers() {
         let models = links[2];
         assert!(models.states.as_slice().contains(&State::Current));
         let id = models.id;
-        assert_eq!(crate::href(&mut view, id).unwrap().as_ref(), b"/projects/1/settings/models");
+        assert_eq!(
+            crate::href(&mut view, id, root.pages().me(root.client())).unwrap().as_ref(),
+            b"/Shop/settings/models"
+        );
         assert_eq!(
             crate::act(&mut view, id, Act::Press),
             Some(d::Action::Pages(d::pages::Act::Go { address: Address::Models { project: f::PROJECT } }))
@@ -190,7 +193,7 @@ fn a_row_says_name_effort_and_the_default() {
         };
         assert_eq!(words, expected);
         let id = named(tree, "ask temper.").id;
-        assert_eq!(crate::href(&mut view, id).unwrap().as_ref(), b"/projects/1/ask");
+        assert_eq!(crate::href(&mut view, id, root.pages().me(root.client())).unwrap().as_ref(), b"/Shop/ask");
     }
 }
 #[test]
@@ -218,7 +221,7 @@ fn no_model_of_a_provider_with_no_account_shows() {
         let words = String::from_utf8(f::nodes_text(main(tree)).into_vec()).unwrap();
         assert!(!words.contains("gpt-") && !words.contains("GPT-"));
         assert_eq!(main(tree).iter().filter(|n| n.styles.as_slice().contains(&look::SETTINGS_SETTING)).count(), 2);
-        assert_eq!(crate::href(&mut view, id).unwrap().as_ref(), b"/accounts/connect");
+        assert_eq!(crate::href(&mut view, id, root.pages().me(root.client())).unwrap().as_ref(), b"/accounts/connect");
     }
     let mut me = root.pages().me(root.client()).unwrap().clone();
     me.projects.get_mut(0).unwrap().models.clear();
@@ -256,7 +259,7 @@ fn an_unusable_account_keeps_its_fix_and_no_row() {
         let id = named(tree, "Sign in again ›").id;
         let words = String::from_utf8(f::nodes_text(main(tree)).into_vec()).unwrap();
         assert!(!words.contains("gpt-") && !words.contains("Connect a plan or key"));
-        assert_eq!(crate::href(&mut view, id).unwrap().as_ref(), b"/accounts");
+        assert_eq!(crate::href(&mut view, id, root.pages().me(root.client())).unwrap().as_ref(), b"/accounts");
     }
 }
 #[test]

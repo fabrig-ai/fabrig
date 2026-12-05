@@ -257,7 +257,7 @@ fn wait_rows_link_tasks_and_keep_the_reads_order() {
     assert_eq!(tree.find(mark).expect("mark").styles.as_slice(), &[look::WAIT_OVERDUE]);
     for (label, path) in [(b"Blocker".as_slice(), b"/tasks/91".as_slice()), (b"T61", b"/tasks/61")] {
         let id = kit::find(page.view.tree(), Role::Link, label).expect("task's title is a link");
-        assert_eq!(view::href(&mut page.view, id).as_deref(), Some(path));
+        assert_eq!(view::href(&mut page.view, id, None).as_deref(), Some(path));
     }
 }
 

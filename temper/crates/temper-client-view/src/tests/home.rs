@@ -326,121 +326,20 @@ fn settings_draws_its_heading_in_both_shells() {
 }
 
 #[test]
-fn unlisted_projects_explain_and_link_to_chats() {
+fn unlisted_projects_draw_home_in_both_shells() {
+    let expected = f::root_at(Address::AllHome, &f::domain_limits()).0;
     for address in [
         Address::Home { project: UNKNOWN },
         Address::Settings { project: UNKNOWN },
         Address::Repositories { project: UNKNOWN },
     ] {
-        let (mut root, read) = missing_project(address, UNKNOWN);
-        answer_missing_project(&mut root, read, c::ReadNone::Unknown);
-        for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
-            let main = f::main_text(view.tree());
-            assert!(skein_lib::bytes::find(&main, b"Project 99 is not one of yours.").is_some());
-            let link = main_find(view.tree(), Role::Link, b"Chats");
-            assert_eq!(
-                crate::act(&mut view, link, Act::Press),
-                Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chats { filter: ChatsFilter::All } }))
-            );
-        }
-        let view = f::page_view(&root);
-        assert!(skein_lib::bytes::find(&printed(&view), b"Project 99 is not one of yours.").is_some());
-    }
-}
-
-fn missing_project(address: Address, project: u32) -> (d::Domain, Token) {
-    let limits = f::domain_limits();
-    let (mut root, _, _) = f::root_at(Address::AllHome, &limits);
-    let mut out = Queue::uncapped();
-    d::step(
-        &mut root,
-        &skein_lib::Env { now: skein_lib::Time::ZERO, wall: f::NOW, limits },
-        d::Event::Went { place: d::Place::Address(address) },
-        &mut out,
-    );
-    let mut token = None;
-    for request in &out {
-        if let d::Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down:
-                        jig_client::Down::Read {
-                            read,
-                            what: jig_client::Readable::Jig(c::Read::Project { project: number }),
-                        },
-                },
-        } = request
-            && *number == project
-        {
-            assert!(token.replace(*read).is_none(), "one project read");
-        }
-    }
-    (root, token.expect("project read"))
-}
-
-fn answer_missing_project(root: &mut d::Domain, read: Token, why: c::ReadNone) {
-    let mut out = Queue::uncapped();
-    d::step(
-        root,
-        &skein_lib::Env { now: skein_lib::Time::ZERO, wall: f::NOW, limits: f::domain_limits() },
-        d::Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::ReadDone { read, result: jig_client::Readout::Jig(c::ReadResult::None(why)) },
-            },
-        },
-        &mut out,
-    );
-}
-
-#[test]
-fn missing_project_pages_wait_then_name_deleted_projects_in_both_shells() {
-    const PROJECT: u32 = 3;
-    for address in [Address::Home { project: PROJECT }, Address::Settings { project: PROJECT }] {
-        let (mut root, read) = missing_project(address, PROJECT);
-        for view in [f::page_view(&root), f::browser_page_view(&root)] {
-            let main = main_nodes(view.tree());
-            let mut headings = 0_u32;
-            for node in main {
-                if node.role == (Role::Heading { level: 1 }) {
-                    headings = headings.checked_add(1).expect("headings fit");
-                }
-                assert!(
-                    node.role != Role::Paragraph
-                        && node.role != Role::Link
-                        && node.role != Role::Button
-                        && node.role != Role::Navigation,
-                    "only the heading while reading, found {:?}",
-                    node.role
-                );
-            }
-            assert_eq!(headings, 1);
-        }
-        answer_missing_project(&mut root, read, c::ReadNone::Gone);
-        for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
-            let text = f::main_text(view.tree());
-            assert!(skein_lib::bytes::find(&text, b"Project 3 was deleted.").is_some());
-            assert!(skein_lib::bytes::find(&text, b"not one of yours").is_none());
-            assert!(skein_lib::bytes::find(&printed(&view), b"Project 3 was deleted.").is_some());
-            let link = main_find(view.tree(), Role::Link, b"Chats");
-            assert_eq!(
-                crate::act(&mut view, link, Act::Press),
-                Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chats { filter: ChatsFilter::All } }))
-            );
-        }
-    }
-}
-
-#[test]
-fn missing_project_none_answers_other_than_gone_keep_not_yours() {
-    for address in [Address::Home { project: 3 }, Address::Settings { project: 3 }] {
-        for why in [c::ReadNone::Unknown, c::ReadNone::Refused, c::ReadNone::TooLarge { bytes: 1 }] {
-            let (mut root, read) = missing_project(address.clone(), 3);
-            answer_missing_project(&mut root, read, why);
-            for view in [f::page_view(&root), f::browser_page_view(&root)] {
-                let text = f::main_text(view.tree());
-                assert!(skein_lib::bytes::find(&text, b"Project 3 is not one of yours.").is_some());
-                let _link = main_find(view.tree(), Role::Link, b"Chats");
-            }
+        let root = f::root_at(address, &f::domain_limits()).0;
+        assert_eq!(root.pages().address(), &Address::AllHome);
+        for (view, home) in [
+            (f::page_view(&root), f::page_view(&expected)),
+            (f::browser_page_view(&root), f::browser_page_view(&expected)),
+        ] {
+            assert_eq!(f::main_text(view.tree()), f::main_text(home.tree()));
         }
     }
 }
@@ -1213,7 +1112,10 @@ fn home_more_accounts_names_usable_holdings() {
             assert_eq!(link.role, Role::Link);
             assert_eq!(link.name.as_deref(), Some(label.as_bytes()), "{holdings:?}");
             let id = link.id;
-            assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/accounts".as_slice()));
+            assert_eq!(
+                crate::href(&mut view, id, root.pages().me(root.client())).as_deref(),
+                Some(b"/accounts".as_slice())
+            );
             assert_eq!(
                 crate::act(&mut view, id, Act::Press),
                 Some(d::Action::Pages(d::pages::Act::Go { address: Address::Accounts }))
@@ -1387,7 +1289,10 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
         assert!(!links.is_empty(), "the rail links to Ask temper");
         assert!(f::find(view.tree(), Role::MenuItem, b"Ask temper").is_none());
         for &link in &links {
-            assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/chats/9".as_slice()));
+            assert_eq!(
+                crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+                Some(b"/chats/9".as_slice())
+            );
             assert_eq!(
                 crate::act(&mut view, link, Act::Press),
                 Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chat { task } }))
@@ -1639,13 +1544,13 @@ fn the_foot_links_to_work_and_changes() {
         for (label, url, address) in [
             (
                 b"Work".as_slice(),
-                b"/projects/1/work".as_slice(),
+                b"/Shop/work".as_slice(),
                 Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
             ),
-            (b"Changes".as_slice(), b"/projects/1/changes".as_slice(), Address::Changes { project: f::PROJECT }),
+            (b"Changes".as_slice(), b"/Shop/changes".as_slice(), Address::Changes { project: f::PROJECT }),
         ] {
             let link = main_find(view.tree(), Role::Link, label);
-            assert_eq!(crate::href(&mut view, link).as_deref(), Some(url));
+            assert_eq!(crate::href(&mut view, link, root.pages().me(root.client())).as_deref(), Some(url));
             assert_eq!(crate::act(&mut view, link, Act::Press), Some(d::Action::Pages(d::pages::Act::Go { address })));
         }
     }

@@ -140,8 +140,8 @@ web press link "Run on this machine"
 web press button "Run on this machine"
 web press button "Continue with ChatGPT"
 web press button "Create your project"
-web see "work/hello is in Hello"
-web reload "/projects/1"
+web see "work/hello is in hello"
+web reload "/hello"
 web see "work/hello \xe2\x86\x97"
 web mark
 "#,

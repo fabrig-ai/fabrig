@@ -19,7 +19,7 @@ use skein_ui_web::{
     transport,
 };
 use std::rc::Rc;
-use temper_client_domain::{Address, address};
+use temper_client_domain::Address;
 use temper_client_shell_tui::host::Report as TuiReport;
 use temper_client_shell_web::host;
 use temper_playground::{machine::Machine, programs, programs::Process, story};
@@ -486,7 +486,8 @@ impl Page {
                     continue;
                 }
                 Next::Do(Doing::Go { address }) => {
-                    self.give(host::Report::Place { path: address::print(&address) }, false);
+                    let path = self.host.path(&address).unwrap_or_else(|| b"/".as_slice().into());
+                    self.give(host::Report::Place { path }, false);
                     self.walk_turn();
                     continue;
                 }

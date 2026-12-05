@@ -98,9 +98,9 @@ pub fn goes(root: &dyn Root, project: u32, about: Option<&About>) -> Option<Goes
 fn destination(pages: &Pages, project: u32, about: Option<&About>) -> Option<Goes> {
     Some(route(pages.needs.findings.document(project)?, about))
 }
-fn body(words: &[u8], about: Option<&About>) -> Box<[u8]> {
+fn body(words: &[u8], about: Option<&About>, me: Option<&jig_client::contract::Me>) -> Box<[u8]> {
     let Some(about) = about else { return words.into() };
-    let path = address::print(&about.address);
+    let Some(path) = address::print(&about.address, me) else { return words.into() };
     let title = match &about.title {
         Some(title) => skein_lib::bytes::concat(&[b" (", title, b")"]),
         None => Box::default(),
@@ -178,6 +178,7 @@ impl Store {
 pub(super) fn act(
     pages: &mut Pages,
     env: &Env<Limits>,
+    client: &Client,
     project: u32,
     words: &[u8],
     about: Option<About>,
@@ -221,7 +222,7 @@ pub(super) fn act(
             severity: w::Severity::Medium,
             area,
             title,
-            body: body(words.as_bytes(), about.as_ref()),
+            body: body(words.as_bytes(), about.as_ref(), pages.me(client)),
         };
         match value.encode(&bounds) {
             Ok(_) => Ok(value),

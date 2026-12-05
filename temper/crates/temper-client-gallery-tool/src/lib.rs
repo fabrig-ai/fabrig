@@ -217,7 +217,7 @@ fn page_with(
     }
     let links = page.links().to_vec();
     for node in links {
-        if let Some(href) = temper_client_view::href(&mut view, node) {
+        if let Some(href) = temper_client_view::href(&mut view, node, root.pages().me(root.client())) {
             page.set_href(node, &href, &mut ops);
         }
     }

@@ -1008,29 +1008,6 @@ pub fn shown_at(root: &dyn Root, project: u32, wall: Wall) -> Shown {
         }
     }
 }
-/// An unlisted project's read outcome (client/pages/home.md, 1, A deleted project).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Missing {
-    Reading,
-    Deleted,
-    NotOurs,
-}
-
-/// Home and How work runs share the rail's project read, including its answer
-/// while the address keeps the same project.
-#[must_use]
-pub fn missing(root: &dyn Root, project: u32) -> Missing {
-    let state = &root.pages().team;
-    if state.project != Some(project) {
-        return Missing::Reading;
-    }
-    match state.reading {
-        Reading::Asked | Reading::Refresh => Missing::Reading,
-        Reading::Gone => Missing::Deleted,
-        Reading::Idle | Reading::Failed => Missing::NotOurs,
-    }
-}
-
 /// The project's people counted for the rail while its document is read.
 #[must_use]
 pub fn people(root: &dyn Root, project: u32) -> Option<u32> {

@@ -1434,8 +1434,6 @@ pub enum Word {
     NewProjectPlaceholder,
     CreateProject,
     NoProjectYet,
-    ProjectNotYours,
-    ProjectDeleted,
     NoProjectLine,
     ProjectName,
     NoProjectSetUp,
@@ -2701,7 +2699,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Choosing ways adds 30 phrases (client/pages/settings-workflow.md, 1).
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
-const PHRASES: u32 = 3274;
+const PHRASES: u32 = 3272;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2741,10 +2739,10 @@ const PHRASES: u32 = 3274;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6099;
+const SEGMENTS: u32 = 6093;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 75704;
-const ALL: [Word; 2510] = [
+const ENGLISH_BYTES: u32 = 75654;
+const ALL: [Word; 2508] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4110,8 +4108,6 @@ const ALL: [Word; 2510] = [
     Word::NewProjectPlaceholder,
     Word::CreateProject,
     Word::NoProjectYet,
-    Word::ProjectNotYours,
-    Word::ProjectDeleted,
     Word::NoProjectLine,
     Word::ProjectName,
     Word::NoProjectSetUp,
@@ -6675,8 +6671,6 @@ impl Word {
             Self::NewProjectPlaceholder => 2188,
             Self::CreateProject => 2189,
             Self::NoProjectYet => 1949,
-            Self::ProjectNotYours => 2201,
-            Self::ProjectDeleted => 5707,
             Self::NoProjectLine => 2197,
             Self::ProjectName => 2198,
             Self::NoProjectSetUp => 2199,
@@ -9825,8 +9819,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NewProjectPlaceholder => (&[b"+ New project"], &[]),
         Word::CreateProject => (&[b"Create"], &[]),
         Word::NoProjectYet => (&[b"No project yet"], &[]),
-        Word::ProjectNotYours => (&[b"Project ", b" is not one of yours."], &[Number]),
-        Word::ProjectDeleted => (&[b"Project ", b" was deleted."], &[Number]),
         Word::NoProjectLine => (&[b"Make your first one, or ask an owner to add you to theirs."], &[]),
         Word::ProjectName => (&[b"Project name"], &[]),
         Word::NoProjectSetUp => (&[b"Setting temper up makes your first project."], &[]),

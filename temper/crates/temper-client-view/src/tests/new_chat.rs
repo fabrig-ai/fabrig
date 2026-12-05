@@ -158,7 +158,12 @@ fn path_links_lead_through_chats_with_or_without_a_project() {
             assert_eq!(trail.last().unwrap().name.as_deref(), Some(b"Chats".as_slice()));
             links.push((trail.last().unwrap().id, Address::Chats { filter: d::ChatsFilter::All }));
             for (node, address) in links {
-                assert_eq!(crate::href(&mut view, node).as_deref(), Some(d::address::print(&address).as_ref()));
+                assert_eq!(
+                    crate::href(&mut view, node, root.pages().me(root.client())).as_deref(),
+                    Some(
+                        d::address::print(&address, root.pages().me(root.client())).expect("listed page path").as_ref()
+                    )
+                );
                 assert_eq!(crate::act(&mut view, node, Act::Press), Some(d::Action::Pages(pages::Act::Go { address })));
             }
         }

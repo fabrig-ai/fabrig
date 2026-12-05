@@ -289,7 +289,7 @@ fn tell_page_is_on_ask_and_the_composer_links_to_it() {
         "Say it in your words. temper files it as a finding and sends it to the area's owner, who answers on it.",
     );
     let back = named(&view, Role::Link, "‹ Back");
-    assert_eq!(crate::href(&mut view, back).as_deref(), Some(b"/projects/1/ask".as_slice()));
+    assert_eq!(crate::href(&mut view, back, root.pages().me(root.client())).as_deref(), Some(b"/Shop/ask".as_slice()));
     let nodes = view.tree().nodes();
     let at = nodes.iter().position(|node| node.styles.as_slice().contains(&look::TABBAR_ASK)).unwrap();
     let tabs = &nodes[at..at + usize::try_from(nodes[at].size).unwrap()];
@@ -305,7 +305,7 @@ fn tell_page_is_on_ask_and_the_composer_links_to_it() {
     assert_eq!(root.pages().chats().unwrap().words.as_ref(), b"Unsent question");
     f::build(&mut view, &root);
     let link = named(&view, Role::Link, "Tell temper");
-    assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/projects/1/tell".as_slice()));
+    assert_eq!(crate::href(&mut view, link, root.pages().me(root.client())).as_deref(), Some(b"/Shop/tell".as_slice()));
     let nodes = view.tree().nodes();
     let composer = nodes.iter().position(|n| n.role == Role::TextArea).unwrap();
     assert!(nodes.iter().position(|n| n.id == link).unwrap() > composer);
@@ -403,7 +403,7 @@ fn tell_filing_is_once_refusal_keeps_words_and_filed_clears_with_a_toast() {
     let file = named(&view, Role::Button, "File it");
     let action = crate::act(&mut view, file, UiAct::Press).unwrap();
     let (attempt, filing) = sent(&event(&mut root, Event::Act { action: action.clone() }));
-    assert_eq!(filing.body.as_ref(), b"The flake is back\n\nPage: /projects/1/talk/52 (Prover)");
+    assert_eq!(filing.body.as_ref(), b"The flake is back\n\nPage: /Shop/talk/52 (Prover)");
     let again = event(&mut root, Event::Act { action });
     let mut sends = 0_usize;
     for request in &again {

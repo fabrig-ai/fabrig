@@ -318,7 +318,10 @@ fn forge_queries_canonicalize_good_bad_and_repeated_values() {
     ] {
         let path = format!("/forges/connect{query}");
         assert_eq!(address::parse(path.as_bytes()), Place::Address(flow(choice)), "{path}");
-        assert_eq!(address::print(&flow(choice)).as_ref(), format!("/forges/connect{canonical}").as_bytes());
+        assert_eq!(
+            address::print(&flow(choice), None).expect("fixed page path").as_ref(),
+            format!("/forges/connect{canonical}").as_bytes()
+        );
         let fields = query.trim_start_matches('?');
         let welcome = format!("/welcome?at=forge&{fields}");
         let step = Step::Forge { forge: choice };

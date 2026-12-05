@@ -107,7 +107,10 @@ fn front(
                 if root.pages().root_pending() {
                     Box::from(b"/".as_slice())
                 } else {
-                    temper_client_domain::address::print(root.pages().address())
+                    match temper_client_domain::address::print(root.pages().address(), root.pages().me(root.client())) {
+                        Some(path) => path,
+                        None => b"/".as_slice().into(),
+                    }
                 }
             }
         };
