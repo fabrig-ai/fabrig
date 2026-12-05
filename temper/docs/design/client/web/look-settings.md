@@ -42,42 +42,49 @@ Settings and accounts' look is split from [the browser's look](look.md).
   pane's content fades to .35, with Put back remaining usable. The gallery is two
   columns, one on a phone; names mono 13.5 px at weight 500, lines 13 px
   muted. The foot has a hairline and wraps as its available width asks.
-- **The ways rail** is 720 px wide by 186 px high, or 196 px high when
-  any way drawn uses the lower stop-word line. The height is shared across
-  ways so changing the selection doesn't move the page. Stops before the
-  final bar stand evenly from x 12 to 610, judgement at y 54 and mechanics
-  at 150. Code runs level on the base, and the road curves
-  up to each judgement; above the line the road is `--gf-signal` at .42,
-  below `--gf-faint`. A person's ring has radius 8 in `--gf-signal`;
-  a model's star spans 22 px in the same colour, three small ones for
-  `ProduceMany`; a needed star is hollow. Code is a rounded 12 px ink
-  square. An intermediate branch is a thin upright with its words below;
-  the final bar is at 714 with its branch's name above. Stop words are
-  mono 11.5 px, measured at 7 px a byte, with at least 6 px between words
-  sharing a row. A label that would crowd the preceding words on its row
-  takes the other line: y 21 instead of 35 above judgement, or y 187 instead
-  of 174 below mechanics, clearing any over-words there. The next stop on
-  the row compares with the words that stayed there. A way whose stop
-  words still crowd on the other line draws no rail: its figure shows
-  the readable list of its stops instead, each opening its card, with the
-  key below, and its words are never cut or overlapped (Free Ekanayaka,
-  2026-12-05). Such a way draws nothing, so it takes no part in the shared
-  height or the margin words' places.
+- **The ways rail** draws in a 972 × 186 px scene scaled to its figure.
+  At x 966 the right-aligned margin words are "judgement" in signal at
+  y 35, and "authority" and "mechanics" in muted ink at y 105 and 174.
+  The dotted authority line ends 10 px before its word.
 
-  The margin words align to the right at x 714, like the final branch's
-  name. "judgement" is signal at y 35, or 58 if it can't clear every way's
-  words there. "authority" is muted at y 105, on the dotted line, which
-  ends 10 px before the word begins. "mechanics" is muted at y 174, or left
-  out if it can't clear the code words on that row in every way drawn; it
-  never moves up to the road. A gathering's band is ink at .035, rounded
-  8 px, labelled "RECIPE ×n · at once" at its top.
+  Stop words are mono 11.5 px, measured at 7 px a byte, on one line per
+  row: y 35 for people and agents, y 174 for code and intermediate
+  branches. The first label starts at x 12; the others on these rows are
+  centred on their stops. Place stops left to right with each gap at least
+  64 px between two top stops or 48 px otherwise, at least enough for
+  18 px clearance from the previous words on the same row, and at least
+  an even share. Use the largest share that keeps each row's last words
+  18 px clear of its margin word and leaves room for the gathering band
+  where present. If the stops cannot fit, show the readable list instead,
+  each stop opening its card, with the key below. Over-words stay in the
+  stop data, cards and run topology but are not drawn on the rail. A lit,
+  open or focused stop's words use the bundled IBM Plex Mono 600 face.
+
+  The road reaches the top at y 54 and runs level on the base at y 150.
+  Each climb or descent is a cubic over 46 px, with the rest of the gap
+  level on the base. Between two top stops less than 92 px apart, split
+  the gap in half for the descent and climb. Above authority the road is
+  `--gf-signal` at .42, below `--gf-faint`. A person is a signal ring of
+  radius 8, a model a signal star of radius 11. For `ProduceMany` draw
+  three stars of radius 8, at x − 17 and x + 17, then x; a needed star
+  is hollow. Code is a rounded 12 px ink square. An intermediate branch
+  keeps its thin upright. The final bar at x 966 is 3 × 20 px, centred on
+  the base, with its branch name right-aligned there at y 132.
+
+  A gathering's band is ink at .035, rounded 8 px, from y 1 to 185.
+  Its left edge is halfway between the preceding label's end and the
+  band's first label's start, but at least 16 px before the first stop
+  (at the scene edge if there is no preceding stop). Its right edge is
+  12 px after its last label and at least 16 px past that stop, leaving
+  at least 10 px before the margin words. Centre "RECIPE ×n · at once"
+  in the band at y 15.
+
   The key is mono 11.5 px below the rail: model, person, code, only when
   needed, with their marks. "Point at a stop to see who does what there."
-  at its right. On a phone the rail and key are omitted. A lit, open or
-  focused stop's words use the bundled IBM Plex Mono 600 face, not
-  synthetic bold.
-- **The run** (`../pages/chat/conversation.md`, 3) has a trail behind the
-  leading dot. A moving dot is radius 6, ink under the line and signal
+  is at its right. On a phone the rail and key are omitted.
+- **The run** (`../pages/chat/conversation.md`, 3) follows the drawn road
+  and stop positions, with a trail behind the leading dot. A moving dot
+  is radius 6, ink under the line and signal
   above it, travelling at 0.34 px/ms and easing in and out between stops.
   In a hold the dot is hidden and the lit mark grows to 1.4 with
   `transition: transform .25s`, without a glow. Hold
