@@ -47,7 +47,7 @@ pub(super) enum ExchangeKind {
     // `carrying`: an exchange carrying a value either way, sent once and never held
     // behind the store (protocol/client/README.md, 3, and protocol/client/small-store.md, 1).
     Attempt { carrying: bool, key: RequestKey },
-    Read { turn: Option<(u64, u64, u32)>, retry: Option<Readable> },
+    Read { turn: Option<(u64, u64, u32)>, retry: Option<Readable>, thinking: bool },
     WatchOpen { name: u64 },
     WatchClose { name: u64 },
 }
@@ -283,6 +283,15 @@ impl Link {
             read_none(read, &owner, jig_client_domain::contract::ReadNone::Unreachable, out);
             return;
         };
+        let thinking = if let Readable::Jig(
+            jig_client_domain::contract::Read::Activity { thinking, .. }
+            | jig_client_domain::contract::Read::ActivityBeside { thinking, .. },
+        ) = &what
+        {
+            *thinking
+        } else {
+            false
+        };
         let retry = if again { None } else { Some(what.clone()) };
         let parts = match &what {
             Readable::Jig(jig_client_domain::contract::Read::Tasks { query, .. }) => query.parts.clone(),
@@ -304,7 +313,7 @@ impl Link {
             token: read,
             owner,
             version: record.version,
-            kind: ExchangeKind::Read { turn, retry },
+            kind: ExchangeKind::Read { turn, retry, thinking },
         };
         self.attempts.insert(exchange, state).expect("checked exchange capacity");
         self.exchange(exchange, Message::Read(bytes), out);
@@ -491,7 +500,8 @@ fn read_value(attempt: &Attempt, record: w::Owned, limits: &Limits) -> Result<Re
     }
     match &record.owner {
         w::Owner::Jig => {
-            let value = translate::reads::value(&record.record, limits)?;
+            let thinking = if let ExchangeKind::Read { thinking, .. } = &attempt.kind { *thinking } else { false };
+            let value = translate::reads::value_selected(&record.record, limits, thinking)?;
             if let jig_client_domain::contract::ReadValue::Tasks(page) = &value {
                 translate::queries::check_rows(&page.live, &attempt.parts)?;
                 match &page.ended {

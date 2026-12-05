@@ -28,7 +28,8 @@ pub fn tui() -> Limits {
 }
 
 fn stock(native: &native::Limits, tree: &skein_ui::Limits) -> Limits {
-    let view = temper_client_tui::limits(&native.client, tree, LINK).expect("TUI view capacities are checked");
+    let view = temper_client_tui::limits::for_columns(&native.client, tree, LINK, MOST.columns)
+        .expect("TUI view capacities are checked");
     Limits { native: *native, view, most: MOST, paste: native.client.client.domain.long_text, interval: INTERVAL }
 }
 
@@ -48,7 +49,8 @@ pub fn valid(limits: &Limits) -> bool {
 /// Validate once and keep the words for the host's view.
 pub(crate) fn checked(limits: &Limits) -> Option<temper_client_tui::words::Words> {
     let (view, words) = native::checked(&limits.native)?;
-    let required = temper_client_tui::limits(&limits.native.client, &view.tree, LINK)?;
+    let required =
+        temper_client_tui::limits::for_columns(&limits.native.client, &view.tree, LINK, limits.most.columns)?;
     checked_words(limits, &required, words)
 }
 

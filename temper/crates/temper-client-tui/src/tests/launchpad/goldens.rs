@@ -115,7 +115,12 @@ fn laid(root: &Domain, tui: &mut Tui, scheme: Scheme, size: Size, empty: bool) -
             foot.needs = Count { count: 4, cut: true };
             foot.closed = Some("Claude Opus 5.5 · high".as_bytes().into());
         }
-        view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(part), foot }, &mut Queue::uncapped());
+        view::signed(
+            &mut view,
+            &view::Signed { body: view::Body::Launchpad(part), foot },
+            root,
+            &mut Queue::uncapped(),
+        );
         let mut focus = Focus::default();
         render(view.tree(), &theme, size, &mut focus, &mut frame);
         if measured {
@@ -317,7 +322,12 @@ fn a_note_that_wraps_takes_two_rows_from_the_window() {
         ]);
         part.seat(0, usize::from(tui.body_rows()), &words);
         let foot = foot::read(&root, &tui, &words, NOW);
-        view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(part), foot }, &mut Queue::uncapped());
+        view::signed(
+            &mut view,
+            &view::Signed { body: view::Body::Launchpad(part), foot },
+            &root,
+            &mut Queue::uncapped(),
+        );
         let mut focus = Focus::default();
         render(view.tree(), &theme, FULL, &mut focus, &mut frame);
         if !measured {

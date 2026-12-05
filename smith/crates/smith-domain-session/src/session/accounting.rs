@@ -136,12 +136,23 @@ pub(super) fn charge(conversation: &mut Conversation, cost: Option<u64>, limits:
     let Some(bytes) = conversation.bytes.checked_add(cost) else {
         return false;
     };
-    match bytes.checked_add(conversation.reserved) {
-        Some(total) if total <= limits.history_bytes => {}
-        Some(_) | None => return false,
+    let Some(total) = bytes.checked_add(conversation.reserved) else { return false };
+    if total > limits.history_bytes {
+        return false;
     }
+    yield_display_room(conversation, total, limits);
     conversation.bytes = bytes;
     true
+}
+
+/// Ordinary ownership and batch sizes are calculated without display. Evict it
+/// before transferring any of that room to new ordinary bytes or result credit.
+pub(super) fn yield_display_room(conversation: &mut Conversation, ordinary: u64, limits: &Limits) {
+    if let Some(display) = &conversation.display
+        && display.owned_bytes() > limits.history_bytes.saturating_sub(ordinary)
+    {
+        conversation.display = None;
+    }
 }
 
 pub(crate) fn provider_reserve(limits: &Limits) -> Option<u64> {
@@ -221,6 +232,7 @@ pub(super) fn release_provider(conversation: &mut Conversation) {
 pub(super) fn receive_completion(
     conversation: &mut Conversation,
     content: &[Block],
+    display_replay: Box<[crate::llm::DisplayReplay]>,
     calls: u32,
     limits: &Limits,
 ) -> Option<history::Place> {
@@ -246,6 +258,16 @@ pub(super) fn receive_completion(
     );
     if calls > 0 {
         conversation.result_place = Some(places.results);
+    }
+    if !conversation.cut && conversation.affinity.thread == 0 && conversation.backend == crate::record::Backend::Direct
+    {
+        let room = limits.completion_bytes.saturating_sub(content_bytes).min(credit.saturating_sub(cost));
+        let display = crate::record::TurnDisplay::new(conversation.transcript.len(), display_replay, content);
+        if let Some(display) = display
+            && display.owned_bytes() <= room
+        {
+            conversation.display = Some(display);
+        }
     }
     Some(places.assistant)
 }

@@ -3,22 +3,31 @@ use crate::{
     Address,
     pages::{
         self, Act, Event, Pages, Request,
-        chat::{ACCEPTS, Accepted, Chat, Copy},
+        chat::{ACCEPTS, Accepted, Chat, Copy, document::Mode},
     },
 };
-use jig_client::{Answered, Ask, Down, Family, Handle, Key, Told, UnlinkedRequest, Up, Watchable, contract as c};
+use jig_client::{
+    Answered, Ask, Down, Family, Handle, Key, Readable, Readout, Told, UnlinkedRequest, Up, Watchable, contract as c,
+};
 use jig_client_protocol_wire as j;
-use skein_lib::{List, Queue, RequestEnvelope, Time, Token, Wall};
+use skein_lib::{Duration, List, Queue, RequestEnvelope, Time, Token, Wall};
 use temper_client_protocol_wire::{
     self as wire,
     v1::{self as w, Record},
 };
+use w::CopySince::{Base, Turn};
 
 const CHAT: Address = Address::Chat { task: f::TASK };
 const OFFER: u32 = 3;
 const CHANGE: u64 = 15;
 const WORK: u64 = 16;
 const OTHER_WORK: u64 = 17;
+const NEXT_HEAD: [u8; 32] = [4; 32];
+const NEXT_BASE: [u8; 32] = [2; 32];
+const TURN_START: [u8; 32] = [9; 32];
+const FOLDED: &[(w::CopySince, bool)] = &[(Base, false)];
+const HALF: &[(w::CopySince, bool)] = &[(Base, true), (Turn, true)];
+const ALL: &[(w::CopySince, bool)] = &[(Base, true), (Turn, false)];
 
 struct Harness {
     root: Pages,
@@ -108,6 +117,65 @@ impl Harness {
             }
         }
         panic!("copy watch opened");
+    }
+
+    fn with_copy(launchpad: bool) -> (Self, Token, w::CopyAnswer) {
+        let mut h = Self::new(launchpad, CHAT);
+        let (_, watch) = h.open_copy();
+        let copy = record();
+        h.deliver(watch, Some(&copy));
+        (h, watch, copy)
+    }
+
+    fn with_base_answer() -> (Self, Token, w::CopyAnswer, w::CopyChangesShown) {
+        let (mut h, watch, copy) = Self::with_copy(true);
+        let first = h.changes_reads(FOLDED)[0];
+        let answer = changes(copy.base, copy.head, false);
+        h.changes_answer(first, &answer);
+        (h, watch, copy, answer)
+    }
+
+    fn mode(&mut self, mode: Mode) {
+        self.step(Event::Act { act: Act::Mode { mode } });
+    }
+
+    fn changes_reads(&mut self, want: &[(w::CopySince, bool)]) -> Box<[Handle]> {
+        let mut handles = List::uncapped();
+        let mut asked = List::uncapped();
+        while let Some(request) = self.out.pop() {
+            if let Request::Client(jig_client::Event::Read { handle, read: Readable::Family { scope, window, record } }) =
+                request
+                && let Some(w::Reading { read: w::Read::CopyChanges(read) }) =
+                    wire::decode_reading(&record.bytes, &w::CEILINGS)
+            {
+                assert_eq!(record.family, wire::FORGE);
+                assert_eq!(record.version, wire::CLIENT_VERSION);
+                assert_eq!(scope, c::Scope::Deployment);
+                assert_eq!(window, c::Window { rows: 0, after: None });
+                assert_eq!(read.task, f::TASK);
+                assert_eq!(read.path, None);
+                handles.push(handle).unwrap();
+                asked.push((read.since, read.diff)).unwrap();
+            }
+        }
+        assert_eq!(asked.as_slice(), want);
+        handles.into_boxed()
+    }
+
+    fn changes_answer(&mut self, handle: Handle, result: &w::CopyChangesShown) {
+        let record = w::CopyChangesAnswer { result: result.clone() }.encode(&w::CEILINGS).unwrap();
+        self.changes_page(handle, Readout::Family { family: wire::FORGE, record: Some(record) });
+    }
+
+    fn changes_page(&mut self, handle: Handle, page: Readout) {
+        self.step(Event::Told { told: Told::Page { handle, page } });
+    }
+
+    fn fire(&mut self, now: Time) {
+        self.now = now;
+        let mut env = fixtures::env(&fixtures::limits());
+        env.now = now;
+        pages::fire(&mut self.root, &env, &self.fixture.client, &mut self.out);
     }
 
     fn deliver(&mut self, watch: Token, copy: Option<&w::CopyAnswer>) {
@@ -216,6 +284,27 @@ fn record() -> w::CopyAnswer {
     }
 }
 
+fn changes(from: [u8; 32], to: [u8; 32], nonempty: bool) -> w::CopyChangesShown {
+    let mut files = List::with_capacity(1); // The fixture changes one file.
+    if nonempty {
+        files
+            .push(w::CopyChangedFile {
+                path: b"src/lib.rs".as_slice().into(),
+                change: w::CopyFileChange::Modified,
+                lines: w::CopyLines::Counted(w::CopyLineCounts { added: 1, removed: 0 }),
+            })
+            .unwrap();
+    }
+    w::CopyChangesShown::Changes(w::CopyChanges { from, to, files, cut: None, diff: Box::default(), diff_cut: None })
+}
+
+fn refusal() -> w::CopyChangesShown {
+    // The engine's words for f::TASK before its first turn.
+    w::CopyChangesShown::Refused(w::CopyChangesRefusal {
+        words: b"task 9's last turn is not known yet".as_slice().into(),
+    })
+}
+
 fn offer(way: Option<&[u8]>) -> w::StandingOffer {
     w::StandingOffer {
         number: OFFER,
@@ -263,6 +352,186 @@ fn a_chat_watches_its_copy_for_the_life_of_the_page() {
             }
         }
         assert_eq!(unwatched, 1);
+    }
+}
+
+#[test]
+fn only_the_terminal_reads_changes_when_a_copy_answers() {
+    for (launchpad, reads) in [(true, FOLDED), (false, &[][..])] {
+        let (mut h, _, _) = Harness::with_copy(launchpad);
+        h.changes_reads(reads);
+        assert_eq!(h.chat().mode, Mode::Chat);
+        assert_eq!(h.chat().copy_changes(Base), None);
+    }
+}
+
+#[test]
+fn the_first_nonempty_base_opens_half_only_once() {
+    let (mut h, watch, mut copy) = Harness::with_copy(true);
+    let empty = h.changes_reads(FOLDED)[0];
+    h.changes_answer(empty, &changes(copy.base, copy.head, false));
+    assert_eq!(h.chat().mode, Mode::Chat);
+    h.changes_reads(&[]);
+
+    copy.head = NEXT_HEAD;
+    h.deliver(watch, Some(&copy));
+    let first = h.changes_reads(FOLDED)[0];
+    let nonempty = changes(copy.base, copy.head, true);
+    h.changes_answer(first, &nonempty);
+    assert_eq!(h.chat().mode, Mode::Split);
+    assert_eq!(h.chat().copy_changes(Base), Some(&nonempty));
+    h.changes_reads(HALF);
+
+    h.mode(Mode::Chat);
+    copy.base = NEXT_BASE;
+    h.deliver(watch, Some(&copy));
+    let again = h.changes_reads(FOLDED)[0];
+    h.changes_answer(again, &changes(copy.base, copy.head, true));
+    assert_eq!(h.chat().mode, Mode::Chat);
+    h.changes_reads(&[]);
+}
+
+#[test]
+fn choosing_folded_manually_disables_automatic_opening() {
+    let (mut h, _, copy) = Harness::with_copy(true);
+    let base = h.changes_reads(FOLDED)[0];
+    h.mode(Mode::Chat);
+    h.changes_answer(base, &changes(copy.base, copy.head, true));
+    assert_eq!(h.chat().mode, Mode::Chat);
+    h.changes_reads(&[]);
+}
+
+#[test]
+fn mode_changes_ask_only_for_missing_spans_and_diffs() {
+    for (opened, reads, next, extra) in
+        [(Mode::Draft, ALL, Mode::Split, &[(Turn, true)][..]), (Mode::Split, HALF, Mode::Draft, &[][..])]
+    {
+        let (mut h, _, _) = Harness::with_copy(true);
+        h.changes_reads(FOLDED);
+        h.mode(opened);
+        h.changes_reads(reads);
+        assert_eq!(h.chat().mode, opened);
+        h.mode(next);
+        h.changes_reads(extra);
+        assert_eq!(h.chat().mode, next);
+    }
+}
+
+#[test]
+fn a_chat_without_a_copy_still_ignores_mode() {
+    let mut h = Harness::new(true, CHAT);
+    let (_, watch) = h.open_copy();
+    h.deliver(watch, None);
+    h.mode(Mode::Draft);
+    assert_eq!(h.chat().mode, Mode::Chat);
+    h.changes_reads(&[]);
+}
+
+#[test]
+fn spans_refresh_on_either_commit_but_not_other_updates() {
+    for (mode, on_mode, on_commit) in
+        [(Mode::Chat, &[][..], FOLDED), (Mode::Split, HALF, HALF), (Mode::Draft, ALL, ALL)]
+    {
+        let (mut h, watch, mut copy) = Harness::with_copy(true);
+        h.changes_reads(FOLDED);
+        h.mode(mode);
+        h.changes_reads(on_mode);
+        copy.attended = true;
+        h.deliver(watch, Some(&copy));
+        h.changes_reads(&[]);
+        copy.head = NEXT_HEAD;
+        h.deliver(watch, Some(&copy));
+        h.changes_reads(on_commit);
+        copy.base = NEXT_BASE;
+        h.deliver(watch, Some(&copy));
+        h.changes_reads(on_commit);
+    }
+}
+
+#[test]
+fn matching_answers_of_superseded_reads_are_dropped() {
+    let (mut h, watch, mut copy, held) = Harness::with_base_answer();
+    copy.head = NEXT_HEAD;
+    h.deliver(watch, Some(&copy));
+    let superseded = h.changes_reads(FOLDED)[0];
+    copy.base = NEXT_BASE;
+    h.deliver(watch, Some(&copy));
+    let latest = h.changes_reads(FOLDED)[0];
+    let current = changes(copy.base, copy.head, true);
+    h.changes_answer(superseded, &current);
+    assert_eq!(h.chat().copy_changes(Base), Some(&held));
+    h.changes_answer(latest, &current);
+    assert_eq!(h.chat().copy_changes(Base), Some(&current));
+}
+
+#[test]
+fn base_answers_naming_other_commits_leave_the_held_answer() {
+    let initial = record();
+    for (from, to) in [(NEXT_BASE, initial.head), (initial.base, NEXT_HEAD)] {
+        let (mut h, watch, mut copy, held) = Harness::with_base_answer();
+        copy.head = NEXT_HEAD;
+        copy.base = NEXT_BASE;
+        h.deliver(watch, Some(&copy));
+        let latest = h.changes_reads(FOLDED)[0];
+        h.changes_answer(latest, &changes(from, to, true));
+        assert_eq!(h.chat().copy_changes(Base), Some(&held));
+    }
+}
+
+#[test]
+fn the_latest_turn_keeps_its_own_start_or_refusal() {
+    let (mut h, watch, mut copy) = Harness::with_copy(true);
+    h.changes_reads(FOLDED);
+    h.mode(Mode::Draft);
+    let first = h.changes_reads(ALL)[1];
+    let turn = changes(TURN_START, copy.head, true);
+    h.changes_answer(first, &turn);
+    assert_eq!(h.chat().copy_changes(Turn), Some(&turn));
+    copy.head = NEXT_HEAD;
+    h.deliver(watch, Some(&copy));
+    let latest = h.changes_reads(ALL)[1];
+    let refused = refusal();
+    h.changes_answer(latest, &refused);
+    assert_eq!(h.chat().copy_changes(Turn), Some(&refused));
+}
+
+#[test]
+fn only_transient_ends_retry_and_keep_the_held_answer() {
+    let (mut h, watch, mut copy, held) = Harness::with_base_answer();
+    copy.head = NEXT_HEAD;
+    h.deliver(watch, Some(&copy));
+    let mut pending = h.changes_reads(FOLDED)[0];
+    // The conversation's reads double from one second up to thirty.
+    for seconds in [1, 2, 4, 8, 16, 30, 30] {
+        h.changes_page(pending, Readout::Limit);
+        assert_eq!(h.chat().copy_changes(Base), Some(&held));
+        let due = h.now.saturating_add(Duration::from_secs(seconds));
+        assert_eq!(h.chat().next_deadline(), Some(due));
+        h.fire(h.now);
+        h.changes_reads(&[]);
+        h.fire(due);
+        pending = h.changes_reads(FOLDED)[0];
+    }
+    h.changes_page(pending, Readout::Jig(c::ReadResult::None(c::ReadNone::Gone)));
+    assert_eq!(h.chat().next_deadline(), None);
+    assert_eq!(h.chat().copy_changes(Base), Some(&held));
+}
+
+#[test]
+fn leaving_a_copy_cancels_both_pending_spans() {
+    let (mut h, _, _) = Harness::with_copy(true);
+    h.changes_reads(FOLDED);
+    h.mode(Mode::Split);
+    let handles = h.changes_reads(HALF);
+    h.went(Address::AllHome);
+    for handle in handles {
+        let mut released = false;
+        for request in &h.out {
+            if *request == Request::Client(jig_client::Event::Unwatch { handle }) {
+                released = true;
+            }
+        }
+        assert!(released, "pending span {handle:?} is released");
     }
 }
 

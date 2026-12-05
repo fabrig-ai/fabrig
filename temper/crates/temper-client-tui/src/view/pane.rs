@@ -1,4 +1,4 @@
-//! The draft beside a chat (temper/docs/design/client/tui/pages/design-session.md, 1).
+//! The pane beside a chat (temper/docs/design/client/tui/pages/design-session.md, 1).
 use super::text;
 use crate::{
     look, marked,
@@ -11,14 +11,20 @@ use skein_lib::{
     bytes::{concat, copy_of},
 };
 use skein_ui::{Builder, Role};
-use temper_client_domain::pages::chat::{
-    Chat,
-    document::{self, Mode, NoteChange},
+use temper_client_domain::{
+    Domain,
+    pages::chat::{
+        Chat, Copy,
+        document::{self, Mode, NoteChange},
+    },
 };
+
+pub(super) mod changes;
 
 /// The narrowest window in which both halves read.
 pub const HALVES: u16 = 80;
 pub(crate) const SIDE_PERCENT: u8 = 50;
+pub(crate) const SIDE_PAD: u16 = 1;
 
 pub(super) fn conversation_columns(columns: u32) -> u32 {
     // The side region rounds its share down; the body takes the rest.
@@ -29,14 +35,25 @@ pub(super) fn conversation_columns(columns: u32) -> u32 {
 pub(crate) struct Pane {
     pub mode: Mode,
     pub next: Mode,
-    pub name: Box<[u8]>,
-    pub body: Box<[u8]>,
-    pub new: Box<[usize]>,
-    pub writing: bool,
+    pub content: Content,
+}
+
+#[derive(Debug)]
+pub(crate) enum Content {
+    Copy,
+    Document(Document),
+}
+
+#[derive(Debug)]
+pub(crate) struct Document {
+    name: Box<[u8]>,
+    body: Box<[u8]>,
+    new: Box<[usize]>,
+    writing: bool,
 }
 
 pub(crate) fn shown(chat: &Chat, columns: u16) -> Option<Mode> {
-    if chat.draft.is_none() && !chat.writing {
+    if chat.draft.is_none() && !chat.writing && !changes::held(chat) {
         return None;
     }
     Some(match chat.mode {
@@ -86,12 +103,15 @@ pub(crate) fn read(chat: &Chat, columns: u16) -> Option<Pane> {
         Mode::Split => Mode::Draft,
         Mode::Draft => Mode::Chat,
     };
+    if changes::held(chat) {
+        return Some(Pane { mode, next, content: Content::Copy });
+    }
     let (name, body, writing) = match &chat.draft {
         Some(draft) => (concat(&[&document::slug(&draft.title), b".md"]), copy_of(&draft.body), false),
         None => (copy_of(b"untitled.md"), Box::default(), true),
     };
     let new = marked(&body, &writes(chat));
-    Some(Pane { mode, next, name, body, new, writing })
+    Some(Pane { mode, next, content: Content::Document(Document { name, body, new, writing }) })
 }
 
 // Only the pane disables flow reading: an empty info string keeps its fenced code.
@@ -119,25 +139,47 @@ fn code_flows(bytes: &[u8]) -> Box<[u8]> {
     out.into_boxed()
 }
 
-pub(crate) fn draw(b: &mut Builder, pane: &Pane, words: &Words) {
+pub(super) fn draw(b: &mut Builder, pane: &Pane, root: &Domain, columns: u32, active: bool, words: &Words) {
     b.open(Role::Region);
-    if pane.mode == Mode::Split {
+    let half = pane.mode == Mode::Split;
+    if half {
         b.region(look::PANE);
     }
+    match &pane.content {
+        Content::Copy => {
+            // The side region sets aside its divider and pads both edges of its content.
+            let inset = u32::from(SIDE_PAD).saturating_mul(2).saturating_add(1);
+            let available = if half {
+                columns.saturating_sub(conversation_columns(columns)).saturating_sub(inset)
+            } else {
+                columns
+            };
+            if let Some(chat) = root.pages().chat()
+                && let Copy::Held(copy) = chat.copy()
+            {
+                changes::draw(b, root, chat, copy, changes::Room { columns: available, half, active }, words);
+            }
+        }
+        Content::Document(document) => draw_document(b, document, half, words),
+    }
+    b.close();
+}
+
+fn draw_document(b: &mut Builder, document: &Document, half: bool, words: &Words) {
     b.open(Role::Paragraph);
-    text(b, Role::Text, &pane.name, Some(if pane.writing { look::HINT } else { look::NAME }));
-    if pane.writing {
+    text(b, Role::Text, &document.name, Some(if document.writing { look::HINT } else { look::NAME }));
+    if document.writing {
         text(b, Role::Text, &words.say(Word::PaneWriting, &[]), Some(look::HINT));
     }
     b.close();
     text(b, Role::Paragraph, b"", None);
-    if pane.writing {
+    if document.writing {
         text(b, Role::Paragraph, &words.say(Word::PaneEmpty, &[]), Some(look::HINT));
     } else {
         b.open(Role::Group);
         b.style(look::BULLETS);
-        let start = if pane.mode == Mode::Split { pane.new.first().copied().unwrap_or(0) } else { 0 };
-        for (index, section) in document::sections(&pane.body).enumerate() {
+        let start = if half { document.new.first().copied().unwrap_or(0) } else { 0 };
+        for (index, section) in document::sections(&document.body).enumerate() {
             if index < start {
                 continue;
             }
@@ -145,7 +187,7 @@ pub(crate) fn draw(b: &mut Builder, pane: &Pane, words: &Words) {
                 text(b, Role::Paragraph, b"", None);
             }
             let bytes = code_flows(section.bytes);
-            if pane.new.contains(&index) && !section.heading.is_empty() {
+            if document.new.contains(&index) && !section.heading.is_empty() {
                 let end = skein_lib::bytes::find(&bytes, b"\n").unwrap_or(bytes.len());
                 skein_ui::markdown::read_growing(
                     bytes.get(..end).expect("section heading"),
@@ -160,5 +202,4 @@ pub(crate) fn draw(b: &mut Builder, pane: &Pane, words: &Words) {
         }
         b.close();
     }
-    b.close();
 }

@@ -34,7 +34,7 @@ fn decoded(second: &[u8]) -> c::TurnRead {
     let client =
         jig_client_domain::Limits { text: FIELD_TEXT, long_text: FIELD_TEXT, turn_text: TURN_TEXT, ..*base.client() };
     let limits = Limits::new(client, base.exchanges()).unwrap();
-    translate::pages::carried_turn_fields(&turn_with(second), &limits)
+    translate::pages::carried_turn_fields(&turn_with(second), &limits, false)
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn a_pages_archived_turn_past_the_live_turns_field_is_decoded() {
     let base = fixtures::limits();
     let client = jig_client_domain::Limits { document_bytes: 1_048_576, ..*base.client() };
     let limits = Limits::new(client, base.exchanges()).unwrap();
-    let turn = translate::pages::archived_turn_fields(&fixtures::single_turn_record(&body), &limits).turn;
+    let turn = translate::pages::archived_turn_fields(&fixtures::single_turn_record(&body), &limits, false).turn;
     let c::TurnRead::Decoded(_) = turn else { panic!("archived turn decodes whole: {turn:?}") };
 }
 
@@ -64,7 +64,7 @@ fn a_pages_archived_turn_is_decoded_at_its_document_bound_and_too_large_one_byte
         (fixtures::TURN_PAYLOAD_BYTES - 1, too_large),
     ] {
         let limits = fixtures::turn_limits(32, document);
-        assert_eq!(translate::pages::archived_turn_fields(&record, &limits).turn, expected);
+        assert_eq!(translate::pages::archived_turn_fields(&record, &limits, false).turn, expected);
     }
 }
 

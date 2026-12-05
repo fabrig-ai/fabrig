@@ -1,5 +1,5 @@
-use super::{Attention, Times, Waits, Words, reason, w};
-use crate::words::Shell;
+use super::{Attention, Times, Waits, Words, reason, w, word};
+use crate::words::{Shell, Word};
 use jig_client::contract::Budgets;
 use jig_client_protocol_wire::{self as jig, Record as _};
 use skein_lib::{Wall, bytes};
@@ -48,12 +48,16 @@ fn check(lines: &[Line]) {
     }
 }
 
-fn held(category: jig::HoldCategory) -> w::Attention {
-    w::Attention::Held(w::AttentionHeld {
+fn task_hold(category: jig::HoldCategory) -> w::AttentionHeld {
+    w::AttentionHeld {
         task: HELD_TASK,
         since: THREE_HOURS_AGO,
         hold: category.encode(&jig::CEILINGS).expect("jig hold category"),
-    })
+    }
+}
+
+fn held(category: jig::HoldCategory) -> w::Attention {
+    w::Attention::Held(task_hold(category))
 }
 
 fn forge_held(hold: w::Hold) -> w::Attention {
@@ -88,6 +92,36 @@ fn held_attention_keeps_its_span_but_hides_the_budget_reason() {
             let said = reason(&attention, &words, &mut Times::new(NOW), budgets).unwrap();
             assert!(said.starts_with(prefix), "{said:?}");
         }
+    }
+}
+
+#[test]
+fn repairing_holds_use_their_own_causes_without_age() {
+    for (fact, expected) in [
+        (
+            w::Attention::HeldRepairing(task_hold(jig::HoldCategory::Dependency(jig::HoldCategoryDependency {
+                task: DEPENDENCY,
+            }))),
+            b"Dependency task 41".as_slice(),
+        ),
+        (
+            w::Attention::ForgeHeldRepairing(w::AttentionForgeHeld { since: FORTY_MINUTES_AGO, hold: w::Hold::Failed }),
+            b"a change stopped: a delegate or forge effect failed",
+        ),
+    ] {
+        let line = both(fact, expected);
+        assert_eq!(word(&line.attention), Word::HomeProgressRepairing);
+        check(&[line]);
+    }
+}
+
+#[test]
+fn a_hidden_budget_cause_still_reads_as_repairing() {
+    let fact = Attention::Part(w::Attention::HeldRepairing(task_hold(jig::HoldCategory::Budget)));
+    for shell in [Shell::Terminal, Shell::Browser] {
+        let words = english(shell);
+        let said = reason(&fact, &words, &mut Times::new(NOW), Budgets::Off).expect("repairing attention");
+        assert_eq!(said.as_ref(), b"repairing", "{shell:?}");
     }
 }
 

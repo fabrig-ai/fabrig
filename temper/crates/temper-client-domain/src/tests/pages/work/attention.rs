@@ -532,18 +532,26 @@ fn busy_parts_keep_each_cards_last_decoded_attention() {
 }
 
 #[test]
-fn decoded_close_attention_has_the_repairing_rank() {
+fn decoded_attention_repairs_share_the_repairing_rank_without_age() {
+    use crate::pages::attention::order;
     const GOAL: u64 = 74;
     let mut fixture = Fixture::open(false);
     fixture.lists();
     fixture.panel();
-    for current in [true, false] {
-        let close = temper_fixtures::client_documents::close_attention(current);
+    let close_attention = temper_fixtures::client_documents::close_attention;
+    for repair in [
+        close_attention(true),
+        close_attention(false),
+        w::Attention::ForgeHeldRepairing(w::AttentionForgeHeld {
+            since: wall(FIRST).as_nanos(),
+            hold: w::Hold::Failed,
+        }),
+    ] {
         fixture.live(
             fixture.goals,
             &[
                 goal_row(RED_GOAL, Some(reds(1))),
-                goal_row(GOAL, Some(close.clone())),
+                goal_row(GOAL, Some(repair.clone())),
                 goal_row(HELD_GOAL, Some(held(HELD_GOAL, FIRST))),
             ],
         );
@@ -558,9 +566,11 @@ fn decoded_close_attention_has_the_repairing_rank() {
             goals.as_slice(),
             [
                 (HELD_GOAL, Some(Attention::Part(held(HELD_GOAL, FIRST)))),
-                (GOAL, Some(Attention::Part(close))),
+                (GOAL, Some(Attention::Part(repair))),
                 (RED_GOAL, Some(Attention::Part(reds(1)))),
             ]
         );
+        let (_, attention) = goals.get(1).expect("repairing goal");
+        assert_eq!(order(attention.as_ref()), order(Some(&Attention::Part(repairing()))));
     }
 }

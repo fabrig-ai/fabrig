@@ -32,6 +32,27 @@ impl Class {
 pub fn parse(words: &[&[u8]]) -> Result<Parsed, Usage> {
     table::parse(words)
 }
+/// Select the display projection before a machine call file can be parsed as a tool call.
+pub(crate) fn activity_thinking(parsed: &Parsed) -> bool {
+    matches!(parsed, Parsed::Call { call, json: true } if call.tool == rows::ACTIVITY_AT)
+}
+
+#[cfg(test)]
+#[test]
+fn only_direct_activity_json_selects_thinking() {
+    let forms: &[(&[&[u8]], bool)] = &[
+        (&[b"task", b"activity", b"7", b"--json"], true),
+        (&[b"task", b"activity", b"7"], false),
+        (&[b"--call", b"-", b"--json"], false),
+        (&[b"chat", b"show", b"7", b"--json"], false),
+        (&[b"task", b"turn", b"7", b"1.1", b"--json"], false),
+    ];
+    for (words, selected) in forms {
+        let parsed = parse(words).expect("command form");
+        assert_eq!(activity_thinking(&parsed), *selected, "{words:?}");
+    }
+}
+
 /// The missing stop reason is refused as a usage error before the call opens DIRECTORY.
 pub(crate) const fn usage_status(why: Usage) -> u8 {
     if let Usage::Missing { tool: rows::STOP_AT, argument: 1, .. } = why { 2 } else { 1 }

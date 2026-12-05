@@ -223,7 +223,7 @@
     on All projects joins briefs alone and draws no such line: the line
     says "here" of one project.
   - *Its tiles,* Dashboard's area, `temper-home-tiles`: Work, Tasks,
-    Landing queue and Landed today, in that order. Blocked is no longer a
+    Landing queue and Landed, last 24 h, in that order. Blocked is no longer a
     tile: the pieces that need a decision are in Work, the held worker
     tasks in Tasks. Each tile is a link on `--gf-surface`, with a 10 px
     radius, 1 px `--gf-line` border and 13 px 14 px 12 px padding
@@ -249,12 +249,14 @@
       that holds:
       1. *needs you:* an open need of the reader's names it (*What needs
          attention, joined*, `../forge/parts.md`, 5).
-      2. *stuck:* its attention is a core-caused task hold or a forge
-         hold. A placed hold alone isn't stuck.
+      2. *stuck:* its attention is a core-caused task hold or a forge hold
+         that the work cannot resolve itself (`../forge/parts.md`, 4).
+         A placed hold alone isn't stuck.
       3. *failed:* its attention is a goal ended failed.
-      4. *repairing:* its attention is a change repairing before landing
-          or a goal repairing for its close check (`../forge/parts.md`, 4).
-      5. *red on main:* its attention is reds owed after landing.
+      4. *repairing:* a change is repairing before landing, a goal is
+         repairing its close check, or a hold awaits the work's own live,
+         unheld goal or its closer (`../forge/parts.md`, 4).
+      5. *red after landing:* its attention is reds owed after landing.
       6. *landing:* a goal's `closing` is `landing`; a change is in a
          landing train (on a chat card, its changes on their way); or a
          milestone has live goals and all of them are landing.
@@ -272,10 +274,10 @@
       | Name | Dot | Words | Title |
       |---|---|---|---|
       | needs you | `--gf-signal` | `--gf-signal` | a question, an approval or funds that only you can give. |
-      | stuck | `--gf-signal` | `--gf-signal` | temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it. |
+      | stuck | `--gf-signal` | `--gf-signal` | it is held and cannot move on its own. Someone needs to decide what happens next. |
       | failed | `--gf-signal` | `--gf-signal` | one of its goals gave up and ended failed; someone decides whether to retry, drop or change it. |
-      | red on main | `--gf-signal` | `--gf-signal` | tests went red on main after it landed, and were blamed on it; a repair is owed. |
-      | repairing | `--gf-signal` ring | `--gf-ink-2` | before landing, a check, gate or review refused a change or the goal's close check refused its branch, and temper is fixing it by itself. |
+      | red after landing | `--gf-signal` ring | `--gf-ink-2` | after it landed, tests on main went red and were blamed on it; it owes their repair. |
+      | repairing | `--gf-signal` ring | `--gf-ink-2` | temper is handling a problem before landing without waiting for someone outside the work. |
       | landing | `--gf-good` | `--gf-good` | all its work is built, and it is going into main. |
       | moving | `--gf-ink` | `--gf-ink-2` | under way. |
       | waiting | `--gf-muted` ring | `--gf-muted` | on other work it depends on, or for room to run. |
@@ -284,14 +286,14 @@
       Each dot is 7 px, 7 px before its word, at `vertical-align: 1px`;
       a ring is unfilled with a 1.5 px border within that size. The tile
       itself takes a `--gf-signal-line` border and `--gf-signal` label
-      and number only while any of needs you, stuck, failed or red on
-      main has a positive count. No ages. A state at zero lingers as a
-      Tasks name does, and refusal or a missing answer makes no zeros.
+      and number only while stuck has a positive count. No ages. A state
+      at zero lingers as a Tasks name does, and refusal or a missing
+      answer makes no zeros.
       Up to six lines wide (seven do not fit at the 205 px minimum),
       three narrow. Where the positive states would overflow, reserve
-      the last line for "other N", the sum left out. Take signal states
-      first, then the largest counts, breaking ties by the fixed display
-      order; where not all signal states fit, take them in that order.
+      the last line for "other N", the sum left out. Take needs you,
+      stuck and failed first, in that order, then the largest counts,
+      breaking ties by the fixed display order.
       Draw the chosen states in display order. Lingered zeros fill only
       spare lines in display order. Mark the rows the narrow cut leaves
       out as wide-only, with its own "other N" where needed.
@@ -411,17 +413,20 @@
       changes" and "main moved 59 min ago". *The foot* keeps `queued` and
       the full span: "main last moved just now", "main last moved 1 h 58
       min ago".
-    - *Landed today,* to `Changes`, its number in `--gf-good`: the pieces of
-      work landed into main in the person's own day, by their clock from
-      its midnight, from `recent_main`. Under it the day's hours, 24 bars
-      scaled to its busiest hour, the hours from the read's on in
-      `--gf-good`, the others in `--gf-line-2`. The bars have 56 px of
+    - *Landed, last 24 h,* to `Changes`, its number in `--gf-good`: the
+      pieces of work landed into main in the current clock hour and the
+      23 before it, by the person's clock, from `recent_main`. It redraws
+      at the start of the next clock hour. Under it are 24 bars, oldest
+      on the left, current on the right, scaled to the busiest hour.
+      With a `read` in the window, the hours from the read's on are in
+      `--gf-good`; all other hours are in `--gf-line-2`. The bars have 56 px of
       height, 36 px on a phone. Their foot aligns with the baseline of
       Landing queue's line above its branch line: 11 px above the
       caption's box (the branch line's 8 px gap and 3 px from box bottom
       to baseline), 3 px on a phone. The caption keeps one line's room;
-      it says "N since you read it" with a `read` in the day, counting
-      the walls after `read`: "1 since you read it". In the terminal the
+      it says "N since you read it" with a `read` in the window, counting
+      the landings in the window strictly after `read`: "1 since you read
+      it". In the terminal the
       bars are not drawn.
   - *Progress,* Brief's list, `temper-home-progress`: its head,
     `temper-home-head`, a section head as Home's sections share it, its

@@ -1,0 +1,57 @@
+A chat with its own copy of vsr, from   │ Its copy of vsr               +96 −21
+main at 7c1e2a0.                        │ from main at 7c1e2a0 · 3 files
+                                        │ changed
+❯ What landed overnight?                │
+                                        │   src/io/store.c             +18 −12
+                                        │   src/io/uring.c             +41 −9
+                                        │ ● tests/integration/uring_   +37    ›
+                                        │
+                                        │ The last turn                     +37
+                                        │ ─ tests/integration/uring_faults.c ·›
+                                        │ + static void test_short_write_retri›
+                                        │ + {
+                                        │ +     inject_short_write(1);
+                                        │   }
+                                        │
+                                        │
+                                        │
+                                        │
+                                        │
+                                        │
+───────────────────────────────────── vsr / What landed… T2 on 127.0.0.1:8367 ──
+❯ Reply, or ← to leave.
+────────────────────────────────────────────────────────────────────────────────
+ ● Live · vsr · the default model                    pane: half · Ctrl-o widens
+--
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...b.ccccccccccccccc...............dddeeee.
+aaaaaaaaaaaaaaaa........................b.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa........
+........................................b.aaaaaaa...............................
+faaaaaaaaaaaaaaaaaaaaaaa................b.......................................
+........................................b.ff...........................dddeeee..
+........................................b.ff...........................dddeee...
+........................................b.ff...........................ddd....b.
+........................................b.......................................
+........................................b.ccccccccccccc.....................ddd.
+........................................b.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+........................................b.ddddddddddddddddddddddddddddddddddddb.
+........................................b.ddd...................................
+........................................b.dddddddddddddddddddddddddddd..........
+........................................b.aaa...................................
+........................................b.......................................
+........................................b.......................................
+........................................b.......................................
+........................................b.......................................
+........................................b.......................................
+........................................b.......................................
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccbbbccccccccccccaaaaaaaaaaaaaaaaaaaaabbb
+ffbbbbbbbbbbbbbbbbbbbbb.........................................................
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+.ddddddbbbaaabbbaaaaaaaaaaaaaaaaa....................aaaaaaaaaaaaaaaaaaaaaaaaaa.
+--
+a: fore #9A9388
+b: fore #6A655C
+c: bold
+d: fore #8FC28F
+e: fore #F28B82
+f: fore #B1B9F9
+cursor 21 2

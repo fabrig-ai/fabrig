@@ -21,10 +21,12 @@ pub(crate) fn measure(
     if from > request.messages.len() {
         return Err(Error::Invalid { cause: Cause::Smith(Refusal::Guard) });
     }
-    let whole = match skein_llm::client::measure(request, credential, &options.endpoint, &options.client) {
-        Ok(measured) => measured,
-        Err(error) => return Err(Error::from_client(error)),
-    };
+    // Price the same ordinary history whether or not a later attempt asks for display.
+    let whole =
+        match skein_llm::client::measure_with_summary(request, credential, &options.endpoint, &options.client, false) {
+            Ok(measured) => measured,
+            Err(error) => return Err(Error::from_client(error)),
+        };
     let capacity = u32::try_from(request.messages.len()).or(Err(Error::Limit))?;
     let mut prefix = List::with_capacity(capacity);
     let mut suffix = List::with_capacity(capacity);
@@ -36,7 +38,7 @@ pub(crate) fn measure(
         }
     }
     request.messages = prefix.into_boxed();
-    let cut = skein_llm::client::measure(request, credential, &options.endpoint, &options.client);
+    let cut = skein_llm::client::measure_with_summary(request, credential, &options.endpoint, &options.client, false);
     let mut restored = List::with_capacity(capacity);
     for message in mem::replace(&mut request.messages, Box::new([])) {
         restored.push(message).expect("bounded prefix");

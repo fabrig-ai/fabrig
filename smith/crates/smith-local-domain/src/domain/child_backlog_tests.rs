@@ -83,6 +83,7 @@ fn one_content_drain_reclaims_an_ended_inline_slot_with_zero_or_several_records(
                     completion: agent::llm::Completion {
                         served: smith_domain::llm::ServedSpeed::Unreported,
                         reasoning_dropped: Box::default(),
+                        display_replay: Box::default(),
                         content: Box::new([
                             agent::llm::Said::Text { text: b"one".as_slice().into(), replay: None },
                             agent::llm::Said::Text { text: b"two".as_slice().into(), replay: None },

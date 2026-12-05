@@ -175,6 +175,8 @@ pub enum Request {
         opener: Token,
         /// Settled concrete transcript turn handed to the opener.
         turn: crate::record::Turn,
+        /// Optional alternate opaque envelopes for whole-archive emission only.
+        display: Option<crate::record::TurnDisplay>,
     },
     /// An answer or result copied before the whole turn, only when requested.
     Part { opener: Token, part: crate::record::Part },

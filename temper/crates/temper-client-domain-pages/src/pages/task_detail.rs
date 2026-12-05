@@ -300,7 +300,8 @@ impl TaskDetail {
                         calls.asking.ask(self.activity, read, out);
                     }
                 } else {
-                    let mut thread = Thread::new(self.number, &self.limits);
+                    // Both Tasks transcript modes display committed summaries from the same thread.
+                    let mut thread = Thread::new(self.number, &self.limits).with_thinking();
                     let mut asking = Asking::new();
                     let read = match thread.document(&task) {
                         Some(read) => read,

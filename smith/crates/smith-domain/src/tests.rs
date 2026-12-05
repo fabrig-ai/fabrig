@@ -74,6 +74,7 @@ fn decoded_batch_reserves_refusal_cells_before_any_payload() {
     let completion = Completion {
         served: crate::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::default(),
+        display_replay: Box::default(),
         content: Box::new([
             Said::ToolCall {
                 id: skein_lib::bytes::copy_of(b"oversized"),
@@ -350,6 +351,7 @@ impl Harness {
         let completion = Completion {
             served: crate::llm::ServedSpeed::Unreported,
             reasoning_dropped: Box::default(),
+            display_replay: Box::default(),
             content,
             stop: Stop::ToolUse,
             usage: USAGE,
@@ -362,6 +364,7 @@ impl Harness {
         let completion = Completion {
             served: crate::llm::ServedSpeed::Unreported,
             reasoning_dropped: Box::default(),
+            display_replay: Box::default(),
             content: Box::new([Said::Text { text: bytes(text), replay: None }]),
             stop: Stop::EndTurn,
             usage: USAGE,
@@ -1191,6 +1194,7 @@ fn the_asks_of_an_answer_that_yields_are_forgotten() {
     let completion = Completion {
         served: crate::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::default(),
+        display_replay: Box::default(),
         content: Box::new([served(b"f1", verdict(b"approve"))]),
         stop: Stop::MaxTokens,
         usage: USAGE,
@@ -1939,6 +1943,7 @@ fn a_provider_charge_above_its_reserved_maximum_fails_without_recording_it() {
     let completion = Completion {
         served: crate::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::new([]),
+        display_replay: Box::default(),
         content: Box::new([Said::Text { text: bytes(b"overbound"), replay: None }]),
         stop: Stop::EndTurn,
         usage: Usage { output_tokens: Some(100_000), ..Usage::ZERO },
@@ -2206,6 +2211,7 @@ fn missing_provider_usage_settles_the_root_reservation_and_keeps_the_raw_fact() 
                     completion: Completion {
                         served: crate::llm::ServedSpeed::Unreported,
                         reasoning_dropped: Box::default(),
+                        display_replay: Box::default(),
                         content: Box::new([served(b"finish", verdict(b"approve"))]),
                         stop: Stop::ToolUse,
                         usage: raw,

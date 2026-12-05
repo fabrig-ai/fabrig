@@ -778,13 +778,21 @@ fn selective_peak(size: usize, call_arguments: bool, ceiling: u64) -> (u64, u64)
     drop(refs);
     drop(documents);
     drop(text);
-    let mut bounds = limits();
-    bounds.tokens = 64;
-    bounds.retained = 512;
-    bounds.strings = 64;
-    bounds.input = 3;
-    bounds.reasoning = 128;
-    bounds.skip = 8_000_000;
+    let (mut world, peak, held) = selective_measured(wire, selective_limits(), ceiling);
+    assert!(world.seen.iter().any(|event| matches!(event, client::Event::Completed { .. })), "{:?}", world.seen);
+    if call_arguments {
+        assert!(world.seen.iter().any(|event| matches!(event, client::Event::Block { block: skein_llm::Block::Oversize { bytes, .. }, .. } if *bytes == u64::try_from(size).expect("fixture size fits u64"))));
+    }
+    world.request(client::Request::Close);
+    world.settle();
+    (peak, held)
+}
+
+fn selective_limits() -> client::Limits {
+    client::Limits { tokens: 64, retained: 512, strings: 64, input: 3, reasoning: 128, skip: 8_000_000, ..limits() }
+}
+
+fn selective_measured(wire: Vec<u8>, bounds: client::Limits, ceiling: u64) -> (World, u64, u64) {
     // Only client preparation and calls are metered. Transport, observations,
     // and cloned handoffs grow outside; original outputs are handed out.
     let meter = Meter::new();
@@ -816,14 +824,8 @@ fn selective_peak(size: usize, call_arguments: bool, ceiling: u64) -> (u64, u64)
         }
     }
     world.assert_once();
-    assert!(world.seen.iter().any(|event| matches!(event, client::Event::Completed { .. })), "{:?}", world.seen);
-    if call_arguments {
-        assert!(world.seen.iter().any(|event| matches!(event, client::Event::Block { block: skein_llm::Block::Oversize { bytes, .. }, .. } if *bytes == u64::try_from(size).expect("fixture size fits u64"))));
-    }
     let held = u64::try_from(i64::try_from(meter.held()).expect("held fits") - outside).expect("client owns heap");
-    world.request(client::Request::Close);
-    world.settle();
-    (peak, held)
+    (world, peak, held)
 }
 
 /// Temporary output queues are handed out after each client call, so their
@@ -1015,4 +1017,32 @@ fn a_full_report_stays_under_the_peak_ceiling() {
     world.assert_once();
     drop(world);
     assert_eq!(meter.held(), 0);
+}
+
+#[test]
+fn wide_summary_noise_does_not_grow_retained_records() {
+    use super::summaries as s;
+    // Account for bounded event capture, a candidate and the compact copy
+    // beside its base. The discarded array can be much wider.
+    const SUMMARY_PEAK_CEILING: u64 = 71_000;
+    const WIDE: usize = 2048;
+    const DELTA_BYTES: usize = 32_768;
+    const INVALID: &str = r#"{"type":"future","text":"x"},[],null,"#;
+    let bounds = selective_limits();
+    let delta = format!(r#"{{"delta":"{}","type":"response.reasoning_summary_text.delta"}}"#, "x".repeat(DELTA_BYTES));
+    for invalid in [1, WIDE] {
+        let entries = format!("{}{}", INVALID.repeat(invalid), s::entry("kept"));
+        let mut documents =
+            vec![s::opened(0, "reasoning", "r"), delta.clone(), s::reasoning(0, "r", "cipher", &entries)];
+        documents.extend(s::words(1));
+        let (mut world, peak, held) = selective_measured(s::wire(&documents, false), bounds, SUMMARY_PEAK_CEILING);
+        assert!(held <= peak);
+        let [reasoning, skein_llm::Block::Text { text, .. }] = s::completed(&world).content.as_ref() else {
+            panic!("reasoning followed by words")
+        };
+        assert_eq!(s::display(reasoning).as_ref(), b"kept");
+        assert_eq!(text.as_ref(), b"hello");
+        world.request(client::Request::Close);
+        world.settle();
+    }
 }

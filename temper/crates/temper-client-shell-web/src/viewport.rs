@@ -192,7 +192,8 @@ impl Viewport {
     pub(crate) const fn after_patches(self) -> &'static [Effect] {
         match self {
             Self::Top => &[Effect::Top, Effect::Heading { new_page: true }, Effect::Restore],
-            Self::Restore => &[Effect::Heading { new_page: false }, Effect::Restore],
+            // An in-place replacement does not discard a traversal's pending scroll.
+            Self::Restore | Self::InPlace => &[Effect::Heading { new_page: false }, Effect::Restore],
             Self::Keep => &[Effect::CancelHeading],
         }
     }

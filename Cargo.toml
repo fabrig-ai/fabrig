@@ -169,6 +169,7 @@ members = [
     "smith/testing/smith-local-service-fixtures",
     "smith/crates/smith-local-shell",
     "smith/crates/smith-protocol-channel",
+    "smith/crates/smith-protocol-replay",
     "smith/crates/smith-protocol-translate",
     "smith/crates/smith-protocol-llm",
     "smith/testing/smith-protocol-llm-fixtures",
@@ -642,6 +643,7 @@ smith-charter = { path = "smith/crates/smith-charter" }
 smith-transcript = { path = "smith/crates/smith-transcript" }
 smith-channel = { path = "smith/crates/smith-channel" }
 smith-protocol-channel = { path = "smith/crates/smith-protocol-channel" }
+smith-protocol-replay = { path = "smith/crates/smith-protocol-replay" }
 smith-protocol-translate = { path = "smith/crates/smith-protocol-translate" }
 smith-host-protocol = { path = "smith/crates/smith-host-protocol" }
 smith-host-protocol-fixtures = { path = "smith/testing/smith-host-protocol-fixtures" }

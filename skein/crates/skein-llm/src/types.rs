@@ -72,7 +72,7 @@ pub enum Block {
     Dropped { bytes: u64 },
     /// Provider-owned assistant replay, including encrypted/signed reasoning
     /// and unknown bounded native content-block envelopes.
-    /// The payload is opaque; visible reasoning summaries arrive as deltas.
+    /// Completed Responses replay may also carry bounded display summaries.
     Reasoning { replay: Replay },
 }
 /// One conversation turn, with blocks in the order they occurred.

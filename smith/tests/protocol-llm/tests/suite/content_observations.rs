@@ -47,7 +47,9 @@ fn observed_openai_text_deltas_join_to_the_observed_completion() {
                 completed += 1;
             }
             Measure::Call { .. } | Measure::Arguments { .. } => unreachable!("input not selected"),
-            Measure::Retried { .. } => unreachable!("direct components do not retry internally"),
+            Measure::Retried { .. } | Measure::SummaryUnsupported { .. } => {
+                unreachable!("the scripted success neither retries nor refuses a summary")
+            }
             Measure::Terminal { owner, measures } => {
                 assert_eq!(owner, Token::new(7));
                 assert_eq!(measures.request_bytes, Some(peer.request_bytes));
@@ -179,6 +181,7 @@ fn deltas_are_handed_over_only_when_asked() {
                             | Measure::Completion { .. }
                             | Measure::Delta { .. }
                             | Measure::Retried { .. }
+                            | Measure::SummaryUnsupported { .. }
                             | Measure::Terminal { .. } => {}
                         }
                     }

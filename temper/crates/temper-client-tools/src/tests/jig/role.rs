@@ -70,7 +70,7 @@ fn role_talk_waits_while_parked_words_are_still_unseen() {
     task.activity = PARKED;
     task.unread.clear();
     root.final_delivery(call, task);
-    assert_eq!(root.reads.get(&call).unwrap().1, c::Read::Activity { task: f::TASK, before: None });
+    assert_eq!(root.reads.get(&call).unwrap().1, c::Read::Activity { task: f::TASK, before: None, thinking: false });
     root.serve(call, settings_activity(false, Some(MESSAGE)));
     let printed = root.answer(call).expect("reply");
     assert_eq!(printed.status, 0, "{printed:?}");
@@ -138,7 +138,7 @@ fn role_talk_waits_then_prints_only_the_new_turns_across_pages() {
         root.serve(call, activity(older, None));
         assert_eq!(
             root.reads.get(&call).unwrap().1,
-            c::Read::ActivityBeside { task: f::TASK, position: PARKED, side: c::Side::Later },
+            c::Read::ActivityBeside { task: f::TASK, position: PARKED, side: c::Side::Later, thinking: false },
         );
         root.serve(call, activity(newest, None));
         let printed = root.answer(call).expect("reply");

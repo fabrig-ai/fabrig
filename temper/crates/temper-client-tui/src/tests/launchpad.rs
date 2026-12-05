@@ -999,7 +999,7 @@ fn draw_for(
     foot.needs = d::pages::needs::Count { count: needs, cut: false };
     foot.closed = if part.project.is_some() { Some("Claude Opus 5.5 · high".as_bytes().into()) } else { None };
     let mut view = f::view_of(words);
-    view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(part), foot }, &mut Queue::uncapped());
+    view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(part), foot }, root, &mut Queue::uncapped());
     view
 }
 pub(super) fn goal(task: u64, activity: u64, requester: u64, ended: bool) -> c::TaskLine {

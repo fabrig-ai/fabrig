@@ -2068,7 +2068,7 @@ mod composer {
             Event::Client {
                 event: ClientEvent::Read {
                     handle,
-                    read: Readable::Jig(c::Read::Activity { task: TASK, before: None }),
+                    read: Readable::Jig(c::Read::Activity { task: TASK, before: None, thinking: false }),
                 },
             },
             &mut out,

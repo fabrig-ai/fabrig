@@ -54,6 +54,13 @@ pub(crate) enum Row {
 }
 
 impl Row {
+    pub(super) const fn active(&self) -> bool {
+        match self {
+            Self::Active { .. } => true,
+            Self::Empty | Self::Waiting(_) => false,
+        }
+    }
+
     #[expect(clippy::manual_map, reason = "the step names the next second without a closure")]
     pub(super) fn tick(&self) -> Option<Wall> {
         match *self {

@@ -497,6 +497,7 @@ fn conversation_end(value: &smith_events::ConversationEnd) -> &'static str {
 fn notice_kind(value: &smith_events::NoticeKind) -> &str {
     match value {
         smith_events::NoticeKind::ReasoningDropped => "ReasoningDropped",
+        smith_events::NoticeKind::SummaryUnsupported => "SummaryUnsupported",
         smith_events::NoticeKind::CredentialUnauthorized => "CredentialUnauthorized",
         smith_events::NoticeKind::AccountLimited => "AccountLimited",
         smith_events::NoticeKind::AccountRefused => "AccountRefused",

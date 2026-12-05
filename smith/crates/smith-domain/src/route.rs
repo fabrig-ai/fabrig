@@ -291,6 +291,13 @@ fn record_bytes(env: &Env<Limits>) -> u64 {
     limits::max_turn_bytes(&env.limits).expect("admitted record bound")
 }
 
+// Root and host reserve the same largest record before handoff. Include the
+// entire optional envelope and its entries while both forms coexist.
+fn display_fits(turn: &session::record::Turn, display: &session::record::TurnDisplay, env: &Env<Limits>) -> bool {
+    let Some(ordinary) = turn.owned_bytes() else { return false };
+    display.owned_bytes() <= record_bytes(env).saturating_sub(ordinary)
+}
+
 fn output_context(domain: &Domain, host_run: Token) -> Option<Id<StartContext>> {
     for (id, context) in &domain.starts {
         if context.host_run == host_run && !context.flow.done() {
@@ -750,7 +757,7 @@ fn from_session(domain: &mut Domain, env: &Env<Limits>, request: session::Reques
             }
             return;
         }
-        session::Request::Turn { opener, mut turn } => {
+        session::Request::Turn { opener, mut turn, display } => {
             let id = peer(domain, opener);
             if !domain.peers.get(id).expect("main binding lives through Turn").is_main() {
                 if turn.kind.opens_window()
@@ -784,8 +791,14 @@ fn from_session(domain: &mut Domain, env: &Env<Limits>, request: session::Reques
             }
             let sequence = turn.sequence;
             let opens_window = turn.kind.opens_window();
-            let record =
-                domain.turns.insert(TurnHandoff { turn: Some(turn) }).expect("room for every queued session turn");
+            let display = match display {
+                Some(display) if display_fits(&turn, &display, env) => Some(display),
+                Some(_) | None => None,
+            };
+            let record = domain
+                .turns
+                .insert(TurnHandoff { turn: Some(turn), display })
+                .expect("room for every queued session turn");
             run::Event::Turn { conversation: opener, record: record.token(), sequence, opens_window }
         }
         session::Request::RateLimitWait { opener, until } => {
@@ -1042,8 +1055,9 @@ fn from_run(domain: &mut Domain, env: &Env<Limits>, request: run::Request, out: 
             let handoff = domain.turns.get_mut(id).expect("root issued the concrete turn binding");
             let turn = handoff.turn.take().expect("one output takes the concrete body");
             assert_eq!(turn.sequence, position, "run and record name the same conversation turn");
+            let display = handoff.display.take();
             domain.turns.retire(id);
-            let request = Request::Turn { host_run, number, position, opens_window, read, spent, turn };
+            let request = Request::Turn { host_run, number, position, opens_window, read, spent, turn, display };
             tell_output(domain, host_run, crate::flow::Record::Turn { number, bytes: record_bytes(env) }, request, out);
             return;
         }

@@ -9,6 +9,10 @@ pub use crate::wire::{Limits, encoder_bound};
 /// Request encoding uses `encoder_bound`, without compact copies.
 #[must_use]
 pub fn decoded_bound(limits: &Limits) -> Option<u64> {
+    decoded_base_bound(limits)?.checked_add(crate::openai::response::summary::bound(limits)?)
+}
+
+pub(crate) fn decoded_base_bound(limits: &Limits) -> Option<u64> {
     // Native temporary values belong to the request, answer or replay
     // budgets. A discarded wire event contributes no document-sized buffer.
     let temporary = limits.request.max(limits.answer).max(limits.input).max(limits.reasoning).max(limits.metadata);

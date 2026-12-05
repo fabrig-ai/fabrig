@@ -314,6 +314,7 @@ fn the_welcome_says_each_state() {
             crate::view::signed(
                 &mut drawn,
                 &crate::view::Signed { body: crate::view::Body::Welcome(part), foot },
+                root,
                 &mut Queue::uncapped(),
             );
             f::find(drawn.tree(), Role::Text, "making its first repository…".as_bytes());

@@ -4,7 +4,7 @@ use alloc::boxed::Box;
 use encode::ChangeFact;
 use jig_domain_contract::{
     ops::EscalationHolder,
-    parts::{EscalationState, HoldDecision, PhaseLine, TaskHold},
+    parts::{Descendant, EscalationState, HoldDecision, PhaseLine, TaskHold},
 };
 use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_forge_change as change;
@@ -21,10 +21,11 @@ enum Hold {
 enum Repair {
     Change(change::Repair),
     Close(forge::CloseRepair),
+    Hold(Hold),
 }
 
 struct Joined {
-    held: Option<((Wall, u64), Hold)>,
+    held: Option<((bool, Wall, u64), Hold)>,
     repairing: Option<((Wall, u64), Repair)>,
 }
 
@@ -34,7 +35,12 @@ impl Joined {
     }
 
     fn held(&mut self, since: Wall, task: u64, hold: Hold) {
-        let key = (since, task);
+        // A placed hold alone is paused, not stuck. It cannot mask a stuck hold.
+        let placed = match hold {
+            Hold::Task(reason) => reason.placed().is_some(),
+            Hold::Forge(_) => false,
+        };
+        let key = (placed, since, task);
         match self.held {
             Some((old, _)) if old <= key => {}
             Some(_) | None => self.held = Some((key, hold)),
@@ -49,25 +55,20 @@ impl Joined {
         }
     }
 
-    /// Whether the forge hold stands for this task's own hold.
-    fn change(&mut self, task: u64, fact: Option<ChangeFact>) -> bool {
+    fn change(&mut self, task: u64, fact: Option<ChangeFact>) {
         match fact {
-            Some(ChangeFact::Held { since, cause }) => {
-                self.held(since, task, Hold::Forge(cause));
-                true
-            }
-            Some(ChangeFact::Repairing { since, why }) => {
-                self.repair(since, task, Repair::Change(why));
-                false
-            }
-            None => false,
+            Some(ChangeFact::Held { since, cause }) => self.held(since, task, Hold::Forge(cause)),
+            Some(ChangeFact::Repairing { since, why }) => self.repair(since, task, Repair::Change(why)),
+            None => {}
         }
     }
 
     fn attention(self, forge: &forge::Domain, failed: Option<w::AttentionFailed>, reds: u32) -> Option<w::Attention> {
         match self.held {
-            Some(((since, task), Hold::Task(reason))) => return encode::held(task, since, reason),
-            Some(((since, _), Hold::Forge(cause))) => {
+            Some(((_, since, task), Hold::Task(reason))) => {
+                return Some(w::Attention::Held(encode::task_hold(task, since, reason)?));
+            }
+            Some(((_, since, _), Hold::Forge(cause))) => {
                 return Some(encode::forge_held(since, cause));
             }
             None => {}
@@ -78,6 +79,12 @@ impl Joined {
         match self.repairing {
             Some((_, Repair::Change(why))) => return Some(encode::repairing(&why)),
             Some((_, Repair::Close(repair))) => return Some(close_repairing(forge, repair)),
+            Some(((since, task), Repair::Hold(Hold::Task(reason)))) => {
+                return Some(w::Attention::HeldRepairing(encode::task_hold(task, since, reason)?));
+            }
+            Some(((since, _), Repair::Hold(Hold::Forge(cause)))) => {
+                return Some(w::Attention::ForgeHeldRepairing(encode::forge_hold(since, cause)));
+            }
             None => {}
         }
         (reds != 0).then_some(w::Attention::Reds(w::AttentionReds { owed: reds }))
@@ -103,15 +110,21 @@ fn join(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts, retained: Opti
     let root = row.chip.number;
     let within = row.project;
     let closing = closing_repairs(&mut joined, forge, row, facts);
-    join_task(&mut joined, forge, within, root, facts.hold, closing.contains(&root));
+    let mut piece = Set::with_capacity(facts.descendants.len().saturating_add(1));
+    piece.insert(root).expect("selected row");
     for child in &facts.descendants {
-        join_task(&mut joined, forge, within, child.task, child.hold, closing.contains(&child.task));
+        piece.insert(child.task).expect("bounded subtree");
+    }
+    let selected = Descendant { task: root, hold: facts.hold, decision: own_decision(row), live_goal: facts.live_goal };
+    join_task(&mut joined, forge, within, selected, &piece, closing.contains(&root));
+    for child in &facts.descendants {
+        join_task(&mut joined, forge, within, *child, &piece, closing.contains(&child.task));
     }
     // A retained change can name a goal that is no longer in the live tree.
     // It need not fit among the lines displayed by the milestone part.
     if let Some(retained) = retained {
         for (task, change) in forge.changes() {
-            if *task == root {
+            if piece.contains(task) {
                 continue;
             }
             let belongs = match retained {
@@ -134,28 +147,56 @@ fn join_task(
     joined: &mut Joined,
     forge: &forge::Domain,
     project: u32,
-    task: u64,
-    hold: Option<TaskHold>,
-    close_repair: bool,
+    line: Descendant,
+    piece: &Set<u64>,
+    close_covered: bool,
 ) {
+    let task = line.task;
+    let mut close_refused = false;
     let mut fact = None;
-    let mut covered = false;
     if let Some(row) = change_in(forge, task, project) {
-        if close_repair
-            && let change::State::Held { hold, .. } = &row.change.state
-            && hold.cause == change::Cause::CloseRefused
-        {
-            covered = true;
-        } else {
+        if let change::State::Held { hold, .. } = &row.change.state {
+            close_refused = hold.cause == change::Cause::CloseRefused;
+        }
+        if !close_refused || !close_covered {
             fact = forge::change_attention(row);
         }
     }
-    if !joined.change(task, fact)
-        && let Some(hold) = hold
-        && (!covered || hold.why != tasks::Hold::EffectFailed)
+    let Some(hold) = line.hold else {
+        joined.change(task, fact);
+        return;
+    };
+    let same_close = close_refused && hold.why == forge::hold_account::task_hold_kind(change::Cause::CloseRefused);
+    let mut since = hold.since;
+    let mut reason = Hold::Task(hold.why);
+    if let Some(ChangeFact::Held { since: started, cause }) = fact
+        && hold.why == forge::hold_account::task_hold_kind(cause)
     {
-        joined.held(hold.since, task, Hold::Task(hold.why));
+        since = started;
+        reason = Hold::Forge(cause);
+    } else {
+        joined.change(task, fact);
     }
+    if same_close && close_covered {
+        return;
+    }
+    // A close refusal keeps the close-specific projection, or stays held.
+    if let Some(goal) = line.live_goal {
+        if let Some(blocker) = goal.hold {
+            // Its own hold already speaks for a goal blocked inside this piece.
+            if goal.task != task && piece.contains(&goal.task) && blocker.why.placed().is_none() {
+                return;
+            }
+        } else if !same_close
+            && hold.why.placed().is_none()
+            && let Some(HoldDecision::Task(holder)) = line.decision
+            && (holder == goal.task || Some(holder) == goal.closer)
+        {
+            joined.repair(since, task, Repair::Hold(reason));
+            return;
+        }
+    }
+    joined.held(since, task, reason);
 }
 
 fn close_repairing(forge: &forge::Domain, repair: forge::CloseRepair) -> w::Attention {
@@ -208,13 +249,20 @@ fn join_close(
     if change_in(forge, repair.source, row.project).is_none() {
         return;
     }
-    // A real hold on the goal takes precedence over the same close's hold,
-    // even if holding the goal also sends the escalation elsewhere.
-    if piece_holds(facts, repair.goal) {
-        if repair.task == repair.source {
+    // The goal's own non-placed hold speaks for the blocked close when both
+    // are in the piece, including a milestone closing its own branch.
+    if let Some(hold) = piece_hold(facts, repair.goal) {
+        if hold.why.placed().is_none() && repair.task == repair.source {
             covered.insert(repair.task).expect("one close per goal");
         }
         return;
+    }
+    // A selected close row can have its goal above the piece. Ancestor
+    // facts include held milestones as well as tracked goals.
+    for parent in &facts.requester_chain {
+        if parent.number == repair.goal && (parent.hold.is_some() || parent.ended_at.is_some()) {
+            return;
+        }
     }
     let decision =
         if row.chip.number == repair.task { own_decision(row) } else { descendant_decision(facts, repair.task) };
@@ -230,16 +278,16 @@ fn join_close(
     joined.repair(repair.since, repair.task, Repair::Close(repair));
 }
 
-fn piece_holds(facts: &TaskFacts, task: u64) -> bool {
+fn piece_hold(facts: &TaskFacts, task: u64) -> Option<TaskHold> {
     if task == facts.task {
-        return facts.hold.is_some();
+        return facts.hold;
     }
     for child in &facts.descendants {
         if child.task == task {
-            return child.hold.is_some();
+            return child.hold;
         }
     }
-    false
+    None
 }
 
 fn descendant_decision(facts: &TaskFacts, task: u64) -> Option<HoldDecision> {

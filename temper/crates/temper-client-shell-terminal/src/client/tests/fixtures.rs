@@ -378,7 +378,7 @@ pub(super) fn page_work(host: &mut NativeClient) -> (Vec<skein_lib::Token>, Vec<
                     down:
                         Down::Read {
                             read,
-                            what: jig_client::Readable::Jig(jig_client::contract::Read::Activity { task, before }),
+                            what: jig_client::Readable::Jig(jig_client::contract::Read::Activity { task, before, .. }),
                         },
                 },
         } = request

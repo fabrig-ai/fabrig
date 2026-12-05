@@ -110,7 +110,7 @@ pub(super) fn reply(task: u64, name: c::TurnName, value: &c::TurnRead, limits: &
                     part = part.checked_add(if called.outcome.is_some() { 2 } else { 1 }).expect("bounded parts");
                 }
                 c::Block::Result { .. } => part = part.checked_add(1).expect("bounded parts"),
-                c::Block::Opaque { .. } => {}
+                c::Block::Thinking(_) | c::Block::Opaque { .. } => {}
             }
         }
     }
@@ -123,7 +123,7 @@ fn part_bytes(turn: &c::Turn, selected: u64) -> Option<&[u8]> {
                 c::Block::Text(text) => (Some(text), None),
                 c::Block::Call(called) => (Some(&called.input), called.outcome.as_ref()),
                 c::Block::Result { summary, .. } => (Some(summary), None),
-                c::Block::Opaque { .. } => (None, None),
+                c::Block::Thinking(_) | c::Block::Opaque { .. } => (None, None),
             };
             for text in [first, second].into_iter().flatten() {
                 part = part.checked_add(1).expect("bounded parts");
@@ -172,6 +172,7 @@ fn block_text(
             out.put(b"\n");
             payload(task, turn, part, summary.bytes(), call, limits, out);
         }
+        c::Block::Thinking(_) => {}
         c::Block::Opaque { dialect, size } => {
             out.put(b"opaque ");
             out.put(dialect.bytes());

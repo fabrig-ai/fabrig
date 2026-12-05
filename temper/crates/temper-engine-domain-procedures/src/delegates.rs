@@ -261,32 +261,6 @@ pub fn producer_failure_words(forge: &forge::Domain, task: u64) -> Option<(tasks
 }
 
 #[must_use]
-pub fn task_hold_kind(why: forge_change::Cause) -> tasks::Hold {
-    match why {
-        forge_change::Cause::BranchMoved
-        | forge_change::Cause::BranchMissing
-        | forge_change::Cause::Retargeted
-        | forge_change::Cause::PullClosed => tasks::Hold::Drift,
-        forge_change::Cause::Authority(cause) => match cause.lack {
-            forge_change::AuthorityLack::Tasks | forge_change::AuthorityLack::Depth => tasks::Hold::Procedure,
-            forge_change::AuthorityLack::Spend => tasks::Hold::Budget,
-        },
-        forge_change::Cause::Stalled => tasks::Hold::Stalled,
-        forge_change::Cause::Runner
-        | forge_change::Cause::RedStands
-        | forge_change::Cause::Copy { .. }
-        | forge_change::Cause::Repairs
-        | forge_change::Cause::Resolutions
-        | forge_change::Cause::Updates
-        | forge_change::Cause::Questions => tasks::Hold::Procedure,
-        forge_change::Cause::Failed
-        | forge_change::Cause::Rejected
-        | forge_change::Cause::CloseRefused
-        | forge_change::Cause::GoalBase => tasks::Hold::EffectFailed,
-    }
-}
-
-#[must_use]
 pub fn retained_change_account(forge: &forge::Domain, task: u64, cause: forge_change::Cause) -> Option<&[u8]> {
     let row = forge.change(task)?;
     if let forge_change::State::Held { hold, .. } = &row.change.state
@@ -608,7 +582,7 @@ pub fn change_hold_step(
     };
     let change_hold = why;
     let updates = why == forge_change::Cause::Updates;
-    let why = task_hold_kind(why);
+    let why = forge::hold_account::task_hold_kind(why);
     let effect = if (updates || why == tasks::Hold::EffectFailed)
         && let Some(row) = forge.change(task)
         && (updates || row.effect == forge_change::EffectResult::Failed)

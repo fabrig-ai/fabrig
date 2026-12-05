@@ -143,6 +143,7 @@ fn a_told_turn_keeps_the_roots_exact_concrete_value() {
         read: Some(Token::new(42)),
         spent: run::Spend::ZERO,
         turn: turn.clone(),
+        display: None,
     });
     crate::route::route(&mut agent, &env, Id::from_token(handle), &mut out);
     assert_eq!(
@@ -406,6 +407,7 @@ fn pending_counts_separate_root_content_from_lifecycle_and_native_facts() {
                 completion: smith::llm::Completion {
                     served: smith_domain::llm::ServedSpeed::Unreported,
                     reasoning_dropped: Box::default(),
+                    display_replay: Box::default(),
                     content: Box::new([
                         smith::llm::Said::Text { text: b"one".as_slice().into(), replay: None },
                         smith::llm::Said::Text { text: b"two".as_slice().into(), replay: None },
@@ -797,6 +799,7 @@ fn a_parent_drain_keeps_the_completion_and_tells_its_turn_before_cancelling() {
                 completion: smith::llm::Completion {
                     served: smith_domain::llm::ServedSpeed::Unreported,
                     reasoning_dropped: Box::default(),
+                    display_replay: Box::default(),
                     content: Box::new([smith::llm::Said::Text { text: b"whole turn".as_slice().into(), replay: None }]),
                     stop: smith::llm::Stop::EndTurn,
                     usage: smith::llm::Usage::ZERO,

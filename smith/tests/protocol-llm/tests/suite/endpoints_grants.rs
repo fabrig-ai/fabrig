@@ -132,3 +132,40 @@ fn a_fifth_distinct_account_is_refused() {
         Err(GrantError::Full)
     );
 }
+
+#[test]
+fn summary_suppression_is_scoped_to_endpoint_account_and_model() {
+    use crate::summary::{self, OBSERVE, OWNER, PRIVATE_DETAIL, SOCKET, SUMMARY, WHOLE};
+    use serde_json::Value;
+    use smith_protocol_llm_world::pool_peer::Peer;
+
+    const ENDPOINTS: u32 = 2;
+    const ACCOUNTS: u32 = 2;
+    let mut peer = Peer::for_routes(1, 1, shared::Provider::OpenAi, ENDPOINTS, ACCOUNTS);
+    let model = summary::prompt().model;
+    summary::start(&mut peer, OWNER);
+    peer.bytes(SOCKET, &summary::refusal(SUMMARY, PRIVATE_DETAIL, false));
+    peer.complete(SOCKET);
+    peer.sent.clear();
+
+    let renewed = GrantName { account: 0, generation: 2 };
+    let unrelated = GrantName { account: 1, generation: 1 };
+    peer.grant(renewed, credential(b"renewed-grant"));
+    peer.grant(unrelated, credential(b"other-account"));
+    for (offset, (endpoint, grant, model, expected)) in [
+        (0, renewed, model.as_ref(), Value::Null),
+        (0, renewed, b"other-model", Value::from("auto")),
+        (0, unrelated, model.as_ref(), Value::from("auto")),
+        (1, renewed, model.as_ref(), Value::from("auto")),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let prompt = llm::Prompt { endpoint: llm::Endpoint(endpoint), model: model.into(), ..summary::prompt() };
+        let owner = OWNER + 1 + skein_lib::len_u64(offset);
+        peer.start_with_grant(owner, prompt, summary::deadlines(WHOLE), OBSERVE, grant);
+        let request = summary::request(&mut peer);
+        peer.complete(SOCKET);
+        assert_eq!(request.summary(), expected, "endpoint {endpoint}, grant {grant:?}, model {model:?}");
+    }
+}

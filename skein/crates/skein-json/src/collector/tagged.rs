@@ -1,15 +1,83 @@
 //! Provisional tagged projections (data/json.md, section 5.1). Each static node
 //! owns a whole candidate and counts for its variants. Shared fields occupy
 //! one range in the collector's compact projection; selection compacts it.
-use super::{AmbiguousFilter, Error, Filter, Keep, Key, Limits, Tagged, field};
+use super::{
+    AmbiguousFilter, Cap, Dispatch, Error, Filter, Keep, Key, Limits, Node, Supplement, Tagged, field, field_cap,
+};
 use crate::Token;
 use crate::document::{self, Builder};
 use skein_lib::{List, Stack, usize_of};
 
+/// Both forms share order-independent projection. Only an opaque item needs
+/// a whole-value contender; a dispatch has a shared tag-only alternative.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum TagPlan {
+    Opaque(&'static Tagged),
+    Dispatch(&'static Dispatch),
+}
+
+impl TagPlan {
+    pub fn tag(self) -> &'static [u8] {
+        match self {
+            Self::Opaque(tag) => tag.tag,
+            Self::Dispatch(dispatch) => dispatch.tag,
+        }
+    }
+
+    fn opaque(self) -> Option<Cap> {
+        match self {
+            Self::Opaque(tag) => Some(tag.unknown),
+            Self::Dispatch(_) => None,
+        }
+    }
+
+    fn count(self) -> u32 {
+        match self {
+            Self::Opaque(tag) => u32::try_from(tag.known.len()).expect("static variants fit u32"),
+            Self::Dispatch(_) => 2,
+        }
+    }
+
+    fn children(self, index: u32) -> &'static [Node] {
+        match self {
+            Self::Opaque(tag) => tag.known.get(usize_of(index)).expect("variant").children,
+            Self::Dispatch(dispatch) => {
+                if index == 0 {
+                    dispatch.children
+                } else {
+                    &[]
+                }
+            }
+        }
+    }
+
+    pub fn key_bytes(self) -> u32 {
+        let mut cap = u32::try_from(self.tag().len()).expect("static name fits u32");
+        for index in 0..self.count() {
+            cap = cap.max(field_cap(self.children(index)));
+        }
+        cap
+    }
+
+    fn select(self, value: &[u8]) -> Selection {
+        match self {
+            Self::Opaque(tag) => {
+                for (index, variant) in tag.known.iter().enumerate() {
+                    if variant.value == value {
+                        return Selection::Known(u32::try_from(index).expect("bounded variants"));
+                    }
+                }
+                Selection::Unknown
+            }
+            Self::Dispatch(dispatch) => Selection::Known(u32::from(dispatch.ignore.contains(&value))),
+        }
+    }
+}
+
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "the parent routes through state; candidate buffers remain private")]
 pub(super) struct Pending {
-    pub filter: &'static Tagged,
+    pub plan: TagPlan,
     pub active: bool,
     pub depth: u32,
     pub start: u32,
@@ -52,21 +120,24 @@ enum Selection {
 }
 
 impl Pending {
-    fn new(filter: &'static Tagged, limits: &Limits, caps: &[u32]) -> Pending {
-        let cap = *caps.get(usize::from(filter.unknown.index())).expect("unknown cap supplied");
-        let mut candidates = List::with_capacity(u32::try_from(filter.known.len()).expect("static variants fit u32"));
-        for _ in filter.known {
+    fn new(plan: TagPlan, limits: &Limits, caps: &[u32]) -> Pending {
+        let (copy_tokens, cap) = match plan.opaque() {
+            Some(cap) => (limits.tokens, *caps.get(usize::from(cap.index())).expect("unknown cap supplied")),
+            None => (0, 0),
+        };
+        let mut candidates = List::with_capacity(plan.count());
+        for _ in 0..plan.count() {
             candidates.push(Candidate { tokens: 0, text: 0, skipped: 0, error: None }).expect("variant capacity");
         }
         Pending {
-            filter,
+            plan,
             active: false,
             depth: 0,
             start: 0,
             text_start: 0,
             copy_error: None,
             deferred_error: None,
-            copy: Builder::new(document::Limits { tokens: limits.tokens, text: cap }),
+            copy: Builder::new(document::Limits { tokens: copy_tokens, text: cap }),
             cap,
             tokens: limits.tokens,
             text: limits.text,
@@ -75,14 +146,17 @@ impl Pending {
             current: None,
             wire_start: 0,
             tag_seen: false,
-            fields: List::with_capacity(
-                limits
-                    .tokens
-                    .checked_mul(u32::try_from(filter.known.len()).expect("variants").max(1))
-                    .expect("projection capacity"),
-            ),
+            fields: List::with_capacity(field_capacity(plan, limits).expect("projection capacity")),
             field_start: 0,
         }
+    }
+
+    pub fn opaque(&self) -> Option<Cap> {
+        self.plan.opaque()
+    }
+
+    pub fn copies(&self) -> bool {
+        self.opaque().is_some() && self.copy_error.is_none()
     }
 
     pub fn reset(&mut self) {
@@ -115,14 +189,14 @@ impl Pending {
     }
 
     pub fn capture(&mut self, token: &Token) {
-        if self.copy_error.is_some() {
+        if !self.copies() {
             return;
         }
         match self.copy.push(token) {
             Ok(()) => {}
             Err(document::Error::TooManyTokens) => self.copy_error = Some(Error::TooManyTokens),
             Err(document::Error::TooMuchText) => {
-                self.copy_error = Some(Error::TooMuchText { cap: Some(self.filter.unknown) });
+                self.copy_error = Some(Error::TooMuchText { cap: self.opaque() });
             }
             Err(document::Error::Range) => unreachable!("builder offsets"),
         }
@@ -134,18 +208,25 @@ impl Pending {
         self.field_start = start;
         for field in &self.fields {
             if field.key == key {
-                return Err(Error::Duplicate);
+                match self.plan {
+                    TagPlan::Dispatch(_) if key != self.plan.tag() => {
+                        self.current = Some(field.key);
+                        self.fail_field(Error::Duplicate);
+                        return Ok(());
+                    }
+                    TagPlan::Dispatch(_) | TagPlan::Opaque(_) => return Err(Error::Duplicate),
+                }
             }
         }
-        if key == self.filter.tag {
+        if key == self.plan.tag() {
             if self.tag_seen {
                 return Err(Error::Duplicate);
             }
             self.tag_seen = true;
-            self.current = Some(self.filter.tag);
+            self.current = Some(self.plan.tag());
         } else {
-            for variant in self.filter.known {
-                for node in variant.children {
+            for index in 0..self.candidates.len() {
+                for node in self.plan.children(index) {
                     match node.key {
                         Key::Field(name) if name == key => {
                             self.current = Some(name);
@@ -167,17 +248,16 @@ impl Pending {
         }
         match self.current {
             None => false,
-            Some(key) if key == self.filter.tag => true,
-            Some(key) => field(self.filter.known.get(usize_of(index)).expect("variant").children, key).is_some(),
+            Some(key) if key == self.plan.tag() => true,
+            Some(key) => field(self.plan.children(index), key).is_some(),
         }
     }
 
     pub fn keep(&self, key: &[u8]) -> Option<Keep> {
-        for (index, variant) in self.filter.known.iter().enumerate() {
-            let index = u32::try_from(index).expect("variants bounded");
+        for index in 0..self.candidates.len() {
             if self.interested(index)
                 && self.candidates.get(index).expect("variant").error.is_none()
-                && let Some(keep) = field(variant.children, key)
+                && let Some(keep) = field(self.plan.children(index), key)
             {
                 return Some(keep);
             }
@@ -350,19 +430,14 @@ impl Pending {
     }
 
     pub fn select(&mut self, value: &[u8]) -> Result<(), Error> {
-        self.selected = Selection::Unknown;
-        for (index, variant) in self.filter.known.iter().enumerate() {
-            if variant.value == value {
-                let index = u32::try_from(index).expect("bounded variants");
-                self.selected = Selection::Known(index);
-                if let Some(error) = self.candidates.get(index).expect("candidate").error {
-                    return Err(error);
-                }
-                // The whole candidate can no longer win.
-                self.copy.clear();
-                self.copy_error = Some(Error::TooMuchText { cap: Some(self.filter.unknown) });
-                break;
+        self.selected = self.plan.select(value);
+        if let Selection::Known(index) = self.selected {
+            if let Some(error) = self.candidates.get(index).expect("candidate").error {
+                return Err(error);
             }
+            // The whole candidate can no longer win.
+            self.copy.clear();
+            self.copy_error = Some(Error::TooMuchText { cap: self.opaque() });
         }
         Ok(())
     }
@@ -371,13 +446,17 @@ impl Pending {
         if let Some(error) = self.deferred_error {
             return Err(error);
         }
-        match self.selected {
+        let selected = match self.selected {
+            Selection::Pending if self.opaque().is_none() => Selection::Known(0),
+            selected @ (Selection::Pending | Selection::Known(_) | Selection::Unknown) => selected,
+        };
+        match selected {
             Selection::Known(index) => {
                 let candidate = self.candidates.get(index).expect("selected variant");
                 if let Some(error) = candidate.error {
                     return Err(error);
                 }
-                let children = self.filter.known.get(usize_of(index)).expect("variant").children;
+                let children = self.plan.children(index);
                 let mut destination = self.start;
                 let mut text = self.text_start;
                 (destination, text) = builder.copy_within(
@@ -387,7 +466,7 @@ impl Pending {
                     text,
                 );
                 for range in &self.fields {
-                    if range.key == self.filter.tag || field(children, range.key).is_some() {
+                    if range.key == self.plan.tag() || field(children, range.key).is_some() {
                         (destination, text) = builder.copy_within(range.start, range.end, destination, text);
                     }
                 }
@@ -430,12 +509,9 @@ const FILTER_STEPS: u32 = 65_536;
 
 fn next_child(cursor: &mut Cursor) -> Option<Keep> {
     match cursor.keep {
-        Keep::Value | Keep::Text(_) => None,
-        Keep::Into(nodes) => {
-            let node = nodes.get(cursor.child)?;
-            cursor.child = cursor.child.checked_add(1).expect("static index");
-            Some(node.keep)
-        }
+        Keep::Value | Keep::Text(_) | Keep::Supplement(_) => None,
+        Keep::Into(nodes) => next_node(cursor, nodes),
+        Keep::Dispatch(dispatch) => next_node(cursor, dispatch.children),
         Keep::Tagged(tag) => {
             let mut index = cursor.child;
             for variant in tag.known {
@@ -448,6 +524,12 @@ fn next_child(cursor: &mut Cursor) -> Option<Keep> {
             None
         }
     }
+}
+
+fn next_node(cursor: &mut Cursor, nodes: &[Node]) -> Option<Keep> {
+    let node = nodes.get(cursor.child)?;
+    cursor.child = cursor.child.checked_add(1).expect("static index");
+    Some(node.keep)
 }
 
 fn validate(tag: &'static Tagged) -> Result<(), AmbiguousFilter> {
@@ -468,7 +550,8 @@ fn validate(tag: &'static Tagged) -> Result<(), AmbiguousFilter> {
 }
 
 pub(super) struct Plan {
-    pub tags: List<&'static Tagged>,
+    pub tags: List<TagPlan>,
+    pub supplement: Option<&'static Supplement>,
     pub depth: u32,
 }
 
@@ -480,7 +563,8 @@ pub(super) fn describe(filter: Filter) -> Result<Plan, AmbiguousFilter> {
         let mut count = 0_u32;
         let mut retry = false;
         for pass in 0_u32..2 {
-            let mut tags: List<&'static Tagged> = List::with_capacity(if pass == 0 { 0 } else { count });
+            let mut supplement = None;
+            let mut tags: List<TagPlan> = List::with_capacity(if pass == 0 { 0 } else { count });
             let mut walk = Stack::with_capacity(depth);
             walk.push(Cursor { keep: filter.root, child: 0 }).expect("root frame");
             for _ in 0..FILTER_STEPS {
@@ -488,25 +572,29 @@ pub(super) fn describe(filter: Filter) -> Result<Plan, AmbiguousFilter> {
                 assert!(steps <= FILTER_STEPS, "static filter traversal fits its bound");
                 let keep = walk.top().expect("unfinished filter").keep;
                 if walk.top().expect("frame").child == 0 {
-                    match keep {
+                    let tag = match keep {
                         Keep::Tagged(tag) => {
                             validate(tag)?;
-                            if pass == 0 {
-                                count = count.checked_add(1).expect("static tags");
-                            } else {
-                                let mut exists = false;
-                                for existing in &tags {
-                                    if *existing == tag {
-                                        exists = true;
-                                        break;
-                                    }
-                                }
-                                if !exists {
-                                    tags.push(tag).expect("counted nodes");
-                                }
-                            }
+                            Some(TagPlan::Opaque(tag))
                         }
-                        Keep::Value | Keep::Text(_) | Keep::Into(_) => {}
+                        Keep::Dispatch(dispatch) => Some(TagPlan::Dispatch(dispatch)),
+                        Keep::Supplement(spec) => {
+                            if let Some(previous) = supplement
+                                && previous != spec
+                            {
+                                return Err(AmbiguousFilter { field: spec.text });
+                            }
+                            supplement = Some(spec);
+                            None
+                        }
+                        Keep::Value | Keep::Text(_) | Keep::Into(_) => None,
+                    };
+                    if let Some(tag) = tag {
+                        if pass == 0 {
+                            count = count.checked_add(1).expect("static tags");
+                        } else if !tags.as_slice().contains(&tag) {
+                            tags.push(tag).expect("counted nodes");
+                        }
                     }
                 }
                 match next_child(walk.top_mut().expect("frame")) {
@@ -520,7 +608,7 @@ pub(super) fn describe(filter: Filter) -> Result<Plan, AmbiguousFilter> {
                         walk.pop().expect("completed frame");
                         if walk.is_empty() {
                             if pass == 1 {
-                                return Ok(Plan { tags, depth });
+                                return Ok(Plan { tags, supplement, depth });
                             }
                             break;
                         }
@@ -537,22 +625,22 @@ pub(super) fn describe(filter: Filter) -> Result<Plan, AmbiguousFilter> {
 }
 
 pub(super) fn planning_bytes(plan: &Plan) -> Option<u64> {
-    Stack::<Cursor>::price(plan.depth)?.checked_add(List::<&Tagged>::price(plan.tags.capacity())?)
+    Stack::<Cursor>::price(plan.depth)?.checked_add(List::<TagPlan>::price(plan.tags.capacity())?)
 }
 
 pub(super) fn build(filter: Filter, limits: &Limits, caps: &[u32]) -> Result<List<Pending>, AmbiguousFilter> {
     let plan = describe(filter)?;
     let mut tags = List::with_capacity(plan.tags.len());
     for tag in &plan.tags {
-        tags.push(Pending::new(tag, limits, caps)).expect("static node capacity");
+        tags.push(Pending::new(*tag, limits, caps)).expect("static node capacity");
     }
     Ok(tags)
 }
 
-pub(super) fn projection_limits(limits: &Limits, tags: &List<&'static Tagged>) -> Option<document::Limits> {
+pub(super) fn projection_limits(limits: &Limits, tags: &List<TagPlan>) -> Option<document::Limits> {
     let mut copies = 1_u32;
     for tag in tags {
-        let variants = u32::try_from(tag.known.len()).ok()?;
+        let variants = tag.count();
         copies = copies.checked_add(match variants {
             0 => 0,
             _ => variants.checked_sub(1)?,
@@ -561,16 +649,23 @@ pub(super) fn projection_limits(limits: &Limits, tags: &List<&'static Tagged>) -
     Some(document::Limits { tokens: limits.tokens.checked_mul(copies)?, text: limits.text.checked_mul(copies)? })
 }
 
-pub(super) fn candidate_bytes(limits: &Limits, caps: &[u32], tags: &List<&'static Tagged>) -> Option<u64> {
+fn field_capacity(tag: TagPlan, limits: &Limits) -> Option<u32> {
+    match tag {
+        TagPlan::Opaque(_) => limits.tokens.checked_mul(tag.count().max(1)),
+        TagPlan::Dispatch(dispatch) => u32::try_from(dispatch.children.len()).ok()?.checked_add(1),
+    }
+}
+
+pub(super) fn candidate_bytes(limits: &Limits, caps: &[u32], tags: &List<TagPlan>) -> Option<u64> {
     let mut bytes = List::<Pending>::price(tags.len())?;
     for tag in tags {
-        let variants = u32::try_from(tag.known.len()).ok()?;
-        let fields = limits.tokens.checked_mul(variants.max(1))?;
-        let cap = *caps.get(usize::from(tag.unknown.index()))?;
-        bytes = bytes
-            .checked_add(List::<Candidate>::price(variants)?)?
-            .checked_add(List::<Field>::price(fields)?)?
-            .checked_add(document::document_bound(&document::Limits { tokens: limits.tokens, text: cap })?)?;
+        let fields = field_capacity(*tag, limits)?;
+        bytes =
+            bytes.checked_add(List::<Candidate>::price(tag.count())?)?.checked_add(List::<Field>::price(fields)?)?;
+        if let Some(cap) = tag.opaque() {
+            let text = *caps.get(usize::from(cap.index()))?;
+            bytes = bytes.checked_add(document::document_bound(&document::Limits { tokens: limits.tokens, text })?)?;
+        }
     }
     Some(bytes)
 }

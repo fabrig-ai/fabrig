@@ -10,6 +10,7 @@ fn completion(input: &[u8]) -> llm::Completion {
     llm::Completion {
         served: llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::new([]),
+        display_replay: Box::default(),
         content: Box::new([llm::Said::ToolCall {
             id: b"same-provider-id".to_vec().into(),
             name: b"wait".to_vec().into(),

@@ -672,7 +672,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         if !tui.calls_shown() && body.has_run() {
             foot.calls = foot::Calls::Folded;
         }
-        signed(view, &Signed { body, foot }, out);
+        signed(view, &Signed { body, foot }, root, out);
         start_ended
     };
     view.built = Some((root_shown, revision));
@@ -718,7 +718,7 @@ fn launchpad_keys(view: &mut View, signed: &Signed) -> Option<Word> {
 }
 
 /// The signed-in tree from data alone (client/tui/pages/README.md).
-pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
+pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut Queue<Patch>) {
     view.shown = view.shown.wrapping_add(1);
     view.projects_open = signed.foot.projects_open();
     view.tick = signed.foot.tick();
@@ -773,7 +773,8 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
         Body::Launchpad(part) => launchpad::draw(&mut b, part, &view.words, &mut view.binds),
         Body::Chat(part) => {
             b.open(Role::Main);
-            let tick = chat::draw(&mut b, part, &signed.foot.working, signed.foot.columns, escape_pauses, &view.words);
+            let tick =
+                chat::draw(&mut b, part, root, &signed.foot.working, signed.foot.columns, escape_pauses, &view.words);
             b.close();
             if let Some(tick) = tick {
                 view.tick = Some(view.tick.unwrap_or(tick).min(tick));

@@ -341,6 +341,7 @@ pub enum Act {
     MoreWaits,
     RefreshWaits,
     TasksEarlier,
+    TasksRaw,
     GoalsFilter {
         filter: crate::GoalsFilter,
     },
@@ -1102,6 +1103,12 @@ fn step_with_approvals(
         Event::Act { act: Act::Suggest { .. } | Act::Playground | Act::RetryPlayground } => {
             unreachable!("suggestions are resolved by the root")
         }
+        Event::Act { act: Act::TasksRaw } => {
+            if let Address::Tasks { project, task: Some(task), view, raw } = &pages.address {
+                let address = Address::Tasks { project: *project, task: Some(*task), view: view.clone(), raw: !raw };
+                out.push(Request::Replace { address });
+            }
+        }
         Event::Act { act: Act::TasksEarlier } => {
             if let Some(page) = &mut pages.task_detail {
                 page.earlier(out);
@@ -1342,7 +1349,7 @@ fn step_with_approvals(
                     let address = if *current == project {
                         pages.address.clone()
                     } else {
-                        Address::Tasks { project, task: None, view: crate::address::TasksView::all() }
+                        Address::Tasks { project, task: None, view: crate::address::TasksView::all(), raw: false }
                     };
                     out.push(Request::Show { address });
                 }
@@ -1889,7 +1896,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         return false;
     }
     if let Some(chat) = &mut pages.chat
-        && chat.copy_told(client, &told, env.limits.forge)
+        && chat.copy_told(client, &told, env, out)
     {
         return true;
     }
@@ -2537,7 +2544,7 @@ fn went(
             if let Address::Talk { project, .. } = address {
                 chat.in_talk(project, client, out);
             } else {
-                chat.watch_copy(out);
+                chat.watch_copy(pages.launchpad.then_some(env.limits.forge), out);
             }
             if started {
                 chat.composer_focus = 1;
@@ -3084,6 +3091,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::MoreWaits
         | Act::RefreshWaits
         | Act::TasksEarlier
+        | Act::TasksRaw
         | Act::ChatFilter { .. }
         | Act::ClosedChats
         | Act::Filter { .. }

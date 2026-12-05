@@ -133,6 +133,14 @@ A versioned record. Every turn starts with its version.
   - **an opaque block:** the provider's bytes, tagged with its dialect's
     number (protocol/agent.md, section 4).
 
+The working completion and history keep Responses replay with empty
+summary lists. Display replay belongs only to that completion's pending
+whole turn. Keep it from spare workspace and drop it rather than reducing
+room for ordinary history, outcomes, copying, or handoff. When the whole
+turn is published, it may substitute its alternate replay where the same
+record and carrier still fit. Earlier answer and result parts, compaction,
+and later requests never carry the display attachment.
+
 A call's typed form is not kept. The agent decodes the input again when it
 resumes, as it did when the call was made.
 
@@ -176,6 +184,14 @@ What a host keeps is therefore the turns' bytes, and nothing it must
 assemble.
 
 ## 4. Resuming
+
+A Responses reasoning item's display list can be kept in the archive's
+opaque replay. It is not working history. A resume sender reads a copy
+with these lists cleared before fitting the window and its carried
+parts. The transcript protocol owns the bounded copy operation: it
+preserves the versioned turn and all other replay, and never rewrites
+the stored turn. An unreadable envelope is not treated as a size saving.
+Archive withholding is a separate, fail-closed read rule.
 
 The codec checks what a schema can:
 

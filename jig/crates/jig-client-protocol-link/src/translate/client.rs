@@ -65,10 +65,6 @@ pub(crate) fn word_result_to_domain(record: w::WordResult, limits: &Limits) -> R
     super::pages::word_result_fields(&record, limits)
 }
 
-pub(crate) fn archived_turn_to_domain(record: w::ArchivedTurn, limits: &Limits) -> c::ArchivedTurn {
-    super::pages::archived_turn_fields(&record, limits)
-}
-
 pub(crate) fn chip_to_domain(record: w::Chip, limits: &Limits) -> Result<c::Chip, w::Problem> {
     super::documents::chip_fields(&record, limits)
 }

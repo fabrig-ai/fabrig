@@ -11,6 +11,7 @@ use skein_codec::{Reason, convert};
 use skein_lib::{Duration, List, Reader, Writer};
 use smith_domain_session::{llm, record};
 use smith_domain_tools as tools;
+use smith_protocol_replay::without_reasoning_summaries;
 use smith_transcript::{self as wire, Record};
 
 use crate::Endpoints;
@@ -25,7 +26,7 @@ pub(super) struct MessageContext {
     pub search_hits: u32,
 }
 
-/// Decode the host's ordered saved turn bodies into the domain's concrete history.
+/// Decode the host's ordered saved turn bodies into display-free working history.
 pub fn decode_transcript(
     piece: &[u8],
     resume_turns: u32,
@@ -33,8 +34,21 @@ pub fn decode_transcript(
     limits: &wire::v8::Limits,
     endpoints: &Endpoints,
 ) -> Result<Option<record::Transcript>, record::Refusal> {
+    let (history, _) = decode_resume_transcript(piece, resume_turns, search_hits, limits, endpoints)?;
+    Ok(history)
+}
+
+/// Decode working history and count its ordinary encoded bytes, including turn lengths.
+/// The caller checks the raw carrier before decoding.
+pub fn decode_resume_transcript(
+    piece: &[u8],
+    resume_turns: u32,
+    search_hits: u32,
+    limits: &wire::v8::Limits,
+    endpoints: &Endpoints,
+) -> Result<(Option<record::Transcript>, usize), record::Refusal> {
     if piece.is_empty() {
-        return Ok(None);
+        return Ok((None, 0));
     }
     let mut reader = Reader::new(piece);
     let mut count = 0_u32;
@@ -54,6 +68,7 @@ pub fn decode_transcript(
     let mut first_endpoint: Option<Box<[u8]>> = None;
     let mut first_dialect: Option<u32> = None;
     let mut previous: Option<u32> = None;
+    let mut ordinary_bytes = piece.len();
     for _ in 0..count {
         let length = reader.u32().ok_or(record::Refusal::Malformed)?;
         let body = reader.bytes(length).ok_or(record::Refusal::Malformed)?;
@@ -64,7 +79,13 @@ pub fn decode_transcript(
             Some(place) => Some(place.checked_add(1).ok_or(record::Refusal::Malformed)?),
             None => None,
         };
-        let source = saved_turn(body, place, limits)?;
+        let copy = without_reasoning_summaries(body, limits);
+        let ordinary = copy.as_deref().unwrap_or(body);
+        ordinary_bytes = ordinary_bytes
+            .checked_sub(body.len().checked_sub(ordinary.len()).expect("resume copy does not grow"))
+            .expect("turn savings lie within the transcript");
+        let source = saved_turn(ordinary, place, limits)?;
+        drop(copy);
         match &first_endpoint {
             Some(first) if first.as_ref() != source.endpoint.as_ref() => return Err(record::Refusal::Malformed),
             Some(_) => {}
@@ -94,12 +115,15 @@ pub fn decode_transcript(
             return Err(record::Refusal::TooLarge);
         }
     }
-    Ok(Some(record::Transcript {
-        version: record::VERSION,
-        endpoint: turns.get(0).ok_or(record::Refusal::Malformed)?.endpoint,
-        dialect: first_dialect.ok_or(record::Refusal::Malformed)?,
-        turns: turns.into_boxed(),
-    }))
+    Ok((
+        Some(record::Transcript {
+            version: record::VERSION,
+            endpoint: turns.get(0).ok_or(record::Refusal::Malformed)?.endpoint,
+            dialect: first_dialect.ok_or(record::Refusal::Malformed)?,
+            turns: turns.into_boxed(),
+        }),
+        ordinary_bytes,
+    ))
 }
 
 /// Join opaque saved turns, each preceded by its big-endian u32 length.
@@ -145,6 +169,18 @@ pub fn decode_part(
     let endpoint = saved_endpoint(endpoints, source.endpoint.as_ref());
     let dialect = source.dialect;
     translate_turn(source, endpoint, dialect, limits, u32::MAX, true)
+}
+
+/// Decode a part into working history and count its ordinary encoded body bytes.
+/// The caller checks the raw carrier before decoding.
+pub fn decode_resume_part(
+    bytes: &[u8],
+    limits: &wire::v8::Limits,
+    endpoints: &Endpoints,
+) -> Result<(record::Turn, usize), record::Refusal> {
+    let copy = without_reasoning_summaries(bytes, limits);
+    let ordinary = copy.as_deref().unwrap_or(bytes);
+    Ok((decode_part(ordinary, limits, endpoints)?, ordinary.len()))
 }
 
 fn saved_endpoint(endpoints: &Endpoints, name: &[u8]) -> Option<llm::Endpoint> {

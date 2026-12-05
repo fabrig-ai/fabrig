@@ -1,4 +1,4 @@
-//! A versioned turn with lengths and CRC-32C (protocol/store/transcripts.md, 1).
+//! A versioned turn with lengths and CRC-32C (jig/docs/design/protocol/store/transcripts.md, 1 and 6).
 use crate::{
     Store, codec,
     registry::{self, Frame},
@@ -46,13 +46,23 @@ pub(crate) fn stored_body(store: &Store, turn: &core::TurnRecord) -> Option<Box<
     Some(body)
 }
 
-pub(crate) fn read(store: &mut Store, bytes: &mut [u8]) -> Result<(core::TurnRecord, u32), Unread> {
+pub(crate) struct ReadBody {
+    pub turn: core::TurnRecord,
+    pub size: u32,
+    pub display: Option<Box<[u8]>>,
+}
+
+pub(crate) fn read(store: &mut Store, bytes: &mut [u8], display_room: u64) -> Result<ReadBody, Unread> {
     let end = 4_usize.checked_add(body(bytes)?.len()).ok_or(Unread::Lengths)?;
-    read_body(store, bytes.get_mut(4..end).ok_or(Unread::Short)?)
+    read_body(store, bytes.get_mut(4..end).ok_or(Unread::Short)?, display_room)
+}
+
+pub(crate) fn ordinary(transcript: &[u8]) -> Option<Box<[u8]>> {
+    smith_protocol_replay::without_reasoning_summaries(transcript, &smith_transcript::CEILINGS)
 }
 
 #[expect(clippy::disallowed_methods, reason = "the input slice is taken at exactly the opaque turn length")]
-pub(crate) fn read_body(store: &mut Store, body: &mut [u8]) -> Result<(core::TurnRecord, u32), Unread> {
+pub(crate) fn read_body(store: &mut Store, body: &mut [u8], display_room: u64) -> Result<ReadBody, Unread> {
     let id = registry::head(body).ok_or(Unread::Record)?;
     let (mut turn, rest, transcript) = match store.registry.frame_version(Frame::Body, id).or(Err(Unread::Record))? {
         Some(version) => {
@@ -80,8 +90,20 @@ pub(crate) fn read_body(store: &mut Store, body: &mut [u8]) -> Result<(core::Tur
     if size > store.limits.store.page.bytes || skein_lib::len_u64(transcript.len()) > u64::from(TRANSCRIPT_CEILING) {
         return Err(Unread::Lengths);
     }
-    turn.transcript = Box::from(transcript);
-    Ok((turn, size))
+    // Refuse the converted carrier at its physical ceiling before looking for a saving.
+    let Some(copy) = ordinary(transcript) else {
+        turn.transcript = Box::from(transcript);
+        return Ok(ReadBody { turn, size, display: None });
+    };
+    let delta =
+        u32::try_from(transcript.len().checked_sub(copy.len()).ok_or(Unread::Lengths)?).or(Err(Unread::Lengths))?;
+    let overlap = skein_lib::len_u64(transcript.len()).checked_add(skein_lib::len_u64(copy.len()));
+    let display = match overlap {
+        Some(bytes) if bytes <= display_room => Some(Box::from(transcript)),
+        Some(_) | None => None,
+    };
+    turn.transcript = copy;
+    Ok(ReadBody { turn, size: size.checked_sub(delta).ok_or(Unread::Lengths)?, display })
 }
 
 /// The generated codec reads the fixed metadata with an empty last field,

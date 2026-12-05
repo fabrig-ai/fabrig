@@ -1,8 +1,10 @@
+//! Withheld archive copies (`jig/docs/design/client/domain/client/conversations.md`, 2).
 //! A turn's private parts belong to its task's requester
 //! (`jig/docs/design/domain/engine/briefs.md`, 2.1).
 
 use alloc::boxed::Box;
 use skein_lib::{Intake, List, Set, stream::Read};
+use skein_llm::Replay;
 use smith_transcript::Record;
 
 use crate::{Limits, Undecodable, classify, decode_source, smith, summary};
@@ -27,9 +29,20 @@ impl Private {
 /// The one line a withheld part becomes.
 pub const WITHHELD: &str = "Withheld: shown to its person alone.";
 
-/// The turn's bytes with its private parts withheld, re-encoded as the current version.
+/// A read copy with private parts and replay summaries withheld, encoded as the current version.
 pub fn withhold(limits: &Limits, bytes: &[u8], private: &Private) -> Result<Box<[u8]>, Undecodable> {
+    withhold_within(limits, bytes, private, limits.bytes)
+}
+
+/// Scrub a physically admitted source before fitting its copy to a smaller carrier.
+pub fn withhold_within(
+    limits: &Limits,
+    bytes: &[u8],
+    private: &Private,
+    carried: u32,
+) -> Result<Box<[u8]>, Undecodable> {
     let source = decode_source(limits, bytes)?;
+    let limits = &Limits { bytes: carried.min(limits.bytes), ..*limits };
     let ids = private_ids(&source, private);
     let mut parts = source;
     if let Some(system) = &mut parts.system
@@ -39,7 +52,7 @@ pub fn withhold(limits: &Limits, bytes: &[u8], private: &Private) -> Result<Box<
     }
     for message in parts.messages.iter_mut() {
         for block in message.blocks.iter_mut() {
-            *block = project_block(limits, block.clone(), private, &ids)?;
+            project_block(limits, block, private, &ids)?;
         }
     }
     let length = match parts.measure(&limits.smith) {
@@ -90,38 +103,54 @@ fn private_tool(private: &Private, name: &[u8]) -> bool {
 
 fn project_block(
     limits: &Limits,
-    block: smith::Block,
+    block: &mut smith::Block,
     private: &Private,
     ids: &Set<Box<[u8]>>,
-) -> Result<smith::Block, Undecodable> {
-    Ok(match block {
+) -> Result<(), Undecodable> {
+    match block {
         smith::Block::Text(text) => {
-            let mut fields = text;
-            if let Some(projected) = section(&fields.text, &private.title, limits.bytes.min(limits.smith.text_text))? {
-                fields.text = projected;
-                fields.replay = None;
+            if let Some(projected) = section(&text.text, &private.title, limits.bytes.min(limits.smith.text_text))? {
+                text.text = projected;
+                text.replay = None;
+            } else {
+                scrub_attached(&mut text.replay);
             }
-            smith::Block::Text(fields)
         }
         smith::Block::Call(call) => {
-            let mut fields = call;
-            if private_tool(private, &fields.name) {
-                fields.input = Box::from(b"{}".as_slice());
-                fields.replay = None;
+            if private_tool(private, &call.name) {
+                call.input = Box::from(b"{}".as_slice());
+                call.replay = None;
+            } else {
+                scrub_attached(&mut call.replay);
             }
-            smith::Block::Call(fields)
         }
         smith::Block::Result(result) => {
-            let mut fields = result;
-            if ids.contains(fields.id.as_ref()) {
-                let error = summary::summarize(&fields.returned).failed;
-                fields.returned = smith::Returned::Said(smith::Said { text: Box::from(WITHHELD.as_bytes()), error });
+            if ids.contains(result.id.as_ref()) {
+                let error = summary::summarize(&result.returned).failed;
+                result.returned = smith::Returned::Said(smith::Said { text: Box::from(WITHHELD.as_bytes()), error });
             }
-            smith::Block::Result(fields)
         }
-        smith::Block::Refusal(text) => smith::Block::Refusal(text),
-        smith::Block::Opaque(opaque) => smith::Block::Opaque(opaque),
-    })
+        smith::Block::Refusal(text) => scrub_attached(&mut text.replay),
+        smith::Block::Opaque(opaque) => {
+            // No optional field in this layout. Keep the block's position, not unreadable bytes.
+            opaque.bytes = scrub(&opaque.bytes).unwrap_or_default();
+        }
+    }
+    Ok(())
+}
+
+fn scrub_attached(attached: &mut Option<smith::Replay>) {
+    if let Some(mut replay) = attached.take()
+        && let Some(bytes) = scrub(&replay.bytes)
+    {
+        replay.bytes = bytes;
+        *attached = Some(replay);
+    }
+}
+
+fn scrub(envelope: &[u8]) -> Option<Box<[u8]>> {
+    let limits = crate::replay::limits(envelope)?;
+    Replay::from_bytes(envelope, &limits).ok()?.without_reasoning_summary(&limits).ok()?.to_bytes(&limits).ok()
 }
 
 fn heading(line: &[u8], title: &[u8]) -> bool {

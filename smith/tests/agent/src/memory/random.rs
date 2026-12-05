@@ -32,6 +32,7 @@ impl Driver {
             return Completion {
                 served: smith_domain::llm::ServedSpeed::Unreported,
                 reasoning_dropped: Box::default(),
+                display_replay: Box::default(),
                 content: Box::new([text]),
                 stop: Stop::EndTurn,
                 usage,
@@ -69,6 +70,7 @@ impl Driver {
         Completion {
             served: smith_domain::llm::ServedSpeed::Unreported,
             reasoning_dropped: Box::default(),
+            display_replay: Box::default(),
             content,
             stop: Stop::ToolUse,
             usage,

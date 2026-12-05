@@ -317,7 +317,7 @@ fn chat() -> Page {
     f::task::phase(&mut task, c::ChipPhase::Active(c::RunStage::Running { attempt: f::task::RUN_ATTEMPT }));
     page.document(task_watch(&page), c::Delivery::Task(Box::new(task)));
     page.answer(
-        c::Read::Activity { task: TASK, before: None },
+        c::Read::Activity { task: TASK, before: None, thinking: false },
         c::ReadResult::Value(c::ReadValue::Activity(Box::new(f::task::activity(true)))),
     );
     page
@@ -371,7 +371,7 @@ fn an_agents_run_refusal_follows_its_retained_conversation() {
     let mut page = Page::open(Address::Task { task: TASK });
     page.document(task_watch(&page), c::Delivery::Task(Box::new(f::task::delegate())));
     page.answer(
-        c::Read::Activity { task: TASK, before: None },
+        c::Read::Activity { task: TASK, before: None, thinking: false },
         c::ReadResult::Value(c::ReadValue::Activity(Box::new(f::task::activity(true)))),
     );
     let run = run_watch(&page);

@@ -64,6 +64,8 @@ pub(crate) fn replay_limits(client: &client::Limits) -> Option<skein_llm::Docume
 /// Bounds the translated ownership of one completion admitted by the skein Client.
 /// Original text/IDs/arguments are under `answer_bytes`; reasoning shares one
 /// aggregate allowance, beside each block's metadata and durable header.
+/// Display envelopes and their positions may use only the ordinary total's
+/// spare room, not an additional reasoning share. Replay transit is separate.
 /// Decoded ownership is one aggregate allowance, never multiplied per block.
 /// It must first cover one full fallback `Decoded` cell per possible output part.
 /// Returns None on overflow or an invalid client configuration.

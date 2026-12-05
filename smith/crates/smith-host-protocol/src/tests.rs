@@ -873,3 +873,76 @@ fn a_completion_report_keeps_status_separate_from_evidence() {
         );
     }
 }
+
+#[test]
+fn a_typed_resume_start_fits_the_ordinary_turn_and_answer_piece() {
+    use skein_lib::{Reader, Token, Writer};
+    use smith_domain::session::{llm, record};
+    use smith_host_domain::{Transcript, TurnValue, channel};
+    use smith_protocol_translate::{encode_part, encode_turn, transcript_piece};
+
+    let answer = |payload: &[u8]| {
+        let mut replay = Writer::new(payload.len().checked_add(7).expect("synthetic envelope length"));
+        replay.put(&[0, 1, 3]).expect("Responses envelope version and provider");
+        replay.put(&u32::try_from(payload.len()).expect("synthetic length").to_be_bytes()).expect("length");
+        replay.put(payload).expect("synthetic replay");
+        llm::Message { role: llm::Role::Assistant, content: Box::new([llm::Block::Opaque { bytes: replay.finish() }]) }
+    };
+    let mut limits = process_limits();
+    let endpoints = endpoints();
+    let mut history = smith_host_world::transcript_value(512).into_value();
+    let mut ordinary = history.turns[0].clone();
+    ordinary.messages = Box::new([answer(br#"{"type":"reasoning","summary":[]}"#)]);
+    let llm::Block::Opaque { bytes } = &ordinary.messages[0].content[0] else { unreachable!("opaque fixture") };
+    limits.transcript.opaque_bytes = u32::try_from(bytes.len()).expect("ordinary replay fits exactly");
+    let expected = transcript_piece(&[encode_turn(&ordinary, &limits.transcript, &endpoints).expect("ordinary turn")])
+        .expect("ordinary piece");
+    limits.bodies.start_transcript = u32::try_from(expected.len()).expect("ordinary transcript fits exactly");
+    ordinary.kind = record::Kind::Ordinary;
+    let expected_part = encode_part(&ordinary, &limits.transcript, &endpoints).expect("ordinary answer part");
+    limits.bodies.kept_part_body = u32::try_from(expected_part.len()).expect("ordinary answer fits exactly");
+    let display = answer(br#"{"type":"reasoning","summary":[{"type":"summary_text","text":"synthetic display"}]}"#);
+    history.turns[0].messages = Box::new([display.clone()]);
+    ordinary.messages = Box::new([display]);
+    let part = channel::KeptPart {
+        activation: 6,
+        turn: 1,
+        thread: 0,
+        call: 0,
+        kind: record::PartKind::Answer,
+        body: TurnValue::new(ordinary, u64::MAX).expect("owned part"),
+    };
+    let start = channel::Start {
+        parts: Box::new([part]),
+        tell_parts: true,
+        live: None,
+        messages: Box::default(),
+        logical_run: Token::new(2),
+        identity: None,
+        activation: 7,
+        workspace: None,
+        charter: smith_host_world::charter_value(7),
+        transcript: Some(Transcript::new(history, u64::MAX).expect("owned history without saved bytes")),
+        answered: Box::default(),
+        directories: Box::default(),
+        grants: Box::default(),
+    };
+    let frame = crate::encode_start(
+        start,
+        channel::Window { turns: 2, bytes: 4096 },
+        crate::Values { paths: Box::default(), credentials: Box::default() },
+        &limits.bodies,
+        &limits.charter,
+        &limits.transcript,
+        &endpoints,
+    )
+    .expect("ordinary start fits");
+    let record = smith_channel::Start::decode(&limits.bodies, &mut Reader::new(&frame.bytes()[8..])).expect("start");
+    assert_eq!(record.transcript, expected);
+    let mut parts = Reader::new(&record.parts);
+    let length = parts.u32().expect("part length");
+    let part = smith_channel::KeptPart::decode(&limits.bodies, &mut Reader::new(parts.bytes(length).expect("part")))
+        .expect("kept answer");
+    assert_eq!(part.body, expected_part);
+    assert!(parts.is_empty());
+}

@@ -507,6 +507,127 @@ fn root_malformed_call_has_no_effect_and_corrected_call_runs_once() {
     retired(&world);
 }
 
+const DISPLAY_TEXT: &[u8] = b"Read the source before deciding.";
+const DISPLAY_ITEM: &[u8] = br#"{"id":"rs_c","type":"reasoning","encrypted_content":"exact-opaque","summary":[{"type":"summary_text","text":"Read the source before deciding."}]}"#;
+
+fn display_turns(reasoning: &[u8]) -> Box<[Script]> {
+    Box::new([Script {
+        cue: b"@hosttools".as_slice().into(),
+        turns: Box::new([
+            smith_protocol_llm_world::fixture::calls(
+                Box::new([
+                    Line::Opaque { bytes: reasoning.into() },
+                    Line::Text { text: Box::from(*b"Checking") },
+                    Line::Call { name: Box::from(*b"host_action"), arguments: BODY.into() },
+                ]),
+                8,
+            ),
+            smith_protocol_llm_world::fixture::says(Box::new([Line::Text { text: Box::from(*b"Done") }]), 3),
+        ]),
+    }])
+}
+
+fn display_world(reasoning: &[u8]) -> World {
+    let configuration = client_peer::configurations().into_iter().next().expect("Responses fixture");
+    let mut bounds = limits();
+    bounds.client.http.request = 16_384;
+    bounds.client.request = 16_384;
+    let mut settings = Settings {
+        job: Job::HostTools,
+        writable: false,
+        network: Span::millis(1, 1),
+        ..smith_protocol_llm_world::fixture::settings(71)
+    };
+    settings.limits.session.completion_bytes =
+        codec::completion_bound(&bounds.client, settings.limits.decoded_call_bytes)
+            .expect("ordinary receiving envelope fits");
+    settings.limits.session.completion_blocks = bounds.client.output_items;
+    settings.limits.session.failure_bytes = bounds.client.detail_bytes;
+    let mut world = World::with_protocol(settings, None, configuration, bounds, display_turns(reasoning));
+    world.tell_parts();
+    await_query(&mut world, 2);
+    world.cancel_run();
+    world.run(100_000);
+    world
+}
+
+fn pending_reasoning(reasoning: &[u8]) -> Vec<shared::Block> {
+    let fixture = core::str::from_utf8(reasoning).expect("synthetic JSON");
+    let reasoning_done = format!(r#"{{"type":"response.output_item.done","output_index":0,"item":{fixture}}}"#);
+    let events = [
+        OPENAI_RESPONSE[0],
+        &reasoning_done,
+        OPENAI_RESPONSE[2],
+        OPENAI_RESPONSE[3],
+        r#"{"type":"response.output_item.added","output_index":2,"item":{"id":"item_call","call_id":"fixture-call","type":"function_call","name":"host_action","arguments":""}}"#,
+        r#"{"type":"response.output_item.done","output_index":2,"item":{"id":"item_call","call_id":"fixture-call","type":"function_call","name":"host_action","arguments":"{}"}}"#,
+        r#"{"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":12,"output_tokens":8,"output_tokens_details":{"reasoning_tokens":2}}}}"#,
+    ];
+    let configuration = client_peer::configurations().into_iter().next().expect("Responses fixture");
+    let source = response(200, "Content-Type: text/event-stream\r\n", &skein_llm_kit::events(&events), true);
+    let (context, mut peer) = block_peer(&configuration, &limits(), source);
+    let terminal = completed(context, configuration.endpoint.provider, &mut peer, Token::new(71));
+    assert_eq!(terminal.usage.reasoning_tokens, Some(2));
+    let blocks = peer
+        .seen
+        .iter()
+        .filter_map(|event| match event {
+            client::Event::Block { owner, block } => {
+                assert_eq!(*owner, Token::new(71));
+                Some(block.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    close(&mut peer);
+    blocks
+}
+
+#[test]
+fn responses_display_reaches_only_the_whole_archive() {
+    let pending = pending_reasoning(DISPLAY_ITEM);
+    assert_eq!(pending, pending_reasoning(OPENAI_REASONING), "pending puts are byte-identical");
+    let [shared::Block::Reasoning { replay }, shared::Block::Text { .. }, shared::Block::ToolCall { .. }] =
+        pending.as_slice()
+    else {
+        panic!("ordered pending reasoning, word and call: {pending:?}")
+    };
+    assert_eq!(replay.reasoning_summary(1024).as_ref(), b"");
+    let ordinary = display_world(OPENAI_REASONING);
+    let rich = display_world(DISPLAY_ITEM);
+    assert_eq!(rich.parts(), ordinary.parts(), "answer and result parts remain ordinary");
+    assert_eq!(rich.parts().len(), 2);
+    let [first, next] = rich.protocol_calls() else { panic!("one continuation") };
+    assert_eq!(first.terminal.map(|(_, _, terminal)| terminal), Some(Terminal::Completed(first.owner)));
+    assert_eq!(next.terminal.map(|(_, _, terminal)| terminal), Some(Terminal::Cancelled(next.owner)));
+    assert_eq!(next.request, ordinary.protocol_calls()[1].request, "the next HTTP request is byte identical");
+    let [submission] = rich.host_submissions() else { panic!("one original claim") };
+    assert_eq!(submission.name, ordinary.host_submissions()[0].name);
+    assert_eq!((submission.name.completion, submission.name.position), (1, 2));
+    assert_eq!(submission.input.bytes(), BODY);
+    assert_eq!(rich.host_terminals(), ordinary.host_terminals());
+
+    let mut saved = rich.turns()[0].clone();
+    let [recorded::Block::Opaque { bytes }, recorded::Block::Text { text, .. }, recorded::Block::ToolCall(call)] =
+        saved.messages[1].content.as_mut()
+    else {
+        panic!("reasoning, word, original call")
+    };
+    assert_eq!(text.as_ref(), b"Checking");
+    assert_eq!(call.id.as_ref(), CALL_ID);
+    let document = shared::DocumentLimits { bytes: 1024, strings: 1024, tokens: 128, depth: 16 };
+    let alternate = shared::Replay::from_bytes(bytes, &document).expect("archive has a Responses envelope");
+    assert_eq!(alternate.reasoning_summary(1024).as_ref(), DISPLAY_TEXT);
+    assert_eq!(saved.usage.output_tokens, Some(8));
+    *bytes = alternate
+        .without_reasoning_summary(&document)
+        .expect("ordinary replay")
+        .to_bytes(&document)
+        .expect("encoded ordinary replay");
+    assert_eq!(saved, ordinary.turns()[0], "only the archived summary list differs");
+    assert_eq!(rich.answer(), ordinary.answer());
+}
+
 fn failure_evidence(
     event: &Event,
     owner: Token,

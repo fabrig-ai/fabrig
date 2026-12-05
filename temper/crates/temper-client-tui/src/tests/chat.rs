@@ -116,7 +116,7 @@ fn draw_into(
         foot.pause = true;
     }
     foot.list = list;
-    view::signed(view, &view::Signed { body: view::Body::Chat(part), foot }, &mut Queue::uncapped());
+    view::signed(view, &view::Signed { body: view::Body::Chat(part), foot }, root, &mut Queue::uncapped());
 }
 fn data(entries: Box<[Entry]>) -> Chat {
     Chat {
@@ -1285,7 +1285,7 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
     composer.value = b"1".as_slice().into();
     composer.focus = 1;
     let mut view = view();
-    view::signed(&mut view, &view::Signed { body: view::Body::Chat(part), foot }, &mut Queue::uncapped());
+    view::signed(&mut view, &view::Signed { body: view::Body::Chat(part), foot }, &root, &mut Queue::uncapped());
     view
 }
 

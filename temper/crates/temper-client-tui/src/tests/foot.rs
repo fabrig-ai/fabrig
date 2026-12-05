@@ -360,7 +360,7 @@ fn draw(part: foot::Foot) -> crate::View {
         view::Body::Launchpad(view::launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW))
     };
     let mut view = f::view();
-    view::signed(&mut view, &view::Signed { body, foot: part }, &mut Queue::uncapped());
+    view::signed(&mut view, &view::Signed { body, foot: part }, &root, &mut Queue::uncapped());
     view
 }
 
@@ -2852,7 +2852,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
     tui.step(Told::Walk { first: None });
     let foot = foot::read(&root, &tui, &words, f::NOW);
     let mut view = f::view();
-    view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(body), foot }, &mut Queue::uncapped());
+    view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(body), foot }, &root, &mut Queue::uncapped());
     view
 }
 

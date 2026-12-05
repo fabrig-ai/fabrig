@@ -12,7 +12,7 @@ use temper_client_domain::{
         Act,
         home::{
             Status,
-            dashboard::{LandingActivity, LandingQueue, Running, Tiles, Today, WorkState, WorkTile},
+            dashboard::{Landed, LandingActivity, LandingQueue, Running, Tiles, WorkState, WorkTile},
         },
     },
 };
@@ -66,20 +66,20 @@ pub(super) fn draw(
     }
     queue.draw(b, w, bindings, queue_refused);
 
-    let mut landed = Tile::new(w, Word::HomeLandedToday, Address::Changes { project });
-    if let Some(today) = facts.today {
-        landed.number(u64::from(today.count));
-        if let Some(read) = &today.read {
-            landed.add(w.say(Word::HomeTileSinceRead, &[Hole::Number(u64::from(read.since))]), LineLook::Caption);
+    let mut tile = Tile::new(w, Word::HomeLandedLast24Hours, Address::Changes { project });
+    if let Some(landed) = facts.landed {
+        tile.number(u64::from(landed.count));
+        if let Some(read) = &landed.read {
+            tile.add(w.say(Word::HomeTileSinceRead, &[Hole::Number(u64::from(read.since))]), LineLook::Caption);
         } else if w.shell == Shell::Browser {
-            landed.add(Box::default(), LineLook::Caption);
+            tile.add(Box::default(), LineLook::Caption);
         }
-        times.next = [times.next, today.midnight].into_iter().flatten().min();
+        times.next = [times.next, landed.next_hour].into_iter().flatten().min();
         if w.shell == Shell::Browser {
-            landed.hours = Some(today);
+            tile.hours = Some(landed);
         }
     }
-    landed.draw(b, w, bindings, status_too_large);
+    tile.draw(b, w, bindings, status_too_large);
     b.close();
 }
 
@@ -128,13 +128,10 @@ fn work_look(state: WorkState, budgets: Budgets) -> (Word, Word, skein_ui::Style
         WorkState::NeedsYou if budgets == Budgets::Off => {
             (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitleWithoutFunds, look::HOME_TILE_WORK_SIGNAL)
         }
-        WorkState::Stuck if budgets == Budgets::Off => {
-            (Word::HomeWorkStuck, Word::HomeWorkStuckTitleWithoutBudgets, look::HOME_TILE_WORK_SIGNAL)
-        }
         WorkState::NeedsYou => (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitle, look::HOME_TILE_WORK_SIGNAL),
         WorkState::Stuck => (Word::HomeWorkStuck, Word::HomeWorkStuckTitle, look::HOME_TILE_WORK_SIGNAL),
         WorkState::Failed => (Word::HomeWorkFailed, Word::HomeWorkFailedTitle, look::HOME_TILE_WORK_SIGNAL),
-        WorkState::RedOnMain => (Word::HomeWorkRedOnMain, Word::HomeWorkRedOnMainTitle, look::HOME_TILE_WORK_SIGNAL),
+        WorkState::RedOnMain => (Word::HomeWorkRedOnMain, Word::HomeWorkRedOnMainTitle, look::HOME_TILE_WORK_REPAIRING),
         WorkState::Repairing => (Word::HomeWorkRepairing, Word::HomeWorkRepairingTitle, look::HOME_TILE_WORK_REPAIRING),
         WorkState::Landing => (Word::HomeWorkLanding, Word::HomeWorkLandingTitle, look::HOME_TILE_WORK_LANDING),
         WorkState::Moving => (Word::HomeWorkMoving, Word::HomeWorkMovingTitle, look::HOME_TILE_WORK_MOVING),
@@ -152,7 +149,7 @@ fn tasks(
     refused: Option<jig_client::TooLarge>,
     budgets: Budgets,
 ) {
-    let address = Address::Tasks { project, task: None, view: TasksView::all() };
+    let address = Address::Tasks { project, task: None, view: TasksView::all(), raw: false };
     let mut tile = Tile::new(w, Word::HomeTasks, address);
     if refused.is_none()
         && let Some(counts) = counts
@@ -341,7 +338,7 @@ struct Tile {
     landed: bool,
     work_signal: bool,
     tasks: Option<Tasks>,
-    hours: Option<Today>,
+    hours: Option<Landed>,
 }
 
 #[derive(Debug)]
@@ -380,7 +377,7 @@ impl Tile {
             number: Box::default(),
             lines: List::with_capacity(slots),
             lines_style,
-            landed: word == Word::HomeLandedToday,
+            landed: word == Word::HomeLandedLast24Hours,
             work_signal: false,
             tasks: None,
             hours: None,
@@ -435,8 +432,8 @@ impl Tile {
         b.close();
         b.open(Role::Slot);
         b.style(self.lines_style);
-        if let Some(today) = &self.hours {
-            hours(b, w, today);
+        if let Some(landed) = &self.hours {
+            hours(b, w, landed);
         }
         for line in &self.lines {
             let hint = if let LineLook::Work { title, .. } = line.look { Some(w.say(title, &[])) } else { None };
@@ -532,14 +529,14 @@ fn browser_line(b: &mut Builder, words: &[u8], line: LineLook, title: Option<&[u
     b.close();
 }
 
-fn hours(b: &mut Builder, w: &Words, today: &Today) {
-    let peak = today.hours.into_iter().max().unwrap_or(0).max(1);
+fn hours(b: &mut Builder, w: &Words, landed: &Landed) {
+    let peak = landed.hours.into_iter().max().unwrap_or(0).max(1);
     b.open(Role::Slot);
     b.style(look::HOME_TILE_HOURS);
-    for (hour, count) in today.hours.into_iter().enumerate() {
+    for (hour, count) in landed.hours.into_iter().enumerate() {
         b.open(Role::Meter);
         b.style(look::HOME_TILE_HOUR);
-        if let Some(read) = &today.read
+        if let Some(read) = &landed.read
             && hour >= read.hour
         {
             b.style(look::HOME_TILE_AFTER_READ);

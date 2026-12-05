@@ -72,7 +72,7 @@ fn turn_messages(value: &c::Turn) -> Result<List<t::Message>, w::Problem> {
         };
         let mut blocks = Vec::new();
         for block_source in &message.blocks {
-            let block = turn_block(block_source)?;
+            let Some(block) = turn_block(block_source)? else { continue };
             blocks.push(block);
             if let c::Block::Call(call) = block_source
                 && let Some(outcome) = &call.outcome
@@ -86,9 +86,10 @@ fn turn_messages(value: &c::Turn) -> Result<List<t::Message>, w::Problem> {
     Ok(List::from_boxed(messages.into_boxed_slice()))
 }
 
-fn turn_block(block_source: &c::Block) -> Result<t::Block, w::Problem> {
+fn turn_block(block_source: &c::Block) -> Result<Option<t::Block>, w::Problem> {
     let limits = &t::CEILINGS;
-    Ok(match block_source {
+    Ok(Some(match block_source {
+        c::Block::Thinking(_) => return Ok(None),
         c::Block::Text(value) => t::Block::Text(t::Text { text: bytes::copy_of(value.bytes()), replay: None }),
         c::Block::Call(value) => t::Block::Call(t::Call {
             id: bytes::copy_of(skein_lib::Decimal::of(value.number).as_bytes()),
@@ -108,5 +109,5 @@ fn turn_block(block_source: &c::Block) -> Result<t::Block, w::Problem> {
                 bytes: vec![0; usize::try_from(*size).map_err(|_| problem())?].into_boxed_slice(),
             })
         }
-    })
+    }))
 }

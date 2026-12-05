@@ -79,7 +79,7 @@ pub(super) fn park_with_reply(task: &mut Task, party: u64, reply: &[u8]) -> Chan
     };
     Change::Source(Source {
         party,
-        read: Read::Activity { task: task.chip.task, before: None },
+        read: Read::Activity { task: task.chip.task, before: None, thinking: false },
         rows: Rows::Activity(vec![fixture::turn_event(
             task.chip.task,
             1,
@@ -188,7 +188,8 @@ pub(super) fn request(front: &mut Scripted, party: u64, ask: &Ask, wall: Wall) {
                 .iter()
                 .find_map(|source| match &source.rows {
                     Rows::Activity(rows)
-                        if source.party == party && source.read == (Read::Activity { task: *task, before: None }) =>
+                        if source.party == party
+                            && source.read == (Read::Activity { task: *task, before: None, thinking: false }) =>
                     {
                         Some(rows.clone())
                     }
@@ -223,7 +224,7 @@ pub(super) fn request(front: &mut Scripted, party: u64, ask: &Ask, wall: Wall) {
                     },
                     Change::Source(Source {
                         party,
-                        read: Read::Activity { task: *task, before: None },
+                        read: Read::Activity { task: *task, before: None, thinking: false },
                         rows: Rows::Activity(rows),
                     }),
                 ],
@@ -280,7 +281,7 @@ fn proposal_for(front: &mut Scripted, proposer: u64, holders: &[u64], words: &[u
         }),
         Change::Source(Source {
             party: proposer,
-            read: Read::Activity { task: 1, before: None },
+            read: Read::Activity { task: 1, before: None, thinking: false },
             rows: Rows::Activity(vec![
                 DecodedActivityLine {
                     source: Box::new(ActivityLine {
@@ -377,7 +378,7 @@ fn proposal_request(front: &mut Scripted, party: u64, ask: &Ask) -> bool {
         .truth()
         .sources
         .iter()
-        .find(|source| source.read == (Read::Activity { task, before: None }))
+        .find(|source| source.read == (Read::Activity { task, before: None, thinking: false }))
         .expect("proposal activity")
         .clone();
     let Rows::Activity(rows) = &mut source.rows else { unreachable!("activity source") };

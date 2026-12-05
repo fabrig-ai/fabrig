@@ -434,7 +434,13 @@ impl Machine {
         }
     }
 
-    fn send(&mut self, token: Token, frame: Frame, above: &mut Queue<Event>) {
+    /// Check a measured frame against peer terms and current queue room without sending it.
+    #[must_use]
+    pub fn takes_frame(&self, frame: &Frame) -> bool {
+        self.send_admission(frame).is_ok()
+    }
+
+    fn send_admission(&self, frame: &Frame) -> Result<(), Unsent> {
         let terms = match self.phase {
             Ready { ref peer } if !self.right.failed() => peer,
             Phase::Idle
@@ -447,11 +453,14 @@ impl Machine {
             | Finished { .. }
             | Phase::Closing { .. }
             | Phase::Closed => {
-                above.push(Event::Unsent { token, why: Unsent::Closed });
-                return;
+                return Err(Unsent::Closed);
             }
         };
-        match admit(&self.schema, self.role, terms, self.room(), &frame) {
+        admit(&self.schema, self.role, terms, self.room(), frame)
+    }
+
+    fn send(&mut self, token: Token, frame: Frame, above: &mut Queue<Event>) {
+        match self.send_admission(&frame) {
             Ok(()) => {
                 self.used_bytes = self.used_bytes.checked_add(frame.wire_len()).expect("admission checked byte room");
                 self.used_frames = self.used_frames.checked_add(1).expect("admission checked frame room");

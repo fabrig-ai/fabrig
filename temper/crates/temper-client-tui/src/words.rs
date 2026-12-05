@@ -176,6 +176,42 @@ pub enum Word {
     PaneOpens,
     PaneWidens,
     PaneFolds,
+    CopyHead,
+    CopyHeadUnknown,
+    CopyFrom,
+    CopyAt,
+    CopyFileOne,
+    CopyFileMany,
+    CopyFilesCut,
+    CopyShowsIt,
+    CopyShowsThem,
+    CopySince,
+    CopyScroll,
+    CopyInChange,
+    CopyLanded,
+    CopyMoves,
+    CopyItsBranch,
+    CopyConflict,
+    CopyConflictsOne,
+    CopyConflictsMany,
+    CopyBinary,
+    CopyCountCut,
+    CopyMovedFrom,
+    CopyListCut,
+    CopyNothing,
+    CopyTurn,
+    CopyWorkingTurn,
+    CopyTurnEmpty,
+    CopyWorkingEmpty,
+    CopyTurnUnknown,
+    CopyHunkLine,
+    CopyHunkRemoved,
+    CopyNoLinesOne,
+    CopyNoLinesMany,
+    CopyMovedUnchanged,
+    CopyDiffCut,
+    CopyJoinEnd,
+    CopyJoinMiddle,
     StartingBox,
     FailedBox,
     FailedBoxHint,
@@ -280,7 +316,7 @@ pub enum Word {
     SendOverOne,
     SendOver,
 }
-pub(crate) const ALL: [Word; 269] = [
+pub(crate) const ALL: [Word; 305] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -449,6 +485,42 @@ pub(crate) const ALL: [Word; 269] = [
     Word::PaneOpens,
     Word::PaneWidens,
     Word::PaneFolds,
+    Word::CopyHead,
+    Word::CopyHeadUnknown,
+    Word::CopyFrom,
+    Word::CopyAt,
+    Word::CopyFileOne,
+    Word::CopyFileMany,
+    Word::CopyFilesCut,
+    Word::CopyShowsIt,
+    Word::CopyShowsThem,
+    Word::CopySince,
+    Word::CopyScroll,
+    Word::CopyInChange,
+    Word::CopyLanded,
+    Word::CopyMoves,
+    Word::CopyItsBranch,
+    Word::CopyConflict,
+    Word::CopyConflictsOne,
+    Word::CopyConflictsMany,
+    Word::CopyBinary,
+    Word::CopyCountCut,
+    Word::CopyMovedFrom,
+    Word::CopyListCut,
+    Word::CopyNothing,
+    Word::CopyTurn,
+    Word::CopyWorkingTurn,
+    Word::CopyTurnEmpty,
+    Word::CopyWorkingEmpty,
+    Word::CopyTurnUnknown,
+    Word::CopyHunkLine,
+    Word::CopyHunkRemoved,
+    Word::CopyNoLinesOne,
+    Word::CopyNoLinesMany,
+    Word::CopyMovedUnchanged,
+    Word::CopyDiffCut,
+    Word::CopyJoinEnd,
+    Word::CopyJoinMiddle,
     Word::StartingBox,
     Word::FailedBox,
     Word::FailedBoxHint,
@@ -570,6 +642,8 @@ enum Slot {
     Step,
     Label,
     Title,
+    CopyName,
+    CopyPath,
     LogLine,
     End,
 }
@@ -589,6 +663,8 @@ impl Slot {
             | Self::Step
             | Self::Label
             | Self::Title
+            | Self::CopyName
+            | Self::CopyPath
             | Self::LogLine
             | Self::End => HoleKind::Name,
         }
@@ -599,6 +675,19 @@ impl Slot {
             Self::LogLine => crate::limits::LOG_LINE.saturating_mul(3),
             Self::End => 40,
             Self::Title => domain.client.domain.text,
+            Self::CopyName => {
+                let forge = &temper_client_protocol_wire::v1::CEILINGS;
+                domain.client.domain.text.max(forge.adoption_name).max(forge.adoption_landing_some).saturating_mul(3)
+            }
+            Self::CopyPath => {
+                let forge = &temper_client_protocol_wire::v1::CEILINGS;
+                forge
+                    .copy_changed_file_path
+                    .max(forge.copy_renamed_from)
+                    .max(forge.copy_changes_cut_some)
+                    .max(forge.copy_changes_diff_cut_some)
+                    .saturating_mul(3)
+            }
             Self::Address => 267,
             Self::Code => 9,
             Self::ApprovalAddress => APPROVAL_ADDRESS,
@@ -616,21 +705,21 @@ impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps each phrase number stable")]
     const fn number(self) -> u16 {
         match self {
-            Self::ChatsTab => 377,
-            Self::TeamTab => 378,
-            Self::BriefTab => 379,
-            Self::TabSwitches => 380,
-            Self::MoreAbove => 381,
-            Self::MoreBelow => 382,
-            Self::MoreClosed => 383,
-            Self::ShowClosed => 384,
-            Self::HideClosed => 385,
-            Self::NoOpenChats => 386,
-            Self::ClosedHead => 387,
-            Self::NoRoleWorks => 388,
-            Self::ReadingBrief => 389,
-            Self::YourGoals => 390,
-            Self::GoalTasks => 391,
+            Self::ChatsTab => 413,
+            Self::TeamTab => 414,
+            Self::BriefTab => 415,
+            Self::TabSwitches => 416,
+            Self::MoreAbove => 417,
+            Self::MoreBelow => 418,
+            Self::MoreClosed => 419,
+            Self::ShowClosed => 420,
+            Self::HideClosed => 421,
+            Self::NoOpenChats => 422,
+            Self::ClosedHead => 423,
+            Self::NoRoleWorks => 424,
+            Self::ReadingBrief => 425,
+            Self::YourGoals => 426,
+            Self::GoalTasks => 427,
             Self::Title => 0,
             Self::State => 1,
             Self::QuitKeys => 3,
@@ -770,6 +859,42 @@ impl Word {
             Self::PaneOpens => 137,
             Self::PaneWidens => 138,
             Self::PaneFolds => 139,
+            Self::CopyHead => 377,
+            Self::CopyHeadUnknown => 378,
+            Self::CopyFrom => 379,
+            Self::CopyAt => 380,
+            Self::CopyFileOne => 381,
+            Self::CopyFileMany => 382,
+            Self::CopyFilesCut => 383,
+            Self::CopyShowsIt => 384,
+            Self::CopyShowsThem => 385,
+            Self::CopySince => 386,
+            Self::CopyScroll => 387,
+            Self::CopyInChange => 388,
+            Self::CopyLanded => 389,
+            Self::CopyMoves => 390,
+            Self::CopyItsBranch => 391,
+            Self::CopyConflict => 392,
+            Self::CopyConflictsOne => 393,
+            Self::CopyConflictsMany => 394,
+            Self::CopyBinary => 395,
+            Self::CopyCountCut => 396,
+            Self::CopyMovedFrom => 397,
+            Self::CopyListCut => 398,
+            Self::CopyNothing => 399,
+            Self::CopyTurn => 400,
+            Self::CopyWorkingTurn => 401,
+            Self::CopyTurnEmpty => 402,
+            Self::CopyWorkingEmpty => 403,
+            Self::CopyTurnUnknown => 404,
+            Self::CopyHunkLine => 405,
+            Self::CopyHunkRemoved => 406,
+            Self::CopyNoLinesOne => 407,
+            Self::CopyNoLinesMany => 408,
+            Self::CopyMovedUnchanged => 409,
+            Self::CopyDiffCut => 410,
+            Self::CopyJoinEnd => 411,
+            Self::CopyJoinMiddle => 412,
             Self::StartingBox => 145,
             Self::FailedBox => 146,
             Self::FailedBoxHint => 147,
@@ -956,6 +1081,42 @@ impl Word {
             Self::ReadingBrief => (&[b"Reading ", b"'s brief\xe2\x80\xa6"], &[Slot::Title]),
             Self::YourGoals => (&[b"Your goals"], &[]),
             Self::GoalTasks => (&[b"", b" of ", b" tasks"], &[Slot::Number, Slot::Number]),
+            Self::CopyHead => (&[b"Its copy of ", b""], &[Slot::CopyName]),
+            Self::CopyHeadUnknown => (&[b"Its copy"], &[]),
+            Self::CopyFrom => (&[b"from ", b" at ", b""], &[Slot::CopyName, Slot::Label]),
+            Self::CopyAt => (&[b"at ", b""], &[Slot::Label]),
+            Self::CopyFileOne => (&[b"1 file changed"], &[]),
+            Self::CopyFileMany => (&[b"", b" files changed"], &[Slot::Number]),
+            Self::CopyFilesCut => (&[b"more than ", b" files changed"], &[Slot::Number]),
+            Self::CopyShowsIt => (&[b"Ctrl-o shows it"], &[]),
+            Self::CopyShowsThem => (&[b"Ctrl-o shows them"], &[]),
+            Self::CopySince => (&[b"since ", b""], &[Slot::CopyName]),
+            Self::CopyScroll => (&[b"PgUp PgDn scroll"], &[]),
+            Self::CopyInChange => (&[b"In change ", b", ", b""], &[Slot::Label, Slot::State]),
+            Self::CopyLanded => (&[b"Landed in ", b" as ", b"."], &[Slot::CopyName, Slot::Label]),
+            Self::CopyMoves => (&[b" The copy moves onto ", b" at its next turn."], &[Slot::CopyName]),
+            Self::CopyItsBranch => (&[b"its branch"], &[]),
+            Self::CopyConflict => (&[b"Couldn't move onto ", b": "], &[Slot::CopyName]),
+            Self::CopyConflictsOne => (&[b" conflicts. The copy stays at ", b"."], &[Slot::Label]),
+            Self::CopyConflictsMany => (&[b" conflict. The copy stays at ", b"."], &[Slot::Label]),
+            Self::CopyBinary => (&[b"binary"], &[]),
+            Self::CopyCountCut => (&[b"too long to count"], &[]),
+            Self::CopyMovedFrom => (&[b"moved from ", b""], &[Slot::CopyPath]),
+            Self::CopyListCut => (&[b"The list stops at ", b": ", b" files shown."], &[Slot::CopyPath, Slot::Number]),
+            Self::CopyNothing => (&[b"Nothing changed since ", b"."], &[Slot::CopyName]),
+            Self::CopyTurn => (&[b"The last turn"], &[]),
+            Self::CopyWorkingTurn => (&[b"This turn, so far"], &[]),
+            Self::CopyTurnEmpty => (&[b"The last turn changed no file."], &[]),
+            Self::CopyWorkingEmpty => (&[b"This turn has changed no file yet."], &[]),
+            Self::CopyTurnUnknown => (&[b"The last turn shows from the next one."], &[]),
+            Self::CopyHunkLine => (&[b"line ", b""], &[Slot::Number]),
+            Self::CopyHunkRemoved => (&[b"removed"], &[]),
+            Self::CopyNoLinesOne => (&[b" has no lines to show here."], &[]),
+            Self::CopyNoLinesMany => (&[b" have no lines to show here."], &[]),
+            Self::CopyMovedUnchanged => (&[b" moved unchanged."], &[]),
+            Self::CopyDiffCut => (&[b"The diff stops in ", b"."], &[Slot::CopyPath]),
+            Self::CopyJoinEnd => (&[b" and "], &[]),
+            Self::CopyJoinMiddle => (&[b", "], &[]),
             Self::Asked => (&[b"asked ", b""], &[Slot::Span]),
             Self::LendLine => (&[b"temper: Claude Code signs in here. Approve it on Anthropic's page, in the tab it opens; if that page shows a code, paste it here. temper comes back when it's done, or when you press Cancel in the browser."], &[]),
             Self::LoginSignedIn => (&[b"Claude Code signed in"], &[]),
@@ -1204,11 +1365,14 @@ impl Words {
         let mut phrases = List::with_capacity(count);
         let mut literal_bytes = 0_u32;
         let mut segment_count = 0_u32;
+        let mut hole_bytes = 0_u32;
         for word in ALL {
             let (parts, names) = word.english();
             let mut holes = List::with_capacity(2);
             for name in names {
-                holes.push(HoleShape { kind: name.kind(), bytes: name.bytes(domain) }).expect("at most two holes");
+                let bytes = name.bytes(domain);
+                hole_bytes = hole_bytes.max(bytes);
+                holes.push(HoleShape { kind: name.kind(), bytes }).expect("at most two holes");
             }
             let mut segments = List::with_capacity(5);
             for (index, part) in parts.iter().enumerate() {
@@ -1268,7 +1432,7 @@ impl Words {
             holes: 2,
             segments: segment_count,
             text_bytes: literal_bytes,
-            hole_bytes: domain.client.domain.text.max(98).max(Slot::LogLine.bytes(domain)),
+            hole_bytes,
         };
         Ok((shapes, language, limits))
     }

@@ -20,6 +20,8 @@ use temper_client_protocol_wire::{
     v1::{self as w, Record},
 };
 
+mod changes;
+
 const LAND: &[u8] = b"Land what you and the agent made";
 const WRITE: &[u8] = b"Retry a short io_uring write once";
 const READ: &[u8] = b"Retry a short io_uring read once";
@@ -552,7 +554,7 @@ fn a_copy_introduces_its_repository_base_and_exits_before_the_request() {
         (c::CopyRead::Waiting, HOME, None),
         (c::CopyRead::None, HOME, None),
     ] {
-        let view = drawn(c::CopyFixture { read, home });
+        let view = drawn(c::CopyFixture::new(read, home));
         let tree = view.tree();
         let expected_log = if let Some(expected) = expected {
             let intro = f::find(tree, Role::Paragraph, expected.as_bytes());
@@ -581,7 +583,7 @@ fn a_copy_introduces_its_repository_base_and_exits_before_the_request() {
 #[test]
 fn a_copy_changes_quiet_line_begins_with_its_task_and_state() {
     for change in [false, true] {
-        let view = drawn(c::CopyFixture { read: held(&[], change), home: HOME });
+        let view = drawn(c::CopyFixture::new(held(&[], change), HOME));
         let tree = view.tree();
         let right = f::text(tree, f::bottom_halves(tree).1);
         assert_eq!(right.starts_with("T15 · landing".as_bytes()), change);

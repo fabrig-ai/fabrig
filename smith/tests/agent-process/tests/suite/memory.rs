@@ -96,6 +96,7 @@ fn every_conversation_open_with_the_pool_full_stays_under_the_ceiling() {
                 credential: call.credential,
                 deadlines: Deadlines::none(),
                 drop_reasoning: false,
+                reasoning_summary: true,
             },
             &mut up,
             &mut io,

@@ -124,10 +124,8 @@ pub fn document(
             }
         },
         reads::Answer::Ended(value) => match &value.value {
-            reads::EndedValue::WithheldTurn(record) => {
-                w::ReadValue::Turn(super::activity::archive(record, Some(private), limits)?)
-            }
-            reads::EndedValue::Turn(record) => w::ReadValue::Turn(super::activity::archive(record, None, limits)?),
+            reads::EndedValue::WithheldTurn(record) => super::activity::named(record, Some(private), limits)?,
+            reads::EndedValue::Turn(record) => super::activity::named(record, None, limits)?,
             reads::EndedValue::Task { .. }
             | reads::EndedValue::Proposal(_)
             | reads::EndedValue::PartyProposal(_)

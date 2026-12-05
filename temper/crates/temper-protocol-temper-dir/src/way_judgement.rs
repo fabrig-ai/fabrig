@@ -1,7 +1,7 @@
 //! Links from way files into the tree (temper/docs/design/protocol/way-file.md, 9).
 use crate::reading::{Format, Held, Kept, Reading};
 use crate::{
-    AgentCharter, CHARTERS, DeploymentCharters, Executor, ExitKind, Name, Recipe, Take, WAYS, WAYS_TOML, exit_kind,
+    AgentCharter, CHARTERS, DeploymentCharters, Executor, ExitKind, Name, Recipe, WAYS, WAYS_TOML, exit_kind,
     lands_first, read_way,
 };
 use jig_domain_core_vocabulary::people::settings::is_name;
@@ -159,7 +159,7 @@ fn check_default(file: &mut File, tree: &Reading, default: Option<&[u8]>) {
     if let Some(name) = default
         && let Some(body) = way_body(tree, name)
         && let Ok(parsed) = read_way(name, body)
-        && parsed.takes.contains(&Take::Diff)
+        && exit_kind(&parsed) == Some(ExitKind::Landing)
     {
         let at = file.at(file.root(), b"default");
         file.faults_mut().add(at, bytes::concat(&[b"`default` names `", name, b"`, which needs code handed in"]));

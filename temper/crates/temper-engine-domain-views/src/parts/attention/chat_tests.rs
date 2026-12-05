@@ -1,4 +1,5 @@
 use super::*;
+use jig_domain_contract::parts::LiveGoal;
 use jig_domain_core::{
     Core, Limits, PartsAsk,
     documents::{MadePart, PartAsk},
@@ -135,8 +136,12 @@ fn held(cause: change::Cause, since: Wall) -> change::State {
 }
 
 fn read(core: &Core, forge: &forge::Domain, row: TaskLine) -> w::ChangePart {
-    let mut memory = Memory::new();
     let facts = facts(core, &row);
+    read_facts(forge, row, facts)
+}
+
+fn read_facts(forge: &forge::Domain, row: TaskLine, facts: TaskFacts) -> w::ChangePart {
+    let mut memory = Memory::new();
     let ask = PartsAsk {
         token: Token::new(1),
         party: PARTY,
@@ -174,7 +179,7 @@ fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
             }
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => None,
         };
-        descendants.push(Descendant { task: number, hold, decision: None }).unwrap();
+        descendants.push(Descendant { task: number, hold, decision: None, live_goal: None }).unwrap();
     }
     let task = core.tasks.task(row.chip.number).unwrap();
     TaskFacts {
@@ -188,6 +193,7 @@ fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
         question: None,
         requester_numbers: Box::new([]),
         goal: None,
+        live_goal: None,
         milestone: None,
         concluded_at: None,
         pending: Box::new([]),
@@ -204,6 +210,13 @@ fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
 fn chat_line(core: &Core, limits: &Limits) -> TaskLine {
     let row = core.tasks.task(CHAT).expect("live chat");
     d::task_line(core, limits, PARTY, row, None).expect("visible chat")
+}
+
+fn chat_facts() -> (TaskLine, TaskFacts) {
+    let (core, limits) = chat();
+    let row = chat_line(&core, &limits);
+    let facts = facts(&core, &row);
+    (row, facts)
 }
 
 #[test]
@@ -247,6 +260,71 @@ fn a_chat_joins_its_changes_and_their_live_tasks_in_attention_order() {
     let got = read(&core, &forge, chat_line(&core, &limits)).attention;
     let Some(w::Attention::Held(held)) = got else { unreachable!("the delegate's hold outranks the repair: {got:?}") };
     assert_eq!((held.task, held.since), (DELEGATE, OLDEST.as_nanos()));
+}
+
+#[test]
+fn a_nested_task_hold_repairs_only_with_its_own_goal_or_closer() {
+    const GOAL: LiveGoal = LiveGoal { task: CHAT, hold: None, closer: Some(FIRST) };
+    const GOAL_PAUSED: TaskHold = TaskHold { why: tasks::Hold::Placed { hold: 1 }, since: NOW };
+    let (mut core, limits) = chat();
+    let env = Env { now: Time::ZERO, wall: OLDEST, limits: limits.tasks };
+    task(&mut core, &env, tasks::Event::HoldTask { task: DELEGATE, why: tasks::Hold::EffectFailed });
+    let row = chat_line(&core, &limits);
+    let facts = facts(&core, &row);
+    let forge = changes(PROJECT, PRODUCING, PRODUCING);
+    for (goal_hold, decision, repairing) in [
+        (None, HoldDecision::Task(CHAT), true),
+        (None, HoldDecision::Task(FIRST), true),
+        (None, HoldDecision::Task(SECOND), false),
+        (None, HoldDecision::Rejected, false),
+        (None, HoldDecision::OutsideProject, false),
+        (Some(GOAL_PAUSED), HoldDecision::Task(FIRST), false),
+    ] {
+        let mut facts = facts.clone();
+        facts.hold = goal_hold;
+        let child = facts.descendants.get_mut(2).expect("nested task");
+        child.live_goal = Some(LiveGoal { hold: goal_hold, ..GOAL });
+        child.decision = Some(decision);
+        let got = read_facts(&forge, row.clone(), facts).attention;
+        let (repair, payload) = match got {
+            Some(w::Attention::HeldRepairing(payload)) => (true, payload),
+            Some(w::Attention::Held(payload)) => (false, payload),
+            other => panic!("expected the task's hold: {other:?}"),
+        };
+        assert_eq!(repair, repairing, "{decision:?}");
+        assert_eq!((payload.task, payload.since), (DELEGATE, OLDEST.as_nanos()));
+        assert_eq!(
+            temper_client_domain::parts::decode_hold_category(&payload.hold),
+            Some(jig_client::contract::HoldCategory::EffectFailed),
+        );
+    }
+}
+
+#[test]
+fn an_older_placed_hold_does_not_hide_an_unresolved_hold() {
+    const PLACED: u64 = 1;
+    let (row, mut facts) = chat_facts();
+    let child = facts.descendants.get_mut(0).expect("first change");
+    child.hold = Some(TaskHold { why: tasks::Hold::Placed { hold: PLACED }, since: OLDEST });
+    let forge = changes(PROJECT, PRODUCING, held(change::Cause::Failed, NOW));
+    assert_eq!(
+        read_facts(&forge, row, facts).attention,
+        Some(w::Attention::ForgeHeld(w::AttentionForgeHeld { since: NOW.as_nanos(), hold: w::Hold::Failed })),
+    );
+}
+
+#[test]
+fn an_independent_forge_hold_is_not_relabelled_as_repairing() {
+    let (row, mut facts) = chat_facts();
+    let child = facts.descendants.get_mut(0).expect("first change");
+    child.hold = Some(TaskHold { why: tasks::Hold::Budget, since: OLDEST });
+    child.live_goal = Some(LiveGoal { task: CHAT, hold: None, closer: None });
+    child.decision = Some(HoldDecision::Task(CHAT));
+    let forge = changes(PROJECT, held(change::Cause::Failed, NOW), PRODUCING);
+    assert_eq!(
+        read_facts(&forge, row, facts).attention,
+        Some(w::Attention::ForgeHeld(w::AttentionForgeHeld { since: NOW.as_nanos(), hold: w::Hold::Failed })),
+    );
 }
 
 #[test]
@@ -307,13 +385,12 @@ fn a_goals_change_part_does_not_carry_its_failure_or_reds() {
 
 fn refused_close() -> (forge::Domain, TaskLine, TaskFacts) {
     use temper_engine_domain_forge_closer as c;
-    let (core, limits) = chat();
-    let row = chat_line(&core, &limits);
-    let mut facts = facts(&core, &row);
+    let (row, mut facts) = chat_facts();
     let child = facts.descendants.get_mut(2).expect("close change under its closer");
     assert_eq!(child.task, DELEGATE);
     child.hold = Some(TaskHold { why: tasks::Hold::EffectFailed, since: OLDEST });
     child.decision = Some(HoldDecision::Task(CHAT));
+    child.live_goal = Some(LiveGoal { task: CHAT, hold: None, closer: Some(FIRST) });
     let mut forge = changes(PROJECT, PRODUCING, PRODUCING);
     let env = Env { now: Time::ZERO, wall: NOW, limits: temper_engine_step_kit::start::limits().forge };
     let mut out = Queue::uncapped();
@@ -342,6 +419,15 @@ fn refused_close() -> (forge::Domain, TaskLine, TaskFacts) {
     };
     forge::step(&mut forge, &env, forge::Event::Restore { record: forge::Stored::Closer(closer) }, &mut out);
     (forge, row, facts)
+}
+
+#[test]
+fn a_refused_close_keeps_its_special_reason_while_routing() {
+    let (forge, row, mut facts) = refused_close();
+    facts.descendants.get_mut(2).expect("close change").decision = None;
+    let got = read_facts(&forge, row, facts).attention;
+    let Some(w::Attention::CloseRepairing(repair)) = got else { panic!("expected close-specific repair: {got:?}") };
+    assert_eq!(repair.refusal, Some(w::CloseFailures { names: List::with_capacity(0), more: 0 }));
 }
 
 #[test]

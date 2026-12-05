@@ -145,6 +145,15 @@ pub struct TaskHold {
     pub since: Wall,
 }
 
+/// A live goal in the row's project, with its current hold and live closer.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct LiveGoal {
+    pub task: u64,
+    pub hold: Option<TaskHold>,
+    /// The goal's closer, only while live in the same project.
+    pub closer: Option<u64>,
+}
+
 /// A task in a requester chain or among direct delegates.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RelatedTask {
@@ -202,7 +211,10 @@ pub struct TaskFacts {
     pub question: Option<Box<QuestionNeed>>,
     /// Kept ancestry, even where retention left no words for an ancestor.
     pub requester_numbers: Box<[u64]>,
+    /// Placement, which may name a goal no longer live.
     pub goal: Option<u64>,
+    /// Facts only when the nearest goal is live in this project.
+    pub live_goal: Option<LiveGoal>,
     pub milestone: Option<u64>,
     pub concluded_at: Option<Wall>,
     /// Exact waiting-on task numbers in engine order, independent of the visible line limit.
@@ -229,6 +241,8 @@ pub struct Descendant {
     pub hold: Option<TaskHold>,
     /// Absent when the current hold has no waiting holder or rejection.
     pub decision: Option<HoldDecision>,
+    /// The descendant's own nearest goal, not necessarily the selected row's.
+    pub live_goal: Option<LiveGoal>,
 }
 
 /// The decision on a descendant's current hold, without identities outside the project's tasks.

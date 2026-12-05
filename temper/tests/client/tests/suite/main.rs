@@ -52,6 +52,7 @@ mod stories;
 mod task;
 mod task_tree;
 mod tasks_census;
+mod tasks_thinking;
 mod team;
 mod terminal;
 mod terminal_approval;

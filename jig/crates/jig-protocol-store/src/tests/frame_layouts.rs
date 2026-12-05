@@ -301,6 +301,63 @@ fn the_real_smith_set_converts_kept_version_seven_on_read() {
 }
 
 #[test]
+fn a_selected_registered_frame_needs_its_whole_physical_body_before_sizing() {
+    use smith_protocol_channel_fixtures::transcript::{SUMMARY_MARKER, responses_turn};
+
+    const REAL: OwnerSets = OwnerSets { sets: &[crate::owners::SMITH_SET] };
+    let ordinary = responses_turn(b"said", "", 1);
+    let archived = responses_turn(b"said", SUMMARY_MARKER, 1);
+    let budget = len_u64(frames::frame(6, &ordinary).len());
+    let bytes = frames::frame(6, &archived);
+    let mut bad_crc = bytes.to_vec();
+    let crc = bad_crc.len() - 8;
+    bad_crc[crc] ^= 1;
+    for (image, valid) in [(bytes.as_ref(), true), (bad_crc.as_slice(), false), (&bytes[..bytes.len() - 1], false)] {
+        let (mut disk, mut store) = scene_with_schemas(image, REAL, older_smith_text(), &[]);
+        let events = disk.request(&mut store, request(0, budget));
+        if valid {
+            assert_eq!(payload(&events), ordinary.as_ref());
+        } else {
+            assert!(unread(&events), "physical integrity precedes a logical cut: {events:?}");
+        }
+        assert_eq!(disk.bytes(PATH).as_ref(), image);
+    }
+}
+
+#[test]
+fn a_restored_part_has_ordinary_bytes_without_rewriting_the_map() {
+    use smith_protocol_channel_fixtures::transcript::{SUMMARY_MARKER, responses_turn};
+
+    let ordinary = responses_turn(b"carried words", "", 1);
+    let archived = responses_turn(b"carried words", SUMMARY_MARKER, 1);
+    let part = domain::PartRecord {
+        key: domain::PartKey { task: 21, attempt: 2, number: 3 },
+        turn: 4,
+        thread: 0,
+        call: 5,
+        kind: jig_domain_link::PartKind::Answer,
+        body: archived,
+    };
+    let row = domain::Record::Core(domain::CoreRecord::Part(part.clone()));
+    let key = keys::encode(&row.key(), fixtures::KEY_LIMIT).unwrap();
+    let mut store = fixtures::opened();
+    fixtures::committed(&mut store, Box::new([fixtures::header(1), fixtures::save(row.clone())]));
+    let before = fixtures::get_kv(&mut store, &key).unwrap();
+    let budget = len_u64(before.len()) - len_u64(part.body.len()) + len_u64(ordinary.len());
+    let result =
+        crate::restore::page(&mut store, crate::Restore::Jig(Box::new([domain::RestoreRange::Core])), None, 1, budget)
+            .expect("ordinary part fits its exact restore page");
+    let [crate::restore::Item::Row(crate::Row::Jig(domain::Record::Core(domain::CoreRecord::Part(loaded))))] =
+        result.items.as_ref()
+    else {
+        panic!("the part is restored")
+    };
+    assert_eq!(loaded, &domain::PartRecord { body: ordinary, ..part });
+    assert_eq!(result.next, None);
+    assert_eq!(fixtures::get_kv(&mut store, &key).as_deref(), Some(before.as_ref()));
+}
+
+#[test]
 fn every_read_kind_converts_each_kept_frame_without_writing() {
     const KINDS: u8 = 6; // resume, point, activity, page, tail's window path, party point
     for body in [5, 6] {

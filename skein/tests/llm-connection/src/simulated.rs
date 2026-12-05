@@ -119,6 +119,7 @@ impl Client {
                 &env,
                 Request::Start {
                     drop_reasoning: false,
+                    reasoning_summary: true,
                     call: token,
                     endpoint: 0,
                     prompt,

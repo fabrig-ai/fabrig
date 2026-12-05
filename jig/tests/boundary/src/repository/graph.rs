@@ -210,8 +210,8 @@ pub fn client_transcript_is_the_client_only_smith_link(input: &Inventory<'_>) {
             dependencies.sort();
             assert_eq!(
                 dependencies,
-                ["jig-client-domain", "skein-lib", "smith-transcript"],
-                "transcript links only its three roles"
+                ["jig-client-domain", "skein-lib", "skein-llm", "smith-transcript"],
+                "transcript links its client vocabulary, bounded replay accessor and turn codec"
             );
         }
         for dependency in &manifest.dependencies {
@@ -454,7 +454,10 @@ pub(crate) fn smith_breaches(manifests: &[CrateManifest]) -> Vec<String> {
                 "jig-protocol-charter" => {
                     ["smith-domain-run", "smith-charter", "smith-channel"].contains(&dependency.as_str())
                 }
-                "jig-protocol-transcript" | "jig-protocol-store" => dependency == "smith-transcript",
+                "jig-protocol-transcript" => dependency == "smith-transcript",
+                // The store's ordinary archive sizing uses a sans-IO leaf: the turn
+                // vocabulary, skein replay and low-level helpers (goal contracts, section 5).
+                "jig-protocol-store" => ["smith-transcript", "smith-protocol-replay"].contains(&dependency.as_str()),
                 "jig-protocol-worker-wire" => {
                     ["smith-channel", "smith-charter", "smith-transcript"].contains(&dependency.as_str())
                 }

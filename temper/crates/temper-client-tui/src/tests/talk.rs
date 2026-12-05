@@ -274,7 +274,12 @@ fn the_talks_are_their_goldens() {
         footer.project = Some(b"vsr-rs".as_slice().into());
         // Use the chat tree's Markdown depth so the numbered list is parsed as one block.
         let mut view = chat::view();
-        view::signed(&mut view, &view::Signed { body: view::Body::Chat(part), foot: footer }, &mut Queue::uncapped());
+        view::signed(
+            &mut view,
+            &view::Signed { body: view::Body::Chat(part), foot: footer },
+            &root,
+            &mut Queue::uncapped(),
+        );
         views.push(view).unwrap();
     }
     let checks: Vec<_> = rows

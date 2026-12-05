@@ -166,7 +166,7 @@ impl Chat {
             subject: Watchable::Jig(c::Subject::Task { task }),
         }));
         let mut asking = Asking::new();
-        asking.ask(activity, c::Read::Activity { task, before: None }, out);
+        asking.ask(activity, c::Read::Activity { task, before: None, thinking: false }, out);
         Self {
             mode: Mode::Chat,
             talking: None,
@@ -233,6 +233,7 @@ impl Chat {
         self.draft_asking.fire(now, self.draft_read, out);
         self.request.fire(now, out);
         self.views.fire(now, out);
+        self.fire_copy_changes(now, out);
         for read in self.card_reads.iter_mut() {
             read.asking.fire(now, read.handle, out);
         }
@@ -243,6 +244,7 @@ impl Chat {
         let mut at = super::activity::earliest(self.asking.next_deadline(), self.draft_asking.next_deadline());
         at = super::activity::earliest(at, self.request.next_deadline());
         at = super::activity::earliest(at, self.views.next_deadline());
+        at = super::activity::earliest(at, self.copy_changes_deadline());
         at = super::activity::earliest(at, self.doing.deadline());
         for read in &self.card_reads {
             at = super::activity::earliest(at, read.asking.next_deadline());
@@ -691,7 +693,7 @@ impl Chat {
             ask_activity(
                 &mut self.asking,
                 self.activity,
-                Some(c::Read::Activity { task: self.task, before: None }),
+                Some(c::Read::Activity { task: self.task, before: None, thinking: false }),
                 out,
             );
         } else if why.transient() {
@@ -961,7 +963,7 @@ impl Chat {
                     match block {
                         c::Block::Call(call) => delegation::delegated(call, &mut called),
                         c::Block::Result { summary, .. } => delegation::results(summary.bytes(), &mut called),
-                        c::Block::Text(_) | c::Block::Opaque { .. } => continue,
+                        c::Block::Text(_) | c::Block::Thinking(_) | c::Block::Opaque { .. } => continue,
                     }
                     for task in &called {
                         if !tasks.as_slice().contains(task) && tasks.push(*task).is_err() {
@@ -1417,11 +1419,7 @@ impl Chat {
             Act::MessageWords { words } => {
                 (self.words, self.beyond) = super::composer::held(words, env.limits.client.domain.long_text);
             }
-            Act::Mode { mode } => {
-                if self.offers_draft(client) {
-                    self.mode = mode;
-                }
-            }
+            Act::Mode { mode } => self.set_mode(client, mode, out),
             Act::ShowSection { line } => {
                 if !self.offers_draft(client) {
                     return;
@@ -1517,6 +1515,7 @@ impl Chat {
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
+            | Act::TasksRaw
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::ClosedChats

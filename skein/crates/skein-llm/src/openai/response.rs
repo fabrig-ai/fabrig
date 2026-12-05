@@ -1,4 +1,5 @@
 pub(crate) mod reasoning;
+pub(crate) mod summary;
 
 use crate::Provider;
 use crate::openai::{
@@ -68,6 +69,7 @@ pub enum Event {
         index: u32,
         delta: Box<[u8]>,
     },
+    /// Peer-side encoding only; a received summary delta is progress.
     ReasoningDelta {
         index: u32,
         summary_index: u32,
@@ -131,6 +133,8 @@ pub struct StreamDecoder {
     bytes: u64,
     delta_bytes: u64,
     reasoning_bytes: u64,
+    summaries: summary::Store,
+    emitted: u32,
     detail_bytes: u32,
     tools: bool,
     refusal: bool,
@@ -146,10 +150,15 @@ enum ReasoningPolicy {
 }
 #[derive(Debug)]
 enum Opened {
-    Active { id: Box<[u8]>, kind: Box<[u8]>, items: Option<Box<[u8]>> },
+    Active { id: Box<[u8]>, kind: Box<[u8]>, items: Option<Run> },
     Tool { id: Box<[u8]>, call_id: Box<[u8]>, name: Box<[u8]>, input: List<u8>, bytes: u64, too_large: bool },
     Ready(Prepared),
     Emitted,
+}
+#[derive(Debug)]
+struct Run {
+    first: u32,
+    bytes: Box<[u8]>,
 }
 #[derive(Debug)]
 struct Prepared {
@@ -157,6 +166,7 @@ struct Prepared {
     tool: bool,
     refusal: bool,
     reasoning: bool,
+    first: Option<u32>,
 }
 #[derive(Debug)]
 struct Terminal {
@@ -181,6 +191,8 @@ impl StreamDecoder {
             bytes: 0,
             delta_bytes: 0,
             reasoning_bytes: 0,
+            summaries: summary::Store::new(limits),
+            emitted: 0,
             detail_bytes: limits.detail_bytes,
             tools: false,
             refusal: false,
@@ -195,13 +207,14 @@ impl StreamDecoder {
     /// Drain `has_ready()` before delivering another event. Events following
     /// a terminal outcome are ignored.
     pub fn event(&mut self, event: Event, limits: &Limits, wall: Wall, out: &mut Queue<Output>) {
-        self.received(event, None, limits, wall, out);
+        self.received(event, None, Box::new([]), limits, wall, out);
     }
 
     pub(crate) fn received(
         &mut self,
         event: Event,
         long: Option<u64>,
+        summary: Box<[u8]>,
         limits: &Limits,
         wall: Wall,
         out: &mut Queue<Output>,
@@ -214,7 +227,7 @@ impl StreamDecoder {
             return;
         }
         let before = out.len();
-        let result = self.accept(event, long, limits, wall, out);
+        let result = self.accept(event, long, summary, limits, wall, out);
         match result {
             Ok(()) => {
                 if out.len() == before {
@@ -260,7 +273,7 @@ impl StreamDecoder {
             {
                 break;
             }
-            let Some((_, slot)) = self.opened.get_mut(self.next) else {
+            let Some((index, slot)) = self.opened.get_mut(self.next) else {
                 break;
             };
             match slot {
@@ -270,6 +283,10 @@ impl StreamDecoder {
                     let state = mem::replace(slot, Opened::Emitted);
                     match state {
                         Opened::Ready(prepared) => {
+                            if let Some(first) = prepared.first {
+                                self.summaries.run(self.emitted, first, *index);
+                            }
+                            self.emitted = self.emitted.saturating_add(1);
                             out.push(Output::Part(prepared.part));
                         }
                         Opened::Active { .. } | Opened::Tool { .. } | Opened::Emitted => {
@@ -318,6 +335,7 @@ impl StreamDecoder {
         &mut self,
         event: Event,
         long: Option<u64>,
+        summary: Box<[u8]>,
         limits: &Limits,
         wall: Wall,
         out: &mut Queue<Output>,
@@ -382,11 +400,8 @@ impl StreamDecoder {
                 }
                 out.push(Output::ArgumentsDelta { index, delta });
             }
-            Event::ReasoningDelta { index, summary_index, text } => {
-                self.delta(index, b"reasoning", text.len(), limits)?;
-                out.push(Output::ReasoningDelta { index, summary_index, text });
-            }
-            Event::Done { index, item } => self.done(index, item, long, limits, out)?,
+            Event::ReasoningDelta { .. } => out.push(Output::Progress),
+            Event::Done { index, item } => self.done(index, item, long, summary, limits, out)?,
             Event::Completed { stop, usage, served } => self.complete(Terminal { stop, usage, served }, limits, out)?,
             Event::Failed { error } => {
                 let failure = classify(self.provider, 0, Some(&error), RateLimit::NONE, wall);
@@ -416,11 +431,12 @@ impl StreamDecoder {
                     let (_, slot) =
                         self.opened.get_mut(self.opened.len().checked_sub(1).expect("last slot")).expect("last slot");
                     let previous = mem::replace(slot, Opened::Emitted);
-                    let Opened::Ready(Prepared { part: Part::Opaque { bytes }, .. }) = previous else {
+                    let Opened::Ready(Prepared { part: Part::Opaque { bytes }, first: Some(first), .. }) = previous
+                    else {
                         unreachable!("retained reasoning")
                     };
                     self.opened.truncate(self.opened.len().checked_sub(1).expect("last slot"));
-                    Some(bytes)
+                    Some(Run { first, bytes })
                 }
                 Some((_, Opened::Active { .. } | Opened::Tool { .. } | Opened::Ready(_) | Opened::Emitted)) | None => {
                     None
@@ -440,6 +456,7 @@ impl StreamDecoder {
         index: u32,
         item: Item,
         long: Option<u64>,
+        summary: Box<[u8]>,
         limits: &Limits,
         out: &mut Queue<Output>,
     ) -> Result<(), DecodeError> {
@@ -464,17 +481,22 @@ impl StreamDecoder {
         };
         if prepared.reasoning {
             reasoning::charge(&mut self.reasoning_bytes, part_size(&prepared.part), limits)?;
+            prepared.first = Some(index);
         }
         let mut continuing = items.is_some();
         if let Some(previous) = items {
             match &mut prepared.part {
-                Part::Opaque { bytes } => *bytes = reasoning::append(&previous, bytes, limits)?,
+                Part::Opaque { bytes } => {
+                    *bytes = reasoning::append(&previous.bytes, bytes, limits)?;
+                    prepared.first = Some(previous.first);
+                }
                 Part::Dropped { .. } => {
                     self.opened.get_mut(position).expect("run slot").1 = Opened::Ready(Prepared {
-                        part: Part::Opaque { bytes: previous },
+                        part: Part::Opaque { bytes: previous.bytes },
                         tool: false,
                         refusal: false,
                         reasoning: false,
+                        first: Some(previous.first),
                     });
                     self.ready(out);
                     position = self.opened.len();
@@ -493,6 +515,9 @@ impl StreamDecoder {
         }
         self.tools = self.tools || prepared.tool;
         self.refusal = self.refusal || prepared.refusal;
+        if prepared.reasoning {
+            self.summaries.keep(index, summary);
+        }
         self.opened.get_mut(position).expect("the slot exists").1 = Opened::Ready(prepared);
         self.ready(out);
         Ok(())
@@ -511,11 +536,12 @@ impl StreamDecoder {
                 Opened::Active { items, .. } => match stop {
                     Stop::EndTurn | Stop::ToolUse => return Err(DecodeError::Malformed),
                     Stop::MaxTokens | Stop::Refusal => match items {
-                        Some(bytes) => Opened::Ready(Prepared {
+                        Some(Run { first, bytes }) => Opened::Ready(Prepared {
                             part: Part::Opaque { bytes },
                             tool: false,
                             refusal: false,
                             reasoning: true,
+                            first: Some(first),
                         }),
                         None => Opened::Emitted,
                     },
@@ -534,7 +560,7 @@ impl StreamDecoder {
                             cut: true,
                         };
                         self.reserve(1, part_size(&part), limits)?;
-                        Opened::Ready(Prepared { part, tool: false, refusal: false, reasoning: false })
+                        Opened::Ready(Prepared { part, tool: false, refusal: false, reasoning: false, first: None })
                     }
                 },
                 state @ (Opened::Ready(_) | Opened::Emitted) => state,
@@ -545,6 +571,10 @@ impl StreamDecoder {
         self.ready(out);
         Ok(())
     }
+    pub(crate) fn summaries(&self) -> &summary::Store {
+        &self.summaries
+    }
+
     fn delta(&mut self, index: u32, expected_kind: &[u8], size: usize, limits: &Limits) -> Result<(), DecodeError> {
         match self.opened.get(reasoning::slot(&self.opened, index)?) {
             Some((_, Opened::Active { kind, .. })) if kind.as_ref() == expected_kind => {}
@@ -643,7 +673,13 @@ fn prepare(
             if expected_id != id.as_ref() || expected_kind != b"message" {
                 return Err(DecodeError::Malformed);
             }
-            Ok(Prepared { part: Part::Text { id, phase, text, refusal }, tool: false, refusal, reasoning: false })
+            Ok(Prepared {
+                part: Part::Text { id, phase, text, refusal },
+                tool: false,
+                refusal,
+                reasoning: false,
+                first: None,
+            })
         }
         item @ (Item::FunctionCall { .. } | Item::CutCall { .. }) => {
             let (id, call_id, name, arguments, cut) = match item {
@@ -666,6 +702,7 @@ fn prepare(
                 tool: !cut,
                 refusal: false,
                 reasoning: false,
+                first: None,
             })
         }
         Item::Opaque { value } => {
@@ -688,20 +725,25 @@ fn prepare(
                             tool: false,
                             refusal: false,
                             reasoning: false,
+                            first: None,
                         });
                     }
                     ReasoningPolicy::Keep => return Err(DecodeError::limit(crate::Cap::Reasoning, limits.reasoning)),
                 }
             }
-            let bytes = value.to_bytes(&limits.document())?;
-            let counted = if expected_kind == b"reasoning" {
+            let known = expected_kind == b"reasoning";
+            let ciphertext = if known {
                 match json::optional_at(tokens, json::field(tokens, b"encrypted_content")?)? {
                     Some(text) => skein_lib::len_u64(json::text_ref(text)?.len()),
                     None => 0,
                 }
             } else {
-                skein_lib::len_u64(bytes.len())
+                0
             };
+            let document = &limits.document();
+            let value = if known { super::replay::without_summary(value, document)? } else { value };
+            let bytes = value.to_bytes(document)?;
+            let counted = if known { ciphertext } else { skein_lib::len_u64(bytes.len()) };
             if counted > u64::from(limits.reasoning) {
                 match reasoning {
                     ReasoningPolicy::Drop if expected_kind == b"reasoning" => {
@@ -710,6 +752,7 @@ fn prepare(
                             tool: false,
                             refusal: false,
                             reasoning: false,
+                            first: None,
                         });
                     }
                     ReasoningPolicy::Keep | ReasoningPolicy::Drop => {
@@ -717,12 +760,7 @@ fn prepare(
                     }
                 }
             }
-            Ok(Prepared {
-                part: Part::Opaque { bytes },
-                tool: false,
-                refusal: false,
-                reasoning: expected_kind == b"reasoning",
-            })
+            Ok(Prepared { part: Part::Opaque { bytes }, tool: false, refusal: false, reasoning: known, first: None })
         }
     }
 }
@@ -807,12 +845,8 @@ pub fn decode_event(value: &Json, limits: &Limits) -> Result<Event, DecodeError>
             index: index(tokens)?,
             delta: arguments(json::value_at(tokens, json::required(tokens, b"delta")?)?)?,
         }),
-        b"response.reasoning_summary_text.delta" => Ok(Event::ReasoningDelta {
-            index: index(tokens)?,
-            summary_index: named_index(tokens, b"summary_index")?,
-            text: json::text(json::value_at(tokens, json::required(tokens, b"delta")?)?)?,
-        }),
-        b"response.reasoning_summary_part.added"
+        b"response.reasoning_summary_text.delta"
+        | b"response.reasoning_summary_part.added"
         | b"response.function_call_arguments.done"
         | b"response.output_text.done"
         | b"response.content_part.added"

@@ -197,7 +197,7 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
                 look::PANE,
                 Place::Side { percent: crate::view::pane::SIDE_PERCENT },
                 Arrange::Lines,
-                1,
+                crate::view::pane::SIDE_PAD,
                 Some(Border { title: false, sides: false, ..border }),
             ),
         ]),
@@ -209,9 +209,10 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
 fn styles(palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> Box<[StyleLook]> {
     let common = common_styles(palette, back);
     let markdown = markdown_styles(palette);
+    let copy = copy_styles(palette);
     let launchpad = launchpad_styles(palette);
     let output = output_styles(palette);
-    let groups = [common.as_slice(), &markdown, &launchpad, &output];
+    let groups = [common.as_slice(), &markdown, &copy, &launchpad, &output];
     let mut count = 0_usize;
     for group in groups {
         count = count.saturating_add(group.len());
@@ -315,6 +316,11 @@ fn markdown_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 9] {
             ..style(look::QUOTE, Paint { italic: true, ..Paint::NONE })
         },
     ]
+}
+
+fn copy_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 2] {
+    let &[_, _, _, (_, faint), (_, accent), ..] = palette;
+    [style(look::HUNK_RULE, fore(faint)), style(look::TURN_MARK, fore(accent))]
 }
 
 fn launchpad_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 12] {
