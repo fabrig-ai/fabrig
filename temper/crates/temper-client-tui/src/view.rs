@@ -21,6 +21,7 @@ mod download;
 pub(crate) mod front;
 pub(crate) mod header;
 pub(crate) mod launchpad;
+mod playground;
 pub(crate) mod printed;
 pub(crate) mod starting;
 pub(crate) mod welcome;

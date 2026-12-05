@@ -22,6 +22,7 @@ mod restarts;
 mod story_a;
 mod tools;
 mod upgrade;
+mod whiteboard_tours;
 mod worker_openings;
 
 mod fuzzy {

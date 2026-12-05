@@ -442,6 +442,12 @@ impl Pages {
             reads.stop_follows(out);
         }
     }
+    /// Whether this root is hosted by the native launchpad.
+    #[must_use]
+    pub const fn launchpad_enabled(&self) -> bool {
+        self.launchpad
+    }
+
     pub(super) fn on_launchpad(&self) -> bool {
         match &self.home {
             Some(home) => home.launchpad,

@@ -4,6 +4,8 @@
 
 
 
+- **Not yet:** 6: Whiteboard's Brief line, `/tour`, and shared tour-step
+  notes `[in flight: change 35726]`.
 - **Not yet:** *`/log`*: in front, Enter on the welcome's box
   with words that name no command, or with none, sends nothing and
   leaves `/log`'s note standing, where `box.md` has it stand until the next

@@ -19,6 +19,20 @@ pub fn tui_seed(before: u64) -> u64 {
     SEED.wrapping_add(1).wrapping_add(before)
 }
 
+/// Whiteboard with the hosted client origin and a forge started by the box peer.
+#[must_use]
+pub fn whiteboard() -> Start {
+    let mut start = stories::WHITEBOARD.start_at(SEED, WALL, FORGE.parse().expect("fixed forge address"));
+    start.deployment["application"]["clients"]["listener"]["socket"] = SERVICE.into();
+    // Harness-only facts are stripped before the service decodes its deployment.
+    start.deployment["world_settings"]["boxed_whiteboard"] = true.into();
+    start
+}
+
+pub(crate) fn boxed_whiteboard(document: &documents::Configuration) -> bool {
+    document["world_settings"]["boxed_whiteboard"] == true
+}
+
 /// Own story A's start with a box's bounds, its listener and optional model scripts.
 pub fn start(scripts: Option<&[u8]>) -> Result<Start, String> {
     let mut start = stories::A.start_at(SEED, WALL, FORGE.parse().expect("fixed forge address"));

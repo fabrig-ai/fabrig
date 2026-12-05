@@ -17,10 +17,10 @@ use skein_ui_screen::{Focus, Frame, Size, render};
 use temper_client_domain::{self as d, Address, Domain, Event, Request};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
-const PROJECT: u32 = 1;
-const OTHER_PROJECT: u32 = 2;
+pub(super) const PROJECT: u32 = 1;
+pub(super) const OTHER_PROJECT: u32 = 2;
 const PARTY: u64 = 73;
-const CHAT: u64 = 9;
+pub(super) const CHAT: u64 = 9;
 const ENDED_CHAT: u64 = 10;
 const OLDER_CHAT: u64 = 11;
 const EDITED_NAME: &[u8] = b"Ledger tables";
@@ -132,22 +132,36 @@ pub(super) fn home(brief: Option<bool>, chats: &[c::TaskLine]) -> Domain {
 fn home_cards(brief: Option<bool>, chats: &[c::TaskLine], needs: bool) -> Domain {
     home_read(brief, chats, needs, None)
 }
+#[expect(clippy::manual_map, reason = "the fixture builds the optional playground record without a closure")]
 pub(super) fn home_read(
     brief: Option<bool>,
     chats: &[c::TaskLine],
     needs: bool,
     playground: Option<(Option<u32>, w::PlaygroundState)>,
 ) -> Domain {
+    let playground = match playground {
+        Some((project, state)) => Some(w::PlaygroundAnswer {
+            state,
+            project,
+            forge: wire::FORGE,
+            provider: 17,
+            owner: b"demo".as_slice().into(),
+            name: b"demo".as_slice().into(),
+            cues: List::with_capacity(0),
+            tours: List::with_capacity(0),
+        }),
+        None => None,
+    };
     home_at(brief, chats, needs, playground, Address::Home { project: PROJECT })
 }
 pub(super) fn question_root() -> Domain {
     home_at(Some(false), &[], true, None, Address::Chat { task: CHAT })
 }
-fn home_at(
+pub(super) fn home_at(
     brief: Option<bool>,
     chats: &[c::TaskLine],
     needs: bool,
-    playground: Option<(Option<u32>, w::PlaygroundState)>,
+    playground: Option<w::PlaygroundAnswer>,
     address: Address,
 ) -> Domain {
     home_rows(brief, chats, &[], needs, playground, address, &BRIEF_POINTS)
@@ -157,7 +171,7 @@ fn home_rows(
     chats: &[c::TaskLine],
     work: &[c::TaskLine],
     needs: bool,
-    playground: Option<(Option<u32>, w::PlaygroundState)>,
+    playground: Option<w::PlaygroundAnswer>,
     address: Address,
     points: &[&[u8]],
 ) -> Domain {
@@ -169,7 +183,7 @@ fn home_projects(
     chats: &[c::TaskLine],
     work: &[c::TaskLine],
     needs: bool,
-    playground: Option<(Option<u32>, w::PlaygroundState)>,
+    playground: Option<w::PlaygroundAnswer>,
     address: Address,
     points: &[&[u8]],
     third_project: bool,
@@ -183,7 +197,7 @@ fn home_team(
     chats: &[c::TaskLine],
     work: &[c::TaskLine],
     needs: &List<c::InboxEntry>,
-    playground: Option<(Option<u32>, w::PlaygroundState)>,
+    playground: Option<w::PlaygroundAnswer>,
     address: Address,
     points: &[&[u8]],
     third_project: bool,
@@ -310,7 +324,7 @@ fn read_home(
     chats: &[c::TaskLine],
     work: &[c::TaskLine],
     needs: &List<c::InboxEntry>,
-    playground: Option<(Option<u32>, w::PlaygroundState)>,
+    playground: Option<w::PlaygroundAnswer>,
     address: Address,
     points: &[&[u8]],
     me: c::Me,
@@ -507,21 +521,12 @@ fn read_home(
             Down::Read { read, what: Readable::Family { record, .. } }
                 if wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read == w::Read::Playground =>
             {
-                let Some((project, state)) = playground.take() else { continue };
+                let Some(playground) = playground.take() else { continue };
                 Up::ReadDone {
                     read,
                     result: jig_client::Readout::Family {
                         family: wire::FORGE,
-                        record: Some(wire::playground_answer(&w::PlaygroundAnswer {
-                            tours: List::with_capacity(0),
-                            state,
-                            project,
-                            forge: wire::FORGE,
-                            provider: 17,
-                            owner: b"demo".as_slice().into(),
-                            name: b"demo".as_slice().into(),
-                            cues: List::with_capacity(0),
-                        })),
+                        record: Some(wire::playground_answer(&playground)),
                     },
                 }
             }

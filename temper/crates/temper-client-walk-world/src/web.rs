@@ -130,7 +130,14 @@ impl Page {
     pub fn start(start: story::Start, name: &[u8]) -> Result<Page, Failed> {
         let input = bridge::Start { story: name.into(), seed: start.seed, start: start.wall };
         let served = start.deployment["world_settings"]["page"].is_string();
-        let slices = Slices::new(crate::world(start), story::reach(), story::SLICE_STEPS, Time::ZERO);
+        let world = crate::world(start);
+        let at = world.processes().iter().position(|process| matches!(process, Process::Visitor(_))).expect("visitor");
+        let slices = Slices::new(
+            world,
+            skein_playground::slices::Reach { at, ..story::reach() },
+            story::SLICE_STEPS,
+            Time::ZERO,
+        );
         Self::start_with(slices, input, served, Some(Slices::world_mut))
     }
 }

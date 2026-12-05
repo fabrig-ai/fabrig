@@ -349,6 +349,21 @@ desktop browsers are well supported (the user, 10-26).
   pins change's failed and repaired checks, the Needs you answer and
   all four goals landed. The Widget fixture continues to witness its
   own operations.
+- **Terminal tours, in the one-process world** (`testing/tiers.md`, 1.5):
+  a fake person drives the shipped TUI and web hosts against one simulated
+  service. On Whiteboard, `/tour pair` fills the box without sending;
+  send the request in the terminal, accept its offer on the web, and
+  follow it in the terminal to the change's landing on `main`. Start
+  the milestone tour on the web and send its request; the same terminal
+  shows the milestone step without filling its box. Start over on the
+  web clears the old tour and leaves the connected terminal in a fresh
+  playground without a reached step (`client/tui/box.md`, 6).
+   - The hosted walk uses the same service across Start over, not a new
+     worker. Its simulated box supplies the numbered fake forge's handover
+     and serves the screenplay's fresh seed on each start; on removal it
+     retires that fake before the next start. The forge's HTTP and Git
+     see the same state. The original clients see the new project through
+     their ordinary watches and reads.
 - **Arrival timing:** start at the signed-in visitor's Try the playground
   and stop when the arrival marks first all hold. Measure the native
   walk and the browser worker's world composition at 1×, reporting host

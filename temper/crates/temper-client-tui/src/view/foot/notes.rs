@@ -4,7 +4,7 @@ use crate::{
     Tui, limits,
     view::{
         front::{self, LogNote, StoppingNote},
-        pane, starting, welcome,
+        pane, playground, starting, welcome,
     },
     words::Word,
 };
@@ -138,11 +138,16 @@ pub(crate) fn read_notes(root: &Domain, tui: &Tui, words: &Words) -> Notes {
             .expect("eight help notes fit")
             .checked_add(2)
             .expect("walk and opener notes fit")
+            .checked_add(limits::TOUR_NOTE_LINES)
+            .expect("tour notes fit")
             .checked_add(limits::BOX_LOG)
             .expect("box log fits")
             .checked_add(2)
             .expect("box log and its notes fit"),
     );
+    if let Some(tour) = chat_tour(root, words) {
+        tour.append_to(&mut lines);
+    }
     for note in root.pages().notes() {
         match note {
             Note::Help => help(root, tui, words, &mut lines),
@@ -175,6 +180,15 @@ pub(crate) fn read_notes(root: &Domain, tui: &Tui, words: &Words) -> Notes {
         },
     }
 }
+fn chat_tour(root: &Domain, words: &Words) -> Option<playground::Note> {
+    if let Address::Chat { .. } = root.pages().address() {
+        let task = root.pages().chat()?.task(root.client())?;
+        playground::note(root, task.project, words)
+    } else {
+        None
+    }
+}
+
 pub(crate) fn draw_notes(b: &mut Builder, notes: &Notes, words: &Words) {
     draw_other_notes(b, notes, words);
     draw_link_note(b, notes, words);

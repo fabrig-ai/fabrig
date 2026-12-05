@@ -124,6 +124,21 @@ pub enum Word {
     SetUpStopped,
     Playground,
     PlaygroundBanner,
+    PlaygroundTours,
+    TourPosition,
+    TourSend,
+    TourOffer,
+    TourChat,
+    TourWork,
+    TourConcurrent,
+    TourCheck,
+    TourQuestion,
+    TourMissing,
+    TourUnknown,
+    TourStarted,
+    TourPending,
+    TourUnavailable,
+    TourRefused,
     QuitOne,
     QuitMany,
     QuitNone,
@@ -371,7 +386,7 @@ pub enum Word {
     WaitingOnUnnamedCommand,
     WaitingOnCommands,
 }
-pub(crate) const ALL: [Word; 360] = [
+pub(crate) const ALL: [Word; 375] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -486,6 +501,21 @@ pub(crate) const ALL: [Word; 360] = [
     Word::SetUpStopped,
     Word::Playground,
     Word::PlaygroundBanner,
+    Word::PlaygroundTours,
+    Word::TourPosition,
+    Word::TourSend,
+    Word::TourOffer,
+    Word::TourChat,
+    Word::TourWork,
+    Word::TourConcurrent,
+    Word::TourCheck,
+    Word::TourQuestion,
+    Word::TourMissing,
+    Word::TourUnknown,
+    Word::TourStarted,
+    Word::TourPending,
+    Word::TourUnavailable,
+    Word::TourRefused,
     Word::QuitOne,
     Word::QuitMany,
     Word::QuitNone,
@@ -756,6 +786,8 @@ enum Slot {
     CommandDescription,
     CopyName,
     CopyPath,
+    PlaygroundName,
+    TourCommands,
     LogLine,
     End,
 }
@@ -779,6 +811,8 @@ impl Slot {
             | Self::CommandDescription
             | Self::CopyName
             | Self::CopyPath
+            | Self::PlaygroundName
+            | Self::TourCommands
             | Self::LogLine
             | Self::End => HoleKind::Name,
         }
@@ -805,6 +839,14 @@ impl Slot {
                     .max(forge.copy_changes_cut_some)
                     .max(forge.copy_changes_diff_cut_some)
                     .saturating_mul(3)
+            }
+            Self::PlaygroundName => temper_client_protocol_wire::v1::CEILINGS.playground_answer_name.saturating_mul(3),
+            Self::TourCommands => {
+                let forge = &temper_client_protocol_wire::v1::CEILINGS;
+                // Each name can expand to three times its bytes, plus `/tour ` and a separator.
+                forge
+                    .playground_answer_tours
+                    .saturating_mul(forge.playground_tour_name.saturating_mul(3).saturating_add(8))
             }
             Self::Address => 267,
             Self::Code => 9,
@@ -1177,6 +1219,21 @@ impl Word {
             Self::WaitingOnCommand => 496,
             Self::WaitingOnUnnamedCommand => 497,
             Self::WaitingOnCommands => 498,
+            Self::PlaygroundTours => 505,
+            Self::TourPosition => 506,
+            Self::TourSend => 507,
+            Self::TourOffer => 508,
+            Self::TourChat => 509,
+            Self::TourWork => 510,
+            Self::TourConcurrent => 511,
+            Self::TourCheck => 512,
+            Self::TourQuestion => 513,
+            Self::TourMissing => 514,
+            Self::TourUnknown => 515,
+            Self::TourStarted => 516,
+            Self::TourPending => 517,
+            Self::TourUnavailable => 518,
+            Self::TourRefused => 519,
             Self::ParkedCutMany => 499,
             Self::RunPausedAt => 500,
             Self::RunBudgetSpent => 501,
@@ -1399,6 +1456,21 @@ impl Word {
             Self::SetUpStopped => (&[b"stopped: the browser says why"], &[]),
             Self::Playground => (&[b"playground"], &[]),
             Self::PlaygroundBanner => (&[b"This is the playground: a scripted model and in-memory forge. Set temper up in your browser when you're ready to leave it."], &[]),
+            Self::PlaygroundTours => (&[b"This is the playground: ", b", on a scripted model and an in-memory forge. Try a tour: ", b"."], &[Slot::PlaygroundName, Slot::TourCommands]),
+            Self::TourPosition => (&[b", ", b" of ", b": "], &[Slot::Number, Slot::Number]),
+            Self::TourSend => (&[b"Send the request and follow its chat in the terminal."], &[]),
+            Self::TourOffer => (&[b"Accept the offer in the browser."], &[]),
+            Self::TourChat => (&[b"Follow the chat in the terminal."], &[]),
+            Self::TourWork => (&[b"Follow the work and its goals in the browser."], &[]),
+            Self::TourConcurrent => (&[b"Two goals are running together. Follow the work and its goals in the browser."], &[]),
+            Self::TourCheck => (&[b"Look at the failed check in the browser."], &[]),
+            Self::TourQuestion => (&[b"Answer the question in the terminal's Needs you tab."], &[]),
+            Self::TourMissing => (&[b"Name a tour: /tour NAME."], &[]),
+            Self::TourUnknown => (&[b"No tour by that name."], &[]),
+            Self::TourStarted => (&[b"That tour has already started."], &[]),
+            Self::TourPending => (&[b"Still waiting for the tour to start."], &[]),
+            Self::TourUnavailable => (&[b"Start a tour from the running playground's launchpad."], &[]),
+            Self::TourRefused => (&[b"The playground did not start that tour."], &[]),
             Self::QuitOne => (&[b"Stop the box? ", b"'s running task stops with it."], &[Slot::Title]),
             Self::QuitMany => (&[b"Stop the box? ", b" running tasks stop with it."], &[Slot::Number]),
             Self::QuitNone => (&[b"Stop the box?"], &[]),
@@ -1746,6 +1818,12 @@ impl Words {
             crate::Notice::LoginCancelled => self.say(Word::LoginCancelled, &[]),
             crate::Notice::LoginNotFinished => self.say(Word::LoginNotFinished, &[]),
             crate::Notice::NewChat => self.say(Word::NewChatNotice, &[]),
+            crate::Notice::TourMissing => self.say(Word::TourMissing, &[]),
+            crate::Notice::TourUnknown => self.say(Word::TourUnknown, &[]),
+            crate::Notice::TourStarted => self.say(Word::TourStarted, &[]),
+            crate::Notice::TourPending => self.say(Word::TourPending, &[]),
+            crate::Notice::TourUnavailable => self.say(Word::TourUnavailable, &[]),
+            crate::Notice::TourRefused => self.say(Word::TourRefused, &[]),
             crate::Notice::Theme { choice, terminal } => {
                 let word = match choice {
                     crate::theme::ThemeChoice::Auto => match terminal {

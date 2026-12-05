@@ -10,7 +10,20 @@ use temper_forge_setup::{
 };
 use temper_playground::{machine, programs, service::read_handover};
 
+mod fake;
+pub(crate) use fake::program as fake_program;
+
 pub(crate) const PROGRAM: &[u8] = b"/world/box-peer";
+
+pub(crate) fn roots(_: &skein_io::kernel::Spawn) -> Vec<skein_sim_world::StartupRoot> {
+    vec![skein_sim_world::StartupRoot { name: b"state".as_slice().into(), path: b"state".as_slice().into() }]
+}
+
+fn command(line: &[u8]) -> Option<(&str, u16)> {
+    let (verb, number) = std::str::from_utf8(line).ok()?.split_once(' ')?;
+    let forge = number.parse().ok()?;
+    (forge != 0).then_some((verb, forge))
+}
 pub(crate) const LINE_BYTES: u32 = 256;
 
 /// A line relative to the owned start. Its forge number is supplied at the pipe.
@@ -68,9 +81,7 @@ struct Answers {
 }
 impl Answers {
     fn ask(&mut self, line: &[u8], owned: bool, source: bool, now: Time) -> Option<Box<[u8]>> {
-        let line = std::str::from_utf8(line).ok()?;
-        let (verb, number) = line.split_once(' ')?;
-        let forge = number.parse::<u16>().ok()?;
+        let (verb, forge) = command(line)?;
         match verb {
             "start" => {
                 if let Some(running) = &self.running {
@@ -137,6 +148,8 @@ impl Answers {
 pub struct BoxPeer {
     requests: Option<Fd>,
     answers: Option<Fd>,
+    root: Option<Fd>,
+    fake: Option<fake::Group>,
     disk: Rc<RefCell<skein_fake_machine::Machine>>,
     seed: u64,
     script: Answers,
@@ -156,6 +169,8 @@ impl BoxPeer {
         let mut peer = Self {
             requests: Some(pipe(3)),
             answers: Some(pipe(4)),
+            root: inherited.roots.first().map(|(_, fd)| *fd),
+            fake: None,
             disk: programs::parameters().disk,
             seed: programs::parameters().seed,
             script: Answers::default(),
@@ -178,15 +193,118 @@ impl BoxPeer {
     fn read(&mut self, fd: Fd) {
         self.submit(Op::PipeRead { fd, buf: vec![0; usize::try_from(LINE_BYTES).expect("line bytes")].into() });
     }
-    fn setup(&self, forge: u16) -> Option<setup_file::SetupFile> {
+    fn submit_group(&mut self, kind: Op) {
+        self.pending += 1;
+        self.submissions.push(Submit { op: fake::GROUP, kind });
+    }
+    fn setup(&self, forge: u16, kind: BoxKind) -> Option<setup_file::SetupFile> {
         let directories =
             jig_protocol_config::Directories::given(b"/config", b"/setup", b"/cache").expect("world directories");
-        let path = directories
-            .join(jig_protocol_config::Directory::Data, &setup_file::path(forge, BoxKind::Owned))
-            .expect("setup path");
+        let path =
+            directories.join(jig_protocol_config::Directory::Data, &setup_file::path(forge, kind)).expect("setup path");
         let read = temper_service::HandoverRead { forge, run: Token::new(0), path, max: 65536 };
         let bytes = read_handover(&mut self.disk.borrow_mut(), &read).ok()??;
-        setup_file::decode(bytes.expose(), &directories).ok()
+        setup_file::decode(bytes.expose(), &directories).ok().filter(|setup| setup.kind() == kind)
+    }
+    fn line(&mut self, line: &[u8], now: Time) {
+        let Some((verb, forge)) = command(line) else { return };
+        if self.fake_line(verb, forge) {
+            return;
+        }
+        let setup = (verb == "start").then(|| self.setup(forge, BoxKind::Owned)).flatten();
+        let source = matches!(&setup, Some(setup_file::SetupFile::Owned(machine)) if machine.sign_in.is_some());
+        if let Some(answer) = self.script.ask(line, setup.is_some(), source, now) {
+            self.output.push_back(answer);
+        }
+    }
+    fn fake_line(&mut self, verb: &str, forge: u16) -> bool {
+        if let Some(group) = &mut self.fake {
+            match verb {
+                "start" if group.forge != forge => {
+                    self.output.push_back(format!("failed {forge} busy\n").into_bytes().into());
+                }
+                "start" => {
+                    if group.running() {
+                        self.answer("started", forge);
+                    }
+                }
+                "stop" | "remove" if group.forge == forge => {
+                    let answer = if verb == "stop" { "stopped" } else { "removed" };
+                    if let Some(op) = group.retire(Some(answer)) {
+                        self.submit_group(op);
+                    }
+                }
+                _ => return false,
+            }
+            return true;
+        }
+        let Some(root) = self.root else { return false };
+        if verb != "start" {
+            return false;
+        }
+        let Some(setup) = self.setup(forge, BoxKind::Fake) else { return false };
+        let parameters = programs::parameters();
+        assert_eq!(setup.listen(), parameters.deployment.forge, "the group uses its chosen address");
+        let story = &parameters.deployment.demo.as_ref().expect("Whiteboard story").story;
+        let directories =
+            jig_protocol_config::Directories::given(b"/config", b"/setup", b"/cache").expect("world directories");
+        let entry = setup.entry(forge, &directories, Some(story.repository())).expect("numbered fake entry");
+        let handover = Place { directory: entry.directory, user: Box::new([]) }.path(File::AdminToken);
+        let (group, op) = fake::Group::spawn(forge, handover, root);
+        self.fake = Some(group);
+        self.submit_group(op);
+        true
+    }
+    fn advance_group(&mut self, kind: Op, done: Done) {
+        let group = self.fake.as_mut().expect("box forge in flight");
+        let forge = group.forge;
+        match group.complete(kind, done) {
+            fake::Progress::Submit(op) => self.submit_group(op),
+            fake::Progress::Started if self.requests.is_none() => self.close_group(),
+            fake::Progress::Started => {
+                machine::lay_handover(
+                    &mut self.disk.borrow_mut(),
+                    &group.handover,
+                    &temper_playground::stories::admin_token(self.seed),
+                );
+                self.answer("started", forge);
+            }
+            fake::Progress::Retired(answer) => {
+                self.fake = None;
+                if answer == Some("removed") {
+                    self.remove_fake_directory(forge);
+                }
+                if self.requests.is_some()
+                    && let Some(answer) = answer
+                {
+                    self.answer(answer, forge);
+                }
+            }
+        }
+    }
+    fn close_group(&mut self) {
+        if let Some(op) = self.fake.as_mut().and_then(|group| group.retire(None)) {
+            self.submit_group(op);
+        }
+    }
+    fn answer(&mut self, answer: &str, forge: u16) {
+        self.output.push_back(format!("{answer} {forge}\n").into_bytes().into());
+    }
+    fn remove_fake_directory(&mut self, forge: u16) {
+        use skein_fake_machine::{How, Refusal};
+        let name = temper_forge_setup::machine::directory(forge, BoxKind::Fake);
+        let mut disk = self.disk.borrow_mut();
+        let data = disk.reopen_root(3);
+        let directory = disk.open(data, &name, How::DirectoryNoFollow).expect("numbered fake directory");
+        for file in [b"setup".as_slice(), b"admin_token"] {
+            match disk.remove(directory, file, false) {
+                Ok(()) | Err(Refusal::NotFound) => {}
+                Err(why) => panic!("removing fake group file: {why:?}"),
+            }
+        }
+        disk.close(directory);
+        disk.remove(data, &name, true).expect("numbered fake directory is empty");
+        disk.close(data);
     }
     /// When the currently running start was read, for checks on the world's time.
     #[must_use]
@@ -199,7 +317,7 @@ impl BoxPeer {
             let directories =
                 jig_protocol_config::Directories::given(b"/config", b"/setup", b"/cache").expect("world directories");
             let entry = self
-                .setup(forge)
+                .setup(forge, BoxKind::Owned)
                 .expect("owned group's setup")
                 .entry(forge, &directories, None)
                 .expect("owned group's entry");
@@ -217,27 +335,22 @@ impl Host for BoxPeer {
     fn iterate(&mut self, now: Time, _: Wall) {
         while let Some(complete) = self.completions.pop() {
             self.pending -= 1;
-            match (complete.kind, complete.result.expect("box peer operation")) {
+            let done = complete.result.expect("box peer operation");
+            if complete.op == fake::GROUP {
+                self.advance_group(complete.kind, done);
+                continue;
+            }
+            match (complete.kind, done) {
                 (Op::PipeRead { fd, buf }, Done::Count(count)) => {
                     if count == 0 {
                         self.requests = None;
                         self.script.running = None;
                         self.submit(Op::Close { fd });
+                        self.close_group();
                     } else {
                         for byte in buf.iter().take(usize::try_from(count).expect("read size")) {
                             if let Some(line) = self.script.byte(*byte) {
-                                let setup = std::str::from_utf8(&line)
-                                    .ok()
-                                    .and_then(|s| s.strip_prefix("start "))
-                                    .and_then(|s| s.parse().ok())
-                                    .and_then(|forge| self.setup(forge));
-                                let source = match &setup {
-                                    Some(setup_file::SetupFile::Owned(machine)) => machine.sign_in.is_some(),
-                                    Some(setup_file::SetupFile::Fake(_)) | None => false,
-                                };
-                                if let Some(answer) = self.script.ask(&line, setup.is_some(), source, now) {
-                                    self.output.push_back(answer);
-                                }
+                                self.line(&line, now);
                             }
                         }
                         self.read(fd);
@@ -261,9 +374,13 @@ impl Host for BoxPeer {
                 self.writing = true;
                 self.submit(Op::PipeWrite { fd: self.answers.expect("answers open"), bytes, from: 0 });
             } else if self.requests.is_none()
+                && self.fake.is_none()
                 && let Some(fd) = self.answers.take()
             {
                 self.submit(Op::Close { fd });
+                if let Some(root) = self.root.take() {
+                    self.submit(Op::Close { fd: root });
+                }
             }
         }
     }
@@ -285,7 +402,7 @@ impl Host for BoxPeer {
         None
     }
     fn is_empty(&self) -> bool {
-        self.requests.is_none() && self.answers.is_none() && self.pending == 0
+        self.requests.is_none() && self.answers.is_none() && self.fake.is_none() && self.pending == 0
     }
     fn operations(&self) -> u32 {
         16
