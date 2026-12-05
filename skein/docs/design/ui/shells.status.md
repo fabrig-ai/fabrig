@@ -2,4 +2,4 @@
 
 2026-11-19. Where the tree's code lags or departs from [shells.md](shells.md).
 
-- **Not yet:** 1: a bound button's collapsed web mapping [in flight: change 34335].
+No gap.

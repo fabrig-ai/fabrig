@@ -20,5 +20,3 @@
 - **Not yet:** 1: *A deleted project*: Home and How work runs say "Project N is not one of yours." for a deleted project, reading nothing [in flight: change 636].
 - **Not yet:** 1, *The cards*: a held card's question is its title, which its from line names, not why it's held, and a person task's card draws its title as its question [in flight: change 7579].
 
-- **Not yet:** 1, *Work*: overlapping reds line and shared state [in flight: change 34325].
-- **Not yet:** 1, *Landed, last 24 h* and *Latest*: the selected landing window shared with Work [in flight: change 34327].

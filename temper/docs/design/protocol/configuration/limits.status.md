@@ -23,4 +23,3 @@
 
 - **Not yet:** "A limit's refusal names it", every other step of the forge's: past its holds, entries, subscriptions, paths, names, gates, steps, watches or landing keys it refuses with the bare `Refused`, naming no limit.
 
-- **Not yet:** 2: the independent `forge.changes_landed_default` limit [in flight: change 34319].

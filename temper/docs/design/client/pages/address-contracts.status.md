@@ -340,6 +340,3 @@ later work; the phone keeps its hidden byline.
   the unfinished-forge name remains `../forge/records.status.md` (Not yet). the restarted GitHub setup continuation remains `../forge/records.status.md` (Not yet).
    the App-not-installed reason remains `../forge/family.status.md`, 6.
 
-- **Not yet:** Work's new intro and recent landings [in flight: change 34327].
-- **Not yet:** Work's direct-delegate reads are on demand [in flight: change 34328].
-- **Not yet:** Work's one-line rows with tags that open them [in flight: change 34333].

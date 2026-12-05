@@ -4,4 +4,3 @@
 
 - **Not yet:** 1, *Its sessions*: a role's session lines await client reads.
 
-- **Not yet:** 2, *A week's sign-offs past the rows*: use the independent weekly source [in flight: change 34334].
