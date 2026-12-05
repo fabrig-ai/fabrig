@@ -15,13 +15,11 @@
 How work runs has plan `ui-p3a-how`'s implementation, with
 `look-round-25`'s drawing and Roles above (`README.md`, *Settings and
 Deployment*, `../forge/records.md` and `settings.md`, 2): `pages::how::parts`, of what
-`pages::how::facts` gathers, decides the heading's way, "Ask temper to
-change this", the path section's state, What reaches you's columns and
-its head's words, Roles' state and Budgets' row.
+`pages::how::facts` gathers, decides the path section's state, What
+reaches you's columns and its head's words, Roles' state and Budgets' row.
 `Settings { project }` watches the project's `ways` as Ask temper's page
-does, `Act::WayTab` and `Act::WayStop` heard on either. The page heads
-itself with the words saved with the settings (below), draws the path,
-What reaches you (below), Roles, a goal's amount or cap, and the
+does, `Act::WayTab` and `Act::WayStop` heard on either. The page draws the
+path, What reaches you (below), Roles, a goal's amount or cap, and the
 switches at its foot; the disabled Status, Funds and Telling you rows
 are gone. The
 domain's and the view's tables, the joint world's

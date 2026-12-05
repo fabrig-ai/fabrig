@@ -100,18 +100,18 @@ fn help(root: &Domain, tui: &Tui, words: &Words, lines: &mut List<Box<[u8]>>) {
     let (esc, pane) = if let Address::Chat { .. } = address
         && tui.place().is_none()
     {
-        let pane = if let Some(chat) = root.pages().chat()
+        if let Some(chat) = root.pages().chat()
             && pane::shown(chat, tui.columns()).is_some()
         {
-            Some(Word::KeyPane)
+            (Word::KeyEscPane, Some(Word::KeyPane))
         } else {
-            None
-        };
-        (Word::KeyStop, pane)
+            (Word::KeyStop, None)
+        }
     } else {
         (Word::KeyEsc, None)
     };
-    let calls = if super::super::conversation_drawn(root, tui) { Some(Word::KeyCalls) } else { None };
+    let conversation = super::super::conversation_drawn(root, tui);
+    let calls = conversation.then_some(Word::KeyCalls);
     for key in [
         Some(Word::KeyEnter),
         Some(Word::KeyTab),
@@ -120,6 +120,7 @@ fn help(root: &Domain, tui: &Tui, words: &Words, lines: &mut List<Box<[u8]>>) {
         Some(esc),
         pane,
         calls,
+        conversation.then_some(Word::KeyWaiting),
         Some(if tui.front() { Word::KeyCloseFront } else { Word::KeyClose }),
     ]
     .into_iter()

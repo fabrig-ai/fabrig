@@ -600,7 +600,7 @@ impl Team {
         out: &mut Queue<Request>,
     ) {
         let project =
-            if let Address::Inbox { filter } = address { filter.project } else { super::address_project(address) };
+            if let Some(filter) = address.inbox_filter() { filter.project } else { super::address_project(address) };
         let Some(project) = project else {
             self.leave(out);
             return;

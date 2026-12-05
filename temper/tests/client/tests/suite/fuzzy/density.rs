@@ -5,7 +5,7 @@ use skein_lib::{Duration, Env, List, Queue, RequestEnvelope, Rng, Time, Token, W
 use std::collections::BTreeSet;
 use temper_client_domain::{
     self as client, Action, Address, Domain, Event, Limits, Place, Request,
-    address::{Filter, Kind},
+    address::{Filter, InboxDetail, Kind, NeedKey},
     forge,
     pages::{self, all_home, home, needs, parts},
 };
@@ -185,6 +185,21 @@ impl World {
     fn go(&mut self, address: Address) {
         self.event(Event::Went { place: Place::Address(address) });
         self.drain();
+    }
+
+    fn follow_link(&mut self, action: Action, expected: &Address) {
+        let mut out = Queue::uncapped();
+        client::step(&mut self.root, &self.env, Event::Act { action }, &mut out);
+        self.outputs(&out);
+        let mut moves = out.iter().filter_map(|request| match request {
+            Request::Show { address, replace } => Some((address, *replace)),
+            _ => None,
+        });
+        let (address, replace) = moves.next().expect("the link requests a move");
+        assert_eq!((address, replace), (expected, false), "the link pushes its canonical address");
+        assert_eq!(moves.next(), None, "one move per link press");
+        self.go(address.clone());
+        assert_eq!(self.root.pages().address(), expected);
     }
 
     fn inbox(&mut self) {
@@ -621,8 +636,7 @@ impl World {
         }
         let Some(inbox) = self.root.pages().inbox() else { return };
         let open = self.open();
-        let tell_project =
-            if let Address::Inbox { filter } = self.root.pages().address() { filter.project } else { None };
+        let tell_project = self.root.pages().address().inbox_filter().and_then(|filter| filter.project);
         let tell_ready = tell_project.is_some_and(|project| pages::tell::goes(&self.root, project, None).is_some());
         self.observed.insert(if tell_ready { "Tell shown" } else { "Tell absent" });
         assert_eq!(
@@ -668,7 +682,7 @@ impl World {
                 assert_eq!(brief_lines, fresh_projects, "one line per new brief across at most four projects");
                 (page.parts_facts(), brief_lines, page.decided.len(), page.projects.len())
             }
-            Address::Inbox { .. } => {
+            Address::Inbox { .. } | Address::InboxDetail { .. } => {
                 assert_eq!(
                     usize::try_from(needs_facts.showing).expect("small decision count"),
                     self.showing(inbox.filter.project),
@@ -793,7 +807,7 @@ fn check_cards(world: &World, open: &[c::ObjectKey], count: u32) {
         assert_eq!(open.iter().filter(|found| *found == object).count(), 1, "open object {object:?} occurs once");
     }
     assert_eq!(usize::try_from(count).expect("bounded density fixture"), open.len(), "parts' open count");
-    if !matches!(world.root.pages().address(), Address::Inbox { .. }) {
+    if matches!(world.root.pages().address(), Address::AllHome) {
         let cards = open.iter().take(3).count();
         let more = usize::try_from(count.saturating_sub(3)).expect("small more count");
         assert_eq!(cards + more, expected.len(), "Home's three cards and N more count every open object");
@@ -824,7 +838,7 @@ fn check_unpaid_line(world: &mut World, view: &temper_client_view::View) {
     world.observed.insert(if expected { "unpaid line" } else { "no unpaid line" });
 }
 
-fn check_approval_sizes(world: &mut World, view: &temper_client_view::View) {
+fn check_approval_sizes(world: &mut World, view: &mut temper_client_view::View) {
     use temper_client_view::look;
     if let Address::Home { project } = *world.root.pages().address() {
         let expected = world
@@ -849,23 +863,63 @@ fn check_approval_sizes(world: &mut World, view: &temper_client_view::View) {
         );
         return;
     }
+    if let Address::Inbox { filter } = *world.root.pages().address() {
+        check_needs_table(world, view, filter);
+        return;
+    }
+    assert_eq!(world.root.pages().address(), &Address::AllHome);
     let inbox = world.root.pages().inbox().expect("density inbox");
-    let visible = match *world.root.pages().address() {
-        Address::Inbox { .. } => {
-            world.root.pages().needs().shown(inbox, world.root.forge().approvals()).into_iter().collect::<Vec<_>>()
-        }
-        Address::AllHome => {
-            world.root.pages().needs().needs(inbox, world.root.forge().approvals()).iter().copied().take(3).collect()
-        }
-        _ => unreachable!("density pages"),
-    };
-    let expected: Vec<_> = visible
+    let expected: Vec<_> = world
+        .root
+        .pages()
+        .needs()
+        .needs(inbox, world.root.forge().approvals())
         .iter()
+        .take(3)
         .filter_map(|need| match need {
             needs::Need::Approval(row) => Some(row.size),
             needs::Need::Card(_) | needs::Need::Follow { .. } => None,
         })
         .collect();
+    check_approval_cards(world, view, look::NEED_CARD, &expected);
+}
+
+fn check_needs_table(world: &mut World, view: &mut temper_client_view::View, filter: Filter) {
+    use skein_ui::{Act, Role};
+    use temper_client_view::look;
+    let inbox = world.root.pages().inbox().expect("density inbox");
+    let needs = world.root.pages().needs().all(inbox, world.root.forge().approvals());
+    let nodes = view.tree().nodes();
+    let rows: Vec<_> = nodes.iter().filter(|node| node.styles.as_slice().contains(&look::NEED_ROW)).collect();
+    assert_eq!(rows.len(), needs.len(), "the table draws each open need once");
+    assert!(rows.iter().all(|row| row.role == Role::Link), "all need rows are links");
+    assert!(nodes.iter().all(|node| !node.styles.as_slice().contains(&look::NEED_BOX)), "the list opens no detail");
+
+    let Some((link, task, size)) = rows.iter().zip(needs.iter()).find_map(|(link, need)| match need {
+        pages::findings::Need::Existing(needs::Need::Approval(approval)) => {
+            Some((link.id, approval.task, approval.size))
+        }
+        _ => None,
+    }) else {
+        return;
+    };
+    let action = temper_client_view::act(view, link, Act::Press).expect("bound approval link");
+    let detail = InboxDetail::Need(NeedKey::Approval(task));
+    let draws = world.rng.state();
+    world.follow_link(action, &Address::InboxDetail { filter, detail });
+    temper_client_view::build(view, &world.root, world.env.wall, &mut Queue::uncapped());
+    check_approval_cards(world, view, look::NEED_BOX, &[size]);
+    world.go(Address::Inbox { filter });
+    assert_eq!(draws, world.rng.state(), "same-filter detail visits do not change the seeded draws");
+}
+
+fn check_approval_cards(
+    world: &mut World,
+    view: &temper_client_view::View,
+    style: skein_ui::Style,
+    expected: &[Option<forge::approvals::Size>],
+) {
+    use temper_client_view::look;
     if expected.is_empty() {
         return;
     }
@@ -874,7 +928,7 @@ fn check_approval_sizes(world: &mut World, view: &temper_client_view::View) {
         .iter()
         .enumerate()
         .filter_map(|(start, node)| {
-            if !node.styles.as_slice().contains(&look::NEED_CARD) && !node.styles.as_slice().contains(&look::ASK) {
+            if !node.styles.as_slice().contains(&style) {
                 return None;
             }
             let card = &nodes[start..start + usize::try_from(node.size).expect("card span")];
@@ -882,7 +936,7 @@ fn check_approval_sizes(world: &mut World, view: &temper_client_view::View) {
         })
         .collect();
     assert_eq!(cards.len(), expected.len(), "each visible approval has a card");
-    for (card, size) in cards.into_iter().zip(expected) {
+    for (card, size) in cards.into_iter().zip(expected.iter().copied()) {
         let chips: Vec<_> =
             card.iter().enumerate().filter(|(_, n)| n.styles.as_slice().contains(&look::CHIPS)).collect();
         assert_eq!(chips.len(), usize::from(size.is_some()), "exactly one chips row with a size, none without");
@@ -1073,7 +1127,7 @@ fn sweep(seed: u64, words: &temper_client_view::words::Words) -> BTreeSet<&'stat
         world.drain();
         temper_client_view::build(&mut view, &world.root, world.env.wall, &mut Queue::uncapped());
         check_unpaid_line(&mut world, &view);
-        check_approval_sizes(&mut world, &view);
+        check_approval_sizes(&mut world, &mut view);
     }
     world.observed
 }

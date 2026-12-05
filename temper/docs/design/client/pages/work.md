@@ -174,16 +174,17 @@
     with the widest state in the 1366 × 745 cut. In column order:
     - **Tag:** the root's `recipes.name`, not a template's word. Use the
       way's current place in `offer`, with one palette shared by all
-      ways. The colours are ground then words:
+      ways. Each place has its own style, as do the fallback way tag
+      and a direct task's recipe tag. The colours are ground then words:
 
       | Place | Day | Night |
       |---|---|---|
-      | 1 | `#eff6ff`, `#1e40af` | `rgba(96, 165, 250, .16)`, `#a9c8ff` |
-      | 2 | `#f3f0ff`, `#5b34c9` | `rgba(167, 139, 250, .17)`, `#cbbdfd` |
-      | 3 | `#f1f5f9`, `#334155` | `rgba(148, 163, 184, .16)`, `#cbd5e1` |
-      | 4 | `#f0fdfa`, `#0f766e` | `rgba(45, 212, 191, .14)`, `#99f6e4` |
-      | 5 | `#fffbeb`, `#92400e` | `rgba(251, 191, 36, .14)`, `#fcd34d` |
-      | 6 | `#fdf2f8`, `#9d174d` | `rgba(244, 114, 182, .14)`, `#f9a8d4` |
+      | 1 | `#e3e9f3`, `#2c4a86` | `rgba(120, 150, 220, .2)`, `#bccbec` |
+      | 2 | `#e9e4f3`, `#583d96` | `rgba(160, 135, 230, .2)`, `#d1c4f2` |
+      | 3 | `#dbebf3`, `#125d7c` | `rgba(83, 176, 222, .18)`, `#aad9f2` |
+      | 4 | `#ddece8`, `#1e665c` | `rgba(80, 190, 170, .17)`, `#a9e0d6` |
+      | 5 | `#f1e7d3`, `#83560f` | `rgba(220, 170, 80, .18)`, `#eed3a0` |
+      | 6 | `#f1e2e8`, `#8a3456` | `rgba(220, 120, 160, .17)`, `#efbad0` |
 
       Past six or no longer offered, a 1 px inset `--gf-line-2` and
       `--gf-ink-2` words. The tag is a button when there are direct tasks.

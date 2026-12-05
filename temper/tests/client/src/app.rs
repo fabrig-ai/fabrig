@@ -311,6 +311,7 @@ impl App for Temper {
                 domain::pages::Act::Project { .. }
                     | domain::pages::Act::Filter { .. }
                     | domain::pages::Act::ToggleWorkRow { .. }
+                    | domain::pages::Act::StepNeed { .. }
                     | domain::pages::Act::Go { .. }
                     | domain::pages::Act::Older
                     | domain::pages::Act::Newer

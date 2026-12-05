@@ -9,29 +9,25 @@ The settings, their revisions and their proposals are
 `domain/engine/settings.md`; the draft is `../../draft/configuring.md`,
 section 5.
 
-Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), and from this page's
-"Ask temper to change this".
+Ask temper is reached from the rail and the phone's tab bar
+(`../view-navigation.md`, 1). The ways offer "Describe a way" and "Change"
+where Ask temper is available.
 
 - **The page,** `Settings { project }` (`settings.md`, 1), is How work runs,
   the project's process (`../../draft/surfaces.md`, section 7), its look the
   whole story's `web/whole-story/how.html` and `pair/how.html`
   (`../web/look.md`, *How work runs' look*). It draws what the engine
-  holds (`../../draft/whole-story.execution.md`, section 2). Under the frame's kicker, in
-  order, its sections 44 apart, each a section title and its rows:
-  - *Its heading and lede,* while To begin's ways step is left
-    (`home-to-begin.md`, 1), the kicker is "PROJECT · how work runs" with
-    "Optional", the heading "Talk first, then pick how it runs", and
-    the lede "Once a chat's work takes shape, it offers one of these
-    ways; you accept, and code runs it. They're plain files you can
-    keep, change or add to, now or any time." Otherwise, once `ways`
-    answers: "A way of its own" and
-    "PROJECT runs settings of its own, drawn below." Until the read answers,
-    and once its watch ends, "How work runs in PROJECT." and no lede but
-    "Ask temper to change any of it, in words; an owner accepts its
-    proposal, and new work follows it."
-  - *"Ask temper to change this,"* under the lede, a primary link to `Ask {
-    project }`, while `me` lists Ask temper's template among the project's
-    (`ask-temper.md`, 1, *Ask temper's page*); then the frame's tabs.
+  holds (`../../draft/whole-story.execution.md`, section 2).
+  - *Its top* is the frame's tabs, including before the ways read answers
+    and on Repositories. On the How work runs tab alone, while To begin's
+    ways step is left (`home-to-begin.md`, 1), put the kicker "PROJECT · how
+    work runs" with "Optional", the heading "Talk first, then pick how it
+    runs", and the lede "Once a chat's work takes shape, it offers one of
+    these ways; you accept, and code runs it. They're plain files you can
+    keep, change or add to, now or any time." before the tabs.
+
+  Below the tabs, its sections in order, 44 px apart, each a section title
+  and its rows:
   - *The project's ways:* "In PROJECT", beside it "the N that come
     with temper" when stock runs, or "the N in .temper/ways.toml" for
     the home's own catalogue, N its offered count. Before the watch
@@ -95,11 +91,11 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
     the `ways` document's `classes` (`../forge/records.md`), in words
     (`../../draft/surfaces.md`, section 7; `../../draft/autonomy-dial.md`,
     6; `../../domain/forge/attention.md`, 6), read only, with the
-    person's dial (*Its rows,* below). "Limits", on a filtered Needs you's
-    Decided for you (`home-decisions.md`, 1), opens How work runs with this
-    section's heading focused, so a browser brings it into view:
-    `Address` holds no anchor, and the page takes the request from
-    `Pages` once. A section "What reaches you", at its head's
+    person's dial (*Its rows,* below). "What reaches you", on a project's
+    Needs you under Decided for you (`home-decisions.md`, 1), opens How work
+    runs with this section's heading focused. The browser brings the heading
+    into view instead of scrolling to the top on that navigation. `Address`
+    holds no anchor, and the page takes the request from `Pages` once. A section "What reaches you", at its head's
     right, small and muted, "on PROJECT", or "on PROJECT; each project has
     its own" while `me` lists two projects or more. Under its head, once
     the `ways` document gives the classes, its columns side by side, a
@@ -151,8 +147,9 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   - *Rules by path,* while the `ways` read gives a row of them
     (`../../draft/surfaces.md`, section 7; `../../draft/what-reaches-you.md`,
     section 7): a section "Rules by path", at its head's right "+ A rule",
-    a link to `Ask { project }` while "Ask temper to change this" is drawn,
-    since a rule changes by proposal as every setting does; then a table,
+    a link to `Ask { project }` while `me` lists Ask temper's template among
+    the project's (`ask-temper.md`, 1, *Ask temper's page*), since a rule
+    changes by proposal as every setting does; then a table,
     its rows the read's `rules` (`../../domain/forge/change/branch-path.md`,
     *Rules by path*), in order, under a header row "Paths", "Review",
     "Sign-off" and "Lands", "Review" left out where no row has one. A
@@ -283,8 +280,9 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   read's state, rules by path and classes, `me` listing two projects or more, the project's
   open period from its document, and its live standing roles), which the
   web and the terminal share (`../../draft/surfaces.md`, section 12): the
-  heading's way, "Ask temper to change this", the path section's state,
-  What reaches you's columns and its head's words, whether Rules by path is drawn and with "+ A rule" and its "Review" column, Roles' state, and
+  path section's state, What reaches you's columns and its head's words,
+  whether Rules by path is drawn and with "+ A rule" and its "Review"
+  column, Roles' state, and
   Budgets' head and rows. What reaches you's lines are a second pure function,
   `pages::how::reaches`, of the project's table: its three columns, each
   subject placed once (*What reaches you,* above). What follows a
@@ -353,8 +351,8 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   words; it all prints.
 - **What `.temper/` changes:** its classes change What reaches you's
   columns through the `ways` document, and its catalogue gives the ways above.
-  Home's "Show goals", "See the settings" and "Limits" open the tab,
-  `Address` having no anchors.
+  Home's "Show goals" and "See the settings" and Needs you's "What reaches
+  you" open the tab, `Address` having no anchors.
 
 ## 2. Open questions
 
@@ -367,8 +365,8 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   `how-approve`, at 1440, 1000 and 390 px, by day and by night, the
   agent's star and the person's ring on the chips; and walks on a box a
   landing that changes `.temper/ways.toml`'s classes, its subject moving
-  from "Asks you" to "Agents decide, then tell you", and "Limits"
-  bringing the section into view; the dial's select, which no mockup
+  from "Asks you" to "Agents decide, then tell you", and the "What reaches
+  you" link bringing the section into view; the dial's select, which no mockup
   draws (`../../draft/autonomy-dial.md`, 6), drawn as the page's other
   selects. Owner: temper/ui. Default: each difference a finding filed
   back as a repair.
@@ -389,8 +387,8 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   and the card alone.
 - **How work runs' later parts** (`../../draft/surfaces.md`, sections 7 and 12;
   `../../draft/whole-story.execution.md`, section 3):
-  "History · N changes" beside "Ask temper to change this", once a page lists
-  the settings' revisions (*Later: the fuller page*); the next step suggested
+  "History · N changes" once a page lists the settings' revisions
+  (*Later: the fuller page*); the next step suggested
   when the facts earn it; and the project's repositories at the page's foot
   rather than its frame's second tab. Default: none of them is drawn until it
   is built, and Repositories stays the second tab.

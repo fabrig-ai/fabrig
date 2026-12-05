@@ -1037,7 +1037,7 @@ fn quiet_states() {
             110,
             false,
             "● Live · Demo · model · high",
-            "pane: half · Ctrl-o widens · 1 needs you",
+            "pane: half · Ctrl-o widens · Esc folds · 1 needs you",
         ),
         (
             "all",
@@ -1045,7 +1045,7 @@ fn quiet_states() {
             110,
             false,
             "● Live · Demo · model · high",
-            "pane: all · Ctrl-o folds · 1 needs you",
+            "pane: all · Ctrl-o or Esc folds · 1 needs you",
         ),
         (
             "paused pane",
@@ -1053,7 +1053,7 @@ fn quiet_states() {
             150,
             true,
             "● Live · Demo · model · high",
-            "paused · a message resumes it · pane: half · Ctrl-o widens · 1 needs you",
+            "paused · a message resumes it · pane: half · Ctrl-o widens · Esc folds · 1 needs you",
         ),
         (
             "drop key before model",
@@ -1097,8 +1097,13 @@ fn quiet_states() {
         );
     }
     for (name, case, count, right) in [
-        ("draft", f::GoalCase::READY, 1, "pane: half · Ctrl-o widens · 1 needs you"),
-        ("linked goal", f::GoalCase { linked: true, ..f::GoalCase::READY }, 0, "pane: half · Ctrl-o widens"),
+        ("draft", f::GoalCase::READY, 1, "pane: half · Ctrl-o widens · Esc folds · 1 needs you"),
+        (
+            "linked goal",
+            f::GoalCase { linked: true, ..f::GoalCase::READY },
+            0,
+            "pane: half · Ctrl-o widens · Esc folds",
+        ),
         ("no pane", f::GoalCase { body: None, linked: true, ..f::GoalCase::READY }, 0, ""),
     ] {
         let root = case.root();
@@ -1141,18 +1146,24 @@ fn quiet_states() {
 )]
 fn rule_states() {
     use skein_ui_screen::{Focus, Frame, Size, render};
+    const TITLE: &str = "hello, the autonomy…";
+    const TASK: u64 = 34557;
+    const PLACE: &[u8] = b"dev.fabrig.ai";
+    const FULL: &str = "hello, the autonomy… T34557 on dev.fabrig.ai";
+    const SHORT: &str = "hello, the autonomy… T34557";
+    const WIDE: u16 = 100;
+    const TITLE_AND_NUMBER: u16 = 33; // Title (20), number (7), rule's allowance (6).
+    const WITH_PLACE: u16 = 50; // Add " on " (4) and the place (13).
+    const FULL_PAINTS: &[skein_ui::Style] = &[look::NAME, look::HINT, look::HINT, look::ADDRESS];
+    const SHORT_PAINTS: &[skein_ui::Style] = &[look::NAME, look::HINT];
     let words = f::words();
-    let title = "What can you tell…";
-    let all = "Hello / What can you tell… T2 on box:40691";
-    for (columns, expected) in [
-        (80, all),
-        (48, all),
-        (47, "Hello / What can you tell… T2"),
-        (35, "Hello / What can you tell… T2"),
-        (34, "What can you tell… T2"),
-        (27, "What can you tell… T2"),
-        (26, ""),
-        (0, all),
+    for (columns, expected, semantic) in [
+        (WIDE, FULL, FULL_PAINTS),
+        (WITH_PLACE, FULL, FULL_PAINTS),
+        (WITH_PLACE.checked_sub(1).unwrap(), SHORT, SHORT_PAINTS),
+        (TITLE_AND_NUMBER, SHORT, SHORT_PAINTS),
+        (TITLE_AND_NUMBER.checked_sub(1).unwrap(), "", SHORT_PAINTS),
+        (0, FULL, FULL_PAINTS),
     ] {
         for list in [false, true] {
             let mut root = root(true, true, true, false, false);
@@ -1164,15 +1175,14 @@ fn rule_states() {
             tui.step(Told::Boxed);
             let mut part = foot::read(&root, &tui, &words, f::NOW);
             let read = part.rule.as_ref().unwrap();
-            assert_eq!(read.project.as_ref(), b"Demo");
+            let foot::RuleKind::Chat { task } = read.kind else { panic!("expected a chat rule") };
+            assert_eq!(task, Some(9));
             assert_eq!(read.place.as_ref(), b"box:40691");
-            assert_eq!(read.task, Some(9));
             assert_eq!(part.list.is_some(), list);
             part.rule = Some(foot::Rule {
-                project: b"Hello".as_slice().into(),
-                title: title.as_bytes().into(),
-                task: Some(2),
-                place: b"box:40691".as_slice().into(),
+                kind: foot::RuleKind::Chat { task: Some(TASK) },
+                title: TITLE.as_bytes().into(),
+                place: PLACE.into(),
             });
             let view = draw(part);
             let tree = view.tree();
@@ -1191,22 +1201,14 @@ fn rule_states() {
             );
             let paints: Vec<_> =
                 parts.iter().filter(|node| !node.styles.is_empty()).map(|node| node.styles.as_slice()[0]).collect();
-            let semantic: &[skein_ui::Style] = if columns == 0 || columns >= 48 {
-                &[look::NAME, look::FAINT, look::NAME, look::HINT, look::HINT, look::ADDRESS]
-            } else if columns >= 35 {
-                &[look::NAME, look::FAINT, look::NAME, look::HINT]
-            } else {
-                &[look::NAME, look::HINT]
-            };
             assert_eq!(paints, semantic, "columns {columns}, list {list}");
             for scheme in [Scheme::Dark, Scheme::Light] {
-                let size = Size { columns: if columns == 0 { 80 } else { columns }, rows: 24 };
+                let size = Size { columns: if columns == 0 { WIDE } else { columns }, rows: 24 };
                 let mut frame = Frame::new(size);
                 render(tree, &crate::theme(scheme, None), size, &mut Focus::default(), &mut frame);
                 let lines = String::from_utf8(frame.print().into_vec()).unwrap();
                 let rule = lines.lines().find(|line| line.starts_with('─')).unwrap();
-                let actual = rule.trim_matches('─').trim();
-                assert_eq!(actual, expected, "columns {columns}, list {list}, {scheme:?}");
+                assert_eq!(rule.trim_matches('─').trim(), expected, "columns {columns}, list {list}, {scheme:?}");
                 if !expected.is_empty() {
                     assert!(rule.ends_with(" ──"), "{rule}");
                 }
@@ -1478,14 +1480,15 @@ fn calls_key_is_available_on_the_built_conversation() {
 
 #[test]
 fn the_calls_hint_yields_before_the_pane_key() {
-    const PANE: &str = "pane: half · Ctrl-o widens";
-    const FIT: u16 = 97;
+    const PANE: &str = "pane: half · Ctrl-o widens · Esc folds";
+    // 97 columns fit the prior hints plus 12 for " · Esc folds".
+    const FIT: u16 = 109;
     let root = f::GoalCase::READY.root();
     let words = f::words();
     let mut tui = Tui::new(f::ADDRESS);
     for (name, columns, flip, notice, right) in [
         ("hidden", FIT, false, false, PANE),
-        ("shown", FIT, true, false, "pane: half · Ctrl-o widens · every call shown · Ctrl-t hides them"),
+        ("shown", FIT, true, false, "pane: half · Ctrl-o widens · Esc folds · every call shown · Ctrl-t hides them"),
         ("one column short", FIT.checked_sub(1).unwrap(), false, false, PANE),
         ("notice", FIT, false, true, "Still signing in"),
     ] {
@@ -1553,7 +1556,7 @@ const CALLS_COLUMNS: u16 = 150; // The wide quiet line in chat.md, 1, Every call
 const FOLDED_CALLS: &str = "Ctrl-t shows every call";
 const CALLS_AND_NEED: &str = "Ctrl-t shows every call · 1 needs you";
 const ONE_NEED: &str = "1 needs you";
-const DRAFT_CALLS: &str = "pane: half · Ctrl-o widens · Ctrl-t shows every call · 1 needs you";
+const DRAFT_CALLS: &str = "pane: half · Ctrl-o widens · Esc folds · Ctrl-t shows every call · 1 needs you";
 
 fn calls_run() -> c::Block {
     f::conversation::call(1, b"see", br#"{"address":"goals"}"#, false)
@@ -1602,9 +1605,10 @@ fn the_folded_calls_hint_precedes_what_needs_you() {
 fn the_folded_calls_hint_follows_the_pane_parts() {
     use d::pages::chat::document::Mode;
     const WIDE_DRAFT: u16 = 160; // Room for the model, goal, hint and need.
-    for (mode, right) in
-        [(Mode::Split, DRAFT_CALLS), (Mode::Draft, "pane: all · Ctrl-o folds · Ctrl-t shows every call · 1 needs you")]
-    {
+    for (mode, right) in [
+        (Mode::Split, DRAFT_CALLS),
+        (Mode::Draft, "pane: all · Ctrl-o or Esc folds · Ctrl-t shows every call · 1 needs you"),
+    ] {
         let mut view = f::view();
         f::build(&mut view, &calls_tui(WIDE_DRAFT), &asking_chat_with_calls(mode));
         assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{mode:?}");
@@ -1693,12 +1697,14 @@ fn the_folded_calls_hint_yields_before_the_quiet_line() {
 }
 
 #[test]
-fn the_folded_calls_hint_yields_before_the_pane_key() {
-    // Left half (34), right half (66), two spaces and two columns of padding.
-    const FIT: u16 = 104;
+fn the_quiet_line_drops_calls_then_both_pane_keys() {
+    // Left half (34), right half (78), two spaces and two columns of padding.
+    const FIT: u16 = 116;
+    const NO_CALLS: u16 = FIT - 26; // " · Ctrl-t shows every call"
+    const PANE_KEYS: &str = "pane: half · Ctrl-o widens · Esc folds · 1 needs you";
     let root = asking_chat_with_calls(d::pages::chat::document::Mode::Split);
     for (columns, right) in
-        [(FIT, DRAFT_CALLS), (FIT.checked_sub(1).unwrap(), "pane: half · Ctrl-o widens · 1 needs you")]
+        [(FIT, DRAFT_CALLS), (FIT - 1, PANE_KEYS), (NO_CALLS, PANE_KEYS), (NO_CALLS - 1, "pane: half · 1 needs you")]
     {
         let mut view = f::view();
         f::build(&mut view, &calls_tui(columns), &root);
@@ -1713,13 +1719,14 @@ fn help_keys_follow_the_screen() {
     const KEYS: &str = "? shows the keys";
     const ESC: &str = "Esc closes a list";
     const STOP: &str = "Esc stops the agent or closes a list";
+    const FOLD_OR_STOP: &str = "Esc closes a list, folds the pane or stops the agent";
     const PANE: &str = "Ctrl-o cycles the draft pane";
     const CALLS: &str = "Ctrl-t shows or hides every call";
     let words = f::words();
     for (name, navigation, escape, pane, calls) in [
         ("launchpad", KEYS, ESC, None, None),
         ("chat", LEAVE, STOP, None, Some(CALLS)),
-        ("draft", LEAVE, STOP, Some(PANE), Some(CALLS)),
+        ("draft", LEAVE, FOLD_OR_STOP, Some(PANE), Some(CALLS)),
         ("talk", LEAVE, ESC, None, Some(CALLS)),
         ("place", LEAVE, ESC, None, None),
     ] {
@@ -1743,6 +1750,7 @@ fn help_keys_follow_the_screen() {
             Some(escape),
             pane,
             calls,
+            calls.map(|_| "Ctrl-g shows what it waits on"),
             Some("Ctrl+C closes temper"),
         ];
         for line in expected.into_iter().flatten() {
@@ -1911,9 +1919,8 @@ fn the_foots_are_their_goldens() {
         part.columns = size.columns;
         if *kind == 2 {
             part.rule = Some(foot::Rule {
-                project: b"Hello".as_slice().into(),
+                kind: foot::RuleKind::Chat { task: Some(2) },
                 title: "What landed…".as_bytes().into(),
-                task: Some(2),
                 place: b"box".as_slice().into(),
             });
             part.list = foot::lists::question_list(question(Some(1), false), None, &words);
@@ -2728,7 +2735,7 @@ fn walk_states() {
             } else if expected.contains("Review") {
                 WalkStep::Open { address: b"https://forge.example/work/hello/pulls/24/files".as_slice().into() }
             } else if expected.contains("web") {
-                WalkStep::Open { address: b"http://127.0.0.1:8367/needs?project=1".as_slice().into() }
+                WalkStep::Open { address: b"http://127.0.0.1:8367/Hello/needs".as_slice().into() }
             } else if expected.contains("something else") {
                 assert_eq!(item.event, TuiEvent::Aside { object }, "{name}");
                 continue;
@@ -3080,8 +3087,8 @@ fn the_places_before_their_first_words_are_empty_chats() {
         let part = foot::read(&root, &tui, &f::words(), f::NOW);
         let rule = part.rule.unwrap();
         assert_eq!(rule.title.as_ref(), title.as_bytes());
-        assert_eq!(rule.project.as_ref(), b"Demo");
-        assert_eq!(rule.task, None);
+        let foot::RuleKind::Start { project } = &rule.kind else { panic!("expected a start rule") };
+        assert_eq!(project.as_ref(), b"Demo");
         assert_eq!(rule.place, f::ADDRESS.authority());
         assert!(!part.launchpad);
         assert!(part.pane.is_none());
@@ -3129,7 +3136,7 @@ fn a_named_chats_rule_and_walk_web_page_use_the_origin() {
         list.items[0].event,
         TuiEvent::Walk {
             object: WALK_HELD,
-            step: crate::WalkStep::Open { address: b"https://dev.fabrig.ai/needs?project=1".as_slice().into() },
+            step: crate::WalkStep::Open { address: b"https://dev.fabrig.ai/Hello/needs".as_slice().into() },
         }
     );
 }

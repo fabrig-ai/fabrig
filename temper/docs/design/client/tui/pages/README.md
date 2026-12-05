@@ -6,8 +6,8 @@ signed in, or while the TUI signs in from the engine's link (below), the
 launchpad, the root at `Home { project }`; a chat, the root at
 `Chat { task }` (`../host.md`, 1, *Its pages*), an Ask temper chat with its
 document beside it (`design-session.md`, section 1); and a talk with a standing role,
-the root at `Talk { project, task }`, drawn as a chat under a head of its
-own (`talk.md`, section 1). Over the launchpad, a chat or a talk, a
+the root at `Talk { project, task }`, drawn as a chat, its head the
+conversation's first block (`talk.md`, section 1). Over the launchpad, a chat or a talk, a
 place of the TUI's own not yet started, for `/ask`
 or `/tell` pressed alone, is drawn as a chat before its first message
 (`README.md`, section 2, *Not yet started*). Out of front, a build the engine
@@ -143,13 +143,13 @@ chat and a talk, the working row over them.
     alone (*Typed before the sign-in lands*).
   - *The focus:* the box asks for it as each screen opens and keeps it.
     It is the only node a person acts on outside a list, so Tab, Up and
-    Down leave the focus where it is (skein's `ui/screen.md`, 6.2), but
+    Down leave the focus where it is (skein's `ui/keys.md`, 2), but
     for the keys into the launchpad's list, the focus's other place
     (`keys.md`, 1), and `q` and `n` type in it: the first screen's "q to
     quit" is gone, and no bare letter is the box's key. Ctrl+C closes the
     TUI from anywhere (`../README.md`, 4). Ctrl-a and Ctrl-e are Home and
     End in it, and Ctrl-p and Ctrl-n Up and Down wherever those move, as
-    in Emacs (skein's `ui/screen.md`, 6.2, *Emacs's keys*). It takes a
+    in Emacs (skein's `ui/keys.md`, 2, *Emacs's keys*). It takes a
     shell's editing keys too (the user's word of 2026-12-02; the same
     6.2): Ctrl-b, Ctrl-f, Alt-b, Alt-f, Ctrl-← and →, Alt-← and → move;
     Alt-Backspace, Alt-d, Ctrl-w, Ctrl-k, Ctrl-u and Ctrl-d delete; Ctrl-y
@@ -179,7 +179,10 @@ chat and a talk, the working row over them.
   - *Esc* closes the list standing under the box, or sets it aside, as
     each list says (section 2, *The list* and *A command's list*;
     `chat.md`, section 2; `design-session.md`, section 1; `talk.md`,
-    section 1; `launchpad.md`, 6; `keys.md`, 3). With none, on a chat, a design
+    section 1; `launchpad.md`, 6; `keys.md`, 3). With none, on a chat
+    whose pane is open, at half or at all, it folds the pane
+    (`design-session.md`, 1, *Esc*). With none and no pane open, on a
+    chat, a design
     session among them, it stops the agent's turn at once, as `/pause`
     does, the TUI's event `Command { command: Pause }`, the root's
     `Act::Stop`, where `/pause` is offered (section 2, *Offered*),
@@ -397,7 +400,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   `/needs` while Needs you holds a need, `/open`
   after `/chats`, `/rename` and `/close` after it with a chat's row
   picked (`keys.md`, 3, *`/rename` and `/close`*), and `/tell`; on a
-  chat and on a talk `/open` and `/tell` after `/chats`, a chat's
+  chat and on a talk `/waiting`, while it has a delegate, live or
+  ended (`waiting.md`, 2), `/open` and `/tell` after `/chats`, a chat's
   `/rename` between them (`chat.md`, 1, *Renaming*); in front of a box, `/web` after
   `/open`'s, and first on the welcome, which offers no `/open`
   (`../box.md`, *`/web`, temper in the browser*). So the launchpad's
@@ -406,8 +410,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   the TUI's own wherever it is offered (*`/theme`*), in the place the
   root's held. Their words,
   the TUI's: "A role, about its area", "Ask
-  temper", "Open another project", "The brief, whole", "Walk what needs you", "Open this on the
-  web", "Rename this chat", "Open temper in your browser", "Tell temper what's off", "Auto,
+  temper", "Open another project", "The brief, whole", "Walk what needs you", "What this chat
+  waits on", "Open this on the web", "Rename this chat", "Open temper in your browser", "Tell temper what's off", "Auto,
   light or dark".
   - *`/ask`,* pressed or sent alone, goes to an Ask temper chat not yet
     started (*Not yet started*); `/ask WORDS` asks Ask temper, as the
@@ -553,7 +557,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   (`tui-faint`, no `tui-command`; skein's `ui/screen.md`, 5.3). While
   it stands the box keeps the focus: Up and Down move the active
   command among those that match, Enter presses it, Tab completes its
-  name (skein's `ui/screen.md`, 6.2), Esc closes the list and clears
+  name (skein's `ui/keys.md`, 2), Esc closes the list and clears
   the words (`terminal::Act::Dismiss`). A command moved to stays active
   while it matches, and gives way to the first that does once it
   doesn't (skein's `ui/screen.md`, 5.4). With no command beginning with
@@ -627,10 +631,13 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   its keys, a line each, the user's word of 2026-11-27: "Enter sends",
   "Tab completes a command"; on a chat, a talk and in a place not yet
   started "← at the start goes back"; on the launchpad with a project
-  "? shows the keys" (`keys.md`, 6); "PgUp and PgDn read back"; on a chat "Esc stops
+  "? shows the keys" (`keys.md`, 6); "PgUp and PgDn read back"; on a
+  chat whose pane can show "Esc closes a list, folds the pane or stops
+  the agent", on another chat "Esc stops
   the agent or closes a list", elsewhere "Esc closes a list"; on a chat
   whose pane can show "Ctrl-o cycles the draft pane"; on a chat and a
-  talk "Ctrl-t shows or hides every call"; and "Ctrl+C closes
+  talk "Ctrl-t shows or hides every call" and "Ctrl-g shows what it
+  waits on"; and "Ctrl+C closes
   temper". The
   root keeps the note (`terminal::Note::Help`); its words are the TUI's.
 - **`/theme`,** the user's request of 2026-11-09, since a flip on the

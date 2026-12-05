@@ -61,16 +61,9 @@ impl Row {
         }
     }
 
-    #[expect(clippy::manual_map, reason = "the step names the next second without a closure")]
     pub(super) fn tick(&self) -> Option<Wall> {
         match *self {
-            Self::Active { since, wall } => {
-                let time = match next_second(since, wall) {
-                    Some(at) => Some(Wall::from_nanos(at)),
-                    None => None,
-                };
-                [twinkle(wall), time].into_iter().flatten().min()
-            }
+            Self::Active { since, wall } => [twinkle(wall), next_second(since, wall)].into_iter().flatten().min(),
             Self::Empty | Self::Waiting(_) => None,
         }
     }
@@ -131,6 +124,13 @@ fn request_time(root: &Domain, chat: &Chat) -> Option<Wall> {
     Some(task.made)
 }
 
+// Only these waits turn into the shared running line's count of delegates.
+fn delegate_wait(chat: &Chat, root: &Domain) -> bool {
+    let client = root.client();
+    let Some(task) = chat.task(client) else { return false };
+    (task.waits_on == c::WaitsOn::Delegates || task.waits_on == c::WaitsOn::News) && chat.waiting_delegates(client) > 0
+}
+
 pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, words: &Words, wall: Wall) -> Row {
     let Some(chat) = root.pages().chat() else {
         *seen = None;
@@ -165,7 +165,13 @@ pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, words: &Words, w
         Row::Active { since: if ended { first } else { start.unwrap_or(first) }, wall }
     } else {
         *seen = None;
-        if let Some(wait) = shared::running(root, words.view()) { Row::Waiting(wait) } else { Row::Empty }
+        if !delegate_wait(chat, root)
+            && let Some(wait) = shared::running(root, words.view())
+        {
+            Row::Waiting(wait)
+        } else {
+            Row::Empty
+        }
     }
 }
 
@@ -173,9 +179,9 @@ pub(super) fn seconds(since: Wall, wall: Wall) -> u64 {
     wall.as_nanos().saturating_sub(since.as_nanos()).div_euclid(SECOND)
 }
 
-fn next_second(since: Wall, wall: Wall) -> Option<u64> {
+pub(super) fn next_second(since: Wall, wall: Wall) -> Option<Wall> {
     let next = seconds(since, wall).checked_add(1)?.checked_mul(SECOND)?;
-    since.as_nanos().checked_add(next)
+    Some(Wall::from_nanos(since.as_nanos().checked_add(next)?))
 }
 
 pub(super) fn time(seconds: u64, words: &Words) -> Box<[u8]> {
@@ -185,7 +191,7 @@ pub(super) fn time(seconds: u64, words: &Words) -> Box<[u8]> {
 }
 
 #[expect(clippy::disallowed_methods, reason = "the row clips validated UTF-8 at a display cell boundary")]
-fn fits(bytes: &[u8], room: u32) -> &[u8] {
+pub(super) fn fits(bytes: &[u8], room: u32) -> &[u8] {
     let mut used = 0_u32;
     for (at, character) in core::str::from_utf8(bytes).expect("view words are UTF-8").char_indices() {
         used = used.saturating_add(u32::from(skein_ui_screen::width(character)));
@@ -210,7 +216,13 @@ fn marked(b: &mut Builder, mark: &[u8], label: &[u8], hint: &[u8], columns: u32)
     b.close();
 }
 
-pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, can_pause: bool, fixed: bool, words: &Words) {
+#[derive(Clone, Copy)]
+pub(super) enum Escape {
+    FoldPane,
+    Stop,
+}
+
+pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, escape: Option<Escape>, fixed: bool, words: &Words) {
     if fixed {
         b.open(Role::Region);
         b.region(look::WORKING);
@@ -229,8 +241,11 @@ pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, can_pause: bool, fi
             if timed_width > room {
                 marked(b, mark, &working, b"", columns);
             } else {
-                let hint =
-                    if can_pause { concat(&[&separator, &words.say(Word::EscStops, &[])]) } else { Box::default() };
+                let hint = match escape {
+                    Some(Escape::FoldPane) => concat(&[&separator, &words.say(Word::EscFoldsPane, &[])]),
+                    Some(Escape::Stop) => concat(&[&separator, &words.say(Word::EscStops, &[])]),
+                    None => Box::default(),
+                };
                 marked(
                     b,
                     mark,

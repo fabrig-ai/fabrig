@@ -13,6 +13,7 @@
 - `pages/keys.md`: the launchpad's keys: the box and the list as the focus's two places, the list's single keys, renaming a chat on its row and the keys screen.
 - `pages/projects.md`: another project, `/project` and its list.
 - `pages/chat.md`: a chat's conversation and its question.
+- `pages/waiting.md`: what a chat waits on: the row above its box, the list Ctrl-g and `/waiting` open, and their facts.
 - `pages/paste.md`: a paste into the box, its placeholder and the message it stands in.
 - `pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
 - `pages/design-session.md`: an Ask temper chat's pane and its reply choices.
@@ -148,7 +149,7 @@ it (`pages/README.md`). `temper-box open` stays the tests' line client
   `temper-client-shell-tui`'s `run::Run`: the host (`host.md`, 1);
   `jig-client-shell-native`'s `Shell`, its transport and its files, as
   `temper-box open`'s; skein's full-screen terminal on stdin and stdout
-  (skein's `ui/screen.md`, section 8); and SIGINT, SIGTERM and SIGWINCH
+  (skein's `ui/terminal.md`, section 1); and SIGINT, SIGTERM and SIGWINCH
   from skein-shell's `open_signals` with `Watch::TerminationAndWindow`,
   adopted by an io of its own, which in front of a box reads the box's
   lines too (`box.md`). A completion goes by its tag: the
@@ -193,7 +194,7 @@ it (`pages/README.md`). `temper-box open` stays the tests' line client
   read (`directory.md`, 1).
 - **Each iteration:** the native shell iterates; once it has loaded the
   token and the small store, and the terminal's background is no longer
-  awaited (`Terminal::background`, skein's `ui/screen.md`, section 8),
+  awaited (`Terminal::background`, skein's `ui/terminal.md`, section 1),
   `Start`, at the terminal's size, in the scheme chosen, with the
   terminal's background where it answered (`theme.md`) and whether the TUI is
   on a box (`directory.md`, 1); then the
@@ -230,7 +231,7 @@ it (`pages/README.md`). `temper-box open` stays the tests' line client
   and files; the binary sets the terminal's modes back, writes the
   address (`directory.md`, 1) and exits 0. What is pending stays in the small store,
   as `temper-box open`'s does (`../line.md`, 6).
-- **Its startup** is the binary's (skein's `ui/screen.md`, section 8):
+- **Its startup** is the binary's (skein's `ui/terminal.md`, section 1):
   the input set raw with the interrupt keys passed as bytes
   (`Keys::Pass`), so that Ctrl+C is a key; then the restoration
   skein-shell's kept modes make, `Kept::on_abort(stdout, LEAVE)`, given
@@ -282,13 +283,15 @@ Its tests are `../testing.md`'s; its later passes, `../README.md`, section 5's.
   (`../../draft/tui.execution.md`, M1 and M2); ask temper a question and
   read the chat as it is written. Check the terminal's own
   colours and background answer in emacs vterm, the band under the
-  person's words on its ground and the dim words where no answer comes,
+  person's words on its ground, and the neutral band where no answer
+  comes (`theme.md`, 2, *The band*), the last prompt pinned while
+  reading back (`pages/chat.md`, 1, *Reading back*),
   the launchpad's list reached by Esc, Ctrl-g and Left on an empty
   box, Down and Ctrl-n at its first row and Up and Ctrl-p at its last,
   its rows by Up and Down and Ctrl-p and Ctrl-n, its single keys acting
   and never typing, a chat renamed on its row and `?`'s keys screen
   (`pages/keys.md`), Left at a chat's box's start going back and Esc
-  stopping a chat's turn, Ctrl-o's pane, `/effort` on the launchpad,
+  folding an open pane, then stopping a chat's turn, Ctrl-o's pane, `/effort` on the launchpad,
   a Markdown list's "•", the chat's title in the rule above the box with
   "box" as its place, and the runtime on
   macOS. Walk the launchpad as drawn against its mockups

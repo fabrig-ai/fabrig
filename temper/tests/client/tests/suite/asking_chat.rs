@@ -699,13 +699,13 @@ fn browser_client(world: &mut ClientWorld, address: Address) -> ClientId {
 fn open_proposal_under_needs(world: &mut ClientWorld, person: ClientId, title: &[u8]) {
     use skein_fake_person::{Find, Step};
     use skein_ui::Role;
-    let row = Find::named(Role::Button, b"a proposal");
+    let row = super::need_link(title);
     world.person(
         person,
         vec![
             Step::See { find: row.clone(), within: fixtures::WITHIN },
             Step::Press { find: row },
-            Step::See { find: Find::exactly_named(Role::Form, title), within: fixtures::WITHIN },
+            Step::See { find: Find::exactly_named(Role::Heading { level: 1 }, title), within: fixtures::WITHIN },
         ],
     );
     let outcome = world.run(jig_client_kit::harness::Until::Done);

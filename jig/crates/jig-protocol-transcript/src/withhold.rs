@@ -126,7 +126,7 @@ fn project_block(
         }
         smith::Block::Result(result) => {
             if ids.contains(result.id.as_ref()) {
-                let error = summary::summarize(&result.returned).failed;
+                let error = summary::summarize(&result.returned, false).failed;
                 result.returned = smith::Returned::Said(smith::Said { text: Box::from(WITHHELD.as_bytes()), error });
             }
         }

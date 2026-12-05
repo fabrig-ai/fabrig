@@ -24,6 +24,7 @@ pub enum Event {
     Stay,
     Log,
     Picked { row: Option<Row> },
+    Waiting { pick: Option<WaitingPick> },
     Tab { tab: Tab },
     ClosedChats { shown: bool },
     Keys { shown: bool },
@@ -54,6 +55,14 @@ pub enum Row {
     Role { project: u32, task: u64 },
 }
 
+/// A seat in a conversation's waiting list; the task survives a move to Ended.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct WaitingPick {
+    pub conversation: jig_client::Handle,
+    pub task: u64,
+    pub index: u32,
+}
+
 /// The TUI's own command (temper/docs/design/client/tui/box.md).
 pub const LOG_COMMAND: &[u8] = b"/log";
 
@@ -72,6 +81,7 @@ pub enum Own {
     Project,
     Brief,
     Needs,
+    Waiting,
     Open,
     Rename,
     Close,
@@ -80,12 +90,13 @@ pub enum Own {
     Theme,
 }
 impl Own {
-    pub const ALL: [Own; 11] = [
+    pub const ALL: [Own; 12] = [
         Own::Talk,
         Own::Ask,
         Own::Project,
         Own::Brief,
         Own::Needs,
+        Own::Waiting,
         Own::Open,
         Own::Rename,
         Own::Close,
@@ -101,6 +112,7 @@ impl Own {
             Self::Project => b"/project",
             Self::Brief => b"/brief",
             Self::Needs => b"/needs",
+            Self::Waiting => b"/waiting",
             Self::Open => b"/open",
             Self::Rename => b"/rename",
             Self::Close => b"/close",

@@ -159,7 +159,19 @@ impl Launchpad {
     }
 }
 
-fn item(b: &mut Builder, picked: bool) {
+pub(super) const fn tag_paint(place: u32) -> Style {
+    match place {
+        1 => look::WAY_1,
+        2 => look::WAY_2,
+        3 => look::WAY_3,
+        4 => look::WAY_4,
+        5 => look::WAY_5,
+        6 => look::WAY_6,
+        _ => look::HINT,
+    }
+}
+
+pub(super) fn item(b: &mut Builder, picked: bool) {
     b.open(Role::Item);
     if picked {
         b.style(look::PICKED);
@@ -185,7 +197,7 @@ fn refused_lines(lines: &mut List<Line>, words: &Words, subject: &[u8], refused:
     push(lines, Role::Paragraph, &shared::too_large_details(words.view(), subject, refused), None);
 }
 
-fn add_tick(tick: &mut Option<Wall>, next: Option<Wall>) {
+pub(super) fn add_tick(tick: &mut Option<Wall>, next: Option<Wall>) {
     *tick = [*tick, next].into_iter().flatten().min();
 }
 
@@ -206,7 +218,7 @@ fn tail_row(b: &mut Builder, title: &[u8], tail: &[u8], overdue: &[u8], room: us
     }
 }
 
-fn padded(bytes: &[u8], width: usize) -> Box<[u8]> {
+pub(super) fn padded(bytes: &[u8], width: usize) -> Box<[u8]> {
     let mut spaces =
         List::with_capacity(u32::try_from(width.saturating_sub(columns(bytes))).expect("project padding fits"));
     for _column in columns(bytes)..width {
@@ -256,6 +268,7 @@ fn project(root: &Domain, me: &c::Me) -> Option<u32> {
         Address::Home { project } => Some(*project),
         Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Ask { .. }

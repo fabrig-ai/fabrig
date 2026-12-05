@@ -2,6 +2,11 @@
 
 2026-12-05. Where the tree's code lags or departs from [addresses.md](addresses.md).
 
+- **Design departs:** 1, *A need's address* and *A decision's number*: the
+  requested paths are kept, but links include a selector for exact needs
+  and project context for decisions. A task may have several messages or
+  proposals open, and decision numbers repeat between projects. Reload
+  and direct links must still resolve the same card.
 - **Departs:** 1: `?forge=elsewhere` still reads, as A Forgejo
   elsewhere's Details (`temper-client-domain`'s `address.rs`
   `forge_choice`), words for a forge added to the configuration by hand,
@@ -48,3 +53,4 @@ reads the rules, whose effect is rendered; that comparison is `README.md`, secti
   opens an address while `me` is read and sees the page's heading take the focus from
   the empty busy main, nor reaches the wait for a main not yet drawn: `focus.rs`
   compiles for wasm32, and no browser story walks either.
+

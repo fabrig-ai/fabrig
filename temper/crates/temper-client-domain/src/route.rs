@@ -2,11 +2,21 @@
 use crate::{Action, Address, Domain, Event, Fact, Limits, Place, Request, forge, owner::Owner};
 use skein_lib::{Env, List, Queue};
 pub(crate) fn forge(root: &mut Domain, env: &Env<Limits>, event: forge::Event, out: &mut Queue<Request>) {
+    let approvals = approvals_changed(&event);
     let mut child = Queue::uncapped();
     forge::step(&mut root.forge, &env.with(env.limits.forge), event, &mut child);
     route_forge(root, env, &mut child, out);
+    if approvals {
+        let mut pages = Queue::uncapped();
+        crate::pages::needs::reconcile_address(&mut root.pages, &root.client, root.forge.approvals(), &mut pages);
+        route_pages(root, env, &mut pages, out);
+    }
     crate::pages::decided::reconcile(&mut Routed { root, out }, env);
     crate::pages::home::look(&mut Routed { root, out }, env);
+}
+#[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
+fn approvals_changed(event: &forge::Event) -> bool {
+    if let forge::Event::Approvals { .. } = event { true } else { false }
 }
 pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
     if let Event::Act { .. } = &event {
@@ -107,8 +117,15 @@ fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out:
         Place::Named { name, page } => {
             if let Some(me) = crate::pages::accounts::current_me(&root.client) {
                 let address = crate::pages::resolve_name(me, &name, page);
-                went_address(root, env, address.clone(), returned, out);
-                out.push(Request::Show { address, replace: true });
+                let canonical = Request::Show { address: address.clone(), replace: true };
+                if let Address::InboxDetail { .. } = address {
+                    // A missing detail can replace this entry with its list while opening.
+                    out.push(canonical);
+                    went_address(root, env, address, returned, out);
+                } else {
+                    went_address(root, env, address, returned, out);
+                    out.push(canonical);
+                }
             } else {
                 crate::playground::page(root, true);
                 pages(root, env, crate::pages::Event::Named { name, page }, out);
@@ -291,6 +308,7 @@ pub(crate) fn route_forge(
                     }
                     Address::AllHome
                     | Address::Inbox { .. }
+                    | Address::InboxDetail { .. }
                     | Address::Chats { .. }
                     | Address::NewChat
                     | Address::Told
@@ -624,6 +642,7 @@ fn page_needs_model(root: &Domain) -> bool {
         | Address::Home { .. }
         | Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::Told
         | Address::Remembered
@@ -687,6 +706,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
         | Address::Home { .. }
         | Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Chat { .. }
@@ -878,6 +898,7 @@ fn trials(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         Address::Welcome { step: crate::Step::Welcome | crate::Step::WelcomeAsked | crate::Step::Forge { .. } }
         | Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Models { .. }

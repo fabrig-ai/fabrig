@@ -2383,6 +2383,14 @@ fn home_watches_decided_while_open() {
             Some(94),
             &[94, f::PROJECT, 91, 92][..],
         ),
+        (
+            Address::InboxDetail {
+                filter: Filter::ALL,
+                detail: crate::address::InboxDetail::Decided { project: Some(94), number: 1 },
+            },
+            None,
+            &[94, f::PROJECT, 91, 92][..],
+        ),
         (Address::Settings { project: f::PROJECT }, None, &[][..]),
     ] {
         let mut me = f::chats::me();
@@ -2471,6 +2479,42 @@ fn rows_show_for_twenty_four_hours() {
     decisions(&mut f, &[decision(2, u64::MAX)]);
     assert!(decided_form(&f, u64::MAX).is_some(), "expiry arithmetic cannot wrap");
 }
+#[test]
+fn the_decision_detail_reads_older_rows_until_their_expiry() {
+    use crate::address::{Filter, InboxDetail};
+    const OLDEST: u32 = 1;
+    const AT: u64 = 10;
+    let filter = Filter { project: Some(f::PROJECT), kind: Some(crate::address::Kind::Question), goal: None };
+    let detail = Address::InboxDetail { filter, detail: InboxDetail::Decided { number: OLDEST, project: None } };
+    let mut f = fixture();
+    let mut rows = List::with_capacity(8);
+    for number in OLDEST..=8 {
+        rows.push(decision(number, u64::from(number) * AT)).unwrap();
+    }
+    decisions(&mut f, rows.as_slice());
+    assert!(!decision_numbers(&decided_form(&f, AT).unwrap().rows).contains(&OLDEST));
+    let out = event(&mut f.root, Event::Went { place: Place::Address(detail.clone()) });
+    assert!(task_reads(&out).is_empty());
+    assert_eq!(f.root.pages().address(), &detail);
+    let until = DAY + AT;
+    let row = f.root.pages().decision_at(filter, None, OLDEST, Wall::from_nanos(until - 1)).unwrap();
+    assert_eq!(row.task, u64::from(OLDEST));
+    let limits = f::limits();
+    let env = skein_lib::Env { wall: Wall::from_nanos(until), ..f::env(&limits) };
+    let mut out = Queue::uncapped();
+    crate::fire(&mut f.root, &env, &mut out);
+    assert!(f.root.pages().decision_at(filter, None, OLDEST, env.wall).is_none());
+    let returned = Request::Show { address: Address::Inbox { filter }, replace: true };
+    let mut replaced = 0_u32;
+    for request in &out {
+        if *request == returned {
+            replaced += 1;
+        }
+    }
+    assert_eq!(replaced, 1, "expiry replaces with the unchanged filter: {out:?}");
+    assert!(task_reads(&out).is_empty());
+}
+
 #[test]
 #[expect(clippy::too_many_lines, reason = "one ordering test covers project merges and the rows' decoded reaches")]
 fn the_seven_newest_are_kept_oldest_first() {

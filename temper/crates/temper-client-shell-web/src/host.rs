@@ -564,13 +564,14 @@ impl Host {
         self.renamed();
         (asked, writes, tab)
     }
-    // A rename changes the path without reopening the page. Unchanged paths need no reprint.
+    // A learned or renamed project name changes the path without reopening the page.
     fn renamed(&mut self) {
         if self.waiting_path {
             return;
         }
         let Some(path) = self.path.as_deref() else { return };
-        let Some(project) = self.address.project() else { return };
+        let project = self.address.inbox_filter().and_then(|filter| filter.project).or_else(|| self.address.project());
+        let Some(project) = project else { return };
         let Some(me) = self.root.pages().me(self.root.client()) else { return };
         let Some(name) = project_name(me, project) else { return };
         let segment = path.strip_prefix(b"/").and_then(|path| path.split(|&byte| byte == b'/').next());

@@ -9,7 +9,9 @@ The browser's addresses and navigation are split from [the browser overview](REA
 
   | Page | Path |
   |---|---|
-  | `Inbox { filter }` | `/needs`, and its filter's query |
+  | `Inbox { filter }` | `/<project>/needs` for a project, `/needs` across projects, with the filter's query |
+  | Open need | `/<project>/needs/<key>` for a project, `/needs/<key>` across projects, with the list's filter and card selector below |
+  | Decided for you detail | `/<project>/needs/decided/<number>` for a project, `/needs/decided/<number>` across projects, with the list's filter and decision identity below |
   | `Home { project }` | `/<project>` |
   | `AllHome` | `/home` (`../pages/README.md`, *Home on All projects*) |
   | `Changes { project }` | `/<project>/changes` |
@@ -47,7 +49,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   public pages' paths, under `/public`, are `public.md`'s.
 - **A project's address is its name** (`../../draft/project-addresses.md`,
   5): every page of a project is under its name, `/fabrig`,
-  `/fabrig/work`, `/fabrig/tasks/12`, never its number.
+  `/fabrig/work`, `/fabrig/tasks/12`, `/fabrig/needs`, never its number.
   - *Read:* the codec reads a first segment no fixed page holds as a
     name when it is in jig's shape of a project's name (jig's
     `domain/model.md`, 6.1), its tail read as a project's page's, and
@@ -64,10 +66,11 @@ The browser's addresses and navigation are split from [the browser overview](REA
     page (the user, 2026-12-05).
   - *Printed:* the codec prints a project's page from the address and
     `me`, at the name `me` holds for its number. A project `me` doesn't
-    list has no page shown (`../pages/home.md`, 1.1), so a page is never
-    printed by number: the browser's address, the links' hrefs and the
-    terminal client's link to the browser (`../tui/box-web.md`) all
-    print from the `me` the pages draw from.
+    list has no named page shown (`../pages/home.md`, 1.1). The browser's
+    address, the links' hrefs and the terminal client's link to the
+    browser (`../tui/box-web.md`) all print from the `me` the pages draw
+    from; only the inbox's old numeric links below may still show a
+    number before it can be resolved.
   - *Renamed:* `me` bringing a project's new name replaces the open
     page's address with the new one, and the links' hrefs print it.
   - *Not a project's:* jig refuses as a project's name each word temper
@@ -92,27 +95,56 @@ The browser's addresses and navigation are split from [the browser overview](REA
   filter, its address replaced with the printed one,
   `/?kind=question&goal=9` with `/needs?kind=question&goal=9`. The
   terminal opens at the inbox as before (`../line.md`, 10).
-- **The inbox's filter is its query:** the fields it sets, in one
-  order, `?project=<project>&kind=<kind>&goal=<goal>`, and none with
-  every field unset, so that `/needs` is the inbox unfiltered and
-  `/needs?kind=question&goal=9` one filtered by kind and goal. `<project>`
-  and `<goal>` are numbers in decimal, as a path's; `<kind>` is one of
-  `proposal`, `question`, `held` and `person-task`: the kind's button
-  word (`../pages/README.md`'s inbox), in lower case, its space a hyphen.
-  The codec reads the fields between `&`, each `name=value`, and drops
-  one it doesn't know, one whose value doesn't read as its field's
-  (`kind=reply`, `project=07`, a number past its type), and one named
-  again after a first that read; the rest set the filter. So a stale
-  or edited link opens the inbox less filtered, never refused, and its
-  address is replaced with the printed one. It reads numbers, not the
-  person's projects: a project the person isn't in shows an empty
-  inbox, which its unfiltered address undoes. The inbox's filter, the chats
-  list's (below), the open task and transcript mode on Tasks, the welcome's step,
+- **The inbox's path selects its project;** `kind` and `goal` stay in
+  the query, in that order. `/needs` is the inbox across projects and
+  `/fabrig/needs?kind=question&goal=9` filters fabrig's inbox by kind and
+  goal. A goal is a decimal number. A kind is `proposal`, `question`,
+  `held` or `person-task`: the kind's button word (`../pages/README.md`'s
+  inbox), in lower case, its space a hyphen. The codec reads fields
+  between `&`, each `name=value`, dropping an unknown field, an invalid
+  value (`kind=reply`, `goal=07`, a number past its type) or a name after
+  its first valid value. A named path's project cannot be overridden by
+  the query.
+  - *Old links and notifications:* a `project=N` query on `/needs`, on
+    a detail below it, or on `/` still selects project N. Once `me`
+    names it, replace that history entry with the named address,
+    preserving the kind, goal and detail. Without a known name, keep
+    the numeric address and its scope, never broadening to All projects.
+    Sign-in keeps the inbox's return path at either spelling
+    (`sign-in.md`, 1).
+  The inbox's query, the chats list's (below), the open task and
+  transcript mode on Tasks, the welcome's step,
   `ConnectForge`'s choice, `ConnectModel`'s way (below),
   `Approve`'s code (below) and
   `Authorize`'s query, kept as it came and never printed again, alone
   are in an address, and another page's query is dropped, `/chats/7?x=1`
   replaced with `/chats/7`.
+- **A need's address names its open card,** not its position in the list
+  (`../pages/needs-you-state.md`, 1, *At*). Append the key to the list's
+  path and keep its query. A task key is `<task>` with `at=question-N`,
+  `at=words-N`, `at=proposal-N`, `at=held` or `at=person-task` after the
+  list's filter, as in `/fabrig/needs/12?kind=question&at=question-8`.
+  A question, message and proposal use their own number N: a task can
+  have several needs at once. A task key without `at` opens only an
+  unambiguous live need of that task. Other keys are `approval/<change>`,
+  `finding/<project-number>/<number>`, `proposal/<party>/<number>` and
+  `follow/<project-number>/<follow>/<after>`, where `after` is the queue
+  entry's 64 lowercase hex digits. These keep the existing decimal
+  identities. An explicit key that doesn't name an open card never falls
+  through to another card.
+- **A decision's number is local to its project.** The project in
+  `/<project>/needs/decided/<number>` (or in a legacy `project` query)
+  identifies the decision's project. A link from a list across projects
+  prints `in=<project-number>` after the filter; `in` identifies the
+  decision without filtering the list on return. An `in` that matches
+  a project already selected by the list is redundant and not printed;
+  one that conflicts makes the explicit key malformed. Without a project
+  from either source, the number opens only an unambiguous match; never
+  choose the first of several projects or infer uniqueness from a partial
+  read. The usual decimal and filter rules apply. A malformed detail
+  path or explicit key
+  is no page; an absent or ambiguous card, once known, returns to the
+  filtered list by replacement.
 - **Work's one filter is All,** with no query: `/<project>/work`
   is Work whole, and a query, `?show=drafts` among them, is dropped, the
   address replaced with the printed one (`../pages/work.md`, 1). Work's other
@@ -221,6 +253,11 @@ The browser's addresses and navigation are split from [the browser overview](REA
   transcript mode replaces the entry and keeps its viewport and reads;
   a canonical replacement during a history traversal still restores
   the destination entry's scroll.
+- **Needs you:** opening from a list pushes the detail entry. Back and
+  Forward restore each entry's scroll. Steps between needs and the move
+  after holding an answer replace the current entry, as does a detail
+  whose card has gone. List and detail keep the same reads at the same
+  filter; reload resolves the key against the new client's reads.
 - **A heading drawn after its page** (the answer of 2026-11-06 to the
   `ui-composer-focus` task `composer-focus`): a new entry whose level-1 heading
   isn't drawn yet, as a chat's isn't until its task is read, has the focus on the

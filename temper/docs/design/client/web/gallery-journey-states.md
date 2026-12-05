@@ -7,23 +7,23 @@ The gallery's journey and interaction states are split from [the gallery](galler
 | Name | The state |
 |---|---|
 | `chat-solo-T10` | the solo world's chat T10, its proposal in place |
-| `inbox-solo` | the solo world's *Needs you* (`../pages/README.md`): the first of a proposal and a question |
-| `needs-one` | *Needs you*: a question in the line form, the first of three |
+| `inbox-solo` | the solo world's *Needs you* (`../pages/README.md`): two row links, a proposal and a question |
+| `needs-one` | *Needs you*: the detail of a question in the line form, first of three |
 | `needs-saw-open` | `needs-one` with "What the agent saw" open |
-| `needs-reply-open` | `needs-one` with "Reply…" pressed: the reply form |
-| `needs-second-answered` | the first answered, its line and toast showing: the second of three |
-| `needs-later` | the first marked later: the next shown, the toast's words |
-| `needs-last` | the last card: "The last one" |
+| `needs-reply-open` | `needs-one` with "Tell it something else" open: the reply field |
+| `needs-second-answered` | the first answer held, its toast showing on the second need's detail |
+| `needs-later` | the first marked later: list order and the toast |
+| `needs-last` | the last need's detail, next inert |
 | `needs-done` | every card answered: "Nothing needs you." and the answered lines |
 | `needs-proposal` | a proposal's card |
 | `needs-held` | a held task's card |
 | `needs-funds` | a held task out of budget: "S of L used." |
-| `needs-plain-words` | a question in no line form: "Reply…" alone |
-| `needs-decided` | the unfiltered *Needs you*: a question, then the region "Decided for you · 2", "for 24 hours, then in each task's history" at its head's right, with rows of two projects, each "PROJECT · TITLE · 01:05" |
-| `needs-decided-project` | *Needs you* filtered by one project: a question, then the region "Decided for you · N" with "Limits" at its head's right, each row "TITLE · 01:05" (`../pages/home-decisions.md`, 1) |
-| `needs-why` | a question whose asked row says why: "Reached you because it is an implementation choice, which asks you unless your dial is hands-off.", the line with no act |
-| `needs-path` | a question from a chat's work: "build → change 2 → your chat 1: asks you (dependency); suggests crc32fast", and the chat's reason |
-| `needs-sign-off-part` | a sign-off's card open for a member, its rule by path asking two members, one signed: "This project's landing rule 1 asks for 2 approvals by members.", "Signs off changes to payments.", "1 of 2 signed: Sam; you or Kit can give the second." and "Sign off on Forgejo ↗" first (`../forge/README.md`, 4.1, *Its context*; `whole-story/team/needs.html`) |
+| `needs-plain-words` | a question in no line form: "Tell it something else" without choices |
+| `needs-decided` | the unfiltered *Needs you*: a question, then the region "Decided for you · 2" with no act at its head's right and compact decision links from two projects |
+| `needs-decided-project` | *Needs you* filtered by one project: a question, then the region "Decided for you · N" with "What reaches you" at its head's right, each decision link with time, question and choice (`../pages/home-decisions.md`, 1) |
+| `needs-why` | a question whose asked row says why: the "Why you" fact names the implementation choice and the dial |
+| `needs-path` | a question from a chat's work, with the reached reason in "Why you" |
+| `needs-sign-off-part` | a sign-off's detail for a member, its rule by path asking two members, one signed: "This project's landing rule 1 asks for 2 approvals by members.", "Signs off changes to payments.", "1 of 2 signed: Sam; you or Kit can give the second." and "Sign off on Forgejo ↗" first (`../forge/README.md`, 4.1, *Its context*; `whole-story/team/needs.html`) |
 | `needs-only-you` | the unfiltered *Needs you* (`../pages/README.md`, **Only you**): a question, then "Only you · 2", a signed-out ChatGPT sign-in and an expiring Claude Code login, each with "Sign in again" |
 | `needs-only-you-done` | no card open: "Nothing needs you.", "Home", then "Only you · 1", a signed-out ChatGPT sign-in |
 | `night-needs-only-you` | `needs-only-you` with the night look on |

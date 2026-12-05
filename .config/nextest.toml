@@ -70,6 +70,7 @@ default-filter = """
     | test(=operations::naming_a_parked_chat_records_history_but_says_nothing_to_the_agent)
     | test(=parties::a_widening_cannot_take_a_task_name_to_a_proposal)
     | test(=retention::a_cancelled_chats_name_stays_on_its_ended_and_summary_chips)
+    | test(=runs::a_holder_check_resumes_a_saved_chat_after_both_workers_refuse_as_untooled)
   ))
 ) | (
   package(/^temper(-|$)/)

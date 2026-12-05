@@ -1,5 +1,6 @@
-//! The browser terminal's conversation walk (temper/docs/design/client/pages/README.md and temper/docs/design/client/tui/pages/README.md).
+//! The terminal's conversation walk (temper/docs/design/client/tui/pages/chat.md, 1).
 use super::{Entry, Piece, Words, printed, shared};
+use crate::view::waiting::{Form, tag_words};
 use alloc::boxed::Box;
 use jig_client::{
     contract as c,
@@ -24,6 +25,8 @@ struct Reading<'a> {
     words: &'a Words,
     started: Option<Wall>,
     began: Option<(u64, Wall)>,
+    shown_starts: List<u64>,
+    shown_ends: List<u64>,
 }
 impl Reading<'_> {
     fn push(&mut self, entry: Entry) {
@@ -42,6 +45,45 @@ impl Reading<'_> {
     }
     fn end_run(&mut self) {
         self.flush(None, false);
+    }
+    /// Whether a delegate's start line stands for the call instead of the run.
+    fn delegate_call(&mut self, root: &Domain, chat: &Chat, call: &c::Call) -> bool {
+        let mut tasks = List::uncapped();
+        delegation::delegated(call, &mut tasks);
+        delegation::started(call, &mut tasks);
+        let mut known = false;
+        for number in &tasks {
+            let Some(task) = chat.delegation(root.client(), *number) else { continue };
+            known = true;
+            if self.shown_starts.as_slice().contains(number) {
+                continue;
+            }
+            self.shown_starts.push(*number).expect("delegate starts fit memory");
+            self.end_run();
+            self.push(Entry::DelegateStarted {
+                tag: tag_words(delegation::tag(task), None, Form::Line),
+                title: delegation::facts(task).title.into(),
+            });
+        }
+        known
+    }
+    /// A result outside a run fences it even before the delegate's document has ended.
+    fn delegate_result(&mut self, task: &c::Task, fence_run: bool) {
+        let facts = delegation::facts(task);
+        let show = facts.state != delegation::State::Running
+            && facts.state != delegation::State::Held
+            && !self.shown_ends.as_slice().contains(&facts.task);
+        if show || fence_run {
+            self.end_run();
+        }
+        if show {
+            self.shown_ends.push(facts.task).expect("delegate ends fit memory");
+            self.push(Entry::DelegateEnded {
+                tag: tag_words(delegation::tag(task), None, Form::Bare),
+                title: facts.title.into(),
+                state: shared::delegation_line(task, self.words.view()).state,
+            });
+        }
     }
     fn activity(&mut self, root: &Domain, chat: &Chat, line: &c::ActivityLine) {
         if let c::Activity::RunEnded { attempt, .. } = line.line {
@@ -69,13 +111,13 @@ impl Reading<'_> {
         {
             self.started = Some(line.at);
         }
-        if let Some(entry) = owner(root, chat, &line.line, self.words) {
+        if let Some(number) = delegation::heard(&line.line)
+            && let Some(task) = chat.delegation(root.client(), number)
+        {
+            self.delegate_result(task, true);
+        } else if let Some(entry) = owner(root, chat, &line.line, self.words) {
             self.end_run();
             self.push(entry);
-        } else if let Some(task) = delegation::heard(&line.line)
-            && chat.delegation(root.client(), task).is_some()
-        {
-            self.end_run();
         }
     }
 }
@@ -96,16 +138,9 @@ fn document_write(call: &c::Call) -> bool {
         None => false,
     }
 }
-fn card_call(root: &Domain, chat: &Chat, call: &c::Call) -> bool {
+fn card_call(chat: &Chat, call: &c::Call) -> bool {
     for card in &chat.cards {
         if call.objects.as_slice().contains(&card.object) {
-            return true;
-        }
-    }
-    let mut tasks = List::uncapped();
-    delegation::delegated(call, &mut tasks);
-    for task in &tasks {
-        if chat.delegation(root.client(), *task).is_some() {
             return true;
         }
     }
@@ -137,23 +172,24 @@ fn committed<'a>(
                     if message.speaker != c::Speaker::Assistant {
                         continue;
                     }
-                    if (document && document_write(call)) || card_call(root, chat, call) {
-                        reading.end_run();
-                    } else {
-                        reading.run.call(call, at, since.take());
+                    if !reading.delegate_call(root, chat, call) {
+                        if (document && document_write(call)) || card_call(chat, call) {
+                            reading.end_run();
+                        } else {
+                            reading.run.call(call, at, since.take());
+                        }
                     }
                 }
                 c::Block::Result { call, summary, .. } => {
-                    if reading.run.has_call(*call) {
+                    let in_run = reading.run.has_call(*call);
+                    if in_run {
                         reading.run.result(*call, summary);
-                    } else {
-                        let mut tasks = List::uncapped();
-                        delegation::results(summary.bytes(), &mut tasks);
-                        for task in &tasks {
-                            if chat.delegation(root.client(), *task).is_some() {
-                                reading.end_run();
-                                break;
-                            }
+                    }
+                    let mut tasks = List::uncapped();
+                    delegation::results(summary.bytes(), &mut tasks);
+                    for number in &tasks {
+                        if let Some(task) = chat.delegation(root.client(), *number) {
+                            reading.delegate_result(task, !in_run);
                         }
                     }
                 }
@@ -224,11 +260,6 @@ fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words) -> Optio
             c::Requester::Task(task) => Entry::Delegate { task: *task, words: words.bytes().into() },
         }),
         c::Activity::Heard(word) | c::Activity::Notified { word, .. } => {
-            if let Some(task) = delegation::heard(line)
-                && chat.delegation(root.client(), task).is_some()
-            {
-                return None;
-            }
             let bytes = match word.kind {
                 c::MessageKind::QuestionAnswered { question } => {
                     words.view().say(Word::QuestionAnswered, &[Hole::Number(question)])
@@ -375,14 +406,6 @@ pub(crate) fn last_reply(root: &Domain) -> Option<(c::TurnName, Box<[u8]>)> {
     reply
 }
 
-/// A delegated card keeps the domain title whole and the shared state's words.
-pub(crate) fn delegated(task: &c::Task, words: &Words) -> Entry {
-    Entry::Delegation {
-        title: delegation::facts(task).title.into(),
-        state: shared::delegation_line(task, words.view()).state,
-    }
-}
-
 pub(crate) fn proposal(card: &temper_client_domain::pages::inbox::Card) -> Option<Entry> {
     Some(Entry::Proposal(shared::proposal_title(card)?))
 }
@@ -421,6 +444,8 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
         words,
         started: None,
         began: None,
+        shown_starts: List::uncapped(),
+        shown_ends: List::uncapped(),
     };
     if chat.thread.lines.edges.after == Edge::End {
         if chat.talk().is_none()
@@ -473,11 +498,6 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
     reading.flush(current, running);
     if let Some(refused) = chat.run_refusal(root.client()) {
         reading.push(Entry::LiveRefusal(refused));
-    }
-    for delegation in &chat.delegations {
-        if let Some(task) = chat.delegation(root.client(), delegation.task) {
-            reading.push(delegated(task, words));
-        }
     }
     for card in &chat.cards {
         if let Some(entry) = proposal(card) {

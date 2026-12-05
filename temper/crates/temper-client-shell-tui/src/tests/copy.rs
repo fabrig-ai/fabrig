@@ -1,5 +1,6 @@
-//! The copy offer keys and their requests (temper/docs/design/client/tui/pages/copy.md, 4–7).
+//! The copy's offers and changes (temper/docs/design/client/tui/pages/copy.md, 4–7 and 10).
 use super::*;
+use root::pages::chat::document::Mode;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 
 const CHAT: u64 = 12;
@@ -83,16 +84,20 @@ fn copy(offers: &[f::StandingOffer]) -> f::CopyAnswer {
     }
 }
 
-fn deliver_copy(host: &mut Host, watch: u64, copy: &f::CopyAnswer) {
+fn copy_delivery(host: &mut Host, watch: u64, copy: &f::CopyAnswer) -> Duties {
     let document = w::Owned {
         owner: w::Owner::Family(w::Family { number: wire::FORGE }),
         version: wire::CLIENT_VERSION,
         record: copy.encode(&f::CEILINGS).unwrap(),
     };
     let event = w::StreamEvent::Delivery(w::Delivery { watch, document, digest: [0; 32] });
-    let duties = host.report(Report::Heard(jig_client::Event::Streamed {
+    host.report(Report::Heard(jig_client::Event::Streamed {
         message: jig_client::Streamed::Record(stream_bytes(&event)),
-    }));
+    }))
+}
+
+fn deliver_copy(host: &mut Host, watch: u64, copy: &f::CopyAnswer) {
+    let duties = copy_delivery(host, watch, copy);
     admit(host, duties);
 }
 
@@ -181,68 +186,147 @@ fn offers_can_be_set_aside_and_brought_back() {
     }
 }
 
-fn base_diff_read(duties: &Duties) -> ReplySlot {
-    super::playground::messages(duties)
-        .into_iter()
-        .find_map(|(slot, message)| {
-            let Message::Read(bytes) = message else { return None };
-            let owned = w::Owned::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
-            if owned.owner != w::Owner::Family(w::Family { number: wire::FORGE }) {
-                return None;
-            }
-            let family = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&owned.record)).unwrap();
-            let read = wire::decode_reading(&family.record, &f::CEILINGS).unwrap();
-            let f::Read::CopyChanges(read) = read.read else { return None };
-            (read.since == f::CopySince::Base && read.diff).then_some(slot)
-        })
-        .expect("half asks for the base diff")
-}
-
-fn answer_base_diff(host: &mut Host, slot: ReplySlot, copy: &f::CopyAnswer) {
-    // More rows than the 24-row copy host can show, so scrolling down can hide the head.
-    const ADDED: u32 = 32;
-    let diff = format!(
-        "--- /dev/null\n+++ b/src/io.c\n@@ -0,0 +1,{ADDED} @@\n{}",
-        "+a diff line\n".repeat(usize::try_from(ADDED).unwrap())
-    );
-    let changes = f::CopyChanges {
-        from: copy.base,
-        to: copy.head,
-        files: List::from_boxed(Box::new([f::CopyChangedFile {
-            path: b"src/io.c".as_slice().into(),
-            change: f::CopyFileChange::Added,
-            lines: f::CopyLines::Counted(f::CopyLineCounts { added: ADDED, removed: 0 }),
-        }])),
-        cut: None,
-        diff: diff.into_bytes().into_boxed_slice(),
-        diff_cut: None,
-    };
-    let record = f::CopyChangesAnswer { result: f::CopyChangesShown::Changes(changes) }.encode(&f::CEILINGS).unwrap();
-    let answer = w::ReadAnswer::Value(w::Owned {
-        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
-        version: wire::CLIENT_VERSION,
-        record,
-    });
-    let mut out = Writer::new(usize::try_from(answer.measure(&w::CEILINGS).unwrap()).unwrap());
-    answer.write(&w::CEILINGS, &mut out).unwrap();
-    let duties = reply_slot(host, slot, out.finish());
-    admit(host, duties);
-    if slot.member.is_some() {
-        let duties = host.report(Report::Heard(jig_client::Event::Done { exchange: slot.exchange }));
-        admit(host, duties);
-    }
-}
-
-#[test]
-fn a_copy_pane_at_all_starts_at_its_head() {
-    use root::pages::chat::document::Mode;
+pub(super) fn split_copy_host() -> (Host, u64, f::CopyAnswer, Duties) {
     let (mut host, watch) = copy_host();
     let mut copy = copy(&[]);
     copy.offer = None;
     deliver_copy(&mut host, watch, &copy);
     let duties = give(&mut host, Event::Act { act: Act::Mode { mode: Mode::Split } });
     let duties = admit_watches(&mut host, duties);
-    answer_base_diff(&mut host, base_diff_read(&duties), &copy);
+    (host, watch, copy, duties)
+}
+
+fn diff_read(duties: &Duties, since: &f::CopySince) -> Option<ReplySlot> {
+    super::playground::messages(duties).into_iter().find_map(|(slot, message)| {
+        let Message::Read(bytes) = message else { return None };
+        let owned = w::Owned::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
+        if owned.owner != w::Owner::Family(w::Family { number: wire::FORGE }) {
+            return None;
+        }
+        let family = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&owned.record)).unwrap();
+        let read = wire::decode_reading(&family.record, &f::CEILINGS).unwrap();
+        let f::Read::CopyChanges(read) = read.read else { return None };
+        (read.task == CHAT && read.since == *since && read.diff && read.path.is_none()).then_some(slot)
+    })
+}
+
+fn diff_reads(duties: &Duties) -> [ReplySlot; 2] {
+    [
+        diff_read(duties, &f::CopySince::Base).expect("base diff"),
+        diff_read(duties, &f::CopySince::Turn).expect("turn diff"),
+    ]
+}
+
+fn diff_answer(copy: &f::CopyAnswer, path: &str, added: u32) -> w::ReadAnswer {
+    let diff = format!(
+        "--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{added} @@\n{}",
+        "+a diff line\n".repeat(usize::try_from(added).unwrap())
+    );
+    let changes = f::CopyChanges {
+        from: copy.base,
+        to: copy.head,
+        files: List::from_boxed(Box::new([f::CopyChangedFile {
+            path: path.as_bytes().into(),
+            change: f::CopyFileChange::Added,
+            lines: f::CopyLines::Counted(f::CopyLineCounts { added, removed: 0 }),
+        }])),
+        cut: None,
+        diff: diff.into_bytes().into_boxed_slice(),
+        diff_cut: None,
+    };
+    let record = f::CopyChangesAnswer { result: f::CopyChangesShown::Changes(changes) }.encode(&f::CEILINGS).unwrap();
+    w::ReadAnswer::Value(w::Owned {
+        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
+        version: wire::CLIENT_VERSION,
+        record,
+    })
+}
+
+const BUSY: w::ReadAnswer = w::ReadAnswer::None(w::ReadAnswerNone { value: w::ReadNone::Busy });
+const BUSY_WORDS: &str = "connector admission busy";
+const BASE_PATH: &str = "src/io.c";
+const NEXT_BASE_PATH: &str = "src/next.c";
+const TURN_PATH: &str = "tests/retry.c";
+const SHORT_DIFF: u32 = 1; // One added line fits comfortably at half.
+const RETRY_FIRST: Duration = Duration::from_secs(1); // copy.md, 10, Which answer stands.
+
+fn reply_changes(host: &mut Host, answers: &[(ReplySlot, w::ReadAnswer)]) {
+    for (slot, answer) in answers {
+        let mut out = Writer::new(usize::try_from(answer.measure(&w::CEILINGS).unwrap()).unwrap());
+        answer.write(&w::CEILINGS, &mut out).unwrap();
+        let duties = reply_slot(host, *slot, out.finish());
+        admit_watches(host, duties);
+    }
+    for (index, (slot, _)) in answers.iter().enumerate() {
+        if slot.member.is_some() && !answers.iter().take(index).any(|(earlier, _)| earlier.exchange == slot.exchange) {
+            let duties = host.report(Report::Heard(jig_client::Event::Done { exchange: slot.exchange }));
+            admit_watches(host, duties);
+        }
+    }
+}
+
+fn retry_at(host: &mut Host, at: Time) -> Duties {
+    host.clocks(at, host.env.wall);
+    let duties = host.report(Report::Due);
+    admit_watches(host, duties)
+}
+
+#[test]
+fn a_busy_turn_read_retries_without_drawing_a_refusal() {
+    let (mut host, _, copy, duties) = split_copy_host();
+    let [base, turn] = diff_reads(&duties);
+    reply_changes(&mut host, &[(base, diff_answer(&copy, BASE_PATH, SHORT_DIFF)), (turn, BUSY)]);
+
+    let drawn = text(&mut host);
+    assert!(drawn.lines().any(|line| line.trim_end().ends_with("The last turn")), "{drawn}");
+    assert!(!drawn.contains(BUSY_WORDS), "{drawn}");
+    let due = host.env.now.saturating_add(RETRY_FIRST);
+    assert_eq!(host.deadline(), Some(due));
+    let duties = retry_at(&mut host, due);
+    let turn = diff_read(&duties, &f::CopySince::Turn).expect("turn diff retried");
+    reply_changes(&mut host, &[(turn, diff_answer(&copy, TURN_PATH, SHORT_DIFF))]);
+
+    let drawn = text(&mut host);
+    assert!(drawn.lines().any(|line| line.contains(TURN_PATH) && line.contains("· line 1")), "{drawn}");
+    assert!(drawn.contains("+ a diff line"), "{drawn}");
+    assert!(!drawn.contains(BUSY_WORDS), "{drawn}");
+}
+
+#[test]
+fn a_busy_base_read_keeps_its_held_files_until_retry() {
+    let (mut host, watch, mut copy, duties) = split_copy_host();
+    let [base, turn] = diff_reads(&duties);
+    reply_changes(
+        &mut host,
+        &[(base, diff_answer(&copy, BASE_PATH, SHORT_DIFF)), (turn, diff_answer(&copy, TURN_PATH, SHORT_DIFF))],
+    );
+
+    copy.head = [2; 32];
+    let duties = copy_delivery(&mut host, watch, &copy);
+    let duties = admit_watches(&mut host, duties);
+    let [base, turn] = diff_reads(&duties);
+    reply_changes(&mut host, &[(base, BUSY), (turn, diff_answer(&copy, TURN_PATH, SHORT_DIFF))]);
+
+    let drawn = text(&mut host);
+    assert!(drawn.contains(BASE_PATH) && !drawn.contains(BUSY_WORDS), "{drawn}");
+    let due = host.env.now.saturating_add(RETRY_FIRST);
+    let duties = retry_at(&mut host, due);
+    let base = diff_read(&duties, &f::CopySince::Base).expect("base diff retried");
+    reply_changes(&mut host, &[(base, diff_answer(&copy, NEXT_BASE_PATH, SHORT_DIFF))]);
+    let drawn = text(&mut host);
+    assert!(drawn.contains(NEXT_BASE_PATH) && !drawn.contains(BASE_PATH), "{drawn}");
+}
+
+#[test]
+fn a_copy_pane_at_all_starts_at_its_head() {
+    // More rows than the 24-row copy host can show, so scrolling down can hide the head.
+    const LONG_DIFF: u32 = 32;
+    let (mut host, _, copy, duties) = split_copy_host();
+    let [base, turn] = diff_reads(&duties);
+    reply_changes(
+        &mut host,
+        &[(base, diff_answer(&copy, BASE_PATH, LONG_DIFF)), (turn, diff_answer(&copy, TURN_PATH, SHORT_DIFF))],
+    );
     host.frame();
     host.focus.scroll = 10;
     host.focus.follow = true;

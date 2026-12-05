@@ -187,6 +187,9 @@ fn tab(b: &mut Builder, words: &Words, bindings: &mut Bindings, project: u32, ro
         b.style(look::CATALOGUE_SELECTED);
     }
     b.name(row.headline);
+    if words.shell == Shell::Browser {
+        b.hint(row.headline);
+    }
     b.bind(bindings.insert(Act::WaysEdit { project, act: ways::Act::Select { name: row.name.into() } }));
     if row.removed {
         text(b, Role::Text, &words.say(Word::CatalogueRemoved, &[]), look::CATALOGUE_PILL);
@@ -195,7 +198,7 @@ fn tab(b: &mut Builder, words: &Words, bindings: &mut Bindings, project: u32, ro
     if words.shell == Shell::Terminal
         && let Some(line) = row.line
     {
-        way_line(b, row, line);
+        way_line(b, words, row, line);
     }
     for fault in row.faults {
         foot::line(b, fault);
@@ -224,7 +227,7 @@ fn pane(
     if words.shell == Shell::Browser
         && let Some(line) = row.line
     {
-        way_line(b, row, line);
+        way_line(b, words, row, line);
     }
     if editable {
         b.open(Role::Slot);
@@ -253,8 +256,16 @@ fn pane(
     b.close();
 }
 
-fn way_line(b: &mut Builder, row: &Row<'_>, line: &[u8]) {
-    text(b, Role::Paragraph, line, if row.removed { look::CATALOGUE_REMOVED } else { look::CATALOGUE_LINE });
+/// The way's line; the browser cuts it at two lines, so it is whole on hover.
+fn way_line(b: &mut Builder, words: &Words, row: &Row<'_>, line: &[u8]) {
+    b.open(Role::Paragraph);
+    b.style(if row.removed { look::CATALOGUE_REMOVED } else { look::CATALOGUE_LINE });
+    b.name(line);
+    if words.shell == Shell::Browser {
+        b.hint(line);
+    }
+    b.text(Run::Plain, line);
+    b.close();
 }
 
 #[expect(clippy::too_many_arguments, reason = "the offered acts share the panel permissions and selection")]
@@ -276,9 +287,11 @@ fn row_acts(
     }
     if earlier {
         let label = words.say(Word::WaysMoveEarlier, &[Hole::Name(name.into())]);
-        let caption = words.say(Word::CatalogueMove, &[]);
         open_quiet(b, &label, Some(ways::Act::MoveEarlier { name: name.into() }), bindings, project);
-        b.text(Run::Plain, &caption);
+        if words.shell == Shell::Browser {
+            b.style(look::CATALOGUE_MOVE);
+            b.hint(&label);
+        }
         b.close();
     }
     if ask {
@@ -324,7 +337,6 @@ fn quiet(
         b.style(look::CATALOGUE_GUARD);
         b.description(reason);
     }
-    b.text(Run::Plain, name);
     b.close();
 }
 

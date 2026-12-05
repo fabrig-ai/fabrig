@@ -334,8 +334,9 @@ fn launch_uses_the_workspace_policy() {
             assert_eq!(spawn.root, workspace.or(backend.settings.directory).expect("root").descriptor);
             let mut up = skein_lib::Queue::uncapped();
             let mut below = skein_lib::Queue::uncapped();
-            backend.later_init(&fixtures::env(0), init, &mut up, &mut below);
+            backend.line(&fixtures::env(0), init, &mut up, &mut below);
             assert!(up.is_empty(), "{label}: the init agrees with the launch: {up:?}");
+            assert_eq!(backend.startup.phase(), super::State::Running);
         }
     }
 }

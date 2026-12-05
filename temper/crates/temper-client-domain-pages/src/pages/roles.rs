@@ -45,6 +45,7 @@ impl Roles {
             Address::Settings { project } | Address::Role { project, .. } | Address::Rule { project, .. } => *project,
             Address::AllHome
             | Address::Inbox { .. }
+            | Address::InboxDetail { .. }
             | Address::Chats { .. }
             | Address::NewChat
             | Address::Work { .. }
@@ -180,6 +181,7 @@ fn view_address(address: &Address) -> Box<[u8]> {
         ]),
         Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Work { .. }

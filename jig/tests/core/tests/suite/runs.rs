@@ -925,6 +925,135 @@ fn an_untooled_program_leaves_each_place_until_a_worker_reopens() {
     }
 }
 
+fn park_with_saved_resource(world: &mut World, channel: Token, spent: u64, saved: tasks::SavedResource) {
+    use core::engine::host;
+    use jig_domain_link::{Ending, RunAnswer, Work};
+
+    let (task, attempt) = (world.task(), world.attempt());
+    world.await_timer(task);
+    world.send(root::Event::Engine(core::Event::Host(
+        host::Channel(channel),
+        host::In::Ended(Box::new(host::Ended {
+            run: Token::new(task),
+            attempt: Token::new(attempt),
+            answer: host::Answer::Run(Box::new(RunAnswer {
+                turns: 1,
+                spent,
+                read: None,
+                refused: Box::new([]),
+                ending: Ending::Parked { work: Work { left: None, saved: None } },
+            })),
+            end: None,
+            saved: Some(Box::new([saved])),
+            invalid_saved: false,
+            invalid: false,
+            part: None,
+        })),
+    )));
+}
+
+#[test]
+fn a_holder_check_resumes_a_saved_chat_after_both_workers_refuse_as_untooled() {
+    use jig_core_world::fixtures::{ask, live_row};
+    use jig_domain_contract::{ops::Op, requests::ApplicationScope};
+    use jig_domain_people as people;
+    use skein_lib::Duration;
+
+    const FIRST_WORKER: Token = Token::new(7);
+    const SECOND_WORKER: Token = Token::new(8);
+    const PROGRAM_SOURCE: u32 = 1;
+    const SPENT: u64 = 3;
+    const TRANSCRIPT: &[u8] = b"turn before parking";
+    const WORD: u8 = b'Y';
+
+    let mut world = untooled_world();
+    let (task, first) = (world.task(), world.attempt());
+    let saved = tasks::SavedResource { connector: 1, path: Box::new([Box::from(*b"work")]) };
+    let window = Some(core::CurrentWindow { attempt: first, turn: 1, closed: false });
+    world.window_turn(1, SPENT, None, TRANSCRIPT);
+    park_with_saved_resource(&mut world, FIRST_WORKER, SPENT, saved.clone());
+    let parked = live_row(&world, task);
+    assert_eq!(parked.phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert_eq!(parked.turn(), 1);
+    assert_eq!(parked.numbers.spent, SPENT);
+    assert_eq!(parked.saved(), std::slice::from_ref(&saved));
+
+    untooled_hello(&mut world, SECOND_WORKER, 1);
+    let mut assignments = world.assignments.len();
+    let message = world.say(WORD);
+    let mut last = first;
+    for (channel, refusals) in [(FIRST_WORKER, 1), (SECOND_WORKER, 2)] {
+        assignments += 1;
+        assert_eq!(world.assignments.len(), assignments);
+        assert_eq!(world.task(), task);
+        let attempt = world.attempt();
+        assert!(attempt > last);
+        last = attempt;
+        assert_eq!(current_window_proof(&world).placement, Some(channel));
+        untooled_on(&mut world, channel);
+        let row = live_row(&world, task);
+        assert!(matches!(row.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
+        assert_eq!(row.run().expect("hosted chat").refusals, refusals);
+        assert_eq!(row.tries(), tasks::Tries::NONE);
+        assert_eq!(row.numbers.spent, SPENT);
+        assert_eq!(row.saved(), std::slice::from_ref(&saved));
+        assert_eq!(current_window_proof(&world).window, window);
+        world.advance(Duration::from_secs(10));
+    }
+
+    let waiting = live_row(&world, task);
+    assert_eq!(waiting.phase, tasks::Phase::Active(tasks::Active::Due));
+    assert_eq!(waiting.attempt, last, "past backoff, no place means no new attempt");
+    assert_eq!(world.assignments.len(), assignments);
+    let [pending] = waiting.inbox.as_ref() else { panic!("one unread message: {:?}", waiting.inbox) };
+    assert_eq!(pending.number, message);
+    assert_eq!(pending.words.as_ref(), [WORD]);
+    assert_eq!(
+        funding_wait(&mut world, task),
+        Some(core::documents::TaskRunWait::Account {
+            account: Some(0),
+            source: Some(PROGRAM_SOURCE),
+            why: core::documents::TaskWaitWhy::Untooled { worker: 2 },
+        })
+    );
+
+    world.domain.script_workspaces();
+    ask(
+        &mut world,
+        74,
+        people::PartyIntent::one(
+            ApplicationScope::Own,
+            Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::CheckProgram { source: PROGRAM_SOURCE },
+            },
+        ),
+    );
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::AccountChanged)));
+    let plan = world.domain.take_workspace().expect("the holder's check starts workspace planning");
+    // Workspace planning takes its saved resources from this task's run context.
+    let context = world.domain.core().tasks.run_context(task).expect("chat being prepared");
+    assert_eq!(context.phase, tasks::Phase::Active(tasks::Active::Preparing));
+    assert_eq!(context.previous_attempt, last);
+    assert_eq!(context.saved.as_ref(), std::slice::from_ref(&saved));
+    world.send(plan);
+
+    assert_eq!(world.assignments.len(), assignments + 1);
+    let resumed = world.assigned.as_ref().expect("assigned after the holder checked the program");
+    assert_eq!((resumed.task, resumed.conversation), (task, first));
+    assert!(resumed.attempt > last);
+    assert_eq!(resumed.transcript.as_ref(), [Box::<[u8]>::from(TRANSCRIPT)]);
+    let [unread] = resumed.messages.as_ref() else { panic!("one offered message: {:?}", resumed.messages) };
+    assert_eq!(unread.number, message);
+    assert_eq!(unread.words.as_ref(), [WORD]);
+    let proof = current_window_proof(&world);
+    assert_eq!(proof.placement, Some(FIRST_WORKER));
+    assert_eq!(proof.window, window);
+    assert_eq!(proof.outstanding.as_ref(), [message]);
+    assert_eq!(live_row(&world, task).tries(), tasks::Tries::NONE);
+    assert_eq!(funding_wait(&mut world, task), None);
+}
+
 fn transcript_failure() -> jig_domain_host::Ending {
     jig_domain_host::Ending::Failed {
         failure: jig_domain_host::Failure::Run(jig_domain_host::RunFailure::Transcript),

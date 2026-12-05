@@ -300,7 +300,7 @@ impl AllHome {
 fn reads(root: &dyn Root) -> Option<&AllHome> {
     match root.pages().address() {
         crate::Address::AllHome | crate::Address::Home { .. } => root.pages().all_home.as_ref(),
-        crate::Address::Inbox { .. } => root.pages().needs_decided.as_ref(),
+        crate::Address::Inbox { .. } | crate::Address::InboxDetail { .. } => root.pages().needs_decided.as_ref(),
         crate::Address::Team { .. }
         | crate::Address::Ask { .. }
         | crate::Address::NewChat

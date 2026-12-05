@@ -477,7 +477,10 @@ between two of one time, in the window (1).
   link.
 - *Each row:* its title (`shared::chat_row_title`); its state as
   Home's Chats row words it (`shared::chat_state`), in the state's
-  column; and its last activity at the row's end, in the view's *dated*
+  column, but for a chat whose wait is its delegates the chat's waiting
+  row in brief, "waiting on a goal" or "waiting on 3", in place of
+  "waiting on 1 delegate" (`waiting.md`, 3, *On the launchpad*), Home's
+  row in the browser saying it as before; and its last activity at the row's end, in the view's *dated*
   form (`../../view.md`, 6: "today 08:12" today, "Thu 18:40" in the
   week, the date before; `tui-hint`).
 - *A state's paint,* by what it says: waiting on the person, "waiting
@@ -590,7 +593,8 @@ its own launchpad (5, *Other projects' needs*):
   links), then "2. Next";
 - *money and any other kind:* its row's words the head; "1. Open it on
   the web", which opens Needs you for the need's project on the web
-  (`/needs?project=P`, `address::print`) through the opener, then "2. Next".
+  (`/<project>/needs`, `address::print`; `../../web/addresses.md`, 1)
+  through the opener, then "2. Next".
 
 A choice taken, or "Next", shows the next need the walk has not shown;
 with none left the walk ends and the TUI notes "Nothing else needs you."
@@ -653,8 +657,8 @@ no bare letter starts the walk. On a chat a chat's question is its own.
   answered in its chat or on the web.
   - *Drawn:* the row with the focus carries `tui-picked`: the focus's
     mark `❯` in its list mark's place, a need's own mark kept after it,
-    its title and time in the accent, across the band where the theme
-    has one (`../theme.md`), its state and a need's mark in their own
+    its title and time in the accent, across the band (`../theme.md`, 2,
+    *The band*), its state and a need's mark in their own
     paints. The box keeps its words, never cleared, drawn
     without the focus: no caret, its words dim (`tui-hint`). The quiet
     line's right half says the row's keys (`keys.md`, 5), the tab row

@@ -549,6 +549,7 @@ impl Task {
             | Act::Mode { .. }
             | Act::ShowSection { .. }
             | Act::ToggleWorkRow { .. }
+            | Act::StepNeed { .. }
             | Act::Go { .. } => unreachable!("only composer and older acts routed here"),
         }
     }
@@ -710,6 +711,7 @@ impl Task {
             | Act::Mode { .. }
             | Act::ShowSection { .. }
             | Act::ToggleWorkRow { .. }
+            | Act::StepNeed { .. }
             | Act::Go { .. } => unreachable!("only amendment acts routed here"),
         }
     }

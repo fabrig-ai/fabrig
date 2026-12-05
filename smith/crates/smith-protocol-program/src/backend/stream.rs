@@ -3,7 +3,8 @@
 
 use crate::mcp::{self, json};
 use alloc::boxed::Box;
-use skein_json::{Kind, collector, tokenizer, writer::Encoder};
+use core::ops::Range;
+use skein_json::{Document, Kind, collector, tokenizer, writer::Encoder};
 use skein_lib::{Decimal, Writer};
 use smith_domain::llm;
 
@@ -22,7 +23,7 @@ pub(super) fn limits(bound: u32, depth: u32, tokens: u32) -> collector::Limits {
     }
 }
 
-pub(super) fn collect(bytes: &[u8], depth: u32, tokens: u32) -> Option<skein_json::Document> {
+pub(super) fn collect(bytes: &[u8], depth: u32, tokens: u32) -> Option<Document> {
     json::collect_limited(bytes, limits(u32::try_from(bytes.len()).ok()?, depth, tokens))
 }
 
@@ -39,46 +40,89 @@ pub(super) fn text_message(text: &[u8], maximum: u32) -> Option<Box<[u8]>> {
     Some(bytes)
 }
 
+/// Validated tool and server arrays in a decoded init document, excluding their delimiters.
+pub(super) struct Inventory {
+    pub tools: Range<u32>,
+    pub servers: Range<u32>,
+}
+
+/// The MCP handshake problem in an otherwise well-formed init.
+pub(super) enum Handshake {
+    /// No server was listed.
+    MissingServer,
+    /// The agent's only server was listed but not connected.
+    Disconnected,
+    /// The list named a foreign server or more than one server.
+    UnexpectedServers,
+    /// The list omitted a declared MCP tool.
+    MissingTools,
+    /// The list named a foreign, unknown or repeated MCP tool.
+    UnexpectedTools,
+}
+
+impl Handshake {
+    pub fn detail(&self) -> Box<[u8]> {
+        let reason: &[u8] = match self {
+            Self::MissingServer => b"no MCP server listed",
+            Self::Disconnected => b"smith's MCP server is not connected",
+            Self::UnexpectedServers => b"unexpected MCP server set",
+            Self::MissingTools => b"missing MCP tools",
+            Self::UnexpectedTools => b"unexpected or repeated MCP tools",
+        };
+        skein_lib::bytes::concat(&[b"smith: the program started without smith's tools: ", reason])
+    }
+}
+
+fn array_elements(document: &Document, name: &[u8]) -> Option<Range<u32>> {
+    let array = json::field(document, 0, name)?;
+    if document.token(array)?.kind != Kind::ArrayStart {
+        return None;
+    }
+    Some(array.checked_add(1)?..json::after(document, array)?.checked_sub(1)?)
+}
+
+pub(super) fn inventory(document: &Document) -> Option<Inventory> {
+    let tools = array_elements(document, b"tools")?;
+    for index in tools.clone() {
+        json::text(document, index)?;
+    }
+    let servers = array_elements(document, b"mcp_servers")?;
+    let mut index = servers.start;
+    for _ in 0..document.len() {
+        if index == servers.end {
+            return Some(Inventory { tools, servers });
+        }
+        json::text_in(document, json::field(document, index, b"name"))?;
+        json::text_in(document, json::field(document, index, b"status"))?;
+        index = json::after(document, index)?;
+    }
+    None
+}
+
 /// Claude Code's system/init (`protocol/programs-claude-code.md`, 1.5) hides the
-/// permission-prompt tool even though it remains callable.
-/// Accept it absent or listed once, alongside every declared server tool.
-pub(super) fn checked_init(bytes: &[u8], tools: &[mcp::Tool], depth: u32, tokens: u32) -> Option<()> {
-    let document = json::collect_limited(bytes, limits(u32::try_from(bytes.len()).ok()?, depth, tokens))?;
-    if json::text_in(&document, json::field(&document, 0, b"type"))? != b"system"
-        || json::text_in(&document, json::field(&document, 0, b"subtype"))? != b"init"
+/// permission-prompt tool even though it remains callable. Accept it absent
+/// or listed once, alongside every declared server tool.
+pub(super) fn checked_init(document: &Document, inventory: &Inventory, tools: &[mcp::Tool]) -> Result<(), Handshake> {
+    let server = inventory.servers.start;
+    if inventory.servers.is_empty() {
+        return Err(Handshake::MissingServer);
+    }
+    if json::after(document, server) != Some(inventory.servers.end)
+        || json::text_in(document, json::field(document, server, b"name")) != Some(mcp::SERVER)
     {
-        return None;
+        return Err(Handshake::UnexpectedServers);
     }
-    let servers = json::field(&document, 0, b"mcp_servers")?;
-    if document.token(servers)?.kind != Kind::ArrayStart {
-        return None;
+    if json::text_in(document, json::field(document, server, b"status")) != Some(b"connected") {
+        return Err(Handshake::Disconnected);
     }
-    let server = servers.checked_add(1)?;
-    if json::text_in(&document, json::field(&document, server, b"name"))? != mcp::SERVER
-        || json::text_in(&document, json::field(&document, server, b"status"))? != b"connected"
-        || document.token(json::after(&document, server)?)?.kind != Kind::ArrayEnd
-    {
-        return None;
-    }
-    let listed = json::field(&document, 0, b"tools")?;
-    if document.token(listed)?.kind != Kind::ArrayStart {
-        return None;
-    }
-    let mut index = listed.checked_add(1)?;
     let mut count = 0_usize;
     let mut prompt_listed = false;
-    for _ in 0..document.len() {
-        if document.token(index)?.kind == Kind::ArrayEnd {
-            break;
-        }
-        let name = json::text(&document, index)?;
+    for index in inventory.tools.clone() {
+        let name = json::text(document, index).expect("validated tool name");
         let suffix = match name.strip_prefix(b"mcp__smith__") {
             Some(suffix) => suffix,
-            None if !name.starts_with(b"mcp__") => {
-                index = index.checked_add(1)?;
-                continue;
-            }
-            None => return None,
+            None if !name.starts_with(b"mcp__") => continue,
+            None => return Err(Handshake::UnexpectedTools),
         };
         let mut known = suffix == mcp::PROMPT_TOOL;
         if known {
@@ -90,21 +134,20 @@ pub(super) fn checked_init(bytes: &[u8], tools: &[mcp::Tool], depth: u32, tokens
             }
         }
         if !known {
-            return None;
+            return Err(Handshake::UnexpectedTools);
         }
         // A repeated name cannot satisfy a missing declared tool.
-        for earlier in listed.checked_add(1)?..index {
-            if json::text(&document, earlier) == Some(name) {
-                return None;
+        for earlier in inventory.tools.start..index {
+            if json::text(document, earlier) == Some(name) {
+                return Err(Handshake::UnexpectedTools);
             }
         }
-        index = index.checked_add(1)?;
-        count = count.checked_add(1)?;
+        count = count.checked_add(1).expect("count bounded by stream tokens");
     }
-    if count != tools.len().checked_add(usize::from(prompt_listed))? {
-        return None;
+    if count.checked_sub(usize::from(prompt_listed)) != Some(tools.len()) {
+        return Err(Handshake::MissingTools);
     }
-    Some(())
+    Ok(())
 }
 
 pub(super) fn user_message(prompt: &llm::Prompt, maximum: u32) -> Option<Box<[u8]>> {
@@ -186,15 +229,16 @@ fn interrupt(json: &mut Encoder, id: &[u8]) {
 
 #[cfg(test)]
 pub(super) fn init(bytes: &[u8], tools: &[mcp::Tool], depth: u32, tokens: u32) -> bool {
+    let document = collect(bytes, depth, tokens).expect("init fixture decodes");
+    let inventory = inventory(&document).expect("well-formed init inventory");
     super::builtins::init_error(
-        bytes,
+        &document,
+        inventory.tools.clone(),
         smith_domain::tools::Grants { inspect: false, modify: false, shell: false },
         false,
-        depth,
-        tokens,
     )
     .is_none()
-        && checked_init(bytes, tools, depth, tokens) == Some(())
+        && checked_init(&document, &inventory, tools).is_ok()
 }
 
 #[cfg(test)]

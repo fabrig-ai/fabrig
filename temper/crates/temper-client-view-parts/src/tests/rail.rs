@@ -67,3 +67,61 @@ fn settings_rail_fallback_exposes_engine_card_words_without_project_acts() {
         assert!(!nodes.iter().any(|node| node.styles.as_slice().contains(&absent)));
     }
 }
+
+#[test]
+fn a_crowded_settings_rail_shows_the_stop_disclosures_and_key_without_a_drawing() {
+    use {
+        Actor::{Bar, Code, Person},
+        PathStep::{Approve, Ask, Branch, Check, Merge, Verify},
+    };
+    let rows = [
+        (Person, Ask, b"you talk".as_slice()),
+        (Code, Check, b"CI"),
+        (Person, Approve, b"a release-maintainer approves"),
+        (Person, Approve, b"a security-maintainer approves"),
+        (Person, Approve, b"a repository-maintainer approves"),
+        (Code, Merge, b"merge"),
+        (Code, Verify, b"verify"),
+        (Bar, Branch, b"main"),
+    ];
+    let path = BranchPath {
+        repository: None,
+        branch: b"main".as_slice().into(),
+        gathered: None,
+        stops: List::from_boxed(Box::new(rows.clone().map(|(actor, step, words)| Stop {
+            actor,
+            step,
+            words: words.into(),
+            needed: false,
+            over: Box::default(),
+            opens: Opens::Nothing,
+            card: Card {
+                name: Box::default(),
+                who: Box::default(),
+                line: Some(words.into()),
+                facts: List::with_capacity(0),
+            },
+        }))),
+    };
+    let w = super::fixtures::browser_words();
+    let mut b = Builder::new(&super::fixtures::tree_limits());
+    ways::rail(&mut b, &path, &[], &w);
+    let tree = b.finish();
+    let nodes = tree.nodes();
+    assert!(nodes.iter().all(|node| node.drawing.is_none()));
+    let figure = nodes.iter().position(|node| node.styles.as_slice().contains(&look::WAY_RAIL_FIGURE)).unwrap();
+    assert_eq!(nodes[figure].role, Role::Figure);
+    let key = figure + usize::try_from(nodes[figure].size).unwrap();
+    assert!(nodes[key].styles.as_slice().contains(&look::WAY_RAIL_KEY));
+    let list = &nodes[figure + 1..key];
+    assert_eq!(list[0].role, Role::List);
+    assert!(list[0].styles.as_slice().contains(&look::WAY_RAIL_STOPS));
+    let toggles: Vec<_> = (0..list.len()).filter(|&i| list[i].role == Role::Disclosure).collect();
+    assert_eq!(toggles.len(), rows.len() - 1, "the final bar is not a disclosure");
+    for (i, (_, _, words)) in toggles.into_iter().zip(rows) {
+        assert_eq!(list[i].name.as_deref(), Some(words));
+        let content = &list[i + 1..i + usize::try_from(list[i].size).unwrap()];
+        assert!(content[0].styles.as_slice().contains(&look::WAY_RAIL_CARD));
+        assert!(content.iter().any(|node| node.role == Role::Paragraph && node.name.as_deref() == Some(words)));
+    }
+}

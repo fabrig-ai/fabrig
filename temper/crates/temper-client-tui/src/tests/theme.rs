@@ -42,7 +42,7 @@ fn the_themes_are_valid_and_name_every_look() {
     ] {
         let [.., (_, code), (_, keyword), (_, string)] = theme::palette(scheme);
         for background in [Some(background), None] {
-            let back = background.map(theme::band);
+            let back = Some(background.map_or_else(|| theme::neutral_band(scheme), theme::band));
             let theme = theme(scheme, background);
             assert!(theme.valid());
             assert_eq!(theme.placeholder, fore(faint));
@@ -160,10 +160,10 @@ fn the_themes_are_valid_and_name_every_look() {
                 (
                     12,
                     "tui-said",
-                    if back.is_some() { Paint { back, ..Paint::NONE } } else { fore(dim) },
+                    Paint { back, ..Paint::NONE },
                     Align::Start,
-                    back.is_some(),
-                    Some(Mark { glyph: '❯', paint: fore(if back.is_some() { dim } else { accent }), gap: 1 }),
+                    true,
+                    Some(Mark { glyph: '❯', paint: Paint { bold: true, ..fore(accent) }, gap: 1 }),
                     None,
                     false,
                     true,
@@ -258,7 +258,7 @@ fn the_themes_are_valid_and_name_every_look() {
                     "tui-picked",
                     Paint { back, ..fore(accent) },
                     Align::Start,
-                    back.is_some(),
+                    true,
                     Some(Mark { glyph: '❯', paint: fore(accent), gap: 1 }),
                     None,
                     false,
@@ -490,6 +490,7 @@ fn the_themes_are_valid_and_name_every_look() {
                     active_name,
                     focused_value: if style == look::FIELD { Some(Paint::NONE) } else { None },
                     spaced,
+                    pinned: style == look::SAID,
                 };
                 let mut found = None;
                 for row in &theme.styles {
@@ -501,16 +502,18 @@ fn the_themes_are_valid_and_name_every_look() {
                     failures.push((scheme, name)).unwrap();
                 }
             }
-            if background.is_none() {
-                assert_eq!(theme.base.back, None);
-                assert_eq!(theme.focus.back, None);
-                assert_eq!(theme.placeholder.back, None);
-                assert!(theme.regions.iter().all(|look| look.paint.back.is_none()));
-                assert!(theme.styles.iter().all(|look| look.paint.back.is_none()
-                    && look.mark.is_none_or(|mark| mark.paint.back.is_none())
-                    && look.described.is_none_or(|paint| paint.back.is_none())
-                    && look.active_name.is_none_or(|paint| paint.back.is_none())));
-            }
+            assert_eq!(theme.base.back, None);
+            assert_eq!(theme.focus.back, None);
+            assert_eq!(theme.placeholder.back, None);
+            assert!(theme.regions.iter().all(|look| look.paint.back.is_none()));
+            assert!(theme.styles.iter().all(|row| {
+                let expected_back = if [look::SAID, look::PICKED].contains(&row.style) { back } else { None };
+                row.paint.back == expected_back
+                    && (!row.pinned || row.style == look::SAID)
+                    && row.mark.is_none_or(|mark| mark.paint.back.is_none())
+                    && row.described.is_none_or(|paint| paint.back.is_none())
+                    && row.active_name.is_none_or(|paint| paint.back.is_none())
+            }));
         }
     }
     assert!(failures.is_empty(), "theme rows: {failures:?}");
@@ -629,7 +632,7 @@ fn assert_contrast(scheme: Scheme, bg: Rgb, colours: &[(&str, Rgb)]) {
     const MIN_CONTRAST: f64 = 4.5;
     for &(name, colour) in colours {
         let ink = relative_luminance(colour);
-        for (ground, colour) in [("bg", bg), ("band", theme::band(bg))] {
+        for (ground, colour) in [("bg", bg), ("band", theme::band(bg)), ("neutral band", theme::neutral_band(scheme))] {
             let paper = relative_luminance(colour);
             let contrast = (ink.max(paper) + 0.05_f64) / (ink.min(paper) + 0.05_f64);
             assert!(contrast >= MIN_CONTRAST, "{scheme:?} {name} against {ground}: {contrast:.2}:1");
@@ -703,6 +706,14 @@ fn the_band_steps_toward_the_ink_and_saturates() {
         (rgb(0x00, 0xff, 0xff), rgb(0x00, 0xeb, 0xeb)),
     ] {
         assert_eq!(theme::band(background), expected, "{background:?}");
+    }
+}
+
+#[test]
+fn a_theme_without_a_background_uses_its_neutral_band() {
+    for (scheme, neutral) in [(Scheme::Dark, rgb(0x3a, 0x3a, 0x3a)), (Scheme::Light, rgb(0xee, 0xee, 0xee))] {
+        assert_eq!(theme::neutral_band(scheme), neutral, "{scheme:?}");
+        assert_eq!(theme(scheme, None).active.back, Some(neutral), "{scheme:?}");
     }
 }
 

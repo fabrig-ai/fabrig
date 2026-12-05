@@ -311,18 +311,14 @@ fn main_find(tree: &skein_ui::Tree, role: Role, name: &[u8]) -> skein_ui::NodeId
 }
 
 #[test]
-fn settings_draws_its_heading_in_both_shells() {
+fn the_terminal_opens_settings_with_usable_tabs_while_ways_load() {
     let (root, _, _) = f::root_at(Address::Settings { project: f::PROJECT }, &f::domain_limits());
-    let heading = b"How work runs in Shop.";
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        let tree = view.tree();
-        let main = main_nodes(tree);
-        assert!(main.first().expect("main").styles.as_slice().contains(&crate::look::MAIN));
-        main_find(tree, Role::Heading { level: 1 }, heading);
-        assert!(skein_lib::bytes::find(&f::main_text(tree), b"not one of yours").is_none());
-    }
     let view = f::page_view(&root);
-    assert!(skein_lib::bytes::find(&printed(&view), heading).is_some());
+    let printed = printed(&view);
+    assert!(printed.starts_with(b"== temper =="));
+    assert!(skein_lib::bytes::find(&printed, b"] Repositories\n").is_some());
+    assert!(skein_lib::bytes::find(&printed, b"## In Shop\n").is_some());
+    assert!(skein_lib::bytes::find(&printed, b"not one of yours").is_none());
 }
 
 #[test]

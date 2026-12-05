@@ -16,10 +16,16 @@ pub(super) fn ended_rows(calls: &[c::Block]) -> Box<[c::DecodedActivityLine]> {
     ])
 }
 pub(super) fn delegation_call() -> c::Block {
-    use conversation::{DELEGATE, call};
-    let mut delegated = call(1, b"delegate", br#"{"title":"Check the records"}"#, false);
+    delegate_call(1, &[conversation::DELEGATE])
+}
+
+pub(super) fn delegate_call(number: u64, tasks: &[u64]) -> c::Block {
+    let mut delegated = conversation::call(number, b"delegate", br#"{"title":"Check the records"}"#, false);
     if let c::Block::Call(call) = &mut delegated {
-        call.objects = List::from_boxed(Box::new([c::ObjectKey::Task(DELEGATE)]));
+        call.objects = List::uncapped();
+        for task in tasks {
+            call.objects.push(c::ObjectKey::Task(*task)).expect("the delegate call's tasks fit");
+        }
     }
     delegated
 }
@@ -38,7 +44,10 @@ pub(super) fn talk_root(case: &str, calls: &[c::Block]) -> Domain {
     talk_root_with_budgets(case, calls, c::Budgets::On)
 }
 pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c::Budgets) -> Domain {
-    use conversation::{ATTEMPT, Input, line, root, task, text, turn, words};
+    talk_watching(case, calls, budgets).0
+}
+pub(super) fn talk_watching(case: &str, calls: &[c::Block], budgets: c::Budgets) -> (Domain, conversation::Watches) {
+    use conversation::{ATTEMPT, Input, line, root_watching, task, text, turn, words};
     let mut role = task();
     role.chip.title = c::DocumentText::complete(text(b"Porter"));
     role.budget.numbers.spent = 49;
@@ -75,17 +84,20 @@ pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c:
             rows.push(end).unwrap();
         }
     }
-    root(&Input {
-        proposal: case == "proposal",
-        talk: true,
-        working,
-        now: case != "no Now",
-        weekly: case != "period",
-        budgets,
-        task: Some(Box::new(role)),
-        rows: rows.into_boxed(),
-        ..Input::empty()
-    })
+    root_watching(
+        &Input {
+            proposal: case == "proposal",
+            talk: true,
+            working,
+            now: case != "no Now",
+            weekly: case != "period",
+            budgets,
+            task: Some(Box::new(role)),
+            rows: rows.into_boxed(),
+            ..Input::empty()
+        },
+        conversation::chat_limits(),
+    )
 }
 
 pub const ADDRESS: &crate::Origin =

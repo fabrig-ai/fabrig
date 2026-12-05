@@ -96,8 +96,10 @@ fn asking_opening_and_needs_have_their_css_names() {
         (TOAST, b"temper-toast"),
         (NEEDS, b"temper-needs"),
         (WHY, b"temper-why"),
-        (NEEDS_BAR, b"temper-needs-bar"),
-        (NEEDS_BAR_AT, b"temper-needs-bar-at"),
+        (NEED_BOX, b"temper-need-box"),
+        (NEED_BODY, b"temper-need-body"),
+        (NEED_ANSWERED_STATUS, b"temper-need-answered-status"),
+        (NEED_NAV, b"temper-need-nav"),
     ] {
         assert_eq!(NAMES.style(style), Some(name));
     }

@@ -4,153 +4,84 @@
 
 ### 1.2 The browser's cards
 
-- **Needs you** (the user's greenfield mock's `needs.html`; `needsPage`):
-  `Inbox { filter }` in the browser, its address and its filters as they
-  were (`../web/addresses.md`, 1), across projects by default
-  (`../../draft/surfaces.md`, section 4; the whole story's `needs.html` and
-  `phone-need.html`): no filter menus and no "+ New chat". Updates
-  leave the browser's page and no page replaces them; `Seen` marking
-  stays as it is. Its unfiltered address, `/needs`, works across projects,
-  each card's from line opening with its project's chip. On a wide page
-  it is a list of the open cards (1, *What the client keeps*), every
-  open need among them, whether its card is read or not, in
-  their order, oldest first as the inbox orders them, each a closed row,
-  a `temper-need-row`, its from line and its SHORT (below), a
-  held card's why it's held in its SHORT's place and a person task's
-  none, since their SHORT is the title the from line names (*Its title
-  once*, below), the
-  whole a button that opens it (`needs::Act::Open`), closing the one open.
-  None is open on arrival: the open one is the one a Home row asked for
-  or the one the person opened (`needs-you-state.md`, 1, *At*), drawn as
-  *The card* in *The sheet* (below), over the list, its own closed row
-  staying drawn under it, so that nothing in the list moves.
-  A need whose card is not read (1, *What the client keeps*, *The needs'
-  rows*) is a closed row drawn from its row alone: its from line, the
-  project's chip on the unfiltered address, its task's TITLE from the
-  row's task link, "TN" where the link holds no title, its kind and its
-  age; no SHORT. Wherever this page draws a need's age, a closed row and
-  its card's from line among them, "Overdue" follows it, in the
-  signal's colour, where the need's row's bound is *overdue* and has
-  passed by the view's clock (jig's
-  `client/domain/contract/documents.md`, 1, *an inbox*;
-  `../../draft/bounded-waits.md`, 8). Opening it reads its card, and it opens as *The card*
-  once that read answers, closed until then. In the terminal's inbox
-  such a need is its row alone, its kind's tag, "PROJECT › TN TITLE" and
-  its wait, with "Open TN ↗".
-  On a phone it is one card at a time, the shown one: the open one, else
-  the first (*The pager's card*, below). Until the
-  inbox has answered, the column is empty, so that "Nothing needs you."
-  never flashes, and what it said stands through each refresh after that.
-  - *The column,* as the mock's `.col.narrow.flow`: 600 wide, centred,
-    gap 32; the one column's width on a wide page's list (`../web/look.md`, 7).
-  - *Its intro,* `temper-needs-intro`, while a card is open: the kicker
-    "Needs you · all projects" unfiltered, "Needs you · PROJECT" filtered
-    by a project; the level-1 heading, Home's needs sentence over the open
-    needs (1, *What the client keeps*, *The open cards*' count), then with a Decided for you row showing " Four were decided for
-    you." or " One was decided for you.", in number words to "Nine",
-    digits after. What reaches the person, the lede `needs.html` draws, is
-    `../../draft/what-reaches-you.md`, section 2's, and joins the intro with
-    its classes.
-  - *Its head,* on a wide page: the level-2 heading "Needs you · N", N in
-    the signal colour, the headline's number (`home.md`, 1, *the
-    headline*: every open need, or the findings' `Counted::total` where
-    the sentence counts findings), "N+" where the read is cut, and at its right "oldest
-    first", muted. Its place, "2 of 3": the total is what is answered of
-    this session's page plus the open needs; where the read is cut, "2 of 3+",
-    drawn in the phone's bar (*On a phone,* below) and in the sheet's
-    corner (*The sheet,* below).
-  - *On a phone* (the whole story's `phone-need.html`;
-    `../../draft/surfaces.md`, section 10), the browser's alone, at 760 px and
-    under, while a card is open: the page's own top bar,
-    `temper-needs-bar`, takes the frame's, whose switcher is
-    not drawn there, the night switch keeping its place at the right (`../view-navigation.md`, 1).
-    It holds "‹ Needs you", a link named "Needs you" to Home, where Done's
-    "Home" goes (*Done,* below), the "‹" drawn by style; then its place,
-    "1 of 2", muted, small. Over 760 px it is not drawn. Under it the shown
-    card alone: no intro, no head, no dots and no "Next:" line; its question
-    19 px; its choices stacked, full width, each at least 44 px tall, its
-    words at the left, the recommended first; then *Tell it something
-    else*. The sheet's corner is not drawn on a phone.
-  - *The sheet,* over 760 px, the open need's card (*The card*, below),
-    `.temper-ask`, shown over the page as the look of 2026-12-02 draws it:
-    fixed, 6vh from the top, centred, `min(720px, 100vw - 64px)` wide, at
-    most 88vh tall, a longer need scrolling inside it; padding 22px 26px,
-    gap 14, its border `--gf-line`, its shadow `0 24px 64px
-    rgba(0,0,0,.22)`; its question 22 px; its choices gap 6, each at least
-    42 px tall, padding 7px 14px, 15 px; its from line clear of the corner
-    (150 px at its right). So five needs fit a 689 px viewport, a browser
-    full screen on a 1366 x 768 screen, with none open.
-    - *Over the page:* while it shows, the page behind is dimmed,
-      `rgba(20,20,24,.36)`, and does not scroll.
-    - *A form that folds away* (skein's `ui/tree.md`, 1.2): Escape,
-      wherever the focus is, and a press outside the sheet press its ×,
-      the press still going on to what it lands on. The open card is the
-      same form on a phone, where a press below it closes it to the
-      pager's card, the first.
-    - *Its corner,* `temper-need-nav`, the sheet's first child, at its
-      top right, 13 px, muted: "‹", a button named "Previous need"; its
-      place, "2 of 5", as *Its head* counts it, the phone's bar's words;
-      "›", a button named "Next need"; then "×", `temper-need-close`, a
-      button named "Close", 22 px. ‹ and › open the previous and the next
-      need in the list's order, as pressing its closed row does
-      (`findings::Need::open`), disabled at the ends, never wrapping; they
-      name ← and → (skein's `ui/README.md`, 6.1), so the keys step the
-      same way, never while a field has the focus. × names Escape and
-      sends `needs::Act::Close`, which leaves no need open
-      (`needs-you-state.md`, 1, *At*).
-    - *With none open* (on arrival, after Close, after the last is
-      answered): no sheet; the list whole and the page undimmed.
-  - *The pager's card:* with none open, the first need's card is still
-    drawn, as *The card*, with `temper-ask-pager` and no corner, for a
-    phone, which keeps its pager: over 760 px it is not shown, and it
-    neither dims the page nor stops its scroll.
-  - *The card,* on no ground (`.ask`, no background, no shadow, padding
-    0), gap 16:
-    - a `.mono` line, its from line: the project's chip, `temper-chip`, on
-      the unfiltered address; TITLE, a link to the task, · kind · age, as
-      Home's, " · later" with it; the kind "a question", "a proposal",
-      "held", "a person task", "an approval", or "funds" for a held task
-      whose reason is `HoldReason::Budget`. Its work's names, TITLE and the
-      milestone's and the goal's below, are in the page's sans, 500, 14 px,
-      in ink, with no underline, so that what the need comes from reads
-      first; the chip, the separators, its kind and its age stay muted mono
-      (the walk of Home of 2026-12-01), on Home's cards as here. The goal or the role a need
-      comes from and who asked it join the line as their reads come
-      (`../../draft/surfaces.md`, 4). *Its milestone* (`../../draft/milestones.md`,
-      5.3): where the card's task is under a milestone, the milestone and
-      the goal come before TITLE, after the chip: the milestone's name, a
-      link to its `Task` (`temper-ms-from`), " › ", the goal's title, a link
-      to its `Task`, and, where the card's task is not that goal, " › " and
-      TITLE: "fabrig · Store shape › S7 history in task logs · a question ·
-      16 min". On Home they are its row's need part's
-      (`../forge/parts.md`, 3, `NeedPart`), with no read. Here they are
-      its task's document's lineage (`milestones::lineage`,
-      `milestone.md`, 1): the document the card holds where it is that
-      task's, else that task's read once by number while the card shows;
-      until it is read or its part decoded, and for a proposal, which
-      names no task's title, the line is as without one. Home's cards and the terminal's
-      inbox name them the same, the terminal's "PROJECT › Store shape › TN
-      TITLE";
-    - `h1.flow-q`, the question line: 26px/1.35, 500, -.01em; 19px on a
-      phone; none on a person task's card whose from line names its
-      title (*Its title once*, below);
-    - `.ctx`, `--gf-ink-2`, if it has a context;
-    - a disclosure "What the agent saw", if the agent said: its summary
-      width fit-content, 14px muted, its paragraph margin-top 6; closed
-      at first;
-    - `temper-why`, the reason line (*Why it reached you,* below), over
-      the choices, as the whole story's `needs.html` draws its `.why`:
-      13px, `--gf-signal-ink` on the signal ground, `--gf-signal-pale`,
-      radius 6, padding 7px 10px, a sentence with no act of its own;
-    - `.choices` in a column: min-height 54, padding 10 18, radius 12,
-      16px; the recommended one, with none the first, primary, and on a
-      question alone `.rec`, "recommended", at the far right, 12px, 400,
-      opacity .72;
+- **Needs you** is a browser list in Work's column and look (`work.md`,
+  1; `tasks.md`, 2). The address selects its filter, across projects by
+  default (`../web/addresses.md`, 1). No filter menus, new-chat act or
+  Updates; marking Seen is unchanged. The list waits for the inbox's
+  whole answer and keeps what it said through a refresh
+  (`needs-you-state.md`, 1).
+  - *Its intro:* Work's kicker "PROJECT · Needs you" or "All projects ·
+    Needs you" with no project filter, and Work's headline. Its sentence
+    counts open needs as Home does and adds "One was decided for you." or
+    "N were decided for you." when decisions show, words through nine and
+    digits after. *Done,* with no needs, says "Nothing needs you." and
+    adds Work's landing line: "Every question is answered. Work carries
+    on; Home tells you what changed."
+  - *Its head:* Work's section head (`temper-work-section-head`) has an
+    uppercase section title and a muted note or link at its right. The
+    open list's "Needs you · N" gives N in signal ink, "N+" when cut,
+    and "oldest first" at the right. *Answered* has "Home" at its right,
+    *Decided for you* has "What reaches you" only on a project's list
+    (`home-decisions.md`, 1), and *Tell temper* has "feedback becomes a
+    finding" (`needs-you-tell.md`, 1).
+  - *One line per need:* every open need, read or unread, is a link to
+    its detail with the list's filter. Keep the existing order and count
+    (`needs-you-state.md`, 1, *The open cards*). As on Tasks, use a 7 px
+    dot in `--gf-signal` and a muted 12 px mono kind on the 94 px track:
+    "question", "proposal", "held", "person task", "approval", "funds",
+    or "finding". The middle has its SHORT at 14 px in ink, whole up to
+    70% of the cell, and "in TITLE" at 13 px muted, cut first. TITLE is
+    the nearest goal, else milestone, else chat or asking task; lead
+    with "PROJECT ›" across projects. An unread row's title is its own
+    task link's title, muted, or "TN" when unnamed. Keep its known kind,
+    origin and age without waiting for its card. The 64 px right track
+    has the right-aligned muted 12 px mono age in Tasks' short form
+    ("48 min", "3 h"); append "Overdue" in signal ink when the row's
+    overdue bound has passed. Rule the rows, pad 7 px vertically,
+    underline the title on hover, and give the link the untruncated
+    question in its accessible name. An unread card opens by a bounded
+    read (`needs-you-state.md`, 1).
+  - *A need's page:* the same Work column and frame, not an overlay and
+    with no dimming, scroll lock or close button. The filter's kicker is
+    a link back to its list; Escape follows it outside a field when no
+    confirmation owns Escape. The need sits in a `--gf-surface` box with
+    a 1 px `--gf-line` border, 14 px radius, 22px 26px 18px padding and
+    16 px between parts. Its shadow is `0 1px 2px rgba(0,0,0,.04),
+    0 10px 28px rgba(0,0,0,.07)`; at night `0 10px 28px rgba(0,0,0,.28)`.
+    - *The card:* in the box, a Tasks-style head with the kind's signal
+      dot and muted 12 px mono "question · Task N", omitting the task
+      reference when there isn't one. At its right "‹ 2 of 5 ›", muted
+      13 px, with 16 px arrows in `--gf-ink-2`, dimmed to `--gf-line-2`
+      and inert at the ends. "Previous need" and "Next need" go in list
+      order, never wrapping; ← and → do the same outside a field. Place
+      counts the open needs plus the list's answered ones as before,
+      with "+" if cut. Stepping replaces the current entry
+      (`../web/addresses.md`, 1). The question is 22 px, 500, at 1.3.
+    - *Its facts:* as on a task's page, two to a line, 14 px with 68 px
+      muted labels. "In" across the line links project (when unfiltered),
+      milestone, goal and the asking task when it is neither, joined by
+      " › ". *Its milestone* and goal names come from the task lineage
+      held with the card, otherwise from its bounded task read
+      (`milestone.md`, 1). Home's from line still uses its need part
+      (`../forge/parts.md`, 3), with no read. "Through" across the line
+      links the chat by title when the question climbed to a chat that
+      didn't judge it, with " · your chat, which didn't judge it"
+      (*Its path*, below). "Asked" says "48 min ago, at 09:07", with
+      "Overdue" in signal as on the row. "Why you" gives the reason
+      (*Why it reached you*, below) without "Reached you because" or a
+      coloured box, e.g. "asked of you directly".
+    - After a `--gf-line` rule, the card's words as before at 15 px in
+      `--gf-ink-2`, and its closed "What the agent saw" disclosure where
+      present. Then its choices, the recommended one primary (first
+      where none is marked) and "recommended" where the question shows
+      it, the others quiet. Use 15 px, at least 42 px tall and an 8 px
+      radius. Other kinds, including a group's card, use the same head
+      and box and keep their own words and acts.
     - *Tell it something else,* `temper-need-tell`, on a question and a
       person task in words. With choices it is their last row, a
       disclosure, `details`, its summary "Tell it something else" in the
-      choices' look (quiet in the sheet: no border, no ground, muted, 15
-      px), holding the textarea and "Send", folded at first but drawn open
+      choices' look (quiet, muted, 15 px), holding the textarea and
+      "Send", folded at first but drawn open
       where the card holds a reply's words or its reply is open
       (`needs-you-state.md`, 1, *The held send* and *A press stays under
       the finger*), so that words written or refused stay in view; with no
@@ -164,6 +95,12 @@
       "Open", quiet, to its task's or chat's page, and with no such page it
       is left out. The browser draws no "Later"; the terminal's inbox keeps
       it.
+  - *On a phone*, at 760 px and under, the same list and detail appear
+    in the frame. Rows show the dot, question and age with 12 px above
+    and below; Answered and Decided rows show the time and question.
+    The need's box has 18px 16px 14px padding and 12 px radius, the
+    question is 19 px, facts are one to a line, and choices are stacked
+    full width and at least 44 px tall. No phone-only top bar or pager.
   - *By its kind.* A question reads its words by their line form
     (`../../domain/agent/agents.md`, 2); words in no such form are answered by
     *Tell it something else* alone. A proposal's question line is its reason's first
@@ -180,7 +117,8 @@
     party. Answered, the card leaves the rows with the entry. A
     held task: why it's held as its question (*Why it's held*, below),
     then its words, then Release (primary) and Leave held (plain, its
-    reason's textarea as Reject's). Its title is its from line's, and
+    reason's textarea as Reject's). Its title is in its In fact or
+     Home's from line, and
     its words are those past their first line (*Its title once*,
     below). A held job's card ends with the link "Its output" to its
     task's page (`task-output.md`, 6). A task held because a task it waits on failed or
@@ -197,8 +135,8 @@
     words say what a person can do: accept a proposal for more budget, if one
     waits, then release it; otherwise close it and start the work again once
     their pool has room, which closing an open chat makes. A person task: its
-    spec, its acts as plain buttons, its title its from line's (*Its
-    title once*, below). *A person task in words,*
+    spec and plain acts, its title the browser detail's heading or
+    Home's from line (*Its title once*, below). *A person task in words,*
     one addressed to a person with a report as its contract, as a goal
     asks the person who started it (`../../domain/agent/agents.md`, 2), reads as a
     question: its spec's words by the same line form, its kind "a
@@ -212,16 +150,13 @@
     the shown person revision. A role's task or a contract other than a
     report keeps the ordinary person-task card.
   - *Its title once* (`../../draft/home-for-a-person.md`, 2, *Kept for
-    the thing's own page*): a card's body never repeats the title its
-    from line names. Where the from line of a held, funds or person task
-    card names its own task by its title (TITLE, or the goal's link
-    where the card's task is that goal: *The card*, *Its milestone*),
-    its body draws no title: no heading of it, no line of it as owner,
-    and of its words only those past their first line, the title's,
-    none where nothing but spaces, tabs, carriage returns and line
-    feeds follows it; a cut read keeps its cut notice. Where the from
-    line names another task in its place (a person task in words',
-    "Task N", its requester), the body keeps its title. One function of
+    the thing's own page*): the body doesn't repeat the title of a held,
+     funds or person task where it is already named, in the detail's
+     heading or facts or in Home's from line. Keep the words past their
+     first line when that line is the title, none if the rest is blank;
+     a cut read keeps its cut notice. Where neither names its own title,
+     as for a person task in words whose requester is another task, the
+     card keeps the title in its words. One function of
     the shared parts gives those words, beside `only_title`
     (`shared-behaviour.md`, 1, *A task's words after its title*). Home's cards keep
     the rule (`home-across-projects.md`, 1, *Its cards*), and so does a closed row
@@ -299,43 +234,31 @@
     Under the words, in `.ctx`: "This question is cut here." and the link "Read
     the rest", to its task's page (the requester's, for a person task in
     words), whose conversation holds them. No question is cut without it.
-  - *SHORT,* what a closed row or a Home line says of a card: a
-    question's line, or a person task in words', from the document's bounded
-    words; a proposal's reason's first
-    sentence; a held task's or another person task's title, cut past 80
-    characters as TITLE is, a funds card's "S of L used"; an approval's
-    question. A held or person task's SHORT names its task where no from
-    line does, as Home's *More* line and a goal's needs bands say it;
-    under a from line, a closed row and Home's card say a held card's
-    why it's held instead, and a person task's nothing (*Its title
-    once*). A closed row draws SHORT alone, never the "TITLE: SHORT"
-    sentence of Home's *More* line, its from line naming TITLE: "triager
-    · a question · 1 d", then "Should a goal …".
-  - *Answered,* under it when any: the section title "Answered", then
-    the `.answered` lines.
-  - *Only you,* after them, and in the done state after "Home", while an
-    item shows (1, **Only you**), before *Decided for you*.
-  - *Decided for you,* after them, while a row shows (`home.md`, 1, **Decided for
-    you**): the page's filter's project's rows, or, unfiltered, every
-    watched project's, a row in two lines, under the head's rule alone
-    (`home-decisions.md`, 1, *The region*).
-  - *Done,* with none open, `.col.narrow` with no head: the kicker "Needs
-    you", the level-1 heading "Nothing needs you.", the lede "Every
-    question is answered. Work carries on; Home tells you what changed.",
-    the `.answered` lines, and a plain button-link "Home": to `AllHome`
-    while `me` lists two projects or more, else to the open project's
-    `Home`, else the first project's.
-  - *Its acts.* A choice answers and opens the next card, the one after
-    it in the list's order, in the sheet; after the last the sheet closes,
-    and a phone's pager shows the first left (`needs-you-state.md`, 1,
-    *At*); but for one longer than its person task's report bound, which
-    stays and says so (`needs-you-state.md`, 1, *A press stays under the
-    finger*). "Send" answers in words and opens the next the same way. On the terminal's inbox "Later" marks it and moves on, the
-    toast saying "Later: it stays in Needs you, after the others."
-  - *Why it reached you* (`../../draft/what-reaches-you.md`, section 5): one
-    line of a card, in `temper-why`, over its choices on this page and
-    under its question on Home's cards (`home-across-projects.md`, 1, *Its cards*), as the
-    whole story's `needs.html` and `home.html` place it, from one domain function
+  - *SHORT:* a question's line or a person task in words' question; a
+    proposal's reason's first sentence; a held task's hold sentence; a
+    funds card's "S of L used"; an ordinary person task's or finding's
+    title; an approval's question. Home and the terminal keep their
+    existing from lines and compact forms (*Its title once*, above).
+  - *Answered,* when any: Work's heading "Answered · N" with "Home"
+    at its right. Each line uses the decision row's time, question and
+    secondary text tracks (`home-decisions.md`, 1): the answer is the
+    secondary text, and a good-colour "✓" goes at the right. Keep the
+    existing times for which these lines show (`needs-you-state.md`, 1).
+    "Home" goes to All Home with multiple projects, else the project's
+    Home. With none open and no Answered section, keep that Home link
+    after the intro.
+  - *Only you* follows Answered (or Done's Home link) while an item
+    shows (1.5). *Decided for you* follows it while a row shows
+    (`home-decisions.md`, 1), then *Tell temper* on a project's list
+    (`needs-you-tell.md`, 1).
+  - *Its acts.* Choices, replies and a finding's Backlog keep the held
+    send and Undo; the address advances by replacement, and after the
+    last opens the list (`needs-you-state.md`, 1, *At*). A too-long answer
+    stays and says so as before. The terminal inbox's "Later" still
+    marks it and moves on with its toast.
+   - *Why it reached you* (`../../draft/what-reaches-you.md`, section 5): the
+     browser detail's "Why you" fact and Home's `temper-why` under the
+     question (`home-across-projects.md`, 1, *Its cards*) come from one domain function
     every shell calls (`pages::needs::why`), its words the view's shared ones
     (`temper_client_view::shared::why`), so that the TUI's walk says it
     too (`../tui/pages/launchpad.md`, 6). By the card's kind:
@@ -396,8 +319,7 @@
       owns come to you."; else "Reached you as PROJECT’s owner: findings
       that no area owns come to you." PROJECT is the project's name as
       `me` names it. Until the project's `findings` document is read, no
-      line. It is drawn on this
-      page's finding card over its acts, and on Home's (`home.md`, 1,
+      line. It is drawn in the finding's detail facts, and on Home's card (`home.md`, 1,
       **Findings, drawn**, *A finding's own card*).
     - *A finding raised to the project's owners*
       (`../../domain/finding-holdings.md`, 8): a task's finding whose row's
@@ -461,8 +383,8 @@
     words the reach carries after it as in CLAUSE.
   - *Its path* (`../../draft/autonomy-dial.md`, 5.2 and 6): a question
     card whose need part holds a path (`../forge/parts.md`, 3, `NeedPart`)
-    draws one more line under its question, in `temper-path`, above the
-    why line where both are under it, on this page and on Home's cards,
+    has a Through fact on the need's page only when the chat did not
+    judge it. The path line remains on Home's cards, in `temper-path`,
     from one domain function every shell calls (`pages::needs::path`),
     its words the view's shared ones, so that the TUI's walk says it too.
     Its nodes in order, joined by " → ": `build`, `repair` and
@@ -561,7 +483,7 @@
 - **Across projects, in one project** (1, *Its intro* and an item's
   "PROJECT ›"; the look request `one-project`, which settles the switcher
   alone, `../view-navigation.md`, 1, *All projects*): on `/needs` with one project, the
-  kicker reads "Needs you · all projects" and each item "PROJECT ›",
+  kicker reads "All projects · Needs you" and each item "PROJECT ›",
   though the switcher names the project. A look question for the user.
   Default: as they are.
 - **A maker's own pending proposals, listed** (1, *By its kind*; the

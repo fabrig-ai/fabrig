@@ -538,34 +538,13 @@ impl<P: ShellPlatform> Shell<P> {
         let closing_loses = records::closing_loses(&self.store.read_all(&self.platform));
         self.title.set(words.as_bytes(), b"temper", b"en", closing_loses);
         if let Some((ops, patched)) = drawn {
-            let requested = ops.iter().any(|op| match op {
-                skein_ui_web::page::Op::Focus { node } => {
-                    self.host.tree().nodes().iter().any(|made| made.id == *node && made.focus.is_some())
-                }
-                skein_ui_web::page::Op::Insert { .. }
-                | skein_ui_web::page::Op::Remove { .. }
-                | skein_ui_web::page::Op::Move { .. }
-                | skein_ui_web::page::Op::Replace { .. }
-                | skein_ui_web::page::Op::Attributes { .. }
-                | skein_ui_web::page::Op::Text { .. }
-                | skein_ui_web::page::Op::Value { .. }
-                | skein_ui_web::page::Op::Choice { .. }
-                | skein_ui_web::page::Op::Options { .. }
-                | skein_ui_web::page::Op::Href { .. }
-                | skein_ui_web::page::Op::Reveal { .. }
-                | skein_ui_web::page::Op::ScrollEnd { .. }
-                | skein_ui_web::page::Op::HoldView { .. }
-                | skein_ui_web::page::Op::PutView { .. }
-                | skein_ui_web::page::Op::Measure { .. }
-                | skein_ui_web::page::Op::ScrollScreen { .. }
-                | skein_ui_web::page::Op::Component { .. } => false,
-            });
+            let focus = viewport::requested_focus(self.host.tree(), ops);
             let mut restored = false;
-            for effect in patched.viewport.after_patches() {
+            for effect in patched.viewport.after_patches(focus, ops) {
                 match *effect {
                     viewport::Effect::Top => window.scroll_to_with_x_and_y(0.0, 0.0),
                     viewport::Effect::Heading { new_page } => {
-                        self.heading_focus.finish(&document, heading.take(), new_page, requested);
+                        self.heading_focus.finish(&document, heading.take(), new_page, focus.is_some());
                     }
                     viewport::Effect::CancelHeading => self.heading_focus.cancel(),
                     viewport::Effect::Restore => restored = self.history.restore_when(patched.ready),

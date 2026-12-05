@@ -17,7 +17,8 @@ use temper_client_view_parts::shared;
 
 pub(super) use f::conversation::chat_event;
 use f::conversation::{
-    ATTEMPT, DELEGATE, Input, REQUEST, TASK, call, cancelled_task, current_call, line, root, task, text, turn, words,
+    ATTEMPT, DELEGATE, Input, REQUEST, TASK, call, cancelled_task, current_call, delegate, heard, line, root, task,
+    text, turn, words,
 };
 use f::note_call;
 
@@ -102,9 +103,8 @@ fn draw_into(
     foot.columns = columns;
     foot.launchpad = false;
     foot.rule = Some(foot::Rule {
-        project: b"Hello".as_slice().into(),
+        kind: foot::RuleKind::Chat { task: Some(TASK) },
         title: chat::cut(&shared::heading(request), view.words()),
-        task: Some(TASK),
         place: f::ADDRESS.authority(),
     });
     foot.closed = Some("Claude Opus 5.5 · high".as_bytes().into());
@@ -139,8 +139,7 @@ fn data(entries: Box<[Entry]>) -> Chat {
 }
 struct Row {
     name: &'static str,
-    input: Option<Input>,
-    data: Option<Chat>,
+    input: Input,
     entries: &'static [(Style, &'static str)],
     end: usize,
     ordered: Option<u32>,
@@ -148,7 +147,7 @@ struct Row {
     code: usize,
 }
 fn row(name: &'static str, input: Input, entries: &'static [(Style, &'static str)]) -> Row {
-    Row { name, input: Some(input), data: None, entries, end: 0, ordered: None, failed: false, code: 0 }
+    Row { name, input, entries, end: 0, ordered: None, failed: false, code: 0 }
 }
 #[test]
 fn the_request_title_is_cut_at_word_boundaries() {
@@ -306,19 +305,19 @@ fn the_chat_draws_each_entry() {
             },
             &[(look::RUN, "note")],
         ),
-        Row {
-            name: "card lines",
-            input: None,
-            data: Some(data(Box::new([
-                Entry::Delegation { title: b"csv-export".as_slice().into(), state: b"Landed".as_slice().into() },
-                Entry::Proposal(b"Change the settings".as_slice().into()),
-            ]))),
-            entries: &[(look::AGENT, "csv-export · Landed"), (look::AGENT, "Proposal Change the settings")],
-            end: 0,
-            ordered: None,
-            failed: false,
-            code: 0,
-        },
+        row(
+            "delegation lines and proposal card",
+            landed_change_with_proposal(),
+            &[
+                (look::SAID, "What landed overnight?"),
+                (look::AGENT, "Started a change: csv-export"),
+                (look::AGENT, "I sent the change."),
+                (look::RUN, "Read task 7"),
+                (look::AGENT, "The change ended: csv-export · Landed"),
+                (look::AGENT, "I saw it land."),
+                (look::AGENT, "Proposal Use plain conditions"),
+            ],
+        ),
         row(
             "requester cancellation is hidden",
             Input {
@@ -348,18 +347,15 @@ fn the_chat_draws_each_entry() {
     let mut view = view();
     let foot_root = f::live(Some(f::me(&[b"Hello"]))).0;
     let mut failures = List::uncapped();
-    for mut row in rows {
-        let part = if let Some(input) = row.input {
-            let root = root(&input);
-            let tui = Tui::new(f::ADDRESS);
-            chat::read(&root, &tui, view.words(), f::NOW)
-        } else {
-            row.data.take().unwrap()
-        };
+    for row in rows {
+        let root = root(&row.input);
+        let part = chat::read(&root, &Tui::new(f::ADDRESS), view.words(), f::NOW);
         draw_into(&mut view, &foot_root, part, None, 80, REQUEST);
         let tree = view.tree();
-        if row.name == "card lines" {
+        if row.name == "delegation lines and proposal card" {
             for (bytes, styles) in [
+                (b"Started a change: ".as_slice(), &[look::HINT][..]),
+                (b"The change ended: ".as_slice(), &[look::HINT][..]),
                 (b"csv-export".as_slice(), &[][..]),
                 (" · ".as_bytes(), &[look::FAINT][..]),
                 (b"Landed".as_slice(), &[look::HINT][..]),
@@ -401,6 +397,37 @@ fn the_chat_draws_each_entry() {
     assert!(failures.is_empty(), "{}", failures.as_slice().join("\n"));
 }
 
+fn landed_change_with_proposal() -> Input {
+    let mut change = delegate(DELEGATE, b"csv-export");
+    change.result_contract = c::TaskContractDocument::Change { connector: 1, kind: 1, words: 64 };
+    change.chip.details.phase = c::ChipPhase::Ended;
+    change.chip.phase = c::Phase::Done;
+    change.result = Some(c::TaskResult::Ending(Box::new(c::ChipEnding::Done(c::ResultValue::Change {
+        kind: 1,
+        part: c::Part { connector: 1, kind: c::PartKind::Result, key: c::PartKey::Number(DELEGATE) },
+        words: c::DocumentText::complete(text(b"abcde0123")),
+    }))));
+    Input {
+        proposal: true,
+        delegates: Box::new([change]),
+        rows: Box::new([
+            turn(&[
+                f::delegation_call(),
+                c::Block::Text(text(b"I sent the change.")),
+                call(2, b"see", br#"{"address":"task 7"}"#, false),
+                result(2, "Result from task 7:\nabcde0123", false),
+                c::Block::Text(text(b"I saw it land.")),
+            ]),
+            heard(2, DELEGATE, b"abcde0123"),
+            line(
+                3,
+                c::Activity::Decided { revision: 1, proposal: Some(c::DecidedProposal { number: 13, made: true }) },
+            ),
+        ]),
+        ..Input::empty()
+    }
+}
+
 /// A chat of two activity pages: an older one from its start with a run and its first words
 /// line, and a newest one that weighs a screen and a half, where an opening by weight stops.
 fn two_pages() -> Input {
@@ -425,8 +452,13 @@ fn two_pages() -> Input {
 }
 
 fn card_entries() -> Box<[Entry]> {
-    let mut task = task();
-    task.chip.title = c::DocumentText::complete(text(CARD_TITLE));
+    let chat = root(&Input {
+        rows: Box::new([turn(&[f::delegation_call()])]),
+        delegates: Box::new([delegate(DELEGATE, CARD_TITLE)]),
+        ..Input::empty()
+    });
+    let read = chat::read(&chat, &Tui::new(f::ADDRESS), &f::words(), f::NOW);
+    let [_, start] = *Box::<[Entry; 2]>::try_from(read.entries).expect("the request and a delegate's start");
     let mut page = temper_client_view_kit::cards::batch_proposal();
     let c::ReadValue::Proposal(proposal) = &mut page else { unreachable!() };
     let c::ProposalAction::Batch(tasks) = &mut proposal.action else { unreachable!() };
@@ -436,23 +468,18 @@ fn card_entries() -> Box<[Entry]> {
     ])));
     let root = temper_client_view_kit::chat::proposal_root_with_document(None, Some(page));
     let card = root.pages().chat().unwrap().cards.as_slice().first().unwrap();
-    Box::new([chat::read::delegated(&task, &f::words()), chat::read::proposal(card).unwrap()])
+    Box::new([start, chat::read::proposal(card).unwrap()])
 }
 
 #[test]
 fn the_chat_reads_card_titles_whole() {
     assert_eq!(CARD_TITLE.len(), 100);
-    let words = f::words();
-    let mut task = task();
-    task.chip.title = c::DocumentText::complete(text(CARD_TITLE));
-    let expected = shared::delegation_line(&task, words.view()).state;
-    assert_eq!(expected.as_ref(), b"Running");
     let entries = card_entries();
-    let Entry::Delegation { title, state } = &entries[0] else { unreachable!() };
-    assert_eq!(title.as_ref(), CARD_TITLE);
-    assert_eq!(state, &expected);
-    let Entry::Proposal(title) = &entries[1] else { unreachable!() };
-    assert_eq!(title.as_ref(), CARD_TITLE);
+    let [Entry::DelegateStarted { title: start, .. }, Entry::Proposal(proposal)] = entries.as_ref() else {
+        unreachable!()
+    };
+    assert_eq!(start.as_ref(), CARD_TITLE);
+    assert_eq!(proposal.as_ref(), CARD_TITLE);
 }
 
 #[test]
@@ -516,10 +543,9 @@ fn the_request_rule_names_its_place() {
     task.spec.specification.words = c::DocumentText::complete(c::Text::new(request.as_slice().into(), 64).unwrap());
     let root = root(&Input { task: Some(Box::new(task)), ..Input::empty() });
     let mut view = f::view();
-    for (boxed, expected) in [
-        (true, "Hello / What can you tell… T2 on box:40691"),
-        (false, "Hello / What can you tell… T2 on 127.0.0.1:40691"),
-    ] {
+    for (boxed, expected) in
+        [(true, "What can you tell… T2 on box:40691"), (false, "What can you tell… T2 on 127.0.0.1:40691")]
+    {
         let mut tui = Tui::new(&crate::Origin::Http("127.0.0.1:40691".parse().expect("fixture socket")));
         tui.step(Told::Size { columns: 80 });
         if boxed {
@@ -546,23 +572,24 @@ fn the_chats_are_their_goldens() {
     use skein_ui_screen::{Focus, Size};
     let full = Size { columns: 80, rows: 24 };
     let narrow = Size { columns: 40, rows: 12 };
+    let background = Some(crate::theme::palette(Scheme::Dark)[0].1);
     let rows = [
-        ("chat-80x24-dark", full, false, true, include_bytes!("golden/chat-80x24-dark.txt").as_slice()),
+        ("chat-80x24-dark", full, false, background, include_bytes!("golden/chat-80x24-dark.txt").as_slice()),
         (
-            "chat-80x24-dark-no-band",
+            "chat-80x24-dark-neutral-band",
             full,
             false,
-            false,
-            include_bytes!("golden/chat-80x24-dark-no-band.txt").as_slice(),
+            None,
+            include_bytes!("golden/chat-80x24-dark-neutral-band.txt").as_slice(),
         ),
         (
             "chat-question-80x24-dark",
             full,
             true,
-            true,
+            background,
             include_bytes!("golden/chat-question-80x24-dark.txt").as_slice(),
         ),
-        ("chat-40x12-dark", narrow, false, true, include_bytes!("golden/chat-40x12-dark.txt").as_slice()),
+        ("chat-40x12-dark", narrow, false, background, include_bytes!("golden/chat-40x12-dark.txt").as_slice()),
     ];
     let mut views = List::uncapped();
     for (_, size, question, _, _) in &rows {
@@ -604,10 +631,10 @@ fn the_chats_are_their_goldens() {
         views.push(draw(data(entries.into_boxed()), list, size.columns)).unwrap();
     }
     let mut checks = List::uncapped();
-    for ((name, size, _, band, want), view) in rows.iter().zip(&views) {
+    for ((name, size, _, background, want), view) in rows.iter().zip(&views) {
         checks
             .push(goldens::Golden {
-                background: band.then_some(crate::theme::palette(Scheme::Dark)[0].1),
+                background: *background,
                 name,
                 tree: view.tree(),
                 scheme: Scheme::Dark,
@@ -1279,7 +1306,6 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
     foot.project = Some(b"cowsql".as_slice().into());
     foot.closed = Some("Opus 5.5 · xhigh".as_bytes().into());
     let rule = foot.rule.as_mut().unwrap();
-    rule.project = b"cowsql".as_slice().into();
     rule.place = b"box".as_slice().into();
     let composer = foot.composer.as_mut().unwrap();
     composer.value = b"1".as_slice().into();
@@ -1504,6 +1530,65 @@ fn pane_goldens() {
     goldens::check(checks.as_slice());
 }
 
+pub(super) fn prompt_pin_views(columns: u16) -> (crate::View, crate::View) {
+    const FIRST_ANSWER: &[u8] = b"The report has three new columns.\n\n\
+        The first is the order number.\n\n\
+        The second is the customer name.\n\n\
+        The third is the date the order shipped.\n\n\
+        An order can have no ship date yet.\n\n\
+        Those orders still appear in the report.\n\n\
+        The report lists them as pending.\n\n\
+        You can sort the new columns.\n\n\
+        The filters remain where they were.\n\n\
+        The date filter now includes today.\n\n\
+        The report still opens on the same tab.\n\n\
+        Look for Export above the results.\n\n\
+        It saves the report as a CSV.\n\n\
+        The file uses the report's headings.\n\n\
+        It can be opened in a spreadsheet.\n\n\
+        That is what landed overnight.";
+    const PROMPT: &[u8] = b"Can you show how those changes affect the report, including what happens when I export a long list of results from the report page?\nPlease use an example.";
+    const SECOND_ANSWER: &[u8] = b"Here is how an export works.\n\n\
+        Open the report and choose this week.\n\n\
+        Suppose there are 150 results.\n\n\
+        The page only shows the first 25.\n\n\
+        Sort by order number.\n\n\
+        Select Export without changing pages.\n\n\
+        The CSV uses the same filter.\n\n\
+        The export keeps the report's sort order.\n\n\
+        It starts with the column names.\n\n\
+        Then it writes one line for each order.\n\n\
+        A pending order has an empty ship date.\n\n\
+        A comma in a customer name is quoted.\n\n\
+        Results beyond the first page still count.\n\n\
+        There are 150 data lines in the file.\n\n\
+        The highest order number is last.\n\n\
+        The final row is still included in the exported file.";
+    let mut root = root(&Input {
+        asking: true,
+        draft: true,
+        body: Some(b"# Report export\n\nKeep all rows in the order shown on the report.\n"),
+        draft_title: Some(b"Report export"),
+        rows: Box::new([
+            turn(&[c::Block::Text(text(FIRST_ANSWER))]),
+            timed_words(2, 0, PROMPT),
+            timed_reply(3, 0, 2, &[c::Block::Text(text(SECOND_ANSWER))]),
+        ]),
+        ..Input::empty()
+    });
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns });
+    let mut folded = view();
+    crate::build(&mut folded, &tui, &root, f::NOW, &mut Queue::uncapped());
+    chat_event(
+        &mut root,
+        Event::Act { action: d::Action::Pages(d::pages::Act::Mode { mode: d::pages::chat::document::Mode::Split }) },
+    );
+    let mut half = view();
+    crate::build(&mut half, &tui, &root, f::NOW, &mut Queue::uncapped());
+    (folded, half)
+}
+
 // The current call comes after the two committed checks, and begins at an even period.
 const RUN_BEGAN: Wall = Wall::from_nanos(Duration::from_secs(12).as_nanos());
 const LIVE_TASK: &[u8] = br#"{"address":"task 19177 activity"}"#;
@@ -1629,7 +1714,7 @@ fn active_at_words() -> Domain {
 
 #[expect(clippy::disallowed_methods, reason = "the frame's validated text is compared a row at a time")]
 fn foot_rows(frame: &[u8]) -> (&str, &str, &str) {
-    let (_, rule) = frame_row(frame, "Hello / ");
+    let (_, rule) = frame_row(frame, " T2 on ");
     let (body, _foot) = core::str::from_utf8(frame).unwrap().split_once(rule).unwrap();
     let (head, row) = body.strip_suffix('\n').unwrap().rsplit_once('\n').unwrap();
     let (body, blank) = head.rsplit_once('\n').unwrap();
@@ -1809,10 +1894,13 @@ fn the_first_seen_clock_restarts_after_the_agent_stops() {
 fn only_the_working_row_shows_work_before_a_reply() {
     let chat = root(&Input { working: true, task: Some(Box::new(working_task())), ..Input::empty() });
     let talk = talk_root("working before a reply");
-    for (root, said, at, expected) in [
-        (&chat, REQUEST, REQUEST_MS + 5_000, "✹ Working · 5 s · Esc stops it"),
+    let head = "Porter · a standing role · owns vsr-rs · this week 49 of 60\
+                Its Now, 06:58: two landings behind; porting the witness catch-up check, waiting on the handoff fix";
+    for (root, head, said, at, expected) in [
+        (&chat, "", REQUEST, REQUEST_MS + 5_000, "✹ Working · 5 s · Esc stops it"),
         (
             &talk,
+            head,
             b"Fine. From now on, port likely() and unlikely() as plain conditions.".as_slice(),
             5_000,
             "✶ Working · 5 s",
@@ -1821,15 +1909,19 @@ fn only_the_working_row_shows_work_before_a_reply() {
         let mut view = view();
         let frame = run_frame(&mut view, &run_tui(), root, wall_ms(at));
         let tree = view.tree();
-        // Match the whole log, not just its first entry, so even an unstyled ellipsis fails.
-        let log = f::find(tree, Role::Log, said);
+        // The talk's head precedes the request but is not a conversation item.
+        // Match the whole log so even an unstyled ellipsis fails.
+        let log = f::find(tree, Role::Log, &skein_lib::bytes::concat(&[head.as_bytes(), said]));
         let start = f::index(tree, log.id);
         let end = start.checked_add(usize::try_from(log.size).unwrap()).unwrap();
         let mut items = 0_usize;
         for node in &tree.nodes()[start..end] {
             if node.role == Role::Item {
                 assert_eq!(node.styles.as_slice(), &[look::SAID]);
+                assert_eq!(f::text(tree, node).as_ref(), said);
                 items = items.checked_add(1).unwrap();
+            } else {
+                assert!(!node.styles.as_slice().contains(&look::SAID));
             }
         }
         assert_eq!(items, 1);
@@ -1884,7 +1976,7 @@ fn the_working_row_moves_with_a_short_conversation() {
         let frame = run_frame(&mut view(), &tui, root, wall_ms(6_400)).text();
         let (last, _) = frame_row(&frame, last);
         let (working, _) = frame_row(&frame, "Working · 6 s · Esc stops it");
-        let (rule, _) = frame_row(&frame, "Hello / ");
+        let (rule, _) = frame_row(&frame, " T2 on ");
         assert_eq!(working, last + 2);
         assert!(rule > working + 1);
         positions.push(working).unwrap();
@@ -1920,12 +2012,21 @@ fn waiting_keeps_a_still_star_and_has_no_tick() {
     let mut delegate = task();
     delegate.chip.details.details.live_delegates = 1;
     let delegate = root(&Input { task: Some(Box::new(delegate)), rows: working_rows(true), ..Input::empty() });
-    let mut account = task();
-    account.chip.details.phase = c::ChipPhase::Active(c::RunStage::Due);
-    account.run_wait = Some(c::TaskRunWait::Account { account: None, source: None, why: c::TaskWaitWhy::Empty });
-    let account = root(&Input { task: Some(Box::new(account)), rows: working_rows(true), ..Input::empty() });
+    let account = account_wait(None, None, c::TaskWaitWhy::Empty);
+    let unsigned = account_wait(Some(4), Some(7), c::TaskWaitWhy::Host);
+    let untooled = account_wait(Some(4), Some(7), c::TaskWaitWhy::Untooled { worker: 2 });
     let tui = run_tui();
-    for (root, expected) in [(&delegate, "✦ waiting on 1 delegate"), (&account, "✦ Waiting for an account")] {
+    let mut waiting = view();
+    let frame = run_frame_at(&mut waiting, &tui, &delegate, wall_ms(ENDED_MS), FULL_BODY).text();
+    let (_, _, last) = foot_rows(&frame);
+    assert_eq!((last, waiting.tick()), ("", None));
+    assert!(skein_lib::bytes::find(&frame, b"waiting on 1 delegate").is_none());
+
+    for (root, expected) in [
+        (&account, "✦ Waiting for an account"),
+        (&unsigned, "✦ Waiting for an account"),
+        (&untooled, "✦ Program started without its tools on worker 2. Check the program login to retry."),
+    ] {
         for millis in [ENDED_MS, ENDED_MS + 150] {
             let mut view = view();
             let frame = run_frame_at(&mut view, &tui, root, wall_ms(millis), FULL_BODY).text();
@@ -1935,6 +2036,13 @@ fn waiting_keeps_a_still_star_and_has_no_tick() {
             assert_eq!(f::find(view.tree(), Role::Text, label.as_bytes()).styles.as_slice(), &[look::RUNNING]);
         }
     }
+}
+
+fn account_wait(account: Option<u32>, source: Option<u32>, why: c::TaskWaitWhy) -> Domain {
+    let mut task = task();
+    task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Due);
+    task.run_wait = Some(c::TaskRunWait::Account { account, source, why });
+    root(&Input { task: Some(Box::new(task)), rows: working_rows(true), ..Input::empty() })
 }
 
 #[test]
@@ -2005,28 +2113,101 @@ fn the_working_row_stays_above_the_box_when_the_draft_covers_the_reply() {
     let mut view = view();
     let frame = run_frame(&mut view, &run_tui(), &root, wall_ms(WORKING_AT_MS)).text();
     let (_, blank, row) = foot_rows(&frame);
-    assert_eq!((blank, row, view.tick()), ("", WORKING_ROW, Some(wall_ms(33_900))));
+    assert_eq!((blank, row, view.tick()), ("", FOLDING_ROW, Some(wall_ms(33_900))));
     assert_eq!(skein_lib::bytes::find(&frame, GROWING_REPLY), None);
 }
 
 #[test]
 fn a_narrow_working_row_loses_hint_before_time() {
-    let root = active_at_words();
+    const STOP_FIT: u16 = 31;
+    const FOLD_FIT: u16 = 37;
+    const TIME_FIT: u16 = 16;
+    const TIMED: &str = "✶ Working · 23 s";
+    let plain = active_at_words();
+    let pane = working_with_pane(d::pages::chat::document::Mode::Draft);
     let mut tui = run_tui();
-    // The full line takes 31 columns, the timed line 16, the mark and name 9.
-    for (columns, expected) in
-        [(31, WORKING_ROW), (30, "✶ Working · 23 s"), (16, "✶ Working · 23 s"), (15, "✶ Working")]
-    {
+    for (root, columns, expected) in [
+        (&plain, STOP_FIT, WORKING_ROW),
+        (&plain, STOP_FIT - 1, TIMED),
+        (&plain, TIME_FIT, TIMED),
+        (&plain, TIME_FIT - 1, "✶ Working"),
+        (&pane, FOLD_FIT, FOLDING_ROW),
+        (&pane, FOLD_FIT - 1, TIMED),
+        (&pane, TIME_FIT - 1, "✶ Working"),
+    ] {
         tui.step(Told::Size { columns });
         let size = skein_ui_screen::Size { columns, ..RUN_FRAME };
-        let frame = run_frame_at(&mut view(), &tui, &root, wall_ms(WORKING_AT_MS), size).text();
+        let frame = run_frame_at(&mut view(), &tui, root, wall_ms(WORKING_AT_MS), size).text();
         assert_eq!(frame_row(&frame, "Working").1, expected, "{columns} columns");
+    }
+}
+
+fn working_with_pane(mode: d::pages::chat::document::Mode) -> Domain {
+    let mut root = root(&Input {
+        working: true,
+        task: Some(Box::new(working_task())),
+        draft: true,
+        rows: working_rows(false),
+        ..Input::empty()
+    });
+    chat_event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::Mode { mode }) });
+    root
+}
+
+const FOLDING_ROW: &str = "✶ Working · 23 s · Esc folds the pane";
+
+#[test]
+fn escape_folds_the_half_pane_before_stopping_the_agent() {
+    use d::pages::{Act, chat::document::Mode};
+    let mut root = working_with_pane(Mode::Split);
+    let tui = run_tui();
+    let mut view = view();
+    let frame = run_frame(&mut view, &tui, &root, wall_ms(WORKING_AT_MS));
+    let fold = crate::escape(&view);
+    assert_eq!(fold, Some(crate::Event::Act { act: Act::Mode { mode: Mode::Chat } }));
+    let printed = frame.text();
+    let (_, row) = frame_row(&printed, "Working");
+    let (body, _pane) = row.split_once('│').unwrap();
+    assert_eq!(body.trim_end(), FOLDING_ROW);
+    let Some(crate::Event::Act { act }) = fold else { unreachable!() };
+    chat_event(&mut root, Event::Act { action: d::Action::Pages(act) });
+    let frame = run_frame(&mut view, &tui, &root, wall_ms(WORKING_AT_MS));
+    assert_eq!(crate::escape(&view), Some(crate::Event::Command { command: d::pages::terminal::Command::Pause }));
+    assert_eq!(frame_row(&frame.text(), "Working").1, WORKING_ROW);
+}
+
+#[test]
+fn escape_folds_a_pane_that_fills_the_body() {
+    use d::pages::{Act, chat::document::Mode};
+    const NARROW: u16 = crate::HALVES - 1;
+    for (mode, columns) in [(Mode::Draft, crate::HALVES), (Mode::Split, NARROW)] {
+        let mut root = reply_root("no choices");
+        chat_event(&mut root, Event::Act { action: d::Action::Pages(Act::Mode { mode }) });
+        let mut tui = Tui::new(f::ADDRESS);
+        tui.step(Told::Size { columns });
+        let mut view = f::view();
+        f::build(&mut view, &tui, &root);
+        assert_eq!(crate::escape(&view), Some(crate::Event::Act { act: Act::Mode { mode: Mode::Chat } }));
+    }
+}
+
+#[test]
+fn escape_sets_reply_choices_aside_before_folding_the_pane() {
+    use d::pages::{Act, chat::document::Mode};
+    let mut root = reply_root("choices");
+    chat_event(&mut root, Event::Act { action: d::Action::Pages(Act::Mode { mode: Mode::Split }) });
+    // The choices keep their Esc event even when typing takes their list off screen.
+    for words in [b"".as_slice(), b"2"] {
+        chat_event(&mut root, Event::Act { action: d::Action::Pages(Act::MessageWords { words: words.into() }) });
+        let mut view = f::view();
+        f::build(&mut view, &run_tui(), &root);
+        assert_eq!(crate::escape(&view), Some(crate::Event::ReplyAside { turn: REPLY_TURN }));
     }
 }
 
 #[test]
 fn a_list_takes_escape_without_hiding_the_clock() {
-    let root = active_at_words();
+    let root = working_with_pane(d::pages::chat::document::Mode::Draft);
     let mut tui = run_tui();
     tui.step(Told::ThemeList { open: true });
     let mut view = view();
@@ -2374,8 +2555,204 @@ fn shown_calls_leave_an_accepted_finish_as_the_reply() {
     }
 }
 
+const QUESTION_TITLE: &[u8] = b"Does this test question look right on the Needs you page?";
+const LOOKS_RIGHT: &[u8] = b"Looks right";
+const QUESTION_STARTED: &str = "✦ Started a question: Does this test question look right on the Needs you page?";
+const QUESTION_ENDED: &str =
+    "✦ The question ended: Does this test question look right on the Needs you page? · Completed";
+
+fn question_delegate(number: u64) -> c::Task {
+    let mut task = delegate(number, QUESTION_TITLE);
+    task.chip.executor = c::ChipExecutor::Party { party: 73 };
+    task
+}
+
+fn completed_question(number: u64) -> c::Task {
+    let mut task = question_delegate(number);
+    task.chip.details.phase = c::ChipPhase::Ended;
+    task.chip.phase = c::Phase::Done;
+    task.result = Some(c::TaskResult::Ending(Box::new(c::ChipEnding::Done(c::ResultValue::Words(
+        c::DocumentText::complete(text(LOOKS_RIGHT)),
+    )))));
+    task
+}
+
 #[test]
-fn showing_calls_keeps_cards_and_text_but_not_their_calls_or_document_writes() {
+fn a_completed_question_does_not_follow_newer_chat_turns() {
+    let mut rows = List::uncapped();
+    rows.push(turn(&[f::delegation_call(), c::Block::Text(text(b"I asked you to check."))])).unwrap();
+    rows.push(heard(2, DELEGATE, LOOKS_RIGHT)).unwrap();
+    rows.push(timed_words(3, 10_000, b"You can move on.")).unwrap();
+    let newer = [result(1, "Result from task 7:\nLooks right", false), c::Block::Text(text(b"Thanks for checking."))];
+    let newest = [c::Block::Text(text(b"On to the next thing."))];
+    for (position, millis, number, blocks, reply) in [
+        (4, 18_000, 2, newer.as_slice(), "Thanks for checking."),
+        (5, 24_000, 3, newest.as_slice(), "On to the next thing."),
+    ] {
+        rows.push(timed_reply(position, millis, number, blocks)).unwrap();
+        let root = root(&Input {
+            rows: rows.as_slice().into(),
+            delegates: Box::new([completed_question(DELEGATE)]),
+            ..Input::empty()
+        });
+        assert!(root.pages().chat().unwrap().delegation(root.client(), DELEGATE).is_some());
+        let printed = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN).text();
+        assert_eq!(skein_lib::bytes::count(&printed, QUESTION_TITLE, 3), 2);
+        let (start_row, start) = frame_row(&printed, "Started a question:");
+        let (end_row, end) = frame_row(&printed, "The question ended:");
+        assert_eq!((start, end), (QUESTION_STARTED, QUESTION_ENDED));
+        assert!(start_row < frame_row(&printed, "I asked you to check.").0);
+        assert!(frame_row(&printed, "I asked you to check.").0 < end_row);
+        assert!(end_row < frame_row(&printed, "You can move on.").0);
+        assert!(frame_row(&printed, "You can move on.").0 < frame_row(&printed, "Thanks for checking.").0);
+        let last_reply = skein_lib::bytes::find(&printed, reply.as_bytes()).unwrap();
+        assert_eq!(skein_lib::bytes::find(printed.get(last_reply..).unwrap(), QUESTION_TITLE), None);
+    }
+}
+
+#[test]
+fn a_talk_does_not_show_a_question_from_before_it_opened() {
+    const OLD_QUESTION: u64 = 34849;
+    let mut role = task();
+    role.chip.title = c::DocumentText::complete(text(b"Triager"));
+    role.chip.executor = c::ChipExecutor::Role { project: 1, role: 1 };
+    role.talk = Some(c::Talk { party: 73, opened: wall_ms(18_000), last: wall_ms(18_000) });
+    let mut opening = line(3, c::Activity::TalkOpened { party: 73 });
+    opening.source.at = wall_ms(18_000);
+    let mut rows = List::from_boxed(Box::new([
+        turn(&[f::delegate_call(1, &[OLD_QUESTION])]),
+        heard(2, OLD_QUESTION, LOOKS_RIGHT),
+        opening,
+    ]));
+    rows.raise(6);
+    for (position, millis, number, reply) in
+        [(4, 24_000, 2, b"Let's triage.".as_slice()), (5, 30_000, 3, b"Two items left."), (6, 36_000, 4, b"All clear.")]
+    {
+        rows.push(timed_reply(position, millis, number, &[c::Block::Text(text(reply))])).unwrap();
+        let root = root(&Input {
+            talk: true,
+            task: Some(Box::new(role.clone())),
+            rows: rows.as_slice().into(),
+            delegates: Box::new([completed_question(OLD_QUESTION)]),
+            ..Input::empty()
+        });
+        let chat = root.pages().chat().unwrap();
+        assert_eq!(chat.talk().unwrap().from(), Some(3));
+        assert!(chat.delegation(root.client(), OLD_QUESTION).is_some());
+        let printed = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN).text();
+        assert!(skein_lib::bytes::find(&printed, reply).is_some());
+        assert_eq!(skein_lib::bytes::find(&printed, QUESTION_TITLE), None);
+    }
+}
+
+#[test]
+fn live_delegates_take_their_calls_place_in_order() {
+    const REPORT: u64 = 8;
+    let mut report = delegate(REPORT, b"Check the records");
+    report.result_contract = c::TaskContractDocument::Report { words: 64 };
+    let root = root(&Input {
+        delegates: Box::new([question_delegate(DELEGATE), report]),
+        rows: Box::new([turn(&[
+            call(1, b"see", br#"{"address":"task 4"}"#, false),
+            f::delegate_call(2, &[REPORT, DELEGATE]),
+            f::delegate_call(3, &[REPORT]),
+            call(4, b"see", br#"{"address":"task 5"}"#, false),
+            c::Block::Text(text(b"I'll wait for both.")),
+        ])]),
+        ..Input::empty()
+    });
+    let mut view = view();
+    let printed = run_frame(&mut view, &run_tui(), &root, RUN_BEGAN).text();
+    frame_rows(
+        &printed,
+        "Read task 4",
+        &[
+            "▸ Read task 4",
+            "",
+            "✦ Started a report: Check the records",
+            "",
+            QUESTION_STARTED,
+            "",
+            "▸ Read task 5",
+            "",
+            "✦ I'll wait for both.",
+        ],
+    );
+    for prefix in [b"Started a report: ".as_slice(), b"Started a question: "] {
+        assert_eq!(f::find(view.tree(), Role::Text, prefix).styles.as_slice(), &[look::HINT]);
+    }
+    assert_eq!(skein_lib::bytes::count(&printed, b"Started ", 3), 2);
+    assert_eq!(skein_lib::bytes::find(&printed, b" ended: "), None);
+}
+
+#[test]
+fn a_ways_start_call_names_its_goal() {
+    let mut goal = delegate(DELEGATE, b"Get the after-landing test suite green");
+    goal.recipes = Some(c::WorkRecipes {
+        name: Box::from(*b"goal"),
+        source: Box::from(*b"project"),
+        revision: 1,
+        shown: Box::from(*b"Goal"),
+    });
+    let root = root(&Input {
+        delegates: Box::new([goal]),
+        rows: Box::new([turn(&[note_call(b"start", b"Delegated tasks: 7", false)])]),
+        ..Input::empty()
+    });
+    let printed = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN).text();
+    assert_eq!(frame_row(&printed, "Started").1, "✦ Started a goal: Get the after-landing test suite green");
+}
+
+#[test]
+fn a_heard_result_waits_for_the_delegates_ended_document() {
+    let (mut root, watches) = f::conversation::root_watching(
+        &Input {
+            delegates: Box::new([question_delegate(DELEGATE)]),
+            rows: Box::new([turn(&[f::delegation_call()]), heard(2, DELEGATE, LOOKS_RIGHT)]),
+            ..Input::empty()
+        },
+        f::conversation::chat_limits(),
+    );
+    let mut view = view();
+    let tui = run_tui();
+    let before = run_frame(&mut view, &tui, &root, RUN_BEGAN).text();
+    assert_eq!(frame_row(&before, "Started").1, QUESTION_STARTED);
+    assert_eq!(skein_lib::bytes::find(&before, b"The question ended:"), None);
+    chat_event(
+        &mut root,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch: watches.delegate.unwrap(),
+                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(completed_question(DELEGATE)))),
+                },
+            },
+        },
+    );
+    let after = run_frame(&mut view, &tui, &root, RUN_BEGAN).text();
+    assert_eq!(frame_row(&after, "The question ended:").1, QUESTION_ENDED);
+}
+
+#[test]
+fn an_unread_delegate_call_stays_in_the_run() {
+    const NOT_ARRIVED: u64 = 8;
+    let root = root(&Input {
+        rows: Box::new([turn(&[f::delegate_call(1, &[NOT_ARRIVED]), c::Block::Text(text(b"I'll wait."))])]),
+        ..Input::empty()
+    });
+    let chat = root.pages().chat().unwrap();
+    assert!(chat.delegation(root.client(), NOT_ARRIVED).is_none());
+    let mut tui = run_tui();
+    tui.step(Told::Calls);
+    let read = chat::read(&root, &tui, &f::words(), RUN_BEGAN);
+    let [Entry::Said(_), Entry::Call(call), Entry::Agent { .. }] = read.entries.as_ref() else {
+        panic!("expected a call between the request and reply: {:?}", read.entries);
+    };
+    assert_eq!(call.tool.as_ref(), b"delegate");
+}
+
+#[test]
+fn showing_calls_keeps_delegate_lines_cards_and_text_but_not_their_calls_or_document_writes() {
     let key = c::ProposalKey { proposer: c::Proposer::Task(TASK), number: 13 };
     let mut proposed = call(2, b"propose", br#"{"reason":"Use plain conditions"}"#, false);
     if let c::Block::Call(call) = &mut proposed {

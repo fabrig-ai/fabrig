@@ -12,7 +12,10 @@ use alloc::vec::Vec;
 use jig_client::contract as c;
 use jig_domain_people::Role;
 use skein_lib::{Duration, Env, List, Queue, Rng, Time, Wall};
-use temper_client_domain::{self as client, Event};
+use temper_client_domain::{
+    self as client, Address, Event, Place,
+    address::{Filter, InboxDetail, NeedKey},
+};
 use temper_client_view::{
     self as view,
     words::{Shell, Words},
@@ -133,6 +136,8 @@ fn check_context(row: &ApprovalRow, me: u64, words: &Words) {
         }),
         &mut Queue::uncapped(),
     );
+    let address = Address::InboxDetail { filter: Filter::ALL, detail: InboxDetail::Need(NeedKey::Approval(row.task)) };
+    client::step(&mut root, &env, Event::Went { place: Place::Address(address) }, &mut Queue::uncapped());
     let limits = view::Limits::of(&env.limits, words).unwrap();
     let mut shown = view::View::new(&limits, &env.limits, words.clone(), 3);
     view::build(&mut shown, &root, Wall::EPOCH, &mut Queue::uncapped());
@@ -222,7 +227,7 @@ fn client_fixture(me: u64, env: &Env<client::Limits>) -> client::Domain {
     for event in [
         Event::Client { event: jig_client::Event::StartUnlinked { kept: List::with_capacity(0) } },
         Event::Start {
-            address: client::Address::Inbox { filter: client::address::Filter::ALL },
+            address: Address::Inbox { filter: Filter::ALL },
             kept: List::with_capacity(0),
             with: Some(jig_client::With::Transport),
         },

@@ -1,6 +1,8 @@
 //! Navigation effects before and after the DOM patches (temper/docs/design/client/web/addresses.md, 1).
 use crate::host::Viewport;
 use jig_client::thread::{Reading, Thread, window::End};
+use skein_ui::{Node, Role, Tree};
+use skein_ui_web::page::Op;
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod web;
@@ -188,9 +190,24 @@ pub(crate) enum Effect {
     Restore,
 }
 
+pub(crate) fn requested_focus<'a>(tree: &'a Tree, ops: &[Op]) -> Option<&'a Node> {
+    ops.iter().rev().find_map(|op| {
+        let Op::Focus { node } = op else { return None };
+        tree.nodes().iter().find(|made| made.id == *node && made.focus.is_some())
+    })
+}
+
 impl Viewport {
-    pub(crate) const fn after_patches(self) -> &'static [Effect] {
+    pub(crate) fn after_patches(self, focus: Option<&Node>, ops: &[Op]) -> &'static [Effect] {
         match self {
+            // A navigation to a section has already focused and revealed its heading during replay.
+            Self::Top
+                if focus.is_some_and(|node| {
+                    matches!(node.role, Role::Heading { .. }) && ops.contains(&Op::Reveal { node: node.id })
+                }) =>
+            {
+                &[Effect::CancelHeading]
+            }
             Self::Top => &[Effect::Top, Effect::Heading { new_page: true }, Effect::Restore],
             // An in-place replacement does not discard a traversal's pending scroll.
             Self::Restore | Self::InPlace => &[Effect::Heading { new_page: false }, Effect::Restore],

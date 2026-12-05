@@ -71,8 +71,24 @@ pub fn status_words(
     me: &jig_client::contract::Me,
     words: &Words,
 ) -> (skein_ui::Style, Box<[u8]>) {
-    use jig_client::contract::{ChipPhaseFacts, HoldCategory, Requester, WaitsOn, WakeRule};
-    use jig_client::facts::ChatStatus;
+    status_words_for(chip, (waits_on, delegates, run_wait), (project, requester), wake, me, words, false)
+}
+
+pub(super) fn status_words_for(
+    chip: &jig_client::contract::Chip,
+    (waits_on, delegates, run_wait): (
+        &jig_client::contract::WaitsOn,
+        Option<u32>,
+        Option<&jig_client::contract::TaskRunWait>,
+    ),
+    (project, requester): (u32, jig_client::contract::Requester),
+    wake: Option<&jig_client::contract::WakePolicy>,
+    me: &jig_client::contract::Me,
+    words: &Words,
+    terminal: bool,
+) -> (skein_ui::Style, Box<[u8]>) {
+    use jig_client::contract::{ChipPhaseFacts, HoldCategory, Requester, TaskRunWait, TaskWaitWhy, WaitsOn, WakeRule};
+    use jig_client::facts::{ChatStatus, RunWaitKind};
     if ended(chip) {
         return (crate::look::STATUS_QUIET, words.say(Word::ChatClosed, &[]));
     }
@@ -134,6 +150,12 @@ pub fn status_words(
         ChatStatus::RunWaiting(_) | ChatStatus::WaitingFor(_) => crate::look::STATUS_WAITING,
         ChatStatus::Parked | ChatStatus::Closing | ChatStatus::Ended { .. } => crate::look::STATUS_QUIET,
     };
+    if terminal
+        && status == ChatStatus::RunWaiting(RunWaitKind::Account)
+        && let Some(TaskRunWait::Account { why: TaskWaitWhy::Untooled { worker }, .. }) = run_wait
+    {
+        return (token, words.say(Word::RunningUntooled, &[Hole::Number(u64::from(*worker))]));
+    }
     let name = match status {
         ChatStatus::Held(ref reason @ HoldCategory::Exceeded(_)) => {
             crate::cards::hold_phrase(chip.task, reason, words, me.budgets)

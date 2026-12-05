@@ -3,7 +3,7 @@ use super::StartWork;
 use crate::{Resolved, WorkValues};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::{Decimal, bytes};
+use skein_lib::bytes;
 use temper_engine_domain_forge_vocabulary as forge;
 use temper_protocol_temper_dir::Take;
 
@@ -169,21 +169,8 @@ pub const fn refused(call: forge::AcceptOffer, reason: forge::LandRefusal) -> fo
 }
 
 #[must_use]
-pub fn landing_words(person: u64, call: forge::AcceptOffer, commit: &[u8], base: &[u8], body: &[u8]) -> Box<[u8]> {
-    bytes::concat(&[
-        b"Landed by person ",
-        Decimal::of(person).as_bytes(),
-        b" from offer ",
-        Decimal::of(u64::from(call.offer)).as_bytes(),
-        b" of task ",
-        Decimal::of(call.task).as_bytes(),
-        b" at ",
-        commit,
-        b" into ",
-        base,
-        b".\n\n",
-        body,
-    ])
+pub fn landing_words(offer: &forge::CopyOffer) -> Box<[u8]> {
+    bytes::concat(&[&offer.title, b"\n\n", &offer.body])
 }
 
 #[derive(Debug)]

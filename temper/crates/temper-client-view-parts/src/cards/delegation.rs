@@ -181,7 +181,7 @@ pub(crate) fn line(task: &c::Task, words: &Words) -> crate::shared::DelegationLi
         state: state_words(facts.state, words),
     }
 }
-fn state_words(state: State, words: &Words) -> Box<[u8]> {
+pub(crate) fn state_words(state: State, words: &Words) -> Box<[u8]> {
     let phase = match state {
         State::Running => c::Phase::Running,
         State::Held => c::Phase::Held,

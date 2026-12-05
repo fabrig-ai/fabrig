@@ -9,7 +9,7 @@ use skein_ui_screen::Size;
 use skein_ui_screen_terminal::Key;
 use temper_client_shell_tui::{
     host::{Duties, Host, Report, Stop},
-    testing::quit::{CHAT, Hosts, PROJECT, Read},
+    testing::quit::{CHAT, DELEGATE, Hosts, PROJECT, Read, delegate_document, delegate_facts},
 };
 use temper_client_tui::BoxStage;
 
@@ -104,6 +104,8 @@ fn ctrl_c_asks_after_the_delegate_wait_is_drawn_with_passing_facts_unread() {
     let waiting_at = FIRST_ACTIVITY + 1 + u64::try_from(PASSING.len()).expect("passing reads");
     let waiting = task_document(Read::WaitingOnDelegate, waiting_at);
     let parked = task_document(Read::ParkedOnDelegate, waiting_at + 1);
+    let chip = records::chip_from_rows(&delegate_facts(records::wire_owner_chip_details_row()));
+    let delegate = document(&w::DeliveryValue::Task(Box::new(delegate_document(records::task_record(), chip))));
     for seed in 1..=u64::try_from(CASES).expect("number of cases") {
         let case = draw_cut(seed, &mut covered);
         let omit = case / 2;
@@ -111,12 +113,12 @@ fn ctrl_c_asks_after_the_delegate_wait_is_drawn_with_passing_facts_unread() {
         read_document(&mut host, watch, &starting, seed, Read::Starting);
         for (bit, (&read, fact)) in PASSING.iter().zip(&passing).enumerate() {
             if omit & (1 << bit) == 0 {
-                read_document(&mut host, watch, fact, seed, read);
+                read_chat(&mut host, watch, fact, &delegate, seed, read);
             }
         }
-        read_document(&mut host, watch, &waiting, seed, Read::WaitingOnDelegate);
+        read_chat(&mut host, watch, &waiting, &delegate, seed, Read::WaitingOnDelegate);
         assert!(
-            skein_lib::bytes::find(&host.frame().text(), b"waiting on 1 delegate").is_some(),
+            skein_lib::bytes::find(&host.frame().text(), b"Waiting on").is_some(),
             "seed {seed}, omitted mask {omit:04b}: delegate wait not drawn"
         );
         if case.is_multiple_of(2) {
@@ -289,6 +291,10 @@ fn task_document(read: Read, at: u64) -> w::Owned {
     task.waits_on = waits_on;
     task.changed = at;
     task.last_activity = at;
+    if read.has_delegate() {
+        let chip = records::chip_from_rows(&delegate_facts(records::wire_owner_chip_details_row()));
+        task.delegates = piece(&w::LiveDelegate { chip, takeover_budget: 1 });
+    }
     document(&w::DeliveryValue::Task(Box::new(task)))
 }
 
@@ -296,11 +302,21 @@ fn document(value: &w::DeliveryValue) -> w::Owned {
     w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: value.encode(&w::CEILINGS).expect("chat document") }
 }
 
-fn read_document(host: &mut Host, watch: u64, document: &w::Owned, seed: u64, read: Read) {
+fn read_chat(host: &mut Host, watch: u64, task: &w::Owned, delegate: &w::Owned, seed: u64, read: Read) {
+    let duties = read_document(host, watch, task, seed, read);
+    if let Some(watch) =
+        watch_where(&duties, |subject| matches!(subject, w::Subject::Task(task) if task.task == DELEGATE))
+    {
+        read_document(host, watch, delegate, seed, read);
+    }
+}
+
+fn read_document(host: &mut Host, watch: u64, document: &w::Owned, seed: u64, read: Read) -> Duties {
     let bytes =
         stream_bytes(&w::StreamEvent::Delivery(w::Delivery { watch, document: document.clone(), digest: [0; 32] }));
     let duties = host.report(Report::Heard(Event::Streamed { message: Streamed::Record(bytes) }));
     assert!(!duties.close && duties.stop.is_none(), "seed {seed}: {read:?} delivery stopped the box");
+    duties
 }
 
 fn piece(record: &impl w::Record<Limits = w::Limits>) -> Box<[u8]> {

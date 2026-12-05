@@ -65,9 +65,19 @@ fn reach_words(reach: &Reach) -> Option<&[u8]> {
 /// What allowed a decided reach, if its reason is visible.
 #[must_use]
 pub fn allowed(w: &Words, reach: &Reach, budgets: Budgets) -> Option<Box<[u8]>> {
+    allowed_words(w, reach, budgets, Word::AllowedDecide, Word::AllowedHandsOff)
+}
+
+/// The same reason as a fact value, without its label.
+#[must_use]
+pub fn allowed_value(w: &Words, reach: &Reach, budgets: Budgets) -> Option<Box<[u8]>> {
+    allowed_words(w, reach, budgets, Word::AllowedValueDecide, Word::AllowedValueHandsOff)
+}
+
+fn allowed_words(w: &Words, reach: &Reach, budgets: Budgets, decide: Word, moved: Word) -> Option<Box<[u8]>> {
     let word = match reach.class {
-        Class::Ask if reach.moved() => Word::AllowedHandsOff,
-        Class::Decide | Class::Ask => Word::AllowedDecide,
+        Class::Ask if reach.moved() => moved,
+        Class::Decide | Class::Ask => decide,
         Class::MustAsk | Class::Wait => return None,
     };
     let words = reach_words(reach);
@@ -145,62 +155,87 @@ pub fn why(root: &Domain, w: &Words, need: Need<'_>) -> Option<Box<[u8]>> {
 /// The same reason, said of one card or several (client/pages/needs-you.md, 1, In the plural).
 #[must_use]
 pub fn why_words(root: &Domain, w: &Words, why: &needs::Why, plural: bool) -> Option<Box<[u8]>> {
+    why_as(root, w, why, if plural { ReasonForm::Plural } else { ReasonForm::Line })
+}
+
+/// The same reason in a labelled fact, without the sentence's prefix.
+#[must_use]
+pub fn why_fact(root: &Domain, w: &Words, why: &needs::Why) -> Option<Box<[u8]>> {
+    why_as(root, w, why, ReasonForm::Fact)
+}
+
+#[derive(Clone, Copy)]
+enum ReasonForm {
+    Line,
+    Plural,
+    Fact,
+}
+impl ReasonForm {
+    const fn word(self, line: Word, plural: Word, fact: Word) -> Word {
+        match self {
+            Self::Line => line,
+            Self::Plural => plural,
+            Self::Fact => fact,
+        }
+    }
+}
+
+fn why_as(root: &Domain, w: &Words, why: &needs::Why, form: ReasonForm) -> Option<Box<[u8]>> {
     use needs::{Holds, Why};
     let word = match why {
-        Why::Direct => {
-            if plural {
-                Word::WhyPluralDirect
-            } else {
-                Word::WhyDirect
-            }
-        }
-        Why::Proposal => {
-            if plural {
-                Word::WhyPluralProposal
-            } else {
-                Word::WhyProposal
-            }
-        }
-        Why::Held => {
-            if plural {
-                Word::WhyPluralHeld
-            } else {
-                Word::WhyHeld
-            }
-        }
+        Why::Direct => form.word(Word::WhyDirect, Word::WhyPluralDirect, Word::WhyFactDirect),
+        Why::Proposal => form.word(Word::WhyProposal, Word::WhyPluralProposal, Word::WhyFactProposal),
+        Why::Held => form.word(Word::WhyHeld, Word::WhyPluralHeld, Word::WhyFactHeld),
         Why::Funds => {
             if super::budgets(root) == Budgets::Off {
                 return None;
             }
-            if plural { Word::WhyPluralFunds } else { Word::WhyFunds }
+            form.word(Word::WhyFunds, Word::WhyPluralFunds, Word::WhyFactFunds)
         }
         Why::Finding { project, holds } => {
-            let (one, many, hole) = match holds {
-                Holds::Area { name } => (Word::WhyFindingArea, Word::WhyPluralFindingArea, Hole::Name(name.clone())),
+            let (word, hole) = match holds {
+                Holds::Area { name } => (
+                    form.word(Word::WhyFindingArea, Word::WhyPluralFindingArea, Word::WhyFactArea),
+                    Hole::Name(name.clone()),
+                ),
                 Holds::Triager | Holds::Owner => {
-                    let (one, many) = if *holds == Holds::Triager {
-                        (Word::WhyFindingTriager, Word::WhyPluralFindingTriager)
+                    let word = if *holds == Holds::Triager {
+                        form.word(Word::WhyFindingTriager, Word::WhyPluralFindingTriager, Word::WhyFactTriager)
                     } else {
-                        (Word::WhyFindingOwner, Word::WhyPluralFindingOwner)
+                        form.word(Word::WhyFindingOwner, Word::WhyPluralFindingOwner, Word::WhyFactOwner)
                     };
                     let name = crate::common::project_name(root.pages().me(root.client()), *project)
                         .unwrap_or(w.say(Word::Project, &[Hole::Number(u64::from(*project))]));
-                    (one, many, Hole::Name(name))
+                    (word, Hole::Name(name))
                 }
-                Holds::Raised { task, blocked: false } => {
-                    (Word::WhyFindingRaisedDelivered, Word::WhyPluralFindingRaisedDelivered, Hole::Number(*task))
-                }
-                Holds::Raised { task, blocked: true } => {
-                    (Word::WhyFindingRaisedBlocked, Word::WhyPluralFindingRaisedBlocked, Hole::Number(*task))
-                }
+                Holds::Raised { task, blocked: false } => (
+                    form.word(
+                        Word::WhyFindingRaisedDelivered,
+                        Word::WhyPluralFindingRaisedDelivered,
+                        Word::WhyFactRaisedDelivered,
+                    ),
+                    Hole::Number(*task),
+                ),
+                Holds::Raised { task, blocked: true } => (
+                    form.word(
+                        Word::WhyFindingRaisedBlocked,
+                        Word::WhyPluralFindingRaisedBlocked,
+                        Word::WhyFactRaisedBlocked,
+                    ),
+                    Hole::Number(*task),
+                ),
             };
-            return Some(w.say(if plural { many } else { one }, &[hole]));
+            return Some(w.say(word, &[hole]));
         }
-        Why::Reach { project, reach } => return why_reach(root, w, *project, reach, plural),
+        Why::Reach { project, reach } => return why_reach(root, w, *project, reach, form),
     };
     Some(w.say(word, &[]))
 }
-fn why_reach(root: &Domain, w: &Words, project: u32, reach: &Reach, plural: bool) -> Option<Box<[u8]>> {
+fn why_reach(root: &Domain, w: &Words, project: u32, reach: &Reach, form: ReasonForm) -> Option<Box<[u8]>> {
+    let plural = match form {
+        ReasonForm::Plural => true,
+        ReasonForm::Line | ReasonForm::Fact => false,
+    };
     let clause = match reach.reason {
         Reason::Kind if reach.kind == Kind::Money && super::budgets(root) == Budgets::Off => return None,
         Reason::Kind => w.say(why_kind(reach.kind, plural), &[]),
@@ -211,7 +246,9 @@ fn why_reach(root: &Domain, w: &Words, project: u32, reach: &Reach, plural: bool
             };
             w.say(if plural { Word::WhyPluralSet } else { Word::WhySet }, &[Hole::Name(name)])
         }
-        Reason::Always => return Some(w.say(if plural { Word::WhyPluralAlways } else { Word::WhyAlways }, &[])),
+        Reason::Always => {
+            return Some(w.say(form.word(Word::WhyAlways, Word::WhyPluralAlways, Word::WhyFactAlways), &[]));
+        }
     };
     let class = match reach.class {
         Class::Ask if !reach.moved() => Word::WhyAsk,
@@ -221,7 +258,7 @@ fn why_reach(root: &Domain, w: &Words, project: u32, reach: &Reach, plural: bool
         Class::Ask | Class::Decide => return None,
     };
     Some(w.say(
-        if plural { Word::WhyPluralReach } else { Word::WhyReach },
+        form.word(Word::WhyReach, Word::WhyPluralReach, Word::WhyFactReach),
         &[Hole::Name(under_words(w, clause, reach_words(reach))), Hole::Name(w.say(class, &[]))],
     ))
 }

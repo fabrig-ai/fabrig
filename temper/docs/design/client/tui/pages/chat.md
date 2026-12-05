@@ -19,11 +19,14 @@ Illustrative (the request's 03, with the look request
   csv-export's last task waits on you: whether the file separates its
   values with a comma or a▌
 
-────────────────────────────────────────────── Hello / What landed… T2 on box ──
+────────────────────────────────────────────────────── What landed… T2 on box ──
 ❯ Reply
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · Claude Opus 5.5 · high                            1 needs you
 ```
+
+The person's words lie on the band (`../theme.md`, 2, *The band*),
+which a frame's text doesn't show.
 
 - **Its chat:** the root's, `Chat { task }`: its task, its thread, the
   call under way, its delegations and its proposals, as the root's chat
@@ -32,12 +35,14 @@ Illustrative (the request's 03, with the look request
   end, as Claude Code's is: the box region's level-1 heading, which
   skein draws in its top rule (skein's `ui/screen.md`, 5.2), its parts
   each aligned to the end (`tui-rule-title`), so that they end two
-  glyphs across before the rule's end: the project's name (`tui-name`),
-  " / " (`tui-faint`), the title (`tui-name`), " T2", the chat's number,
-  and " on " (`tui-hint`), then the engine's place (`tui-address`). The
+  glyphs across before the rule's end: the title (`tui-name`), " T2",
+  the chat's number, and " on " (`tui-hint`), then the engine's place
+  (`tui-address`). The
   look request `tui-chat-title-below` (2026-11-08) moved it there from a
   top line, freeing the screen's first row for the conversation; no
-  "✦" goes with it.
+  "✦" goes with it. No project: a chat's project is fixed, and the
+  quiet line's left already names it (the user's request of
+  2026-12-05).
   - *The title:* the chat's short heading as the browser's bar shows it,
     its name where it has one (`../../pages/chat/README.md`, 1, *A
     chat's heading is short*, *A chat's name*; `shared::heading`), cut to at
@@ -52,14 +57,13 @@ Illustrative (the request's 03, with the look request
     "box" where the origin's port is 8367, `temper-box init`'s default,
     and "box:PORT" at another port; an engine on loopback not on a box,
     `HOST:PORT`, the origin's authority; a deployment by name, NAME,
-    `dev.fabrig.ai`, with `:PORT` where the port isn't 443, so "Hello /
-    CSV export T2 on dev.fabrig.ai" (`../../../draft/tui-remote.md`, 3).
+    `dev.fabrig.ai`, with `:PORT` where the port isn't 443, so "CSV
+    export T2 on dev.fabrig.ai" (`../../../draft/tui-remote.md`, 3).
     An origin by name is never on a box (`../directory.md`, 1).
   - *A narrow terminal:* while the title's parts and six columns are
     wider than the window's columns, the place and its " on " are left
-    out first, then the project and its " / "; skein leaves out what
-    still does not fit, whole (skein's `ui/screen.md`, 5.2), and the rule
-    stands bare.
+    out first; skein leaves out what still does not fit, whole (skein's
+    `ui/screen.md`, 5.2), and the rule stands bare.
   - *While a list stands* under the box (the commands, a question), the
     rule above the box keeps the title; on the launchpad the box's rule
     has no title, and its framed header stays as it is.
@@ -72,10 +76,13 @@ Illustrative (the request's 03, with the look request
   - *the person's words,* the chat's request, heading the conversation
     wherever the window holds the chat's start, as it does whenever the
     chat fits its window (*Reading back*, below), and each words line a
-    person sent: "❯", then each paragraph (`tui-said`): on the band
-    across the row, the mark dim, where the terminal answered its
-    background; else in the dim colour after an accent "❯", as Claude
-    Code draws its prompts (`../theme.md`, *The band*);
+    person sent: "❯", then each paragraph (`tui-said`), on the band
+    across the row, the conversation's width, in the terminal's own
+    text colour after an accent, bold "❯", on every terminal, so that
+    they stand out as Claude Code and Codex draw a prompt (the user's
+    request of 2026-12-05; `../theme.md`, 2, *The band*): the band on
+    their rows alone, none above or below them, the blank rows between
+    entries as they are;
   - *a delegate's words:* "✦", "TN · " and its words (`tui-agent`);
   - *a run of calls,* the browser's run (`../../pages/chat/conversation.md`, 1, *its
     calls*) read as Claude Code draws one, live with little noise (the
@@ -193,52 +200,62 @@ Illustrative (the request's 03, with the look request
     in the same place, and only the block goes. While they are the
     conversation's last line, the working row steps aside for them
     (*The working row*, *It steps aside*, below);
-  - *a card,* a paragraph each, after the conversation's lines in the
-    order the page holds them, its title whole (the user's request of
-    2026-11-18: "output is truncated, and perhaps we should not print
-    "T3 REPORT""). Illustrative, a delegated task's card in a row of 80
-    and of 150:
-
-    ```
-    ✦ Should README.md hold just "hello world", or keep its "# hello" heading with
-      "hello world" below it? · Running
-
-    ✦ Should README.md hold just "hello world", or keep its "# hello" heading with "hello world" below it? · Running
-    ```
-
-    - *a delegated task* (`Chat::delegations`, its task as
-      `Chat::delegation` reads it): "✦", its title, then " · "
-      (`tui-faint`) and its state (`tui-hint`). The title is the task's
-      words' first line, whole, as its card's facts hold it
-      (`delegation::facts`'s `title`), never `shared::row_title`'s cut
-      at 80 (`../../pages/shared-behaviour.md`, 1, *A task's title on a line*);
-      its state is the browser's terminal card's words
-      (`shared::delegation_line`'s `state`), "Running", "Held",
-      "Landed".
-    - *a proposal* in the chat's subtree (`Chat::cards`): "✦",
-      "Proposal" (`tui-signal`) and its title whole, its batch's first
-      proposed task's words' first line, else its reason's first line
-      (`shared::proposal_title`, of which `shared::proposal_line` is the
-      browser's cut).
-    - *No number and no kind:* "T3 · REPORT" are temper's own words
-      for its delegations ("REPORT", "CHANGE", "VERDICT"), and a person
-      reads a card's title and its state; the state, dim after the
-      title, tells the card from the agent's text, so no word stands
-      before the title. The number goes nowhere else in the TUI:
-      `/chats` lists the person's chats, not the tasks their chats
-      delegate (`README.md`, section 2, *A command's list*), and a
-      delegated task's page is the web's, reached from the chat's page
-      that `/open` opens. The browser's terminal card keeps "TN · KIND"
-      and the cut at 80 (`../../pages/chat/terminal.md`, 1).
-    - *At the window's edge:* the request asked for the title cut only
-      at the window's edge, taking skein to cut a line's end; skein
-      wraps a paragraph at its room instead (skein's `ui/screen.md`,
-      5.1), so a title wider than the row goes on to the next at the
-      card's indent, whole, and its state follows it. The TUI measures
-      and cuts nothing.
-    - *No act:* a card carries none: a proposal is accepted on the web.
-      Placing each at the call that made it is later TUI work
-      (`../../README.md`, section 5);
+  - *a delegate's start and end* (the user's request of 2026-12-05: the
+    conversation keeps its history, once, in time order): a delegate
+    shows in the conversation where something happened to it, never at
+    its end, a line each, "✦" (`tui-agent`), then words in `tui-hint`
+    and its title whole, the task's words' first line as its card's
+    facts hold it (`delegation::facts`'s `title`), wrapping at the
+    entry's indent as skein wraps a paragraph (skein's `ui/screen.md`,
+    5.1), never `shared::row_title`'s cut at 80
+    (`../../pages/shared-behaviour.md`, 1, *A task's title on a line*):
+    - *its start,* at the call that made it, a call that did not fail
+      whose tasks `delegation::delegated` or, for a way's `start`,
+      `delegation::started` reads, in the call's place among its turn's
+      blocks, ending the run before it as a card's call did: "Started "
+      and its tag in a line's form (`waiting.md`, 3, *Its tag*), ": ",
+      then its title: "✦ Started a goal: Get the after-landing test
+      suite green". A call that made several draws one each, in its
+      order.
+    - *its end,* at the first of the window's lines that carries its
+      result: a result block whose summary has its "Result from task
+      N:" (`delegation::results`) or the chat's heard result from it
+      (`delegation::heard`), in that line's place: "The ", its tag bare,
+      " ended: ", its title, then " · " (`tui-faint`) and its state as
+      a card says one that ended (`shared::delegation_line`'s `state`,
+      `tui-hint`), "Landed", "Completed", "Failed", "Cancelled", "Ended":
+      "✦ The goal ended: Get the after-landing test suite green ·
+      Landed". Drawn once its own document says it has ended, and never
+      while it lives.
+    - *Once, in time order:* each is drawn once, at its anchor among the
+      conversation's lines, and scrolls up with them; nothing of a
+      delegate is drawn after the conversation's last line, nor drawn
+      again under a newer turn, nor changed once drawn. Its facts are
+      the delegate's document as `Chat::delegation` reads it: until it
+      arrives, the call stays a call of its run and the result line is
+      what it was. A delegate whose anchors the window does not hold, or
+      a talk does not draw, before its opening (`talk.md`, 1, *The
+      conversation*), shows nowhere in the conversation: the chat's list
+      has it (`waiting.md`, 2). While it lives, the waiting row says it
+      (`waiting.md`, 1).
+    - *No number and no kind:* "T3 · REPORT" are temper's own words for
+      its delegations, and a person reads what it is and its title. The
+      number goes nowhere in the TUI: `/chats` lists the person's chats,
+      not the tasks their chats delegate (`README.md`, section 2, *A
+      command's list*), and a delegate's page is the web's, which the
+      chat's list opens (`waiting.md`, 2). The browser's terminal card
+      keeps "TN · KIND" and the cut at 80
+      (`../../pages/chat/terminal.md`, 1).
+  - *a card,* a proposal in the chat's subtree (`Chat::cards`), a
+    paragraph each, after the conversation's lines in the order the page
+    holds them: "✦", "Proposal" (`tui-signal`) and its title whole, its
+    batch's first proposed task's words' first line, else its reason's
+    first line (`shared::proposal_title`, of which
+    `shared::proposal_line` is the browser's cut), wrapping as a
+    delegate's line does. It carries no act: a proposal is accepted on
+    the web, or in a talk in place (`talk.md`, 1, *A proposal in
+    place*). Placing it at the call that proposed it is later TUI work
+    (`../../README.md`, section 5);
   - *a view,* printed, not drawn (`../../../draft/surfaces.md`, 11.5; the
     user, 2026-11-08): an agent's committed text is split at its `view`
     blocks by the domain's `views::parts`, as the browser's is (`../../pages/chat/conversation.md`, 3),
@@ -405,8 +422,8 @@ Illustrative (the request's 03, with the look request
   - *While a run runs,* the call under way stands last, a call with no
     result, its "▸" blinking as the run's line's would (*a run of
     calls*, *The blink*); its time is not drawn.
-  - *Not opened:* every other entry stands as it is. A call a card
-    stands for stays its card, and a document's write stays undrawn
+  - *Not opened:* every other entry stands as it is. A call a
+    delegate's start line or a card stands for stays that line, and a document's write stays undrawn
     (*not drawn*, above). An accepted `finish` is the agent's reply:
     the activity page gives its words as the turn's text (jig's
     `jig-protocol-transcript`, its finish reply), drawn as the agent's
@@ -419,8 +436,8 @@ Illustrative (the request's 03, with the look request
     " · 1 needs you", so that the key is found where it works (the
     user's request of 2026-12-01: "I saw no hint about it being
     available"); `/help` lists it too. A conversation with no run
-    drawn has no hint, since Ctrl-t would open nothing; a call a card
-    stands for and a document's write are no run. The hint stands
+    drawn has no hint, since Ctrl-t would open nothing; a call a start
+    line or a card stands for and a document's write are no run. The hint stands
     wherever the shown words would, whatever the pane shows, and goes
     first in a narrow window, as they do (`README.md`, section 1, *A
     narrow terminal*). Illustrative, at 100 columns:
@@ -433,7 +450,7 @@ Illustrative (the request's 03, with the look request
     (`../../pages/chat/conversation.md`, 1, *opened*): the request asked the TUI for every
     call whole, and the browser stays as it is.
 - **Reading back:** PgUp and PgDn page the body by its rows while the
-  box keeps the focus (skein's `ui/screen.md`, 6.2); the body follows the
+  box keeps the focus (skein's `ui/keys.md`, 2); the body follows the
   conversation's end as it grows, until the person pages up, and again
   once they page down to it (`../../view.md`, 2 there). The window is the one the
   chat's page reads as it opens: earlier pages are not read as the head
@@ -459,6 +476,33 @@ Illustrative (the request's 03, with the look request
     that lacks the chat's start would set it over replies to later
     words, with the turns between them unseen; a window read whole
     keeps the thread's order, which the browser's terminal draws.
+  - *The prompt pinned* (the user's request of 2026-12-05, as Codex
+    0.169 keeps a prompt that scrolled off on the top row): once the
+    person's words an answer replies to have scrolled above the
+    conversation's top row, the top row shows them instead: "❯ " and
+    their first line, on the band, cut to one row with "…" where longer.
+    Which words: those of the turn at the conversation's top row, the
+    last person's words, the chat's request among them, whose first row
+    lies at or above the row the conversation would show first, so that
+    paging up pins the prompt of the turn being read; none where that
+    first row is the top row itself, the words in view, nor above the
+    chat's first words. It is a row of the conversation's own, taken
+    from it, never covering one: the conversation shows one row fewer
+    under it, the same rows from the top while the person reads back
+    and its newest rows while it follows its end. It is on the
+    conversation alone, a chat's or a talk's (`talk.md`), never on the
+    draft at all, and at half on the conversation's half, the pane
+    keeping its rows. `tui-said` pins (`../theme.md`, 2, *Its tokens*),
+    skein's screen lays it (skein's `ui/screen.md`, 3 and 5.2), and the
+    TUI keeps no state for it. Illustrative, reading a long answer:
+
+    ```
+    ❯ hello, the autonomy dial milestone has recently landed, I'd like to tweak the defaults for fabri…
+
+      Still reaches you whatever you set:
+
+      • product choices and budgets;
+    ```
 - **The working row** (the user's request of 2026-12-01: "while
   waiting for a response from the LLM, we should render "Working",
   maybe in the bottom part of the screen so it doesn't move, like both
@@ -475,7 +519,7 @@ Illustrative (the request's 03, with the look request
     conversation never moved for it): it follows the conversation, as
     Codex draws it in a terminal's normal screen. Its blank row and the
     row are the body's last lines, unplaced, after the conversation,
-    its cards and its notes, so that while the conversation is shorter
+    its proposals' cards and its notes, so that while the conversation is shorter
     than the body the row sits one blank row under its last line and
     moves down as lines arrive, and once it fills the body, the body
     following its end (*Reading back*, above), the row stands just
@@ -494,14 +538,14 @@ Illustrative (the request's 03, with the look request
 
 
 
-    ──────────────────────────────────────────────── Hello / What landed… T2 on box ──
+    ──────────────────────────────────────────────────────── What landed… T2 on box ──
     ❯ Reply
     ```
 
     - *Reading back,* the row is the conversation's end: paging up
       leaves it under the window until the person pages down to it, as
       a terminal's own scrollback does under Codex and Claude Code. Esc
-      stops the agent all the same.
+      does what it does all the same (*Leaving and stopping*, below).
     - *Where the conversation isn't drawn,* an Ask temper chat's draft
       at all (`design-session.md`, section 1, *The pane's states*), the
       same blank row and row stand above the rule over the box, in the
@@ -510,14 +554,15 @@ Illustrative (the request's 03, with the look request
     (its status Starting, Writing, Tool or Working, where the browser's
     running line says "Working" or "Using tool X", `shared::running`):
     its mark (*Its mark moves*, below), a space and "Working" (the view's
-    `RunningWork`, `tui-running`), then " · " and its time, then " · Esc
-    stops it" (`tui-hint`). Illustrative:
+    `RunningWork`, `tui-running`), then " · " and its time, then what
+    Esc does (*What Esc does*, below), " · Esc stops it" or " · Esc
+    folds the pane" (`tui-hint`). Illustrative:
 
     ```
     ▸ Listing goals, reading 6 tasks…
 
     ✶ Working · 23 s · Esc stops it
-    ──────────────────────────── fabrig / can you print a… T29827 on dev.fabrig.ai ──
+    ───────────────────────────────────── can you print a… T29827 on dev.fabrig.ai ──
     ❯ Reply, or ← to leave.
     ```
 
@@ -562,23 +607,31 @@ Illustrative (the request's 03, with the look request
       agent goes on: a run's line drawn after the text, for a call under
       way (*a run of calls*, *While it runs*), the text committed, or
       the agent no longer working. Where the conversation isn't drawn
-      the row never steps aside. Esc stops the agent meanwhile, as it
-      always does (*Leaving and stopping*, below); its hint goes with
+      the row never steps aside. Esc does meanwhile what it always
+      does (*Leaving and stopping*, below); its hint goes with
       the row and stands nowhere else then: the row stood with it before
       the first words and comes back at the next call, and the quiet
       line keeps its right for Ctrl-t's hint (*Every call shown*,
       above). The request left that place to the builder.
-    - *Esc stops it* stands where Esc stops the agent's turn (*Leaving
-      and stopping*, below): not on a talk, where `/pause` is not
-      offered, and not while a list or a reply's choices stand, where
-      Esc closes them first.
+    - *What Esc does* (the user's request of 2026-12-05): " · Esc folds
+      the pane" while the chat's pane is open, at half or at all
+      (`design-session.md`, 1, *Esc*), where Esc folds it first; " · Esc
+      stops it" once it is folded, or on a chat with no pane to show,
+      where Esc stops the agent's turn (*Leaving and stopping*, below).
+      Neither on a talk, where `/pause` is not offered and no pane
+      shows, nor while a list or a reply's choices stand, where Esc
+      closes them first.
     - *A narrow window:* where the row is wider than the window's
-      columns, " · Esc stops it" is left out first, then the time, so
+      columns, the Esc words are left out first, then the time, so
       that the row never wraps.
   - *While the chat waits,* the agent not working but the browser's
     running line standing (`shared::running`): "✦" and its words,
-    "waiting on 1 delegate", "Waiting for an account" (`tui-running`),
-    as the running line said them, with no time and no hint.
+    as the running line said them (`tui-running`), with no time and no
+    hint. The worker tool startup wait has its own words in the running
+    line (`../../pages/chat/terminal.md`, 1, *The running line*); it does
+    not say "Waiting for an account". The working row says nothing for
+    a wait on the chat's delegates, "waiting on 1 delegate"; the waiting
+    row above the box shows that wait instead (`waiting.md`, 1).
   - *Otherwise* the row says nothing, its blank row standing alone.
     Once the agent stops, the row no longer says how long it worked: a
     line of the conversation says it where the turn ended, and stays
@@ -586,7 +639,7 @@ Illustrative (the request's 03, with the look request
     "Worked", not its "Cooked" or "Churned" (the user, 2026-12-01).
   - *Its words* are the view's where the view has them, "✦",
     "Working", a time's, the waiting words, and the TUI's own phrase
-    otherwise, "Esc stops it". This row says the agent works (the
+    otherwise, "Esc stops it" and "Esc folds the pane". This row says the agent works (the
     decision of 2026-12-01), and the words being written say it while
     they grow: the conversation has no indicator of its own, not even
     before the first word or call of a turn; the browser keeps its three
@@ -601,10 +654,15 @@ Illustrative (the request's 03, with the look request
   box's start goes to the launchpad as `/new` does, the box's words
   kept with the chat for when the person comes back, and the list's
   focus on the chat's row there, so that Enter comes straight back
-  (`launchpad.md`, 7, *Back from a chat*); Esc, with no list
-  standing, stops the agent's turn at once, as `/pause` does, where
-  `/pause` is offered, and leaves nothing (`README.md`, section 1, *←
-  at its start*, *Esc* and *Its words kept*).
+  (`launchpad.md`, 7, *Back from a chat*). Esc does the first of these
+  that holds (the user's request of 2026-12-05): a standing list or a
+  reply's choices it closes or sets aside, as before; an open pane, at
+  half or at all, it folds (`design-session.md`, 1, *Esc*); else it
+  stops the agent's turn at once, as `/pause` does, where `/pause` is
+  offered, and leaves nothing (`README.md`, section 1, *← at its
+  start*, *Esc* and *Its words kept*). So with the pane open while the
+  agent works, as it opens by itself at a copy's first change
+  (`copy.md`, 10), Esc folds it and a second Esc stops the turn.
 - **Closing** (the user's request `tui-18`, 2026-11-15: "when entering
   /close we should go back to the dashboard"): "Close" taken on
   `/close`'s list (`README.md`, section 2, *A command's list*) sends the
@@ -660,7 +718,7 @@ Illustrative (the request's 04):
 ```
 ❯ Answer it with a comma
 
-────────────────────────────────────────────── Hello / What landed… T2 on box ──
+────────────────────────────────────────────────────── What landed… T2 on box ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 Answer csv-export's question with "Comma"?
@@ -697,9 +755,10 @@ Answer csv-export's question with "Comma"?
 ## 3. Open questions
 
 - **A delegate's words** keep "TN · " before them (section 1, *a
-  delegate's words*) while its card names no number (section 1, *a
-  card*): whether they name their task otherwise, by its title, is
-  open; the request of 2026-11-18 asked about the card alone.
+  delegate's words*) while its start and end lines name no number
+  (section 1, *a delegate's start and end*): whether they name their
+  task otherwise, by its title, is open; the request of 2026-11-18
+  asked about the card alone.
 - **A quote's lines** stand apart, a blank row between each two (section
   1, *Its blocks stand apart*), since skein's reader makes each `> `
   line a quote of its own (skein's `ui/markdown.md`): whether a quote's

@@ -896,8 +896,84 @@ fn named_starts_replace_with_the_resolved_page_or_the_roots_home() {
 }
 
 #[test]
+fn scoped_needs_startup_replaces_the_entry_without_changing_the_destination() {
+    use root::address::{InboxDetail, Kind, NeedKey, TaskNeed};
+    type Startup<'a> = (&'a [u8], Option<&'a [u8]>, Option<&'a [u8]>, &'a Address);
+    let filter = Filter { project: Some(1), kind: Some(Kind::Question), goal: Some(9) };
+    let list = Address::Inbox { filter };
+    let detail = Address::InboxDetail {
+        filter,
+        detail: InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::Question(8)) }),
+    };
+    let unknown = Address::Inbox { filter: Filter { project: Some(99), ..filter } };
+    let home = Address::Home { project: 1 };
+    let cases: &[Startup<'_>] = &[
+        (b"/SHOP/needs?project=99&goal=9&kind=question", None, Some(b"/shop/needs?kind=question&goal=9"), &list),
+        (b"/shop/needs/42?kind=question&goal=9&at=question-8", None, None, &detail),
+        (
+            b"/needs/42?project=1&kind=question&goal=9&at=question-8",
+            None,
+            Some(b"/shop/needs/42?kind=question&goal=9&at=question-8"),
+            &detail,
+        ),
+        (
+            b"/?project=1&kind=question&goal=9",
+            Some(b"/needs?project=1&kind=question&goal=9"),
+            Some(b"/shop/needs?kind=question&goal=9"),
+            &list,
+        ),
+        (b"/needs?project=99&kind=question&goal=9", None, None, &unknown),
+        (b"/unlisted/needs", None, Some(b"/shop"), &home),
+        (b"/shop/needs/decided/8?in=99", None, Some(b"/shop"), &home),
+    ];
+    for &(path, starting, canonical, address) in cases {
+        let mut host = named_start(path);
+        assert_eq!(host.report(Report::Start).show, starting.map(|path| (path.into(), true)), "{path:?}");
+        named_me(&mut host, b"shop");
+        assert_eq!(host.report(Report::Start).show, canonical.map(|path| (path.into(), true)), "{path:?}");
+        assert_eq!(host.root.pages().address(), address);
+        assert_eq!(host.path(address), host.path, "the entry is at the same scope as its page");
+        assert_eq!(host.report(Report::Start).show, None);
+    }
+}
+
+#[test]
+fn signed_out_needs_links_return_to_the_same_scope_and_card() {
+    let paths = [
+        (
+            b"/shop/needs/42?kind=question&at=question-8".as_slice(),
+            b"https://temper.example/sign-in/google?then=/shop/needs/42%3Fkind%3Dquestion%26at%3Dquestion-8".as_slice(),
+        ),
+        (
+            b"/needs/42?project=1&kind=question&at=question-8",
+            b"https://temper.example/sign-in/google?then=/needs/42%3Fproject%3D1%26kind%3Dquestion%26at%3Dquestion-8",
+        ),
+    ];
+    for (path, expected) in paths {
+        let ways = view::sign_in::Ways::parse("google", b"https://temper.example");
+        let mut host = Host::new(limits::client(), 11, Time::ZERO, Wall::EPOCH, 0, ways);
+        host.root = root::unlinked(&host.env.limits, 11);
+        host.start(path, Vec::new(), None);
+        host.client(jig_client::Event::StartUnlinked { kept: List::uncapped() });
+        host.client(jig_client::Event::Up { up: jig_client::Up::SignedOut });
+        build(&mut host);
+        let google = node(&host, Role::Link, b"Continue with Google");
+        assert_eq!(host.href(google).as_deref(), Some(expected), "{path:?}");
+    }
+}
+
+#[test]
 fn renaming_replaces_the_address_and_resolves_links_in_the_next_view() {
-    let mut host = named_start(b"/fabrig/work");
+    for (path, renamed) in [
+        (b"/fabrig/work".as_slice(), b"/renamed/work".as_slice()),
+        (b"/fabrig/needs/42?at=question-8", b"/renamed/needs/42?at=question-8"),
+    ] {
+        check_renamed_path(path, renamed);
+    }
+}
+
+fn check_renamed_path(path: &[u8], renamed: &[u8]) {
+    let mut host = named_start(path);
     named_me(&mut host, b"fabrig");
     assert_eq!(host.report(Report::Start).show, None, "already canonical");
     let mut page = page(&host.bounds.tree, Primary::Control);
@@ -907,7 +983,7 @@ fn renaming_replaces_the_address_and_resolves_links_in_the_next_view() {
     let revision = host.view.revision();
     let address = host.root.pages().address().clone();
     named_me(&mut host, b"renamed");
-    assert_eq!(host.report(Report::Start).show, Some((b"/renamed/work".as_slice().into(), true)));
+    assert_eq!(host.report(Report::Start).show, Some((renamed.into(), true)));
     assert_eq!(host.root.pages().address(), &address, "the open page is not reopened");
     let mut ops = Vec::new();
     host.draw(&mut page, &mut ops);

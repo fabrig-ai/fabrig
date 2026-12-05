@@ -8,7 +8,7 @@ pub use progress::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, Prog
 
 use super::{
     Request,
-    launchpad::Brief,
+    launchpad::{Brief, LoneDelegates},
     welcome,
     work::recent::{self, Input},
 };
@@ -43,6 +43,7 @@ pub struct Home {
     project: u32,
     pub(super) launchpad: bool,
     pub(super) brief: Option<Brief>,
+    pub(super) lone_delegates: Option<LoneDelegates>,
     status: StatusWatch,
     dashboard: Option<dashboard::Reads>,
     document: Option<Box<w::ProjectStatus>>,
@@ -93,6 +94,7 @@ impl Home {
             project,
             launchpad,
             brief: None,
+            lone_delegates: None,
             status: StatusWatch::Waiting,
             dashboard: None,
             document: None,
@@ -159,7 +161,14 @@ impl Home {
             self.dashboard = Some(dashboard::Reads::open(self.project, next, out));
         }
     }
+    pub(super) fn leave_lone_delegates(&mut self, out: &mut Queue<Request>) {
+        if let Some(reads) = self.lone_delegates.take() {
+            reads.leave(out);
+        }
+    }
+
     pub(super) fn leave(&mut self, out: &mut Queue<Request>) {
+        self.leave_lone_delegates(out);
         if let Some(brief) = self.brief.take() {
             brief.leave(out);
         }
@@ -1204,6 +1213,7 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
         crate::Address::NewChat
         | crate::Address::AllHome
         | crate::Address::Inbox { .. }
+        | crate::Address::InboxDetail { .. }
         | crate::Address::Chats { .. }
         | crate::Address::Told
         | crate::Address::Remembered

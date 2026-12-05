@@ -194,6 +194,7 @@ pub struct Host {
     #[cfg(test)]
     laid_for: Vec<u16>,
     conversation: Option<jig_client::Handle>,
+    waiting_caret: Option<(jig_client::Handle, u32)>,
     draft_shown: bool,
     mapping: jig_client_protocol_http::Mapping,
     credential: Option<Secret>,
@@ -271,6 +272,7 @@ impl Host {
             #[cfg(test)]
             laid_for: Vec::new(),
             conversation: None,
+            waiting_caret: None,
             draft_shown: false,
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
                 .expect("temper mapping"),
@@ -378,6 +380,11 @@ impl Host {
             Report::Key(key) => {
                 if let Some(event) = self.key_before_reader(&key) {
                     self.event(event, &mut duties);
+                } else if self.view.waiting_focused() {
+                    if key == Key::Control(b'c') {
+                        self.tell(Told::Waiting { pick: None });
+                        self.quit(&mut duties);
+                    }
                 } else if self.view.keys_shown() {
                     if key == Key::Control(b'c') {
                         self.tell(Told::Keys { shown: false });
@@ -613,8 +620,32 @@ impl Host {
             }
             self.build_view();
         }
+        if self.state().waiting_pick().is_some() && !self.view.waiting_focused() {
+            self.tell(Told::Waiting { pick: None });
+        }
         if self.view.list_focused() {
             self.focus.node = None;
+        }
+        self.waiting_focus();
+    }
+
+    fn waiting_focus(&mut self) {
+        if self.view.waiting_focused() {
+            if self.waiting_caret.is_none()
+                && let Some(chat) = self.root.pages().chat()
+            {
+                self.waiting_caret = Some((chat.document, self.focus.caret));
+            }
+            self.focus.node = None;
+        } else if let Some((document, caret)) = self.waiting_caret.take()
+            && self.root.pages().chat().is_some_and(|chat| chat.document == document)
+            && let Some(node) = self.view.box_node()
+        {
+            if let Some(request) = self.view.tree().find(node).and_then(|node| node.focus) {
+                self.focus.honoured = self.focus.honoured.max(request);
+            }
+            self.focus.node = Some(node);
+            self.focus.caret = caret.min(u32::try_from(self.words().len()).expect("box text fits"));
         }
     }
 
@@ -957,6 +988,7 @@ impl Host {
                     self.notice(tui::Notice::Theme { choice, terminal: self.terminal });
                 }
             }
+            tui::Event::Waiting { pick } => self.tell(Told::Waiting { pick }),
             tui::Event::Picked { row } => {
                 self.focus.scroll = 0;
                 self.tell(Told::Picked { row, in_list: row.is_some() });
@@ -1123,6 +1155,14 @@ impl Host {
                 self.tell(Told::TalkList { open: true });
                 self.focus.active = None;
             }
+            tui::Own::Waiting => {
+                if let Some(tui::Event::Waiting { pick: Some(pick) }) = tui::arrow(&self.view, tui::Arrow::EnterList) {
+                    self.act(Act::Terminal(terminal::Act::Dismiss));
+                    self.tell(Told::Cleared);
+                    self.focus.caret = 0;
+                    self.tell(Told::Waiting { pick: Some(pick) });
+                }
+            }
             tui::Own::Project => {
                 self.act(Act::Terminal(terminal::Act::Dismiss));
                 self.tell(Told::Cleared);
@@ -1238,7 +1278,9 @@ impl Host {
         match *pages.address() {
             Address::Chat { .. } => Some(BoxKey::Chat { task: pages.chat()?.task }),
             Address::Talk { .. } => Some(BoxKey::Talk { task: pages.chat()?.task }),
-            Address::Home { .. } | Address::AllHome | Address::Inbox { .. } => Some(BoxKey::Launchpad),
+            Address::Home { .. } | Address::AllHome | Address::Inbox { .. } | Address::InboxDetail { .. } => {
+                Some(BoxKey::Launchpad)
+            }
             Address::Chats { .. }
             | Address::NewChat
             | Address::Accounts
@@ -1580,9 +1622,13 @@ impl Host {
             tui::Own::Ask | tui::Own::Project | tui::Own::Tell | tui::Own::Rename | tui::Own::Close => words
                 .strip_prefix(command.name())
                 .is_some_and(|rest| core::str::from_utf8(rest).is_ok_and(|rest| rest.chars().all(char::is_whitespace))),
-            tui::Own::Brief | tui::Own::Needs | tui::Own::Talk | tui::Own::Theme | tui::Own::Open | tui::Own::Web => {
-                false
-            }
+            tui::Own::Brief
+            | tui::Own::Needs
+            | tui::Own::Waiting
+            | tui::Own::Talk
+            | tui::Own::Theme
+            | tui::Own::Open
+            | tui::Own::Web => false,
         })
     }
 
@@ -1926,7 +1972,7 @@ impl Host {
                 self.went(address);
                 return;
             }
-            Address::Inbox { filter } if *filter == Filter::ALL => {
+            Address::Inbox { filter } | Address::InboxDetail { filter, .. } if *filter == Filter::ALL => {
                 self.went(address);
                 return;
             }
@@ -1945,7 +1991,7 @@ impl Host {
             | Address::Ask { project }
             | Address::Tell { project }
             | Address::Adopt { project } => Some(*project),
-            Address::Inbox { filter } => filter.project,
+            Address::Inbox { filter } | Address::InboxDetail { filter, .. } => filter.project,
             Address::Chats { .. }
             | Address::NewChat
             | Address::Told
@@ -2269,7 +2315,14 @@ impl Host {
             }
             let mut focus = self.focus;
             self.lay_frame(&mut focus);
-            let rows = focus.rows;
+            // Measure without the waiting band if a resize let it take the whole body.
+            if focus.rows == 0 && self.view.waiting_height() != 0 {
+                self.tell(Told::Body { rows: 0 });
+                self.build_view();
+                focus = self.focus;
+                self.lay_frame(&mut focus);
+            }
+            let rows = focus.rows.saturating_add(self.view.waiting_height());
             // Paging the keys does not reseat the list hidden behind them.
             if !self.view.keys_shown() && rows != self.state().body_rows() {
                 self.tell(Told::Body { rows });
@@ -2277,7 +2330,11 @@ impl Host {
                 // Only the frame shown can change the scroll or honour a focus request.
                 focus = self.focus;
                 self.lay_frame(&mut focus);
-                assert_eq!(focus.rows, rows, "the bands alone determine the body's rows");
+                assert_eq!(
+                    focus.rows.saturating_add(self.view.waiting_height()),
+                    rows,
+                    "the other bands determine the room for the conversation and waiting list"
+                );
             }
             self.focus = focus;
             if !self.view.keys_shown()
@@ -2311,7 +2368,7 @@ impl Host {
         if let Some(event) = self.key_before_reader(key) {
             return Some(event);
         }
-        if self.view.keys_shown() {
+        if self.view.keys_shown() || self.view.waiting_focused() {
             return None;
         }
         if let Some(edit) = self.paste_key(key) {
@@ -2334,6 +2391,12 @@ impl Host {
     }
 
     fn key_before_reader(&self, key: &Key) -> Option<tui::Event> {
+        if self.view.waiting_focused() {
+            if *key == Key::Escape {
+                return tui::escape(&self.view);
+            }
+            return if *key == Key::Right { None } else { self.arrow(key) };
+        }
         if *key == Key::Char('?') {
             return self.view.keys_key();
         }
@@ -2350,11 +2413,12 @@ impl Host {
     }
 
     fn arrow(&self, key: &Key) -> Option<tui::Event> {
-        let aliased = if self.view.list_focused() && !matches!(key, Key::Control(b'p' | b'n')) {
-            None // The box's editing aliases are not list keys.
-        } else {
-            alias(key, self.view.tree(), &self.focus)
-        };
+        let aliased =
+            if (self.view.list_focused() || self.view.waiting_focused()) && !matches!(key, Key::Control(b'p' | b'n')) {
+                None // The box's editing aliases are not list keys.
+            } else {
+                alias(key, self.view.tree(), &self.focus)
+            };
         let arrow = match aliased.as_ref().unwrap_or(key) {
             Key::Up => tui::Arrow::Up,
             Key::Down => tui::Arrow::Down,

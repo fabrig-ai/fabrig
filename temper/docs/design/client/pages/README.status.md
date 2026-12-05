@@ -66,8 +66,8 @@ and refinement remain `../README.md`, section 5's after-landing work.
 The document and `../view-navigation.md`, section 1 have Ask temper at `/projects/<project>/ask`,
 in the rail after Work and as Ask in the phone tabs, returning to the
 newest open Ask temper chat. Template 5 starts its chat; without it no
-chat starts. `settings.md`, section 2 offers no configuring chat, and How work runs
-reaches Ask temper by "Ask temper to change this" alone. The
+chat starts. How work runs offers Ask temper through ways and rules
+(`settings-workflow.md`, 1), not from its top. The
 post-landing walk and M3b's views remain `../README.md`, section 5's work.
 
 The document, **Only you** and its row of *A page's parts*, and `accounts-words.md`, 1,
@@ -98,23 +98,11 @@ and the terminal's inbox are `../README.md`, section 5's later parts; the render
 and walk follow landing (`../README.md`, section 5, *Home and Needs you across projects
 after landing*).
 
-The document, *Needs you*'s *Its head* and *On a phone* and *Ask temper's
-page*'s composer, and `../view-navigation.md`, 1, *On a phone*, have no known implementation
-gap, by plan `ui-p5a-phone`. The domain's `rail::tabs` decides the tab
-bar from the rail's parts, and the browser draws it alone: "Home",
-"Needs" with its count, "N+" where cut, "Work", "Ask" and To begin's
-"Deployment", each current as the rail's entry is, the rail keeping
-"Needs you". Ask temper's page and an Ask temper chat keep it under the
-composer, "Ask" current, and no other chat draws it. Needs you's open
-card stands under its own bar, "‹ Needs you" to Home and its place, "1
-of 2", with no dots and no "Next:" line, its question 19 px and its
-choices stacked full width. `parts_follow_each_rails_rule_and_to_begin_cut`
-and the client world's `parts_and_live_work_survive_random_settings_moves`
-hold the rule, `rail_and_tabbar_keep_the_order_addresses_current_states_and_count`
-and `phone_bar_links_home_and_counts_answered_including_cut` the view.
-Each target's 44 px is `../web/look.md`'s, with its gap there
-(`../web/README.status.md`). The render check and walk follow landing (`../README.md`, section 5
-, *The phone after landing*).
+The phone tabs and Ask temper’s composer follow `../view-navigation.md`,
+1, *On a phone*: Ask temper’s page and chat keep the tabs under the
+composer, “Ask” current; other chats do not. `rail_and_tabbar_keep_the_order_addresses_current_states_and_count`
+holds the tab names, counts and current entries. The Needs list and
+its details use the same frame at either width (`needs-you.md`, 1).
 
 The document, *Ask temper's page* and *temper's own way*, `settings.md`, 2, and `chat/conversation.md`, 3
 have no known gap in Ask temper's opening, by the look request

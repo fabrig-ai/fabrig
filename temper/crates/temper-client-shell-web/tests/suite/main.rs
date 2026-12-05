@@ -116,8 +116,12 @@ fn phone_home_size_is_muted_without_chip_ground_or_files() {
         assert!(rule.contains(declaration), "phone size: {declaration}: {rule}");
     }
     assert!(phone.contains("#app > .temper-home .temper-size-files { display: none; }"));
-    assert!(!phone.contains(".temper-needs"), "Needs you keeps its chip and files");
-    let (_, chip) = css.split_once(".temper-needs .temper-chip {").unwrap();
+    assert!(
+        !phone.contains(".temper-needs") && !phone.contains(".temper-need-detail"),
+        "Needs you keeps its chip and files"
+    );
+    let (_, chip) =
+        css.split_once(".temper-need-detail .temper-chip, .temper-needs .temper-only-item .temper-chip {").unwrap();
     let (chip, _) = chip.split_once('}').unwrap();
     assert!(chip.contains("border: 1px solid var(--gf-line);") && chip.contains("background: var(--gf-surface);"));
 }

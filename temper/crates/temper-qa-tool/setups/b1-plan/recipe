@@ -9,5 +9,9 @@ ctl inbox --until waiting
 ctl task show 1 --until phase:idle
 ctl chat show 1
 ctl inbox --kind questions
-web reload "/needs"
+web reload "/needs/1?at=question-1"
 web see "I inspected src/main.rs: the widget is currently a hard-coded table of (name, count) pairs printed in aligned columns. Plan: add CSV output for that table, including a header row and properly escaped fields, while preserving the existing display behavior (likely with a command-line option to select CSV). Shall I go ahead?"
+check
+ctl inbox --until waiting
+web see "Projects"
+web see "widget"

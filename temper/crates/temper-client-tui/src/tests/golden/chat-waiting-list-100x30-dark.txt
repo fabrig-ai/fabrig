@@ -1,0 +1,73 @@
+❯ What landed overnight?
+
+✦ Read the notes so far.
+
+  Here is what I found.
+
+  The remaining work can run separately.
+
+  I will report back when it finishes.
+
+
+
+
+
+
+
+
+
+
+Waiting on                                                              Enter opens on the web · Esc
+❯ question   Which run should the fix start from?                     waiting on you           2 min
+  milestone  Fuzz discovery mode                                      Held                       1 h
+  goal       Get the after-landing test suite green                   Running                  4 min
+Ended
+  question   Does this test question look right on the most recent…   Completed · Looks right  14:05
+  milestone  Fuzz targets for skein's HTTP machines and their syncs   Completed                12:41
+─────────────────────────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+  Reply, or ← to leave.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ● Live · Hello · the default model                                           ↑↓ moves · Esc closes
+--
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+....................................................................................................
+c...................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+dddddddddd..............................................................eeeeeeeeeeeeeeeeeeeeeeeeeeee
+ffggggggggfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffggggg
+..eeeeeeeee...........................................................eeee.......................eee
+..hhhh................................................................eeeeeee..................eeeee
+ddddd...............................................................................................
+..eeeeeeee............................................................eeeeeeeeeiiieeeeeeeeeee..eeeee
+..eeeeeeeee...........................................................eeeeeeeee................eeeee
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiddddddddddddeeeeeeeeeeeeeeeeeeeeeiii
+eeiiiiiiiiiiiiiiiiiiiii.............................................................................
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+.jjjjjjiiieeeeeiiieeeeeeeeeeeeeeeee...........................................eeeeeeeeeeeeeeeeeeeee.
+--
+a: fore #B1B9F9 back #2D2C2A bold
+b: back #2D2C2A
+c: fore #B1B9F9
+d: bold
+e: fore #9A9388
+f: fore #B1B9F9 back #2D2C2A
+g: fore #9A9388 back #2D2C2A
+h: fore #A9C8FF
+i: fore #6A655C
+j: fore #8FC28F
+no cursor
