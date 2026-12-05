@@ -736,7 +736,7 @@ fn walk_rows() {
             &[Told::Tab { tab: crate::Tab::Brief }, Told::Tab { tab: crate::Tab::Brief }],
             (None, true, None, 1),
         ),
-        ("went keeps brief", &[Told::Tab { tab: crate::Tab::Brief }, Told::Went], (None, true, None, 1)),
+        ("went keeps brief", &[Told::Tab { tab: crate::Tab::Brief }, Told::Went], (None, true, None, 2)),
         ("send keeps brief", &[Told::Tab { tab: crate::Tab::Brief }, Told::Cleared], (None, true, None, 2)),
         ("opener", core::slice::from_ref(&note), (None, false, Some(b"http://example.test/tasks/9"), 1)),
         ("same opener", &[note.clone(), note.clone()], (None, false, Some(b"http://example.test/tasks/9"), 1)),

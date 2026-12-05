@@ -1169,7 +1169,7 @@ fn close_rows(session_delegates: u32) -> Domain {
     list_home_with_chats(&[chat, session])
 }
 
-fn slash_words(root: &mut Domain) {
+pub(super) fn slash_words(root: &mut Domain) {
     f::event(root, Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: b"/".as_slice().into() }) });
 }
 

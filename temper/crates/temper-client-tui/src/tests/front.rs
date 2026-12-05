@@ -96,7 +96,7 @@ fn the_front_views_are_their_goldens() {
             List::from_boxed(Box::new([working(9, b"csv-export", 1)]))
         };
         let root = launchpad::home_read(
-            Some(true),
+            None,
             chats.as_slice(),
             false,
             if *playground { Some((Some(1), temper_client_protocol_wire::v1::PlaygroundState::Running)) } else { None },
@@ -117,30 +117,16 @@ fn the_front_views_are_their_goldens() {
             tui.step(Told::Log);
         }
         let words = f::words();
-        let mut part = view::launchpad::read(&root, &tui, &words, f::NOW);
-        if *playground {
-            part.project = Some(b"Demo".as_slice().into());
-        } else {
-            part.before = List::from_boxed(Box::new([
-                view::launchpad::Line {
-                    role: Role::Paragraph,
-                    words: b"csv-export is two of three tasks in; its last task is running.".as_slice().into(),
-                    style: None,
-                },
-                view::launchpad::Line {
-                    role: Role::Paragraph,
-                    words: b"written by the status agent 10:12".as_slice().into(),
-                    style: Some(look::BYLINE),
-                },
-            ]));
-        }
+        let part = view::launchpad::read(&root, &tui, &words, f::NOW);
         let mut foot = view::foot::read(&root, &tui, &words, f::NOW);
-        foot.project.clone_from(&part.project);
         foot.closed =
             Some(if *playground { b"Scripted model".as_slice() } else { "Claude Opus 5.5 · high".as_bytes() }.into());
         let mut view = f::view();
         view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(part), foot }, &mut Queue::uncapped());
         views.push(view).unwrap();
+        if *playground {
+            playground_brief(&root, &mut tui);
+        }
     }
     let mut checks = List::with_capacity(3);
     for ((name, _, _, want), view) in rows.iter().zip(&views) {
@@ -158,6 +144,17 @@ fn the_front_views_are_their_goldens() {
     }
     goldens::check(checks.as_slice());
     log_follows_end();
+}
+
+fn playground_brief(root: &temper_client_domain::Domain, tui: &mut Tui) {
+    tui.step(Told::Tab { tab: crate::Tab::Brief });
+    let mut view = f::view();
+    f::build(&mut view, tui, root);
+    f::find(
+        view.tree(),
+        Role::Paragraph,
+        b"This is the playground: a scripted model and in-memory forge. Set temper up in your browser when you're ready to leave it.",
+    );
 }
 
 #[test]
