@@ -8,3 +8,5 @@
 - **Not yet:** 1: the events table's `Own { command }` row: no `Web`,
   and `Duties.open` never carries the printed link [in flight: change
   8716].
+- **Not yet:** 1, *The frame*: the TUI is not told the body's rows, and
+  the frame is not laid again for them [in flight: change 34330].

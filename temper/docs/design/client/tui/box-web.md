@@ -50,9 +50,7 @@ and `/web`'s note, with no opener):
   screen. It is the TUI's own, `Own::Web`, never the root's; its words
   "Open temper in your browser". In the commands' list and in `/help`'s
   note it comes right after `/open`, and first on the welcome, which
-  offers no `/open` (`pages/README.md`, 2, *The TUI's own commands*);
-  on the launchpad with a project it is Start's last row too
-  (`pages/launchpad.md`, 7, *Start*).
+  offers no `/open` (`pages/README.md`, 2, *The TUI's own commands*).
 - **The printed link's life:** the TUI's state holds the printed link,
   the URL of the box's latest `link` line (*The box's lines*), and
   whether it is **live**, no sign-in by it seen since its line. A `link`

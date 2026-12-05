@@ -12,7 +12,7 @@ An Ask temper chat's document beside its conversation, in the terminal
 and the quiet line's pane parts. The design session it was drawn for is
 gone from the terminal (`../../../draft/ways-only.md`, 2.5 and 7): `/draft`
 and `/goal` are no command, the launchpad offers neither, and a design
-session on the record, opened from *Where you left off* or `/chats`
+session on the record, opened from the launchpad's Chats or `/chats`
 (`launchpad.md`, 4), reads as any chat (`chat.md`, 1), with no pane and
 no "drafter", as the web reads it.
 

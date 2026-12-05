@@ -529,7 +529,7 @@ the change's chip in a chat (`forge/README.md`, 2.4 and 2.5).
   update's arrival in the inbox, an ago (`pages/README.md`); the approval page's ask,
   an ago (`pages/shared-behaviour.md`, 1, *The approval page*); a remembered line's change, the
   day's rule's words (`pages/remembered.md`); on the TUI's launchpad a
-  left-off row's last activity, dated, and a need's wait, an ago
+  chat's or a goal's last activity, dated, and a need's wait, an ago
   (`tui/pages/launchpad.md`, 4 and 5). The task pages and the
   accounts page say their moments as their sections do (`pages/accounts-words.md`, 1, `pages/goal.md`, 2, `pages/task.md`, 2
   ), in universal time, and so does a full deployment's earliest end

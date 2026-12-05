@@ -89,7 +89,9 @@ the foot and the commands (`../box.md`).
 
 - `sign-in.md`: signing in and renewing from the engine's link.
 - `refused.md`: the screen for a build the engine refuses.
-- `launchpad.md`: the launchpad, its rows and walking what needs you.
+- `launchpad.md`: the launchpad, its tabs and their list, and walking
+  what needs you.
+- `projects.md`: another project, `/project` and its list.
 - `chat.md`: a chat's conversation and its question.
 - `paste.md`: a paste into the box, its placeholder and the message it
   stands in.
@@ -291,8 +293,8 @@ chat and a talk, the working row over them.
     the project, on the launchpad as on a chat (`Session::count`,
     `../../pages/needs-you.md`, 1; `launchpad.md`, 5);
     and, on the launchpad with that count, "/needs" (`tui-hint`); on
-    the launchpad while its list holds the focus, "Enter opens · Tab
-    sections · Esc back to the box" (`tui-hint`), in place of the count
+    the launchpad while its list holds the focus, "Enter opens · Esc
+    back to the box" (`tui-hint`), in place of the count
     and "/needs" (`launchpad.md`, 7, *The list*);
     while a notice stands, the notice alone, in place of them all
     (*The notice*).
@@ -389,8 +391,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   project, `/talk` while the project has a live standing role (Team's roles'
   watch, `../../pages/team.md`, 1, *Its reads*), and `/ask` before the
   root's, `/project` while `me` names two projects or more
-  (`launchpad.md`, 7, *Another project*), `/brief` while
-  the header holds a brief, `/needs` while Needs you holds a need, `/open`
+  (`projects.md`, 1), `/brief`,
+  `/needs` while Needs you holds a need, `/open`
   after `/chats`, `/rename` and `/close` after it with a chat's row
   picked (`launchpad.md`, 7, *On a chat's row*), and `/tell`; on a
   chat and on a talk `/open` and `/tell` after `/chats`, a chat's
@@ -476,8 +478,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
       pages*), the link signed out; never by the `NewChat` or `Home` its
       own start passes through.
   - *`/project`* lists the person's other projects, and `/project
-    WORDS` goes to one (`launchpad.md`, 7, *Another project*).
-  - *`/brief`* opens the brief whole in the header's brief's place
+    WORDS` goes to one (`projects.md`, 1).
+  - *`/brief`* opens the launchpad's Brief tab, the brief whole in it
     (`launchpad.md`, 3).
   - *`/needs`* walks what needs the person (`launchpad.md`, 6), as
     Enter on a need of the launchpad's list walks from it.
@@ -574,7 +576,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   by a space and more, `/new WORDS`, `/theme WORDS` or `/chats WORDS`,
   presses nothing and begins no command: Enter sends the words as the
   box's other words (section 1, *Enter*). So no command takes a row's
-  number (the user's word of 2026-11-27): Where you left off's rows draw
+  number (the user's word of 2026-11-27): Chats' rows draw
   none, and a chat's place among them moves as rows come and go; Up
   from the box reaches the rows and Enter opens one (`launchpad.md`, 4
   and 7, *The list*), and `/chats` alone opens the root's list, the
@@ -725,11 +727,12 @@ out of front, the first row blank in both:
   and at a name NAME, `dev.fabrig.ai`, with `:PORT` where the port
   isn't 443 (`../../../draft/tui-remote.md`, 3): `place(origin, false)`
   (`chat.md`, 1, *The place*).
-- **What the framed top held** goes under it: on the launchpad, the
-  headline, the briefs and their byline, "Connecting to PLACE" (PLACE
-  as the second line names it), out
-  of date in front, a sign-in not kept and the playground's banner, its first
-  section (`launchpad.md`, 3); on the welcome, out of date, its first
+- **What the framed top held** goes under it: on the launchpad,
+  "Connecting to PLACE" (PLACE as the second line names it), out of
+  date in front and a sign-in not kept (`launchpad.md`, 1, *Before a
+  project*), or with a project the tab row; the headline, the brief
+  and its byline and the playground's banner are Brief's
+  (`launchpad.md`, 3); on the welcome, out of date, its first
   section (`../box.md`, *The welcome*). The project's name and
   "playground" are the quiet line's alone (section 1, *The quiet line*;
   `../box.md`).
