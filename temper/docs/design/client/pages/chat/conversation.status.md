@@ -26,5 +26,3 @@ landing; its later failures are `../../web/testing.status.md`'s, 3 and 6.
 
 - **Departs:** 2, *While a read is out*: the failed-head retry gap remains `skein/docs/design/ui/web/README.status.md`, 7.
 
-- **Not yet:** 3, *The ways rail*: a readied path runs with its stop
-  cards and fans on How work runs. [in flight: change 34437]

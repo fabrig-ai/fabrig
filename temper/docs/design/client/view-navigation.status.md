@@ -35,5 +35,3 @@
   person's name as plain text, and a browser over 760 px signs out there rather
   than on the `Accounts` tab. `web/greenfield/README.md` notes it.
 
-- **Not yet:** 1: the short rail offers the same New chat sheet as To
-  begin. [in flight: change 34431]

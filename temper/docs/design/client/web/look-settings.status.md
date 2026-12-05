@@ -29,7 +29,4 @@
   (`../../draft/usage-windows.md`). Stylesheet and view tests check the rules
   and tree; they establish no rendered equality.
 
-- **Not yet:** 1, *Choosing ways*: the offer, gallery and foot. [in flight: change 34435]
 
-- **Not yet:** 1, *The ways rail*, *The run* and *The ways rail card*:
-  the selected path, its run and its floating cards. [in flight: change 34437]
