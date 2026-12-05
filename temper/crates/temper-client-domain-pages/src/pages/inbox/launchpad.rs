@@ -12,6 +12,9 @@ pub struct LaunchpadCard {
     requested: bool,
 }
 impl LaunchpadCard {
+    pub(in crate::pages) const fn cursor(&self) -> contract::InboxCursor {
+        self.cursor
+    }
     pub(super) const fn requested(&self) -> bool {
         self.requested
     }

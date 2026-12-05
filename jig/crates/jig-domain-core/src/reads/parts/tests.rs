@@ -12,6 +12,8 @@ use jig_domain_contract::{
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Time, Token, Wall};
 
+mod live_goals;
+
 const PARTY: u64 = 1;
 const PROJECT: u32 = 1;
 const OTHER_PROJECT: u32 = 2;
@@ -23,15 +25,42 @@ const UNTRACKED: u64 = 4;
 const OLDER_END: u64 = 5;
 const NEWER_END: u64 = 6;
 const OTHER_HOLDER: u64 = 7;
+const ABSENT_HOLDER: u64 = 8;
 const UNCERTAIN: tasks::Hold = tasks::Hold::Uncertain { entry: 1 };
 const GATHERING: tasks::Executor = tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING };
 const AGENT: tasks::Executor = tasks::Executor::Agent { charter: 1 };
 const REPLY: Token = Token::new(13);
 const MANY: usize = 20; // More delegates than a gathering part can show.
 const BUDGET: u64 = 500; // Enough for all twenty 10-unit child tasks.
+const ONE_WATCH_ROW: u32 = 1; // Each watch selects one row.
 
 fn fixture(executor: tasks::Executor, priorities: &[Option<u32>]) -> (Engine, Env<crate::Limits>) {
-    let mut limits = limits();
+    let (mut engine, env) = with_parent(executor, jig_domain_contract::settings::Budgets::On, limits());
+    let mut delegates = List::with_capacity(env.limits.tasks.delegates);
+    for (at, &tracked) in priorities.iter().enumerate() {
+        let number = delegate_number(at);
+        delegates.push(new_row(&engine.core, number, tasks::Funder::Task(PARENT), tracked)).unwrap();
+    }
+    send_task(
+        &mut engine.core,
+        &env.limits,
+        tasks::Event::Make {
+            reads_project: true,
+            maker: Some(PARTY),
+            places: Box::new([]),
+            reply_to: ReplyTo::new(REPLY),
+            creator: tasks::Party::Task(PARENT),
+            batch: delegates.into_boxed(),
+        },
+    );
+    (engine, env)
+}
+
+fn with_parent(
+    executor: tasks::Executor,
+    budgets: jig_domain_contract::settings::Budgets,
+    mut limits: crate::Limits,
+) -> (Engine, Env<crate::Limits>) {
     let many = u32::try_from(MANY).unwrap();
     limits.tasks.tasks = many.checked_add(1).unwrap(); // One parent and all of its delegates.
     limits.tasks.project_tasks = limits.tasks.tasks;
@@ -43,6 +72,7 @@ fn fixture(executor: tasks::Executor, priorities: &[Option<u32>]) -> (Engine, En
     limits.tasks.inbox_bytes = limits.tasks.result_bytes.checked_mul(limits.tasks.inbox_messages).unwrap();
     let mut configured = config(41);
     configured.parts = Box::new([inbox_kind(configured.connectors[0])]);
+    configured.budgets = budgets;
     let mut core = core_with_config(configured, &limits);
     send_task(&mut core, &limits, tasks::Event::Check);
     send_task(&mut core, &limits, tasks::Event::Restored);
@@ -55,23 +85,6 @@ fn fixture(executor: tasks::Executor, priorities: &[Option<u32>]) -> (Engine, En
     parent.numbers.budget = BUDGET;
     parent.authority.budget.spend = BUDGET;
     fixtures::make_batch(&mut core, &limits, tasks::Party::Person(PARTY), Box::new([parent]));
-    let mut delegates = List::with_capacity(many);
-    for (at, &tracked) in priorities.iter().enumerate() {
-        let number = delegate_number(at);
-        delegates.push(new_row(&core, number, tasks::Funder::Task(PARENT), tracked)).unwrap();
-    }
-    send_task(
-        &mut core,
-        &limits,
-        tasks::Event::Make {
-            reads_project: true,
-            maker: Some(PARTY),
-            places: Box::new([]),
-            reply_to: ReplyTo::new(REPLY),
-            creator: tasks::Party::Task(PARENT),
-            batch: delegates.into_boxed(),
-        },
-    );
     core.lifecycle.set_opened_for_test(true);
     (Engine::from_core(core), Env { now: Time::ZERO, wall: Wall::EPOCH, limits })
 }
@@ -222,18 +235,18 @@ fn descendant_facts_report_only_the_current_hold_decision() {
     let assert_facts = |engine: &Engine, decision| {
         let parent = engine.core.tasks.task(PARENT).unwrap();
         let facts = super::facts::task(&engine.core, &env.limits, parent);
-        assert_eq!(
-            facts.descendants.as_slice(),
-            [Descendant { task: FIRST, hold: held, decision }, Descendant { task: SECOND, hold: None, decision: None },]
-        );
+        let [first, second] = facts.descendants.as_slice() else { panic!("two live descendants") };
+        assert_eq!((first.task, first.hold, first.decision), (FIRST, held, decision));
+        assert_eq!((second.task, second.hold, second.decision), (SECOND, None, None));
     };
     assert_eq!(engine.core.tasks.task(FIRST).unwrap().escalation, tasks::Escalation::Routing { revision });
     assert_facts(&engine, None);
     for (holder, decision, entry) in [
         (tasks::EscalationHolder::Task(PARENT), HoldDecision::Task(PARENT), 1),
         (tasks::EscalationHolder::Task(OTHER_HOLDER), HoldDecision::OutsideProject, 2),
-        (tasks::EscalationHolder::Person(PARTY), HoldDecision::OutsideProject, 3),
-        (tasks::EscalationHolder::Role { project: PROJECT, role: 1 }, HoldDecision::OutsideProject, 4),
+        (tasks::EscalationHolder::Task(ABSENT_HOLDER), HoldDecision::OutsideProject, 3),
+        (tasks::EscalationHolder::Person(PARTY), HoldDecision::OutsideProject, 4),
+        (tasks::EscalationHolder::Role { project: PROJECT, role: 1 }, HoldDecision::OutsideProject, 5),
     ] {
         send_task(&mut engine.core, &env.limits, route_first(revision, holder, entry));
         assert_facts(&engine, Some(decision));
@@ -269,6 +282,55 @@ fn sign_in(engine: &mut Engine, env: &Env<crate::Limits>) -> u64 {
     panic!("a sign-in: {out:?}");
 }
 
+fn watch_query(
+    engine: &mut Engine,
+    env: &Env<crate::Limits>,
+    query: documents::TaskQuery,
+    watcher: Token,
+) -> (jig_domain_contract::Connector, PartsAsk) {
+    let sign_in = sign_in(engine, env);
+    // Settle the fixture's initial goal projection before watching.
+    engine::finish(engine, env, &mut Queue::uncapped());
+    ask(party_step(
+        engine,
+        env,
+        party::In::Watch {
+            watcher,
+            sign_in,
+            subject: documents::Watched::Query { query },
+            window: documents::Window { rows: ONE_WATCH_ROW, after: None },
+        },
+    ))
+}
+
+fn deliver_part(
+    engine: &mut Engine,
+    env: &Env<crate::Limits>,
+    watcher: Token,
+    connector: jig_domain_contract::Connector,
+    token: Token,
+) {
+    let mut delivery = Queue::uncapped();
+    engine::step(
+        engine,
+        env,
+        Event::Connector(
+            connector,
+            jig_domain_contract::Up::Parts(parts::Up::Lines {
+                token,
+                parts: List::from_boxed(Box::new([parts::MadePart::Nothing])),
+            }),
+        ),
+        &mut delivery,
+    );
+    let Some(Request::Held(Peer::Party(party::Out::Delivery { watcher: named, .. }))) = delivery.pop() else {
+        panic!("a delivered part")
+    };
+    assert_eq!(named, watcher);
+    assert!(party_step(engine, env, party::In::Delivered { watcher }).is_empty());
+    engine::reclaim(engine);
+}
+
 #[test]
 fn rerouting_a_held_descendant_refreshes_the_ancestors_watched_part() {
     let (mut engine, env) = fixture(GATHERING, &[None]);
@@ -276,45 +338,14 @@ fn rerouting_a_held_descendant_refreshes_the_ancestors_watched_part() {
     send_task(&mut engine.core, &env.limits, route_first(revision, tasks::EscalationHolder::Task(PARENT), 1));
     let phase = engine.core.tasks.task(FIRST).unwrap().phase.clone();
 
-    let sign_in = sign_in(&mut engine, &env);
-    // Settle the fixture's initial goal projection before watching.
-    let mut setup = Queue::uncapped();
-    engine::finish(&mut engine, &env, &mut setup);
     let watcher = Token::new(14);
     // The delegate cannot touch this query as a row in its own right.
     let query = documents::TaskQuery { executor: Some(documents::ExecutorKind::Procedure), ..parent_query(&engine) };
-    let out = party_step(
-        &mut engine,
-        &env,
-        party::In::Watch {
-            watcher,
-            sign_in,
-            subject: documents::Watched::Query { query },
-            window: documents::Window { rows: 1, after: None },
-        },
-    );
-    let (connector, first) = ask(out);
+    let (connector, first) = watch_query(&mut engine, &env, query, watcher);
     assert_eq!(row_facts(&first).task, PARENT);
     let [before] = row_facts(&first).descendants.as_slice() else { panic!("one descendant") };
     assert_eq!(before.decision, Some(HoldDecision::Task(PARENT)));
-    let mut delivery = Queue::uncapped();
-    engine::step(
-        &mut engine,
-        &env,
-        Event::Connector(
-            connector,
-            jig_domain_contract::Up::Parts(parts::Up::Lines {
-                token: first.token,
-                parts: List::from_boxed(Box::new([parts::MadePart::Nothing])),
-            }),
-        ),
-        &mut delivery,
-    );
-    let Some(Request::Held(Peer::Party(party::Out::Delivery { watcher: named, .. }))) = delivery.pop() else {
-        panic!("a delivered initial part")
-    };
-    assert_eq!(named, watcher);
-    assert!(party_step(&mut engine, &env, party::In::Delivered { watcher }).is_empty());
+    deliver_part(&mut engine, &env, watcher, connector, first.token);
 
     let mut out = Queue::uncapped();
     test_access::step_core(

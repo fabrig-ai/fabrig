@@ -288,7 +288,7 @@ fn a_tracked_task_reads_its_report_and_line_and_opens_its_inbox() {
         subject: jig_client::Watchable::Jig(c::Subject::Inbox {
             window: inbox.window,
             project: None,
-            parts: List::with_capacity(0)
+            parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(wire::NEED_PART)])),
         }),
     })));
     assert!(h.pages.task().unwrap().cards.is_empty());

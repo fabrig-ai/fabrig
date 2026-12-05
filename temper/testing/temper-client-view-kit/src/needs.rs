@@ -180,7 +180,6 @@ fn fixture_with_task(
         );
     }
     let standing = standing.unwrap();
-    let watch = standing;
     let mut opening = Queue::uncapped();
     let address = Address::Inbox { filter };
     if let Some(object) = from_home {
@@ -197,6 +196,7 @@ fn fixture_with_task(
         );
     }
     event(&mut root, Event::Went { place: d::Place::Address(address) }, &mut opening);
+    let watch = cards_watch(&opening).expect("the page opens its card watch");
     let mut decided = None;
     let subject = d::forge::decided::watch(f::PROJECT, &limits().forge).unwrap();
     for request in &opening {
@@ -227,24 +227,10 @@ fn fixture_with_task(
     while let Some(request) = opening.pop() {
         out.push(request);
     }
-    event(
-        &mut root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::Watched {
-                    watch,
-                    event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(documents::inbox(
-                        entries.clone(),
-                        count,
-                        c::Count { value: 0, limited: false },
-                        0,
-                        more,
-                    )))),
-                },
-            },
-        },
-        &mut out,
-    );
+    let inbox = documents::inbox(entries.clone(), count, c::Count { value: 0, limited: false }, 0, more);
+    for inbox_watch in [standing, watch] {
+        deliver_inbox(&mut root, inbox_watch, inbox.clone(), &mut out);
+    }
     while let Some(request) = out.pop() {
         if let d::Request::Unlinked {
             request:
@@ -440,6 +426,30 @@ pub fn decisions_delivered(
         },
         out,
     );
+}
+
+pub(crate) fn inbox_open(request: &d::Request) -> Option<(skein_lib::Token, bool)> {
+    if let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
+        documents::inbox_open(down)
+    } else {
+        None
+    }
+}
+
+/// The card watch is separate from the rail's count: only the page asks for parts.
+#[must_use]
+pub fn cards_watch(opening: &Queue<d::Request>) -> Option<skein_lib::Token> {
+    let mut found = None;
+    for request in opening {
+        if let Some((watch, true)) = inbox_open(request) {
+            found = Some(watch);
+        }
+    }
+    found
+}
+
+pub fn deliver_inbox(root: &mut d::Domain, watch: skein_lib::Token, inbox: c::Inbox, out: &mut Queue<d::Request>) {
+    event(root, Event::Client { event: jig_client::Event::Up { up: documents::inbox_delivery(watch, inbox) } }, out);
 }
 
 pub fn empty_decided_inbox(root: &mut d::Domain, watch: skein_lib::Token, out: &mut Queue<d::Request>) {
@@ -657,24 +667,16 @@ pub fn kinds_owned(
         Event::Went { place: d::Place::Address(Address::Inbox { filter: d::address::Filter::ALL }) },
         &mut out,
     );
-    event(
-        &mut root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::Watched {
-                    watch,
-                    event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(documents::inbox(
-                        entries.clone(),
-                        u32::try_from(values.len()).unwrap(),
-                        c::Count { value: 0, limited: false },
-                        0,
-                        false,
-                    )))),
-                },
-            },
-        },
-        &mut out,
+    let cards = cards_watch(&out).expect("the page opens its card watch");
+    let inbox = documents::inbox(
+        entries.clone(),
+        u32::try_from(values.len()).unwrap(),
+        c::Count { value: 0, limited: false },
+        0,
+        false,
     );
+    deliver_inbox(&mut root, watch, inbox.clone(), &mut out);
+    deliver_inbox(&mut root, cards, inbox, &mut out);
     while let Some(request) = out.pop() {
         if let d::Request::Unlinked {
             request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },

@@ -80,6 +80,10 @@ pub(super) fn fits(tree: &Tree, limits: &skein_ui::Limits) {
 #[expect(clippy::too_many_lines, reason = "one table checks all own phrases and both sources of the tree bound")]
 #[expect(clippy::disallowed_macros, reason = "boundary fixtures format full notice holes and their expected phrases")]
 fn the_trees_fit_their_limits() {
+    // A copy pane at the full u16 width: 64 file rows, 256 KiB of diff,
+    // and up to 16,384 rules with a 4 KiB path and 3 bytes per cell of fill.
+    const PANE_NODES: u32 = 655_920;
+    const PANE_BYTES: u32 = 3_304_428_030;
     let domain = f::limits();
     let bounds = crate::limits(&domain, &skein_ui::Limits::EMPTY, 512).expect("fixture limits fit");
     assert!(skein_ui::valid(&bounds));
@@ -91,10 +95,10 @@ fn the_trees_fit_their_limits() {
     // UTF-8 literals, up to 20 digits per task, and up to three bytes per wire byte.
     let landed = 31 + 20 + title + (3 * forge.standing_offer_prompt_some + 3).max(1);
     let started = 22 + 20 + headline + title + 21 + 21 + 20;
-    let extra_nodes = other_nodes + 16;
+    let extra_nodes = other_nodes + 16 + PANE_NODES;
     let with_tui = skein_ui::Limits {
         nodes: chat.nodes + extra_nodes,
-        text_bytes: chat.text_bytes + other_text + 16 * landed.max(started),
+        text_bytes: chat.text_bytes + other_text + 16 * landed.max(started) + PANE_BYTES,
         bindings: chat.bindings + 1,
         patches: chat.patches + extra_nodes * 4,
         ..chat
@@ -390,6 +394,7 @@ fn the_trees_fit_their_limits() {
         view::signed(
             &mut view,
             &view::Signed { body: view::Body::Launchpad(part), foot },
+            &root,
             &mut skein_lib::Queue::uncapped(),
         );
         fits(view.tree(), &bounds);
@@ -403,6 +408,7 @@ fn the_trees_fit_their_limits() {
     crate::view::signed(
         &mut chat_view,
         &crate::view::Signed { body: crate::view::Body::Chat(part), foot },
+        &root,
         &mut skein_lib::Queue::uncapped(),
     );
     fits(chat_view.tree(), &chat_bounds);

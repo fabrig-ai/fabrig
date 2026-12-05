@@ -1,13 +1,16 @@
 //! Joined task facts for connector rows and in-process pages (jig/docs/design/domain/engine/peers.md, 5.2).
 
+use super::goal;
 use crate::{Core, Limits, documents, reads::Row};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
-use jig_domain_contract::parts::{Descendant, EndedCounts, HoldDecision, RelatedTask, TaskFacts, TaskHold};
+use jig_domain_contract::parts::{
+    Descendant, EndedCounts, HoldDecision, LiveGoal, QuestionNeed, RelatedTask, TaskFacts, TaskHold,
+};
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Map, Queue};
 
-fn hold(row: &tasks::TaskRecord) -> Option<TaskHold> {
+pub(super) fn hold(row: &tasks::TaskRecord) -> Option<TaskHold> {
     match &row.phase {
         tasks::Phase::Held { why, .. } => {
             Some(TaskHold { why: *why, since: row.held_since.unwrap_or(row.phase_since) })
@@ -59,18 +62,37 @@ fn related(limits: &Limits, row: &tasks::TaskRecord) -> RelatedTask {
     }
 }
 
-fn lineage(core: &Core, limits: &Limits, project: u32, mut requester: tasks::Party) -> List<RelatedTask> {
+fn lineage(core: &Core, limits: &Limits, project: u32, mut requester: tasks::Party, live: bool) -> List<RelatedTask> {
     let mut ancestors = List::with_capacity(limits.tasks.depth);
     for _ in 0..limits.tasks.depth {
         let tasks::Party::Task(parent) = requester else { break };
         let Some(parent) = core.tasks.task(parent) else { break };
-        if parent.project != project {
+        if parent.project != project || (live && parent.ended_at.is_some()) {
             break;
         }
         ancestors.push(related(limits, parent)).expect("bounded task depth");
         requester = parent.requester;
     }
     ancestors
+}
+
+pub(super) fn question(
+    core: &Core,
+    limits: &Limits,
+    line: &documents::TaskLine,
+    object: documents::InboxObject,
+) -> Option<Box<QuestionNeed>> {
+    let documents::InboxObject::Question { message } = object else { return None };
+    let ticket = core.tasks.question_ticket(line.chip.number, message)?;
+    let sender = core.tasks.task(ticket.asker)?;
+    if sender.project != line.project || sender.ended_at.is_some() {
+        return None;
+    }
+    Some(Box::new(QuestionNeed {
+        message,
+        sender: related(limits, sender),
+        requester_chain: lineage(core, limits, sender.project, sender.requester, true),
+    }))
 }
 
 fn chain_numbers(chain: &List<RelatedTask>) -> Box<[u64]> {
@@ -88,7 +110,7 @@ fn place(
     chain: &List<RelatedTask>,
 ) -> (Option<u64>, Option<u64>) {
     let gathering = tasks::gathering::executor(executor);
-    let mut goal = if tracked.is_some() && !gathering { Some(task) } else { None };
+    let mut goal = if goal::is_goal(tracked, executor) { Some(task) } else { None };
     let mut milestone = if gathering { Some(task) } else { None };
     for ancestor in chain {
         if tasks::gathering::executor(ancestor.executor) {
@@ -113,7 +135,9 @@ fn hold_decision(core: &Core, row: &tasks::TaskRecord) -> Option<HoldDecision> {
     match row.escalation {
         tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(number), .. } => {
             match core.tasks.task(number) {
-                Some(holder) if holder.project == row.project => Some(HoldDecision::Task(number)),
+                Some(holder) if holder.project == row.project && holder.ended_at.is_none() => {
+                    Some(HoldDecision::Task(number))
+                }
                 Some(_) | None => Some(HoldDecision::OutsideProject),
             }
         }
@@ -126,23 +150,28 @@ fn hold_decision(core: &Core, row: &tasks::TaskRecord) -> Option<HoldDecision> {
     }
 }
 
-fn descendants(core: &Core, row: &tasks::TaskRecord, limits: &Limits) -> List<Descendant> {
+fn descendants(core: &Core, row: &tasks::TaskRecord, limits: &Limits, live_goal: Option<LiveGoal>) -> List<Descendant> {
     let mut facts = List::uncapped();
     let mut pending = Queue::uncapped();
     for &child in &row.delegates {
-        pending.push(child);
+        pending.push((child, live_goal));
     }
     for _ in 0..limits.tasks.tree_tasks {
-        let Some(task) = pending.pop() else { break };
+        let Some((task, inherited_goal)) = pending.pop() else { break };
         let Some(child) = core.tasks.task(task) else { continue };
-        if child.project != row.project {
+        if child.project != row.project || child.ended_at.is_some() {
             continue;
         }
         let hold = hold(child);
         let decision = if hold.is_some() { hold_decision(core, child) } else { None };
-        facts.push(Descendant { task, hold, decision }).expect("bounded tree");
+        let live_goal = if goal::is_goal(child.tracked, child.executor()) {
+            goal::read(core, row.project, task)
+        } else {
+            inherited_goal
+        };
+        facts.push(Descendant { task, hold, decision, live_goal }).expect("bounded tree");
         for &child in &child.delegates {
-            pending.push(child);
+            pending.push((child, live_goal));
         }
     }
     facts
@@ -171,8 +200,9 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
     for (_, child) in &ordered {
         delegates.push(child.clone()).expect("bounded tree");
     }
-    let requester_chain = lineage(core, limits, row.project, row.requester);
+    let requester_chain = lineage(core, limits, row.project, row.requester, false);
     let (goal, milestone) = place(row.number, row.tracked, row.executor(), &requester_chain);
+    let live_goal = current_goal(core, row.project, goal);
     let ended = row.ended_delegates;
     TaskFacts {
         task: row.number,
@@ -183,7 +213,9 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
         requester_name: name(core, row.project, row.requester),
         requester_numbers: chain_numbers(&requester_chain),
         requester_chain,
+        question: None,
         goal,
+        live_goal,
         milestone,
         concluded_at: match row.concluded() {
             Some(value) => Some(value.at),
@@ -196,13 +228,18 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
         live_delegates: core.tasks.live_delegate_count(row),
         ended: EndedCounts { done: ended.done, failed: ended.failed, cancelled: Some(ended.cancelled) },
         spent,
-        descendants: descendants(core, row, limits),
+        descendants: descendants(core, row, limits, live_goal),
     }
 }
 
+fn current_goal(core: &Core, project: u32, number: Option<u64>) -> Option<LiveGoal> {
+    goal::read(core, project, number?)
+}
+
 fn summary(core: &Core, limits: &Limits, row: &tasks::TaskSummary) -> TaskFacts {
-    let requester_chain = lineage(core, limits, row.project, row.requester);
+    let requester_chain = lineage(core, limits, row.project, row.requester, false);
     let (goal, milestone) = place(row.number, row.tracked, row.executor, &requester_chain);
+    let live_goal = current_goal(core, row.project, goal);
     let ended = &row.ended_delegates;
     TaskFacts {
         task: row.number,
@@ -213,7 +250,9 @@ fn summary(core: &Core, limits: &Limits, row: &tasks::TaskSummary) -> TaskFacts 
         requester_name: name(core, row.project, row.requester),
         requester_numbers: chain_numbers(&requester_chain),
         requester_chain,
+        question: None,
         goal,
+        live_goal,
         milestone,
         concluded_at: None,
         pending: Box::new([]),
@@ -301,9 +340,10 @@ fn kept_delegate(limits: &Limits, project: u32, task: u64, row: &Row) -> Option<
 /// A live row left the arena while its history page was in flight. Preserve
 /// the supplied line, but do not invent any of the missing owner facts.
 pub(super) fn from_line(core: &Core, limits: &Limits, line: &documents::TaskLine) -> TaskFacts {
-    let requester_chain = lineage(core, limits, line.project, line.requester);
+    let requester_chain = lineage(core, limits, line.project, line.requester, false);
     let executor = line.chip.details.executor;
     let (goal, milestone) = place(line.chip.number, line.tracked, executor, &requester_chain);
+    let live_goal = current_goal(core, line.project, goal);
     TaskFacts {
         task: line.chip.number,
         root: None,
@@ -316,7 +356,9 @@ pub(super) fn from_line(core: &Core, limits: &Limits, line: &documents::TaskLine
         requester_name: name(core, line.project, line.requester),
         requester_numbers: chain_numbers(&requester_chain),
         requester_chain,
+        question: None,
         goal,
+        live_goal,
         milestone,
         concluded_at: None,
         pending: Box::new([]),

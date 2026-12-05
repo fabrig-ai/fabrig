@@ -1,5 +1,6 @@
 //! client/engine.md and client/testing.md; domain/forge/change/README.md, 2 and domain/forge/change/gates.md, 1 and domain/forge/change/repairs.md and domain/forge/change/drift.md, 1, and domain/forge/change/README.md, 4 and domain/forge/change/gates.md, 2 and domain/forge/change/panel.md, 1.
 //! A task page watches the whole change through CI, its gate and landing.
+//! Repository path rules: temper/docs/design/draft/autonomy-dial.md, 2.
 use jig_client::contract as c;
 use jig_client_kit::harness::{ClientId, Until, World};
 use jig_domain_tasks as tasks;
@@ -19,6 +20,7 @@ use temper_engine_domain as engine;
 
 const REPOSITORY: api::Repository = api::Repository { forge: 1, repository: 7 };
 const BRANCH: &[u8] = b"temper/handed-change";
+const CHANGE_PATH: &[u8] = b"change.txt";
 const BASE: &[u8] = b"main";
 const BUILD: &[u8] = b"build";
 const STEPS: u32 = 200;
@@ -287,6 +289,48 @@ fn landed_page(world: &mut World<Temper, Joint>, person: ClientId, goal: u64, ga
     outcome.callbacks
 }
 
+fn handed_file_change(front: &mut Joint, content: &[u8]) -> (u64, api::Commit) {
+    front.engine.forge.as_mut().expect("story's forge").push_branch_with_file(
+        REPOSITORY.repository,
+        BRANCH,
+        CHANGE_PATH,
+        content,
+    );
+    let api::Answer::Commit(head) = read(front, api::Read::Branch { branch: BRANCH.into() }) else {
+        panic!("pushed branch head")
+    };
+    (fixtures::goal_with_pushed_change(front, BRANCH), head)
+}
+
+fn wait_for_gate(
+    world: &mut World<Temper, Joint>,
+    person: ClientId,
+    goal: u64,
+    panels: &mut Vec<w::ChangePanel>,
+) -> tasks::TaskRecord {
+    for _ in 0..STEPS {
+        if let Some(gate) = gate_task(world.front(), goal) {
+            return gate;
+        }
+        step(world, person, panels);
+    }
+    gate_task(world.front(), goal).expect("gate assigned within the step budget")
+}
+
+fn pass_gate(front: &mut Joint, gate: &tasks::TaskRecord) -> tasks::TaskResult {
+    let verdict = tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() };
+    front.engine.answer(
+        WORKER,
+        gate.number,
+        gate.attempt,
+        0,
+        tasks::End::Finished { result: verdict.clone(), cancel_delegates: false },
+        engine::Parts::none(),
+    );
+    front.engine.settle();
+    verdict
+}
+
 #[test]
 #[expect(clippy::too_many_lines, reason = "the joined story follows CI, its gate, the person's review and landing")]
 fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
@@ -294,19 +338,9 @@ fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
     *world.front() = Joint::with_change_approval(fixtures::SEED, &fixtures::domain_limits());
     fixtures::adopt_copy_ways(world.front(), &[BUILD]);
     let content = "A change ready for review.\nIts checks pass.\nIts owner approves.\n";
-    world.front().engine.forge.as_mut().expect("story's forge").push_branch_with_file(
-        REPOSITORY.repository,
-        BRANCH,
-        b"change.txt",
-        content.as_bytes(),
-    );
-    // The base tree is empty: the new file adds every line and deletes none
-    // (skein/docs/design/testing/fakes/forge.md, 2.2).
+    let (goal, head) = handed_file_change(world.front(), content.as_bytes());
+    // The new file adds every line and deletes none (skein/docs/design/testing/fakes/forge.md, 2.2).
     let size_words = format!("+{} -0 in 1 file", content.lines().count());
-    let api::Answer::Commit(head) = read(world.front(), api::Read::Branch { branch: BRANCH.into() }) else {
-        panic!("pushed branch head")
-    };
-    let goal = fixtures::goal_with_pushed_change(world.front(), BRANCH);
 
     let person =
         world.client_with(fixtures::PARTY, fixtures::task_page(goal), fixtures::domain_limits(), approval_client);
@@ -328,13 +362,7 @@ fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
     assert_eq!(opened.pull.commit, head);
     assert_eq!(opened.pull.merged, None);
 
-    for _ in 0..STEPS {
-        if gate_task(world.front(), goal).is_some() {
-            break;
-        }
-        step(&mut world, person, &mut panels);
-    }
-    let gate = gate_task(world.front(), goal).expect("gate assigned within the step budget");
+    let gate = wait_for_gate(&mut world, person, goal, &mut panels);
     let checked = facts(world.front(), goal);
     assert_eq!(checked.pull.number, opened.pull.number);
     assert_eq!(checked.pull.commit, head);
@@ -365,16 +393,7 @@ fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
     panel_waiting_for_gate(panels.last().expect("gate panel"), &checked);
     gate_page(&mut world, person, goal, gate.number, checked.pull.number, panels.last().expect("gate panel"));
 
-    let verdict = tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() };
-    world.front().engine.answer(
-        WORKER,
-        gate.number,
-        gate.attempt,
-        0,
-        tasks::End::Finished { result: verdict.clone(), cancel_delegates: false },
-        engine::Parts::none(),
-    );
-    world.front().engine.settle();
+    let verdict = pass_gate(world.front(), &gate);
     for _ in 0..STEPS {
         step(&mut world, person, &mut panels);
     }
@@ -455,6 +474,50 @@ fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
     finished(document, goal, landed.pull.number);
     panels_landed(&panels, goal, head, &opened, &checked, merge);
     quiet(&mut world, person, goal, panels.last().expect("landed panel"), callbacks);
+}
+
+#[test]
+fn a_repository_path_rule_waits_for_an_owners_approval() {
+    use temper_engine_domain_forge::change_way::WAY_RULE_SCOPE;
+
+    const PATH_RULE: &[u8] = br"
+[[defaults.sets]]
+name = 'reviewed'
+patterns = ['change.txt']
+[[defaults.rules]]
+sets = ['reviewed']
+ci = true
+up_to_date = true
+approvals = [{ role = 0, people = 1, freshness = 'clean' }]
+";
+    let mut world = fixtures::world(fixtures::SEED);
+    *world.front() = Joint::with_change_landing(fixtures::SEED, &fixtures::domain_limits());
+    let [(repository, path, catalog), way, _] = fixtures::landing_way_files();
+    let catalog = [catalog, PATH_RULE].concat();
+    fixtures::adopt_client_ways(world.front(), &[BUILD], &[(repository, path, &catalog), way]);
+    let (goal, _) = handed_file_change(world.front(), b"An edit covered by the repository's rule.\n");
+    let person = world.client(fixtures::PARTY, fixtures::task_page(goal));
+    let mut panels = Vec::new();
+    let gate = wait_for_gate(&mut world, person, goal, &mut panels);
+    let _ = pass_gate(world.front(), &gate);
+
+    for _ in 0..STEPS {
+        step(&mut world, person, &mut panels);
+        if panels.last().is_some_and(|panel| {
+            matches!(panel.step, w::Step::Queued(_)) && panel.approvals.iter().any(|line| line.remaining.is_some())
+                || matches!(panel.step, w::Step::Landed(_))
+        }) {
+            break;
+        }
+    }
+    let waiting = panels.last().expect("change panel");
+    let [line] = waiting.approvals.as_slice() else { panic!("one repository approval: {waiting:?}") };
+    assert_eq!(line.scope, WAY_RULE_SCOPE);
+    assert_eq!(line.role, jig_domain_people::Role::Owner.number());
+    assert_eq!(line.required, 1);
+    assert_eq!(line.remaining, Some(1));
+    assert!(matches!(waiting.step, w::Step::Queued(_)), "change waits for the owner's review: {waiting:?}");
+    assert_eq!(facts(world.front(), goal).pull.merged, None);
 }
 
 // client/forge/README.md, 4.1: one plain size chip on the approval card under Needs you.

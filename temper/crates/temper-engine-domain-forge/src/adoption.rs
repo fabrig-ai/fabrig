@@ -15,6 +15,7 @@ pub struct WorkDescription {
     pub way: Box<[u8]>,
     pub source: Box<[u8]>,
     pub ignored: Box<[Box<[u8]>]>,
+    pub lands_first: bool,
 }
 
 /// A delegate accept's pinned inputs (temper/docs/design/domain/copies/offers.md, 3.2).
@@ -26,12 +27,21 @@ pub struct DelegateOpening {
     pub documents: Option<api::Commit>,
 }
 
-/// Where an admitted accept is working; the plan is held only until act one commits.
+/// Where an admitted multi-act accept is working; the plan is held until its first act commits.
 #[derive(Hash, Debug)]
 pub struct MilestoneOpening {
     pub holder: u64,
     pub offer: u32,
     pub plan: Option<Box<crate::MilestoneStart>>,
+    pub landing: Option<Box<crate::HandedOffer>>,
+    pub work: Option<MilestoneWork>,
+}
+
+/// The fresh delegate's document input until its creation answers in this decision.
+#[derive(Hash, Debug)]
+pub enum MilestoneWork {
+    Gathering { documents: Option<api::Commit> },
+    Delegate { documents: Option<api::Commit> },
 }
 
 #[derive(Hash, Debug)]
@@ -285,6 +295,23 @@ impl Domain {
         finish(self, env, request, pending, outcome, out);
     }
 
+    /// Commit the preliminary update before starting the dependent work.
+    pub fn preliminary_update(
+        &mut self,
+        env: &Env<Limits>,
+        offer: &crate::HandedOffer,
+        task: u64,
+        out: &mut Queue<Request>,
+    ) -> Result<(), crate::LandRefusal> {
+        let update = super::domain::copy_repair::validate(self, offer, task)?;
+        super::domain::copy_repair::accept(self, env, task, update, out);
+        Ok(())
+    }
+
+    pub fn link_preliminary(&mut self, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
+        super::domain::copy_branch::link(self, offer, task, out);
+    }
+
     /// Retain the refusal and (if possible) replace the standing offer in the same decision.
     #[expect(clippy::too_many_arguments, reason = "the keyed application envelope accompanies the refusal")]
     pub fn refuse_stale_offer(
@@ -364,11 +391,8 @@ impl Domain {
     pub fn opening_offer(&self, request: Token) -> Option<&crate::HandedOffer> {
         match self.application.pending.get(&request)?.opening.as_ref()? {
             Opening::Offer(offer) => Some(offer),
-            Opening::Change
-            | Opening::Ways { .. }
-            | Opening::Delegate(_)
-            | Opening::Milestone(_)
-            | Opening::Work(_) => None,
+            Opening::Milestone(start) => start.landing.as_deref(),
+            Opening::Change | Opening::Ways { .. } | Opening::Delegate(_) | Opening::Work(_) => None,
         }
     }
 
@@ -650,8 +674,10 @@ pub(crate) fn answered(
                     ApplicationOutcome::OfferStarted { task: first, after: start.after, goals: Box::default() }
                 }
                 Opening::Milestone(_) => unreachable!("the engine answers the milestone accept"),
-                Opening::Work(WorkDescription { way, source, ignored }) => {
-                    ApplicationOutcome::Work(crate::WorkOutcome::Started { task: first, way, source, ignored })
+                Opening::Work(WorkDescription { way, source, ignored, lands_first }) => {
+                    let task =
+                        if lands_first { first.checked_add(1).expect("the batch made both roots") } else { first };
+                    ApplicationOutcome::Work(crate::WorkOutcome::Started { task, way, source, ignored })
                 }
             };
             finish(d, env, request, pending, answer, out);

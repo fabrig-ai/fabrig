@@ -2304,11 +2304,10 @@ fn home_watches_decided_while_open() {
                 &Watchable::Jig(c::Subject::Inbox {
                     window: f.root.pages().inbox().unwrap().window,
                     project: None,
-                    parts: List::with_capacity(0),
+                    parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(wire::NEED_PART)])),
                 }),
             )
-            .or(f.rail)
-            .expect("party-wide inbox watch");
+            .expect("party-wide card watch with need parts");
             let mut rows = List::with_capacity(1);
             rows.push(f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, project, 0)).unwrap();
             let out = f::inbox_entries(&mut f.root, watch, rows);
@@ -3589,17 +3588,33 @@ fn dashboard_work_counts_each_placed_card_and_uses_whole_milestone_facts() {
     }
 }
 
-#[test]
-fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
-    use jig_client_protocol_wire::{HoldCategory, HoldCategoryPlaced};
+fn work_with_live_goal() -> (Fixture, Token, c::TaskLine) {
     let (mut f, opening, label) = work_opening();
     deliver_progress_lists(&mut f, &opening, label, false, None);
     deliver_progress_changes(&mut f, &opening, &progress_changes(0));
     let goals = task_list_watch(&opening, wire::GOAL_PART);
-    let mut goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    let goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    (f, goals, goal)
+}
+
+#[test]
+fn dashboard_work_counts_an_unheld_closing_goal_as_moving() {
+    let (mut f, goals, mut goal) = work_with_live_goal();
+    goal.chip.phase = c::Phase::Idle;
+    goal.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
+    work_goal(&mut goal, None, w::GoalClosing::Closing, None);
+    work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
+    check_work_tile(&f, ONE, &[(WorkState::Moving, ONE)]);
+}
+
+#[test]
+fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
+    use jig_client_protocol_wire::{HoldCategory, HoldCategoryPlaced};
+    let (mut f, goals, mut goal) = work_with_live_goal();
     let waiting =
         c::ChipPhase::Waiting { dependencies: List::from_boxed(Box::new([PROGRESS_DONE])), more: false, holds: false };
     let placed = c::HoldCategory::Placed { hold: TILE_WORK };
+    let failed_landing = w::AttentionForgeHeld { since: PROGRESS_WALL.as_nanos(), hold: w::Hold::Failed };
     for (phase, closing, attention, expected) in [
         (waiting.clone(), w::GoalClosing::Landing, None, WorkState::Landing),
         (waiting, w::GoalClosing::Closing, None, WorkState::Waiting),
@@ -3614,6 +3629,18 @@ fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
             w::GoalClosing::None,
             Some(held_part(PROGRESS_ACTIVE, HoldCategory::EffectFailed)),
             WorkState::Stuck,
+        ),
+        (
+            c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 },
+            w::GoalClosing::None,
+            Some(w::Attention::ForgeHeld(failed_landing.clone())),
+            WorkState::Stuck,
+        ),
+        (
+            c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 },
+            w::GoalClosing::None,
+            Some(w::Attention::ForgeHeldRepairing(failed_landing)),
+            WorkState::Repairing,
         ),
     ] {
         if let c::ChipPhase::Held { reason, .. } = phase {
@@ -4013,44 +4040,43 @@ fn dashboard_keeps_the_running_total_separate_from_all_six_phases() {
 }
 
 #[test]
-fn dashboard_bins_landings_from_the_viewers_local_midnight() {
-    const ZONE: i32 = 60;
-    const LOCAL_MIDNIGHT: u64 = TILE_NOW - 60 * TILE_MINUTE;
-    const NOW: u64 = LOCAL_MIDNIGHT + (18 * 60 + 24) * TILE_MINUTE;
-    const READ_AT: u64 = LOCAL_MIDNIGHT + (18 * 60 + 7) * TILE_MINUTE;
-    let previous_day = LOCAL_MIDNIGHT - 10 * TILE_MINUTE;
+fn dashboard_bins_landings_in_the_viewers_last_24_clock_hours() {
+    use home::dashboard::{Landed, Read};
+
+    const ZONE: i32 = 330; // UTC+05:30, so an hour starts at :30 UTC.
+    const HOUR: u64 = 60 * TILE_MINUTE;
+    const CURRENT: u64 = TILE_NOW - 330 * TILE_MINUTE; // 00:00 local.
+    const FIRST: u64 = CURRENT - 23 * HOUR;
+    const NEXT: u64 = CURRENT + HOUR;
+    const READ_AT: u64 = FIRST + 9 * HOUR + 40 * TILE_MINUTE;
+    const ALL_LANDINGS: u64 = 7;
+    const IN_WINDOW: u32 = 5; // One landing leaves and one enters at the tick.
+    const BEFORE: [u32; 24] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
+    const AFTER: [u32; 24] = [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1];
     let mut fixture = enter_skipped();
     fixture.root.set_zone_minutes(ZONE);
-    let mut status = crate::tests::fixtures::status::document(5, 0, None);
-    status.recent_main = List::from_boxed(Box::new([
-        previous_day,
-        LOCAL_MIDNIGHT + 30 * TILE_MINUTE,
-        LOCAL_MIDNIGHT + (9 * 60 + 10) * TILE_MINUTE,
-        LOCAL_MIDNIGHT + (9 * 60 + 40) * TILE_MINUTE,
-        LOCAL_MIDNIGHT + (18 * 60 + 19) * TILE_MINUTE,
-    ]));
-    for (read, expected) in [(READ_AT, Some(home::dashboard::Read { hour: 18, since: 1 })), (previous_day, None)] {
+    let mut status = crate::tests::fixtures::status::document(ALL_LANDINGS, 0, None);
+    status.recent_main = List::from_boxed(Box::new([FIRST - 1, FIRST, READ_AT - 1, READ_AT, CURRENT, NEXT - 1, NEXT]));
+    for (read, [before_read, after_read]) in [
+        (READ_AT, [Some(Read { hour: 9, since: 2 }), Some(Read { hour: 8, since: 3 })]),
+        (FIRST - 1, [None, None]),
+        (NEXT, [None, Some(Read { hour: 23, since: 0 })]),
+    ] {
         status.read = Some(read);
         status_document(&mut fixture, &status);
-        assert_eq!(
-            tile_facts(&fixture, Wall::from_nanos(NOW)).today,
-            Some(home::dashboard::Today {
-                count: 4,
-                hours: [1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
-                read: expected,
-                midnight: Some(Wall::from_nanos(LOCAL_MIDNIGHT + TILE_DAY)),
-            })
-        );
+        for (now, next, hours, read) in [(NEXT - 1, NEXT, BEFORE, before_read), (NEXT, NEXT + HOUR, AFTER, after_read)]
+        {
+            assert_eq!(
+                tile_facts(&fixture, Wall::from_nanos(now)).landed,
+                Some(Landed { count: IN_WINDOW, hours, read, next_hour: Some(Wall::from_nanos(next)) })
+            );
+        }
     }
 }
 
 #[test]
 fn a_close_repair_changes_work_without_reclassifying_the_tasks_census() {
-    let (mut f, opening, label) = work_opening();
-    deliver_progress_lists(&mut f, &opening, label, false, None);
-    deliver_progress_changes(&mut f, &opening, &progress_changes(0));
-    let goals = task_list_watch(&opening, wire::GOAL_PART);
-    let mut goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    let (mut f, goals, mut goal) = work_with_live_goal();
     let summary = running_summary(&[], 0, 0);
     deliver_summary(&mut f, c::ProjectSummary { stuck: 1, ..summary.clone() });
     let close_attention = temper_fixtures::client_documents::close_attention;

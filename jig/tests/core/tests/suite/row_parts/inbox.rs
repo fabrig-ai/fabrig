@@ -64,6 +64,82 @@ fn task(row: &d::InboxEntry) -> u64 {
     chip.number
 }
 
+fn call(world: &mut World, run: (u64, u64), completion: u32, op: jig::ops::Op) {
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
+        ReplyTo::new(Token::new(7000 + u64::from(completion))),
+        op,
+        None,
+    ));
+}
+
+fn ask_question(world: &mut World, run: (u64, u64), completion: u32, to: u64, words: &[u8]) -> u64 {
+    call(
+        world,
+        run,
+        completion,
+        jig::ops::Op::Message { task: to, kind: tasks::MessageKind::Question, words: words.into() },
+    );
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, .. })) = world.answers.last() else {
+        panic!("a question sent to the conversation: {:?}", world.answers.last());
+    };
+    *message
+}
+
+#[test]
+fn each_question_to_the_same_conversation_has_its_own_sender_and_chain() {
+    const SEED: u64 = 1235;
+    const LIVE_TASKS: u32 = 3;
+    let (mut config, mut limits) = jig_core_world::peers::fixture(SEED, 0);
+    config.core.parts = root::parts::kinds();
+    config.core.person_answers = true;
+    config.core.seed_projects[0].policy.policy.roles[0].authority.budget.spend = 100;
+    limits.engine.fleet.slots = LIVE_TASKS;
+    limits.engine.tasks.inbox_messages = 8;
+    limits.engine.tasks.inbox_bytes = 1024;
+    jig_core_world::peers::journal(&mut limits);
+    let mut world = World::new(Setup { seed: SEED, configuration: Some(config), limits, ..Setup::default() });
+    world.client_peer = Some(ClientPeer::default());
+    let chat = world.assignments[0];
+    let agent = tasks::Executor::Agent { charter: 1 };
+    let mut first = fixtures::member(&world, agent, b"First sender");
+    first.authority.budget.spend = 40;
+    let first = fixtures::delegate(&mut world, chat, 1, first);
+    let first_run = world.assignments.iter().find(|run| run.0 == first).copied().expect("first sender assigned");
+    let mut second = fixtures::member(&world, agent, b"Second sender");
+    second.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    let second = fixtures::delegate(&mut world, first_run, 1, second);
+    let second_run = world.assignments.iter().find(|run| run.0 == second).copied().expect("second sender assigned");
+    call(&mut world, first_run, 2, jig::ops::Op::Introduce { left: chat.0, right: second });
+    let direct = ask_question(&mut world, first_run, 3, chat.0, b"A direct question?");
+    let nested = ask_question(&mut world, second_run, 1, chat.0, b"A nested question?");
+
+    world.domain.script_parts();
+    watch(&mut world, WATCHER, Some(PROJECT), &[4]);
+    let (connector, ask) = world.domain.take_parts().expect("one parts ask");
+    assert_eq!(ask.rows.iter().map(|line| line.chip.number).collect::<Vec<_>>(), [chat.0, chat.0]);
+    assert_eq!(ask.facts.len(), 2);
+    answer(&mut world, connector, &ask);
+    let doc = inbox(&world, WATCHER);
+    assert_eq!(doc.needs.len(), 2);
+    for (row, facts) in doc.needs.iter().zip(&ask.facts) {
+        assert_eq!(task(row), chat.0);
+        let d::InboxObject::Question { message } = row.object else { panic!("question need") };
+        let question = facts.question.as_ref().expect("question's own facts");
+        assert_eq!(question.message, message);
+        let chain = question.requester_chain.iter().map(|row| row.number).collect::<Vec<_>>();
+        if message == direct {
+            assert_eq!(question.sender.number, first);
+            assert_eq!(chain, [chat.0]);
+        } else {
+            assert_eq!(message, nested);
+            assert_eq!(question.sender.number, second);
+            assert_eq!(chain, [first, chat.0]);
+        }
+    }
+    close(&mut world, WATCHER);
+}
+
 #[test]
 fn inbox_batches_only_live_needs_per_connector_and_puts_parts_back_in_subject_order() {
     let (mut world, tasks) = needs_world(1231);
@@ -74,6 +150,7 @@ fn inbox_batches_only_live_needs_per_connector_and_puts_parts_back_in_subject_or
     for ask in [&one, &two] {
         let lines: Vec<_> = ask.rows.iter().map(|row| (row.chip.number, row.project, row.ended_at)).collect();
         assert_eq!(lines, tasks.map(|number| (number, PROJECT, None)));
+        assert!(ask.facts.iter().all(|facts| facts.question.is_none()), "person tasks have no question facts");
     }
     assert_eq!(one.kinds.iter().map(|kind| kind.kind).collect::<Vec<_>>(), [2, 1]);
     assert_eq!(two.kinds.iter().map(|kind| kind.kind).collect::<Vec<_>>(), [4]);

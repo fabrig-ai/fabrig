@@ -5,18 +5,66 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
-use skein_lib::{Decimal, List, bytes::concat};
+use skein_lib::{
+    Decimal, List,
+    bytes::{concat, copy_of, hex_digit},
+};
 use skein_ui::phrases::Hole;
 use temper_client_domain::{
     Address, Domain,
-    forge::words::lossy,
+    forge::{forges::State, words::lossy},
     pages::{
         Act,
         chat::{Accept, Accepted, Chat, Copy},
+        home::{self, Repository},
     },
 };
 use temper_client_protocol_wire::v1 as w;
 use temper_client_view_parts::{common::home::number_word, copy_offers};
+
+pub(super) struct RepositoryName {
+    pub name: Box<[u8]>,
+    pub branch: Option<Box<[u8]>>,
+}
+
+// The first line and the changes pane name the same home repository and base (copy.md, 3 and 10).
+pub(super) fn repository(root: &Domain, chat: &Chat) -> Option<RepositoryName> {
+    let project = match chat.task(root.client()) {
+        Some(task) => task.project,
+        None => root.pages().project()?,
+    };
+    if let Repository::In { owner, name } = home::repository(root, project) {
+        let branch = landing_branch(root, project, &owner, &name);
+        Some(RepositoryName { name, branch })
+    } else {
+        Some(RepositoryName { name: foot::project_name(root, Some(project))?, branch: None })
+    }
+}
+
+fn landing_branch(root: &Domain, project: u32, owner: &[u8], name: &[u8]) -> Option<Box<[u8]>> {
+    let State::Rows(rows) = root.forges() else { return None };
+    for row in rows {
+        for repository in &row.repositories {
+            if repository.project == project
+                && repository.owner.as_ref() == owner
+                && repository.name.as_ref() == name
+                && let Some(branch) = &repository.landing
+            {
+                return Some(copy_of(branch));
+            }
+        }
+    }
+    None
+}
+
+pub(super) fn base_label(copy: &w::CopyAnswer) -> [u8; 7] {
+    let mut base = [0; 7];
+    for (at, digit) in base.iter_mut().enumerate() {
+        let byte = *copy.base.get(at / 2).expect("the base holds a full object id");
+        *digit = hex_digit(if at % 2 == 0 { byte >> 4 } else { byte });
+    }
+    base
+}
 
 fn chat_on(root: &Domain) -> Option<&Chat> {
     let Address::Chat { .. } = root.pages().address() else { return None };
@@ -139,6 +187,7 @@ pub(super) fn list(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
         .expect("else fits after the offers");
     Some(Options {
         style: look::OFFER,
+        path: None,
         why: None,
         name: head.clone(),
         head: Some(head),

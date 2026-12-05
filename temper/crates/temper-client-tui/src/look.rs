@@ -59,6 +59,18 @@ pub const RUN_OFF: Style = Style { owner: OWNER, token: 37 };
 pub const OFFER: Style = Style { owner: OWNER, token: 38 };
 pub const STRONG: Style = Style { owner: OWNER, token: 39 };
 pub const EMPHASIS: Style = Style { owner: OWNER, token: 40 };
+pub const NEED_PATH: Style = Style { owner: OWNER, token: 41 };
+pub const CODE: Style = Style { owner: OWNER, token: 42 };
+pub const CODE_BLOCK: Style = Style { owner: OWNER, token: 43 };
+pub const KEYWORD: Style = Style { owner: OWNER, token: 44 };
+pub const STRING: Style = Style { owner: OWNER, token: 45 };
+pub const COMMENT: Style = Style { owner: OWNER, token: 46 };
+pub const ADDED: Style = Style { owner: OWNER, token: 47 };
+pub const REMOVED: Style = Style { owner: OWNER, token: 48 };
+pub const LINK_LABEL: Style = Style { owner: OWNER, token: 49 };
+pub const QUOTE: Style = Style { owner: OWNER, token: 50 };
+pub const HUNK_RULE: Style = Style { owner: OWNER, token: 51 };
+pub const TURN_MARK: Style = Style { owner: OWNER, token: 52 };
 pub const NAMES: Names<'static> = Names {
     owner: OWNER,
     prefix: b"tui",
@@ -104,6 +116,18 @@ pub const NAMES: Names<'static> = Names {
         b"tui-offer",
         b"tui-strong",
         b"tui-emphasis",
+        b"tui-path",
+        b"tui-code",
+        b"tui-code-block",
+        b"tui-keyword",
+        b"tui-string",
+        b"tui-comment",
+        b"tui-added",
+        b"tui-removed",
+        b"tui-link",
+        b"tui-quote",
+        b"tui-hunk-rule",
+        b"tui-turn-mark",
     ],
     regions: &[
         b"tui-top",

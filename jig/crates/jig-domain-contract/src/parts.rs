@@ -145,6 +145,15 @@ pub struct TaskHold {
     pub since: Wall,
 }
 
+/// A live goal in the row's project, with its current hold and live closer.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct LiveGoal {
+    pub task: u64,
+    pub hold: Option<TaskHold>,
+    /// The goal's closer, only while live in the same project.
+    pub closer: Option<u64>,
+}
+
 /// A task in a requester chain or among direct delegates.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RelatedTask {
@@ -174,6 +183,16 @@ pub struct EndedCounts {
 /// How many of a gathering's delegates a parts ask can show as task lines.
 pub const DELEGATE_LINES: usize = 16;
 
+/// A question need's sender, distinct from the task the need links to
+/// (jig/docs/design/domain/engine/views.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct QuestionNeed {
+    pub message: u64,
+    pub sender: RelatedTask,
+    /// Nearest requester first, stopping outside the project's live tasks.
+    pub requester_chain: List<RelatedTask>,
+}
+
 /// The in-process facts alongside a task line. They are not in the client line
 /// (jig/docs/design/domain/engine/peers.md, 5.2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -188,9 +207,14 @@ pub struct TaskFacts {
     pub requester_name: Option<Box<[u8]>>,
     /// Nearest requester first, within the visible project.
     pub requester_chain: List<RelatedTask>,
+    /// Set only for a question need with a live sender in the project.
+    pub question: Option<Box<QuestionNeed>>,
     /// Kept ancestry, even where retention left no words for an ancestor.
     pub requester_numbers: Box<[u64]>,
+    /// Placement, which may name a goal no longer live.
     pub goal: Option<u64>,
+    /// Facts only when the nearest goal is live in this project.
+    pub live_goal: Option<LiveGoal>,
     pub milestone: Option<u64>,
     pub concluded_at: Option<Wall>,
     /// Exact waiting-on task numbers in engine order, independent of the visible line limit.
@@ -217,6 +241,8 @@ pub struct Descendant {
     pub hold: Option<TaskHold>,
     /// Absent when the current hold has no waiting holder or rejection.
     pub decision: Option<HoldDecision>,
+    /// The descendant's own nearest goal, not necessarily the selected row's.
+    pub live_goal: Option<LiveGoal>,
 }
 
 /// The decision on a descendant's current hold, without identities outside the project's tasks.

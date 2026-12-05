@@ -55,6 +55,7 @@ pub fn limits() -> Limits {
         Limits {
             forge: forge::Limits { field_bytes: 256, checks: 8 },
             client,
+            launchpad: 0,
             row_uses: 8,
             window_bytes: None,
             opening: crate::limits::Opening::Weight,
@@ -327,6 +328,13 @@ pub fn inbox_home_with_limits(filter: crate::address::Filter, limits: &Limits) -
     (root, watch.expect("temper's inbox watch"))
 }
 pub fn inbox_entries(root: &mut crate::Domain, watch: Token, rows: List<contract::InboxEntry>) -> Queue<Request> {
+    inbox_entries_on(root, &[watch], rows)
+}
+pub fn inbox_entries_on(
+    root: &mut crate::Domain,
+    watches: &[Token],
+    rows: List<contract::InboxEntry>,
+) -> Queue<Request> {
     let limits = limits();
     let mut out = Queue::uncapped();
     let inbox = {
@@ -343,16 +351,16 @@ pub fn inbox_entries(root: &mut crate::Domain, watch: Token, rows: List<contract
             false,
         )
     };
-    crate::step(
-        root,
-        &env(&limits),
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::Watched { watch, event: WatchEvent::Delivered(Delivery::Inbox(Box::new(inbox))) },
-            },
-        },
-        &mut out,
-    );
+    let env = env(&limits);
+    let event = |watch, inbox| Event::Client {
+        event: jig_client::Event::Up { up: crate::tests::documents::inbox_delivery(watch, inbox) },
+    };
+    if let Some((last, rest)) = watches.split_last() {
+        for watch in rest {
+            crate::step(root, &env, event(*watch, inbox.clone()), &mut out);
+        }
+        crate::step(root, &env, event(*last, inbox), &mut out);
+    }
     out
 }
 pub fn inbox_entry(

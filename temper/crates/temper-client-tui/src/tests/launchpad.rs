@@ -771,8 +771,8 @@ fn returning_to_home_never_restarts_the_wait() {
             tui.step(Told::Went);
             frame_at(&mut view, &mut tui, &root, end);
         }
-        // A returned Home lacks LeftOff's answers. Even a wall adjustment cannot restart the wait.
-        assert!(!d::pages::launchpad::answered(&root, PROJECT));
+        // The wait stays ended even if the first Home reached the bound before answering.
+        assert_eq!(d::pages::launchpad::answered(&root, PROJECT), end == NOW);
         frame_at(&mut view, &mut tui, &root, NOW);
         assert_eq!(tui.launchpad_deadline(), None);
         f::find(view.tree(), Role::Paragraph, b"Start");
@@ -1205,7 +1205,7 @@ fn draw_for(
     foot.needs = d::pages::needs::Count { count: needs, cut: false };
     foot.closed = if part.project.is_some() { Some("Claude Opus 5.5 · high".as_bytes().into()) } else { None };
     let mut view = f::view_of(words);
-    view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(part), foot }, &mut Queue::uncapped());
+    view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(part), foot }, root, &mut Queue::uncapped());
     view
 }
 fn draw_states(failures: &mut List<&'static str>, mut words: crate::words::Words) {
@@ -1664,7 +1664,6 @@ fn the_left_off_chats_are_ordered_and_bounded() {
                 goal(20, 0, PARTY, false),
             ],
         );
-        assert!(root.pages().goals().is_some(), "fixture reads goals");
         let part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
         assert_eq!(usize::try_from(part.left_off.len()).unwrap(), expected.len(), "{name}");
         for (row, (task, kind)) in part.left_off.iter().zip(expected) {
@@ -2531,7 +2530,7 @@ fn other_projects_alone_do_not_add_a_row_or_walk() {
     assert!(!crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     assert_eq!(foot::read(&root, &tui, &f::words(), NOW).needs.count, 0);
     tui.step(Told::Walk { first: None });
-    assert!(foot::lists::walk(&root, &tui, &f::words()).is_none());
+    assert!(foot::read(&root, &tui, &f::words(), NOW).list.is_none());
 }
 
 #[test]
@@ -2548,7 +2547,7 @@ fn the_quiet_line_counts_and_walks_only_hello() {
     assert!(crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     let object = c::ObjectKey::Question { task: CHAT, message: 1 };
     tui.step(Told::Walk { first: None });
-    let prompt = foot::lists::walk(&root, &tui, &words).unwrap();
+    let prompt = foot::read(&root, &tui, &words, NOW).list.unwrap();
     assert_eq!(prompt.head.as_deref(), Some(b"comma or semicolon?".as_slice()));
     assert_eq!(prompt.items.last().unwrap().event, crate::Event::Walk { object, step: crate::WalkStep::Next });
     tui.step(Told::Walked { object });

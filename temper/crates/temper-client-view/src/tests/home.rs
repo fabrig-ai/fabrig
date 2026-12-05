@@ -15,12 +15,16 @@ pub(super) fn group_view(root: &d::Domain, browser: bool) -> crate::View {
 }
 
 fn home_view_at(root: &d::Domain, browser: bool, now: skein_lib::Wall) -> crate::View {
+    let mut view = new_home_view(browser);
+    crate::build(&mut view, root, now, &mut Queue::uncapped());
+    view
+}
+
+fn new_home_view(browser: bool) -> crate::View {
     let words = if browser { f::browser_words() } else { f::words() };
     let domain = home_limits();
     let limits = crate::Limits::of(&domain, &words).unwrap();
-    let mut view = crate::View::new(&limits, &domain, words, f::FORGE);
-    crate::build(&mut view, root, now, &mut Queue::uncapped());
-    view
+    crate::View::new(&limits, &domain, words, f::FORGE)
 }
 
 #[test]
@@ -2152,30 +2156,24 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool) -
         (root, Some(standing))
     };
     let mut opening = drive(&mut root, d::Event::Went { place: d::Place::Address(address.clone()) });
-    if let Some(watch) = standing {
+    if let Some(standing) = standing {
         let mut entries = List::with_capacity(u32::from(question));
         for object in objects {
             entries.push(super::documents::entry(*object, f::PROJECT, 1, f::NOW, None)).unwrap();
         }
-        let mut reads = drive(
-            &mut root,
-            d::Event::Client {
-                event: jig_client::Event::Up {
-                    up: Up::Watched {
-                        watch,
-                        event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(super::documents::inbox(
-                            entries,
-                            u32::from(question),
-                            c::Count { value: 0, limited: false },
-                            0,
-                            false,
-                        )))),
-                    },
+        let cards = f::needs::cards_watch(&opening).expect("the page opens its card watch");
+        let inbox =
+            super::documents::inbox(entries, u32::from(question), c::Count { value: 0, limited: false }, 0, false);
+        for watch in [standing, cards] {
+            let mut reads = drive(
+                &mut root,
+                d::Event::Client {
+                    event: jig_client::Event::Up { up: super::documents::inbox_delivery(watch, inbox.clone()) },
                 },
-            },
-        );
-        while let Some(request) = reads.pop() {
-            opening.push(request);
+            );
+            while let Some(request) = reads.pop() {
+                opening.push(request);
+            }
         }
     }
     let mut delivered = false;
@@ -3607,10 +3605,12 @@ fn check_work_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
     }
 }
 
-const WORK_STUCK_TITLE: &str = "temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it.";
+const WORK_STUCK_TITLE: &str = "it is held and cannot move on its own. Someone needs to decide what happens next.";
+const WORK_REPAIRING_TITLE: &str =
+    "temper is handling a problem before landing without waiting for someone outside the work.";
 
 #[test]
-fn dashboard_work_titles_keep_only_the_non_budget_clauses() {
+fn dashboard_work_shows_the_same_stuck_title_with_or_without_budgets() {
     use crate::look::{HOME_TILE_WORK_SIGNAL as SIGNAL, HOME_TILE_WORK_STATE as STATE};
     use w::GoalClosing::None as NotLanding;
     const NEEDS_TASK: u64 = 10;
@@ -3622,12 +3622,16 @@ fn dashboard_work_titles_keep_only_the_non_budget_clauses() {
         work_tile_goal(STUCK_TASK, active, NotLanding, Some(hold)),
     ];
     let mut root = work_tile_root(&goals, &[c::ObjectKey::Question { task: NEEDS_TASK, message: 1 }]);
-    for (budgets, needs, stuck) in [
-        (c::Budgets::On, "a question, an approval or funds that only you can give.", WORK_STUCK_TITLE),
-        (c::Budgets::Off, "a question or an approval that only you can give.", NO_BUDGET_STUCK_TITLE),
+    for (budgets, needs) in [
+        (c::Budgets::On, "a question, an approval or funds that only you can give."),
+        (c::Budgets::Off, "a question or an approval that only you can give."),
     ] {
         f::set_fixture_budgets(&mut root, budgets);
-        check_work_styles(&f::browser_page_view(&root), &[(needs, &[STATE, SIGNAL]), (stuck, &[STATE, SIGNAL])], true);
+        check_work_styles(
+            &f::browser_page_view(&root),
+            &[(needs, &[STATE, SIGNAL]), (WORK_STUCK_TITLE, &[STATE, SIGNAL])],
+            true,
+        );
         check_work_terminal(&root, "2", &["needs you 1", "stuck 1"]);
     }
 }
@@ -3635,8 +3639,28 @@ fn dashboard_work_titles_keep_only_the_non_budget_clauses() {
 const NO_BUDGET_STUCK_TITLE: &str =
     "temper stopped it after repeated failures or a failed step. Nothing moves until someone releases or cancels it.";
 
+const WORK_RED_TITLE: &str = "after it landed, tests on main went red and were blamed on it; it owes their repair.";
+
 #[test]
-fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order() {
+fn dashboard_work_draws_red_as_an_unaccented_ring() {
+    use crate::look::{HOME_TILE_WORK_REPAIRING as RING, HOME_TILE_WORK_STATE as STATE};
+    const GOAL: u64 = 10;
+    let goal = work_tile_goal(
+        GOAL,
+        c::ChipPhase::Active(c::RunStage::Idle),
+        w::GoalClosing::None,
+        Some(w::Attention::Reds(w::AttentionReds { owed: 1 })),
+    );
+    let root = work_tile_root(&[goal], &[]);
+    let mut view = status_view(&root, true);
+    let lines = ["red after landing 1"];
+    check_tile(&mut view, "Work", "1", &lines, WORK_ADDRESS, true);
+    check_work_styles(&view, &[(WORK_RED_TITLE, &[STATE, RING])], false);
+    check_work_terminal(&root, "1", &lines);
+}
+
+#[test]
+fn dashboard_work_selects_priority_then_count_and_keeps_display_order() {
     use crate::look::{
         HOME_TILE_NARROW_ONLY as NARROW, HOME_TILE_WIDE_ONLY as WIDE, HOME_TILE_WORK_LANDING as LANDING,
         HOME_TILE_WORK_REPAIRING as REPAIR, HOME_TILE_WORK_SIGNAL as SIGNAL, HOME_TILE_WORK_STATE as STATE,
@@ -3661,26 +3685,39 @@ fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order(
         (&waiting, NotLanding, None),
         (&paused, NotLanding, None),
     ];
-    let signals: [(&str, &[skein_ui::Style]); 4] = [
+    let signals: [(&str, &[skein_ui::Style]); 3] = [
         ("a question, an approval or funds that only you can give.", &[STATE, SIGNAL]),
         (WORK_STUCK_TITLE, &[STATE, SIGNAL]),
         (
             "one of its goals gave up and ended failed; someone decides whether to retry, drop or change it.",
             &[STATE, SIGNAL, WIDE],
         ),
-        ("tests went red on main after it landed, and were blamed on it; a repair is owed.", &[STATE, SIGNAL, WIDE]),
     ];
-    let repairing: (&str, &[skein_ui::Style]) = (
-        "before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself.",
-        &[STATE, REPAIR, WIDE],
-    );
+    let red: (&str, &[skein_ui::Style]) = (WORK_RED_TITLE, &[STATE, REPAIR, WIDE]);
+    let repairing: (&str, &[skein_ui::Style]) = (WORK_REPAIRING_TITLE, &[STATE, REPAIR, WIDE]);
     let landing: (&str, &[skein_ui::Style]) =
         ("all its work is built, and it is going into main.", &[STATE, LANDING, WIDE]);
+    let wide_other: (&str, &[skein_ui::Style]) = ("", &[WIDE]);
     for (counts, count, last_lines, tail_styles) in [
-        // Exactly six states, then overflow with a largest count and with a tie.
-        ([1_u32, 1, 2, 1, 3, 5, 0, 0, 0], "13", ["repairing 3", "landing 5", "other 11"], [repairing, landing]),
-        ([1, 1, 2, 1, 3, 5, 3, 1, 3], "20", ["landing 5", "other 10", "other 18"], [landing, ("", &[WIDE])]),
-        ([1, 1, 2, 1, 3, 3, 3, 1, 3], "18", ["repairing 3", "other 10", "other 16"], [repairing, ("", &[WIDE])]),
+        // Exactly six states, then overflow with a low red count and with a tie.
+        (
+            [1_u32, 1, 2, 1, 3, 5, 0, 0, 0],
+            "13",
+            ["red after landing 1", "repairing 3", "landing 5", "other 11"],
+            [red, repairing, landing],
+        ),
+        (
+            [1, 1, 2, 1, 3, 5, 3, 1, 3],
+            "20",
+            ["repairing 3", "landing 5", "other 8", "other 18"],
+            [repairing, landing, wide_other],
+        ),
+        (
+            [1, 1, 2, 3, 3, 3, 3, 1, 1],
+            "18",
+            ["red after landing 3", "repairing 3", "other 8", "other 16"],
+            [red, repairing, wide_other],
+        ),
     ] {
         let mut goals = List::with_capacity(MAX_GOALS);
         for ((phase, closing, attention), size) in cases.iter().zip(counts) {
@@ -3691,12 +3728,12 @@ fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order(
         }
         let root = work_tile_root(goals.as_slice(), &[c::ObjectKey::Question { task: FIRST, message: 1 }]);
         let mut view = status_view(&root, true);
-        let [fifth, sixth, narrow_other] = last_lines;
-        let lines = ["needs you 1", "stuck 1", "failed 2", "red on main 1", fifth, sixth, narrow_other];
+        let [fourth, fifth, sixth, narrow_other] = last_lines;
+        let lines = ["needs you 1", "stuck 1", "failed 2", fourth, fifth, sixth, narrow_other];
         check_tile(&mut view, "Work", count, &lines, WORK_ADDRESS, true);
-        let [needs, stuck, failed, red] = signals;
-        let [fifth, sixth] = tail_styles;
-        check_work_styles(&view, &[needs, stuck, failed, red, fifth, sixth, ("", &[NARROW])], true);
+        let [needs, stuck, failed] = signals;
+        let [fourth, fifth, sixth] = tail_styles;
+        check_work_styles(&view, &[needs, stuck, failed, fourth, fifth, sixth, ("", &[NARROW])], true);
         check_work_terminal(&root, count, &lines[..WIDE_LINES]);
     }
 }
@@ -4066,12 +4103,13 @@ fn dashboard_never_draws_the_blocked_tile() {
             .filter(|node| node.role == Role::Link)
             .map(|node| node.name.as_deref().unwrap())
             .collect();
-        assert_eq!(links.as_ref(), [b"Work".as_slice(), b"Tasks", b"Landing queue", b"Landed today"]);
+        assert_eq!(links.as_ref(), [b"Work".as_slice(), b"Tasks", QUEUE_LABEL.as_bytes(), LANDED_LABEL.as_bytes()]);
     }
 }
 
 const QUEUE_ADDRESS: Address = Address::Changes { project: f::PROJECT };
 const QUEUE_LABEL: &str = "Landing queue";
+const LANDED_LABEL: &str = "Landed, last 24 h";
 const QUEUE_ROW_LIMIT: u32 = 32; // ChangesPanel's row limit in small (forge/records.md, 9).
 const QUEUE_FIRST_TASK: u64 = TILE_WORK + 2;
 
@@ -4411,54 +4449,65 @@ fn landing_queue_styles_the_branch_and_clips_only_long_names() {
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the view test inspects every hour in the semantic tree")]
-fn dashboard_draws_the_local_days_bars_since_a_same_day_read() {
-    const ZONE: i32 = 60;
-    const MIDNIGHT: u64 = STATUS_NOW - 60 * STATUS_MINUTE;
-    const NOW: u64 = MIDNIGHT + (18 * 60 + 24) * STATUS_MINUTE;
-    const READ_AT: u64 = MIDNIGHT + (18 * 60 + 7) * STATUS_MINUTE;
-    const YESTERDAY: u64 = MIDNIGHT - 10 * STATUS_MINUTE;
-    const COUNTS: [u64; 24] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
-    const PEAK: u64 = 2;
-    for (read, lines, first_good_hour) in [(READ_AT, &["1 since you read it"][..], 18), (YESTERDAY, &[][..], 24)] {
+fn dashboard_redraws_the_rolling_landed_tile_each_local_hour() {
+    use skein_lib::Wall;
+
+    const ZONE: i32 = 330; // UTC+05:30, so an hour starts at :30 UTC.
+    const HOUR: u64 = 60 * STATUS_MINUTE;
+    const NEXT: u64 = STATUS_NOW - 330 * STATUS_MINUTE; // 00:00 local.
+    const CURRENT: u64 = NEXT - HOUR;
+    const FIRST: u64 = CURRENT - 23 * HOUR;
+    const READ_AT: u64 = FIRST + 9 * HOUR;
+    const BEFORE: [u64; 24] = [2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
+    const AFTER: [u64; 24] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1];
+    for (read, in_window) in [(READ_AT, true), (FIRST - 1, false)] {
         let mut status = dashboard_status();
         status.read = Some(read);
-        status.recent_main = List::from_boxed(Box::new([
-            YESTERDAY,
-            MIDNIGHT + 30 * STATUS_MINUTE,
-            MIDNIGHT + (9 * 60 + 10) * STATUS_MINUTE,
-            MIDNIGHT + (9 * 60 + 40) * STATUS_MINUTE,
-            MIDNIGHT + (18 * 60 + 19) * STATUS_MINUTE,
-        ]));
+        status.recent_main = List::from_boxed(Box::new([FIRST - 1, FIRST, FIRST + 1, READ_AT, CURRENT, NEXT]));
+        status.previous = None;
+        status.last_main = None; // No wake from the queue's elapsed span.
         let mut root = status_home(status, true, false, false);
         root.set_zone_minutes(ZONE);
         for browser in [true, false] {
-            let mut view = home_view_at(&root, browser, skein_lib::Wall::from_nanos(NOW));
-            check_tile(&mut view, "Landed today", "4", lines, Address::Changes { project: f::PROJECT }, browser);
-            let tree = view.tree();
-            let tile = subtree(tree, main_find(tree, Role::Link, b"Landed today"));
-            let bars: Box<[_]> = tile.iter().filter(|node| node.role == Role::Meter).collect();
-            if browser {
-                let number = styled(tree, crate::look::HOME_TILE_LANDED_NUMBER);
-                assert!(tile.contains(number), "Landed today's number has the good look");
-                assert!(number.styles.as_slice().contains(&crate::look::HOME_TILE_NUMBER));
-                let direct = children(tile);
-                let [_, _, foot] = direct.as_ref() else { panic!("Landed today has a label, count and foot") };
-                assert_eq!(foot.styles.as_slice(), &[crate::look::HOME_TILE_FOOT]);
-                let parts = children(subtree(tree, foot.id));
-                let [hours, caption] = parts.as_ref() else { panic!("the chart always reserves a caption row") };
-                assert_eq!(hours.styles.as_slice(), &[crate::look::HOME_TILE_HOURS]);
-                assert_eq!(caption.styles.as_slice(), &[crate::look::HOME_TILE_LINE, crate::look::HOME_TILE_CAPTION]);
-                assert_eq!(caption.text.is_empty(), lines.is_empty());
-                assert_eq!(bars.len(), COUNTS.len());
-                for (hour, (bar, count)) in bars.into_iter().zip(COUNTS).enumerate() {
-                    assert_eq!(bar.fraction, Some(skein_ui::Fraction { done: count, total: PEAK }));
+            let mut view = new_home_view(browser);
+            for (now, next, count, caption, counts, peak, first_good) in [
+                (NEXT - 1, NEXT, "4", "1 since you read it", BEFORE, 2, 9),
+                // Home's clock refreshes every minute, ahead of the next chart tick.
+                (NEXT, NEXT + STATUS_MINUTE, "3", "2 since you read it", AFTER, 1, 8),
+            ] {
+                crate::build(&mut view, &root, Wall::from_nanos(now), &mut Queue::uncapped());
+                let lines = if in_window { core::slice::from_ref(&caption) } else { &[] };
+                check_tile(&mut view, LANDED_LABEL, count, lines, QUEUE_ADDRESS, browser);
+                assert_eq!(view.next_change(), Some(Wall::from_nanos(next)));
+                let tree = view.tree();
+                let tile = subtree(tree, dashboard_tile(tree, LANDED_LABEL.as_bytes()));
+                let bars: Box<[_]> = tile.iter().filter(|node| node.role == Role::Meter).collect();
+                if browser {
+                    let number = styled(tree, crate::look::HOME_TILE_LANDED_NUMBER);
+                    assert!(tile.contains(number), "the landed count has the good look");
+                    assert!(number.styles.as_slice().contains(&crate::look::HOME_TILE_NUMBER));
+                    let direct = children(tile);
+                    let [_, _, foot] = direct.as_ref() else { panic!("the landed tile has a label, count and foot") };
+                    assert_eq!(foot.styles.as_slice(), &[crate::look::HOME_TILE_FOOT]);
+                    let parts = children(subtree(tree, foot.id));
+                    let [hours, caption] = parts.as_ref() else { panic!("the chart always reserves a caption row") };
+                    assert_eq!(hours.styles.as_slice(), &[crate::look::HOME_TILE_HOURS]);
                     assert_eq!(
-                        bar.styles.as_slice().contains(&crate::look::HOME_TILE_AFTER_READ),
-                        hour >= first_good_hour
+                        caption.styles.as_slice(),
+                        &[crate::look::HOME_TILE_LINE, crate::look::HOME_TILE_CAPTION]
                     );
+                    assert_eq!(caption.text.is_empty(), lines.is_empty());
+                    assert_eq!(bars.len(), counts.len());
+                    for (hour, (bar, count)) in bars.into_iter().zip(counts).enumerate() {
+                        assert_eq!(bar.fraction, Some(skein_ui::Fraction { done: count, total: peak }));
+                        assert_eq!(
+                            bar.styles.as_slice().contains(&crate::look::HOME_TILE_AFTER_READ),
+                            in_window && hour >= first_good
+                        );
+                    }
+                } else {
+                    assert!(bars.is_empty(), "the terminal does not draw the bars");
                 }
-            } else {
-                assert!(bars.is_empty(), "the terminal does not draw the bars");
             }
         }
     }
@@ -4519,7 +4568,7 @@ fn dashboard_summary_refusal_leaves_the_other_tiles_drawn_and_linked() {
         absent(&words, "stuck 1");
         assert_action(&mut view, Role::Link, b"Tasks", d::pages::Act::Go { address: tasks_address() });
         check_tile(&mut view, QUEUE_LABEL, "4", &["4 waiting", "main moved 1 h ago"], QUEUE_ADDRESS, browser);
-        check_tile(&mut view, "Landed today", "0", &[], QUEUE_ADDRESS, browser);
+        check_tile(&mut view, LANDED_LABEL, "0", &[], QUEUE_ADDRESS, browser);
     }
 }
 
@@ -4634,23 +4683,23 @@ fn all_home_keeps_inbox_decisions_findings_and_follows_refusals_separate() {
 }
 
 #[test]
-fn home_draws_close_repair_with_a_ring_but_no_signal() {
+fn dashboard_work_shows_the_same_repairing_title_for_holds_and_close_checks() {
     use crate::look::{HOME_TILE_WORK_REPAIRING as REPAIR, HOME_TILE_WORK_STATE as STATE};
     use temper_fixtures::client_documents::close_attention;
     const GOAL: u64 = 10;
-    const REPAIR_TITLE: &str =
-        "before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself.";
-    for current in [true, false] {
-        let goal = work_tile_goal(
-            GOAL,
-            c::ChipPhase::Active(c::RunStage::Idle),
-            w::GoalClosing::Closing,
-            Some(close_attention(current)),
-        );
+    let active = c::ChipPhase::Active(c::RunStage::Idle);
+    let held = c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 };
+    let failed = w::AttentionForgeHeld { since: STATUS_NOW, hold: w::Hold::Failed };
+    for (phase, closing, attention) in [
+        (held, w::GoalClosing::None, w::Attention::ForgeHeldRepairing(failed)),
+        (active.clone(), w::GoalClosing::Closing, close_attention(true)),
+        (active, w::GoalClosing::Closing, close_attention(false)),
+    ] {
+        let goal = work_tile_goal(GOAL, phase, closing, Some(attention));
         let root = work_tile_root(&[goal], &[]);
         let mut view = status_view(&root, true);
         check_tile(&mut view, "Work", "1", &["repairing 1"], WORK_ADDRESS, true);
-        check_work_styles(&view, &[(REPAIR_TITLE, &[STATE, REPAIR])], false);
+        check_work_styles(&view, &[(WORK_REPAIRING_TITLE, &[STATE, REPAIR])], false);
         check_work_terminal(&root, "1", &["repairing 1"]);
     }
 }

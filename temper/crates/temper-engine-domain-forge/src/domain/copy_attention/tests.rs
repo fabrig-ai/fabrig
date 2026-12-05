@@ -69,6 +69,7 @@ fn attendance_evicts_the_oldest_renewal_at_sixty_four_chats() {
 
 fn offer(kept_at: Wall) -> CopyOffer {
     CopyOffer {
+        landing: None,
         kept_at,
         goals: Box::new([]),
         documents: None,

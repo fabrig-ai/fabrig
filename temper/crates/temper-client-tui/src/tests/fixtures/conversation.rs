@@ -123,6 +123,37 @@ pub(in crate::tests) enum CopyRead {
 pub(in crate::tests) struct CopyFixture {
     pub read: CopyRead,
     pub home: Option<(&'static [u8], Option<&'static [u8]>)>,
+    pub base: Option<Box<w::CopyChangesShown>>,
+    pub turn: Option<Box<w::CopyChangesShown>>,
+}
+
+impl CopyFixture {
+    pub fn new(read: CopyRead, home: Option<(&'static [u8], Option<&'static [u8]>)>) -> Self {
+        Self { read, home, base: None, turn: None }
+    }
+
+    pub fn span(&self, since: w::CopySince) -> Option<&w::CopyChangesShown> {
+        match since {
+            w::CopySince::Base => self.base.as_deref(),
+            w::CopySince::Turn => self.turn.as_deref(),
+        }
+    }
+}
+
+pub(in crate::tests) fn copy_changes_up(
+    read: skein_lib::Token,
+    request: &w::CopyChangesRead,
+    shown: &w::CopyChangesShown,
+) -> jig_client::Up {
+    let mut result = shown.clone();
+    if !request.diff
+        && let w::CopyChangesShown::Changes(changes) = &mut result
+    {
+        changes.diff = Box::default();
+        changes.diff_cut = None;
+    }
+    let record = w::Record::encode(&w::CopyChangesAnswer { result }, &w::CEILINGS).unwrap();
+    jig_client::Up::ReadDone { read, result: jig_client::Readout::Family { family: wire::FORGE, record: Some(record) } }
 }
 
 #[expect(clippy::struct_excessive_bools, reason = "fixture flags independently supply chat, prompt and document facts")]
@@ -275,7 +306,14 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
     );
     step(&mut root, Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Served { served: true } } });
     let mut out = Queue::uncapped();
-    let mut me = f::me(&[if input.copy.is_some() { b"hello" } else { b"Hello" }]);
+    let project_name = match &input.copy {
+        Some(copy) => match copy.home {
+            Some((name, _branch)) => name,
+            None => b"hello",
+        },
+        None => b"Hello",
+    };
+    let mut me = f::me(&[project_name]);
     me.budgets = input.budgets;
     if input.session || input.asking || input.draft {
         let mut template = crate::tests::foot::template(if input.session { 6 } else { 5 });
@@ -673,6 +711,10 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
                         Some(result) => Some(jig_client::Up::ReadDone { read, result }),
                         None => None,
                     }
+                } else if let w::Read::CopyChanges(request) = &reading.read {
+                    let Some(copy) = &input.copy else { continue };
+                    let Some(shown) = copy.span(request.since.clone()) else { continue };
+                    Some(copy_changes_up(read, request, shown))
                 } else {
                     None
                 }

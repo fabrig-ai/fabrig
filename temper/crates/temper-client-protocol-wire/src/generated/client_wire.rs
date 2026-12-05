@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x0f, 0x0e, 0xaf, 0xc3, 0x89, 0xb0, 0x07, 0xed, 0x61, 0x25, 0xa1, 0x78, 0x37, 0x5d, 0x5b, 0x50, 0x0f, 0xfd, 0x20,
-    0x7c, 0x38, 0x9e, 0x98, 0xa4, 0x4f, 0x40, 0x8d, 0xb5, 0xb5, 0x00, 0x8e, 0x5c,
+    0x0d, 0x64, 0x21, 0x14, 0x47, 0x7d, 0x88, 0xd4, 0x8a, 0x09, 0x9f, 0xbf, 0x42, 0x2c, 0x35, 0x94, 0x50, 0x28, 0x9c,
+    0x24, 0x91, 0x92, 0x55, 0x62, 0x16, 0xa1, 0x4d, 0xc2, 0x33, 0x76, 0x29, 0xb2,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -399,6 +399,7 @@ pub struct Limits {
     pub milestone_goal_line: u32,
     pub milestone_goal_headline_some: u32,
     pub milestone_part_goals: u32,
+    pub need_part_path: u32,
     pub changes_attending_title: u32,
     pub changes_panel_landing: u32,
     pub changes_panel_queues: u32,
@@ -880,6 +881,7 @@ pub const CEILINGS: Limits = Limits {
     milestone_goal_line: 16_384,
     milestone_goal_headline_some: 512,
     milestone_part_goals: 16,
+    need_part_path: 4,
     changes_attending_title: 256,
     changes_panel_landing: 1_024,
     changes_panel_queues: 32,
@@ -1361,6 +1363,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "milestone_goal_line",
     "milestone_goal_headline_some",
     "milestone_part_goals",
+    "need_part_path",
     "changes_attending_title",
     "changes_panel_landing",
     "changes_panel_queues",
@@ -1846,6 +1849,7 @@ impl Limits {
             self.milestone_goal_line,
             self.milestone_goal_headline_some,
             self.milestone_part_goals,
+            self.need_part_path,
             self.changes_attending_title,
             self.changes_panel_landing,
             self.changes_panel_queues,
@@ -2332,6 +2336,7 @@ impl Limits {
             milestone_goal_line: self.milestone_goal_line.min(most),
             milestone_goal_headline_some: self.milestone_goal_headline_some.min(most),
             milestone_part_goals: self.milestone_part_goals.min(most),
+            need_part_path: self.need_part_path.min(most),
             changes_attending_title: self.changes_attending_title.min(most),
             changes_panel_landing: self.changes_panel_landing.min(most),
             changes_panel_queues: self.changes_panel_queues.min(most),
@@ -2826,6 +2831,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::MILESTONE_GOAL_LINE,
     paths::MILESTONE_GOAL_HEADLINE,
     paths::MILESTONE_PART_GOALS,
+    paths::NEED_PART_PATH,
     paths::CHANGES_ATTENDING_TITLE,
     paths::CHANGES_PANEL_LANDING,
     paths::CHANGES_PANEL_QUEUES,
@@ -4644,9 +4650,14 @@ pub mod paths {
     pub const CHANGE_PART_ATTENTION: Path = Path::new("ChangePart.attention");
     pub const CHANGE_PART_VERSION: Path = Path::new("ChangePart (version)");
     pub const CHANGE_PART_TAIL: Path = Path::new("ChangePart (tail)");
+    pub const NEED_NODE_KIND_TAG: Path = Path::new("NeedNodeKind (tag)");
+    pub const NEED_NODE_TASK: Path = Path::new("NeedNode.task");
+    pub const NEED_NODE_KIND: Path = Path::new("NeedNode.kind");
+    pub const NEED_NODE_TAIL: Path = Path::new("NeedNode (tail)");
     pub const NEED_PART_REQUESTER: Path = Path::new("NeedPart.requester");
     pub const NEED_PART_MILESTONE: Path = Path::new("NeedPart.milestone");
     pub const NEED_PART_GOAL: Path = Path::new("NeedPart.goal");
+    pub const NEED_PART_PATH: Path = Path::new("NeedPart.path");
     pub const NEED_PART_VERSION: Path = Path::new("NeedPart (version)");
     pub const NEED_PART_TAIL: Path = Path::new("NeedPart (tail)");
     pub const CHANGES_ATTENDING_TASK: Path = Path::new("ChangesAttending.task");
@@ -37150,6 +37161,8 @@ pub enum Attention {
     Repairing(AttentionRepairing),
     Reds(AttentionReds),
     CloseRepairing(Box<AttentionClose>),
+    HeldRepairing(AttentionHeld),
+    ForgeHeldRepairing(AttentionForgeHeld),
 }
 
 // Record: Attention.
@@ -37162,7 +37175,9 @@ impl Attention {
         skein_codec::bounds::Node::Named("AttentionReds"),
         skein_codec::bounds::Node::Named("AttentionClose"),
         skein_codec::bounds::Node::Boxed { item: 5, size: size_of::<AttentionClose>() },
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 6] },
+        skein_codec::bounds::Node::Named("AttentionHeld"),
+        skein_codec::bounds::Node::Named("AttentionForgeHeld"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -37198,6 +37213,8 @@ impl Record for Attention {
             Self::Repairing(value) => { field::put(out, &[3], paths::ATTENTION_TAG)?; value.write(limits, out) },
             Self::Reds(value) => { field::put(out, &[4], paths::ATTENTION_TAG)?; value.write(limits, out) },
             Self::CloseRepairing(value) => { field::put(out, &[5], paths::ATTENTION_TAG)?; value.write(limits, out) },
+            Self::HeldRepairing(value) => { field::put(out, &[6], paths::ATTENTION_TAG)?; value.write(limits, out) },
+            Self::ForgeHeldRepairing(value) => { field::put(out, &[7], paths::ATTENTION_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -37210,7 +37227,9 @@ impl Record for Attention {
             3 => Ok(Self::Repairing(AttentionRepairing::read(limits, reader)?)),
             4 => Ok(Self::Reds(AttentionReds::read(limits, reader)?)),
             5 => Ok(Self::CloseRepairing(Box::new(AttentionClose::read(limits, reader)?))),
-            6..=u8::MAX => Err(Problem { path: paths::ATTENTION_TAG, reason: skein_codec::Reason::Tag }),
+            6 => Ok(Self::HeldRepairing(AttentionHeld::read(limits, reader)?)),
+            7 => Ok(Self::ForgeHeldRepairing(AttentionForgeHeld::read(limits, reader)?)),
+            8..=u8::MAX => Err(Problem { path: paths::ATTENTION_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -37641,12 +37660,148 @@ impl Record for ChangePart {
     }
 }
 
+// Type: NeedNodeKind.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum NeedNodeKind {
+    Build,
+    Repair,
+    Resolution,
+    Change,
+    Goal,
+    Milestone,
+    Chat,
+    Task,
+}
+
+// Record: NeedNodeKind.
+impl NeedNodeKind {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for NeedNodeKind {
+    type Limits = Limits;
+    const TAIL: Path = paths::NEED_NODE_KIND_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NeedNodeKind")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NeedNodeKind")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Build => field::put(out, &[0], paths::NEED_NODE_KIND_TAG),
+            Self::Repair => field::put(out, &[1], paths::NEED_NODE_KIND_TAG),
+            Self::Resolution => field::put(out, &[2], paths::NEED_NODE_KIND_TAG),
+            Self::Change => field::put(out, &[3], paths::NEED_NODE_KIND_TAG),
+            Self::Goal => field::put(out, &[4], paths::NEED_NODE_KIND_TAG),
+            Self::Milestone => field::put(out, &[5], paths::NEED_NODE_KIND_TAG),
+            Self::Chat => field::put(out, &[6], paths::NEED_NODE_KIND_TAG),
+            Self::Task => field::put(out, &[7], paths::NEED_NODE_KIND_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::NEED_NODE_KIND_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Build),
+            1 => Ok(Self::Repair),
+            2 => Ok(Self::Resolution),
+            3 => Ok(Self::Change),
+            4 => Ok(Self::Goal),
+            5 => Ok(Self::Milestone),
+            6 => Ok(Self::Chat),
+            7 => Ok(Self::Task),
+            8..=u8::MAX => Err(Problem { path: paths::NEED_NODE_KIND_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: NeedNode.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct NeedNode {
+    pub task: u64,
+    pub kind: NeedNodeKind,
+}
+
+// Record: NeedNode.
+impl NeedNode {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("NeedNodeKind"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for NeedNode {
+    type Limits = Limits;
+    const TAIL: Path = paths::NEED_NODE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NeedNode")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NeedNode")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::NEED_NODE_TASK)?;
+        field::write(field::Nested, &self.kind, limits, out, paths::NEED_NODE_KIND)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::NEED_NODE_TASK)?,
+            kind: field::read(field::Nested, limits, reader, paths::NEED_NODE_KIND)?,
+        })
+    }
+}
+
 // Type: NeedPart.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct NeedPart {
     pub requester: Option<ChangeFrom>,
     pub milestone: Option<ChangeFrom>,
     pub goal: Option<ChangeFrom>,
+    pub path: List<NeedNode>,
 }
 
 // Record: NeedPart.
@@ -37658,11 +37813,13 @@ impl NeedPart {
         skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Named("ChangeFrom"),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5] },
+        skein_codec::bounds::Node::Named("NeedNode"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, need_part_path), item: 6, size: size_of::<NeedNode>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 41;
+    pub const ENCODED_AT_ZERO: u64 = 45;
 }
 
 impl Record for NeedPart {
@@ -37691,6 +37848,7 @@ impl Record for NeedPart {
         field::write(field::Optional { item: field::Nested }, &self.requester, limits, out, paths::NEED_PART_REQUESTER)?;
         field::write(field::Optional { item: field::Nested }, &self.milestone, limits, out, paths::NEED_PART_MILESTONE)?;
         field::write(field::Optional { item: field::Nested }, &self.goal, limits, out, paths::NEED_PART_GOAL)?;
+        field::write(field::Sequence { limit: limits.need_part_path.min(CEILINGS.need_part_path), minimum: 9, item: field::Nested }, &self.path, limits, out, paths::NEED_PART_PATH)?;
         Ok(())
     }
 
@@ -37700,6 +37858,7 @@ impl Record for NeedPart {
             requester: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NEED_PART_REQUESTER)?,
             milestone: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NEED_PART_MILESTONE)?,
             goal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NEED_PART_GOAL)?,
+            path: field::read(field::Sequence { limit: limits.need_part_path.min(CEILINGS.need_part_path), minimum: 9, item: field::Nested }, limits, reader, paths::NEED_PART_PATH)?,
         })
     }
 }
@@ -45350,6 +45509,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "MoveWork", nodes: MoveWork::SHAPE },
     skein_codec::bounds::Declaration { name: "MovedHead", nodes: MovedHead::SHAPE },
     skein_codec::bounds::Declaration { name: "NamePast", nodes: NamePast::SHAPE },
+    skein_codec::bounds::Declaration { name: "NeedNode", nodes: NeedNode::SHAPE },
+    skein_codec::bounds::Declaration { name: "NeedNodeKind", nodes: NeedNodeKind::SHAPE },
     skein_codec::bounds::Declaration { name: "NeedPart", nodes: NeedPart::SHAPE },
     skein_codec::bounds::Declaration { name: "NewForge", nodes: NewForge::SHAPE },
     skein_codec::bounds::Declaration { name: "NotDrawn", nodes: NotDrawn::SHAPE },
@@ -45959,6 +46120,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.milestone_goal_line,
     CEILINGS.milestone_goal_headline_some,
     CEILINGS.milestone_part_goals,
+    CEILINGS.need_part_path,
     CEILINGS.changes_attending_title,
     CEILINGS.changes_panel_landing,
     CEILINGS.changes_panel_queues,

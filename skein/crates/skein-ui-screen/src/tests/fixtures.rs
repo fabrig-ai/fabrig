@@ -52,6 +52,15 @@ pub fn theme() -> Theme {
         heading: Paint { bold: true, ..Paint::NONE },
         strong: Some(OPTION),
         emphasis: Some(BLUE),
+        code: None,
+        block: None,
+        keyword: None,
+        string: None,
+        comment: None,
+        added: None,
+        removed: None,
+        link: None,
+        quote: None,
         regions: Box::new([
             RegionLook {
                 region: TOP,
@@ -285,6 +294,70 @@ pub fn theme() -> Theme {
         glyphs: Glyphs { focus: '>', mask: '●' },
     }
 }
+pub fn markdown_theme() -> Theme {
+    const CODE: Style = Style { owner: OWNER, token: 12 };
+    const BLOCK: Style = Style { owner: OWNER, token: 13 };
+    const LINK: Style = Style { owner: OWNER, token: 14 };
+    const QUOTE: Style = Style { owner: OWNER, token: 15 };
+    const KEYWORD: Style = Style { owner: OWNER, token: 16 };
+    const STRING: Style = Style { owner: OWNER, token: 17 };
+    const COMMENT: Style = Style { owner: OWNER, token: 18 };
+    const ADDED: Style = Style { owner: OWNER, token: 19 };
+    const REMOVED: Style = Style { owner: OWNER, token: 20 };
+    const CODE_PAINT: Paint = Paint { fore: Some(Rgb { red: 255, green: 0, blue: 255 }), ..Paint::NONE };
+    const LINK_PAINT: Paint = Paint { fore: Some(Rgb { red: 0, green: 255, blue: 255 }), ..Paint::NONE };
+    const MARK_PAINT: Paint = Paint { fore: Some(Rgb { red: 0, green: 255, blue: 0 }), ..Paint::NONE };
+    const BASE: StyleLook = StyleLook {
+        style: CODE,
+        paint: CODE_PAINT,
+        align: Align::Start,
+        band: false,
+        label: true,
+        mark: None,
+        described: None,
+        option_description_indent: None,
+        active_name: None,
+        focused_value: None,
+        spaced: false,
+    };
+    let mut theme = theme();
+    theme.code = Some(CODE);
+    theme.block = Some(BLOCK);
+    theme.link = Some(LINK);
+    theme.quote = Some(QUOTE);
+    theme.keyword = Some(KEYWORD);
+    theme.string = Some(STRING);
+    theme.comment = Some(COMMENT);
+    theme.added = Some(ADDED);
+    theme.removed = Some(REMOVED);
+    theme.styles = Box::new([
+        BASE,
+        StyleLook {
+            style: BLOCK,
+            paint: BLUE_PAINT,
+            mark: Some(Mark { glyph: '│', paint: MARK_PAINT, gap: 0 }),
+            ..BASE
+        },
+        StyleLook { style: LINK, paint: LINK_PAINT, described: Some(DIM), ..BASE },
+        StyleLook {
+            style: QUOTE,
+            paint: RED_PAINT,
+            mark: Some(Mark { glyph: '│', paint: MARK_PAINT, gap: 1 }),
+            ..BASE
+        },
+        StyleLook { style: KEYWORD, paint: fore(255, 192, 0), ..BASE },
+        StyleLook { style: STRING, paint: fore(64, 224, 255), ..BASE },
+        StyleLook { style: COMMENT, paint: fore(128, 128, 128), ..BASE },
+        StyleLook { style: ADDED, paint: fore(0, 192, 64), ..BASE },
+        StyleLook { style: REMOVED, paint: fore(224, 64, 64), ..BASE },
+    ]);
+    theme
+}
+
+const fn fore(red: u8, green: u8, blue: u8) -> Paint {
+    Paint { fore: Some(Rgb { red, green, blue }), ..Paint::NONE }
+}
+
 pub fn binding() -> Binding {
     Binding { owner: OWNER, token: Token::new(1) }
 }

@@ -15,12 +15,14 @@ mod branches;
 #[path = "copies/chats.rs"]
 mod chats;
 #[path = "copies/delegate.rs"]
-mod delegate;
+pub(crate) mod delegate;
 pub(crate) use delegate::hearing::accepted_goal;
 #[path = "copies/exits.rs"]
 mod exits;
 #[path = "copies/holdings.rs"]
 mod holdings;
+#[path = "copies/land_first.rs"]
+mod land_first;
 
 #[path = "copies/milestone.rs"]
 mod milestone;
@@ -48,7 +50,7 @@ fn stock_bounds() -> jig_domain_link::Bounds {
     bounds
 }
 
-fn host_stock(world: &mut World) {
+pub(in crate::forge_routes) fn host_stock(world: &mut World) {
     world.send(protocol::hello_with(CHANNEL, 0, 2, stock_bounds(), Box::new([])));
 }
 
@@ -66,7 +68,7 @@ pub(crate) fn offer_for_test(world: &mut World, run: &engine::Assignment, way: &
     number
 }
 
-fn first_turn(world: &mut World, task: u64) -> engine::Assignment {
+pub(in crate::forge_routes) fn first_turn(world: &mut World, task: u64) -> engine::Assignment {
     for _ in 0..BOUND {
         if let Some(run) = world.assigned.iter().find(|run| run.task == task) {
             return run.clone();

@@ -3,6 +3,7 @@ mod date;
 mod diff;
 pub(crate) mod fixtures;
 mod flow;
+mod highlight;
 mod log;
 mod look;
 mod markdown;

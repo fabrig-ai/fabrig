@@ -81,7 +81,7 @@ TOML, at most 65,536 bytes, its keys at format 1:
 |---|---|---|
 | `format` | an integer from 1 (7) | 1 |
 | `offer` | an array of names (4), at least one, none twice: the ways the project offers, for every start; those with `takes` are the chat's exits, in this order (`way-file.md`, 4.4) | a fault |
-| `default` | a name `offer` holds whose way takes no `diff`: the way an unnamed start with words alone takes (`../domain/ways/README.md`, 2; `way-file.md`, 9); a table here is not read, and gives none | the first way `offer` names that takes no `diff` |
+| `default` | a name `offer` holds whose way isn't a landing exit: the way an unnamed start with words alone takes (`../domain/ways/README.md`, 2; `way-file.md`, 9); a table here is not read, and gives none | the first way `offer` names that isn't a landing exit |
 | `defaults` | the project's defaults across its ways (`way-file.md`, 6) | the stock's |
 | `tasks` | the gate recipes `defaults` names (`way-file.md`, 6) | none |
 | `chat` | the chat's recipe (`way-file.md`, 6.1) | the stock's |
@@ -417,7 +417,7 @@ Focused, with fuzzy where it says, in the judgement's crate.
   (`../draft/ways-only.md`, 9): this build reads a table there as none,
   with no fault, so a file written before, the frozen fixtures of 7
   among them, keeps reading, its default then its first offered way
-  that takes no `diff`. A build before refuses a name there, as
+  that isn't a landing exit. A build before refuses a name there, as
   "a table of start commands", so a project landing `default = NAME`
   keeps its last good revision on that build, and the check before
   landing (`../domain/forge/temper-dir.md`, 4) refuses it there: fabrig's

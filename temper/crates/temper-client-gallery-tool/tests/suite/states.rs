@@ -2328,6 +2328,20 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
+        name: "needs-path",
+        heading: "Which checksum should it use?",
+        parts: &[
+            Part::Named {
+                role: Role::Paragraph,
+                name: "build → change 2 → your chat 1: asks you (dependency); suggests crc32fast",
+            },
+            Part::Named {
+                role: Role::Paragraph,
+                name: "Reached you because it adds a dependency, which asks you unless your dial is hands-off.",
+            },
+        ],
+    },
+    Holds {
         name: "needs-held",
         heading: "Three things need you.",
         parts: &[

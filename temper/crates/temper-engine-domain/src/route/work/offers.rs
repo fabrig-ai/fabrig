@@ -19,17 +19,6 @@ pub(super) fn select(
     offers::select(project_name(domain, project, &digits), catalog, wanted)
 }
 
-pub(super) fn select_direct(
-    domain: &Domain,
-    project: u32,
-    catalog: &Catalog<'_>,
-    wanted: Option<&[u8]>,
-    from: bool,
-) -> Result<Way, Refusal> {
-    let digits = Decimal::of(u64::from(project));
-    offers::select_direct(project_name(domain, project, &digits), catalog, wanted, from)
-}
-
 pub(super) fn select_chat(domain: &Domain, project: u32, catalog: &Catalog<'_>) -> Result<Recipe, Refusal> {
     let digits = Decimal::of(u64::from(project));
     offers::select_chat(project_name(domain, project, &digits), catalog)

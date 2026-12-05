@@ -5,4 +5,5 @@ pub mod goal_hold;
 pub mod journal;
 pub mod project_charters;
 pub mod room;
+pub mod see;
 pub mod start;

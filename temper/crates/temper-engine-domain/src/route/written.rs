@@ -6,7 +6,7 @@ use jig_domain_contract::requests::PartyFacts;
 use skein_lib::{List, Queue, base64, bytes};
 use temper_engine_domain_reporting::way_pages::batch::{self, Composed};
 use temper_engine_domain_settings::work::resolution::{Selection, StartRecipe};
-use temper_engine_domain_ways::work::{self as ways_work, offers::first_diff};
+use temper_engine_domain_ways::work::{self as ways_work, offers::landing_exit};
 use temper_protocol_worker_wire::{
     encode_written_parameter,
     v1::{self, Record},
@@ -30,7 +30,7 @@ pub(super) fn admitted(
         Ok(catalog) => catalog,
         Err(why) => return refuse(domain, env, decision, admission, way_fault(why)),
     };
-    let way = match first_diff(&catalog) {
+    let way = match landing_exit(&catalog) {
         Ok(Some(way)) => way,
         Ok(None) => {
             let forge_route::OpenedInput::Written(parameter) = draft.source.input else {
@@ -114,13 +114,19 @@ fn make(
     let home = domain.forge.home(project).expect("composed over this project's home");
     let values =
         work::Making { call: &call, requester: work::Requester::Person(selection.person), offer, caller: None };
-    let source = work::members::HandedChange {
+    let source = temper_engine_domain_procedures::work_members::HandedChange {
         repository: home.clone(),
         input: draft.source.input,
         title: Some(draft.source.title),
         holder: None,
     };
-    let mut member = work::members::resolved_root(domain, env, values, resolved, Some(source))?;
+    let mut member = temper_engine_domain_procedures::work_members::resolved_root(
+        work::members::inputs(domain),
+        env,
+        values,
+        resolved,
+        Some(source),
+    )?;
     let terms = &mut member.delegate.authority;
     if !terms.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::WRITE_KIND)) {
         return Err(lacking(people::Lack::TaskKind { executor: None }));

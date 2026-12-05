@@ -220,6 +220,23 @@ fn a_saved_catalogue_uses_the_retained_first_diff_way_and_writer() {
     assert_save_order(false, true, 114, true);
 }
 
+#[test]
+fn a_saved_catalogue_skips_a_delegate_exit_that_takes_diff() {
+    const GOAL_PATH: &[u8] = b".temper/ways/goal.toml";
+    let mut world = produce_world(&[
+        (WAYS_PATH, b"offer = ['goal', 'land']\n"),
+        (LAND_PATH, ways::stock_way(b"land")),
+        (GOAL_PATH, work::LAND_FIRST_GOAL),
+        (work::CHARTER, work::CHARTER_WORDS),
+    ]);
+    let revision = world.root.project_temper_revision(PROJECT).expect("home read").number;
+    let mut edited = work::LAND_FIRST_GOAL.to_vec();
+    edited.extend_from_slice(b"\n# Change the catalogue\n");
+    let answer = apply(&mut world, 115, &request(&[b"goal", b"land"], None, &[(GOAL_PATH, &edited)]));
+    assert_policy(&mut world, open(&answer), b"land", revision);
+    world.close();
+}
+
 const PUBLISH_REPO: &[u8] = b"org/repo";
 
 fn no_diff_home() -> World {
@@ -779,6 +796,12 @@ fn produce_world(files: &[(&[u8], &[u8])]) -> World {
 }
 
 pub(crate) fn write_world(files: &[(&[u8], &[u8])], forge_branches: Option<u32>) -> World {
+    let mut world = work::method_world(unadopted_write_world(forge_branches), files);
+    world.forge_reads = Some(Vec::new());
+    world
+}
+
+pub(super) fn unadopted_write_world(forge_branches: Option<u32>) -> World {
     let mut world = World::configured_stock_limits_with(
         &goal_branch::stock_defaults(),
         &crate::stock::box_model(),
@@ -810,8 +833,6 @@ pub(crate) fn write_world(files: &[(&[u8], &[u8])], forge_branches: Option<u32>)
     // A first write installs the stock charter text in full.
     world.fake_env.limits.limits.content_bytes = 16_384;
     fake::grant(&mut world.fake, b"org/repo", 7, raw::Permission::Write);
-    let mut world = work::method_world(world, files);
-    world.forge_reads = Some(Vec::new());
     world
 }
 
@@ -853,7 +874,7 @@ fn written_task(world: &World, task: u64) -> &tasks::TaskRecord {
     live_task(world, task)
 }
 
-fn written_job(world: &mut World, task: u64, tip: u64, restart: bool) -> host::JobAssignment {
+pub(super) fn written_job(world: &mut World, task: u64, tip: u64, restart: bool) -> host::JobAssignment {
     use temper_engine_domain_forge_change::Delegate;
     for _ in 0..STEPS {
         if world.store.change(task).is_some_and(|row| row.delegate.is_some()) {
@@ -913,7 +934,7 @@ fn written_job(world: &mut World, task: u64, tip: u64, restart: bool) -> host::J
     job
 }
 
-fn assigned_request(world: &World, task: u64, job: &host::JobAssignment) -> WriteRequest {
+pub(super) fn assigned_request(world: &World, task: u64, job: &host::JobAssignment) -> WriteRequest {
     use temper_protocol_worker_wire::v1::{self, Record as WorkerRecord};
     let parameters = &written_task(world, task).spec.parameters;
     let encoded = forge_top::routing::written_parameter(parameters).expect("parameter 24");

@@ -224,7 +224,7 @@ impl Inbox {
                 subject: Watchable::Jig(contract::Subject::Inbox {
                     window: inbox.window,
                     project: None,
-                    parts: List::with_capacity(0),
+                    parts: super::needs::part_asks(),
                 }),
             },
         );

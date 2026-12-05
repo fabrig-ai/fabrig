@@ -2453,7 +2453,7 @@ body:has(#app > .temper-terminal) { overflow: hidden; }
 #app > .temper-terminal .temper-terminal-details .temper-settings-proposal-items { color: var(--dim); }
 
 /* ==== ui: needs ==== */
-#app .temper-why { margin: 0; font-size: 13px; color: var(--gf-signal-ink); background: var(--gf-signal-pale); border-radius: 6px; padding: 7px 10px; }
+#app :is(.temper-path, .temper-why) { margin: 0; font-size: 13px; color: var(--gf-signal-ink); background: var(--gf-signal-pale); border-radius: 6px; padding: 7px 10px; }
 
 #app > .temper-needs > section:has(> .temper-decided) > .temper-home-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 #app > .temper-needs > section:has(> .temper-decided) > .temper-home-head > h2 { margin: 0; font: 600 13px/1.6 var(--gf-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--gf-muted); }

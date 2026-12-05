@@ -90,6 +90,7 @@ pub(crate) fn parts(
             .push(tasks::ProcedureMessage {
                 notice: Some(notice.question),
                 message: tasks::Message { task: notice.target, word },
+                held_until: None,
             })
             .is_err()
         {
@@ -142,7 +143,7 @@ pub(crate) fn apply(
         drop(core.flights.land_kind(token, Kind::ProcedureStep));
         return Queue::uncapped();
     };
-    let passed = match route_messages(core, &env.limits, row.project, &mut decision.messages) {
+    let passed = match route_messages(core, env, row.project, &mut decision.messages) {
         Ok(passed) => passed,
         Err(problem) => {
             drop(core.flights.land_kind(token, Kind::ProcedureStep));
@@ -238,17 +239,20 @@ fn no_account(core: &Core, made: &[u64]) -> Box<[u64]> {
 #[expect(clippy::result_large_err, reason = "step refusals retain exact owner diagnostics")]
 fn route_messages(
     core: &Core,
-    limits: &Limits,
+    env: &Env<Limits>,
     project: u32,
     messages: &mut [tasks::ProcedureMessage],
 ) -> Result<Box<[(u32, tasks::Party)]>, tasks::Problem> {
-    let mut passed = List::with_capacity(limits.tasks.batch);
+    let mut passed = List::with_capacity(env.limits.tasks.batch);
     for (at, part) in messages.iter_mut().enumerate() {
         if part.notice.is_some() {
             continue;
         }
-        if let Err(why) = crate::admission::messages::route(core, limits.tasks.depth, project, &mut part.message) {
+        if let Err(why) = crate::admission::messages::route(core, env.limits.tasks.depth, project, &mut part.message) {
             return Err(tasks::Problem::new(Some(part.message.task), why));
+        }
+        if let Some((_, held_until)) = crate::routing::task::conversation_question(core, &part.message, env.wall) {
+            part.held_until = held_until;
         }
         if let Some(mark) = part.message.word.passed {
             let at = u32::try_from(at).expect("bounded step messages");

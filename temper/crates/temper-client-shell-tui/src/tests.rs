@@ -516,6 +516,23 @@ fn reports_keep_their_order() {
 }
 
 #[test]
+fn the_tui_layout_uses_the_frames_width_limit() {
+    const MOST_COLUMNS: u16 = temper_client_tui::HALVES - 1;
+    const NARROWER_COLUMNS: u16 = MOST_COLUMNS - 1;
+    let mut settings = settings();
+    settings.limits.most.columns = MOST_COLUMNS;
+    let mut host = Host::new(&settings, 7, Time::ZERO, Wall::EPOCH);
+    // The usual start reports a terminal one column wider than this frame can draw.
+    start(&mut host, None);
+    assert_eq!(host.state.as_ref().unwrap().columns(), MOST_COLUMNS);
+    for (columns, expected) in [(NARROWER_COLUMNS, NARROWER_COLUMNS), (temper_client_tui::HALVES, MOST_COLUMNS)] {
+        host.report(Report::Resize(Size { columns, rows: 24 }));
+        assert_eq!(host.state.as_ref().unwrap().columns(), expected);
+        assert_eq!(host.frame().size().columns, expected);
+    }
+}
+
+#[test]
 fn the_shipped_limits_are_valid() {
     let limits = limits::tui();
     assert!(limits::valid(&limits));
@@ -1378,6 +1395,10 @@ pub(crate) fn launchpad_me(projects: bool) -> w::Me {
 }
 
 pub(crate) fn launchpad_me_with(numbers: &[u32]) -> w::Me {
+    launchpad_me_offering_goals(numbers, false)
+}
+
+fn launchpad_me_offering_goals(numbers: &[u32], goals: bool) -> w::Me {
     let mut me = records::frame_record();
     me.retention = Duration::from_secs(1000);
     if !numbers.is_empty() {
@@ -1418,7 +1439,17 @@ pub(crate) fn launchpad_me_with(numbers: &[u32]) -> w::Me {
                 .expect("chat template size"),
         );
         chat.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("chat template fits");
-        let templates = pieces(&[asking, writer.finish()]);
+        let chat_bytes = writer.finish();
+        let templates = if goals {
+            let mut goal = chat;
+            goal.number = jig_client::shapes::GOAL;
+            goal.label = 9;
+            let mut writer = Writer::new(goal.measure(&w::CEILINGS).unwrap().try_into().unwrap());
+            goal.write(&w::CEILINGS, &mut writer).expect("goal template fits");
+            pieces(&[asking, chat_bytes, writer.finish()])
+        } else {
+            pieces(&[asking, chat_bytes])
+        };
         let mut charters = List::with_capacity(1);
         charters.push(5).expect("one charter");
         let creating = w::CreatingBounds {
@@ -1558,6 +1589,19 @@ fn signed_host_with(
     wall: Wall,
     project: Option<u32>,
 ) -> (Host, u64, Duties) {
+    let (mut host, duties) = signed_host_pending(me, background, boxed, wall, project);
+    let duties = admit(&mut host, duties);
+    let me = watch(&duties, &w::Subject::Me);
+    (host, me, duties)
+}
+
+fn signed_host_pending(
+    me: w::Me,
+    background: Option<Rgb>,
+    boxed: bool,
+    wall: Wall,
+    project: Option<u32>,
+) -> (Host, Duties) {
     // These fixtures exercise the TUI, not the native shell's capacity checks.
     let native = temper_client_shell_terminal::limits::native();
     let view = temper_client_tui::limits(&native.client, &skein_ui::Limits::EMPTY, limits::LINK).unwrap();
@@ -1588,9 +1632,7 @@ fn signed_host_with(
     let hello = hello_for_me(&host, me);
     let duties =
         host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }));
-    let duties = admit(&mut host, duties);
-    let me = watch(&duties, &w::Subject::Me);
-    (host, me, duties)
+    (host, duties)
 }
 
 const START_WAIT: Duration = Duration::from_secs(3);
@@ -3188,22 +3230,23 @@ fn read_exchange(duties: &Duties, wanted: &str) -> ReplySlot {
 }
 
 fn read_reply(host: &mut Host, exchange: ReplySlot, value: &w::ReadValue) -> Duties {
+    let answer = read_value(value);
+    let mut writer = Writer::new(usize::try_from(answer.measure(&w::CEILINGS).unwrap()).unwrap());
+    answer.write(&w::CEILINGS, &mut writer).expect("answer fits");
+    reply_slot(host, exchange, writer.finish())
+}
+
+fn read_value(value: &w::ReadValue) -> w::ReadAnswer {
     let mut writer = Writer::new(
         usize::try_from(value.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
             .expect("read size"),
     );
     value.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("read fits");
-    let answer = w::ReadAnswer::Value(w::Owned {
+    w::ReadAnswer::Value(w::Owned {
         owner: w::Owner::Jig,
         version: jig_client_protocol_wire::VERSION,
         record: writer.finish(),
-    });
-    let mut writer = Writer::new(
-        usize::try_from(answer.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
-            .expect("answer size"),
-    );
-    answer.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("answer fits");
-    reply_slot(host, exchange, writer.finish())
+    })
 }
 
 #[test]
@@ -3273,9 +3316,9 @@ fn shared_question(host: &Host) -> jig_client::contract::ObjectKey {
         .object
 }
 
-fn inbox_subject(window: u32, project: Option<u32>) -> w::Subject {
+fn inbox_subject(window: u32, project: Option<u32>, cards: bool) -> w::Subject {
     let mut parts = List::with_capacity(1);
-    if project.is_some() {
+    if cards {
         parts
             .push(w::PartAsk {
                 owner: w::Family { number: temper_client_protocol_wire::FORGE },
@@ -3285,6 +3328,20 @@ fn inbox_subject(window: u32, project: Option<u32>) -> w::Subject {
             .unwrap();
     }
     w::Subject::Inbox(w::SubjectInbox { window, project, parts })
+}
+
+fn deliver_waiting_inbox(host: &mut Host, watches: &Duties, chat: bool, value: &w::DeliveryValue) -> Duties {
+    let window = host.root.pages().inbox().expect("waiting inbox").window;
+    let cards = watch(watches, &inbox_subject(window, (!chat).then_some(3), true));
+    let mut duties = if chat {
+        let rows = host.env.limits.client.domain.rows;
+        let standing = watch(watches, &inbox_subject(rows, None, false));
+        delivery(host, standing, value)
+    } else {
+        Duties::default()
+    };
+    duties.asked.extend(delivery(host, cards, value).asked);
+    duties
 }
 
 fn waiting_at(chat: bool) -> Host {
@@ -3327,9 +3384,7 @@ fn waiting_at(chat: bool) -> Host {
         Duties::default()
     };
     let duties = admit(&mut host, duties);
-    let window = host.root.pages().inbox().expect("waiting inbox").window;
     watches.asked.extend(duties.asked);
-    let inbox_watch = watch(&watches, &inbox_subject(window, (!chat).then_some(3)));
     let entry = w::InboxEntry {
         parts: if chat { List::with_capacity(0) } else { List::from_boxed(Box::new([w::RowPart::Unknown])) },
         card: (!chat).then_some(w::Card::LeftOff),
@@ -3357,7 +3412,7 @@ fn waiting_at(chat: bool) -> Host {
         inbox.cached_needs = 1;
         inbox.updates = Box::default();
     }
-    let duties = delivery(&mut host, inbox_watch, &w::DeliveryValue::Inbox(inbox));
+    let duties = deliver_waiting_inbox(&mut host, &watches, chat, &w::DeliveryValue::Inbox(inbox));
     let duties = admit_watches(&mut host, duties);
     let duties = if chat {
         let query = read_exchange(&duties, "inbox");
@@ -3423,10 +3478,14 @@ fn admit_watches(host: &mut Host, mut duties: Duties) -> Duties {
     duties
 }
 
-fn admit(host: &mut Host, mut duties: Duties) -> Duties {
+fn admit(host: &mut Host, duties: Duties) -> Duties {
+    admit_with(host, duties, false)
+}
+
+fn admit_with(host: &mut Host, mut duties: Duties, projects: bool) -> Duties {
     let mut pending = std::collections::VecDeque::from(core::mem::take(&mut duties.asked));
     while let Some(request) = pending.pop_front() {
-        for report in background_reply(&request) {
+        for report in background_reply_with(&request, projects) {
             pending.extend(host.report(report).asked);
         }
         duties.asked.push(request);
@@ -3435,26 +3494,37 @@ fn admit(host: &mut Host, mut duties: Duties) -> Duties {
 }
 
 pub(crate) fn background_reply(request: &Request) -> Vec<Report> {
+    background_reply_with(request, false)
+}
+
+fn background_reply_with(request: &Request, projects: bool) -> Vec<Report> {
     if let Request::Exchange { exchange, message: Message::Batch(bytes), .. } = request {
         let mut reports = Vec::new();
         for (member, message) in batch_members(bytes) {
-            let reply = background_single(&Request::Exchange { exchange: *exchange, credential: None, message })
-                .expect("batch member reply");
+            let reply =
+                background_single_with(&Request::Exchange { exchange: *exchange, credential: None, message }, projects)
+                    .expect("batch member reply");
             let Report::Heard(jig_client::Event::Reply { message, .. }) = reply else { panic!("member reply") };
             reports.push(ReplySlot { exchange: *exchange, member: Some(member) }.report(message));
         }
         reports.push(Report::Heard(jig_client::Event::Done { exchange: *exchange }));
         reports
     } else {
-        background_single(request).into_iter().collect()
+        background_single_with(request, projects).into_iter().collect()
     }
 }
 fn background_single(request: &Request) -> Option<Report> {
+    background_single_with(request, false)
+}
+
+fn background_single_with(request: &Request, projects: bool) -> Option<Report> {
     let Request::Exchange { exchange, message, .. } = request else {
         return matches!(request, Request::Save { .. } | Request::Erase { .. })
             .then_some(Report::Heard(jig_client::Event::Stored));
     };
-    let read = if let Message::Read(bytes) = message
+    let read = if projects && let Some(answer) = project_answer(message) {
+        answer
+    } else if let Message::Read(bytes) = message
         && let owned = w::Owned::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("read envelope")
         && owned.owner != w::Owner::Jig
         && let envelope =
@@ -3517,6 +3587,20 @@ fn background_single(request: &Request) -> Option<Report> {
         | Message::SignOut => unreachable!("background answer"),
     }
     Some(Report::Heard(jig_client::Event::Reply { exchange: *exchange, message: writer.finish() }))
+}
+
+fn project_answer(message: &Message) -> Option<w::ReadAnswer> {
+    let Message::Read(bytes) = message else { return None };
+    let owned = w::Owned::decode(&w::CEILINGS, &mut Reader::new(bytes)).unwrap();
+    if owned.owner != w::Owner::Jig {
+        return None;
+    }
+    let w::Read::Project(read) = w::Read::decode(&w::CEILINGS, &mut Reader::new(&owned.record)).unwrap() else {
+        return None;
+    };
+    let mut project = records::owner_project_record();
+    project.number = read.project;
+    Some(read_value(&w::ReadValue::Project(project)))
 }
 
 fn created_bytes(task: u64) -> Box<[u8]> {
@@ -3807,17 +3891,24 @@ fn home_with_brief(tasks: &w::Tasks, brief: bool) -> Host {
 }
 
 fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
-    let (mut host, _, mut duties) = signed_host(true);
+    let (host, left, _) = observed_home(tasks, brief, false);
+    (host, left)
+}
+
+fn observed_home(tasks: &w::Tasks, brief: bool, answer_projects: bool) -> (Host, u64, Duties) {
+    let me = launchpad_me_offering_goals(&[3, 5], answer_projects);
+    let (mut host, duties) = signed_host_pending(me, None, false, Wall::EPOCH, None);
+    let mut duties = admit_with(&mut host, duties, answer_projects);
     // The first wave can fill the exchange slots; give its watch retry a turn.
     host.clocks(Time::from_nanos(host.env.limits.client.domain.backoff.first.as_nanos()), Wall::EPOCH);
     let again = host.report(Report::Due);
-    duties.asked.extend(admit(&mut host, again).asked);
+    duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
     let subject = home_subject(&duties);
     // Navigation replaces the rail's watch; rows go to the current page's watch.
     for _ in 0..host.env.limits.client.domain.watches {
         let watched = watch(&duties, &subject);
         let arrived = delivery(&mut host, watched, &w::DeliveryValue::Tasks(tasks.clone()));
-        duties.asked.extend(admit(&mut host, arrived).asked);
+        duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
         let chats = host.root.pages().chats().expect("launchpad chats");
         if chats.live(host.root.client()).is_some() {
             break;
@@ -3825,7 +3916,7 @@ fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
         let due = root::next_deadline(&host.root).expect("chat watch retry");
         host.clocks(due, Wall::EPOCH);
         let again = host.report(Report::Due);
-        duties.asked.extend(admit(&mut host, again).asked);
+        duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
     }
     let w::Subject::Tasks(subject) = subject else { panic!("chat tasks subject") };
     let mut subject = subject;
@@ -3840,27 +3931,29 @@ fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
         let due = root::next_deadline(&host.root).expect("left-off chat watch retry");
         host.clocks(due, Wall::EPOCH);
         let again = host.report(Report::Due);
-        duties.asked.extend(admit(&mut host, again).asked);
+        duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
     }
     let left_off = watch(&duties, &subject);
     let arrived = delivery(&mut host, left_off, &w::DeliveryValue::Tasks(tasks_with_parts(tasks, 0)));
-    duties.asked.extend(admit(&mut host, arrived).asked);
+    duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
     let window = host.root.pages().inbox().expect("launchpad inbox").window;
-    let inbox_watch = watch(&duties, &inbox_subject(window, Some(3)));
+    let inbox_watch = watch(&duties, &inbox_subject(window, Some(3), true));
     let mut inbox = records::owner_inbox_record();
     inbox.needs = Box::default();
     inbox.updates = Box::default();
     inbox.cached_needs = 0;
     let arrived = delivery(&mut host, inbox_watch, &w::DeliveryValue::Inbox(inbox));
-    duties.asked.extend(admit(&mut host, arrived).asked);
+    duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
     if brief {
         deliver_brief(&mut host, &mut duties);
     }
-    // These fixtures exercise Home's rows and brief after the incomplete start reads.
-    host.clocks(host.env.now, Wall::from_nanos(START_WAIT.as_nanos()));
-    host.draw();
-    host.frame();
-    (host, left_off)
+    if !answer_projects {
+        // These fixtures exercise Home's rows and brief after the incomplete start reads.
+        host.clocks(host.env.now, Wall::from_nanos(START_WAIT.as_nanos()));
+        host.draw();
+        host.frame();
+    }
+    (host, left_off, duties)
 }
 
 fn deliver_brief(host: &mut Host, duties: &mut Duties) {

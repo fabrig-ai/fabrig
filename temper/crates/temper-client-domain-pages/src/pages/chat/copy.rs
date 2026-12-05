@@ -1,9 +1,10 @@
 //! A chat's copy, accepts and attendance (temper/docs/design/client/tui/pages/copy.md, 2, 5 and 8).
-use super::{Chat, Request, handle, unwatch};
-use crate::{forge, owner::Owner};
+mod changes;
+use super::{Chat, Request, document::Mode, handle, unwatch};
+use crate::{Limits, forge, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{Client, Family, Handle, Key, Latest, Told, Watchable, contract as c};
-use skein_lib::{List, Queue};
+use skein_lib::{Env, List, Queue, Time};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -46,12 +47,22 @@ enum Read {
     Held(Box<w::CopyAnswer>),
 }
 
+impl Read {
+    fn held(&self) -> Option<&w::CopyAnswer> {
+        match self {
+            Self::Unknown | Self::None => None,
+            Self::Held(copy) => Some(copy),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct Watching {
     handle: Handle,
     read: Read,
     accepts: List<Accept>,
     pending: Option<Key>,
+    changes: Option<changes::Spans>,
 }
 
 impl Chat {
@@ -75,14 +86,28 @@ impl Chat {
         }
     }
 
-    pub(in crate::pages) fn watch_copy(&mut self, out: &mut Queue<Request>) {
+    /// The last answer taken for this span, kept while a newer one is read.
+    #[must_use]
+    pub fn copy_changes(&self, since: w::CopySince) -> Option<&w::CopyChangesShown> {
+        self.copy.as_ref()?.changes.as_ref()?.shown(since)
+    }
+
+    pub(in crate::pages) fn watch_copy(&mut self, changes: Option<forge::Limits>, out: &mut Queue<Request>) {
         if self.copy.is_some() {
             return;
         }
         let handle = handle(self.next);
         self.next = self.next.checked_add(1).expect("chat handles fit");
-        self.copy =
-            Some(Watching { handle, read: Read::Unknown, accepts: List::with_capacity(ACCEPTS), pending: None });
+        self.copy = Some(Watching {
+            handle,
+            read: Read::Unknown,
+            accepts: List::with_capacity(ACCEPTS),
+            pending: None,
+            changes: match changes {
+                Some(limits) => Some(changes::Spans::new(self.task, limits)),
+                None => None,
+            },
+        });
         let bytes = wire::watching(&w::Watching { watch: w::Watch::Copy(w::CopySubject { task: self.task }) });
         out.push(Request::Client(jig_client::Event::Watch {
             handle,
@@ -97,7 +122,42 @@ impl Chat {
     pub(super) fn leave_copy(&self, out: &mut Queue<Request>) {
         if let Some(copy) = &self.copy {
             unwatch(copy.handle, out);
+            if let Some(changes) = &copy.changes {
+                changes.leave(out);
+            }
         }
+    }
+
+    pub(super) fn set_mode(&mut self, client: &Client, mode: Mode, out: &mut Queue<Request>) {
+        let allowed = match self.copy() {
+            Copy::Held(_) => true,
+            Copy::Unknown | Copy::None => self.offers_draft(client),
+        };
+        if !allowed {
+            return;
+        }
+        self.mode = mode;
+        if let Some(copy) = &mut self.copy {
+            if let Some(changes) = &mut copy.changes {
+                changes.moved = true;
+            }
+            copy.sync_changes(mode, &mut self.next, out);
+        }
+    }
+
+    pub(super) fn fire_copy_changes(&mut self, now: Time, out: &mut Queue<Request>) {
+        if let Some(copy) = &mut self.copy
+            && copy.read.held().is_some()
+            && let Some(changes) = &mut copy.changes
+        {
+            changes.fire(self.mode, now, out);
+        }
+    }
+
+    pub(super) fn copy_changes_deadline(&self) -> Option<Time> {
+        let copy = self.copy.as_ref()?;
+        copy.read.held()?;
+        copy.changes.as_ref()?.next_deadline(self.mode)
     }
 
     pub(in crate::pages) fn accept_offer(
@@ -133,10 +193,31 @@ impl Chat {
         copy.pending = Some(send(request, serial, out));
     }
 
-    pub(in crate::pages) fn copy_told(&mut self, client: &Client, told: &Told, limits: forge::Limits) -> bool {
+    pub(in crate::pages) fn copy_told(
+        &mut self,
+        client: &Client,
+        told: &Told,
+        env: &Env<Limits>,
+        out: &mut Queue<Request>,
+    ) -> bool {
         let Some(copy) = &mut self.copy else { return false };
         match told {
-            Told::Changed { handle } if *handle == copy.handle => copy.changed(client, limits),
+            Told::Changed { handle } if *handle == copy.handle => {
+                if !copy.changed(client, env.limits.forge) {
+                    return false;
+                }
+                copy.sync_changes(self.mode, &mut self.next, out);
+                true
+            }
+            Told::Page { handle, page } => {
+                let Some(changes) = &mut copy.changes else { return false };
+                let before = self.mode;
+                let handled = changes.page(env.now, client, *handle, page, copy.read.held(), &mut self.mode);
+                if self.mode != before {
+                    copy.sync_changes(self.mode, &mut self.next, out);
+                }
+                handled
+            }
             Told::Ended { handle, .. } if *handle == copy.handle => {
                 copy.read = Read::Unknown;
                 true
@@ -145,7 +226,7 @@ impl Chat {
                 copy.pending = None;
                 let tail = copy.accepts.len().checked_sub(1).expect("pending accept is the last sent");
                 let accept = copy.accepts.get_mut(tail).expect("pending accept is the last sent");
-                accept.answer = answered(outcome, limits);
+                accept.answer = answered(outcome, env.limits.forge);
                 true
             }
             Told::Changed { .. }
@@ -155,13 +236,20 @@ impl Chat {
             | Told::Link { .. }
             | Told::Kept { .. }
             | Told::Dropped { .. }
-            | Told::Page { .. }
             | Told::Text { .. } => false,
         }
     }
 }
 
 impl Watching {
+    fn sync_changes(&mut self, mode: Mode, next: &mut u64, out: &mut Queue<Request>) {
+        if let Some(changes) = &mut self.changes
+            && let Some(copy) = self.read.held()
+        {
+            changes.sync(copy, mode, next, out);
+        }
+    }
+
     fn changed(&mut self, client: &Client, limits: forge::Limits) -> bool {
         let Some(Latest::Family(record)) = super::latest(client, self.handle) else { return false };
         if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {

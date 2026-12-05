@@ -1,0 +1,66 @@
+❯ How do we share a cache key?
+
+✦ The key includes RUSTFLAGS. See the cache doc <https://example.org/cache>.
+
+  ▎fn key(flags: &str) -> Key {
+  ▎    // The target's flags are part of the key.
+  ▎    Key::of("rustflags", flags)
+  ▎}
+
+  ▎let plain = "unaltered";
+
+  ▎- RUSTFLAGS: "-C debuginfo=1"
+  ▎+ RUSTFLAGS: ""
+
+  ▎ Both runners then share one key.
+
+  • Check the cache after CI runs.
+
+✶ Working · 23 s · Esc stops it
+
+───────────────────────────── Hello / How do we share a… T2 on 127.0.0.1:8367 ──
+❯ Reply, or ← to leave.
+────────────────────────────────────────────────────────────────────────────────
+ ● Live · Hello · Claude Opus 5.5 · high                            1 needs you
+--
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+................................................................................
+c..................ddddddddd..........eeeeeeeeeffffffffffffffffffffffffffff.....
+................................................................................
+..fgg...........................................................................
+..f....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh...............................
+..f............iiiiiiiiiii......................................................
+..f.............................................................................
+................................................................................
+..f.............................................................................
+................................................................................
+..fjjjjjjjjjjjjjjjjjjjjjjjjjjjjj................................................
+..fkkkkkkkkkkkkkkk..............................................................
+................................................................................
+..lmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm............................................
+................................................................................
+..f.............................................................................
+................................................................................
+c.nnnnnnnnnnnnnnnnnnnnnnnnnnnnn.................................................
+................................................................................
+ffffffffffffffffffffffffffffffooooofffoooooooooooooooooonnnnnnnnnnnnnnnnnnnnnfff
+ccfffffffffffffffffffff.........................................................
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+.kkkkkkfffnnnnnfffnnnnnnnnnnnnnnnnnnnnnn............................ccccccccccc.
+--
+a: fore #9A9388 back #2D2C2A
+b: back #2D2C2A
+c: fore #B1B9F9
+d: fore #80CBC4
+e: fore #B1B9F9 underline
+f: fore #6A655C
+g: fore #D8A0DF
+h: fore #9A9388 italic
+i: fore #E3C27A
+j: fore #F28B82
+k: fore #8FC28F
+l: fore #6A655C italic
+m: italic
+n: fore #9A9388
+o: bold
+cursor 21 2

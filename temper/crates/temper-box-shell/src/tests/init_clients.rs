@@ -22,20 +22,24 @@ fn every_client_receives_the_text_inits_documents_allow() {
         )
         .expect("init engine");
         let text = u64::from(engine.limits.core.documents.text_bytes);
-        for (name, client) in [
-            ("web", temper_client_shell_web::limits::client().client),
-            ("terminal", temper_client_shell_terminal::limits::native().client.client),
-            ("tools", temper_client_tools::limits::client().client),
+        let clients = engine.limits.clients;
+        // Watches, handles and launchpad room (temper/docs/design/protocol/configuration/limits-client.md, 1).
+        for (name, limits, room) in [
+            ("web", temper_client_shell_web::limits::client(), (31, 33, 0)),
+            ("web small window", temper_client_shell_web::limits::client_for(true), (31, 33, 0)),
+            ("terminal", temper_client_shell_terminal::limits::native().client, (48, 50, 17)),
+            ("tools", temper_client_tools::limits::client(), (48, 50, 17)),
         ] {
+            let client = limits.client;
+            assert_eq!((client.domain.watches, client.domain.handles, limits.launchpad), room, "{name}");
+            assert_eq!(temper_client_domain::delegation::bound(&limits), 24, "{name}'s chat delegation room");
+            assert!(clients.watches_per_stream >= client.domain.watches, "{document}: stream fits {name}'s watches");
             let link = jig_client_protocol_link::Limits::new(client.domain, client.exchanges).expect("client limits");
             let receiving = link.receiving().document_text_bytes;
             assert!(text <= u64::from(receiving), "{document}: {text} text bytes exceed {name}'s {receiving}");
         }
         jig_protocol_config::check_effective_limits(&engine.limits.core).expect("startup receiving limits fit codecs");
-        let web = temper_client_shell_web::limits::client().client.domain;
-        let clients = engine.limits.clients;
-        assert!(clients.watches_per_stream >= web.watches);
-        let queue = jig_protocol_engine_clients::limits::stream_queue_bytes(web.watches, &clients.wire)
+        let queue = jig_protocol_engine_clients::limits::stream_queue_bytes(clients.watches_per_stream, &clients.wire)
             .expect("queue fits u32");
         assert_eq!(clients.queued_bytes, queue);
         let memory = temper_service::limits::stock().root.transcript_memory;

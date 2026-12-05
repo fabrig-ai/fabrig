@@ -579,7 +579,7 @@ fn tree(core: &Core, limits: &Limits, range: &Range, raw: &[Row], more: bool) ->
 
 /// A watch's authenticated owner and concrete construction inputs.
 /// `client/domain/contract/watches.md`, sections 1.1 and 1.2.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(Hash, Debug)]
 pub(crate) struct WatchBinding {
     /// The party whose document is constructed.
     pub(crate) party: u64,
@@ -591,6 +591,7 @@ pub(crate) struct WatchBinding {
     pub(crate) window: documents::Window,
     pub(crate) inbox_tasks: List<u64>,
     pub(crate) inbox_needs: List<u64>,
+    pub(crate) goal_inputs: super::parts::goal::Inputs,
     pub(crate) parts: super::parts::retry::Wait,
 }
 

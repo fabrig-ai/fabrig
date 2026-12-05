@@ -57,8 +57,11 @@ are `../../client/ctl/ways.md`.
   accept of a chat's offer makes (`../copies/offers.md`, 3), and a
   standing role's call makes as its own (10). It names no kind of work:
   the way's `start` recipe says what is made, an agent, a change, a
-  gathering or a person, resolved as 4 says. A way taking `diff` needs code: `from`, the files a Save writes, or a
-  chat's offer (`../../draft/ways-only.md`, 4.5). A run gives words alone.
+  gathering or a person, resolved as 4 says. Only a landing exit needs
+  code: `from`, the files a Save writes, or a chat's offer
+  (`../../protocol/way-file.md`, 4.4). A delegate exit taking `diff`
+  starts its work without a landing first when no code is handed in.
+  A run gives words alone.
   A way whose start is an agent in a conversation starts as its recipe
   resolves, or where that can't be made outside a chat is refused,
   ``way `talk` starts with an agent in a conversation; only a chat holds
@@ -69,12 +72,13 @@ are `../../client/ctl/ways.md`.
   (`../../protocol/way-file.md`, 8). A project with no home has nothing
   to read and is offered the stock ways.
 - **The default** (`../../draft/ways-only.md`, 4.2), for a start naming
-  no way and handing in no code: `ways.toml`'s `default`, else the first way `offer` names
-  that takes no `diff` (`../../protocol/way-file.md`, 4.4); the
-  stock's is `change`, its first such way. None is refused, naming the
+  no way and handing in no code: `ways.toml`'s `default`, else the first
+  way `offer` names that isn't a landing exit
+  (`../../protocol/way-file.md`, 4.4); the stock's is `change`, its first
+  such way. None is refused, naming the
   ways offered, ``no default way in acme; it offers land``. A standing
   role's default is its grant's (10). With `from` and no way, take the
-  first offered way taking `diff` (`../forge/change/opened.md`, 2).
+  first offered landing exit (`../forge/change/opened.md`, 2).
 - **`into`** (`../../draft/ways-only.md`, 4.3) names the root task of a
   piece of work whose start recipe gathers: the task is made beneath it
   from its `gathers` recipe, with the start's words and values as a
@@ -113,8 +117,9 @@ are `../../client/ctl/ways.md`.
   ``--into: task 812 has no way``, or one whose start gathers nothing,
   ``--into: way `fix` starts with a change; --into needs a gathering``;
   without it, a way not offered, ``way `fast` isn't offered in acme; it
-  offers change, goal, milestone``, no default (above), or a way requiring code with no `from`,
-  ``way `land` lands code you hand in: give --from BRANCH``; code on a
+  offers change, goal, milestone``, no default (above), or a landing
+  exit with no `from`, ``way `land` lands code you hand in: give --from BRANCH``;
+  code on a
   way taking neither `branch` nor `diff`, ``way `milestone` takes no code:
   leave out --from``; the source refusals of `../forge/change/opened.md`, 2; a way that doesn't resolve (4); an input its start can't
   take: `repository` where the start recipe holds no branch and is no
@@ -550,7 +555,7 @@ W5).
 - **Its start,** a `start` call (`../agent/tools-start.md`, 3), its
   brief listing its ways (5.1 there): `way` names the way; left out, the
   role's default, the first way its grant names that the project offers
-  and that does not take `diff`, leaving ways taking `diff` out of the
+  and that isn't a landing exit, leaving landing exits out of the
   brief too, or with no grant the project's
   (`../../draft/ways-only.md`, 4.2). It starts what its way's start
   makes, nothing fitted to the tool; the members only a change takes,

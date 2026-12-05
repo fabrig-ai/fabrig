@@ -30,7 +30,7 @@ pub(super) fn offered(wait: bool) -> Offered {
     offer_in(adopted(unadopted_milestone()), wait)
 }
 
-fn unadopted_milestone() -> World {
+pub(super) fn unadopted_milestone() -> World {
     // Lower the fake LLM prices so a goal with 20 can run.
     let mut model = stock::box_model();
     model.input_price = 1;
@@ -267,7 +267,7 @@ fn milestone_accept_with_a_live_change_makes_the_goals_wait_for_it() {
     world.close();
 }
 
-fn act(world: &mut World, key: u8, op: Op) {
+pub(super) fn act(world: &mut World, key: u8, op: Op) {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new(Act::one(
             Actor::Party {
@@ -353,11 +353,7 @@ fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
         live_task(&world, call.task).inbox.iter().any(|word| word.number == message && word.words.as_ref() == question)
     );
     assert!(live_task(&world, task).inbox.is_empty());
-    let needs =
-        jig_domain_core::test_access::core(world.root.test_engine()).people.inbox_needs(1).expect("person's inbox");
-    assert!(
-        needs.iter().any(|entry| entry.task == call.task && entry.kind == (people::EntryKind::Question { message }))
-    );
+    assert!(super::delegate::question_needs(&world, message).is_empty(), "the milestone passes it to the chat's hold");
     let words = b"Use the layout in the draft";
     act(
         &mut world,
@@ -370,6 +366,7 @@ fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
     );
     world.drain_cut();
     assert!(live_task(&world, goal.task).inbox.iter().any(|word| word.words.as_ref() == words && word.kind == (tasks::MessageKind::Answer { question: message })));
+    assert!(super::delegate::question_needs(&world, message).is_empty(), "the person can answer by number while held");
     let answer = world.scripted_call(&goal, 2, decided::tool(temper_protocol_reaches::Kind::Wording));
     assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(_), .. }), "{answer:?}");
     assert!(decided::rows(&world).iter().any(|row| row.task == goal.task && row.party == 1));

@@ -123,14 +123,15 @@ fn a_change_failing_ci_is_repaired_and_lands() {
 
 fn check_waiting(world: &mut World, person: &Value) {
     assert_eq!(world.party.last_task, Some(CHAT));
+    let question = world.task_question(CHAT, QUESTION);
+    assert_eq!((question.task.number, question.message, question.from), (CHAT, QUESTION, tasks::Party::Task(GOAL)));
+    assert_eq!(question.words.bytes.as_ref(), words(person, "question").as_bytes());
+    super::twin::wait_out_question_hold(world);
     let inbox = world.inbox_needs();
     let [PageRow::Inbox(question)] = inbox.rows.as_slice() else { panic!("one waiting question: {inbox:?}") };
     assert!(!inbox.cut && inbox.next.is_none());
     assert!(matches!(&question.task, TaskLink::Live(chip) if chip.number == CHAT));
     assert_eq!(question.object, InboxObject::Question { message: QUESTION });
-    let question = world.task_question(CHAT, QUESTION);
-    assert_eq!((question.task.number, question.message, question.from), (CHAT, QUESTION, tasks::Party::Task(GOAL)));
-    assert_eq!(question.words.bytes.as_ref(), words(person, "question").as_bytes());
     let tree = world.task_tree(CHAT);
     let [goal] = tree.rows.as_slice() else { panic!("only the goal before approval: {tree:?}") };
     assert_eq!((tree.root.number, goal.chip.number, goal.parent), (CHAT, GOAL, CHAT));

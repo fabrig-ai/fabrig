@@ -120,14 +120,15 @@ fn across_world(limits: Limits, work: bool) -> Joint {
     front.engine.settle();
     front
 }
+const BROWSER_WATCHES: u32 = 31; // temper-client-shell-web/src/limits.rs.
 /// A delegated batch leaves room for each page's session watches.
-pub(crate) const WATCH_ROOM_DELEGATES: u32 = temper_engine_domain::WATCHES_PER_STREAM - 15;
+pub(crate) const WATCH_ROOM_DELEGATES: u32 = BROWSER_WATCHES - 15;
 
 /// Page watch figures from temper-client-shell-web/src/limits.rs.
 #[must_use]
 pub fn watch_room_limits() -> Limits {
     let mut limits = domain_limits();
-    limits.client.domain.watches = 31; // The shipped watch room, including findings.
+    limits.client.domain.watches = BROWSER_WATCHES;
     limits.client.domain.handles = 33; // The shipped watch room, including findings.
     limits.client.domain.delegates = 80;
     limits.client.domain.reads = 32;
@@ -269,6 +270,7 @@ pub fn domain_limits() -> Limits {
         Limits {
             forge: forge::Limits { field_bytes: 256, checks: 8 },
             client,
+            launchpad: 0,
             row_uses: 8,
             window_bytes: None,
             opening: temper_client_domain::limits::Opening::Weight,
@@ -2445,7 +2447,8 @@ contract = 'change'
     );
 }
 
-fn adopt_client_ways(front: &mut Joint, checks: &[&[u8]], files: &[(u32, &[u8], &[u8])]) {
+/// Install a repository's ways on the stand and adopt them before opening work.
+pub fn adopt_client_ways(front: &mut Joint, checks: &[&[u8]], files: &[(u32, &[u8], &[u8])]) {
     front.engine.forge = Some(work_ways::work_forge(checks, files));
     adopt_current_home(front);
     let key = engine::Key::Forge(temper_engine_domain_forge::Key::DotTemperRevision { project: GOAL_PROJECT });

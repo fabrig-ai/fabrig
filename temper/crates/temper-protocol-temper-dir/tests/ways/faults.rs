@@ -782,8 +782,51 @@ fn a_project_can_offer_several_ways_that_take_diff() {
     judge_ways(&reading);
 }
 
+const MILESTONE_PATH: &str = ".temper/ways/milestone.toml";
+const LAND_FIRST_MILESTONE: &[u8] = br"format = 1
+headline = 'Milestone'
+start = 'milestone'
+takes = ['diff', 'words', 'documents']
+[tasks.milestone]
+executor = 'gathering'
+gathers = 'goal'
+[tasks.goal]
+executor = { agent = 'implementer' }
+";
+
 #[test]
-fn a_way_taking_diff_is_not_a_default() {
+fn a_way_that_lands_first_needs_an_offered_landing_exit() {
+    let mut tree = project(BASE.as_bytes());
+    tree.file(".temper/ways/goal.toml", BASE.as_bytes());
+    tree.file(MILESTONE_PATH, LAND_FIRST_MILESTONE);
+    // Without a project catalogue, the stock's `land` is offered.
+    judge_ways(&tree.read(FILE_BYTES).0);
+
+    tree.file(".temper/ways/land.toml", STOCK_LAND.text);
+    tree.file(OFFERS, b"offer = ['goal', 'milestone']\n");
+    let wanted = ".temper/ways/milestone.toml:4: `takes`: `diff` on a delegate exit lands through the project's landing exit, and `ways.toml` offers none";
+    for offer in [b"offer = ['goal', 'milestone']\n".as_slice(), b"offer = ['goal']\n"] {
+        tree.replace_file(OFFERS, offer);
+        let (reading, _) = tree.read(FILE_BYTES);
+        let verdict = reading.judge(Home::Here, &deployment(), Some(&reading));
+        let [fault] = verdict.faults.as_ref() else { panic!("expected one fault: {verdict:?}") };
+        assert_eq!(shown(fault), wanted);
+        assert_eq!(verdict.more, 0);
+    }
+
+    tree.replace_file(OFFERS, b"offer = ['goal', 'milestone', 'land']\n");
+    judge_ways(&tree.read(FILE_BYTES).0);
+}
+
+#[test]
+fn a_delegate_exit_taking_diff_can_be_the_default() {
+    let mut tree = handed_ways(b"offer = ['land', 'milestone']\ndefault = 'milestone'\n");
+    tree.file(MILESTONE_PATH, LAND_FIRST_MILESTONE);
+    judge_ways(&tree.read(FILE_BYTES).0);
+}
+
+#[test]
+fn a_landing_exit_is_not_a_default() {
     for name in ["land", "ship"] {
         let source = format!("offer = ['land', 'ship', 'fast']\ndefault = '{name}'\n");
         let why = format!("`default` names `{name}`, which needs code handed in");

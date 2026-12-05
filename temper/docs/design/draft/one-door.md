@@ -77,17 +77,17 @@ A way's file gains `takes`, a list of what its starting task reads from an offer
 
 | `takes` | What the work gets |
 |---|---|
-| `diff` | the offered commit lands, as a change from the copy's offer ref; Land this's (`archive/pair.md`, 3.5) |
+| `diff` | the offered commit lands, as a change from the copy's offer ref; Land this's (`archive/pair.md`, 3.5); on a delegate exit, through the landing exit before its work starts ([land-first.md](land-first.md), 3) |
 | `branch` | its branch starts at the offered commit, and catches up with the base as any branch does (`ways-recipes.md`, 3, `catch_up`) |
 | `words` | the offer's title and body, as its request |
 | `documents` | the chat's documents at the offer's commit of them, as its own documents' start (3.3) |
 
 - **The stock:** `land` takes `diff`; Hand it over takes `words` and `documents`; Milestone takes `words` and `documents`.
-- **An exit's kind is its recipe's, not its name's:** a way whose start is a change with `producer = "handed"` and `takes = ["diff"]` is a landing exit, the person's change (section 5); any other is a delegate exit. `land` is only the stock's name for the first, reserved by nothing. A project offers at most one landing exit.
-- **What combines:** `diff` alone; `branch` with `words` or `documents`, never with `diff`; `words` and `documents` with each other.
+- **An exit's kind is its recipe's, not its name's:** a way whose start is a change with `producer = "handed"` and `takes = ["diff"]` is a landing exit, the person's change (section 5); any other is a delegate exit, one taking `diff` landing first ([land-first.md](land-first.md), 3). `land` is only the stock's name for the first, reserved by nothing. A project offers at most one landing exit.
+- **What combines:** `diff` alone on a landing exit, or with `words`, `documents` or both on a delegate exit ([land-first.md](land-first.md), 3); `branch` with `words` or `documents`, never with `diff`; `words` and `documents` with each other.
 - **`branch`:** code copies the offered commit to the new work's branch at the accept. It is the one source a chat's refs give besides a landing exit (`archive/pair.md`, 3.1).
 - **A way with no `takes`** isn't offered by a chat: scripts, roles and `temper ctl` start it directly.
-- **Checked when it lands,** as a way's file is (`ways-temper-dir.md`, 6): `diff` only on a change with `producer = "handed"`, `branch` only on a task holding a branch, `documents` only on an agent or a gathering.
+- **Checked when it lands,** as a way's file is (`ways-temper-dir.md`, 6): `diff` alone only on a change with `producer = "handed"`, `branch` only on a task holding a branch, `documents` only on an agent or a gathering.
 
 ### 4.3 Accepting
 

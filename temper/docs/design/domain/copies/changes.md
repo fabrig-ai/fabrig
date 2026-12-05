@@ -6,7 +6,7 @@ its chat changed in its copy (`README.md`, 2): each file changed between
 two of the copy's commits, with its lines added and removed, and their
 unified diff, whole or for one file, read on the client's wire under the
 chat's visibility. This document is the read; the terminal's pane draws
-it later (`../../draft/one-door.execution.md`, C5).
+it (`../../client/tui/pages/copy.md`, 10).
 
 ## 1. In one page
 
@@ -195,7 +195,8 @@ Focused, in the crates' own tests:
 
 ## 10. Later
 
-- **The pane** draws it (`../../draft/one-door.execution.md`, C5).
+- **The browser's pane** draws it once the web's chat in a copy does
+  (`../../draft/one-door.execution.md`, C6).
 - **A `temper ctl` command** printing it, once a person or an agent
   needs it outside the pane.
 - **Renames by likeness,** as git finds a file renamed and edited, once

@@ -6,5 +6,6 @@ mod memory;
 
 mod fuzzy {
     mod date;
+    mod highlight;
     mod phrases;
 }

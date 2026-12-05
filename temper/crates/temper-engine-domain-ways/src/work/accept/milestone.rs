@@ -21,7 +21,10 @@ pub fn place(start: &forge::MilestoneStart) -> u8 {
     if start.refusal.is_some() {
         return u8::MAX;
     }
-    // The gathering occupies place zero; following it are each goal and the Conclude.
+    if start.awaiting_work() {
+        return 0;
+    }
+    // The work's root occupies place zero; following a gathering are its goals and the Conclude.
     u8::try_from(start.made.len().checked_add(1).expect("bounded steps")).expect("bounded steps")
 }
 
@@ -37,7 +40,7 @@ pub fn goal_dependencies(start: &forge::MilestoneStart, goal: &forge::OfferGoal)
             }
         }
     }
-    if let Some(task) = start.after {
+    if let Some(task) = start.dependency() {
         dependencies.push(core::Dependency::Existing(task)).expect("the chat's live change");
     }
     dependencies.into_boxed()

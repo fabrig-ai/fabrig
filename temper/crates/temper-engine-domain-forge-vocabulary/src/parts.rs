@@ -124,10 +124,10 @@ pub fn need(record: &w::NeedPart) -> Option<Box<[u8]>> {
 }
 
 /// A task hold's typed category, never its account or words.
-pub fn held(task: u64, since: Wall, reason: tasks::Hold) -> Option<w::Attention> {
+pub fn task_hold(task: u64, since: Wall, reason: tasks::Hold) -> Option<w::AttentionHeld> {
     let hold =
         jig_protocol_engine_clients::translate::chips::hold(reason).encode(&jig_client_protocol_wire::CEILINGS).ok()?;
-    Some(w::Attention::Held(w::AttentionHeld { task, since: since.as_nanos(), hold }))
+    Some(w::AttentionHeld { task, since: since.as_nanos(), hold })
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -197,10 +197,15 @@ impl ChangeFact {
 
 #[must_use]
 pub fn forge_held(since: Wall, cause: change::Cause) -> w::Attention {
-    w::Attention::ForgeHeld(w::AttentionForgeHeld {
+    w::Attention::ForgeHeld(forge_hold(since, cause))
+}
+
+#[must_use]
+pub fn forge_hold(since: Wall, cause: change::Cause) -> w::AttentionForgeHeld {
+    w::AttentionForgeHeld {
         since: since.as_nanos(),
         hold: panel_hold(Some(cause)).expect("a forge hold has its panel cause"),
-    })
+    }
 }
 
 #[must_use]

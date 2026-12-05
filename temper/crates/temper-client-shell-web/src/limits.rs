@@ -1,4 +1,4 @@
-//! The page's bounds, the terminal's client bounds (client/README.md, 2).
+//! The page's bounds, the browser's own client bounds (client/README.md, 2).
 #![deny(
     clippy::indexing_slicing,
     clippy::arithmetic_side_effects,
@@ -21,7 +21,7 @@ pub const PIECE: u32 = 4096;
 pub const CONVERSATION_TEXT: u32 = 512;
 /// The person's `long_text` for whole bodies, goal words and turns (client/view.md, 4).
 pub const LONG_TEXT: u32 = 131_072;
-/// The root's bounds: `temper-client-shell-terminal`'s `native().client`.
+/// The browser root's bounds, without kept launchpad watches.
 #[must_use]
 pub fn client() -> client::Limits {
     client_for(false)
@@ -76,6 +76,7 @@ pub fn client_for(small_window: bool) -> client::Limits {
         forge: client::forge::Limits { field_bytes: 256, checks: 8 },
         client,
         // An account's row names eight uses.
+        launchpad: 0,
         row_uses: 8,
         window_bytes: if small_window { Some(32_768) } else { None },
         opening: client::limits::Opening::Weight,

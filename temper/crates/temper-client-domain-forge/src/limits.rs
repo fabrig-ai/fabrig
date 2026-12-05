@@ -13,6 +13,10 @@ pub const DRAW_DOCUMENT_BYTES: u64 = 1_048_576;
 pub struct Limits {
     pub forge: forge::Limits,
     pub client: jig_client::Limits,
+    /// Watches the TUI's launchpad keeps open beside the page that stands
+    /// (`temper/docs/design/client/tui/pages/launchpad.md`, 2, *Their room*).
+    /// Zero in a shell that keeps none.
+    pub launchpad: u32,
     /// The uses one account row names before it says how many more. jig's
     /// `AccountCounts` bounds what the client receives; what a row draws is temper's.
     pub row_uses: u32,

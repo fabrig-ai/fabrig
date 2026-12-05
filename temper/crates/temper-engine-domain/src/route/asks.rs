@@ -66,13 +66,17 @@ pub(super) fn connector_ask(
         Ask::Parts(parts::Ask::Read { reply, scope, read, party, .. }) => {
             let right = reply.into_token();
             let reply = ReplyTo::new(right);
-            if super::see::person::is_reading(domain, right) {
+            if super::see::person_reading(domain, right) {
                 let document = if connector == domain.config.forge_connector {
                     domain.forge.document(read.raw(), scope, party, env.wall, &env.limits.forge)
                 } else {
                     None
                 };
-                super::see::person::document(domain, reply, document);
+                let document = match document {
+                    Some(document) => Some(Box::new(document)),
+                    None => None,
+                };
+                super::see::person_answered(domain, reply, temper_engine_domain_see::person::Part::Forge(document));
                 return;
             }
             emit(
@@ -142,8 +146,8 @@ pub(super) fn connector_ask(
             if connector == domain.config.forge_connector {
                 let task = context.task;
                 super::ways::written_changed(domain, &context);
-                if let Some(request) = domain.handed_made.remove(&task) {
-                    super::land_offer::made(domain, env, request, &context);
+                if let Some(handed) = domain.handed_made.remove(&task) {
+                    super::land_offer::made(domain, env, handed, &context);
                 }
                 forge_route::follow_route::spec_changed(domain, &context);
                 domain.forge.keep_procedure_context(context);
@@ -231,10 +235,10 @@ pub(super) fn connector_ask(
         ask @ Ask::Requests(requests::Ask::PartAnswered { .. }) => {
             if connector == domain.config.forge_connector {
                 if let Ask::Requests(requests::Ask::PartAnswered { request, outcome, closed }) = &ask {
+                    super::land_offer::creation(domain, env, *request, outcome);
                     if super::land_offer::milestone::answered(domain, env, decision, *request, outcome, *closed) {
                         return;
                     }
-                    super::land_offer::creation(domain, env, *request, outcome);
                 }
                 forward(domain, ask);
             }

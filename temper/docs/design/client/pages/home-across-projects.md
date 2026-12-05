@@ -35,9 +35,9 @@ This document holds home on All projects, split from [`home.md`](home.md).
     `watches`: a project's watch is held while the project is among those
     four, and dropped when it leaves them and on leaving the page. Four
     projects' statuses, decided and `follows` documents with the session's
-    own watches hold 23, and 25 at most, of a shipped client's 26
-    (`../../protocol/configuration/limits.md`, *The engine's watch rooms
-    follow what it admits*). A document refused or ended draws none of its
+    own watches hold 23, and 25 at most, of the browser's 31
+    (`../../protocol/configuration/limits-client.md`, 1, *The engine's
+    watch rooms follow what it admits*). A document refused or ended draws none of its
     project's boxes, and the rest stand.
   - *The intro,* one function's composition, `all_home::intro`, so that a
     later part joins there:

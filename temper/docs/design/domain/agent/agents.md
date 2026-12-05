@@ -234,8 +234,10 @@ of `../../draft/v0.1.0.md`, 2.1.
   the offer before anything starts (`../copies/offers.md`, 3). The way's
   recipe says what is made; the chat does not call `goal` or `change`.
   Work started by an accepted offer names the chat as requester, and
-  the person funds it. A question owed by that work reaches the person's
-  inbox, not the chat's model (jig's `domain/people/README.md`, 5).
+  the person funds it. A question owed by that work is held for the
+  chat's judgement first: the chat answers it where its `decided`
+  decides, and otherwise it reaches the person's inbox, with the chat's
+  suggestion where one stands (`../copies/following.md`, 5).
 - **A goal in a milestone asks its maker** the same way: its requester
   is the milestone, a task, so it asks it with `message` in the question
   form, and jig puts the question in the inbox of the milestone's
@@ -398,9 +400,11 @@ and the goal's closer reads its `Left:` line.
   person reads first*); the numbers are the body's. The paragraphs say what happened and why, in the first person.
   `Left:` what remains: each part it planned and has not cut into changes,
   and what it leaves undone, with why, the line left out where nothing
-  remains, since a goal's closer holds on it before it ends the goal
-  (`../forge/branches-closer.md`, 1); `Risk:` what could go wrong; `Decided:` what it decided
-  itself, each with its time. A message that changes the plan becomes an
+  remains. The page and the closer also read `none` or `nothing`, after
+  trimming and ignoring case and one final period, as no work left. The
+  closer holds on a line that leaves work (`../forge/branches-closer.md`, 1).
+  `Risk:` what could go wrong; `Decided:` what it decided itself, each
+  with its time. A message that changes the plan becomes an
   amendment the goal shows the person first.
 - **What its request asked for in its result:** where the goal's request
   asks to have something in its result (the causes found, figures before

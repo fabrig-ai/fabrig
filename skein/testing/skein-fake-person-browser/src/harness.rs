@@ -165,6 +165,7 @@ pub struct Harness {
     names: Names,
     restart: Vec<OsString>,
     chromium: PathBuf,
+    disable_smooth_scrolling: bool,
     downloads: Option<PathBuf>,
     expected: Vec<Box<[u8]>>,
     origins: Vec<Origin>,
@@ -185,6 +186,7 @@ impl Harness {
             names: setup.printed.names,
             restart: setup.restart,
             chromium: setup.chromium,
+            disable_smooth_scrolling: false,
             downloads: setup.downloads,
             expected: setup.expected,
             origins: setup.origins,
@@ -202,6 +204,12 @@ impl Harness {
     #[must_use]
     pub fn page_addresses(mut self, page: fn(&[u8]) -> bool) -> Self {
         self.page_addresses = page;
+        self
+    }
+    /// Keep native scroll keys, without Chromium animating their movement.
+    #[must_use]
+    pub fn without_smooth_scrolling(mut self) -> Self {
+        self.disable_smooth_scrolling = true;
         self
     }
     /// Sets the whole run's horizon for a program with bounds of its own on each step.
@@ -378,6 +386,7 @@ impl Runtime {
                     profile.as_os_str().as_bytes(),
                     false,
                     false,
+                    setup.disable_smooth_scrolling,
                 );
                 startup.push_back(io::Request::Spawn {
                     owner: PROCESS,

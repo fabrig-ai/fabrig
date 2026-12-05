@@ -139,7 +139,12 @@ fn the_front_views_are_their_goldens() {
         foot.closed =
             Some(if *playground { b"Scripted model".as_slice() } else { "Claude Opus 5.5 · high".as_bytes() }.into());
         let mut view = f::view();
-        view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(part), foot }, &mut Queue::uncapped());
+        view::signed(
+            &mut view,
+            &view::Signed { body: view::Body::Launchpad(part), foot },
+            &root,
+            &mut Queue::uncapped(),
+        );
         views.push(view).unwrap();
     }
     let mut checks = List::with_capacity(3);

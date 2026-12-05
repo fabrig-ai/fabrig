@@ -135,13 +135,34 @@ impl Band {
         self.top < self.bottom && item.top < self.bottom && item.bottom > self.top && item.top < item.bottom
     }
 
+    fn turn_anchor(self, turn: Self) -> Option<Anchor> {
+        if !self.sees(turn) {
+            return None;
+        }
+        // Earlier turns may supply an incoming disclosure above a kept reply.
+        // When the turn's start is hidden, keep its end with the words in view.
+        Some(if turn.top < self.top { Anchor::Bottom(turn.bottom) } else { Anchor::Top(turn.top) })
+    }
+
     fn show_tail(self, tail: Self) -> f64 {
         if tail.bottom > self.bottom || tail.bottom <= self.top { tail.bottom - self.bottom } else { 0.0 }
     }
 }
 
-fn surviving_turn_delta(mut turns: impl Iterator<Item = (f64, Option<f64>)>) -> Option<f64> {
-    turns.find_map(|(before, after)| Some(after? - before))
+#[derive(Clone, Copy)]
+pub(crate) enum Anchor {
+    Top(f64),
+    Bottom(f64),
+}
+
+fn surviving_turn_delta(mut turns: impl Iterator<Item = (Anchor, Option<Band>)>) -> Option<f64> {
+    turns.find_map(|(anchor, after)| {
+        let after = after?;
+        Some(match anchor {
+            Anchor::Top(before) => after.top - before,
+            Anchor::Bottom(before) => after.bottom - before,
+        })
+    })
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -199,12 +220,21 @@ mod tests {
 
     #[test]
     fn earlier_turns_correct_only_the_movement_of_a_survivor() {
-        for (turns, delta) in [
-            ([(80.0, None), (120.0, Some(360.0))], Some(240.0)),
-            ([(80.0, Some(80.0)), (120.0, Some(360.0))], Some(0.0)),
-            ([(80.0, None), (120.0, None)], None),
-        ] {
-            assert_eq!(surviving_turn_delta(turns.into_iter()), delta);
+        let first = Some(Band { top: 80.0, bottom: 100.0 });
+        let second = Some(Band { top: 360.0, bottom: 380.0 });
+        for (survivors, delta) in [([None, second], Some(240.0)), ([first, second], Some(0.0)), ([None, None], None)] {
+            let anchors = [Anchor::Top(80.0), Anchor::Top(120.0)];
+            assert_eq!(surviving_turn_delta(anchors.into_iter().zip(survivors)), delta);
         }
+    }
+
+    #[test]
+    fn earlier_input_above_the_view_does_not_move_the_reply() {
+        // Chromium has already anchored the visible reply. The newly read
+        // disclosure moves the hidden start up, not the end of the turn.
+        let before = Band { top: -1_327.0, bottom: 503.0 };
+        let after = Band { top: -1_352.0, bottom: before.bottom };
+        let anchor = VIEW.turn_anchor(before).expect("the reply is still in view");
+        assert_eq!(surviving_turn_delta(core::iter::once((anchor, Some(after)))), Some(0.0));
     }
 }

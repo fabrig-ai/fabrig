@@ -233,6 +233,7 @@ impl Chat {
         self.draft_asking.fire(now, self.draft_read, out);
         self.request.fire(now, out);
         self.views.fire(now, out);
+        self.fire_copy_changes(now, out);
         for read in self.card_reads.iter_mut() {
             read.asking.fire(now, read.handle, out);
         }
@@ -243,6 +244,7 @@ impl Chat {
         let mut at = super::activity::earliest(self.asking.next_deadline(), self.draft_asking.next_deadline());
         at = super::activity::earliest(at, self.request.next_deadline());
         at = super::activity::earliest(at, self.views.next_deadline());
+        at = super::activity::earliest(at, self.copy_changes_deadline());
         at = super::activity::earliest(at, self.doing.deadline());
         for read in &self.card_reads {
             at = super::activity::earliest(at, read.asking.next_deadline());
@@ -1417,11 +1419,7 @@ impl Chat {
             Act::MessageWords { words } => {
                 (self.words, self.beyond) = super::composer::held(words, env.limits.client.domain.long_text);
             }
-            Act::Mode { mode } => {
-                if self.offers_draft(client) {
-                    self.mode = mode;
-                }
-            }
+            Act::Mode { mode } => self.set_mode(client, mode, out),
             Act::ShowSection { line } => {
                 if !self.offers_draft(client) {
                     return;

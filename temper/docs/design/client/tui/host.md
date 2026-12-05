@@ -228,8 +228,9 @@ The TUI's host and seam are split from [the TUI](README.md).
   report, a theme of the root's look other than the one drawn is the
   theme drawn from then on (`theme.md`).
 - **The launchpad's reads:** right after that first `LookKept` the host
-  gives the root `Event::Launchpad`, once, so that the root's Home
-  holds the launchpad's reads (`pages/launchpad.md`, 2); and
+  gives the root `Event::Launchpad`, once, so that the root holds the
+  launchpad's reads, kept for its run, whatever page stands
+  (`pages/launchpad.md`, 2, *Read once, then kept by watches*); and
   `Event::Projects { open }` as the list of projects comes and goes
   (`pages/launchpad.md`, 7, *Another project*). No other shell gives
   either.
@@ -279,7 +280,8 @@ The TUI's host and seam are split from [the TUI](README.md).
   `WalkFrom`, `Own`, `Back`, `Open`, `Walk`, `EndWalk`, `Theme` or `Calls` marks the frame it acts on
   in a recording, and typing marks none
   (`journeys.md`, 3.3). Words typed on the launchpad but those beginning
-  with "/", and leaving it, clear the row picked.
+  with "/" clear the row picked; leaving it keeps the row for the
+  return, and `/new` clears it (`pages/launchpad.md`, 7, *Coming back*).
 - **The notice's time:** the TUI's notice (`pages/README.md`, 1, *The notice*) stands
   `limits::NOTICE`, 6 seconds, from the report that gave it, a newer
   one replacing it and its time. The host keeps its end, which

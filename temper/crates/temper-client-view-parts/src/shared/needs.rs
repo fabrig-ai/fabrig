@@ -29,7 +29,9 @@ pub struct NeedPrompt {
     pub act: NeedAct,
     pub since: Option<Wall>,
     pub overdue: Option<Wall>,
+    pub path: Option<Box<[u8]>>,
     pub why: Option<Box<[u8]>>,
+    pub ready: bool,
 }
 
 #[derive(Debug)]
@@ -97,9 +99,22 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
             Need::Approval(row) => (Some(row.since), row.bound),
             Need::Follow { row, .. } => (Some(row.since), Some(row.bound)),
         };
+        let path = super::path(root, w, *need);
         let why = super::why(root, w, *need);
+        let ready = path.is_none() || temper_client_domain::pages::needs::ready(root, *need);
         prompts
-            .push(NeedPrompt { object, project, mark, line: need_line(need, w, budgets), act, since, overdue, why })
+            .push(NeedPrompt {
+                object,
+                project,
+                mark,
+                line: need_line(need, w, budgets),
+                act,
+                since,
+                overdue,
+                path,
+                why,
+                ready,
+            })
             .expect("needs fit");
     }
     prompts.into_boxed()

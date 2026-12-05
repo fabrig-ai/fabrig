@@ -3,7 +3,7 @@ use super::*;
 use crate::root_routes::parts::attention::{acknowledge, delivered_attention, read_attention, watch_attention};
 use jig_domain_core::documents::{Watched, Window};
 use skein_lib::List;
-use temper_client_protocol_wire::{GOAL_PART, v1 as w};
+use temper_client_protocol_wire::{CHANGE_PART, GOAL_PART, v1 as w};
 
 const GOAL_WATCH: Token = Token::new(0x637);
 const PANEL_WATCH: Token = Token::new(0x638);
@@ -128,6 +128,11 @@ fn a_confirmed_outside_move_expires_the_close_refusal_not_the_task_hold() {
     assert!(
         matches!(attention, Some(w::Attention::Held(ref held)) if held.task == run.task),
         "the goal's own drift hold takes precedence: {attention:?}"
+    );
+    let close_attention = read_attention(&mut world, CHANGE_PART, close);
+    assert!(
+        matches!(close_attention, Some(w::Attention::Held(ref held)) if held.task == close),
+        "the close's own part keeps its task hold, not a repair: {close_attention:?}"
     );
     world.close();
 }

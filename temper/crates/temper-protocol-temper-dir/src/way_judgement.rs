@@ -1,12 +1,16 @@
 //! Links from way files into the tree (temper/docs/design/protocol/way-file.md, 9).
 use crate::reading::{Format, Held, Kept, Reading};
-use crate::{AgentCharter, CHARTERS, DeploymentCharters, Executor, Name, Recipe, Take, WAYS, WAYS_TOML, read_way};
+use crate::{
+    AgentCharter, CHARTERS, DeploymentCharters, Executor, ExitKind, Name, Recipe, WAYS, WAYS_TOML, exit_kind,
+    lands_first, read_way,
+};
 use jig_domain_core_vocabulary::people::settings::is_name;
 use skein_lib::bytes;
 use skein_toml::Table;
 use temper_protocol_ways::judgement::{File, Report, as_table, line, offer_names, offers, way, way_path};
 
-pub(crate) fn check_ways(tree: &Reading, body: &[u8], deployment: &DeploymentCharters, report: &mut Report) {
+/// Judge the catalogue, returning whether its `offer` names ways but no landing exit.
+pub(crate) fn check_ways(tree: &Reading, body: &[u8], deployment: &DeploymentCharters, report: &mut Report) -> bool {
     match File::open(body, true) {
         Ok(mut file) => {
             let offered = offer_names(&mut file);
@@ -19,8 +23,12 @@ pub(crate) fn check_ways(tree: &Reading, body: &[u8], deployment: &DeploymentCha
                 recipe_charters(&mut file, table, &parsed.chat, Some(tree), deployment);
             }
             file.report(WAYS_TOML, report);
+            !parsed.offer.is_empty() && !offers_landing(tree, &parsed.offer)
         }
-        Err(faults) => faults.report(WAYS_TOML, report),
+        Err(faults) => {
+            faults.report(WAYS_TOML, report);
+            false
+        }
     }
 }
 
@@ -31,38 +39,46 @@ pub(crate) fn check_way(
     deployment: &DeploymentCharters,
     report: &mut Report,
     laid_on: Option<&Reading>,
+    missing_landing: bool,
 ) {
     let name = path
         .strip_prefix(b".temper/ways/")
         .expect("a way path in the tree")
         .strip_suffix(b".toml")
         .expect("a way file's extension");
-    judge_way(name, path, body, Some(tree), deployment, report, laid_on);
+    match File::open(body, true) {
+        Ok(mut file) => {
+            let written = if let Some(below) = laid_on { below.method_file(path) != Some(body) } else { true };
+            judge_way(&mut file, name, Some(tree), deployment, written, missing_landing);
+            file.report(path, report);
+        }
+        Err(faults) => faults.report(path, report),
+    }
 }
 
 /// In stock mode (no tree), the deployment's charters are the named charters.
 pub(crate) fn judge_way(
+    file: &mut File,
     name: &[u8],
-    path: &[u8],
-    body: &[u8],
     tree: Option<&Reading>,
     deployment: &DeploymentCharters,
-    report: &mut Report,
-    laid_on: Option<&Reading>,
+    written: bool,
+    missing_landing: bool,
 ) {
-    match File::open(body, true) {
-        Ok(mut file) => {
-            let written = if let Some(below) = laid_on { below.method_file(path) != Some(body) } else { true };
-            let parsed = way(&mut file, name, written);
-            file.faults_mut().next_phase();
-            charters(&mut file, &parsed.tasks, tree, deployment);
-            if let Some(tree) = tree {
-                file.faults_mut().next_phase();
-                share_links(&mut file, tree, &parsed.tasks);
-            }
-            file.report(path, report);
-        }
-        Err(faults) => faults.report(path, report),
+    let parsed = way(file, name, written);
+    file.faults_mut().next_phase();
+    if missing_landing && lands_first(&parsed) {
+        let at = file.at(file.root(), b"takes");
+        file.faults_mut().add(
+            at,
+            bytes::copy_of(b"`takes`: `diff` on a delegate exit lands through the project's landing exit, and `ways.toml` offers none"),
+        );
+        file.faults_mut().next_phase();
+    }
+    charters(file, &parsed.tasks, tree, deployment);
+    if let Some(tree) = tree {
+        file.faults_mut().next_phase();
+        share_links(file, tree, &parsed.tasks);
     }
 }
 
@@ -127,11 +143,23 @@ fn way_body<'a>(tree: &'a Reading, name: &[u8]) -> Option<&'a [u8]> {
     }
 }
 
+fn offers_landing(tree: &Reading, offered: &[Name]) -> bool {
+    for name in offered {
+        if let Some(body) = way_body(tree, name)
+            && let Ok(parsed) = read_way(name, body)
+            && exit_kind(&parsed) == Some(ExitKind::Landing)
+        {
+            return true;
+        }
+    }
+    false
+}
+
 fn check_default(file: &mut File, tree: &Reading, default: Option<&[u8]>) {
     if let Some(name) = default
         && let Some(body) = way_body(tree, name)
         && let Ok(parsed) = read_way(name, body)
-        && parsed.takes.contains(&Take::Diff)
+        && exit_kind(&parsed) == Some(ExitKind::Landing)
     {
         let at = file.at(file.root(), b"default");
         file.faults_mut().add(at, bytes::concat(&[b"`default` names `", name, b"`, which needs code handed in"]));

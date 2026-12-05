@@ -63,17 +63,17 @@ If omitted: The project default.
 
 Choose what the way's start takes from a chat's offer.
 
-Form: An array of distinct offer inputs; `diff` takes nothing beside it.
+Form: An array of distinct offer inputs; `diff` is alone on a handed change and never combines with `branch`.
 If omitted: Not a chat exit.
 
 ## The values of `takes`
 
 ### `diff`
 
-Land the offered commit as a change from the chat's offer ref. Only an accept starts this way.
+Land code from Accept, Save or `work start --from`. A delegate exit uses the first landing exit in `offer` order before its work starts.
 
-Form: Alone, on a way starting with a handed change into `base`.
-If omitted: Do not land the offered commit.
+Form: Alone on a way starting with a handed change into `base`; otherwise with `words`, `documents` or both, and `offer` must name a landing exit.
+If omitted: Do not land the handed-in code.
 
 ### `branch`
 

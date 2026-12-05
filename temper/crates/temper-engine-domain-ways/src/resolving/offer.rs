@@ -3,7 +3,7 @@ use super::{ChangeResolving, RECIPE_CHANGE, Resolved, Unresolved, landing};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::spend::SpendAmount;
 use skein_lib::{Decimal, Writer, usize_of};
-use temper_engine_domain_forge_vocabulary::{OfferExit, OfferGoal};
+use temper_engine_domain_forge_vocabulary::{OfferExit, OfferGoal, OfferLanding};
 use temper_protocol_temper_dir::{Executor, Into, Recipe, Way, WayChange, read_change, stock_defaults, write_change};
 use temper_protocol_ways::judgement::find;
 
@@ -26,6 +26,7 @@ pub fn capture_landing_exit(
     }
     let spend = start.budget;
     Ok(OfferExit {
+        landing: None,
         goals: Box::default(),
         way: way.name.clone(),
         revision,
@@ -43,9 +44,15 @@ pub fn capture_landing_exit(
 /// The resolved prompt is too large to keep.
 ///
 /// # Panics
-/// `way` and `work` must describe the same judged, resolved work.
+/// `way` and `work` must describe the same judged, resolved work. A preliminary
+/// landing must carry the resolved change text written by `capture_landing_exit`.
 #[expect(clippy::manual_map, reason = "step code matches the optional budget without a callback")]
-pub fn capture_delegate_exit(way: &Way, work: &Resolved, goals: Box<[OfferGoal]>) -> Result<OfferExit, Unresolved> {
+pub fn capture_delegate_exit(
+    way: &Way,
+    work: &Resolved,
+    goals: Box<[OfferGoal]>,
+    landing: Option<OfferLanding>,
+) -> Result<OfferExit, Unresolved> {
     let start = find(&way.tasks, &way.start).expect("a judged way names a start");
     let spend = if !goals.is_empty() {
         Some(goal_spend(&goals))
@@ -54,7 +61,12 @@ pub fn capture_delegate_exit(way: &Way, work: &Resolved, goals: Box<[OfferGoal]>
     } else {
         None
     };
-    let prompt = delegate_offer_prompt(way, start, work, &goals, spend);
+    let first = if let Some(landing) = &landing {
+        Some(read_change(&landing.recipe).expect("landing capture writes the change text"))
+    } else {
+        None
+    };
+    let prompt = delegate_offer_prompt(way, start, work, &goals, spend, first.as_ref());
     let prompt_bound = if goals.is_empty() { 512 } else { 8192 };
     if prompt.len() > prompt_bound {
         return Err(Unresolved::TooLarge);
@@ -62,6 +74,7 @@ pub fn capture_delegate_exit(way: &Way, work: &Resolved, goals: Box<[OfferGoal]>
     let recipes = &work.recipes;
     let recipe_digest = skein_lib::state_digest(&(&work.start, &recipes.parameters, &recipes.recipes));
     Ok(OfferExit {
+        landing,
         goals,
         way: way.name.clone(),
         revision: recipes.revision,
@@ -88,6 +101,7 @@ fn delegate_offer_prompt(
     work: &Resolved,
     goals: &[OfferGoal],
     spend: Option<u128>,
+    first: Option<&WayChange>,
 ) -> Box<[u8]> {
     let mut words = b"It lands ".as_slice();
     let mut change = base_change(work, &start.name);
@@ -108,7 +122,7 @@ fn delegate_offer_prompt(
             }
         }
     }
-    prompt(goals, words, change.as_ref(), spend)
+    prompt(goals, words, change.as_ref(), spend, first)
 }
 
 fn base_change(work: &Resolved, name: &[u8]) -> Option<WayChange> {
@@ -126,18 +140,36 @@ fn base_change(work: &Resolved, name: &[u8]) -> Option<WayChange> {
 #[expect(clippy::manual_map, reason = "step code matches the optional budget without a callback")]
 pub fn landing_offer_prompt(change: &WayChange, spend: Option<u64>) -> Box<[u8]> {
     let spend = if let Some(spend) = spend { Some(u128::from(spend)) } else { None };
-    prompt(&[], b"It lands ", Some(change), spend)
+    prompt(&[], b"It lands ", Some(change), spend, None)
 }
 
-fn prompt(goals: &[OfferGoal], words: &[u8], change: Option<&WayChange>, spend: Option<u128>) -> Box<[u8]> {
+fn prompt(
+    goals: &[OfferGoal],
+    words: &[u8],
+    change: Option<&WayChange>,
+    spend: Option<u128>,
+    first: Option<&WayChange>,
+) -> Box<[u8]> {
     let mut measure = Writer::measure(usize::MAX);
-    write_prompt(goals, words, change, spend, &mut measure);
+    write_prompt(goals, words, change, spend, first, &mut measure);
     let mut out = Writer::new(measure.written());
-    write_prompt(goals, words, change, spend, &mut out);
+    write_prompt(goals, words, change, spend, first, &mut out);
     out.finish()
 }
 
-fn write_prompt(goals: &[OfferGoal], words: &[u8], change: Option<&WayChange>, spend: Option<u128>, out: &mut Writer) {
+fn write_prompt(
+    goals: &[OfferGoal],
+    words: &[u8],
+    change: Option<&WayChange>,
+    spend: Option<u128>,
+    first: Option<&WayChange>,
+    out: &mut Writer,
+) {
+    if let Some(first) = first {
+        put(out, b"First this lands ");
+        write_waits(first, out);
+        put(out, b"; then the work starts. ");
+    }
     if !goals.is_empty() {
         write_goals(goals, out);
         put(out, b" ");

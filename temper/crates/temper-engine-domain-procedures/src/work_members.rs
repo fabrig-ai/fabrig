@@ -1,19 +1,22 @@
 //! Make a creation from a work's held recipe (temper/docs/design/domain/ways/README.md, 3 and 6).
+use crate::change::{ChangeRefused, OpenedInput};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core_vocabulary::authority::deadline_after;
 use jig_domain_core_vocabulary::{Model, people, tasks};
-use skein_lib::{Decimal, Wall, bytes};
+use skein_lib::{Decimal, Env, List, Wall, bytes};
 use tasks::{Recipe, RecipeCharter, RecipeExecutor, Recipes};
 use temper_engine_domain_boundary::StartWork as Start;
 use temper_engine_domain_forge as forge;
+use temper_engine_domain_limits::Limits;
 use temper_engine_domain_settings::work::WorkSettings;
-use temper_engine_domain_ways::Unresolved;
 use temper_engine_domain_ways::work::{
     self, Delegates, MemberValues, budget, change_parameters, delegated, models, recipe_refusal,
 };
 use temper_engine_domain_ways::work::{Refusal, Requester, words};
+use temper_engine_domain_ways::{RECIPE_CHANGE, Resolved, Unresolved};
 pub use work::Member;
+use work::change::change_text;
 use work::offers::{StartExecutor, recipe_executor};
 
 #[derive(Clone, Copy, Debug)]
@@ -24,7 +27,7 @@ pub struct Inputs<'a> {
     pub connector: u16,
 }
 
-type CreatingOffer = Result<jig_domain_core_vocabulary::authority::Authority, people::Refusal>;
+pub type CreatingOffer = Result<jig_domain_core_vocabulary::authority::Authority, people::Refusal>;
 
 /// Fill a child from the caller's held edge, never from the project's newest files.
 /// Jig still checks the edge, its lifetime count, and the creation's authority.
@@ -434,4 +437,73 @@ fn holds_copy(connector: u16, recipe: &Recipe) -> bool {
         }
     }
     false
+}
+
+/// A diff in the selected repository, supplied by a person, a chat or a write job.
+#[derive(Debug)]
+pub struct HandedChange {
+    pub repository: forge::Repository,
+    pub input: OpenedInput,
+    pub title: Option<Box<[u8]>>,
+    pub holder: Option<u64>,
+}
+
+/// Fill a root from its selected, resolved recipes. The door supplies the source,
+/// not a second choice of change policy, and admits the returned member as its own.
+pub fn resolved_root(
+    inputs: Inputs<'_>,
+    env: &Env<Limits>,
+    values: Making<'_>,
+    resolved: Resolved,
+    handed: Option<HandedChange>,
+) -> Result<Member, Refusal> {
+    let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
+    let parameters = match handed {
+        Some(handed) => Some(handed_parameters(inputs, env, recipe, &values.call.words, handed)?),
+        None => None,
+    };
+    let mut member = fill_with_parameters(inputs, env.wall, values, None, &resolved.recipes, recipe, parameters)?;
+    member.delegate.recipes = Some(Box::new(resolved.recipes));
+    Ok(member)
+}
+
+fn handed_parameters(
+    inputs: Inputs<'_>,
+    env: &Env<Limits>,
+    recipe: &Recipe,
+    words: &[u8],
+    HandedChange { repository, input, title, holder }: HandedChange,
+) -> Result<Box<[tasks::Parameter]>, Refusal> {
+    const BAD_SPEC: Refusal = Refusal::Core(people::Refusal::Limit { which: people::LimitKind::Spec });
+    let text = change_text(&recipe.parameters, RECIPE_CHANGE).ok_or(BAD_SPEC)?;
+    let change = temper_protocol_temper_dir::read_change(text).or(Err(BAD_SPEC))?;
+    let base = match crate::catch_up::destination(inputs.forge, env, None, &repository, change.into) {
+        Ok(base) => base,
+        Err(ChangeRefused::Words(words)) => return Err(Refusal::Words(words)),
+        Err(ChangeRefused::Refusal(_)) => return Err(BAD_SPEC),
+    };
+    let target = forge::routing::change_parameters(inputs.connector, repository.provider, base);
+    let mut parameters = List::with_capacity(env.limits.tasks.parameters);
+    let change = if title.is_some() {
+        work::titled_change_parameters(target, title, recipe)
+    } else {
+        change_parameters(target, words, recipe)
+    };
+    for parameter in change {
+        parameters.push(parameter).or(Err(BAD_SPEC))?;
+    }
+    match input {
+        OpenedInput::Pushed { parameter } => {
+            parameters.push(tasks::Parameter::Bytes { name: 19, value: parameter }).or(Err(BAD_SPEC))?;
+            if let Some(holder) = holder {
+                parameters.push(tasks::Parameter::Number { name: 20, value: holder }).or(Err(BAD_SPEC))?;
+            }
+        }
+        OpenedInput::Written(value) => {
+            parameters
+                .push(tasks::Parameter::Bytes { name: forge::routing::WRITTEN_FILES, value })
+                .or(Err(BAD_SPEC))?;
+        }
+    }
+    Ok(parameters.into_boxed())
 }

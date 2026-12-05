@@ -353,7 +353,11 @@ fn card_nodes(receiving: &jig_client::DomainLimits, markdown: u32) -> Option<u32
         .checked_add(receiving.rows.checked_mul(20)?)?
         .checked_add(32)?;
     // Conversation controls share one slot.
-    proposed.checked_mul(receiving.rows)?.checked_add(129)
+    proposed
+        .checked_mul(receiving.rows)?
+        .checked_add(129)?
+        // A question's path is a paragraph and its text.
+        .checked_add(2)
 }
 /// Refuses unrepresentable UI limits, account row counts and phrase capacity.
 #[must_use]

@@ -1155,7 +1155,6 @@ pub enum Word {
     HomeWorkNeedsYouTitleWithoutFunds,
     HomeWorkStuck,
     HomeWorkStuckTitle,
-    HomeWorkStuckTitleWithoutBudgets,
     HomeWorkFailed,
     HomeWorkFailedTitle,
     HomeWorkRedOnMain,
@@ -1283,7 +1282,7 @@ pub enum Word {
     TasksKindWrite,
     TasksPerson,
     HomeLandingQueue,
-    HomeLandedToday,
+    HomeLandedLast24Hours,
     HomeTileNamedCount,
     HomeTileOther,
     HomeTileQueued,
@@ -2530,6 +2529,20 @@ pub enum Word {
     WaysSaveRefused,
     WaysSaveUnconfirmed,
     WaysMoreFaults,
+    NeedPathBuild,
+    NeedPathRepair,
+    NeedPathResolution,
+    NeedPathChange,
+    NeedPathGoal,
+    NeedPathMilestone,
+    NeedPathChat,
+    NeedPathTask,
+    NeedPathStep,
+    NeedPathUnjudged,
+    NeedPathAsks,
+    NeedPathSuggests,
+    NeedPathSet,
+    NeedPathAlways,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -2616,7 +2629,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
-const PHRASES: u32 = 3192;
+const PHRASES: u32 = 3205;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2652,10 +2665,11 @@ const PHRASES: u32 = 3192;
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
 // Close-check attention adds five literal and hole segments.
 // Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
-const SEGMENTS: u32 = 5969;
+// A question path adds its node words, join and judgement segments.
+const SEGMENTS: u32 = 5996;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73456;
-const ALL: [Word; 2428] = [
+const ENGLISH_BYTES: u32 = 73416;
+const ALL: [Word; 2441] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3745,7 +3759,6 @@ const ALL: [Word; 2428] = [
     Word::HomeWorkNeedsYouTitleWithoutFunds,
     Word::HomeWorkStuck,
     Word::HomeWorkStuckTitle,
-    Word::HomeWorkStuckTitleWithoutBudgets,
     Word::HomeWorkFailed,
     Word::HomeWorkFailedTitle,
     Word::HomeWorkRedOnMain,
@@ -3873,7 +3886,7 @@ const ALL: [Word; 2428] = [
     Word::TasksKindWrite,
     Word::TasksPerson,
     Word::HomeLandingQueue,
-    Word::HomeLandedToday,
+    Word::HomeLandedLast24Hours,
     Word::HomeTileNamedCount,
     Word::HomeTileOther,
     Word::HomeTileQueued,
@@ -5084,6 +5097,20 @@ const ALL: [Word; 2428] = [
     Word::WaysSaveRefused,
     Word::WaysSaveUnconfirmed,
     Word::WaysMoreFaults,
+    Word::NeedPathBuild,
+    Word::NeedPathRepair,
+    Word::NeedPathResolution,
+    Word::NeedPathChange,
+    Word::NeedPathGoal,
+    Word::NeedPathMilestone,
+    Word::NeedPathChat,
+    Word::NeedPathTask,
+    Word::NeedPathStep,
+    Word::NeedPathUnjudged,
+    Word::NeedPathAsks,
+    Word::NeedPathSuggests,
+    Word::NeedPathSet,
+    Word::NeedPathAlways,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -6226,7 +6253,7 @@ impl Word {
             Self::HomeWorkNeedsYouTitleWithoutFunds => 10380,
             Self::HomeWorkStuck => 10353,
             Self::HomeWorkStuckTitle => 10354,
-            Self::HomeWorkStuckTitleWithoutBudgets => 10381,
+            // 10381 is reserved.
             Self::HomeWorkFailed => 10355,
             Self::HomeWorkFailedTitle => 10356,
             Self::HomeWorkRedOnMain => 10357,
@@ -6354,7 +6381,7 @@ impl Word {
             Self::TasksKindHead => 11088,
             Self::TasksKindWrite => 11089,
             Self::HomeLandingQueue => 10214,
-            Self::HomeLandedToday => 10215,
+            Self::HomeLandedLast24Hours => 10215,
             Self::HomeTileNamedCount => 10243,
             Self::HomeTileOther => 10244,
             Self::HomeTileQueued => 10251,
@@ -7556,6 +7583,20 @@ impl Word {
             Self::WaysSaveRefused => 4551,
             Self::WaysSaveUnconfirmed => 4552,
             Self::WaysMoreFaults => 4553,
+            Self::NeedPathBuild => 4554,
+            Self::NeedPathRepair => 4555,
+            Self::NeedPathResolution => 4556,
+            Self::NeedPathChange => 4557,
+            Self::NeedPathGoal => 4558,
+            Self::NeedPathMilestone => 4559,
+            Self::NeedPathChat => 4560,
+            Self::NeedPathTask => 4561,
+            Self::NeedPathStep => 4562,
+            Self::NeedPathUnjudged => 4563,
+            Self::NeedPathAsks => 4564,
+            Self::NeedPathSuggests => 4565,
+            Self::NeedPathSet => 4566,
+            Self::NeedPathAlways => 4567,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -7620,8 +7661,22 @@ const FOLLOW_WORDS: [Word; 12] = [
     Word::HowTiersWords,
     Word::HowTierChecks,
 ];
+/// A node's longest prefix and 20 digits, with a separator, plus the two suffixes.
+pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
+    .need_part_path
+    .saturating_mul(35)
+    .saturating_add(24)
+    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.reach_set_name)
+    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
+
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    if word == Word::NeedPathAsks {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
+    }
+    if word == Word::NeedPathSuggests {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
+    }
     // Output process labels keep the wire's 256-byte bound independently of receiving.text.
     if kind == HoleKind::Name && (word == Word::OutputOf || (word == Word::OutputRow && !last)) {
         return Ok(256);
@@ -9078,6 +9133,20 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaysSaveRefused => (&[b"The ways weren't saved."], &[]),
         Word::WaysSaveUnconfirmed => (&[b"Save wasn't confirmed."], &[]),
         Word::WaysMoreFaults => (&[b"More faults: ", b""], &[Number]),
+        Word::NeedPathBuild => (&[b"build"], &[]),
+        Word::NeedPathRepair => (&[b"repair"], &[]),
+        Word::NeedPathResolution => (&[b"resolution"], &[]),
+        Word::NeedPathChange => (&[b"change ", b""], &[Number]),
+        Word::NeedPathGoal => (&[b"goal ", b""], &[Number]),
+        Word::NeedPathMilestone => (&[b"milestone ", b""], &[Number]),
+        Word::NeedPathChat => (&[b"your chat ", b""], &[Number]),
+        Word::NeedPathTask => (&[b"task ", b""], &[Number]),
+        Word::NeedPathStep => (&[b" \xe2\x86\x92 "], &[]),
+        Word::NeedPathUnjudged => (&[b": didn't judge it"], &[]),
+        Word::NeedPathAsks => (&[b": asks you (", b")"], &[Name]),
+        Word::NeedPathSuggests => (&[b"; suggests ", b""], &[Name]),
+        Word::NeedPathSet => (&[b"a path set"], &[]),
+        Word::NeedPathAlways => (&[b"always"], &[]),
         Word::NeedsDecidedOne => (&[b"One was decided for you."], &[]),
         Word::NeedsAllowed => (&[b"Allowed: "], &[]),
         Word::NeedsDecidedLifetime => (&[b"for 24 hours, then in each task's history"], &[]),
@@ -9185,14 +9254,13 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeWorkNeedsYouTitle => (&[b"a question, an approval or funds that only you can give."], &[]),
         Word::HomeWorkNeedsYouTitleWithoutFunds => (&[b"a question or an approval that only you can give."], &[]),
         Word::HomeWorkStuck => (&[b"stuck"], &[]),
-        Word::HomeWorkStuckTitle => (&[b"temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it."], &[]),
-        Word::HomeWorkStuckTitleWithoutBudgets => (&[b"temper stopped it after repeated failures or a failed step. Nothing moves until someone releases or cancels it."], &[]),
+        Word::HomeWorkStuckTitle => (&[b"it is held and cannot move on its own. Someone needs to decide what happens next."], &[]),
         Word::HomeWorkFailed => (&[b"failed"], &[]),
         Word::HomeWorkFailedTitle => (&[b"one of its goals gave up and ended failed; someone decides whether to retry, drop or change it."], &[]),
-        Word::HomeWorkRedOnMain => (&[b"red on main"], &[]),
-        Word::HomeWorkRedOnMainTitle => (&[b"tests went red on main after it landed, and were blamed on it; a repair is owed."], &[]),
+        Word::HomeWorkRedOnMain => (&[b"red after landing"], &[]),
+        Word::HomeWorkRedOnMainTitle => (&[b"after it landed, tests on main went red and were blamed on it; it owes their repair."], &[]),
         Word::HomeWorkRepairing => (&[b"repairing"], &[]),
-        Word::HomeWorkRepairingTitle => (&[b"before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself."], &[]),
+        Word::HomeWorkRepairingTitle => (&[b"temper is handling a problem before landing without waiting for someone outside the work."], &[]),
         Word::HomeWorkLanding => (&[b"landing"], &[]),
         Word::HomeWorkLandingTitle => (&[b"all its work is built, and it is going into main."], &[]),
         Word::HomeWorkMoving => (&[b"moving"], &[]),
@@ -9314,7 +9382,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksEnded => (&[b"Ended"], &[]),
         Word::TasksPerson => (&[b"person ", b""], &[Number]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
-        Word::HomeLandedToday => (&[b"Landed today"], &[]),
+        Word::HomeLandedLast24Hours => (&[b"Landed, last 24 h"], &[]),
         Word::HomeTileNamedCount => (&[b"", b" ", b""], &[Name, Number]),
         Word::HomeTileOther => (&[b"other ", b""], &[Number]),
         Word::HomeTileQueued => (&[b"queued ", b""], &[Number]),
