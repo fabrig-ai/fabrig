@@ -74,7 +74,7 @@
   | `tui-header` | top | lines | none | 1 | the header: a blank row, its mark and two lines, a blank row under it (`pages/README.md`, 3) |
   | `tui-top` | top | lines | `╭ ╮ ╰ ╯`, `─`, `│`, faint, its title in it, with sides | 1 | signing in's lines; a talk's head |
   | `tui-sections` | body | lines | none | 1 | the launchpad's sections and notes |
-  | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | an Ask temper chat's document at half (`pages/design-session.md`, 1) |
+  | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | an Ask temper chat's document at half (`pages/design-session.md`, 1), or a chat in a copy's changes (`pages/copy.md`, 10) |
   | `tui-working` | bottom | lines | none | 0 | a blank row, then the working row, where no conversation is drawn: an Ask temper chat's document at all (`pages/chat.md`, 1, *The working row*) |
   | `tui-box` | bottom | lines | `─`, faint, no sides: a rule above, its title in it, one below | 0 | the box, and a send's refusal under it; on a chat, the chat's title, drawn in its rule |
   | `tui-list` | bottom | lines | none | 0 | a list in the quiet line's place |
@@ -126,6 +126,15 @@
   | `tui-left-off` | none | the mark " ", a space | the launchpad's left-off chats' list |
   | `tui-picked` | accent, over the band where there is one | a band where the theme has one; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*) |
   | `tui-rule-title` | none | aligned to the end | each part of a chat's title in the rule above the box |
+  | `tui-added` | good | | in a copy's changes, a diff's added line with its "+", and a count of lines added, "+41" (`pages/copy.md`, 10) |
+  | `tui-removed` | alarm | | in a copy's changes, a diff's removed line with its "−", and a count of lines removed, "−9" |
+  | `tui-hunk-rule` | faint | | in a copy's changes, the rule opening a diff's hunk, "─ PATH · line L ───" |
+  | `tui-turn-mark` | accent | | in a copy's changes, the "●" before a file the last turn changed |
+
+  The diff's green and red are the palette's good and alarm, in both
+  themes, the user's request of 2026-12-05 asking for the chat's
+  Markdown diffs' colours where those were drawn, and none is yet; each
+  is a token of its own, so either changes alone.
 - **Inline Markdown,** in both themes: the screen takes `tui-strong`
   and `tui-emphasis` from the theme, not from tokens on the text node:
   the same node can hold a bold label, plain words and an italic word.

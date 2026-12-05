@@ -7,7 +7,8 @@ The terminal's chat in its own copy of the repository
 of 2026-12-01: the launchpad's box starts one, its first line says what
 it is and how it ends, its standing offers stand under the box as a
 question's choices do, Enter accepts one, and a close moves its work to
-its person. It is drawn as a chat is (`chat.md`), with what this
+its person; from the user's design of 2026-12-05, the pane beside its
+conversation holds the copy's changes (10). It is drawn as a chat is (`chat.md`), with what this
 document adds; an Ask temper chat, a talk and a chat of the old kinds on
 the record are drawn as before. The root's reads and acts below are the
 browser's too, which draws a chat's offers its own way
@@ -70,6 +71,10 @@ below is illustrative: its words and look are refined on the recording
 - **Its accepts:** the page keeps each accept it sent (5), the offer as
   it stood and its exit beside it, and its answer, for the page's life,
   in the order sent; nothing is stored (`Chat::accepts`).
+- **Its changes,** in the terminal alone: the page reads its copy's
+  base and turn spans as 10 says, and keeps the answer that stands for
+  each, a `CopyChangesShown`, for the page's life
+  (`Chat::copy_changes(since)`, none before one is taken).
 
 ## 3. Its first line
 
@@ -284,7 +289,196 @@ Close this chat? Its work goes on, and what it asks comes to you.
   *Closing*). The browser's close sheet, which asks each delegate's
   fate, is unchanged.
 
-## 10. Open questions
+## 10. Its changes in the pane
+
+The copy's changes beside the conversation
+(`../../../draft/one-door.execution.md`, C5.4), from the user's design
+of 2026-12-05, drawn from the engine's read
+(`../../../domain/copies/changes.md`). Illustrative, the pane alone at
+half, at 110 columns, dark:
+
+```
+Its copy of vsr                               +96 −21
+from main at 7c1e2a0 · 3 files changed
+
+  src/io/uring.c                     +41 −9
+  src/io/store.c                     +18 −12
+● tests/integration/uring_faults.c   +37
+
+The last turn                                     +37
+─ tests/integration/uring_faults.c · line 140 ───────
++ static void test_short_write_retried_once(void)
++ {
+```
+
+and at all, the body's first rows:
+
+```
+Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
+
+  src/io/uring.c                     +41 −9
+  src/io/store.c                     +18 −12
+● tests/integration/uring_faults.c   +37
+
+─ src/io/uring.c · line 210 ───────────────────────────────────────────────
+ 210       if (cqe->res < 0)
+ 211           return uring_fail(io, op, cqe->res);
+ 212 +     /* A short write: resubmit the rest once,
+```
+
+- **The pane** of `design-session.md`, 1 holds, on a chat in a copy
+  (2), the copy's changes in place of a document: the same side region,
+  the same three states Ctrl-o cycles (folded, `Mode::Chat`; half,
+  `Mode::Split`; all, `Mode::Draft`), the same rule below `HALVES`
+  columns, where half shows as all and Ctrl-o goes from folded to all.
+  It can show on every chat in a copy, with a change or none; the
+  root's `Act::Mode` moves a chat in a copy's mode as an Ask temper
+  chat's.
+  - *It opens by itself* at half the first time the base span's answer
+    (below) lists a file, unless the pane has moved on this page
+    already, by itself or by the person's Ctrl-o: after that only Ctrl-o
+    moves it. The mode is the page's (`design-session.md`, 1), so a
+    chat opened again starts folded and opens at its first answer
+    listing a file.
+- **Its reads,** the root's, `Chat::copy_changes` (2), each the client
+  wire's `Read::CopyChanges(CopyChangesRead { task, since, path: none,
+  diff })`, family FORGE, in the deployment's scope, as the copy's
+  watch is asked:
+  - *the base span,* `since: base`, in every state: `diff` false while
+    folded, true at half and at all. The root reads no width, and half
+    shows as all below `HALVES`; the diff costs no forge read, each
+    counted file's sides being read for its counts
+    (`../../../domain/copies/changes.md`, 3 and 5).
+  - *the turn span,* `since: turn`, at half and at all alone: `diff`
+    true at half, false at all, where its files alone mark the list.
+  - *When:* each span the state wants is read once the watch holds a
+    copy; again each time the copy's answer names a `head` or a `base`
+    other than the one the span's latest read was asked at; and as the
+    state changes, where it wants a span or a diff the span's latest
+    read didn't ask. Nothing else is read while folded.
+  - *Which answer stands:* a span's answer is taken from its latest
+    read alone. Its `changes` are taken where they name the copy as
+    drawn, `to` the copy's `head` and, for the base span, `from` its
+    `base`, replacing the ones held; any others are dropped, and the
+    ones held stay drawn until a newer one is taken. A `refused` answer
+    of the latest read is taken as it comes. A read whose end is
+    transient is asked again, as the chat's views are; any other end
+    leaves what is held.
+  - *The terminal's alone:* the root makes them where it serves the
+    terminal (`Pages::launchpad`, which only the TUI's host enables), as
+    it acts `Act::Attend` (8). The browser makes neither, and its chat
+    in a copy is unmoved.
+- **Its head:**
+  - *at half,* "Its copy of NAME" (`tui-name`), NAME as the first line
+    names it (3), and at its row's end the whole change's lines, "+A"
+    (`tui-added`) and "−R" (`tui-removed`), A and R the sums of the base
+    span's counted files, a side with none left out and both where both
+    are none. Under it, dim (`tui-hint`), "from BRANCH at BASE · N files
+    changed", BRANCH and BASE as the first line has them (3), " from
+    BRANCH" left out where no row names the branch; "1 file changed";
+    "more than N files changed" where the list has a cut; with no file,
+    " · N files changed" left out, as before the base span's answer.
+  - *at all,* one line: "Its copy of NAME" (`tui-name`), then " · from
+    BRANCH at BASE · N files changed" (`tui-hint`), the counts at its
+    end.
+  - *its change,* a line under it: while `CopyAnswer.change` stands,
+    "In change TN, STATE" (`tui-signal`), STATE the change's `state` as
+    the quiet line shows it (5); but while the copy's `state` is
+    `landed`, its change landed since its last turn
+    (`../../../domain/copies/offers.md`, 7), "Landed in main as TN."
+    (`tui-live`) and " The copy moves onto main at its next turn."
+    (`tui-hint`), main the BRANCH, else "its branch". Meanwhile the
+    files are faint (`tui-faint`) and none is marked.
+  - *a replay's conflicts,* a line under those while
+    `CopyAnswer.conflicts` holds paths: "Couldn't move onto BRANCH:
+    PATHS conflict. The copy stays at BASE." (`tui-signal`), with one
+    path "PATH conflicts", PATHS joined as "A and B", "A, B and C";
+    BRANCH as above.
+  - These lines wrap at the pane's room; a blank row follows them.
+- **The files,** the base span's, in its order (path order), one row
+  each, never wrapped:
+  - *its mark,* two columns: an accent "●" (`tui-turn-mark`) and a space
+    where the turn span's answer lists the path, else two spaces;
+  - *its path,* then, in one column for the list, three columns after
+    its longest path, its counts, "+A −R" (`tui-added`, `tui-removed`, a
+    side with none left out, none where both are), or a word in their
+    place (`tui-hint`): "binary"; "too long to count", for `cut`; "moved
+    from FORMER" for a rename, FORMER the former path, or its last part
+    after its last "/" where the whole doesn't fit the row;
+  - *too long:* the column is drawn no further than the room its widest
+    counts or word leaves; a path that doesn't fit before it, as any
+    row longer than the pane, ends in a faint "›" (`tui-faint`) at the
+    pane's last column;
+  - *the list's cut:* under the rows, "The list stops at PATH: N files
+    shown." (`tui-faint`), PATH the answer's `cut`;
+  - *no file:* "Nothing changed since BRANCH." (`tui-hint`), BASE where
+    no row names the branch;
+  - *refused:* the engine's words (`tui-hint`) in the list's place.
+- **The last turn,** at half, after a blank row:
+  - *its heading,* "The last turn" (`tui-head`), or "This turn, so far"
+    while the chat works (its working row active, `chat.md`, 1, *The
+    working row*), the turn span's counts at its end as the head's;
+  - *its diff* (below), the turn span's;
+  - *no file:* "The last turn changed no file." or "This turn has
+    changed no file yet." (`tui-hint`) under the heading;
+  - *not known yet,* the turn span refused as
+    `../../../domain/copies/changes.md`, 6, 3 words it, "task T's last
+    turn is not known yet": no heading, and "The last turn shows from
+    the next one." (`tui-hint`). Any other refusal: the heading, and the
+    engine's words (`tui-hint`) under it.
+- **At all,** the whole change: the head on one line and its lines, the
+  files, a blank row, and the base span's diff (below), each hunk's
+  lines with a gutter. The body scrolls as at all for a draft
+  (`design-session.md`, 1, *The body as the state changes*): from its
+  first row on entering, PgUp and PgDn paging it while the box keeps
+  the focus.
+- **A diff,** a span's `diff`, skein's unified text
+  (`skein/docs/design/runtime/lib-bytes.md`, 1.4):
+  - *not drawn:* each file's "---" and "+++" lines, each "@@" line, and
+    "\ No newline at end of file";
+  - *each hunk opens with a rule* (`tui-hunk-rule`): "─ PATH · line L ",
+    then "─" to the pane's end; PATH the file's, from its "+++ b/" line,
+    or "--- a/" where the file was removed; L the hunk's first line on
+    the new side, the "+L" of its "@@ -l,s +L,S @@"; "removed" in place
+    of "line L" where the new side is "/dev/null";
+  - *each line,* its mark, a space and its text, never wrapped: "+" and
+    its text (`tui-added`) for an added line; "−" (U+2212, for the
+    text's "-") and its text (`tui-removed`) for a removed one; a space
+    and its text (`tui-hint`) for a context line. A line longer than the
+    room ends in a faint "›" (`tui-faint`) at the room's last column;
+  - *the gutter, at all:* before the mark, a space, the line's number
+    on the new side, right-aligned to the widest in the diff, and a
+    space (`tui-faint`); a removed line's is blank, as wide;
+  - *what it doesn't show,* a paragraph under the diff (`tui-hint`),
+    wrapped: "A has no lines to show here." ("A and B have …", "A, B
+    and C have …") for the span's files before the diff's cut whose
+    text the diff doesn't hold, binary, cut, or with no line changed;
+    then "A moved unchanged." ("A and B moved unchanged.") for its
+    renames, which never hold text;
+  - *the diff's cut:* "The diff stops in PATH." (`tui-faint`), PATH the
+    answer's `diff_cut`; the files after it are not named above.
+- **The quiet line** on a chat in a copy, its right side after the
+  change's "TN · STATE" (5), in place of the pane's parts of
+  `design-session.md`, 1, *The quiet line*:
+  - *folded,* with the base span's answer listing files: "N files
+    changed · Ctrl-o shows them", one "1 file changed · Ctrl-o shows
+    it", "more than N files changed" where the list has a cut; else
+    "pane: folded · Ctrl-o opens", as for a document;
+  - *half,* "pane: half · Ctrl-o widens", as for a document;
+  - *all,* "since BRANCH · PgUp PgDn scroll · Ctrl-o folds", BASE
+    where no row names the branch;
+  - the words of a state in `tui-hint`; narrow, the key's words go
+    first, as `design-session.md`, 1, *The quiet line* says.
+- **Paints:** `../theme.md`, 2's `tui-added`, `tui-removed`,
+  `tui-hunk-rule` and `tui-turn-mark`, the pane's alone.
+- **Tests,** focused: the root's, in `temper-client-domain-pages`'s
+  tests of the copy (which reads each state makes, in the terminal
+  alone; opening by itself once; the answer that stands); the
+  terminal's, in `temper-client-tui`'s tests of the copy, with goldens
+  of the three states at 80x24 and 110x32 in both themes from a
+  fixture's base and turn answers.
+
+## 11. Open questions
 
 - **The accepted lines** (5) are the page's state, so a chat opened again
   doesn't draw them. Default: as they are, until the chat's timeline
@@ -293,3 +487,11 @@ Close this chat? Its work goes on, and what it asks comes to you.
 - **The landing branch** of a repository no forge row names, a
   playground's, is left out of the first line (3). Default: left out,
   until a read names it.
+- **A landed change after the replay** keeps its line "In change TN,
+  landed" under the pane's head (10) while `CopyAnswer.change` stands,
+  as the quiet line keeps "TN · landed" (5), until the engine names the
+  chat's next change. Default: as it is, until the user asks otherwise
+  on a recorded frame.
+- **The pane's state** is the page's (10), so a chat opened again starts
+  folded and opens at half again at its first answer listing a file.
+  Default: as it is, until the TUI keeps a chat's pane across its pages.
