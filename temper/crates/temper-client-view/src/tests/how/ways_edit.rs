@@ -458,7 +458,8 @@ fn the_long_way_line_is_whole_in_name_and_in_the_browsers_hover_text() {
     world.select(&tab);
     for browser in [true, false] {
         let page = view(&world.root, browser);
-        let around = super::styled(page.tree(), if browser { crate::look::CATALOGUE_PANE } else { crate::look::CATALOGUE_TABS });
+        let around =
+            super::styled(page.tree(), if browser { crate::look::CATALOGUE_PANE } else { crate::look::CATALOGUE_TABS });
         let line = super::named(around, Role::Paragraph, LINE);
         assert!(line.styles.as_slice().contains(&crate::look::CATALOGUE_LINE));
         assert_eq!(line.hint.as_deref(), if browser { Some(LINE) } else { None });

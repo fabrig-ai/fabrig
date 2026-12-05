@@ -105,7 +105,7 @@ fn takes_reads_delegate_inputs_on_each_eligible_start() {
         assert_eq!(way.takes.as_ref(), expected, "{body}");
         assert_eq!(exit_kind(&way), Some(ExitKind::Delegate), "{body}");
         assert!(!lands_first(&way), "{body}");
-        let offered = exits(std::slice::from_ref(&way));
+        let offered = exits(core::slice::from_ref(&way));
         let [exit] = offered.as_ref() else { panic!("one exit: {body}") };
         assert!(!exit.lands_first(), "{body}");
     }
@@ -121,7 +121,7 @@ fn takes_reads_delegate_inputs_on_each_eligible_start() {
             assert_eq!(way.takes.as_ref(), expected, "{body}");
             assert_eq!(exit_kind(&way), Some(ExitKind::Delegate), "{body}");
             assert!(lands_first(&way), "{body}");
-            let offered = exits(std::slice::from_ref(&way));
+            let offered = exits(core::slice::from_ref(&way));
             let [exit] = offered.as_ref() else { panic!("one exit: {body}") };
             assert!(exit.lands_first(), "{body}");
         }
