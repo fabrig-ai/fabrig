@@ -1097,6 +1097,7 @@ dialog { position: fixed; inset: 0; z-index: 20; height: fit-content; margin: au
 @font-face { font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url(files/fonts/ibm-plex-sans-latin-600-normal.woff2) format('woff2'); }
 @font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(files/fonts/ibm-plex-mono-latin-400-normal.woff2) format('woff2'); }
 @font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url(files/fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 600; font-display: swap; src: url(files/fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2'); }
 @font-face { font-family: 'DejaVu Sans Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(files/fonts/dejavu-sans-mono-400.woff2) format('woff2'); }
 @font-face { font-family: 'DejaVu Sans Mono'; font-style: normal; font-weight: 700; font-display: swap; src: url(files/fonts/dejavu-sans-mono-700.woff2) format('woff2'); }
 :root:has(.temper-welcome) {
@@ -3999,13 +4000,16 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 }
 
 /* Choosing ways (client/web/look-settings.md, 1). */
-.temper-settings-section:has(> .temper-catalogue-layout) { container-type: inline-size; }
-.temper-catalogue-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); align-items: start; gap: 16px; }
-.temper-catalogue-tabs { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 2px; }
-.temper-catalogue-tab { display: block; position: relative; min-width: 0; padding: 8px 12px; border-radius: 8px; color: var(--gf-ink); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.temper-catalogue-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.temper-catalogue-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Cap the keyed slots so even a single long headline fits the row. */
+.temper-catalogue-tabs > * { min-width: 0; max-width: 100%; }
+.temper-catalogue-tab { display: block; position: relative; min-width: 0; padding: 6px 14px; border-radius: 8px; color: var(--gf-ink); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .temper-catalogue-tab:has(> .temper-catalogue-pill) { padding-inline-end: 84px; }
 .temper-catalogue-tab > .temper-catalogue-pill { position: absolute; inset-inline-end: 12px; top: 50%; translate: 0 -50%; }
-.temper-catalogue-tab:hover, .temper-catalogue-selected, .temper-catalogue-pane { background: var(--gf-hover); }
+.temper-catalogue-tab:hover,
+.temper-catalogue-selected,
+.temper-catalogue-pane { background: var(--gf-hover); }
 .temper-catalogue-pane { min-width: 0; padding: 18px 24px 14px; border-radius: 8px; }
 .temper-catalogue-pane-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px 16px; }
 .temper-catalogue-line,
@@ -4028,9 +4032,6 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-catalogue-foot { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; border-top: 1px solid var(--gf-line); padding-top: 14px; margin-top: 18px; }
 .temper-catalogue-foot > p { margin: 0; flex: 1 1 100%; }
 .temper-catalogue-foot-acts .temper-settings-primary:disabled { opacity: .45; cursor: default; }
-@container (width < 884px) {
-  .temper-catalogue-layout { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 760px) {
   .temper-catalogue-gallery { grid-template-columns: minmax(0, 1fr); }
 }

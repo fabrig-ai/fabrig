@@ -92,19 +92,26 @@ fn how_work_runs_fits_the_phone_column() {
 }
 
 #[test]
-fn catalogue_names_ellipsize_beside_and_above_the_pane() {
+fn catalogue_tabs_wrap_above_the_pane_at_every_width() {
     let layout = ".temper-catalogue-layout";
-    let columns = "grid-template-columns";
-    assert_eq!(property_values(layout, columns), ["260px minmax(0, 1fr)", "minmax(0, 1fr)"]);
-    let narrow = media_blocks("@container (width < 884px)")
-        .into_iter()
-        .find(|body| body.contains(layout))
-        .expect("catalogue stacks by available width");
-    assert_eq!(property_values_in(narrow, layout, columns), ["minmax(0, 1fr)"]);
-    assert_eq!(property_values(".temper-catalogue-tabs", columns), ["minmax(0, 1fr)"]);
+    assert_eq!(property_values(layout, "display"), ["grid"]);
+    assert_eq!(property_values(layout, "grid-template-columns"), ["minmax(0, 1fr)"]);
+    assert_eq!(property_values(layout, "gap"), ["10px"]);
+    let tabs = ".temper-catalogue-tabs";
+    assert_eq!(property_values(tabs, "display"), ["flex"]);
+    assert_eq!(property_values(tabs, "flex-wrap"), ["wrap"]);
+    assert_eq!(property_values(tabs, "gap"), ["4px"]);
+}
+
+#[test]
+fn catalogue_names_ellipsize_without_hiding_the_removed_pill() {
+    let slot = ".temper-catalogue-tabs > *";
+    assert_eq!(property_values(slot, "min-width"), ["0"]);
+    assert_eq!(property_values(slot, "max-width"), ["100%"]);
     for (property, value) in [
         ("display", "block"),
         ("min-width", "0"),
+        ("padding", "6px 14px"),
         ("white-space", "nowrap"),
         ("overflow", "hidden"),
         ("text-overflow", "ellipsis"),
@@ -118,6 +125,35 @@ fn catalogue_names_ellipsize_beside_and_above_the_pane() {
     let pill = ".temper-catalogue-tab > .temper-catalogue-pill";
     assert_eq!(property_values(pill, "position"), ["absolute"]);
     assert_eq!(property_values(pill, "inset-inline-end"), ["12px"]);
+}
+
+#[test]
+fn the_selected_catalogue_tab_and_pane_share_the_hover_fill() {
+    for selector in [".temper-catalogue-tab:hover", ".temper-catalogue-selected", ".temper-catalogue-pane"] {
+        assert_eq!(property_values(selector, "background"), ["var(--gf-hover)"], "{selector}");
+    }
+}
+
+#[test]
+fn ways_rail_has_a_bundled_plex_mono_semibold_face() {
+    const FAMILY: &str = "font-family: 'IBM Plex Mono';";
+    const SEMIBOLD: &[u8] = include_bytes!("../../files/fonts/ibm-plex-mono-latin-600-normal.woff2");
+    // The pinned @fontsource 5.0.8 asset (files/fonts/README.txt).
+    const SEMIBOLD_BYTES: usize = 15_704;
+    assert!(
+        media_blocks("@font-face").windows(2).any(|faces| {
+            let [medium, semibold] = faces else { return false };
+            medium.contains(FAMILY)
+                && medium.contains("font-weight: 500;")
+                && semibold.contains(FAMILY)
+                && semibold.contains("font-style: normal;")
+                && semibold.contains("font-weight: 600;")
+                && semibold.contains("src: url(files/fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2');")
+        }),
+        "the local normal 600 face follows Plex Mono 500"
+    );
+    assert_eq!(SEMIBOLD.len(), SEMIBOLD_BYTES);
+    assert!(SEMIBOLD.starts_with(b"wOF2"));
 }
 
 #[test]
