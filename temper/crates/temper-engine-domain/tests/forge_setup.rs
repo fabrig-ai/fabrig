@@ -152,6 +152,7 @@ fn the_deployment_owner_watches_forges_again_after_a_connection_changes() {
     assert_eq!(
         settle(&mut domain, &env).as_ref(),
         [Request::Party(PartyRequest::Deliver(Delivery::Forges {
+            playground_revision: 0,
             watcher: WATCHER,
             forges: forge::Forges { full: Box::new([]), rows: Box::new([row(forge::Connection::NotSetUp)]) },
         }))]
@@ -161,6 +162,7 @@ fn the_deployment_owner_watches_forges_again_after_a_connection_changes() {
     assert_eq!(
         settle(&mut domain, &env).as_ref(),
         [Request::Party(PartyRequest::Deliver(Delivery::Forges {
+            playground_revision: 0,
             watcher: WATCHER,
             forges: forge::Forges {
                 full: Box::new([]),
@@ -173,6 +175,7 @@ fn the_deployment_owner_watches_forges_again_after_a_connection_changes() {
     assert_eq!(
         settle(&mut domain, &env).as_ref(),
         [Request::Party(PartyRequest::Deliver(Delivery::Forges {
+            playground_revision: 0,
             watcher: WATCHER,
             forges: forge::Forges {
                 full: Box::new([]),

@@ -2327,6 +2327,7 @@ fn outputs_judging(
             }
             forge::Request::ApplicationDone { request, token } => {
                 super::playground::done(domain, env, decision, request, true);
+                super::playground::tours::chat_done(domain, request, token);
                 super::applications::finished(domain, request, Ok(token));
                 if let Some(forge::ApplicationOutcome::WaysWriting(row)) = domain.forge.application_outcome(token) {
                     super::publication::wake(domain, row.task);
@@ -2334,6 +2335,7 @@ fn outputs_judging(
             }
             forge::Request::ApplicationAgain { request, why } => {
                 super::playground::done(domain, env, decision, request, false);
+                super::playground::tours::chat_refused(domain, request);
                 super::applications::finished(domain, request, Err(why));
             }
             forge::Request::FollowAnswer { .. } => unreachable!("the follow tool takes its answer inline"),
@@ -2493,6 +2495,11 @@ fn outputs_judging(
                 super::ways::mark(domain, project);
             }
             forge::Request::Save { mut record, release, read_afresh } => {
+                if let forge::Stored::Playground(row) = &record
+                    && row.state != forge::PlaygroundState::Running
+                {
+                    super::playground::tours::retire(domain);
+                }
                 if let forge::Stored::Forge(_)
                 | forge::Stored::Repository(_)
                 | forge::Stored::Writer(_)

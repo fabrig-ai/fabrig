@@ -68,7 +68,18 @@ record ProposalItem by hand
 record ProposalItemsAnswer by hand
 enum Read by hand
 enum PlaygroundState = f::PlaygroundState
-record PlaygroundAnswer = f::Playground { cues slice }
+enum TourPoint = f::TourPoint
+enum TourWhen = f::TourWhen
+record TourStep = f::TourStep
+record TourOffer
+record TourChatWork
+record TourWork { tasks slice }
+record TourNeed
+record TourFailedCheck
+enum TourFocus = f::TourFocus
+record TourReached = f::TourReached
+record PlaygroundTour = f::PlaygroundTour { steps slice }
+record PlaygroundAnswer = f::Playground { cues slice, tours slice }
 record DeploymentAnswer = f::deployment::Answer
 record ChangeSubject by hand
 record MilestoneGoal by hand

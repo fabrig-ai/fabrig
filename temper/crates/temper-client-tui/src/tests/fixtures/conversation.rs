@@ -639,6 +639,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
             } => {
                 let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
                     w::Watch::Forges if input.goal.is_some() || input.copy.is_some() => wire::forges(&w::Forges {
+                        playground_revision: 0,
                         forges: match &input.copy {
                             Some(copy) => copy_forges(copy),
                             None => f::goal_forges(true),

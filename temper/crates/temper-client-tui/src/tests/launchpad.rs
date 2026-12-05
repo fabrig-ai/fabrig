@@ -500,6 +500,7 @@ fn read_home(
                     result: jig_client::Readout::Family {
                         family: wire::FORGE,
                         record: Some(wire::playground_answer(&w::PlaygroundAnswer {
+                            tours: List::with_capacity(0),
                             state,
                             project,
                             forge: wire::FORGE,

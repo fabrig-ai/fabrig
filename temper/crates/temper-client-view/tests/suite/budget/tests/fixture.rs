@@ -597,6 +597,7 @@ impl Project {
         let reading = wire::decode_reading(bytes, &f::CEILINGS).expect("family read");
         match &reading.read {
             f::Read::Playground => wire::playground_answer(&f::PlaygroundAnswer {
+                tours: List::with_capacity(0),
                 forge: wire::FORGE,
                 project: Some(if self.beginning { PROJECT } else { PROJECT + 1 }),
                 provider: 17,
@@ -649,9 +650,12 @@ impl Project {
                 }
                 wire::dismissals(&f::Dismissals { dismissed })
             }
-            f::Watch::Forges => {
-                wire::forges(&f::Forges { forges: List::with_capacity(0), full: List::with_capacity(0), linked: true })
-            }
+            f::Watch::Forges => wire::forges(&f::Forges {
+                playground_revision: 0,
+                forges: List::with_capacity(0),
+                full: List::with_capacity(0),
+                linked: true,
+            }),
             f::Watch::Dial => panic!("the client no longer watches Away"),
             f::Watch::Status(subject) => {
                 assert_eq!(subject.project, PROJECT);

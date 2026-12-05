@@ -3212,6 +3212,95 @@ pub fn copy_changes_to_record(value: &temper_engine_domain::CopyChanges) -> Resu
 }
 
 #[must_use]
+pub fn tour_point_to_record(value: &temper_engine_domain_forge::playground_story::TourPoint) -> temper_client_protocol_wire::v1::TourPoint {
+    match value {
+        temper_engine_domain_forge::playground_story::TourPoint::Offer => temper_client_protocol_wire::v1::TourPoint::Offer,
+        temper_engine_domain_forge::playground_story::TourPoint::ChatWork => temper_client_protocol_wire::v1::TourPoint::ChatWork,
+        temper_engine_domain_forge::playground_story::TourPoint::Work => temper_client_protocol_wire::v1::TourPoint::Work,
+        temper_engine_domain_forge::playground_story::TourPoint::Need => temper_client_protocol_wire::v1::TourPoint::Need,
+        temper_engine_domain_forge::playground_story::TourPoint::FailedCheck => temper_client_protocol_wire::v1::TourPoint::FailedCheck,
+    }
+}
+
+#[must_use]
+pub fn tour_when_to_record(value: &temper_engine_domain_forge::playground_story::TourWhen) -> temper_client_protocol_wire::v1::TourWhen {
+    match value {
+        temper_engine_domain_forge::playground_story::TourWhen::Request => temper_client_protocol_wire::v1::TourWhen::Request,
+        temper_engine_domain_forge::playground_story::TourWhen::Offer => temper_client_protocol_wire::v1::TourWhen::Offer,
+        temper_engine_domain_forge::playground_story::TourWhen::Accepted => temper_client_protocol_wire::v1::TourWhen::Accepted,
+        temper_engine_domain_forge::playground_story::TourWhen::ConcurrentGoals => temper_client_protocol_wire::v1::TourWhen::ConcurrentGoals,
+        temper_engine_domain_forge::playground_story::TourWhen::CiFailed => temper_client_protocol_wire::v1::TourWhen::CiFailed,
+        temper_engine_domain_forge::playground_story::TourWhen::CiPassedAgain => temper_client_protocol_wire::v1::TourWhen::CiPassedAgain,
+        temper_engine_domain_forge::playground_story::TourWhen::Question => temper_client_protocol_wire::v1::TourWhen::Question,
+        temper_engine_domain_forge::playground_story::TourWhen::Landed => temper_client_protocol_wire::v1::TourWhen::Landed,
+        temper_engine_domain_forge::playground_story::TourWhen::MilestoneEnded => temper_client_protocol_wire::v1::TourWhen::MilestoneEnded,
+    }
+}
+
+#[must_use]
+pub fn tour_step_to_record(value: &temper_engine_domain_forge::playground_story::TourStep) -> temper_client_protocol_wire::v1::TourStep {
+    let temper_engine_domain_forge::playground_story::TourStep { title: field_000000, words: field_000001, points_at: field_000002, when: field_000003 } = value;
+    temper_client_protocol_wire::v1::TourStep {
+        title: field_000000.clone(),
+        words: field_000001.clone(),
+        points_at: match field_000002 {
+            Some(item) => {
+                let converted = tour_point_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        when: tour_when_to_record(field_000003)
+    }
+}
+
+pub fn tour_focus_to_record(value: &temper_engine_domain_forge::playground_story::TourFocus) -> Result<temper_client_protocol_wire::v1::TourFocus, temper_client_protocol_wire::v1::Problem> {
+    Ok(match value {
+        temper_engine_domain_forge::playground_story::TourFocus::Offer { chat: field_000000, offer: field_000001 } => temper_client_protocol_wire::v1::TourFocus::Offer(temper_client_protocol_wire::v1::TourOffer {
+            chat: *field_000000,
+            offer: *field_000001
+        }),
+        temper_engine_domain_forge::playground_story::TourFocus::ChatWork { task: field_000000 } => temper_client_protocol_wire::v1::TourFocus::ChatWork(temper_client_protocol_wire::v1::TourChatWork {
+            task: *field_000000
+        }),
+        temper_engine_domain_forge::playground_story::TourFocus::Work { tasks: field_000000 } => temper_client_protocol_wire::v1::TourFocus::Work(temper_client_protocol_wire::v1::TourWork {
+            tasks: {
+                let source = field_000000;
+                let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::TOUR_WORK_TASKS.problem(skein_codec::Reason::Bound)) };
+                let mut translated = skein_lib::List::with_capacity(count);
+                for item in source.as_ref() {
+                    let converted = *item;
+                    assert!(translated.push(converted).is_ok(), "one output per source item");
+                }
+                translated
+            }
+        }),
+        temper_engine_domain_forge::playground_story::TourFocus::Need { task: field_000000, message: field_000001 } => temper_client_protocol_wire::v1::TourFocus::Need(temper_client_protocol_wire::v1::TourNeed {
+            task: *field_000000,
+            message: *field_000001
+        }),
+        temper_engine_domain_forge::playground_story::TourFocus::FailedCheck { task: field_000000 } => temper_client_protocol_wire::v1::TourFocus::FailedCheck(temper_client_protocol_wire::v1::TourFailedCheck {
+            task: *field_000000
+        }),
+    })
+}
+
+pub fn tour_reached_to_record(value: &temper_engine_domain_forge::playground_story::TourReached) -> Result<temper_client_protocol_wire::v1::TourReached, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::playground_story::TourReached { step: field_000000, revision: field_000001, focus: field_000002 } = value;
+    Ok(temper_client_protocol_wire::v1::TourReached {
+        step: *field_000000,
+        revision: *field_000001,
+        focus: match field_000002 {
+            Some(item) => {
+                let converted = tour_focus_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
 pub fn deployment_answer_to_record(value: &crate::family::Deployment) -> temper_client_protocol_wire::v1::DeploymentAnswer {
     let crate::family::Deployment { welcome: field_000000, owned: field_000001, program_login: field_000002, push: field_000003 } = value;
     temper_client_protocol_wire::v1::DeploymentAnswer {

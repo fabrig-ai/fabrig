@@ -192,7 +192,7 @@ fn forges(driver: &mut Driver) -> forge::Forges {
         .iter()
         .rev()
         .find_map(|delivery| {
-            if let engine::Delivery::Forges { watcher: actual, forges } = delivery
+            if let engine::Delivery::Forges { watcher: actual, forges, .. } = delivery
                 && *actual == watcher
             {
                 return Some(forges.clone());

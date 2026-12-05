@@ -76,6 +76,7 @@ impl Frame {
             | f::Request::Checkpoint
             | f::Request::StartWork(_)
             | f::Request::StartChat(_)
+            | f::Request::StartTour(_)
             | f::Request::MoveWork(_)
             | f::Request::DismissMaking(_) => return false,
         };
@@ -125,8 +126,12 @@ impl Frame {
                 ended_stop: None,
             })
             .expect("valid setup fixture");
-        let document =
-            owned(wire::forges(&f::Forges { forges, full: skein_lib::List::with_capacity(0), linked: false }));
+        let document = owned(wire::forges(&f::Forges {
+            playground_revision: 0,
+            forges,
+            full: skein_lib::List::with_capacity(0),
+            linked: false,
+        }));
         let event = w::StreamEvent::Delivery(w::Delivery {
             watch: self.wait_task.expect("forge watch"),
             document,

@@ -17,7 +17,7 @@ pub enum FailedStep {
 
 /// The wire bounds the session's forge rows.
 pub use w::{FullKind, FullTable};
-pub type Document = (Box<[Row]>, bool, Box<[FullTable]>);
+pub type Document = (Box<[Row]>, bool, Box<[FullTable]>, u32);
 pub const ROWS: u32 = wire::FORGES;
 pub const INSTALLATIONS: u32 = wire::INSTALLATIONS;
 /// The client twin of the forge's restart state (domain/forge/catching-up.md, 5).
@@ -248,7 +248,7 @@ pub fn answer(answer: &Answered, limits: &super::Limits) -> Option<SetUpAnswer> 
 /// Invalid documents are refused by the watch's owner, which unwatches its handle.
 #[must_use]
 pub fn rows(record: &Family, limits: &super::Limits) -> Option<Box<[Row]>> {
-    let (rows, _, _) = decoded(record, *limits)?;
+    let (rows, _, _, _) = decoded(record, *limits)?;
     Some(rows)
 }
 
@@ -1040,7 +1040,7 @@ fn delivered(
         Some(document) if document.state == jig_client::State::Ended => State::Ended,
         Some(document) => match document.latest {
             Some(Latest::Family(record)) => match decoded(record, limits) {
-                Some((rows, linked, full)) => {
+                Some((rows, linked, full, _)) => {
                     side.full = full;
                     side.linked = Some(linked);
                     State::Rows(rows)

@@ -534,7 +534,7 @@ fn forges_rows(numbers: &[u16], connection: &v1::Connection) -> v1::Forges {
             })
             .expect("row capacity");
     }
-    v1::Forges { forges, full: List::with_capacity(0), linked: false }
+    v1::Forges { playground_revision: 0, forges, full: List::with_capacity(0), linked: false }
 }
 
 #[test]
@@ -601,7 +601,8 @@ fn each_forge_offer_round_trips() {
         forges.push(row).expect("three rows");
     }
     for linked in [false, true] {
-        let record = v1::Forges { forges: forges.clone(), full: List::with_capacity(0), linked };
+        let record =
+            v1::Forges { playground_revision: 0, forges: forges.clone(), full: List::with_capacity(0), linked };
         let bytes = crate::forges(&record);
         let decoded = crate::decode_forges(&bytes, &limits).expect("forges decode");
         assert_eq!(decoded.linked, linked);
@@ -701,7 +702,7 @@ fn forge_fields_refuse_one_past_their_bounds_on_construction_and_decode() {
         };
         let mut forges = List::with_capacity(1);
         forges.push(row).expect("one row");
-        let record = v1::Forges { forges, full: List::with_capacity(0), linked: false };
+        let record = v1::Forges { playground_revision: 0, forges, full: List::with_capacity(0), linked: false };
         assert_eq!(crate::decode_forges(&crate::forges(&record), &limits), None);
     }
 }
@@ -821,7 +822,8 @@ fn forge_login_and_stop_reason_round_trip_at_schema_ceilings() {
                     };
                     let mut forges = List::with_capacity(1);
                     forges.push(row).expect("one forge");
-                    let record = v1::Forges { forges, full: List::with_capacity(0), linked: false };
+                    let record =
+                        v1::Forges { playground_revision: 0, forges, full: List::with_capacity(0), linked: false };
                     assert_eq!(crate::decode_forges(&crate::forges(&record), &limits), Some(record));
                 }
             }
@@ -2005,6 +2007,55 @@ fn program_environment_read_and_answer_round_trip() {
 }
 
 #[test]
+fn guided_playground_answers_bound_tours_steps_and_focus() {
+    let limits = v1::CEILINGS;
+    let step = v1::TourStep {
+        title: filled(96),
+        words: filled(512),
+        points_at: Some(v1::TourPoint::Work),
+        when: v1::TourWhen::MilestoneEnded,
+    };
+    let mut steps = List::with_capacity(8);
+    for _ in 0..steps.capacity() {
+        steps.push(step.clone()).expect("eight tour steps");
+    }
+    let tour = v1::PlaygroundTour {
+        name: filled(64),
+        title: filled(96),
+        length: filled(48),
+        request: filled(256),
+        steps,
+        started: true,
+        reached: Some(v1::TourReached {
+            step: 8,
+            revision: u32::MAX,
+            focus: Some(v1::TourFocus::Work(v1::TourWork { tasks: List::from_boxed(Box::new([1, 2, 3, u64::MAX])) })),
+        }),
+    };
+    let answer = v1::PlaygroundAnswer {
+        forge: 1,
+        project: Some(2),
+        provider: 3,
+        owner: filled(16),
+        name: filled(16),
+        state: v1::PlaygroundState::Running,
+        cues: List::with_capacity(0),
+        tours: List::from_boxed(Box::new([tour.clone(), tour])),
+    };
+    let bytes = crate::playground_answer(&answer);
+    assert_eq!(crate::decode_playground_answer(&bytes, &limits), Some(answer.clone()));
+    for lower in [
+        v1::Limits { playground_answer_tours: 1, ..limits },
+        v1::Limits { playground_tour_steps: 7, ..limits },
+        v1::Limits { tour_work_tasks: 3, ..limits },
+        v1::Limits { tour_step_words: 511, ..limits },
+    ] {
+        let Err(_) = answer.encode(&lower) else { panic!("a tour exceeds the lower encoding limit") };
+        assert_eq!(crate::decode_playground_answer(&bytes, &lower), None);
+    }
+}
+
+#[test]
 fn playground_answer_round_trips_at_its_bounds() {
     let limits = fixtures::limits();
     for state in [v1::PlaygroundState::Starting, v1::PlaygroundState::Running, v1::PlaygroundState::Resetting] {
@@ -2022,6 +2073,7 @@ fn playground_answer_round_trips_at_its_bounds() {
                 }
                 let made = {
                     let value = v1::PlaygroundAnswer {
+                        tours: List::with_capacity(0),
                         forge: u16::MAX,
                         project,
                         provider: u32::MAX,
@@ -2047,6 +2099,7 @@ fn playground_answer_round_trips_at_its_bounds() {
     // Decode enforces the receiving side's field bounds too.
     for (owner_bytes, name_bytes) in [(17, 16), (16, 17)] {
         let answer = v1::PlaygroundAnswer {
+            tours: List::with_capacity(0),
             forge: 1,
             project: None,
             provider: 3,
@@ -2062,6 +2115,7 @@ fn playground_answer_round_trips_at_its_bounds() {
         cues.push(cue.into()).unwrap();
         let made = {
             let value = v1::PlaygroundAnswer {
+                tours: List::with_capacity(0),
                 forge: 1,
                 project: None,
                 provider: 3,
@@ -2242,7 +2296,8 @@ fn repository_makings_round_trip_at_the_bound_and_refuse_one_more() {
         if let Ok(row) = row {
             let mut rows = List::with_capacity(1);
             rows.push(row).unwrap();
-            let record = v1::Forges { forges: rows, full: List::with_capacity(0), linked: false };
+            let record =
+                v1::Forges { playground_revision: 0, forges: rows, full: List::with_capacity(0), linked: false };
             let encoded = crate::forges(&record);
             assert_eq!(crate::decode_forges(&encoded, &limits), Some(record));
             let mut smaller = limits;
@@ -2390,7 +2445,7 @@ fn setup_first_choices_round_trip_in_requests_and_rows() {
         };
         let mut rows = List::with_capacity(1);
         rows.push(row).unwrap();
-        let record = v1::Forges { forges: rows, full: List::with_capacity(0), linked: false };
+        let record = v1::Forges { playground_revision: 0, forges: rows, full: List::with_capacity(0), linked: false };
         assert_eq!(crate::decode_forges(&crate::forges(&record), &limits), Some(record));
     }
 }

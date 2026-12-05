@@ -131,7 +131,9 @@ pub(crate) fn document(
                     match trials.take() {
                         Some(rows) => Delivery::Trials { watcher, rows },
                         None => match forges.take() {
-                            Some(forges) => Delivery::Forges { watcher, forges },
+                            Some(forges) => {
+                                Delivery::Forges { watcher, forges, playground_revision: domain.playground_revision() }
+                            }
                             None => match panel.take().expect("one whole ready document") {
                                 Document::Change(panel) => Delivery::Panel { watcher, panel: Box::new(panel) },
                                 document @ (Document::Landing(_)

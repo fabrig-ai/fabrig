@@ -356,6 +356,7 @@ pub enum Answered {
     RemoveForge(RemoveAnswer),
     StartPlayground(StartAnswer),
     EndPlayground(EndAnswer),
+    StartTour(crate::playground_story::TourStart),
     Connect(ConnectAnswer),
     Install(InstallAnswer),
     LinkAccount(LinkAccountAnswer),

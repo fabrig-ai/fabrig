@@ -618,7 +618,12 @@ fn the_github_rows_external_web_link_has_its_address_and_noopener() {
                 ended_stop: None,
             })
             .expect("one forge");
-        let mut host = fixture_forges(Some(&w::Forges { forges, full: List::with_capacity(0), linked: false }));
+        let mut host = fixture_forges(Some(&w::Forges {
+            playground_revision: 0,
+            forges,
+            full: List::with_capacity(0),
+            linked: false,
+        }));
         host.went(b"/forges");
         let mut page = skein_ui_web::page::Page::new(
             skein_ui_web::Look {
@@ -1185,6 +1190,7 @@ fn playground_read(read: w::Owned) -> w::ReadAnswer {
         let reading = Reading::decode(&wire::v1::CEILINGS, &mut Reader::new(&request.record)).expect("forge read");
         if reading.read == wire::v1::Read::Playground {
             let answer = wire::v1::PlaygroundAnswer {
+                tours: skein_lib::List::with_capacity(0),
                 forge: 1,
                 project: Some(PLAYGROUND_PROJECT),
                 provider: 1,

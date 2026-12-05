@@ -1304,6 +1304,7 @@ fn dismissal_refusals_stay_in_the_repository_row() {
             family: f::FORGE,
             version: temper_client_protocol_wire::CLIENT_VERSION,
             bytes: temper_client_protocol_wire::forges(&w::Forges {
+                playground_revision: 0,
                 forges: rows,
                 full: List::with_capacity(0),
                 linked: false,
@@ -1570,6 +1571,7 @@ fn full_forge_tables_draw_above_rows_in_both_views_and_age_with_the_client_clock
         family: f::FORGE,
         version: temper_client_protocol_wire::CLIENT_VERSION,
         bytes: temper_client_protocol_wire::forges(&w::Forges {
+            playground_revision: 0,
             forges: making_rows(true, w::MakingState::Making),
             linked: false,
             full,

@@ -281,7 +281,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
     let (prelude, mut chats, triager, bindings) = prelude(d, &mut root, &pieces)?;
     let arrival_at = root.required(d, b"arrival")?;
     let arrival = arrival(d, root.nested(d, arrival_at, b"arrival")?, &triager, &pieces, bindings.as_slice())?;
-    let rows = root.records(d, b"tours", 1, 8)?;
+    let rows = root.records(d, b"tours", 1, 2)?;
     let mut tours: List<Tour> = List::with_capacity(rows.len());
     for row in rows.into_boxed() {
         let (tour, chat) = tour(d, row, &pieces)?;
@@ -357,7 +357,11 @@ fn piece(d: &Document, mut row: Record) -> Result<Piece, Refusal> {
 }
 
 fn title(d: &Document, row: &mut Record) -> Result<Text, Refusal> {
-    let title = row.text(d, b"title", 120)?;
+    titled(d, row, 120)
+}
+
+fn titled(d: &Document, row: &mut Record, bound: u32) -> Result<Text, Refusal> {
+    let title = row.text(d, b"title", bound)?;
     for byte in &title {
         if byte.is_ascii_control() {
             return Err(row.why(b"title", b"expected one line without control characters"));
@@ -747,22 +751,23 @@ fn chat(d: &Document, row: &mut Record, pieces: &[Piece], toured: bool) -> Resul
 
 fn tour(d: &Document, mut row: Record, pieces: &[Piece]) -> Result<(Tour, Chat), Refusal> {
     let name = row.text(d, b"name", 32)?;
-    let title = title(d, &mut row)?;
-    let length = row.text(d, b"length", 120)?;
+    let title = titled(d, &mut row, 96)?;
+    let length = row.text(d, b"length", 48)?;
     let chat = chat(d, &mut row, pieces, true)?;
-    let rows = row.records(d, b"steps", 1, 16)?;
+    let way = chat.offer.as_ref().expect("a tour has an offer").way.clone();
+    let rows = row.records(d, b"steps", 1, 8)?;
     let mut steps = List::with_capacity(rows.len());
     for row in rows.into_boxed() {
         steps.push(step(d, row)?).expect("one value per admitted row");
     }
     let steps = steps.into_boxed();
     row.finish(d)?;
-    Ok((Tour { name, title, length, request: chat.request.clone(), steps }, chat))
+    Ok((Tour { name, title, length, request: chat.request.clone(), steps, way }, chat))
 }
 
 fn step(d: &Document, mut row: Record) -> Result<TourStep, Refusal> {
-    let title = title(d, &mut row)?;
-    let words = row.text(d, b"words", 4096)?;
+    let title = titled(d, &mut row, 96)?;
+    let words = row.text(d, b"words", 512)?;
     let points_at = if let Some(point) = row.optional(d, b"points_at", 32)? {
         Some(match point.as_ref() {
             b"offer" => TourPoint::Offer,

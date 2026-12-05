@@ -137,12 +137,71 @@ pub struct Playground {
     pub owner: Box<[u8]>,
     pub name: Box<[u8]>,
     pub cues: Box<[Box<[u8]>]>,
+    pub tours: Box<[PlaygroundTour]>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaygroundState {
     Starting,
     Running,
     Resetting,
+}
+
+/// Guided requests, in screenplay order (temper/docs/design/client/forge/family.md, 7.1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlaygroundTour {
+    pub name: Box<[u8]>,
+    pub title: Box<[u8]>,
+    pub length: Box<[u8]>,
+    pub request: Box<[u8]>,
+    pub steps: Box<[TourStep]>,
+    pub started: bool,
+    pub reached: Option<TourReached>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TourStep {
+    pub title: Box<[u8]>,
+    pub words: Box<[u8]>,
+    pub points_at: Option<TourPoint>,
+    pub when: TourWhen,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TourPoint {
+    Offer,
+    ChatWork,
+    Work,
+    Need,
+    FailedCheck,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TourWhen {
+    Request,
+    Offer,
+    Accepted,
+    ConcurrentGoals,
+    CiFailed,
+    CiPassedAgain,
+    Question,
+    Landed,
+    MilestoneEnded,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TourReached {
+    pub step: u8,
+    pub revision: u32,
+    pub focus: Option<TourFocus>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TourFocus {
+    Offer { chat: u64, offer: u32 },
+    ChatWork { task: u64 },
+    Work { tasks: Box<[u64]> },
+    Need { task: u64, message: u64 },
+    FailedCheck { task: u64 },
 }
 
 /// The wire bounds on playground repository names.

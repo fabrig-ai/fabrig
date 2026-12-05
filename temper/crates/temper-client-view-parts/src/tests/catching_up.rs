@@ -136,7 +136,8 @@ fn forges_refusal_replaces_rows_but_is_not_an_ended_delivery() {
     );
     let d::forge::forges::State::Rows(_) = root.forges() else { panic!("the held rows remain available") };
 
-    let rows = wire::forges(&w::Forges { forges: rows, full: List::with_capacity(0), linked: false });
+    let rows =
+        wire::forges(&w::Forges { playground_revision: 0, forges: rows, full: List::with_capacity(0), linked: false });
     let delivery = |bytes, digest| Up::FamilyDelivered {
         watch,
         record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },

@@ -459,6 +459,7 @@ fn first_page(root: &mut f::Harness, connection: w::Connection, state: w::FirstS
                 family: wire::FORGE,
                 version: wire::CLIENT_VERSION,
                 bytes: wire::forges(&w::Forges {
+                    playground_revision: 0,
                     forges: rows,
                     full: skein_lib::List::with_capacity(0),
                     linked: false,

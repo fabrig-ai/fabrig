@@ -106,6 +106,7 @@ fn adopt_sends_one_keyed_request_and_a_second_press_none() {
         | temper_client_protocol_wire::v1::Request::AcceptOffer(_)
         | temper_client_protocol_wire::v1::Request::StartWork(_)
         | temper_client_protocol_wire::v1::Request::StartChat(_)
+        | temper_client_protocol_wire::v1::Request::StartTour(_)
         | temper_client_protocol_wire::v1::Request::MoveWork(_)
         | temper_client_protocol_wire::v1::Request::TierAct(_)
         | temper_client_protocol_wire::v1::Request::FollowAct(_)
@@ -242,6 +243,7 @@ fn an_adoption_is_the_forges_family_bytes_under_its_asker() {
         | temper_client_protocol_wire::v1::Request::AcceptOffer(_)
         | temper_client_protocol_wire::v1::Request::StartWork(_)
         | temper_client_protocol_wire::v1::Request::StartChat(_)
+        | temper_client_protocol_wire::v1::Request::StartTour(_)
         | temper_client_protocol_wire::v1::Request::MoveWork(_)
         | temper_client_protocol_wire::v1::Request::TierAct(_)
         | temper_client_protocol_wire::v1::Request::FollowAct(_)
@@ -494,6 +496,7 @@ fn deliver_first(
                         family: wire::FORGE,
                         version: wire::CLIENT_VERSION,
                         bytes: wire::forges(&w::Forges {
+                            playground_revision: 0,
                             forges: rows,
                             full: skein_lib::List::with_capacity(0),
                             linked: false,

@@ -3632,7 +3632,7 @@ impl World {
                             ends.push((watcher, why));
                         }
                     }
-                    Delivery::Forges { watcher, forges } => self.forges_documents.push((watcher, forges)),
+                    Delivery::Forges { watcher, forges, .. } => self.forges_documents.push((watcher, forges)),
                     Delivery::Link {
                         down: host::LinkDown::Relayed { call, answer: host::Relayed::Answer { error: true, text }, .. },
                         ..

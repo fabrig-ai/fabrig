@@ -504,6 +504,7 @@ fn root_at_with_documents(
                             family: wire::FORGE,
                             version: wire::CLIENT_VERSION,
                             bytes: wire::forges(&w::Forges {
+                                playground_revision: 0,
                                 forges: rows,
                                 full: List::with_capacity(0),
                                 linked: false,
@@ -1493,6 +1494,7 @@ pub fn deliver_playground(
     cues.push(Box::from(PLAYGROUND_CUE)).expect("first cue");
     cues.push(Box::from(PLAYGROUND_OTHER_CUE)).expect("second cue");
     let answer = w::PlaygroundAnswer {
+        tours: skein_lib::List::with_capacity(0),
         state,
         project,
         forge,
@@ -1903,6 +1905,7 @@ impl ReadPage {
                             family: wire::FORGE,
                             version: wire::CLIENT_VERSION,
                             bytes: wire::forges(&w::Forges {
+                                playground_revision: 0,
                                 forges: rows,
                                 full: List::with_capacity(0),
                                 linked: false,

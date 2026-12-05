@@ -152,6 +152,7 @@ pub struct Domain {
     pub(crate) milestone_replies: skein_lib::Set<Token>,
     pub(crate) application_carried: Option<jig_domain_core::Carried>,
     pub(crate) application_playground: Option<crate::route::playground::Context>,
+    pub(crate) tours: crate::route::playground::tours::Tours,
     pub(crate) playground_history: Option<crate::route::playground::History>,
     pub(crate) playground_arrival_read: Option<crate::route::playground::arrival::Flight>,
     pub(crate) playground_calls: temper_engine_domain_settings::playground::Calls,
@@ -420,6 +421,13 @@ impl Domain {
         crate::route::playground::arriving(self)?.task(name)
     }
 
+    /// The typed chat receipt which claimed this tour in a domain world.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn test_playground_tour_chat(&self, name: &[u8]) -> Option<u64> {
+        crate::route::playground::tours::bound_chat(self, name)
+    }
+
     /// Deliver the observer's ready receipt in a domain world without an observer.
     #[doc(hidden)]
     pub fn test_playground_arrived(&mut self, request: Token) {
@@ -566,6 +574,11 @@ impl Domain {
     #[must_use]
     pub fn playground(&self) -> Option<&forge::Playground> {
         self.forge.playground()
+    }
+    /// The playground invalidation carried on Forges (client/forge/family.md, 7.1).
+    #[must_use]
+    pub const fn playground_revision(&self) -> u32 {
+        self.tours.revision()
     }
     /// The composition's typed playground settings (protocol/setup/playground.md, 2).
     #[must_use]
@@ -906,6 +919,7 @@ impl Domain {
             milestone_replies: skein_lib::Set::with_capacity(limits.forge.adoptions),
             application_carried: None,
             application_playground: None,
+            tours: crate::route::playground::tours::Tours::new(limits.loads.loads),
             playground_history: None,
             playground_arrival_read: None,
             playground_calls: temper_engine_domain_settings::playground::Calls::new(limits.forge.applications),
@@ -1118,6 +1132,7 @@ impl Domain {
             && self.catch_up.is_empty()
             && self.status_reading.is_empty()
             && self.playground_arrival_read.is_none()
+            && self.tours.idle()
             && self.forge.briefs_idle()
             && self.host_calls.renders_empty()
             && self.host_calls.jig_empty()

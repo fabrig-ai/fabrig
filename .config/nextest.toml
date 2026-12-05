@@ -83,6 +83,7 @@ default-filter = """
     (binary_id(=temper-engine-domain-world::suite) & not (
       test(/^roots::/)
       | test(/^playground::arrival::/)
+      | test(/^playground::tours::/)
       | test(/^configuring::drafter_notes::/)
       | test(=forge_routes::fabrig_ways::fabrigs_home_ways_start_work_and_offer_chat_exits)
       | test(=forge_routes::turn_and_tier_worlds_keep_their_project_charters)

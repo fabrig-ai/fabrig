@@ -1044,6 +1044,7 @@ fn welcome_read_with_watches(
                         family: wire::FORGE,
                         version: wire::CLIENT_VERSION,
                         bytes: wire::forges(&w::Forges {
+                            playground_revision: 0,
                             forges: List::from_boxed(rows.into()),
                             full: List::with_capacity(0),
                             linked,
@@ -1063,6 +1064,7 @@ fn welcome_read_with_watches(
                     })),
                     w::Read::Playground => match playground {
                         Some(forge) => Some(wire::playground_answer(&w::PlaygroundAnswer {
+                            tours: List::with_capacity(0),
                             state: w::PlaygroundState::Running,
                             project: None,
                             forge,
@@ -1396,6 +1398,7 @@ fn welcome_replaces_the_forge_progress_with_two_lines_and_heals_in_place() {
             family: wire::FORGE,
             version: wire::CLIENT_VERSION,
             bytes: wire::forges(&w::Forges {
+                playground_revision: 0,
                 forges: List::from_boxed(Box::new(rows)),
                 full: List::with_capacity(0),
                 linked: false,

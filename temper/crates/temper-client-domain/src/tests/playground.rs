@@ -14,6 +14,7 @@ pub(super) fn answer(cue: &[u8]) -> Box<[u8]> {
     let mut cues = List::with_capacity(1);
     cues.push(cue.into()).unwrap();
     wire::playground_answer(&w::PlaygroundAnswer {
+        tours: List::with_capacity(0),
         state: w::PlaygroundState::Running,
         project: Some(f::PROJECT),
         forge: wire::FORGE,

@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 
 pub(crate) mod arrival;
 mod prelude;
+pub(crate) mod tours;
 use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_core::engine::application;
 pub(crate) use playground::{ArrivalAttempt, History};

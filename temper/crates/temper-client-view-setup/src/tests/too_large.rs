@@ -893,10 +893,14 @@ fn owner_welcome(step: Step) -> (Scene, Token, Token) {
     );
     let forges = s.watch(&d::forge::forges::watch(&f::limits().forge).unwrap());
     let rows = kit::home::forge_rows(false);
-    s.family(forges, wire::forges(&w::Forges { forges: rows, full: List::uncapped(), linked: true }));
+    s.family(
+        forges,
+        wire::forges(&w::Forges { playground_revision: 0, forges: rows, full: List::uncapped(), linked: true }),
+    );
     s.answer_family(
         &w::Read::Playground,
         wire::playground_answer(&w::PlaygroundAnswer {
+            tours: List::with_capacity(0),
             state: w::PlaygroundState::Running,
             project: None,
             forge: PLAYGROUND_FORGE,

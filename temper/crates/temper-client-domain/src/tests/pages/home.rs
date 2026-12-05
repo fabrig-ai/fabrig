@@ -225,7 +225,12 @@ fn rows(root: &mut Domain, watch: Token, parts: Box<[w::ForgeRow]>) {
             record: jig_client::Family {
                 family: wire::FORGE,
                 version: wire::CLIENT_VERSION,
-                bytes: wire::forges(&w::Forges { forges, full: List::with_capacity(0), linked: false }),
+                bytes: wire::forges(&w::Forges {
+                    playground_revision: 0,
+                    forges,
+                    full: List::with_capacity(0),
+                    linked: false,
+                }),
             },
             digest: [0; 32],
         },
@@ -593,6 +598,7 @@ fn another_persons_project_cannot_start_an_asking_chat() {
 #[test]
 fn playground_repository_comes_from_its_own_read() {
     let playground = forge::Playground {
+        tours: Box::new([]),
         state: forge::PlaygroundState::Running,
         forge: FORGE,
         project: Some(f::PROJECT),
