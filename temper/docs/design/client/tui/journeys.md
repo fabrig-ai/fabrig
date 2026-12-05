@@ -377,8 +377,9 @@ the TUI's lines.
   the native transport's HTTP, with its asks, stream and deadlines
   carried on the world's time (`../journey-walks.md`, 3.3). No terminal
   or recording is involved. Its start is 80 columns by 24 rows, not
-  local, boxed or in front; no scheme or background, drawing dark with
-  no band; build `0.0.0 (000000000000)` at `http://127.0.0.1:10001`.
+  local, boxed or in front; no scheme or background, drawing dark on
+  the neutral band (`theme.md`, 2, *The band*); build `0.0.0
+  (000000000000)` at `http://127.0.0.1:10001`.
   The world's facts and schedule make the bytes reproducible.
 
 **For a person's TUI recording,**
@@ -586,7 +587,8 @@ not terminal escape sequences, give the frame.
 - **Its terminal environment:** `TEMPER_INTERNAL_RECORD=1`,
   `TERM=xterm-256color`, no `SSH_` variables and no `COLORFGBG`;
   `DISPLAY` is inherited or `:0`. The pseudo-terminal leaves OSC 11
-  unanswered: Auto draws dark with no band (`theme.md`).
+  unanswered: Auto draws dark on the neutral band (`theme.md`, 2, *The
+  band*).
 - **Its saves:** the session sends Alt+Shift+S and observes a file's
   replacement by device and inode, not changed bytes, then reads the
   whole save through the native replay (section 4). The file it watches

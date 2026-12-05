@@ -179,7 +179,10 @@ chat and a talk, the working row over them.
   - *Esc* closes the list standing under the box, or sets it aside, as
     each list says (section 2, *The list* and *A command's list*;
     `chat.md`, section 2; `design-session.md`, section 1; `talk.md`,
-    section 1; `launchpad.md`, 6; `keys.md`, 3). With none, on a chat, a design
+    section 1; `launchpad.md`, 6; `keys.md`, 3). With none, on a chat
+    whose pane is open, at half or at all, it folds the pane
+    (`design-session.md`, 1, *Esc*). With none and no pane open, on a
+    chat, a design
     session among them, it stops the agent's turn at once, as `/pause`
     does, the TUI's event `Command { command: Pause }`, the root's
     `Act::Stop`, where `/pause` is offered (section 2, *Offered*),
@@ -627,7 +630,9 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   its keys, a line each, the user's word of 2026-11-27: "Enter sends",
   "Tab completes a command"; on a chat, a talk and in a place not yet
   started "← at the start goes back"; on the launchpad with a project
-  "? shows the keys" (`keys.md`, 6); "PgUp and PgDn read back"; on a chat "Esc stops
+  "? shows the keys" (`keys.md`, 6); "PgUp and PgDn read back"; on a
+  chat whose pane can show "Esc closes a list, folds the pane or stops
+  the agent", on another chat "Esc stops
   the agent or closes a list", elsewhere "Esc closes a list"; on a chat
   whose pane can show "Ctrl-o cycles the draft pane"; on a chat and a
   talk "Ctrl-t shows or hides every call"; and "Ctrl+C closes

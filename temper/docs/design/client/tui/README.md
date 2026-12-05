@@ -282,13 +282,15 @@ Its tests are `../testing.md`'s; its later passes, `../README.md`, section 5's.
   (`../../draft/tui.execution.md`, M1 and M2); ask temper a question and
   read the chat as it is written. Check the terminal's own
   colours and background answer in emacs vterm, the band under the
-  person's words on its ground and the dim words where no answer comes,
+  person's words on its ground, and the neutral band where no answer
+  comes (`theme.md`, 2, *The band*), the last prompt pinned while
+  reading back (`pages/chat.md`, 1, *Reading back*),
   the launchpad's list reached by Esc, Ctrl-g and Left on an empty
   box, Down and Ctrl-n at its first row and Up and Ctrl-p at its last,
   its rows by Up and Down and Ctrl-p and Ctrl-n, its single keys acting
   and never typing, a chat renamed on its row and `?`'s keys screen
   (`pages/keys.md`), Left at a chat's box's start going back and Esc
-  stopping a chat's turn, Ctrl-o's pane, `/effort` on the launchpad,
+  folding an open pane, then stopping a chat's turn, Ctrl-o's pane, `/effort` on the launchpad,
   a Markdown list's "•", the chat's title in the rule above the box with
   "box" as its place, and the runtime on
   macOS. Walk the launchpad as drawn against its mockups

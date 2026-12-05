@@ -129,7 +129,14 @@ In this order, the first that holds answering:
    start, including a record from before this member was kept, is
    refused until its next turn: `task T's last turn is not known yet`.
 4. **A forge read that fails:** refused naming the forge's error, as the
-   documents' reads name it.
+   documents' reads name it; but a forge read refused busy
+   (`Error::Busy`: the forge client's admission full, its read line
+   waiting, or the engine's own reads in flight at their bound) ends the
+   read busy (jig's `Why::Busy`), as a read the engine can't admit ends,
+   never a refusal: it is transient, a client asks it again
+   (`../../client/tui/pages/copy.md`, 10, *Which answer stands*), and a
+   refusal's words are for what lasts (the user's report of 2026-12-05,
+   the terminal's pane drawing "connector admission busy").
 
 A span with no change answers no file and an empty diff, and a path that
 no file changed answers no file: neither is refused.
@@ -188,7 +195,9 @@ Focused, in the crates' own tests:
   with its former path, counting none; a file renamed and edited listed
   removed and added.
 - **Who reads it:** a reader who may not read the chat refused with no
-  forge read made; a task with no copy; a forge read's error named.
+  forge read made; a task with no copy; a forge read's error named; a
+  forge read refused busy, during the walk or at its first read, ending
+  the read busy with no words.
 - **skein's line diff:** counts agreeing with `unified`'s lines; a long
   text with one change diffed as a short one.
 - **The wire:** the read and its answer round trip.

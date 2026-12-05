@@ -329,15 +329,16 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
 - **The pane** of `design-session.md`, 1 holds, on a chat in a copy
   (2), the copy's changes in place of a document: the same side region,
   the same three states Ctrl-o cycles (folded, `Mode::Chat`; half,
-  `Mode::Split`; all, `Mode::Draft`), the same rule below `HALVES`
+  `Mode::Split`; all, `Mode::Draft`), the same Esc folding them, the
+  same rule below `HALVES`
   columns, where half shows as all and Ctrl-o goes from folded to all.
   It can show on every chat in a copy, with a change or none; the
   root's `Act::Mode` moves a chat in a copy's mode as an Ask temper
   chat's.
   - *It opens by itself* at half the first time the base span's answer
     (below) lists a file, unless the pane has moved on this page
-    already, by itself or by the person's Ctrl-o: after that only Ctrl-o
-    moves it. The mode is the page's (`design-session.md`, 1), so a
+    already, by itself or by the person's Ctrl-o: after that only the
+    person's keys, Ctrl-o and Esc, move it. The mode is the page's (`design-session.md`, 1), so a
     chat opened again starts folded and opens at its first answer
     listing a file.
 - **Its reads,** the root's, `Chat::copy_changes` (2), each the client
@@ -362,8 +363,18 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
     `base`, replacing the ones held; any others are dropped, and the
     ones held stay drawn until a newer one is taken. A `refused` answer
     of the latest read is taken as it comes. A read whose end is
-    transient is asked again, as the chat's views are; any other end
-    leaves what is held.
+    transient is asked again, as the chat's views are, from 1 s,
+    doubling to 30 s; any other end leaves what is held.
+  - *A busy forge* is such an end, never a refusal (the user's report of
+    2026-12-05: the pane drew "connector admission busy", the forge
+    client's words for its admission full, and read nothing more until
+    the head, the base or the state changed): the engine ends a read
+    whose forge read was refused busy as busy
+    (`../../../domain/copies/changes.md`, 6), so the read is asked again
+    as above, what is held staying drawn meanwhile, and the words never
+    reach the pane. The fix is the engine's, which knows the error is
+    transient, not the terminal's, which would have to read it from
+    words meant for a person.
   - *The terminal's alone:* the root makes them where it serves the
     terminal (`Pages::launchpad`, which only the TUI's host enables), as
     it acts `Act::Attend` (8). The browser makes neither, and its chat
@@ -419,6 +430,8 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
     while the chat works (its working row active, `chat.md`, 1, *The
     working row*), the turn span's counts at its end as the head's;
   - *its diff* (below), the turn span's;
+  - *no answer held,* while its read is asked or asked again: the
+    heading alone, with no counts;
   - *no file:* "The last turn changed no file." or "This turn has
     changed no file yet." (`tui-hint`) under the heading;
   - *not known yet,* the turn span refused as
@@ -464,9 +477,10 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
     changed · Ctrl-o shows them", one "1 file changed · Ctrl-o shows
     it", "more than N files changed" where the list has a cut; else
     "pane: folded · Ctrl-o opens", as for a document;
-  - *half,* "pane: half · Ctrl-o widens", as for a document;
-  - *all,* "since BRANCH · PgUp PgDn scroll · Ctrl-o folds", BASE
-    where no row names the branch;
+  - *half,* "pane: half · Ctrl-o widens · Esc folds", as for a
+    document;
+  - *all,* "since BRANCH · PgUp PgDn scroll · Ctrl-o or Esc folds",
+    BASE where no row names the branch;
   - the words of a state in `tui-hint`; narrow, the key's words go
     first, as `design-session.md`, 1, *The quiet line* says.
 - **Paints:** `../theme.md`, 2's `tui-added`, `tui-removed`,
@@ -476,7 +490,8 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   alone; opening by itself once; the answer that stands); the
   terminal's, in `temper-client-tui`'s tests of the copy, with goldens
   of the three states at 80x24 and 110x32 in both themes from a
-  fixture's base and turn answers.
+  fixture's base and turn answers; a busy end asked again, its words
+  never drawn, in `temper-client-shell-tui`'s tests of the copy.
 
 ## 11. Open questions
 
