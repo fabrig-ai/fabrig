@@ -242,7 +242,7 @@ pair = "fuzzy"
 package = "skein-forge-client-world"
 filter = "all()"
 
-# tests/support/mod.rs: test_key() -> make_issuer() -> World; focused and fuzzy sign-in stories.
+# src/lib.rs compiles in the keys for test_key(), used by the sign-in stories and fuzz issuers.
 [[fixture]]
 paths = ["skein/tests/oauth-issuer/tests/fixtures/*.der"]
 [[fixture.reader]]
