@@ -8172,6 +8172,7 @@ dependencies = [
  "temper-init",
  "temper-limits-fixtures",
  "temper-protocol-store",
+ "temper-protocol-ways",
  "temper-service-core",
 ]
 
