@@ -55,7 +55,12 @@ Settings and accounts' look is split from [the browser's look](look.md).
   sharing a row. A label that would crowd the preceding words on its row
   takes the other line: y 21 instead of 35 above judgement, or y 187 instead
   of 174 below mechanics, clearing any over-words there. The next stop on
-  the row compares with the words that stayed there.
+  the row compares with the words that stayed there. A way whose stop
+  words still crowd on the other line draws no rail: its figure shows
+  the readable list of its stops instead, each opening its card, with the
+  key below, and its words are never cut or overlapped (Free Ekanayaka,
+  2026-12-05). Such a way draws nothing, so it takes no part in the shared
+  height or the margin words' places.
 
   The margin words align to the right at x 714, like the final branch's
   name. "judgement" is signal at y 35, or 58 if it can't clear every way's
