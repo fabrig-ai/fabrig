@@ -170,6 +170,22 @@ Illustrative, a person in two projects, Hello and shop, on Hello's:
   - *Later reads join them:* a read the launchpad opens later, a tab's
     the first time it opens, the brief's once it has one, is kept the
     same way from then.
+  - *Their room* (the user's word of 2026-12-05): the terminal's client
+    holds 48 watches and 50 handles, 17 more than the browser's 31 and
+    33, and the engine's room per stream is 48 to match
+    (`../../../protocol/configuration/limits-client.md`, 1). The 17 are
+    the launchpad's, the domain's `Limits::launchpad`: its kept reads hold
+    them beside the page that stands, so that a chat keeps the room it
+    had when Home's reads were left: the tasks it delegated followed live
+    are at most the client's watches less the 7 it keeps for `me`, the
+    accounts, the chat's own and its run's, and less the launchpad's 17:
+    24, as before and as in the browser (`delegation::bound`). The kept reads
+    hold their watches, about eight (the project's status, its needs
+    watch, the two left-off watches, the roles' watch, the project's
+    document, decided, findings); a role's Now is a read, its handle
+    given back at its answer, so the roles listed take none. The rest of
+    the 17 is for the later reads that join them. A launchpad that would
+    keep more than 17 is the user's to size, never a chat's room taken.
   - *Seen from the pages:* while another page stands, the root's page
     surface answers for that page as before: `Pages::home()` and
     `left_off()` are `None`, and what a chat or a talk holds of its own,
@@ -693,13 +709,3 @@ letter starts the walk. On a chat a chat's question is its own.
   a copy asks what its work needs on the chat (`copy.md`, 9). Default:
   close it from the chat, or on the web, until the launchpad can ask
   what the chat's own close asks.
-- **The watch room a chat keeps** (2, *Read once, then kept by
-  watches*): the launchpad's kept reads hold their watches beside a
-  chat's, in the client's 31 watches and 33 handles, and the engine's 31
-  per stream (jig's `client/domain/client/README.md`, section 11, and
-  `client/domain/contract/watches.md`, 1.2), where a chat's room for the
-  tasks it delegated was sized with
-  the pages it left closed. Raising the terminal's room, and the
-  engine's per stream with it, is the user's (asked 2026-12-05).
-  Default: the room stays, and a chat follows that many fewer of its
-  delegated tasks live.
