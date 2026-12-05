@@ -79,7 +79,7 @@ pub fn direct(
     let project_name = inputs.settings.project_name(call.project).unwrap_or(digits.as_bytes());
     let way = offers::select_direct(project_name, catalog, call.way.as_deref(), call.from.is_some())?;
     let source = source::select(inputs, env, call, &way)?;
-    if method::lands_first(&way) {
+    if source.is_some() && method::lands_first(&way) {
         let recipe = start_recipe(&way);
         if start_executor(recipe) == StartExecutor::Gathering {
             return Err(Refusal::Words(bytes::concat(&[

@@ -819,13 +819,18 @@ fn a_way_that_lands_first_needs_an_offered_landing_exit() {
 }
 
 #[test]
-fn a_way_taking_diff_is_not_a_default() {
-    for name in ["land", "ship", "milestone"] {
-        let source = format!("offer = ['land', 'ship', 'fast', 'milestone']\ndefault = '{name}'\n");
+fn a_delegate_exit_taking_diff_can_be_the_default() {
+    let mut tree = handed_ways(b"offer = ['land', 'milestone']\ndefault = 'milestone'\n");
+    tree.file(MILESTONE_PATH, LAND_FIRST_MILESTONE);
+    judge_ways(&tree.read(FILE_BYTES).0);
+}
+
+#[test]
+fn a_landing_exit_is_not_a_default() {
+    for name in ["land", "ship"] {
+        let source = format!("offer = ['land', 'ship', 'fast']\ndefault = '{name}'\n");
         let why = format!("`default` names `{name}`, which needs code handed in");
-        let mut tree = handed_ways(source.as_bytes());
-        tree.file(MILESTONE_PATH, LAND_FIRST_MILESTONE);
-        only_fault(&tree, (OFFERS, 2, &why));
+        only_fault(&handed_ways(source.as_bytes()), (OFFERS, 2, &why));
     }
 }
 
