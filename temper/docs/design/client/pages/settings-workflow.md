@@ -12,25 +12,6 @@ section 5.
 Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), and from this page's
 "Ask temper to change this".
 
-- **With no stock way:** the retired presets and switches go, but the
-  page still draws the project's landing path. There is no preset menu,
-  "Use this" or "Keep it". Ways are `.temper/` files, not these controls
-  (`../../protocol/configuration/settings.md`, 8).
-
-- **Save an edit to the offered ways:** hold the edited batch on the page,
-  preview it with `WaysBatch` and submit exactly the previewed batch with
-  `WriteWays` (`../../domain/forge/change/written.md`, 2). The page can
-  edit the offer order without a full gallery editor. Keep the catalogue's
-  written default, including no written key; do not copy the default a
-  reader would get. Where the panel lacks `written_default`
-  (`../forge/records.md`, 13), show the ways but offer no order edit.
-  Show faults before
-  Save; after Save, match the answer to the project and request key. For
-  an admitted change, offer Review the change; for a confirmed branch,
-  name it and how to land it in `../../domain/forge/change/written.md`,
-  4's words. Do not infer a
-  receipt from `writing` or show Pushed while a job is pending.
-
 - **The page,** `Settings { project }` (`settings.md`, 1), is How work runs,
   the project's process (`../../draft/surfaces.md`, section 7), its look the
   whole story's `web/whole-story/how.html` and `pair/how.html`
@@ -51,14 +32,65 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   - *"Ask temper to change this,"* under the lede, a primary link to `Ask {
     project }`, while `me` lists Ask temper's template among the project's
     (`ask-temper.md`, 1, *Ask temper's page*); then the frame's tabs.
-  - *The path of a change,* a section with "the way: its own" at its
-    head and "PROJECT runs settings of its own." below. It draws the
-    project's landing path (`chat/conversation.md`, 3), with the legend
-    and a pressed stop's card as on Ask temper's page, but with no button
-    beside the legend. The terminal prints the same head, path, card and
-    legend. The open stop is the page's state. Until the read
-    answers the section holds its title alone; once its watch has ended,
-    "The ways can't be read now.", muted.
+  - *The project's ways:* "In PROJECT", beside it "the N that come
+    with temper" when stock runs, or "the N in .temper/ways.toml" for
+    the home's own catalogue, N its offered count. Before the watch
+    answers only the head stands. An ended watch or an unread catalogue
+    instead says "The ways can't be read now.".
+  - *The rows* show `offered`'s headlines in offer order. The selected
+    way's `line`, not reworded, is beside them with its `path` and key
+    (`chat/conversation.md`, 3; `../web/look-settings.md`, 1). A way
+    without a path shows only its line and available acts. Select a row
+    in place; Up, Down, Home and End select and focus within the vertical
+    tab list. Keep selection by way, not its position after an edit.
+  - *Edits* are available only with `may_change` and a known
+    `written_default` (`../forge/records.md`, 13). "Move earlier" (named
+    "Move NAME earlier") is absent on the first offered row. "Change"
+    opens Ask temper's composer with words naming the way and asking
+    for its whole edited file in the document and a change of its own;
+    it does not send the prompt or submit this batch. "Remove" leaves
+    the row, pill "removed", and fades the pane; "Put back" restores
+    it. Where removal would leave no chat exit, disable it with "A
+    chat needs at least one way to offer". Take exits from the last
+    matching `WaysBatch` answer, or `offered`'s exits before any edit;
+    never guess at an unanswered batch. Removing the way the catalogue
+    names as default clears the key; putting it back restores that key.
+    No effective default is copied in its place.
+  - *Your own:* "Describe how you want a kind of work to run. Ask
+    temper knows every part a way is made of, and proposes its file."
+    "Describe a way" opens Ask temper. Where Ask temper isn't
+    available, neither this act nor Change is offered.
+  - *From the gallery:* "ways shipped with temper; each can be changed
+    after". Show `gallery` in its order excluding already offered
+    entries. Name and line come from the row. A built way has "Add",
+    which appends its name to the batch's offer (the engine composes the
+    files); its gallery row says "Added" while the pick is pending.
+    The other entries have words, no act: "sets defaults", "sets the
+    floor", "a standing role's grant", or the held entry's `needs`.
+  - *The batch:* removals, additions and order live on this page only.
+    Each edit asks `WaysBatch`. After it answers, show the matching rows
+    and paths, a way's faults under its row and the batch's faults under
+    the foot. The preview does not write. The foot's note is "Nothing
+    is written to REPOSITORY until you add, change or remove a way.
+    Then temper writes it all as one change, which you read before it
+    lands." when clean of edits. When edited, name the changes ("land
+    removed; hotfix added.") then "temper writes it as one change to
+    REPOSITORY, which you read before it lands.".
+  - *The foot's acts:* "Later", while To begin's ways step is left
+    (`home-to-begin.md`, 1), drops the batch and returns Home. With no
+    edits, "Keep these" sends `Dismiss { ways(project) }` and goes Home
+    on success. A refusal says "temper couldn't keep that. Try again."
+    on this page. With edits, "Review the change" sends the exact last
+    drawn batch with `WriteWays`, disabled until that batch answers
+    completely and without faults. An older preview or a no-longer
+    editable watch cannot authorise the write. Match the answer to the
+    project and request key, showing that the write is pending, then
+    Review the change linking to the opened task, the confirmed branch
+    and how to land it, the refusal with its faults and count past, or
+    that the answer is unknown (`../../domain/forge/change/written.md`,
+    sections 2 and 4). When the watch names a live written change, name
+    it and offer "Review the change" to its task, independent of the
+    keyed answer. The watch does not prove a pending write succeeded.
   - *What reaches you,* the project's classes as `.temper/` gives them,
     the `ways` document's `classes` (`../forge/records.md`), in words
     (`../../draft/surfaces.md`, section 7; `../../draft/autonomy-dial.md`,
@@ -314,28 +346,20 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   words, `full` and a person who is no owner too, the control back at its
   value. A `stale` refusal is sent once more against the revision it names.
   Answered, the client takes the value at once and reads it again.
-- **A way's acts:** the `ways` watch draws the project's own path, with no
-  preset to apply. Ask temper has "How does temper work?"; How work runs
-  offers no such button (`ask-temper.md`, 1).
-- **The terminal:** the switches as checks, the selects as selects, a disabled
+- **The line client:** each way's row and line, then the switches as checks, the selects as selects, a disabled
   one marked so; What reaches you's columns one after another, each its chip's
   words, its lines and its small line; What follows a landing's boxes one
   after another, each its title, its words, its lines and its chips'
   words; it all prints.
 - **What `.temper/` changes:** its classes change What reaches you's
-  columns, through the `ways` document, and nothing else on this page.
+  columns through the `ways` document, and its catalogue gives the ways above.
   Home's "Show goals", "See the settings" and "Limits" open the tab,
   `Address` having no anchors.
 
 ## 2. Open questions
 
-- **How work runs' head after landing** (`settings.md`, 2, *The path of a change*): the
-  look request `ways-current` drew Ask temper's head, not this page's; the
-  person chose its default here (2026-11-16), so no request page shows
-  How work runs' head. temper/ui looks at it at 1440, 1000 and 420 px,
-  the menu open, a stock way chosen and a way of the project's own, and
-  may draw a request of its own. Owner: temper/ui. Default: Ask temper's
-  head's declarations under the frame's scope.
+- **Editing a way's text in the batch:** Change goes to Ask temper and
+  its own change. Text in the pending batch waits for a later design.
 
 - **What reaches you after landing** (`settings.md`, 2, *What reaches you*): temper/ui compares main with the section of the whole story's
   `web/whole-story/how.html`, `pair/how.html` and `team/how.html`, through
