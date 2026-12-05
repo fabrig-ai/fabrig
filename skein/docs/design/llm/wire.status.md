@@ -14,6 +14,3 @@ Later pages remain `README.md`, section 6's deferred work.
   `"text":{"verbosity":"low"}` on every Responses request, using
   `openai/request.rs`'s `VERBOSITY`; no reason is recorded.
 
-- **Not yet:** 1.5 and 1.8: ask for a Responses reasoning summary, keep its display text out of input replay, and identify a summary refusal from HTTP error evidence [in flight: change 33993]
-- **Not yet:** 1.4: ignore summary deltas and admit completed display lists as optional content [in flight: change 34003]
-- **Not yet:** 1.4: scrub the call's known private value from completed summaries before keeping them [in flight: change 34045]

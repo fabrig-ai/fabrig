@@ -10,4 +10,3 @@
   `openai::Limits` and `openai::json`, reaching `wire` through `openai`'s
   re-exports, because the request of 2026-11-05 keeps the tests as they are.
 
-- **Not yet:** 1: the bounded display-summary reader and replay clearing [in flight: change 34000]
