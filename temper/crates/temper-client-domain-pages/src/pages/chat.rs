@@ -119,9 +119,8 @@ pub struct Chat {
     pub pending: List<(Key, Sending)>,
     pub outcome: Option<jig_client::Outcome>,
     pub outcome_kind: Option<Sending>,
-    /// Newest reply number marked seen from the retained window.
+    /// Highest reply number this page has asked to mark seen, even if refused.
     pub seen: u64,
-    seen_before: u64,
     pub cards: List<super::inbox::Card>,
     card_reads: List<CardRead>,
     views: views::Views,
@@ -227,7 +226,6 @@ impl Chat {
             outcome: None,
             outcome_kind: None,
             seen: 0,
-            seen_before: 0,
             cards: List::with_capacity(limits.client.domain.reads),
             card_reads: List::with_capacity(limits.client.domain.reads),
             views: views::Views::new(limits.forge),
@@ -843,9 +841,6 @@ impl Chat {
                 }
             }
             self.pending = kept;
-            if !super::seen_answered(&outcome) {
-                self.seen = self.seen_before;
-            }
             return;
         }
         if let jig_client::Outcome::Answered(jig_client::Answered::Jig(answer)) = &outcome {
@@ -1575,19 +1570,27 @@ impl Chat {
         }
         self.doing_changed(env.now);
     }
-    pub fn see(&mut self, serial: &mut u64, out: &mut Queue<Request>) {
-        let mut newest = 0;
+    pub fn see(&mut self, client: &Client, serial: &mut u64, out: &mut Queue<Request>) {
+        if self.sending(Sending::Seen) {
+            return;
+        }
+        let Some(party) = client.link().party else { return };
+        if let Some(task) = self.task(client)
+            && (!task.flags.conversation || task.requester != c::Requester::Person(party))
+        {
+            return;
+        }
+        let mut newest = self.seen;
         for row in &self.thread.lines.rows {
             if let c::Activity::Turn { reply, .. } = row.source.line {
                 newest = newest.max(reply);
             }
         }
-        if newest <= self.seen || self.sending(Sending::Seen) {
+        if newest == self.seen {
             return;
         }
         *serial = serial.checked_add(1).expect("chat keys fit");
         let key = Key { asker: Owner::Pages.asker(), number: *serial };
-        self.seen_before = self.seen;
         self.seen = newest;
         self.pending.push((key, Sending::Seen)).expect("one seen fits");
         out.push(Request::Client(jig_client::Event::Send {
