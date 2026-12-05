@@ -1,6 +1,7 @@
 //! The four launchpad tabs, laid with the measured body rows of the window.
 use super::{
-    BRIEF_AT, CHAT, LEDE, MINUTE, NOW, PARTY, PROJECT, editing_name, f, goal, home_team, line, on, project_needs, team,
+    BRIEF_AT, CHAT, FOUR_POINTS, MINUTE, NOW, PARTY, PROJECT, editing_name, f, goal, home_team, line, on,
+    project_needs, team,
 };
 use crate::{
     Row, Scheme, Tab, Told, Tui,
@@ -74,7 +75,7 @@ fn root(scrolled: bool) -> Domain {
         &project_needs(true, false),
         None,
         Address::Home { project: PROJECT },
-        LEDE.as_bytes(),
+        &FOUR_POINTS,
         false,
         Some(team::Fixture { roles: Some(&[b"Prover", b"Triager", b"Writer"]), areas: true, you: true }),
     )
@@ -372,6 +373,9 @@ fn the_bare_word_launchpad_is_its_golden() {
 
 #[test]
 fn a_note_that_wraps_takes_two_rows_from_the_window() {
+    // 24 rows less the four-row header, two tab rows, four footer rows,
+    // Open, the lower hint and a blank followed by the two-row note.
+    const VISIBLE_CHATS: usize = 9;
     let root = root(false);
     let mut tui = on(Tab::Chats);
     tui.step(Told::Size { columns: FULL.columns });
@@ -401,6 +405,6 @@ fn a_note_that_wraps_takes_two_rows_from_the_window() {
             tui.step(Told::Body { rows: focus.rows });
         }
     }
-    assert_eq!(f::count(view.tree(), Role::Item), 10);
-    f::find(view.tree(), Role::Paragraph, "  ↓ 2 more  ·  c shows closed".as_bytes());
+    assert_eq!(f::count(view.tree(), Role::Item), VISIBLE_CHATS);
+    f::find(view.tree(), Role::Paragraph, "  ↓ 3 more  ·  c shows closed".as_bytes());
 }

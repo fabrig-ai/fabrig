@@ -190,6 +190,7 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
             region(look::TOP, Place::Top, Arrange::Lines, 1, Some(border)),
             region(look::BOTTOM, Place::Bottom, Arrange::Spread, 1, None),
             region(look::SECTIONS, Place::Body, Arrange::Lines, 1, None),
+            region(look::POINT_INSET, Place::Body, Arrange::Lines, look::POINT_PAD, None),
             region(look::WORKING, Place::Bottom, Arrange::Lines, 0, None),
             region(look::BOX, Place::Bottom, Arrange::Lines, 0, Some(Border { title: true, sides: false, ..border })),
             region(look::LIST, Place::Bottom, Arrange::Lines, 0, None),
@@ -323,7 +324,7 @@ fn copy_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 2] {
     [style(look::HUNK_RULE, fore(faint)), style(look::TURN_MARK, fore(accent))]
 }
 
-fn launchpad_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 12] {
+fn launchpad_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 14] {
     let &[_, _, (_, dim), (_, faint), (_, accent), (_, good), (_, alarm), (_, amber), ..] = palette;
     [
         style(look::TAB, fore(dim)),
@@ -338,6 +339,8 @@ fn launchpad_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 12] {
         style(look::NEED_MONEY, fore(amber)),
         style(look::NEED_SIGN_OFF, fore(good)),
         style(look::NEED_OTHER, fore(dim)),
+        style(look::HEADLINE, Paint { bold: true, ..Paint::NONE }),
+        StyleLook { mark: Some(Mark { glyph: '•', paint: fore(dim), gap: 1 }), ..style(look::POINTS, Paint::NONE) },
     ]
 }
 

@@ -91,6 +91,7 @@ fn the_themes_are_valid_and_name_every_look() {
                 (7, "tui-header", Place::Top, Arrange::Lines, None, 1),
                 (11, "tui-tabs", Place::Top, Arrange::Lines, None, 1),
                 (8, "tui-header-line", Place::Body, Arrange::Spread, None, 0),
+                (12, "tui-point-inset", Place::Body, Arrange::Lines, None, 1),
                 (
                     6,
                     "tui-pane",
@@ -452,6 +453,28 @@ fn the_themes_are_valid_and_name_every_look() {
                     true,
                 ),
                 (look::NEED_OTHER.token, "tui-need-other", fore(dim), Align::Start, false, None, None, false, true),
+                (
+                    look::HEADLINE.token,
+                    "tui-headline",
+                    Paint { bold: true, ..Paint::NONE },
+                    Align::Start,
+                    false,
+                    None,
+                    None,
+                    false,
+                    true,
+                ),
+                (
+                    look::POINTS.token,
+                    "tui-points",
+                    Paint::NONE,
+                    Align::Start,
+                    false,
+                    Some(Mark { glyph: '•', paint: fore(dim), gap: 1 }),
+                    None,
+                    false,
+                    true,
+                ),
             ] {
                 let style = Style { owner: look::OWNER, token };
                 let active_name = if style == look::COMMAND { Some(Paint::NONE) } else { None };

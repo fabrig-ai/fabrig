@@ -1854,7 +1854,7 @@ fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
     deliver_brief(&mut host, &opened);
     let answered = text(&mut host);
     for words in
-        ["One piece of work landed since you last looked.", "The CSV export landed.", "written by the status agent"]
+        ["One piece of work landed since you last looked.", "The CSV export landed.", "Written by the status agent at"]
     {
         assert!(answered.contains(words), "{answered}");
     }

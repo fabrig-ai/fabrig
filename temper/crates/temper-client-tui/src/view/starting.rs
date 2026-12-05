@@ -111,7 +111,6 @@ pub(crate) fn draw(b: &mut Builder, part: &Starting, words: &Words) {
     super::header::draw(b, true, part.plain, &part.version, &part.address, words);
     b.open(Role::Region);
     b.region(look::SECTIONS);
-    text(b, Role::Paragraph, b"", None);
     b.open(Role::Group);
     b.style(look::SPACED);
     b.open(Role::Region);

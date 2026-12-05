@@ -84,6 +84,11 @@ pub const NEED_QUESTION: Style = Style { owner: OWNER, token: 61 };
 pub const NEED_MONEY: Style = Style { owner: OWNER, token: 62 };
 pub const NEED_SIGN_OFF: Style = Style { owner: OWNER, token: 63 };
 pub const NEED_OTHER: Style = Style { owner: OWNER, token: 64 };
+pub const HEADLINE: Style = Style { owner: OWNER, token: 65 };
+pub const POINTS: Style = Style { owner: OWNER, token: 66 };
+pub(crate) const POINT_INSET: Region = Region { owner: OWNER, number: 12 };
+/// The points' inset inside `tui-sections`, in addition to the list mark and its gap.
+pub(crate) const POINT_PAD: u16 = 1;
 pub const NAMES: Names<'static> = Names {
     owner: OWNER,
     prefix: b"tui",
@@ -153,6 +158,8 @@ pub const NAMES: Names<'static> = Names {
         b"tui-need-money",
         b"tui-need-sign-off",
         b"tui-need-other",
+        b"tui-headline",
+        b"tui-points",
     ],
     regions: &[
         b"tui-top",
@@ -167,6 +174,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-sign-in-line",
         b"tui-box-row",
         b"tui-tabs",
+        b"tui-point-inset",
     ],
 };
 /// The link field's binding token under OWNER.

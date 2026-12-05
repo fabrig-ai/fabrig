@@ -7,19 +7,78 @@ use crate::{
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{
-    Wall,
+    List, Wall,
     bytes::{concat, copy_of},
 };
-use skein_ui::{Role, phrases::Hole};
+use skein_ui::{Builder, Role, phrases::Hole};
 use temper_client_domain::{
     Domain,
     pages::{chats, home},
 };
 use temper_client_view_parts::{
-    common::home::{brief_words, needs_sentence, number_word, top_line},
+    common::home::{needs_sentence, number_word, top_line},
     shared,
 };
 use temper_client_view_words::words::{TimeForm, Times, Word as Shared};
+
+#[derive(Debug)]
+pub(super) struct Summary {
+    headline: Box<[u8]>,
+    points: Option<Points>,
+}
+
+#[derive(Debug)]
+struct Points {
+    items: List<Box<[u8]>>,
+    byline: Box<[u8]>,
+}
+
+impl Summary {
+    pub(super) fn new() -> Self {
+        Self { headline: Box::default(), points: None }
+    }
+
+    fn present(&self) -> bool {
+        !self.headline.is_empty() || self.points.is_some()
+    }
+
+    pub(super) fn draw(&self, b: &mut Builder) {
+        use crate::view::text;
+        if !self.headline.is_empty() {
+            text(b, Role::Paragraph, &self.headline, Some(look::HEADLINE));
+        }
+        if let Some(points) = &self.points {
+            if !self.headline.is_empty() {
+                text(b, Role::Paragraph, b"", None);
+            }
+            b.open(Role::Region);
+            b.region(look::POINT_INSET);
+            b.open(Role::List);
+            b.style(look::POINTS);
+            for point in &points.items {
+                text(b, Role::Item, point, None);
+            }
+            b.close();
+            b.close();
+            text(b, Role::Paragraph, &points.byline, Some(look::BYLINE));
+        }
+    }
+
+    pub(super) fn rows(&self, width: usize) -> usize {
+        use super::window::wrapped;
+        let has_headline = !self.headline.is_empty();
+        let mut rows = if has_headline { wrapped(&self.headline, width) } else { 0 };
+        if let Some(points) = &self.points {
+            // Inset at both edges, then a one-cell bullet and a one-cell gap.
+            let item_width = width.saturating_sub(usize::from(look::POINT_PAD).saturating_mul(2)).saturating_sub(2);
+            rows = rows.saturating_add(usize::from(has_headline)).saturating_add(wrapped(&points.byline, width));
+            for point in &points.items {
+                rows = rows.saturating_add(wrapped(point, item_width));
+            }
+        }
+        rows
+    }
+}
 
 pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32, needs: home::Needs, words: &Words) {
     if part.playground {
@@ -62,28 +121,17 @@ fn status(part: &mut Launchpad, root: &Domain, project: u32, needs: home::Needs,
         return false;
     }
     let (headline, tick) = headline(words, project, &facts, needs, part.wall);
-    if !headline.is_empty() {
-        push(&mut part.before, Role::Paragraph, &headline, None);
-    }
+    part.summary.headline = headline;
     add_tick(&mut part.tick, tick);
     match &facts.status {
         home::Status::Shown(document) => {
-            if let Some(brief) = &document.brief
-                && let Some((sentence, lede)) = brief.points.as_slice().split_first()
-            {
-                gap(part);
-                push(&mut part.before, Role::Paragraph, sentence, None);
-                if let Some(lede) = brief_words(lede) {
-                    push(&mut part.before, Role::Paragraph, &lede, None);
-                }
+            if let Some(brief) = &document.brief {
                 let (clock, tick) = words.view().time(TimeForm::Clock, Wall::from_nanos(brief.at), part.wall);
                 add_tick(&mut part.tick, tick);
-                push(
-                    &mut part.before,
-                    Role::Paragraph,
-                    &words.say(Word::Byline, &[Hole::Name(clock)]),
-                    Some(look::BYLINE),
-                );
+                part.summary.points = Some(Points {
+                    items: brief.points.clone(),
+                    byline: words.view().say(Shared::HomeByline, &[Hole::Name(clock)]),
+                });
             }
         }
         home::Status::TooLarge(refused) => {
@@ -102,7 +150,7 @@ fn goals(root: &Domain) -> (Option<&c::Tasks>, Option<jig_client::TooLarge>) {
 }
 
 fn gap(part: &mut Launchpad) {
-    if !part.before.is_empty() {
+    if part.summary.present() || !part.before.is_empty() {
         push(&mut part.before, Role::Paragraph, b"", None);
     }
 }
