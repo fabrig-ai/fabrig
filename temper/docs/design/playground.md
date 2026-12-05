@@ -346,7 +346,7 @@ desktop browsers are well supported (the user, 10-26).
   starts, walk Pair on a change and Run a milestone through their guides
   in both orders, with no reset between tours. Observe the pair's home
   landing; for the milestone, observe the two overlapping runs, the
-  pins landing's failed and repaired checks, the Needs you answer and
+  pins change's failed and repaired checks, the Needs you answer and
   all four goals landed. The Widget fixture continues to witness its
   own operations.
 - **Arrival timing:** start at the signed-in visitor's Try the playground

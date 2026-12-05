@@ -393,7 +393,9 @@ with tours takes its suggested requests from them instead.
 - **The engine keeps the reached step.** The current tour's records,
   in story order: the request sent, its offer standing, that offer
   accepted, two of its goals running at once, CI failed and passed again
-  for the same work, a question from one of its goals for its person,
+  on the same change of one of its goals, the goal's own change into its
+  branch or its closer's landing alike, a question from one of its goals
+  for its person,
   a landing on the home branch or the milestone ending complete. Brief
   summary, display words and unrelated work are not evidence. A step
   once reached is kept even after the evidence changes. The lifetime is
