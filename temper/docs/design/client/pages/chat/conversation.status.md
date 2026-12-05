@@ -13,6 +13,8 @@
 
 - **Not yet:** 2: the long-message and composer manual proof remains `../../view.status.md`, 4.
 
+- **Not yet:** 3, *The addresses*: the engine answers `way NAME` and `way NAME tN` as addresses it doesn't serve.
+
 - **Not yet:** 2: the whole-bound manual reading check remains `../../web/testing.status.md`, 3; the failed-head retry remains `skein/docs/design/ui/web/README.status.md`, 7.
 
 Section 2's *Opening history* has no known implementation gap in the
