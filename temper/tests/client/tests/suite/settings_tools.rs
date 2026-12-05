@@ -1,4 +1,5 @@
 //! Settings files through the joined roots (temper/docs/design/client/ctl/tools-acts.md, 1, and temper/docs/design/client/ctl/testing.md, 2).
+//! Forge setting refusal: temper/docs/design/protocol/configuration/settings-kinds.md, 1.
 use jig_client::contract as c;
 use jig_client_kit::harness::{ClientId, Settings, World};
 use jig_domain_core::settings;
@@ -614,9 +615,15 @@ fn forge_revision_file(charter: u32, ci: bool) -> String {
 }
 
 #[test]
-fn a_settings_file_rule_keeps_its_sets_when_applied_and_shown_as_json() {
+fn a_settings_file_rule_naming_a_path_set_is_refused_toward_ways_toml() {
     let mut world = revision_world();
     let agent = fixtures::agent(&mut world);
+    let reads: [&[&[u8]]; 3] = [
+        &[b"settings", b"show"],
+        &[b"settings", b"show", b"landing-rule", b"1", b"--project", b"1"],
+        &[b"settings", b"show", b"landing-rule", b"1", b"--project", b"1", b"--json"],
+    ];
+    let before = reads.map(|words| call(&mut world, agent, words));
     let file = br#"{"items":[{"setting":{"kind":"landing-rule","project":1,"number":1},"set":{"pattern":{"segments":["6272616e6368"],"last":{"exact":"6d61696e"}},"enforce":true,"ci":true,"up_to_date":true,"gates":[],"approvals":[],"sets":[1]}}]}"#;
     let number = fixtures::give_with_file(
         &mut world,
@@ -624,16 +631,13 @@ fn a_settings_file_rule_keeps_its_sets_when_applied_and_shown_as_json() {
         &[b"settings", b"apply", b"sets.json", b"--against", b"1", b"--key", b"rule-sets"],
         file,
     );
-    let applied = fixtures::answered(&mut world, agent, number);
-    assert_eq!(applied.status, 0, "{applied:?}");
-    for json in [false, true] {
-        let mut words = vec![b"settings".as_slice(), b"show", b"landing-rule", b"1", b"--project", b"1"];
-        if json {
-            words.push(b"--json");
-        }
-        let shown = call(&mut world, agent, &words);
-        assert!(shown.contains("\"sets\":[1]"), "{shown}");
-    }
+    let refused = fixtures::answered(&mut world, agent, number);
+    assert_eq!(refused.status, 2, "{refused:?}");
+    assert_eq!(
+        refused.stderr.as_ref(),
+        b"settings apply: refused; item 0; landing-rule 1 --project 1: a landing rule names no path set: rules by path are written in .temper/ways.toml\n",
+    );
+    assert_eq!(reads.map(|words| call(&mut world, agent, words)), before);
 }
 
 #[test]
