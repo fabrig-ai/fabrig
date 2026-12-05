@@ -2,8 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [look-settings.md](look-settings.md).
 
-- **Not yet:** 1, *Choosing ways* and *The ways rail*: wrapping tabs and the bundled Plex Mono 600 face. [in flight: change 35444]
-- **Not yet:** 1, *The ways rail* and *The run*: wider fixed scene, single-line stop spacing, new road and marks, and replay along that road. [in flight: change 35446]
 
 - **Not yet:** *An account's row*, *Usage*: the `usage-model-week`
   request's rendered comparison is the check after landing's, in
