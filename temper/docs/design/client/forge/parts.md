@@ -96,7 +96,7 @@ versioned record ChangePart { attention: option Attention goal_branch_landing: o
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
 versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] }
-versioned record WorkPart { attention: option Attention reds_owed: u32 closing: GoalClosing live_tasks: option MilestoneLiveGoals waiting_tasks: u32 }
+versioned record WorkPart { attention: option Attention reds_owed: u32 closing: GoalClosing live_tasks: option MilestoneLiveGoals waiting_tasks: u32 source_chat: option text 256 = none }
 ```
 
 - **`WorkPart`:** made only for a live root started in a way
@@ -108,8 +108,13 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   as for `MilestonePart`, without the nested task lines; other roots
   need no common state. The part is supplemental: the root's task line
   still names it and carries its whole direct count. A missing part
-  doesn't remove the piece. This is a new row kind at the existing
-  family version (`../../protocol/wires.md`, 9).
+  doesn't remove the piece. `source_chat` is the chat's opening title
+  kept by an accepted start (`../../domain/copies/offers.md`, 3), only
+  for the party who accepted it; neither current requester ancestry nor
+  the contents of the copy establish this origin. There is no client
+  read for the chat and closing it doesn't remove the hover words.
+  This is a new row kind at the existing family version
+  (`../../protocol/wires.md`, 9).
 
 - **`GoalPart`:** `report`, the newest note in the task's scope whose
   description begins `report: ` (`../../domain/agent/agents.md`, *A

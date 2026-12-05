@@ -203,7 +203,8 @@ Each recipe:
   used, up to `COUNTS` (8192), within `tasks.tree_tasks`. A creation that
   would need a new count past that room is refused; a name it already
   counts needs no new place. Tasks already made keep their records,
-  words and settings.
+  words and settings. The work's origin, if it has one, is kept on
+  a move; it speaks of the start, not the new recipes.
 
 ## 6. The work's charters
 
@@ -240,6 +241,12 @@ Each recipe:
   default (`../../protocol/store/retention.md`, 3). A root that ended
   before them keeps none: its work reads with no recipes once it has
   ended, as today, and no job fills them in.
+- **Origin:** a start may carry an application-supplied snapshot of its
+  source task: `task: u64`, `party: u64`, `title: text 256`. The party is
+  the one for whom the snapshot is made. Keep it as an optional field
+  on the work's recipes, default none at an older layout, using their
+  creation's application-only path. It grants no reference or authority
+  and does not pin the source task. Drop it with the work.
 - **Bounded:** at most 8 recipes of a template's bound each, their
   edges, and parameters within a procedure's parameters' bounds
   (`README.md`, 6), priced in the core's writes bound as a template
@@ -256,7 +263,9 @@ Each recipe:
   once it has ended, those the root kept (3). A line from a summary
   names the same (`../../protocol/store/retention.md`, 7). A task of no
   work names none, ended or live. Whoever may read the task may read
-  them.
+  them. The work's origin is not a recipe name or a client task field.
+  The root alone can supply it in-process for an application row part,
+  after checking the reading party against the origin's party.
 - **Why the root keeps them:** a work's recipes are dropped with its
   last task (3), but a list of ended work still names each by its
   application's words; the names are a few hundred bytes, where the
