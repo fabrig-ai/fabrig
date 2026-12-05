@@ -224,7 +224,8 @@ pub fn client_transcript_is_the_client_only_smith_link(input: &Inventory<'_>) {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn scripted_engine_links_only_the_client_codecs_and_foundation(input: &Inventory<'_>) {
+/// The scripted engine shares the domain contract's name rule without linking the engine core.
+pub fn scripted_engine_links_only_client_codecs_foundation_and_the_shared_name_rule(input: &Inventory<'_>) {
     let engines: Vec<_> = input
         .manifests()
         .iter()
@@ -241,6 +242,7 @@ pub fn scripted_engine_links_only_the_client_codecs_and_foundation(input: &Inven
                 "jig-client-domain",
                 "jig-client-protocol-wire",
                 "jig-client-protocol-link",
+                "jig-domain-contract",
                 "smith-transcript",
             ]
             .contains(&name.as_str())),
