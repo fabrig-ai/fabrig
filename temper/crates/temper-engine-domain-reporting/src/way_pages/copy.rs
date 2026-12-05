@@ -9,7 +9,12 @@ use skein_lib::{List, Set};
 use temper_protocol_temper_dir::{self as method, Reading};
 use ways::work::offers::{self, WAYS_TOML};
 
+mod reading;
+mod view;
+
 pub use super::composition::last_good;
+pub use reading::{Ask, Asker, Join, Reader, Refusal, Waiting, failed};
+pub use view::view;
 pub use ways::CopyWays;
 
 #[derive(Debug)]

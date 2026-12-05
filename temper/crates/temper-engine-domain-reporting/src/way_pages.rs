@@ -1,5 +1,6 @@
 //! Ways pages from the selected project facts and forge settings (temper/docs/design/domain/copies/ways.md, 4).
 use alloc::boxed::Box;
+use jig_domain_contract::{ops::Party, requests};
 use jig_domain_core::{documents, reads::ProjectFacts};
 use jig_domain_core_vocabulary::people::{Kind, Proposer, TemplateExecutor};
 use skein_lib::{Decimal, List, Map, Token, bytes};
@@ -11,6 +12,7 @@ pub mod batch;
 mod composition;
 pub mod copy;
 pub mod take;
+pub mod written;
 pub use address::{Address, parse};
 #[derive(Hash, Debug)]
 pub struct Flight {
@@ -53,6 +55,27 @@ pub enum ViewRead {
     Drawn(ways::View),
     Proposal { proposer: Proposer, number: u64 },
     CopyWay { task: u64, name: Box<[u8]> },
+}
+
+/// Resolve the person a run serves (temper/docs/design/domain/agent/tools-ways.md, 5).
+#[must_use]
+pub fn run_reader(caller: &requests::Caller) -> Option<u64> {
+    if let Some(person) = person(caller.delegation.requester) {
+        return Some(person);
+    }
+    for ancestor in &caller.context.lineage {
+        if let Some(person) = person(ancestor.requester) {
+            return Some(person);
+        }
+    }
+    None
+}
+
+fn person(party: Party) -> Option<u64> {
+    match party {
+        Party::Person(person) => Some(person),
+        Party::Task(_) | Party::Deployment { .. } => None,
+    }
 }
 
 /// Draw a self-contained view or tell the root which proposal it needs to read.
@@ -99,7 +122,7 @@ pub fn draw(
 /// Draw the project's offered way from held facts, without a forge read.
 /// The project number stands in for its display name in a missing-way reason.
 #[must_use]
-pub fn way_now(forge: &forge::Domain, project: u32, facts: &ProjectFacts, kind: Kind, name: &[u8]) -> ways::View {
+fn way_now(forge: &forge::Domain, project: u32, facts: &ProjectFacts, kind: Kind, name: &[u8]) -> ways::View {
     way_now_named(forge, project, facts, kind, name, None)
 }
 

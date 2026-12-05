@@ -6,64 +6,26 @@ use alloc::boxed::Box;
 use jig_domain_contract::requests::Caller;
 use jig_domain_core::{
     engine::application::{Facts, Read},
-    reads::{ProjectFacts, Why},
+    reads::Why,
 };
 use jig_domain_core_vocabulary::{
     engine::application::CharterBase,
     people::{ApplicationScope, Kind},
 };
 use skein_forge::api::{Answer, Commit, Error};
-use skein_lib::{Decimal, Map, ReplyTo, Set, Token, bytes};
+use skein_lib::{Decimal, ReplyTo, Set, bytes};
 use temper_engine_domain_reporting::way_pages::{
-    copy::{self, CopyWays},
-    take,
+    copy::{self, Join, Refusal},
+    run_reader, take,
 };
 use temper_protocol_temper_dir::Reading;
 
-mod view;
-
-#[derive(Clone, Copy, Debug, Hash)]
-pub(crate) struct Reader {
-    pub party: u64,
-    pub kind: Kind,
-}
-
-#[derive(Debug, Hash)]
-pub(crate) enum Asker {
-    View { name: Box<[u8]>, reader: Reader },
-    Copy { from: u32, reader: Reader },
-    Take { name: Box<[u8]>, from: u32 },
-}
-
-#[derive(Debug, Hash)]
-pub(crate) struct Ask {
-    pub project: u32,
-    pub task: u64,
-    pub asker: Asker,
-}
+pub(crate) use temper_engine_domain_reporting::way_pages::copy::{Ask, Asker, Reader, Waiting};
 
 #[derive(Debug, Hash)]
 pub(crate) struct Flight {
     key: forge::CopyTree,
     tree: Reading,
-}
-
-#[derive(Debug, Hash)]
-pub(crate) struct Waiting(Map<(forge::CopyTree, Token), Ask>);
-
-impl Waiting {
-    pub(crate) fn new(capacity: u32) -> Self {
-        Self(Map::with_capacity(capacity))
-    }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
-    fn first(&self, key: forge::CopyTree) -> Option<(forge::CopyTree, Token)> {
-        let (&first, _) = self.0.range((key, Token::new(0))..=(key, Token::new(u64::MAX))).next()?;
-        Some(first)
-    }
 }
 
 /// The view has admitted its reader; now ask the core whether they can read this task.
@@ -132,7 +94,7 @@ pub(super) fn read_run(
         return super::deliver(domain, env, decision, reply, from, WaysAnswer::Refused(words));
     }
     // Check access before reading the tree; judge reads the project's facts again when it draws.
-    if let Some(party) = super::reader(caller)
+    if let Some(party) = run_reader(caller)
         && page_reads::project(domain, env, decision, party, project).is_some()
     {
         let reader = Reader { party, kind: Kind::Person };
@@ -160,7 +122,7 @@ fn read_head(
     let repository = match repository {
         Ok(repository) => repository,
         Err(error) => {
-            let refusal = failed(ask.task, commit, error);
+            let refusal = copy::failed(ask.task, commit, error);
             return refuse(domain, env, decision, reply, ask, refusal);
         }
     };
@@ -178,15 +140,11 @@ fn begin(
     if let Some(tree) = domain.forge.kept_copy_tree(key) {
         return read_tree(domain, env, decision, reply, ask, tree);
     }
-    let shared = domain.copy_ways_waiting.first(key).is_some();
     let token = reply.into_token();
-    let waiting = &mut domain.copy_ways_waiting.0;
-    if waiting.len() == waiting.capacity() || waiting.contains_key(&(key, token)) {
-        return refuse(domain, env, decision, ReplyTo::new(token), ask, Refusal::Busy);
-    }
-    let _prior = waiting.insert((key, token), ask).expect("room for another asker");
-    if shared {
-        return;
+    match domain.copy_ways_waiting.join(key, token, ask) {
+        Join::Start => {}
+        Join::Joined => return,
+        Join::Busy(ask) => return refuse(domain, env, decision, ReplyTo::new(token), ask, Refusal::Busy),
     }
     let Some(tree) = domain.forge.begin_copy_tree(&env.with(env.limits.forge), key) else {
         return complete(domain, env, decision, key, Err(Error::NotConnected));
@@ -243,12 +201,10 @@ fn complete(
         }
         Err(error) => Some(error),
     };
-    for _ in 0..domain.copy_ways_waiting.0.len() {
-        let Some(slot) = domain.copy_ways_waiting.first(key) else { break };
-        let ask = domain.copy_ways_waiting.0.remove(&slot).expect("joined asker");
-        let reply = ReplyTo::new(slot.1);
+    for _ in 0..domain.copy_ways_waiting.len() {
+        let Some((reply, ask)) = domain.copy_ways_waiting.take(key) else { break };
         if let Some(error) = failure {
-            let refusal = failed(ask.task, key.commit, error);
+            let refusal = copy::failed(ask.task, key.commit, error);
             refuse(domain, env, decision, reply, ask, refusal);
         } else {
             let tree = domain.forge.kept_copy_tree(key).expect("the completed tree was kept");
@@ -260,7 +216,7 @@ fn complete(
 fn read_tree(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, reply: ReplyTo, ask: Ask, tree: Reading) {
     match ask.asker {
         Asker::View { reader, .. } | Asker::Copy { reader, .. } => {
-            judge(domain, env, decision, reply, ask, reader, tree)
+            judge(domain, env, decision, reply, ask, reader, tree);
         }
         Asker::Take { name, from } => {
             let answer = take_stock(domain, env, &tree, ask.task, name);
@@ -313,7 +269,7 @@ fn judge(
     let ways = copy::draw(&domain.forge, &env.limits.forge, composed, &inputs, &facts);
     match &ask.asker {
         Asker::View { name, .. } => {
-            let view = view::draw(domain, &ask, reader.kind, name, Judged { ways, facts });
+            let view = copy::view(&domain.forge, &ask, reader.kind, name, &ways, &facts);
             super::view::deliver(env, decision, reply, view);
         }
         Asker::Copy { from, .. } => {
@@ -322,32 +278,6 @@ fn judge(
         }
         Asker::Take { .. } => unreachable!("take reads the tree without judging it"),
     }
-}
-
-struct Judged {
-    ways: CopyWays,
-    facts: Box<ProjectFacts>,
-}
-
-enum Refusal {
-    Busy,
-    MissingReader,
-    Words(Box<[u8]>),
-}
-
-fn failed(task: u64, commit: Commit, error: Error) -> Refusal {
-    if error == Error::Busy {
-        return Refusal::Busy;
-    }
-    let commit = forge::commit_text(&commit);
-    Refusal::Words(bytes::concat(&[
-        b"chat ",
-        Decimal::of(task).as_bytes(),
-        b"'s copy couldn't be read at ",
-        commit.get(..12).expect("short commit"),
-        b": ",
-        &forge::forge_error_words(error),
-    ]))
 }
 
 fn refuse(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, reply: ReplyTo, ask: Ask, refusal: Refusal) {
