@@ -30,6 +30,7 @@ doubling startup refuses, and `documents.text_bytes`,
 `tasks.spec_bytes` and `tasks.result_bytes`, counted by payload alone.
 
 - **Not yet:**
+  - 5.1, *The settings boundary*: the engine takes the typed story and names its project and repository consistently. [in flight: change 34788]
   - 4: the reset without the box: its fake forge's removal waits for the
     box (`domain/forge/adoption-connection.md`, 1, and its status).
   - 6: the playground forge's links shown as text.

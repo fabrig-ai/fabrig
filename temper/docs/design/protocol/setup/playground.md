@@ -158,136 +158,54 @@ them as it does any Forgejo.
 
 ## 4. Scripts and scripted turns
 
-- **The scripts,** the box's constant, `temper-fake`'s
-  `demo/scripts.json` (`../configuration/providers.md`, 4), share the
-  browser's script reader (section 9): `asked`, `cued`, `otherwise` and
-  optional default `pace`. The box supplies the listener, provider and
-  key from its configuration, not from these scripts:
-
-  ```
-  {"asked": [{"cue": "Add CSV export to widget", "turns": ["..."]}],
-   "cued": [{"cue": "Export widget's table as CSV", "turns": ["..."]}],
-   "otherwise": ["..."]}
-  ```
-
-  | Member | Type | Bounds |
-  |---|---|---|
-  | `asked` | a list of `{"cue", "turns"}` with optional `inputs` and `pace` (section 9) | the words of requests the client suggests (`../../client/forge/family.md`, 7, and `../../client/pages/welcome.md`, 2) |
-  | `cued` | as `asked`, optional | the scripts the fake plays and the client never suggests, an agent's, cued by its brief |
-  | `otherwise` | a list of turns | the fallback replies |
-
-  The two cue groups together in the box's embedded file hold at most 40
-  scripts, with no cue repeated across the groups. No deployment document
-  accepts `application.demo` (`../configuration/moved.md`, 3).
-
-  The scripts, `asked`, `cued` and `otherwise` together, fit skein's fake LLM's
-  `script_bytes` (skein's `testing/fakes/llm.md`), which `temper-fake` sets.
-  Any other member is refused, naming it (../configuration/README.md, section 1).
-- **A turn** is skein's `Turn` (skein's `testing/fakes/llm.md`, section 2), in
-  either of two spellings:
-  - *a text:* one text line, finishing `stop`, its tokens its bytes
-    divided by 4, rounded up;
-  - *an object,* `{"lines", "finish", "tokens"}`, the document form's and the
-    playground's: `lines`
-    1 to 8, each `{"text"}`, non-empty text, or `{"call", "arguments"}`,
-    a tool's name of 1 to 64 ASCII letters, digits, `_` and `-` and its
-    arguments a JSON object, which `temper-fake` writes compact as the
-    call's bytes; `finish` one of `stop`, `tool_calls`, `length` and
-    `content_filter`; `tokens` a u64, at least 1.
-
-  Each is checked as skein checks a script's turns (its section 2.3).
-  A turn may take a value as in section 9. The embedded scripts have no
-  holds, failing lines, drawn stretches or opaque bytes.
+- **The shared screenplay**, `temper-fake`'s `stories/whiteboard.json`
+  ([the playground](../../playground.md), 5), describes work, not fake
+  conversations. The expander knows the stock ways and emits the same
+  scripts and forge seed on either host. Each host supplies its own
+  listener, model catalogue and credentials. Both peers admit the
+  expansion through their checked document readers (section 9).
+- **A cue belongs to a brief.** Each chat, goal and implementer has its
+  own opening; a goal and its inner change do not share a title. The
+  reviewer, review repair and CI repair have shared openings. The
+  reviewer's first call reads the named head; it does not infer a verdict
+  from a task number or assume that a previous head still holds.
+- **When the next turn depends on a result,** the script uses input
+  rules throughout (section 9). It branches on fresh tool receipts,
+  answers or head content, and falls back to asking or waiting, never
+  to presuming a delivery or choice. A number needed in a call comes
+  from the run's system brief by a capture, so the two tours can be
+  run in either order. The fake does not choose on the person's behalf.
+- **Off script**, the model names the two requests it can play and
+  says that setting up temper connects the person's model. The two
+  request cues remain available to clients that show suggestions.
 
 ## 5. The playground charter
 
-- **Its words,** as `temper-box init` writes them (`init.md`, 5), the playground's,
-  as the person meets it (`../../draft/archive/first-run.md`, 2.3; the
-  client's phrasebook, `../../client/pages/welcome.md`, 2): one `asked` script
-  for each request the client suggests in the playground's project
-  (`../client/mockups/first-run.html`), "Add CSV export to widget", "Add
-  a dark theme to widget" and "Fix widget's empty search state"; five
-  `cued` scripts, one for each suggested request's chat in its own copy
-  and the build and review agents' of the change the CSV's offers; and an
-  `otherwise` that says it is the scripted model, the playground's,
-  which answers only the
-  suggested requests, and that setting temper up, from the banner,
-  gives other work a model of the person's. Each turn is an object, its
-  tokens its lines' bytes divided by 4, rounded up. Their content is the
-  first run's follow-up
-  (`../../draft/archive/first-run.md`, section 8).
-  - *"Add CSV export to widget",* the suggestion: a suggested request
-    starts a chat in its own copy of `playground/widget`
-    (`../../client/pages/chat/README.md`, 2, *A suggested request*), never
-    a chat of a template, so the chat that plays the CSV is the `cued`
-    script below, its brief opening its task with the request; this
-    `asked` entry names the suggestion, and its one turn, a text line
-    finishing `stop`, plays only where the words reach a chat with no such
-    brief.
-  - *The CSV chat's,* `cued` by `## Task`, a blank line, `Add CSV export
-    to widget`, a line feed and `[Report: at most `, the brief's opening of
-    a chat in its own copy (`../../domain/copies/README.md`), each turn
-    finishing `tool_calls`: it writes its plan beside it in its copy's
-    documents; it offers the stock way `change` with smith's `deliver`,
-    `{"fields": {"way": "change", "title": "Export widget's table as
-    CSV", "body": "Add a --csv option to widget."}}`, the offer's words
-    `title`, a blank line and `body`
-    (`../../domain/copies/offers.md`, 2); then `wait`; once the accepted
-    work's result wakes it, the text "CSV export is available from
-    widget’s table. The change landed on Playground forge. This was a
-    scripted change.", then the same `wait`. The person accepts the offer
-    on the chat's page (`../../client/pages/chat/README.md`, 1, *A chat in
-    its own copy*): its work, the stock `change` way's
-    (`../../domain/ways/README.md`, 4), is the chat's delegate, funded by
-    the person (`../../domain/copies/offers.md`, 3.2).
+The history and the tours use the stock charters and ways
+([stock configuration](../configuration/stock.md)). Each script takes
+only the steps that its run could take on any project.
 
-    It never calls `finish`: the chat stays open, its composer with it.
-  - *`Export widget's table as CSV`,* the change's build agent's, the
-    stock `change` way's implementer, cued by the offer's words, which are
-    its title and so its agent's brief; the chat's request never reaches
-    that agent's system text, nor do these words reach the chat's, so the
-    two cues match apart. Three turns, each finishing `tool_calls`: `read`
-    of `src/main.rs`; `edit` of it, `{"path", "edits": [{"old", "new"}]}`,
-    its `main` printing the table as CSV when run with `--csv`, a header
-    line `name,count`, then a line for each row; and `{"call": "finish",
-    "arguments": {"form": "change", "fields": {"title": "Add CSV export
-    to widget", "body": …}}}`. The worker commits and pushes what it
-    left, and the change is opened and checked (`../../domain/forge/README.md`);
-    the agent writes no git.
-  - *`Review this change at the named head`,* the review gate's agent's,
-    the stock `change` way's reviewer, cued by its brief: one turn, the
-    verdict that passes the change, `{"call": "finish", "arguments":
-    {"form": "verdict", …}}`, so that the change lands.
-  - *The dark theme, the empty search, and `otherwise`,* one turn each:
-    its text line, answering what it would change and why, finishing
-    `stop`. Each of the two requests, like the CSV's, starts a chat in
-    its own copy, so its turn is a `cued` script, cued by `## Task`, a
-    blank line, the request, a line feed and `[Report: at most `; its
-    `asked` entry names the suggestion and holds the same line, played
-    only where the words reach a chat with no such brief. The chat is
-    ended by its requester (`../../domain/agent/charter.md`,
-    5), so its run is smith's Open mode, which offers no `finish`: a
-    turn that ends with text is its reply (smith's `domain/run-messages.md`,
-    section 1), committed with the turn, and the chat waits for the
-    person's next words, its composer with it, as the CSV's does with
-    `wait`.
-
-  What the scripts cannot know, they do not say: the task's number,
-  which the client's card for the change shows; and how the change
-  ended, so the CSV chat's last turn says it landed even when the task's own
-  row says otherwise. A message the person sends while the CSV's chat
-  waits answers its wait and plays its third turn early, and one more
-  is past its turns, answered "done", nudged once, and fails the run. A
-  second CSV request, once the first landed, finds `main` past the
-  edit's `old` and its change fails, until a restart seeds the fake
-  again. `temper-init`'s tests check the scripts as data: each cue
-  matched apart where it is looked for, an `asked` one in a chat's
-  person's request and a `cued` one in a chat's or an agent's system
-  text, and absent from the others',
-  within `temper-fake`'s bounds; the real loop's playground stories
-  play them (`testing.md`, 4). No chat's script calls `delegate`: the
-  CSV is offered and accepted, as every chat's work starts
-  (`../../draft/ways-only.md`, 5.1).
+- **Land:** a copy chat reads and edits and offers its diff. The person
+  or the prelude accepts. Temper pushes, checks and lands without a
+  separate implementer.
+- **Change:** the implementer reads, edits and finishes as a change.
+  The reviewer approves or leaves a remark asking for a repair. In the
+  pair story the first head snaps the centre; the approved repair snaps
+  the corner. Temper reruns the gate on the repaired head.
+- **Goal:** the goal starts a stock change into its branch, records its
+  report and waits for the ordinary result. The closer lands the branch
+  with the applicable CI and review gates. The pins goal's first checked
+  head declares a red end-to-end job; the CI repair removes that
+  declaration and fixes the pin.
+- **Milestone:** a copy chat writes the goals, dependencies, words and
+  budgets, and offers them together. A question from a goal uses the
+  normal question form with two choices. The requester chat routes the
+  choice to the person without answering it, and the goal's script
+  follows the answer when it arrives.
+- **Ask temper and the Home brief:** scripted text in their ordinary
+  chat and status runs. **Triager:** its standing run reads #12–#14,
+  starts the cursor fix, and records the other two in Now. A further
+  wake updates Now without starting a second fix.
 
 ## 6. Running the fake peers
 
