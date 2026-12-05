@@ -195,7 +195,7 @@ pub(super) fn line(
     }
     // Code keeps its first columns, without wrapping a misleading new code line
     // (skein/docs/design/ui/screen.md, 5.3).
-    out.block(n.role == Role::Code, n.role == Role::Quote, mark, paint);
+    out.block(n, theme, mark, paint);
     if n.role == Role::Quote && mark.is_none() {
         out.safe(b"> ", paint, focused, frame);
     }

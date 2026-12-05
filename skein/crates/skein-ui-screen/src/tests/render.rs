@@ -362,28 +362,94 @@ fn markdown_tree(input: &[u8]) -> Tree {
     fixtures::finish(b)
 }
 
+#[expect(clippy::disallowed_types, reason = "lossy strings make the golden's failed byte comparison readable")]
+fn assert_markdown_frame(input: &[u8], size: Size, theme: &Theme, expected: &[u8]) {
+    let tree = markdown_tree(input);
+    let mut frame = Frame::new(size);
+    render(&tree, theme, size, &mut Focus::default(), &mut frame);
+    let printed = frame.print();
+    assert_eq!(String::from_utf8_lossy(&printed), String::from_utf8_lossy(expected));
+    assert_eq!(printed.as_ref(), expected);
+}
+
 #[test]
 #[expect(
     clippy::disallowed_macros,
     reason = "the hand-written frames independently pin the Markdown layout and paints"
 )]
-#[expect(clippy::disallowed_types, reason = "lossy strings make the golden's failed byte comparison readable")]
 fn markdown_blocks_and_runs_take_their_theme_paints() {
     // Both paragraphs and the link fit, the long code line cuts, and the quote wraps.
     const SIZE: Size = Size { columns: 28, rows: 8 };
-    let tree = markdown_tree(
-        b"a `b` c [go](https://a.test)\n\n```\nfirst\n\n012345678901234567890123456789\n```\n\n> alpha beta gamma delta epsilon zeta eta\n\nAfter.",
-    );
+    let input = b"a `b` c [go](https://a.test)\n\n```\nfirst\n\n012345678901234567890123456789\n```\n\n> alpha beta gamma delta epsilon zeta eta\n\nAfter.";
     for (theme, expected) in [
         (fixtures::markdown_theme(), include_bytes!("golden/markdown-painted.txt").as_slice()),
         (fixtures::theme(), include_bytes!("golden/markdown-unpainted.txt").as_slice()),
     ] {
-        let mut frame = Frame::new(SIZE);
-        render(&tree, &theme, SIZE, &mut Focus::default(), &mut frame);
-        let printed = frame.print();
-        assert_eq!(String::from_utf8_lossy(&printed), String::from_utf8_lossy(expected));
-        assert_eq!(printed.as_ref(), expected);
+        assert_markdown_frame(input, SIZE, &theme, expected);
     }
+}
+
+const FENCED_CODE: &[u8] = "\
+```rust
+fn a() {} // b
+let s: &'static str = \"中\";
+```
+```text
+fn a() {} // b
+```
+```diff
++++ new
+--- old
++added
+-removed
+ same
+```
+```rust
+/* first
+fn still comment
+```
+```rust
+fn clean() {}
+```
+"
+.as_bytes();
+// Eleven source lines; even the widest Rust line and its bar fit.
+const FENCED_CODE_SIZE: Size = Size { columns: 29, rows: 11 };
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the golden pins the paints of every code span and block mark")]
+fn code_paints_follow_the_language_and_reset_between_blocks() {
+    assert_markdown_frame(
+        FENCED_CODE,
+        FENCED_CODE_SIZE,
+        &fixtures::markdown_theme(),
+        include_bytes!("golden/highlight-painted.txt"),
+    );
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the golden pins the layout and colours at the cut")]
+fn cut_code_is_coloured_and_lexed_past_the_edge() {
+    // Twelve source columns after the bar cut through the string and before the comment opener.
+    const SIZE: Size = Size { columns: 13, rows: 4 };
+    assert_markdown_frame(
+        b"```rust\nlet s = \"abcdefghi\";\nfn abcdefghijklmnop /*\nfn tail\n*/ fn end\n```",
+        SIZE,
+        &fixtures::markdown_theme(),
+        include_bytes!("golden/highlight-cut.txt"),
+    );
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the golden pins the pre-highlight code and block mark")]
+fn no_class_tokens_keep_the_original_code_block_paint() {
+    let mut theme = fixtures::markdown_theme();
+    theme.keyword = None;
+    theme.string = None;
+    theme.comment = None;
+    theme.added = None;
+    theme.removed = None;
+    assert_markdown_frame(FENCED_CODE, FENCED_CODE_SIZE, &theme, include_bytes!("golden/highlight-unpainted.txt"));
 }
 
 #[test]

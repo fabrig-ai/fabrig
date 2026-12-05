@@ -2,9 +2,10 @@
 //! (skein/docs/design/ui/screen.md, 5.1 to 5.4).
 
 use skein_lib::{List, usize_of};
+use skein_ui::highlight::{Class, Language, Lexer};
 use skein_ui::{EntryKind, Node, Role, Tree};
 
-use super::{Info, words};
+use super::{Info, look_paint, words};
 use crate::{Align, Cell, Focus, Frame, Mark, Paint, Position, RegionLook, Theme, width};
 
 #[derive(Clone, Copy, Debug)]
@@ -55,6 +56,54 @@ struct RowMark {
     paint: Paint,
 }
 
+/// One lexer and its class paints for a fenced code block (skein/docs/design/ui/highlight.md, 2 and 3).
+#[derive(Debug)]
+struct Syntax {
+    lexer: Lexer,
+    keyword: Paint,
+    string: Paint,
+    comment: Paint,
+    added: Paint,
+    removed: Paint,
+    focus: Paint,
+}
+
+impl Syntax {
+    fn of_block(node: &Node, theme: &Theme, focused: bool) -> Option<Self> {
+        if node.role != Role::Code {
+            return None;
+        }
+        let keyword = look_paint(theme.style(theme.keyword), Paint::NONE);
+        let string = look_paint(theme.style(theme.string), Paint::NONE);
+        let comment = look_paint(theme.style(theme.comment), Paint::NONE);
+        let added = look_paint(theme.style(theme.added), Paint::NONE);
+        let removed = look_paint(theme.style(theme.removed), Paint::NONE);
+        if [keyword, string, comment, added, removed] == [Paint::NONE; 5] {
+            return None;
+        }
+        for token in &node.styles {
+            if let Some(language) = Language::of_style(*token) {
+                let focus = if focused { theme.focus } else { Paint::NONE };
+                return Some(Self { lexer: Lexer::new(language), keyword, string, comment, added, removed, focus });
+            }
+        }
+        None
+    }
+
+    fn paint(&self, class: Option<Class>, under: Paint) -> Paint {
+        let paint = match class {
+            Some(Class::Keyword) => self.keyword,
+            Some(Class::String) => self.string,
+            Some(Class::Comment) => self.comment,
+            Some(Class::Added) => self.added,
+            Some(Class::Removed) => self.removed,
+            None => return under,
+        };
+        // The run already has the focus paint; a class cannot replace it.
+        self.focus.over(paint.over(under))
+    }
+}
+
 /// A gap waits for a child's first row, keeping the enclosing region's blank cells.
 #[derive(Debug)]
 struct Gap {
@@ -91,6 +140,7 @@ pub(super) struct Canvas {
     code: bool,
     quote: bool,
     row_mark: Option<RowMark>,
+    syntax: Option<Syntax>,
     cut: bool,
     align: Align,
     band: Option<Paint>,
@@ -137,6 +187,7 @@ impl Canvas {
             code: false,
             quote: false,
             row_mark: None,
+            syntax: None,
             cut: false,
             align: Align::Start,
             band: None,
@@ -227,9 +278,10 @@ impl Canvas {
     pub fn clip_line(&mut self, clipped: bool) {
         self.clipped = clipped;
     }
-    pub fn block(&mut self, code: bool, quote: bool, mark: Option<Mark>, paint: Paint) {
-        self.code = code;
-        self.quote = quote && mark.is_none();
+    pub fn block(&mut self, node: &Node, theme: &Theme, mark: Option<Mark>, paint: Paint) {
+        self.code = node.role == Role::Code;
+        self.quote = node.role == Role::Quote && mark.is_none();
+        self.syntax = Syntax::of_block(node, theme, self.tagged);
         if let Some(mark) = mark {
             self.row_mark = Some(RowMark { mark, paint });
             self.continuation(self.indent.saturating_add(1).saturating_add(u16::from(mark.gap)));
@@ -241,6 +293,7 @@ impl Canvas {
         self.code = false;
         self.quote = false;
         self.row_mark = None;
+        self.syntax = None;
     }
 
     fn line_start(&self) -> u16 {
@@ -330,7 +383,7 @@ impl Canvas {
             if *byte != b'\n' {
                 continue;
             }
-            self.safe(bytes.get(begin..at).expect("content segment exists"), paint, focused, frame);
+            self.content_line(bytes.get(begin..at).expect("content segment exists"), paint, focused, frame);
             self.annotate_items(tree, info, frame);
             self.safe(b"\n", paint, focused, frame);
             if self.quote {
@@ -342,7 +395,29 @@ impl Canvas {
         if self.code && self.row_mark.is_some() && !suffix.is_empty() {
             self.line();
         }
-        self.safe(suffix, paint, focused, frame);
+        self.content_line(suffix, paint, focused, frame);
+    }
+
+    fn content_line(&mut self, line: &[u8], paint: Paint, focused: bool, frame: &mut Frame) {
+        if self.syntax.is_none() {
+            self.safe(line, paint, focused, frame);
+            return;
+        }
+        // A fence's body is one run. Class its whole lines, even beyond the cut,
+        // so an offscreen comment delimiter still affects the next line.
+        let mut at = 0;
+        for _span in 0..line.len() {
+            if at == line.len() {
+                break;
+            }
+            let syntax = self.syntax.as_mut().expect("highlighted block has a lexer");
+            let span = syntax.lexer.span(line, at);
+            let paint = syntax.paint(span.class, paint);
+            if !self.cut {
+                self.safe(line.get(at..span.end).expect("span is in the line"), paint, focused, frame);
+            }
+            at = span.end;
+        }
     }
 
     fn glyph(&mut self, glyph: char, paint: Paint, focused: bool, frame: &mut Frame) {
