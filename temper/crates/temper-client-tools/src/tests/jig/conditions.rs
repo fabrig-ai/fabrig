@@ -67,6 +67,51 @@ fn replied_accepts_each_settled_chat_status_and_misses_the_others() {
     assert_eq!(f::holds(Condition::Replied, &ended, Some(&me)), Some(true));
 }
 #[test]
+fn replied_checks_untaken_words_only_when_parked_or_waiting() {
+    let me = f::me(f::PARTY);
+    let party = c::Requester::Person(f::PARTY);
+    let other = c::Requester::Person(f::OTHER_PARTY);
+    let task = c::Requester::Task(f::OTHER_TASK);
+    let parked = f::chat_at(f::TASK, c::RunStage::Idle, None);
+    let in_slot = f::chat_at(f::TASK, c::RunStage::Running { attempt: f::ATTEMPT }, Some(c::ChipWork::Waiting));
+    let mut for_you = parked.clone();
+    f::task_in(&mut for_you).waits_on = f::party_wait(c::Whom::Person(f::PARTY), c::WaitedFor::Question);
+    let mut for_them = parked.clone();
+    f::task_in(&mut for_them).waits_on = f::party_wait(c::Whom::Person(f::OTHER_PARTY), c::WaitedFor::Question);
+    let mut held = parked.clone();
+    f::chip_phase(&mut held, c::ChipPhase::Held { reason: c::HoldCategory::Stopped, revision: f::HOLD });
+    let mut closing = parked.clone();
+    f::chip_phase(&mut closing, c::ChipPhase::Closing(c::ClosingStage::Delegates));
+    let mut account = f::chat_at(f::TASK, c::RunStage::Due, None);
+    let mut refused = account.clone();
+    f::task_in(&mut account).run_wait =
+        Some(c::TaskRunWait::Account { account: None, source: None, why: c::TaskWaitWhy::Empty });
+    f::task_in(&mut refused).run_wait = Some(c::TaskRunWait::Refused(c::TaskWaitRefused::Bounds {
+        kind: c::HostKind::Worker,
+        why: None,
+        figures: None,
+    }));
+    let ended = f::ended_chat(c::Phase::Ended);
+    for (name, mut latest, by, seen, expected) in [
+        ("parked", parked.clone(), party, false, false),
+        ("seen", parked.clone(), party, true, true),
+        ("another person", parked.clone(), other, false, true),
+        ("another task", parked, task, false, true),
+        ("waiting in slot", in_slot, party, false, false),
+        ("waiting for you", for_you, party, false, false),
+        ("waiting for them", for_them, party, false, false),
+        ("held", held, party, false, true),
+        ("closing", closing, party, false, true),
+        ("ended", ended, party, false, true),
+        ("account wait", account, party, false, true),
+        ("host refusal", refused, party, false, true),
+    ] {
+        f::task_in(&mut latest).unread = f::reply_wait_words(by, seen);
+        assert_eq!(f::holds(Condition::Replied, &latest, Some(&me)), Some(expected), "{name}");
+    }
+}
+
+#[test]
 fn waiting_on_me_uses_the_party_and_its_project_role() {
     let mut me = f::me(f::PARTY);
     let rows = [
