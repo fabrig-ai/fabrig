@@ -312,7 +312,7 @@ its Chats tab open, the box holding the focus:
   `me`, and no tab row; then the tab row and the open tab are drawn
   together, so that none moves another as it comes.
   - *The start's reads:* Chats' chats, their live list's first window
-    and the closed page (`Chats`); Needs you's needs, the project's
+    (`Chats::live`), not the closed page, which waits for `c`; Needs you's needs, the project's
     needs watch and the forge's approvals, with the task each listed
     need's asking names, whose title its line says (`shared::need_line`);
     Team's roles' watch, the project's document, each listed

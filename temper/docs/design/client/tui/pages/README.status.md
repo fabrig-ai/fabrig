@@ -39,3 +39,7 @@ Latest, cards at their calls and the remaining TUI controls stay in
 The read-once gap remains `../../../draft/chat-reading.status.md`, 3; parsed-block work is `../../README.md`, section 5's. Request differences remain explicit
 in `../../../draft/tui.status.md`; no rendered-equality result is supplied.
 
+- **Not yet:** 1, *The quiet line*: the list's words still say "Tab
+  sections"; 2, *The TUI's own commands* and *`/brief`*: `/brief` is
+  offered only while the header holds a brief, and opens the brief
+  whole there, not the Brief tab [in flight: change 34362].
