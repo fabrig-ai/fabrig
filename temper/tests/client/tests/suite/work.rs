@@ -455,7 +455,6 @@ fn assert_tenth_work_line(world: &ClientWorld, person: ClientId) {
             .iter()
             .any(|node| node.role == (Role::Heading { level: 1 }) && node.name.as_deref() == Some(b"10 in flight."))
     );
-    assert!(nodes.iter().any(|node| node.role == Role::Link && node.name.as_deref() == Some("Goals · 10".as_bytes())));
     let (at, flight) = nodes
         .iter()
         .enumerate()
@@ -562,6 +561,7 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
         &mut world,
         person,
         vec![
+            see(Find::exactly_named(Role::Link, "Goals · 10".as_bytes())),
             see(Find::exactly_named(Role::Button, b"Under way")),
             see(Find::exactly_named(Role::Heading { level: 2 }, b"10 goals, 10 under way.")),
             see(Find::named(Role::Link, TENTH)),
