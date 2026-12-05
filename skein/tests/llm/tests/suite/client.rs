@@ -118,9 +118,7 @@ fn reasoning_and_parallel_tools_preserve_replay_and_order() {
     world.request(client::Request::Start);
     world.run();
     world.assert_once();
-    assert!(world.seen.iter().any(
-        |e| matches!(e, client::Event::Delta { delta: Delta::Reasoning { text, .. }, .. } if text.as_ref() == b"Plan")
-    ));
+    assert!(!world.seen.iter().any(|e| matches!(e, client::Event::Delta { delta: Delta::Reasoning { .. }, .. })));
     assert!(world.seen.iter().any(|e| matches!(e, client::Event::Delta { delta: Delta::ToolArguments { delta, .. }, .. } if delta.as_ref() == b"{\"x\":1}")));
     let completion = world
         .seen
@@ -128,7 +126,7 @@ fn reasoning_and_parallel_tools_preserve_replay_and_order() {
         .find_map(|e| if let client::Event::Completed { completion, .. } = e { Some(completion) } else { None })
         .unwrap();
     assert_eq!(completion.stop, Stop::ToolUse);
-    assert!(matches!(&completion.content[0], Block::Reasoning { .. }));
+    assert!(matches!(&completion.content[0], Block::Reasoning { replay } if replay.reasoning_summary(16).is_empty()));
     assert!(
         matches!(&completion.content[1], Block::ToolCall { id, arguments, replay: Some(_), .. } if id.as_ref() == b"call_1" && arguments.as_ref() == b"{\"x\":1}")
     );

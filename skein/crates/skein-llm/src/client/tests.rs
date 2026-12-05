@@ -405,6 +405,21 @@ fn responses_activity_counts_output_at_dispatch_and_ignores_status_and_extension
 }
 
 #[test]
+fn responses_summary_progress_does_not_count_as_activity() {
+    let mut world = World::started_with(provider_call(Provider::OpenAi));
+    world.feed(HEAD);
+    let native = [
+        br#"{"type":"response.output_item.added","output_index":0,"item":{"id":"r","type":"reasoning"}}"#.as_slice(),
+        br#"{"type":"response.reasoning_summary_text.delta","output_index":0,"summary_index":0,"delta":"not visible"}"#,
+        br#"{"type":"response.reasoning_summary_part.done","output_index":0}"#,
+        br#"{"type":"response.reasoning_summary_text.done","output_index":0}"#,
+    ];
+    for event in native {
+        assert!(!dispatch_without_next(&mut world, event, 0));
+    }
+}
+
+#[test]
 fn anthropic_activity_counts_output_at_dispatch_and_ignores_pings() {
     let mut input = call();
     input.endpoint = Endpoint::anthropic();

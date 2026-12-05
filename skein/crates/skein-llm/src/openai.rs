@@ -2,7 +2,7 @@
 mod common;
 pub(crate) mod filter;
 pub(crate) use crate::wire::json;
-pub(crate) use common::{limit_detail, measured};
+pub(crate) use common::{decoded_base_bound, limit_detail, measured};
 pub(crate) mod replay;
 pub(crate) use replay::write_replay_item;
 mod request;

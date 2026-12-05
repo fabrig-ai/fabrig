@@ -423,3 +423,107 @@ fn selective_known_events_ignore_seeded_extensions_and_field_order() {
     })
     .unwrap_or_else(|case| panic!("{case}"));
 }
+
+#[test]
+fn summary_noise_preserves_the_mandatory_trace_and_settlement() {
+    use super::super::summaries as s;
+    use skein_llm::Block;
+    const SEEDS: u64 = 128;
+    const MAX_ENTRIES: u64 = 256;
+    const MAX_DELTA: u64 = 1536;
+    const MIN_TOKENS: u64 = 24; // Base message with phase and the two-item reasoning run.
+    const MIN_TEXT: u64 = 131; // Base message with phase, plus possible optional slack.
+    const MIN_STRINGS: u64 = 26; // Longest mandatory event kind in this fixture.
+    let test = this_test!("summary_noise_preserves_the_mandatory_trace_and_settlement");
+    cases(test, 1..=SEEDS, |seed| {
+        let mut rng = skein_lib::Rng::new(seed);
+        let mut bounds = limits();
+        bounds.tokens = u32::try_from(rng.between(MIN_TOKENS, 42)).unwrap();
+        bounds.retained = u32::try_from(rng.between(MIN_TEXT, 216)).unwrap();
+        bounds.strings = u32::try_from(rng.between(MIN_STRINGS, 64)).unwrap();
+        bounds.reasoning = u32::try_from(rng.between(96, 180)).unwrap();
+        let fragment = u32::try_from(rng.between(1, 73)).unwrap();
+        let mut quiet = Vec::new();
+        let mut loud = Vec::new();
+        for (index, id, encrypted) in [(0, "first", "a\\\"a"), (1, "second", "b\\\\b")] {
+            let opened = s::opened(index, "reasoning", id);
+            quiet.push(opened.clone());
+            loud.push(opened);
+            let mut delta = [
+                format!(r#""output_index":{index}"#),
+                format!(r#""delta":"{}""#, "é".repeat(usize::try_from(rng.between(1, MAX_DELTA)).unwrap())),
+                r#""summary_index":0"#.to_owned(),
+                r#""type":"response.reasoning_summary_text.delta""#.to_owned(),
+            ];
+            delta.rotate_left(usize::try_from(rng.below(4)).unwrap());
+            loud.push(format!("{{{}}}", delta.join(",")));
+            let entries = summary_noise(&mut rng, MAX_ENTRIES);
+            let root_order = usize::try_from(rng.below(3)).unwrap();
+            let item_order = usize::try_from(rng.below(4)).unwrap();
+            quiet.push(ordered_summary_event(index, id, encrypted, "", root_order, item_order));
+            loud.push(ordered_summary_event(index, id, encrypted, &entries, root_order, item_order));
+        }
+        quiet.extend(s::words(2));
+        loud.extend(s::words(2));
+        quiet.extend(s::tool(3));
+        loud.extend(s::tool(3));
+        let control = s::run(&quiet, bounds, seed, fragment);
+        let with_summaries = s::run(&loud, bounds, seed, fragment);
+        let mut trace = with_summaries.seen;
+        let document = bounds.native().document();
+        for event in &mut trace {
+            if let client::Event::Completed { completion, .. } = event {
+                for block in &mut completion.content {
+                    if let Block::Reasoning { replay } = block {
+                        *replay = replay.clone().without_reasoning_summary(&document).unwrap();
+                    }
+                }
+            }
+        }
+        assert_eq!(trace, control.seen, "seed {seed}");
+        Ok::<(), Infallible>(())
+    })
+    .unwrap_or_else(|case| panic!("{case}"));
+}
+
+fn summary_noise(rng: &mut skein_lib::Rng, maximum: u64) -> String {
+    const ENTRIES: &[&str] = &[
+        r#"{"type":"summary_text","text":"x"}"#,
+        r#"{"text":"猫","type":"summary_text"}"#,
+        r#"{"type":"future","text":"ignore"}"#,
+        r#"{"type":"summary_text","text":null}"#,
+        r#"{"type":"summary_text","text":""}"#,
+        r#"{"type":"summary_text","type":"summary_text","text":"duplicate"}"#,
+        r#"[{"type":"summary_text","text":"nested"}]"#,
+        "false",
+    ];
+    let count = rng.between(1, maximum);
+    (0..count)
+        .map(|_| ENTRIES[usize::try_from(rng.below(ENTRIES.len() as u64)).expect("seeded entry index")])
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn ordered_summary_event(
+    index: u32,
+    id: &str,
+    encrypted: &str,
+    entries: &str,
+    root_order: usize,
+    item_order: usize,
+) -> String {
+    let mut item = [
+        format!(r#""summary":[{entries}]"#),
+        format!(r#""encrypted_content":"{encrypted}""#),
+        format!(r#""id":"{id}""#),
+        r#""type":"reasoning""#.to_owned(),
+    ];
+    item.rotate_left(item_order);
+    let mut root = [
+        format!(r#""output_index":{index}"#),
+        format!(r#""item":{{{}}}"#, item.join(",")),
+        r#""type":"response.output_item.done""#.to_owned(),
+    ];
+    root.rotate_left(root_order);
+    format!("{{{}}}", root.join(","))
+}

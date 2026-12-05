@@ -2,7 +2,7 @@ use super::Opened;
 use crate::openai::DecodeError;
 use skein_lib::List;
 
-pub(crate) use crate::wire::reasoning::{append, charge, replay_item};
+pub(crate) use crate::wire::reasoning::{append, charge, replay_item, share};
 
 pub(super) fn following_index(opened: &List<(u32, Opened)>) -> Result<u32, DecodeError> {
     match opened.last() {

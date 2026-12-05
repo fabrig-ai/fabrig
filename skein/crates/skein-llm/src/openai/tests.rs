@@ -662,12 +662,26 @@ fn deltas_decode_roundtrip_and_forward_before_completed_blocks() {
         Event::Completed { stop: Stop::EndTurn, usage: Usage::NONE, served: None },
     ];
     for event in &events {
-        assert_eq!(decode_event(&value(&encode_event(event, &LIMITS).unwrap()), &LIMITS).unwrap(), *event);
+        let expected = match event {
+            Event::ReasoningDelta { .. } => &Event::Progress,
+            Event::Created { .. }
+            | Event::InProgress { .. }
+            | Event::Added { .. }
+            | Event::ToolAdded { .. }
+            | Event::Done { .. }
+            | Event::TextDelta { .. }
+            | Event::ArgumentsDelta { .. }
+            | Event::Completed { .. }
+            | Event::Failed { .. }
+            | Event::Progress
+            | Event::Unknown => event,
+        };
+        assert_eq!(&decode_event(&value(&encode_event(event, &LIMITS).unwrap()), &LIMITS).unwrap(), expected);
     }
     let trace = stream(&events, &LIMITS);
     assert_eq!(trace[3], Output::TextDelta { index: 0, content_index: 0, text: owned(b"hello") });
     assert_eq!(trace[4], Output::ArgumentsDelta { index: 1, delta: owned(b"{\"path\":") });
-    assert_eq!(trace[5], Output::ReasoningDelta { index: 2, summary_index: 0, text: owned(b"checking") });
+    assert_eq!(trace[5], Output::Progress);
     let parts: Vec<_> = trace
         .iter()
         .filter_map(|out| match out {
@@ -692,15 +706,14 @@ fn deltas_decode_roundtrip_and_forward_before_completed_blocks() {
 }
 
 #[test]
-fn reasoning_summary_and_message_parts_can_exceed_output_items() {
-    let limits = Limits { output_items: 2, ..LIMITS };
+fn summary_deltas_do_not_spend_the_message_allowance() {
+    const TEXT_BYTES: u32 = 3;
+    let limits = Limits { output_items: 2, answer: TEXT_BYTES.saturating_add(1), ..LIMITS };
     let reasoning = value(br#"{"id":"r","type":"reasoning","summary":[{"type":"summary_text","text":"a"},{"type":"summary_text","text":"b"},{"type":"summary_text","text":"c"}],"encrypted_content":"secret"}"#);
     let message = decode_event(&value(br#"{"type":"response.output_item.done","output_index":1,"item":{"id":"m","type":"message","content":[{"type":"output_text","text":"a"},{"type":"output_text","text":"b"},{"type":"output_text","text":"c"}]}}"#), &limits).unwrap();
     let events = [
         Event::Added { index: 0, id: owned(b"r"), kind: owned(b"reasoning") },
-        Event::ReasoningDelta { index: 0, summary_index: 0, text: owned(b"a") },
-        Event::ReasoningDelta { index: 0, summary_index: 1, text: owned(b"b") },
-        Event::ReasoningDelta { index: 0, summary_index: 2, text: owned(b"c") },
+        Event::ReasoningDelta { index: 0, summary_index: 0, text: owned(b"delta exceeds the whole answer allowance") },
         Event::Done { index: 0, item: Item::Opaque { value: reasoning.clone() } },
         Event::Added { index: 1, id: owned(b"m"), kind: owned(b"message") },
         Event::TextDelta { index: 1, content_index: 0, text: owned(b"a") },
@@ -713,11 +726,11 @@ fn reasoning_summary_and_message_parts_can_exceed_output_items() {
         stream(&events, &limits),
         [
             Output::Progress,
-            Output::ReasoningDelta { index: 0, summary_index: 0, text: owned(b"a") },
-            Output::ReasoningDelta { index: 0, summary_index: 1, text: owned(b"b") },
-            Output::ReasoningDelta { index: 0, summary_index: 2, text: owned(b"c") },
             Output::Progress,
-            Output::Part(Part::Opaque { bytes: reasoning.to_bytes(&limits.document()).unwrap() }),
+            Output::Progress,
+            Output::Part(Part::Opaque {
+                bytes: owned(br#"{"id":"r","type":"reasoning","summary":[],"encrypted_content":"secret"}"#)
+            }),
             Output::TextDelta { index: 1, content_index: 0, text: owned(b"a") },
             Output::TextDelta { index: 1, content_index: 1, text: owned(b"b") },
             Output::TextDelta { index: 1, content_index: 2, text: owned(b"c") },
@@ -732,7 +745,6 @@ fn delta_references_and_cumulative_size_are_checked_and_failure_is_terminal() {
     for event in [
         Event::TextDelta { index: 1, content_index: 0, text: owned(b"a") },
         Event::ArgumentsDelta { index: 0, delta: owned(b"a") },
-        Event::ReasoningDelta { index: 0, summary_index: 0, text: owned(b"a") },
     ] {
         let trace = stream(&[Event::Added { index: 0, id: owned(b"m"), kind: owned(b"message") }, event], &LIMITS);
         assert!(match trace.last() {
@@ -759,7 +771,6 @@ fn delta_references_and_cumulative_size_are_checked_and_failure_is_terminal() {
     for bytes in [
         br#"{"type":"response.output_text.delta","output_index":0,"content_index":0}"#.as_slice(),
         br#"{"type":"response.function_call_arguments.delta","output_index":0,"delta":null}"#,
-        br#"{"type":"response.reasoning_summary_text.delta","output_index":0,"summary_index":-1,"delta":"x"}"#,
     ] {
         let _error = decode_event(&value(bytes), &LIMITS).unwrap_err();
     }

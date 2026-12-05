@@ -622,7 +622,7 @@ impl Client {
             sse_below: Queue::uncapped(),
             collector: collector::Collector::new(
                 dialect::event_filter(provider),
-                &filter::collector(limits),
+                &dialect::collector_limits(provider, limits),
                 &filter::caps(limits),
             )
             .expect("the dialect's static filter is unambiguous"),
@@ -1207,6 +1207,7 @@ fn sse_event(
                 EventData::Collected(document) => decoder.event(
                     &dispatch.name,
                     document,
+                    client.collector.take_supplement(),
                     &env.limits.native(),
                     env.wall,
                     answer.status,
@@ -1277,7 +1278,7 @@ fn event_data(client: &mut Client, event: Up, env: &Env<Limits>, above: &mut Que
                     if client.collector.waiting() == collector::Waiting::Close {
                         client.collector.restart();
                     }
-                    let child = env.with(filter::collector(&env.limits));
+                    let child = env.with(dialect::collector_limits(client.provider, &env.limits));
                     collector::down(
                         &mut client.collector,
                         &child,
@@ -1345,7 +1346,7 @@ fn collected_data(
     above: &mut Queue<Event>,
     below: &mut Queue<Down>,
 ) {
-    let child = env.with(filter::collector(&env.limits));
+    let child = env.with(dialect::collector_limits(client.provider, &env.limits));
     collector::up(&mut client.collector, &child, event, &mut client.collector_events, &mut client.collector_below);
     match client.collector_events.pop() {
         Some(collector::Event::Collected(document)) => client.event_data = EventData::Collected(document),
@@ -1418,10 +1419,12 @@ fn output(
         }
         dialect::Output::Completed { stop, usage, served } => {
             let content = mem::replace(&mut receiving.content, List::with_capacity(0));
+            let mut content = content.into_boxed();
+            receiving.decoder.complete_summaries(&mut content, receiving.content_bytes, &env.limits.native());
             client.outcome = Outcome::Terminal;
             above.push(Event::Completed {
                 owner: client.owner,
-                completion: Completion { content: content.into_boxed(), stop, usage, served },
+                completion: Completion { content, stop, usage, served },
             });
             close_sse(client, env);
             client.state = Draining;
@@ -1579,7 +1582,7 @@ fn close_sse(client: &mut Client, env: &Env<Limits>) {
     }
     client.sse_events.clear();
     client.requests.clear();
-    let child = env.with(filter::collector(&env.limits));
+    let child = env.with(dialect::collector_limits(client.provider, &env.limits));
     drop(client.collector_below.pop());
     drop(client.collector_events.pop());
     collector::down(
