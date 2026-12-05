@@ -49,12 +49,16 @@ impl World {
     }
 
     fn window(&mut self, watch: Token, rows: &[c::TaskLine]) -> Queue<Request> {
+        self.tasks_window(watch, rows, false)
+    }
+
+    fn tasks_window(&mut self, watch: Token, rows: &[c::TaskLine], more: bool) -> Queue<Request> {
         self.deliver(
             watch,
             c::Delivery::Tasks(Box::new(c::Tasks {
                 live_tail: None,
                 rows: List::from_boxed(rows.into()),
-                more: false,
+                more,
                 ended_mark: 0,
             })),
         )
@@ -295,9 +299,7 @@ const FIRST: &[u8] = b"First agent";
 const OTHER: &[u8] = b"Other agent";
 const BUMPED: &[u8] = b"Bumped";
 const IDLE: &[u8] = b"Between turns";
-const STATE_ORDER: &[&[u8]] = &[UNTITLED, BUMPED, FIRST, OTHER, CLOSE, IDLE];
-const KIND_ORDER: &[&[u8]] = &[UNTITLED, BUMPED, FIRST, OTHER, IDLE, CLOSE];
-const RECENT_ORDER: &[&[u8]] = &[FIRST, UNTITLED, IDLE, OTHER, CLOSE, BUMPED];
+const STATE_ORDER: &[&[u8]] = &[UNTITLED, BUMPED, OTHER, FIRST, CLOSE, IDLE];
 const KIND_CHIPS: &[&[u8]] = &[b"All 6", b"alpha 3", b"zebra 2", b"job 1"];
 const STATE_CHIPS: &[&[u8]] = &[b"All 6", b"stuck 2", b"running 3", b"idle 1"];
 
@@ -306,17 +308,17 @@ fn census() -> (World, Token, Token, [c::TaskLine; 6]) {
     let (list, counts) = handles(&w.go(tasks_address(None)));
     let mut first = row(8, FIRST, b"alpha", running());
     first.chip.details.details.phase_since = Wall::from_nanos(80 * SECOND);
-    let mut held = row(20, BUMPED, b"alpha", stuck());
+    let mut held = row(5, BUMPED, b"zebra", stuck());
     held.chip.details.details.phase_since = Wall::from_nanos(53 * SECOND);
     let mut idle = row(9, IDLE, b"zebra", c::ChipPhase::Active(c::RunStage::Idle));
     idle.waits_on = c::WaitsOn::News;
     let spectrum = [
         row(4, b"", b"job", running()),
-        row(6, OTHER, b"zebra", running()),
+        held,
+        row(6, OTHER, b"alpha", running()),
         first,
         idle,
         row(19, b"", b"alpha", stuck()),
-        held,
     ];
     w.window(list, &spectrum);
     w.deliver(counts, census_summary(1));
@@ -329,10 +331,10 @@ fn census_summary(idle: u32) -> c::Delivery {
             c::SummaryName { name: b"job".as_slice().into(), count: 1, mark: 0 },
             c::SummaryName {
                 name: b"zebra".as_slice().into(),
-                count: 2_u32.checked_sub(idle).expect("zero or one idle row"),
+                count: 1_u32.checked_sub(idle).expect("zero or one idle row"),
                 mark: 2,
             },
-            c::SummaryName { name: b"alpha".as_slice().into(), count: 1, mark: 1 },
+            c::SummaryName { name: b"alpha".as_slice().into(), count: 2, mark: 1 },
         ])),
         queued: 0,
         idle,
@@ -426,7 +428,7 @@ fn tasks_picks_intersect_without_changing_census_counts() {
     check_mode(tree, &[b"All 6"], &[b"All 6"], STATE_ORDER);
     choose(&mut w, &mut view, b"Kind", b"job 1");
     choose(&mut w, &mut view, b"Kind", b"alpha 3");
-    check_mode(w.shown(&mut view), &[b"alpha 3", b"job 1"], &[b"All 6"], &[UNTITLED, BUMPED, FIRST, CLOSE]);
+    check_mode(w.shown(&mut view), &[b"alpha 3", b"job 1"], &[b"All 6"], &[UNTITLED, OTHER, FIRST, CLOSE]);
     choose(&mut w, &mut view, b"Kind", b"zebra 2");
     check_mode(w.shown(&mut view), &[b"All 6"], &[b"All 6"], STATE_ORDER);
 
@@ -435,32 +437,31 @@ fn tasks_picks_intersect_without_changing_census_counts() {
     check_mode(w.shown(&mut view), &[b"All 6"], &[b"stuck 2", b"idle 1"], &[UNTITLED, BUMPED, IDLE]);
     choose(&mut w, &mut view, b"Kind", b"job 1");
     choose(&mut w, &mut view, b"Kind", b"alpha 3");
-    check_mode(w.shown(&mut view), &[b"alpha 3", b"job 1"], &[b"stuck 2", b"idle 1"], &[UNTITLED, BUMPED]);
+    check_mode(w.shown(&mut view), &[b"alpha 3", b"job 1"], &[b"stuck 2", b"idle 1"], &[UNTITLED]);
     choose(&mut w, &mut view, b"State", b"All 6");
-    check_mode(w.shown(&mut view), &[b"alpha 3", b"job 1"], &[b"All 6"], &[UNTITLED, BUMPED, FIRST, CLOSE]);
+    check_mode(w.shown(&mut view), &[b"alpha 3", b"job 1"], &[b"All 6"], &[UNTITLED, OTHER, FIRST, CLOSE]);
     for name in [b"idle 1".as_slice(), b"running 3", b"stuck 2"] {
         choose(&mut w, &mut view, b"State", name);
     }
-    check_mode(w.shown(&mut view), &[b"alpha 3", b"job 1"], &[b"All 6"], &[UNTITLED, BUMPED, FIRST, CLOSE]);
+    check_mode(w.shown(&mut view), &[b"alpha 3", b"job 1"], &[b"All 6"], &[UNTITLED, OTHER, FIRST, CLOSE]);
 
     choose(&mut w, &mut view, b"State", b"idle 1");
-    choose(&mut w, &mut view, b"Order", b"recent");
     let tree = w.shown(&mut view);
     check_mode(tree, &[b"alpha 3", b"job 1"], &[b"idle 1"], &[]);
     assert!(contains(tree, b"No task matches."));
     assert_eq!(census_list(tree), list_id, "even an empty selection keeps the list node");
     let address = shown_address(&w.press(&mut view, Role::Button, b"Show all"));
     w.go(address);
-    check_mode(w.shown(&mut view), &[b"All 6"], &[b"All 6"], RECENT_ORDER);
+    check_mode(w.shown(&mut view), &[b"All 6"], &[b"All 6"], STATE_ORDER);
 
     choose(&mut w, &mut view, b"Kind", b"alpha 3");
     choose(&mut w, &mut view, b"State", b"idle 1");
     choose(&mut w, &mut view, b"State", b"running 3");
     choose(&mut w, &mut view, b"Kind", b"All 6");
-    check_mode(w.shown(&mut view), &[b"All 6"], &[b"running 3", b"idle 1"], &[FIRST, IDLE, OTHER, CLOSE]);
+    check_mode(w.shown(&mut view), &[b"All 6"], &[b"running 3", b"idle 1"], &[OTHER, FIRST, CLOSE, IDLE]);
 
-    spectrum[3].chip.phase = c::Phase::Running;
-    spectrum[3].chip.details.phase = running();
+    spectrum[4].chip.phase = c::Phase::Running;
+    spectrum[4].chip.details.phase = running();
     w.window(list, &spectrum);
     w.deliver(counts, census_summary(0));
     let tree = w.shown(&mut view);
@@ -474,14 +475,13 @@ fn tasks_picks_intersect_without_changing_census_counts() {
     assert_eq!(task, None);
     assert!(picks.kinds.is_empty());
     assert_eq!(picks.states.as_ref(), [d::pages::tasks::Phase::Stuck]);
-    assert_eq!(picks.order, address::TasksOrder::Recent);
     w.go(stuck.clone());
     order(&rows(w.shown(&mut view)), &[UNTITLED, BUMPED]);
     let row_address = shown_address(&w.press(&mut view, Role::Link, UNTITLED));
     assert_eq!(row_address, Address::Tasks { project: f::PROJECT, task: Some(19), view: picks.clone(), raw: false });
     w.go(row_address);
     w.go(tasks_address(None));
-    order(&rows(w.shown(&mut view)), &[UNTITLED, BUMPED, FIRST, OTHER, IDLE, CLOSE]);
+    order(&rows(w.shown(&mut view)), &[UNTITLED, BUMPED, OTHER, FIRST, IDLE, CLOSE]);
     let path = address::print(&stuck, w.root.pages().me(w.root.client())).expect("listed project path");
     w.step(Event::Returned { place: address::parse(&path) });
     assert_eq!(w.root.pages().address(), &stuck);
@@ -498,30 +498,50 @@ fn census_list(tree: &Tree) -> NodeId {
     list.expect("census list")
 }
 
+fn only_kind_and_state(tree: &Tree) {
+    let mut labels = List::uncapped();
+    for node in tree.nodes() {
+        if node.styles.as_slice().contains(&crate::look::TASKS_KNOB) {
+            assert_eq!(node.role, Role::Group);
+            labels.push(node.name.as_deref().expect("knob has a name")).unwrap();
+        }
+    }
+    assert_eq!(labels.as_slice(), [b"Kind".as_slice(), b"State"]);
+}
+
+fn assert_no_list_status(tree: &Tree) {
+    let nodes = tree.nodes();
+    for (at, node) in nodes.iter().enumerate() {
+        if node.role == Role::Main {
+            let end = at.checked_add(usize::try_from(node.size).unwrap()).unwrap();
+            for part in nodes.get(at..end).expect("Tasks main subtree") {
+                assert_ne!(part.role, Role::Status, "no Tasks status line");
+            }
+            return;
+        }
+    }
+    panic!("Tasks main");
+}
+
 #[test]
-fn tasks_draws_a_single_keyed_census_in_each_order() {
+fn tasks_draws_one_keyed_list_in_state_kind_and_number_order() {
     let (mut w, list, _, mut spectrum) = census();
     let mut view = f::view_of(f::browser_words());
     let tree = w.shown(&mut view);
     let before = rows(tree);
+    only_kind_and_state(tree);
     order(&before, STATE_ORDER);
     assert!(f::find(tree, Role::Heading { level: 1 }, b"3 running, 3 not running.").is_some());
     assert!(f::find(tree, Role::Heading { level: 2 }, b"Running").is_none());
     let list_id = census_list(tree);
     assert!(contains(tree, b"40 s"));
-    for (name, expected) in [(b"kind".as_slice(), KIND_ORDER), (b"recent", RECENT_ORDER)] {
-        choose(&mut w, &mut view, b"Order", name);
-        let tree = w.shown(&mut view);
-        knob(tree, b"Order", &[b"state", b"kind", b"recent"], &[name]);
-        let found = rows(tree);
-        order(&found, expected);
-        for row in &found {
-            assert!(before.as_slice().contains(row), "reordering keeps row IDs");
-        }
-        assert_eq!(census_list(tree), list_id, "the list keeps its identity");
-    }
-    let before = rows(w.shown(&mut view));
-    spectrum[2].chip.details.details.observation = Some(c::ChipObservation {
+    w.tasks_window(list, &spectrum[..1], true);
+    let tree = w.shown(&mut view);
+    assert_eq!(rows(tree), before, "the cut retains keyed rows in place");
+    assert_eq!(census_list(tree), list_id);
+    assert_no_list_status(tree);
+
+    spectrum[3].chip.details.details.observation = Some(c::ChipObservation {
         channel: Token::new(1),
         work: c::ChipWork::Writing,
         since: w.env.wall,
@@ -532,19 +552,21 @@ fn tasks_draws_a_single_keyed_census_in_each_order() {
     let tree = w.shown(&mut view);
     assert_eq!(rows(tree), before);
     assert!(contains(tree, b"writing"));
+    assert_eq!(census_list(tree), list_id);
+    assert_no_list_status(tree);
 
     let mut terminal = f::view();
-    w.shown(&mut terminal);
+    only_kind_and_state(w.shown(&mut terminal));
     let mut print = skein_ui_text::Print::new(&terminal.limits().tree).expect("terminal bounds");
     skein_ui_text::render(terminal.tree(), b"temper", None, &mut print);
     let text = print.text.as_slice();
     let statements = [
-        "alpha · First agent · writing · running · 20 s\n",
         "alpha · Task 19, untitled · The executor stopped progressing · stuck · 40 s\n",
-        "zebra · Between turns · waits for your next message · idle · 40 s\n",
-        "zebra · Other agent · running · 40 s\n",
+        "zebra · Bumped · The executor stopped progressing · stuck · 47 s\n",
+        "alpha · Other agent · running · 40 s\n",
+        "alpha · First agent · writing · running · 20 s\n",
         "job · Close: settle the branch before it lands · close · running · 40 s\n",
-        "alpha · Bumped · The executor stopped progressing · stuck · 47 s\n",
+        "zebra · Between turns · waits for your next message · idle · 40 s\n",
     ];
     let mut start = 0;
     for words in statements {
@@ -552,7 +574,7 @@ fn tasks_draws_a_single_keyed_census_in_each_order() {
         assert!(at.is_some(), "missing ordered row {words:?}");
         start = at.unwrap().checked_add(words.len()).unwrap();
     }
-    for (group, chip) in [(b"Kind".as_slice(), b"alpha 3".as_slice()), (b"State", b"running 3"), (b"Order", b"kind")] {
+    for (group, chip) in [(b"Kind".as_slice(), b"alpha 3".as_slice()), (b"State", b"running 3")] {
         let tree = w.shown(&mut terminal);
         let node = chip_node(tree, group, chip);
         let label_line = skein_lib::bytes::concat(&[b"\n", group, b"\n"]);
@@ -561,8 +583,7 @@ fn tasks_draws_a_single_keyed_census_in_each_order() {
         let to = shown_address(&w.step(Event::Act { action }));
         w.go(to);
     }
-    order(&rows(w.shown(&mut terminal)), &[FIRST]);
-    knob(terminal.tree(), b"Order", &[b"state", b"kind", b"recent"], &[b"kind"]);
+    order(&rows(w.shown(&mut terminal)), &[OTHER, FIRST]);
 
     w.env.now = Time::from_nanos(60 * SECOND);
     w.env.wall = Wall::from_nanos(9 * SECOND);
@@ -579,15 +600,11 @@ fn tasks_a_cut_or_unavailable_census_is_not_a_no_match() {
     let (list, counts) = handles(&w.go(Address::Tasks { project: f::PROJECT, task: None, view, raw: false }));
     let mut view = f::view_of(f::browser_words());
     w.deliver(counts, census_summary(1));
-    let out = w.deliver(
-        list,
-        c::Delivery::Tasks(Box::new(c::Tasks {
-            live_tail: None,
-            rows: List::from_boxed(Box::new([row(4, b"", b"job", running())])),
-            more: true,
-            ended_mark: 0,
-        })),
-    );
+    let tree = w.shown(&mut view);
+    assert!(contains(tree, "Reading tasks…".as_bytes()));
+    assert!(!contains(tree, b"No task matches."));
+
+    let out = w.tasks_window(list, &[row(4, b"", b"job", running())], true);
     let mut read = None;
     for request in &out {
         if let Some(Down::Read { read: token, what: Readable::Jig(c::Read::Tasks { query, .. }) }) = down(request)
@@ -598,14 +615,15 @@ fn tasks_a_cut_or_unavailable_census_is_not_a_no_match() {
     }
     let read = read.expect("cut starts paging");
     let tree = w.shown(&mut view);
-    assert!(contains(tree, "Catching up on tasks…".as_bytes()));
+    assert_no_list_status(tree);
+    order(&rows(tree), &[]);
+    assert!(f::find(tree, Role::Button, b"Show all").is_none());
     assert!(!contains(tree, b"No task matches."));
     knob(tree, b"Kind", &[b"All 6", b"gone"], &[b"gone"]);
     knob(tree, b"State", STATE_CHIPS, &[b"All 6"]);
     w.answer(read, c::ReadResult::None(c::ReadNone::Unknown));
     let tree = w.shown(&mut view);
     assert!(contains(tree, b"Tasks are unavailable."));
-    assert!(!contains(tree, "Catching up on tasks…".as_bytes()));
     assert!(!contains(tree, b"No task matches."));
     assert!(f::find(tree, Role::Button, b"Show all").is_none());
 }
@@ -710,8 +728,8 @@ fn tasks_detail_shows_spend_only_with_budgets_on() {
 
 #[test]
 fn tasks_detail_links_to_its_list_and_full_task() {
-    const LIST: &[u8] = b"/Shop/tasks?kind=alpha&state=running&order=recent";
-    const DETAIL: &[u8] = b"/Shop/tasks/19?kind=alpha&state=running&order=recent";
+    const LIST: &[u8] = b"/Shop/tasks?kind=alpha&state=running";
+    const DETAIL: &[u8] = b"/Shop/tasks/19?kind=alpha&state=running";
     let mut w = World::new();
     let watch = detail_watch(&w.step(Event::Went { place: address::parse(DETAIL) }));
     w.deliver(watch, c::Delivery::Task(Box::new(document(false))));

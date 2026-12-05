@@ -2,7 +2,7 @@
 use super::{OTHER, fixtures, two_projects};
 use crate::{
     Action, Address, Domain, Event, Place, Request,
-    address::{TasksOrder, TasksView},
+    address::TasksView,
     pages::{
         Act,
         task_detail::State as DetailState,
@@ -18,11 +18,8 @@ const PACE: u64 = 2_000_000_000;
 const ROWS: u32 = 16;
 
 fn picked_task_address(task: Option<u64>) -> Address {
-    let view = TasksView {
-        kinds: Box::new([b"job".as_slice().into()]),
-        states: Box::new([Phase::Queued, Phase::Closing]),
-        order: TasksOrder::Recent,
-    };
+    let view =
+        TasksView { kinds: Box::new([b"job".as_slice().into()]), states: Box::new([Phase::Queued, Phase::Closing]) };
     Address::Tasks { project: PROJECT, task, view, raw: false }
 }
 

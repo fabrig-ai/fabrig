@@ -1,6 +1,6 @@
 use crate::address::{
-    Address, ChatsFilter, Filter, GoalsFilter, Kind, ModelWay, Place, ProjectPage, Step, TasksOrder, TasksView,
-    WaitsFilter, WayKind, parse, print as encode, print_dashboard, project_named, tasks_kind_cmp,
+    Address, ChatsFilter, Filter, GoalsFilter, Kind, ModelWay, Place, ProjectPage, Step, TasksView, WaitsFilter,
+    WayKind, parse, print as encode, print_dashboard, project_named, tasks_kind_cmp,
 };
 use jig_domain_contract::summary::Phase;
 
@@ -737,10 +737,10 @@ fn tasks_addresses_keep_only_bare_raw_on_a_detail() {
         (b"/tally/tasks/19?kind=job&raw".as_slice(), b"/tally/tasks/19?kind=job&raw".as_slice(), true),
         (
             b"/tally/tasks/19?raw&order=kind&state=waiting&kind=job&raw",
-            b"/tally/tasks/19?kind=job&state=waiting&order=kind&raw",
+            b"/tally/tasks/19?kind=job&state=waiting&raw",
             true,
         ),
-        (b"/tally/tasks?task=19&raw", b"/tally/tasks/19?raw", true),
+        (b"/tally/tasks?task=19&order=recent&raw&state=waiting", b"/tally/tasks/19?state=waiting&raw", true),
         (b"/tally/tasks/19?raw=1&raw=&%72aw", b"/tally/tasks/19", false),
         (b"/tally/tasks?raw&task=019", b"/tally/tasks", false),
     ] {
@@ -764,12 +764,10 @@ fn the_full_task_address_does_not_take_raw() {
 fn tasks_view_round_trips_picks_in_kind_and_state_order() {
     let input =
         b"/Fabrig/tasks/41?kind=job&order=recent&state=running&kind=review%2fqa%20%26%2b%3d%25&state=stuck&kind=z";
-    let canonical =
-        b"/Fabrig/tasks/41?kind=review%2Fqa%20%26%2B%3D%25&kind=z&kind=job&state=stuck&state=running&order=recent";
+    let canonical = b"/Fabrig/tasks/41?kind=review%2Fqa%20%26%2B%3D%25&kind=z&kind=job&state=stuck&state=running";
     let view = TasksView {
         kinds: Box::new([b"review/qa &+=%".as_slice().into(), b"z".as_slice().into(), b"job".as_slice().into()]),
         states: Box::new([Phase::Stuck, Phase::Running]),
-        order: TasksOrder::Recent,
     };
     assert!(tasks_kind_cmp(b"review/qa &+=%", b"z").is_lt());
     assert!(tasks_kind_cmp(b"z", b"job").is_lt());
@@ -781,17 +779,13 @@ fn tasks_view_round_trips_picks_in_kind_and_state_order() {
 
 #[test]
 fn tasks_view_drops_unreadable_fields_and_takes_each_pick_once() {
-    let view = TasksView {
-        kinds: Box::new([b"alpha".as_slice().into()]),
-        states: Box::new([Phase::Waiting]),
-        order: TasksOrder::Kind,
-    };
+    let view = TasksView { kinds: Box::new([b"alpha".as_slice().into()]), states: Box::new([Phase::Waiting]) };
     let address = Address::Tasks { project: 2, task: None, view, raw: false };
     assert_eq!(
         named(b"/Fabrig/tasks?kind=&kind=%&kind=%2&kind=%XZ&unknown=1&state=waiting&kind=alpha&order=no&state=live&kind=%61lpha&state=waiting&order=kind&order=recent"),
         address
     );
-    assert_eq!(print(&address).as_ref(), b"/Fabrig/tasks?kind=alpha&state=waiting&order=kind");
+    assert_eq!(print(&address).as_ref(), b"/Fabrig/tasks?kind=alpha&state=waiting");
     assert_eq!(
         named(b"/Fabrig/tasks?kind=&kind=%&state=live&order=state&extra=1"),
         Address::Tasks { project: 2, task: None, view: TasksView::all(), raw: false }

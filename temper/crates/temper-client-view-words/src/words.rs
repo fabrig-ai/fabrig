@@ -1249,15 +1249,10 @@ pub enum Word {
     OutputFailed,
     OutputCut,
     TasksLoading,
-    TasksCatchingUp,
     TasksUnavailable,
     TasksSummaryUnavailable,
     TasksOpenTask,
     TasksKind,
-    TasksOrder,
-    TasksOrderState,
-    TasksOrderKind,
-    TasksOrderRecent,
     TasksNoMatches,
     TasksShowAll,
     TasksAllUnknown,
@@ -2770,7 +2765,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3341;
+const PHRASES: u32 = 3336;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2810,10 +2805,10 @@ const PHRASES: u32 = 3341;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6242;
+const SEGMENTS: u32 = 6237;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 77387;
-const ALL: [Word; 2577] = [
+const ENGLISH_BYTES: u32 = 77344;
+const ALL: [Word; 2572] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3996,15 +3991,10 @@ const ALL: [Word; 2577] = [
     Word::OutputFailed,
     Word::OutputCut,
     Word::TasksLoading,
-    Word::TasksCatchingUp,
     Word::TasksUnavailable,
     Word::TasksSummaryUnavailable,
     Word::TasksOpenTask,
     Word::TasksKind,
-    Word::TasksOrder,
-    Word::TasksOrderState,
-    Word::TasksOrderKind,
-    Word::TasksOrderRecent,
     Word::TasksNoMatches,
     Word::TasksShowAll,
     Word::TasksAllUnknown,
@@ -6625,15 +6615,10 @@ impl Word {
             Self::OutputFailed => 11238,
             Self::OutputCut => 11239,
             Self::TasksLoading => 11056,
-            Self::TasksCatchingUp => 11057,
             Self::TasksUnavailable => 11058,
             Self::TasksSummaryUnavailable => 11059,
             Self::TasksOpenTask => 11062,
             Self::TasksKind => 11090,
-            Self::TasksOrder => 11091,
-            Self::TasksOrderState => 11092,
-            Self::TasksOrderKind => 11093,
-            Self::TasksOrderRecent => 11094,
             Self::TasksNoMatches => 11095,
             Self::TasksShowAll => 11096,
             Self::TasksAllUnknown => 11097,
@@ -9907,15 +9892,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::OutputFailed => (&[b"Its output cannot be read."], &[]),
         Word::OutputCut => (&[b"More processes are not shown."], &[]),
         Word::TasksLoading => (&[b"Reading tasks\xe2\x80\xa6"], &[]),
-        Word::TasksCatchingUp => (&[b"Catching up on tasks\xe2\x80\xa6"], &[]),
         Word::TasksUnavailable => (&[b"Tasks are unavailable."], &[]),
         Word::TasksSummaryUnavailable => (&[b"The task counts are unavailable."], &[]),
         Word::TasksOpenTask => (&[b"Open task"], &[]),
         Word::TasksKind => (&[b"Kind"], &[]),
-        Word::TasksOrder => (&[b"Order"], &[]),
-        Word::TasksOrderState => (&[b"state"], &[]),
-        Word::TasksOrderKind => (&[b"kind"], &[]),
-        Word::TasksOrderRecent => (&[b"recent"], &[]),
         Word::TasksNoMatches => (&[b"No task matches."], &[]),
         Word::TasksShowAll => (&[b"Show all"], &[]),
         Word::TasksAllUnknown => (&[b"All"], &[]),

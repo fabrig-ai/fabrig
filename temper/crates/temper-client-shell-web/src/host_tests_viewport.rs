@@ -8,11 +8,11 @@ use skein_ui_web::{
 };
 use temper_client_view_kit::first_run as run;
 
-const LIST: &[u8] = b"/playground-widget/tasks?kind=job&state=closing&order=kind";
-const DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing&order=kind";
-const RAW_DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing&order=kind&raw";
+const LIST: &[u8] = b"/playground-widget/tasks?kind=job&state=closing";
+const DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing";
+const RAW_DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing&raw";
 const LEGACY_RAW_DETAIL: &[u8] = b"/playground-widget/tasks?raw&task=19&order=kind&state=closing&kind=job";
-const NEXT_DETAIL: &[u8] = b"/playground-widget/tasks/20?kind=job&state=closing&order=kind";
+const NEXT_DETAIL: &[u8] = b"/playground-widget/tasks/20?kind=job&state=closing";
 const LEGACY_DETAIL: &[u8] = b"/playground-widget/tasks?task=19&order=kind&state=closing&x=1&kind=job";
 const FULL: &[u8] = b"/tasks/19";
 const OTHER_PROJECT: &[u8] = b"/other/tasks";
@@ -347,7 +347,7 @@ fn earlier_cursor() -> c::Cursor {
 
 #[test]
 fn a_tasks_list_move_keeps_the_viewport_and_back_restores_the_list_entry() {
-    const PICKED: &[u8] = b"/playground-widget/tasks?kind=job&state=closing&order=recent";
+    const PICKED: &[u8] = b"/playground-widget/tasks?kind=job";
     let mut world = World::at(LIST);
     let Draw { entry, checkpoint, scroll, effects, .. } = world.go(PICKED);
     assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), PICKED);
@@ -355,10 +355,12 @@ fn a_tasks_list_move_keeps_the_viewport_and_back_restores_the_list_entry() {
     assert_eq!((checkpoint, scroll), (Some(VISIBLE), None));
     assert_eq!(effects, &[Effect::CancelHeading]);
 
-    let Draw { entry, checkpoint, scroll, .. } = world.pop(LIST);
-    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), LIST);
-    assert_eq!(entry, None);
-    assert_eq!((checkpoint, scroll), (None, Some(RECORDED)));
+    for path in [LIST, PICKED] {
+        let Draw { entry, checkpoint, scroll, .. } = world.pop(path);
+        assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), path);
+        assert_eq!(entry, None);
+        assert_eq!((checkpoint, scroll), (None, Some(RECORDED)));
+    }
 }
 
 #[test]

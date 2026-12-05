@@ -2,8 +2,8 @@
 use super::*;
 
 const STORY: &str = "tasks";
-const LIST: &[u8] = b"/Demo/tasks?order=recent";
-const DETAIL: &[u8] = b"/Demo/tasks/1?order=recent";
+const LIST: &[u8] = b"/Demo/tasks";
+const DETAIL: &[u8] = b"/Demo/tasks/1";
 const TASK: u32 = 1;
 const OLDER: u32 = 2;
 const WIDTH: u32 = 1280;

@@ -291,13 +291,23 @@ fn tasks_rows_keep_aligned_tracks_and_cut_the_why_before_the_title() {
         property_values(row, "grid-template-columns"),
         ["94px minmax(0, 1fr) 52px 44px", "7px minmax(0, 1fr) 52px 44px"]
     );
-    assert_eq!(property_values(row, "padding"), ["7px 0", "12px 0"]);
+    assert_eq!(property_values(".temper-tasks-page .temper-work-rows", "margin-inline"), ["-8px"]);
+    assert_eq!(property_values(row, "padding-inline"), ["8px"]);
+    assert_eq!(property_values(row, "padding-block"), ["7px", "12px"]);
     assert_eq!(property_values(row, "font"), ["14px/20px var(--gf-sans)"]);
     assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    let hover = property_values(".temper-tasks-row:hover", "background");
+    assert_eq!(hover, ["var(--gf-home-row-hover)"]);
+    assert_eq!(hover, property_values("#app > .temper-home .temper-home-rows > li > a:hover", "background"));
+    assert_eq!(property_values(row, "text-decoration"), ["none"]);
     assert_eq!(
         property_values(".temper-tasks-row:hover :is(.temper-tasks-title, .temper-tasks-untitled)", "text-decoration"),
-        ["underline"]
+        [] as [&str; 0]
     );
+    assert_eq!(property_values(":where(.temper-main) :focus-visible", "outline-width"), ["2.33px"]);
+    for selector in [row, ".temper-tasks-row:hover", ".temper-tasks-row:focus-visible"] {
+        assert!(property_values(selector, "outline").is_empty(), "the shared focus ring applies");
+    }
     assert_eq!(property_values(".temper-tasks-age", "text-align"), ["right"]);
     let title = ".temper-tasks-row-words:has(.temper-tasks-why) > :first-child";
     assert_eq!(property_values(title, "max-width"), ["70%", "100%"]);
@@ -310,7 +320,8 @@ fn tasks_rows_keep_aligned_tracks_and_cut_the_why_before_the_title() {
         .find(|body| body.contains(".temper-tasks-knob"))
         .expect("Tasks phone rules");
     assert_eq!(property_values_in(phone, ".temper-tasks-knob", "grid-template-columns"), ["minmax(0, 1fr)"]);
-    assert_eq!(property_values_in(phone, row, "padding"), ["12px 0"]);
+    assert_eq!(property_values_in(phone, row, "padding-block"), ["12px"]);
+    assert_eq!(property_values_in(phone, row, "padding-inline"), [] as [&str; 0]);
     assert_eq!(property_values_in(phone, ".temper-tasks-row .temper-tasks-kind::before", "margin-inline-end"), ["0"]);
     for selector in [".temper-tasks-kind-name", ".temper-tasks-why"] {
         assert_eq!(property_values_in(phone, selector, "display"), ["none"]);
