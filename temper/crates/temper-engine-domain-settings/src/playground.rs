@@ -1,4 +1,10 @@
 //! In-process playground start and reset act continuations.
+pub mod arrival;
+pub mod person;
+mod prelude;
+
+pub use prelude::{Action, ArrivalAttempt, History, Stage};
+
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Connector,
@@ -112,6 +118,94 @@ impl Calls {
     }
 }
 
+impl Calls {
+    pub fn add_account(&mut self, provider: u32, carried: core::Carried) -> Work {
+        let op = Op::AccountChange {
+            holder: people::AccountHolder::Deployment,
+            change: people::AccountChange::AddKey { provider, join: None, digest: carried.digest },
+        };
+        self.act(Reply::Account, b"account", ApplicationScope::Own, op, Some(core::Carrying::Key(carried)))
+    }
+
+    #[expect(clippy::disallowed_methods, reason = "the composition supplies story bytes; MakeProject takes a string")]
+    pub fn make_project(&mut self, policy: u32, name: &[u8]) -> Option<Work> {
+        let name = Box::from(::core::str::from_utf8(name).ok()?);
+        Some(self.act(
+            Reply::Project,
+            b"project",
+            ApplicationScope::Deployment,
+            Op::MakeProject { name, policy, maker: None },
+            None,
+        ))
+    }
+
+    pub fn set_uses(&mut self, account: u32, project: u32) -> Work {
+        let op = Op::AccountChange {
+            holder: people::AccountHolder::Deployment,
+            change: people::AccountChange::SetUses { account, uses: Some(Box::new([people::Use::Project(project)])) },
+        };
+        self.act(Reply::Uses, b"uses", ApplicationScope::Own, op, None)
+    }
+
+    fn act(
+        &mut self,
+        phase: Reply,
+        purpose: &[u8],
+        scope: ApplicationScope,
+        op: Op,
+        carrying: Option<core::Carrying>,
+    ) -> Work {
+        let signer = self.start().expect("active start").signer;
+        let key = key(signer.key, purpose);
+        let reply = self.reply_to(phase);
+        party_act(signer.sign_in, key, reply, scope, op, carrying)
+    }
+}
+
+fn party_act(
+    sign_in: u64,
+    key: [u8; 16],
+    reply: ReplyTo,
+    scope: ApplicationScope,
+    op: Op,
+    carrying: Option<core::Carrying>,
+) -> Work {
+    Work::Engine(core::Event::Party(core::engine::party::In::Act {
+        act: Box::new(Act::one(Actor::Party { reply, sign_in, key }, scope, op)),
+        carrying,
+        models: Box::new([]),
+    }))
+}
+
+#[must_use]
+pub fn chat_grace(facts: &jig_domain_contract::settings::Facts) -> Option<Duration> {
+    // Temper's chat template (temper/docs/design/protocol/configuration/README.md, 2).
+    const CHAT_TEMPLATE: u32 = 1;
+    for template in &facts.current.templates {
+        if template.number == CHAT_TEMPLATE {
+            return template.grace;
+        }
+    }
+    None
+}
+
+#[must_use]
+pub fn adoption(project: u32, forge: u16, host: Box<[u8]>, story: &forge::playground_story::Story) -> forge::Adoption {
+    forge::Adoption {
+        project,
+        home: true,
+        forge,
+        host,
+        owner: story.owner.clone(),
+        name: story.name.clone(),
+        prefix: b"temper/".as_slice().into(),
+        role: forge::Role::Owned,
+        landing: story.landing.clone(),
+        ci: true,
+        checks: Box::new([]),
+    }
+}
+
 pub fn reset(
     calls: &mut Calls,
     work: &mut Queue<Work>,
@@ -222,4 +316,13 @@ pub fn acted(
     };
     work.push(Work::Forge(forge::Event::ResetActAnswered { key, keep }));
     why
+}
+
+#[must_use]
+pub fn key(original: [u8; 16], purpose: &[u8]) -> [u8; 16] {
+    let mut hash = skein_lib::sha256::Sha256::new();
+    hash.update(b"temper playground start\0");
+    hash.update(&original);
+    hash.update(purpose);
+    hash.finish().get(..16).expect("digest prefix").try_into().expect("16-byte key")
 }

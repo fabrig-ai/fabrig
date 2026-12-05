@@ -7351,6 +7351,7 @@ dependencies = [
  "temper-engine-step-kit",
  "temper-protocol-temper-dir",
  "temper-protocol-ways",
+ "temper-protocol-worker-wire",
 ]
 
 [[package]]

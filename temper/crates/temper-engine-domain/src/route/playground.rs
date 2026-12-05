@@ -4,30 +4,17 @@ use alloc::boxed::Box;
 
 pub(crate) mod arrival;
 mod prelude;
-use jig_domain_contract::{
-    ops::{Act, Actor, Op},
-    requests::ApplicationScope,
-};
+use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_core::engine::application;
-pub(crate) use prelude::{ArrivalAttempt, History};
+pub(crate) use playground::{ArrivalAttempt, History};
 pub(crate) use prelude::{arrived, arriving};
 use skein_lib::{ReplyTo, Token};
 
-/// Temper's chat template (temper/docs/design/protocol/configuration/README.md, 2).
-const CHAT_TEMPLATE: u32 = 1;
-
-use temper_engine_domain_settings::playground;
+use temper_engine_domain_settings::playground::{self, key};
 pub(crate) use temper_engine_domain_settings::playground::{Context, Reply, Signer, Start};
 
 fn reply_to(domain: &mut Domain, phase: Reply) -> ReplyTo {
     domain.playground_calls.reply_to(phase)
-}
-fn key(original: [u8; 16], purpose: &[u8]) -> [u8; 16] {
-    let mut hash = skein_lib::sha256::Sha256::new();
-    hash.update(b"temper playground start\0");
-    hash.update(&original);
-    hash.update(purpose);
-    hash.finish().get(..16).expect("digest prefix").try_into().expect("16-byte key")
 }
 fn held_account(domain: &mut Domain, env: &Env<Limits>) -> Option<u32> {
     let provider = domain.forge.playground_config()?.provider;
@@ -40,13 +27,7 @@ fn held_account(domain: &mut Domain, env: &Env<Limits>) -> Option<u32> {
 }
 
 pub(super) fn revision(domain: &mut Domain, facts: &jig_domain_contract::settings::Facts) {
-    for template in &facts.current.templates {
-        if template.number == CHAT_TEMPLATE {
-            domain.playground_chat_grace = template.grace;
-            return;
-        }
-    }
-    domain.playground_chat_grace = None;
+    domain.playground_chat_grace = playground::chat_grace(facts);
 }
 
 pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, request: Token, forge: u16) {
@@ -64,21 +45,9 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
         }
         project(domain, env, decision);
     } else if let Some(carried) = carried {
-        act(
-            domain,
-            Reply::Account,
-            b"account",
-            ApplicationScope::Own,
-            Op::AccountChange {
-                holder: people::AccountHolder::Deployment,
-                change: people::AccountChange::AddKey {
-                    provider: domain.forge.playground_config().expect("configured playground").provider,
-                    join: None,
-                    digest: carried.digest,
-                },
-            },
-            Some(core::Carrying::Key(carried)),
-        );
+        let provider = domain.forge.playground_config().expect("configured playground").provider;
+        let work = domain.playground_calls.add_account(provider, carried);
+        domain.work.push(work);
     } else {
         fail(domain, forge::StartFailure::Account);
     }
@@ -89,25 +58,6 @@ fn progress(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
         super::save(decision, &env.limits, crate::Write::Save(crate::Record::Forge { row: Box::new(row) }));
     }
 }
-fn act(
-    domain: &mut Domain,
-    phase: Reply,
-    purpose: &[u8],
-    scope: ApplicationScope,
-    op: Op,
-    carrying: Option<core::Carrying>,
-) {
-    let start = domain.playground_calls.start().expect("active start");
-    let sign_in = start.signer.sign_in;
-    let key = key(start.signer.key, purpose);
-    let reply_to = reply_to(domain, phase);
-    domain.work.push(Work::Engine(jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
-        act: Box::new(Act::one(Actor::Party { reply: reply_to, sign_in, key }, scope, op)),
-        carrying,
-        models: Box::new([]),
-    })));
-}
-#[expect(clippy::disallowed_methods, reason = "the composition supplies story bytes; MakeProject takes a string")]
 fn project(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     progress(domain, env, decision);
     let Some(policy) = domain.playground_policy else {
@@ -115,19 +65,11 @@ fn project(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
         return;
     };
     let story = &domain.forge.playground_config().expect("configured playground").story;
-    let Ok(name) = ::core::str::from_utf8(&story.project) else {
+    if let Some(work) = domain.playground_calls.make_project(policy, &story.project) {
+        domain.work.push(work);
+    } else {
         fail(domain, forge::StartFailure::Adoption);
-        return;
-    };
-    let name = Box::from(name);
-    act(
-        domain,
-        Reply::Project,
-        b"project",
-        ApplicationScope::Deployment,
-        Op::MakeProject { name, policy, maker: None },
-        None,
-    );
+    }
 }
 fn fail(domain: &mut Domain, why: forge::StartFailure) {
     if let Some(start) = domain.playground_calls.take_start() {
@@ -171,20 +113,8 @@ pub(crate) fn reply(
                 start.project = Some(project);
                 let account = start.account.expect("scripted account");
                 progress(domain, env, decision);
-                act(
-                    domain,
-                    Reply::Uses,
-                    b"uses",
-                    ApplicationScope::Own,
-                    Op::AccountChange {
-                        holder: people::AccountHolder::Deployment,
-                        change: people::AccountChange::SetUses {
-                            account,
-                            uses: Some(Box::new([people::Use::Project(project)])),
-                        },
-                    },
-                    None,
-                );
+                let work = domain.playground_calls.set_uses(account, project);
+                domain.work.push(work);
             } else {
                 fail(domain, forge::StartFailure::Adoption);
             }
@@ -209,19 +139,7 @@ fn adopt(domain: &mut Domain) {
     let sign_in = start.signer.sign_in;
     let key = key(start.signer.key, b"adoption");
     let story = &domain.forge.playground_config().expect("configured playground").story;
-    let adoption = forge::Adoption {
-        project,
-        home: true,
-        forge,
-        host,
-        owner: story.owner.clone(),
-        name: story.name.clone(),
-        prefix: b"temper/".as_slice().into(),
-        role: forge::Role::Owned,
-        landing: story.landing.clone(),
-        ci: true,
-        checks: Box::new([]),
-    };
+    let adoption = playground::adoption(project, forge, host, story);
     let reply_to = reply_to(domain, Reply::Adoption);
     applications::start(
         domain,

@@ -63,9 +63,9 @@ temper-engine-domain                       the root: the journal, routing, trans
 │   └── temper-engine-domain-forge-issues  the goals' issues
 ├── temper-engine-domain-see               addresses, read order and answers for `see` (agent/ask-temper.md, 1)
 ├── temper-engine-domain-views             row parts, milestone reads, Changes provenance and status words
-├── temper-engine-domain-procedures        work and procedure decisions, change hold accounts, procedure flights
-├── temper-engine-domain-settings          typed setting judgements, work settings and playground flights
-├── temper-engine-domain-reporting         read projections, host calls and proposal views
+├── temper-engine-domain-procedures        work and procedure decisions, change hold accounts, procedure and Save flights
+├── temper-engine-domain-settings          typed setting judgements, work settings, playground prelude and arrival flights
+├── temper-engine-domain-reporting         read projections, host calls, proposal views and ways Save drafts
 ├── temper-engine-domain-calendar          each project's funding period, renewed on a span (5.7)
 └── temper-engine-domain-trials            a model's trials (trial.md)
 ```
@@ -105,11 +105,14 @@ temper-engine-domain                       the root: the journal, routing, trans
   Procedures assemble change hold accounts from the forge's retained records
   and the current decision's evidence, including on replay and restore, and
   attach recovery commands at the task's current hold revision
-  (`forge/change/repairs.md`, 1). The root orders those saves and holds in
-  the journal.
-  Settings keeps playground start, reset and reply bindings. Reporting
-  keeps staged host calls and asks, keyed and rendering replies, and ways
-  proposal reads. The root still admits and orders every hand-off (section
+  (`forge/change/repairs.md`, 1). Procedures also judge the keyed ways
+  Save's publication and keep its read and reply bindings. The root
+  orders those saves and holds in the journal.
+  Settings keeps playground start, reset and reply bindings, the prelude's
+  ordered acts and receipts, and the arrival's observations and read flight.
+  Reporting keeps staged host calls and asks, keyed and rendering replies,
+  ways proposal reads and the draft of a Save from the composed ways batch.
+  The root still admits and orders every hand-off (section
   4); the child returns typed work or values for the root to route. Each
   flight keeps the same room and busy answer (section 9). The moved
   flights are not stored.
