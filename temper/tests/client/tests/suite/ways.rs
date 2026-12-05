@@ -236,7 +236,9 @@ fn selection_swaps_one_rail_and_keeps_all_line_rows() {
     let (mut world, person) = with_repository(Reader::Owner, Some(Repository::Neither));
     act(&mut world, person, Act::Go { address: Address::Settings { project: PROJECT } });
     let first = offered(&world, person, b"land");
-    let next = offered(&world, person, b"milestone");
+    // Swap two ways whose words fit the rail. The milestone still has a line row,
+    // but its gathered path crowds both judgement lines and uses the stop list.
+    let next = offered(&world, person, b"change");
     assert_ne!(first.path, next.path);
     assert_rail(world.tree(person).nodes(), first);
     let nodes = world.tree(person).nodes();
@@ -246,7 +248,7 @@ fn selection_swaps_one_rail_and_keeps_all_line_rows() {
     press(&mut world, person, Role::Tab, &headline);
 
     let nodes = world.tree(person).nodes();
-    let selected = offered(&world, person, b"milestone");
+    let selected = offered(&world, person, b"change");
     assert_rail(nodes, selected);
     assert_ne!(styled(nodes, look::WAY_RAIL_FIGURE)[0].drawing, before);
     assert_ne!(rail_slot(nodes).key, slot, "the former rail's local card does not carry over");
