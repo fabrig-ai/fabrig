@@ -75,7 +75,8 @@ its own types, close to ../../forge/vocabulary.md, section 1; the layers above t
   starting number. Each is an open issue with the seed's author, title
   and body, on the ordinary item index. The numbers are consecutive;
   the next issue or pull request follows the last, with no placeholder
-  rows for the earlier numbers. Seed rows count against the same item
+  rows for the earlier numbers. When the sequence has no next number,
+  live issue and pull creation refuse `Full`. Seed rows count against the same item
   limit and make no write observation, webhook or permission grant.
   The ordinary image keeps them and their shared sequence.
 - **It refuses what Forgejo refuses:** too little permission, an undefined
