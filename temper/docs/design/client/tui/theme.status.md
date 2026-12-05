@@ -18,7 +18,3 @@
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
-- **Not yet:** *Its tokens*: no `tui-added`, `tui-removed`,
-  `tui-hunk-rule` or `tui-turn-mark` [in flight: change 34220].
-- **Not yet:** *Its regions*: `tui-pane` holds no chat in a copy's
-  changes [in flight: change 34227].
