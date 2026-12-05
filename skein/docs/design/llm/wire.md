@@ -215,6 +215,15 @@ refuses the configuration and names the relationship:
   summary data in bounded space, independently of mandatory fields.
   Exhausting a summary's space scans past its excess instead of failing
   the event or crowding out encrypted replay, words or calls.
+- **Scrub credentials before keeping summary text.** Check completed
+  decoded summary prose against the exact nonempty credential sent on
+  that attempt, not a later grant. Omit a summary whose private text
+  cannot be removed, including when a cut would expose only part of a
+  match. The check and its private state must fit within the call's
+  existing bounds; without room, omit the display text. A credential or
+  its match material never reaches a report or replay. Reader-specific
+  private context is withheld at the archive boundary, not inferred from
+  the provider's prose.
 - **Arguments stay text.** Responses' arguments are a string holding JSON;
   the decoder keeps the string's text and never parses it. The caller
   does.
