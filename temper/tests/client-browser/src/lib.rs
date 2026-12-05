@@ -42,6 +42,8 @@ pub use story::Stories;
 pub const WITHIN: skein_lib::Duration = skein_lib::Duration::from_secs(10);
 /// How long a story watches for what a page must not show.
 pub const ABSENT: skein_lib::Duration = skein_lib::Duration::from_secs(1);
+/// The project made by browser stories that do not use the playground.
+pub const PROJECT_NAME: &str = "project-1";
 /// The first chat's link on the Chats page.
 pub const FIRST_CHAT: &[u8] = b"T1";
 /// Its address.

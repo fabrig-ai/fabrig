@@ -58,7 +58,10 @@ fn driver(granted: bool) -> (Driver, u64) {
     limits.people.projects = 3;
     limits.people.act_grants = 1;
     limits.people.pending = 8;
-    limits.people.requests = 8;
+    // Count StartPlayground, adding the account, making the project, setting
+    // account uses, adopting the repository and keeping the stock ways, then
+    // EndPlayground and its RemoveProject and RemoveAccount acts.
+    limits.people.requests = 16;
     limits.journal.writes = 2140;
     limits.journal.deliveries += 4;
     limits.journal.held += 12;
