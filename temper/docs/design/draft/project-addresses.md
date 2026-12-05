@@ -6,36 +6,38 @@ pages are at `/projects/<n>/…`, its number in decimal
 `/projects/2`. This draft puts them at the project's name,
 `/fabrig`, `/fabrig/work`, `/fabrig/tasks/12`. A name then has to fit
 in a path, so jig's shape of a project's name narrows to one an
-address carries as it is (2), with the words temper's own addresses
-use kept from names (3) and the names temper makes brought into the
-shape (4). The address codec reads and prints the name (5); names
-already stored keep working (6).
+address carries as it is (2), the words temper's own addresses use are
+kept from names (3), and the names temper makes come in the shape (4).
+The address codec reads and prints the name (5). The change moves at
+once, at a redeploy, with nothing kept for the old form (6).
 
 ## 1. In one page
 
 - **Names that fit an address** (2): ASCII letters, digits, `-`, `_`
   and `.`, beginning and ending with a letter or a digit, never digits
-  alone, within a cap. No blanks, no `/`, `?`, `#` or `%`. jig refuses
-  any other at make, rename and seed, as it refuses a name out of shape
-  today.
-- **temper's words are no project's** (3): `home`, `needs`, `chats`,
-  `jig` and the rest of the first segments temper's client and server
-  use are refused as names, so `/home` is always All projects' Home.
+  alone, at most 32 bytes. No blanks, no `/`, `?`, `#` or `%`. jig
+  refuses any other at make, rename and seed, as it refuses a name out
+  of shape today.
+- **temper's words are no project's** (3): the application gives jig
+  the first segments temper's client and server use, `home`, `needs`,
+  `chats`, `jig` and the rest, and jig refuses them as names, so
+  `/home` is always All projects' Home.
 - **Names temper makes fit** (4): "My project" becomes "my-project",
   "Project N" becomes "project-N", a name taken from a repository drops
   what can't stand at its ends.
 - **The name is the address** (5): `/<name>/<page>` for every page now
-  under `/projects/<n>/<page>`; `/projects/<n>/…` still opens and is
-  replaced with the name's address. The name is resolved from `me`,
-  which every page already waits for, comparing as jig compares names,
-  so `/Fabrig` opens fabrig and shows `/fabrig`.
-- **Names already stored stay** (6): a stored name out of the new
-  shape, or one of temper's words, keeps loading and keeps its number's
-  address until it is renamed.
+  under `/projects/<n>/<page>`. The name is resolved from `me`, which
+  every page already waits for, comparing as jig compares names, so
+  `/Fabrig` opens fabrig and shows `/fabrig`. A name the person has no
+  project of, an old name after a rename and `/projects/<n>/…` are
+  paths that are no page.
+- **At once** (6): dev.fabrig.ai holds one project, `fabrig`, already
+  in the shape; nothing reads the old form or converts a store.
 - **Unchanged:** a project's number, which every request and the store
   still name it by; `/chats/<task>` and `/tasks/<task>`; the inbox's
   `?project=<n>`; the public pages under `/public/projects/`
-  (`../client/web/public.md`); the server's routes
+  (`../client/web/public.md`); what a path that is no page opens
+  (`../client/web/addresses.md`, 1); the server's routes
   (`../client/web/serving.md`, 1), which already answer any other `GET`
   with the page.
 
@@ -53,11 +55,12 @@ becomes:
 - **Its ends:** a letter or a digit at each, so that no name is `.`,
   `..`, `-x` or `x.`.
 - **Never digits alone,** as now, so that a name is never mistaken for
-  a number, in `/projects/<n>` among other places.
-- **A cap** of 32 bytes, short enough for the rail's switcher and an
-  address bar (open, 8.2). Every character being ASCII, bytes and
-  characters are the same count. The bound a stored or sent name is
-  read within stays 64 bytes, for the names stored before (6).
+  a number.
+- **At most 32 bytes,** short enough for the rail's switcher and an
+  address bar (the user, 2026-12-05). Every character being ASCII,
+  bytes and characters are the same count. jig's
+  `jig_domain_people::NAME_BYTES` becomes 32, and the bounds derived
+  from it follow.
 - **The same name** stays jig's: equal under simple case folding, so
   `Fabrig` and `fabrig` are one name and one address.
 
@@ -82,14 +85,24 @@ hide that page or route, or be hidden by it:
 
 - **The client's pages:** `needs`, `home`, `chats`, `tasks`, `accounts`,
   `forges`, `deployment`, `welcome`, `terminal`, `told`, `remembered`,
-  `oauth`, `projects` and `public` (`../client/web/addresses.md`, 1).
+  `oauth` and `public` (`../client/web/addresses.md`, 1).
 - **The server's routes:** `jig`, `bundle`, `robots.txt`, `sw.js`,
   `manifest.webmanifest` and `sign-in` (`../client/web/serving.md`, 1).
 
-A name equal to one of them, as jig compares names, is refused at
-make, rename and seed; how jig learns them is open (8.1). A page added
-later at a new first segment adds its word: a project already holding
-it keeps its number's address (5.2), and the change says so.
+jig names no temper word, so the application gives them (the user,
+2026-12-05):
+
+- **Reserved names are the application's,** given to the engine at its
+  start, beside its own kinds (jig's `domain/model.md`, 13), fixed in
+  its binary. jig's own clients reserve none.
+- **jig refuses a reserved name** at make, rename and seed, as jig
+  compares names, so `Home` is refused as `home` is: `NotWellFormed`
+  by a rule of its own, `Reserved`, appended as 2's. A seed holding one
+  refuses the start, as a seed's name out of shape does. Its words: "temper's
+  addresses use that name".
+- **A page added later at a new first segment** adds its word to the
+  list. A project already holding it is renamed before the release that
+  adds it, and the change says so.
 
 ## 4. Names temper makes
 
@@ -97,9 +110,9 @@ it keeps its number's address (5.2), and the change says so.
   (`../client/pages/welcome.md`, 1), becomes "my-project".
 - **A name from a repository,** "Hello" for `work/hello`
   (`first-run-projects.md`, 1), drops the characters that can't stand
-  at its ends and is cut to the cap, then its own ends again: `.github`
-  offers "github". A repository whose name leaves nothing offers
-  "my-project".
+  at its ends and is cut to 32 bytes, then its own ends again: `.github`
+  offers "github". A repository whose name leaves nothing, or a
+  reserved word, offers "my-project".
 - **The playground's "Demo"** and ctl's `widget`
   (`../protocol/setup/owned-repositories.md`) fit already.
 - **The rename and new-project fields** (`../client/view-navigation.md`)
@@ -111,37 +124,37 @@ it keeps its number's address (5.2), and the change says so.
 ### 5.1 Reading a path
 
 - **The fixed first segments** read as today
-  (`../client/web/addresses.md`, 1), and so does `/projects/<n>/…`, so
-  that a link from before keeps working.
+  (`../client/web/addresses.md`, 1). `projects` is no longer one:
+  `/projects/<n>/…` is a path that is no page.
 - **Any other first segment in the shape** (2) is a name, its tail read
-  as the tail after `/projects/<n>` is: `/fabrig` Home,
+  as the tail after `/projects/<n>` is today: `/fabrig` Home,
   `/fabrig/work` Work, `/fabrig/tasks/12` the task on Tasks,
   `/fabrig/settings/roles/3` the role. A segment out of the shape, or a
-  tail no page has, is a path that is no page, as today.
+  tail no page has, is a path that is no page.
 - **A name waits for `me`,** as the root does: the main is empty and
   busy while `me` is read (`../client/view.md`, 1), then the name is
   looked up in `me`'s projects, as jig compares names. Found, the page
-  opens at that project's number. Not found, the person not in it or no
-  project of that name, it is a path that is no page: Home, as the
-  root opens it, the address replaced.
-- **Then the address is replaced** with the printed one (5.2), as a
-  path that prints otherwise is today: `/projects/2/work` and
-  `/Fabrig/work` show `/fabrig/work`.
+  opens at that project's number, and the address is replaced with the
+  printed one where it differs: `/Fabrig/work` shows `/fabrig/work`.
+  Not found, the person in no project of that name, or a name a rename
+  left, it is a path that is no page (the user, 2026-12-05).
 
 ### 5.2 Printing an address
 
 - **A project's pages print at its name,** spelled as `me` holds it:
   `/fabrig`, `/fabrig/work`, `/fabrig/waits?kind=…`, every page now
   under `/projects/<n>`.
-- **Its number's address,** `/projects/<n>/…`, where the name isn't
-  one: a stored name out of the shape or one of temper's words (6), or
-  a project `me` doesn't list.
 - **Printing reads `me`'s names:** the browser's address, its links'
   hrefs and the terminal client's link to the browser
   (`../client/tui/box-web.md`) print from the same `me` the pages draw
-  from. A rename reaches the address as `me` brings the new name: the
-  open page's address is replaced, and a link to the old name opens
-  Home (8.3).
+  from.
+- **A project's page is shown only for a project `me` lists,** as the
+  pages already choose one (`choose_project` in
+  `temper/crates/temper-client-domain-pages/src/pages.rs`). A project
+  that leaves `me` while its page is open, deleted or the person
+  removed, leaves its page as a path that is no page does.
+- **A rename** reaches the address as `me` brings the new name: the
+  open page's address is replaced with the new one.
 
 ### 5.3 The codec stays step code
 
@@ -151,38 +164,40 @@ holding the name and the page's tail, which the domain resolves once
 `me` is read, as it resolves the root. Printing takes the person's
 projects' numbers and names beside the address.
 
-## 6. Names already stored
+## 6. At once
 
-jig checks a name's shape at make, rename and seed, and only its
-uniqueness when the store is read. A name stored before, "Project 1",
-"My project" or one of temper's words, keeps loading, showing and
-answering as now; it prints its number's address (5.2) until an owner
-renames it into the shape. No store job renames a project
-(open, 8.4).
+dev.fabrig.ai, the one deployment, holds one project, `fabrig`, in the
+shape (the user, 2026-12-05). The change moves at its redeploy, with
+nothing for the old form: no store job, no check of stored names, no
+reading of `/projects/<n>`, no printing by number. A seed's given name
+is made at a first start alone.
 
 ## 7. Parts and how to check them
 
-1. **jig's shape** (2, 3): `jig/crates/jig-domain-people/src/names.rs`'s
-   `name_rule`, the new rules, the seed's given name in
-   `jig/crates/jig-protocol-config/src/projects.rs`, and the reserved
-   words' mechanism. Checked by `name_rule`'s table (blank, `/`,
-   non-ASCII, `.x`, `x-`, 33 bytes, `Home`, `abc`, `a.b-c_d` in shape),
-   the seed's names tests (`jig-protocol-config`'s `project_names`), the
+1. **jig's shape and reserved names** (2, 3):
+   `jig/crates/jig-domain-people/src/names.rs`'s `name_rule` and
+   `NAME_BYTES`, the two rules, the seed's given name in
+   `jig/crates/jig-protocol-config/src/projects.rs`, and the
+   application's reserved names. Checked by `name_rule`'s table (a
+   blank, `/`, non-ASCII, `.x`, `x-`, 33 bytes refused; `a.b-c_d` and
+   32 bytes in shape), a reserved name refused in either case, the
+   seed's names tests (`jig-protocol-config`'s `project_names`), the
    core's make and rename refusals, the schemas' drift tests and the
    refusal words' goldens.
-2. **Names temper makes** (4): the welcome's offered name and the name
-   from a repository, checked in `temper-client-domain-pages`'s
-   welcome tests.
+2. **temper's reserved names and the names it makes** (3, 4): the list
+   temper gives, and the welcome's offered name and the name from a
+   repository, checked in `temper-client-domain-pages`'s welcome tests.
 3. **The codec** (5.1, 5.2):
    `temper/crates/temper-client-domain-forge/src/address.rs`, checked
    by its table in `src/tests/address.rs`: every page under a name both
-   ways, a name in any case, `/projects/<n>/…` read, a name out of the
-   shape and one of temper's words printing by number.
-4. **Resolution and the shells** (5.1, 5.3): the place that waits for
-   `me` in `temper-client-domain`'s route, the browser host's replaced
-   address (`temper-client-shell-web`'s host tests: `/Fabrig/work`
-   opens Work and shows `/fabrig/work`; an unknown name opens Home), the
-   terminal client's browser link.
+   ways, a name in any case read, `/projects/<n>/…` and a segment out
+   of the shape read as no page.
+4. **Resolution and the shells** (5.1, 5.2, 5.3): the place that waits
+   for `me` in `temper-client-domain`'s route, the browser host's
+   replaced address (`temper-client-shell-web`'s host tests:
+   `/Fabrig/work` opens Work and shows `/fabrig/work`; an unknown name
+   and a renamed project's old name open what a path that is no page
+   opens), the terminal client's browser link.
 5. **The design:** `../client/web/addresses.md`, 1 (its table, its
    `<project>`, "It reads numbers, not the person's projects"), jig's
    `domain/model.md`, 6.1 and `protocol/configuration-engine.md`.
@@ -193,29 +208,4 @@ renames it into the shape. No store job renames a project
 
 ## 8. Open questions
 
-### 8.1 How jig learns temper's words
-
-jig names no temper word, so the words of 3 reach it from the
-application, or aren't refused. Recommended: the application gives the
-engine its reserved names at start, beside its own kinds (jig's
-`domain/model.md`, 13), and jig refuses a name equal to one, as a rule
-`Reserved` of its own; jig's own clients reserve none. Otherwise: no
-refusal, temper's words keep their number's address (5.2), and a
-project named "Home" never gets `/home`.
-
-### 8.2 The cap
-
-Recommended: 32 bytes, for the rail and the address bar. Otherwise
-jig's 64 as now.
-
-### 8.3 A rename's old address
-
-Recommended: a link to the old name opens Home (5.1), and the store
-keeps no former names. Otherwise jig keeps each project's former
-names, and an old name, while no other project takes it, opens the
-project and is replaced with its name.
-
-### 8.4 Names stored out of the shape
-
-Recommended: they stay and print by number (6). Otherwise their
-owners are asked to rename them, on Needs you.
+None.
