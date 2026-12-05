@@ -148,6 +148,13 @@ impl Host {
             reload: false,
         }
     }
+    /// Whether a start sent by this page still awaits its first answer.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn playground_start_pending(&self) -> bool {
+        self.root.forge().playground_request().is_some()
+    }
+
     /// The kept look's night on every page (client/pages/README.md).
     #[must_use]
     pub fn night(&self) -> bool {

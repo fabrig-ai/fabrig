@@ -832,19 +832,28 @@ fn forge_login_and_stop_reason_round_trip_at_schema_ceilings() {
 #[test]
 fn playground_start_outcomes_round_trip_at_each_boundary() {
     let limits = v1::CEILINGS;
-    let mut outcomes = List::with_capacity(8);
+    let mut outcomes = List::with_capacity(12);
     for outcome in
         [v1::Outcome::Running, v1::Outcome::StartRefused(v1::StartRefused { why: v1::StartRefusal::NotOffered })]
     {
         outcomes.push(outcome).expect("outcome room");
     }
-    for why in [v1::StartFailure::Account, v1::StartFailure::Adoption, v1::StartFailure::NotConnected] {
+    for why in [
+        v1::StartFailure::Account,
+        v1::StartFailure::Adoption,
+        v1::StartFailure::NotConnected,
+        v1::StartFailure::History,
+    ] {
         outcomes.push(v1::Outcome::StartFailed(v1::StartFailed { why })).expect("outcome room");
     }
     for length in [0, 1, 256] {
         let group = v1::GroupFailed { why: skein_lib::bytes::zeroed(length) };
         outcomes
             .push(v1::Outcome::StartFailed(v1::StartFailed { why: v1::StartFailure::Group(group) }))
+            .expect("outcome room");
+        let prelude = v1::PreludeFailed { act: skein_lib::bytes::zeroed(length) };
+        outcomes
+            .push(v1::Outcome::StartFailed(v1::StartFailed { why: v1::StartFailure::Prelude(prelude) }))
             .expect("outcome room");
     }
     for outcome in outcomes.into_boxed() {
@@ -855,18 +864,22 @@ fn playground_start_outcomes_round_trip_at_each_boundary() {
         assert!(reader.is_empty());
     }
     (v1::GroupFailed { why: skein_lib::bytes::zeroed(257) }).encode(&limits).expect_err("past ceiling");
-    let group = v1::GroupFailed { why: skein_lib::bytes::zeroed(256) };
-    let record =
-        v1::Answer { outcome: v1::Outcome::StartFailed(v1::StartFailed { why: v1::StartFailure::Group(group) }) };
-    let bytes = crate::answer(&record);
-    // Version (2), Outcome (1), StartFailure (1), then WHY's u32 length.
-    let mut writer = skein_lib::Writer::new(bytes.len().checked_add(1).expect("extra byte"));
-    writer.put(&bytes[..4]).expect("header");
-    writer.put(&257_u32.to_be_bytes()).expect("length");
-    writer.put(&bytes[8..]).expect("why");
-    writer.put(b"x").expect("extra byte");
-    let bytes = writer.finish();
-    v1::Answer::decode(&limits, &mut Reader::new(&bytes)).expect_err("past ceiling on decode");
+    (v1::PreludeFailed { act: skein_lib::bytes::zeroed(257) }).encode(&limits).expect_err("past ceiling");
+    for why in [
+        v1::StartFailure::Group(v1::GroupFailed { why: skein_lib::bytes::zeroed(256) }),
+        v1::StartFailure::Prelude(v1::PreludeFailed { act: skein_lib::bytes::zeroed(256) }),
+    ] {
+        let record = v1::Answer { outcome: v1::Outcome::StartFailed(v1::StartFailed { why }) };
+        let bytes = crate::answer(&record);
+        // Version (2), Outcome (1), StartFailure (1), then the bounded payload's u32 length.
+        let mut writer = skein_lib::Writer::new(bytes.len().checked_add(1).expect("extra byte"));
+        writer.put(&bytes[..4]).expect("header");
+        writer.put(&257_u32.to_be_bytes()).expect("length");
+        writer.put(&bytes[8..]).expect("payload");
+        writer.put(b"x").expect("extra byte");
+        let bytes = writer.finish();
+        v1::Answer::decode(&limits, &mut Reader::new(&bytes)).expect_err("past ceiling on decode");
+    }
 }
 
 #[test]

@@ -331,7 +331,8 @@ pub fn service<H: Harness>(inherited: &Inherited) -> Process<H> {
     let bytes = serde_json::to_vec(&document).expect("deployment JSON");
     let seeds = H::seeds(parameters.seed);
     let files = H::files();
-    let mut agent = H::agent_settings();
+    let mut agent =
+        typed_document.agent.map_or_else(H::agent_settings, documents::configuration::HostedAgent::settings);
     if typed_document["world_settings"]["issuer"].is_string() {
         agent.endpoints = issuer::endpoints();
         // The box's provider offer includes its Claude program choice as well
@@ -404,8 +405,10 @@ pub fn service<H: Harness>(inherited: &Inherited) -> Process<H> {
 #[must_use]
 pub fn agent<H: Harness>(spawn: &Spawn, inherited: &Inherited) -> Process<H> {
     H::spawned(Role::Agent, inherited, b"worker/agent");
-    let profile = H::agent_profile();
-    let mut service = H::agent_llm_address().map_or_else(
+    let hosted = parameters().deployment.agent;
+    let profile = hosted.map_or_else(H::agent_profile, |agent| agent.profile);
+    let address = hosted.map(|agent| agent.address).or_else(H::agent_llm_address);
+    let mut service = address.map_or_else(
         || documents::agent_configuration_for(&profile),
         |address| documents::agent_configuration_at(&profile, address),
     );
@@ -522,14 +525,37 @@ pub fn forge<H: Harness>(inherited: &Inherited) -> Process<H> {
 /// Register the agent, git (typed or routed) and scripted shell.
 #[must_use]
 pub fn programs<H: Harness>() -> Vec<(HostedProgram<Process<H>>, StartupRoots)> {
+    registered::<H>(documents::agent_limits().routes, documents::AGENTS, 1)
+}
+
+/// The selected screenplay's hosted profiles and concurrent places also provision the simulator.
+#[must_use]
+pub(crate) fn programs_for<H: Harness>(
+    deployment: &documents::Configuration,
+) -> Vec<(HostedProgram<Process<H>>, StartupRoots)> {
+    if let Some(agent) = deployment.agent {
+        registered::<H>(
+            documents::agent_limits_for(&agent.profile).routes,
+            deployment.limits.checkout.workspaces,
+            deployment.limits.git_component.operations,
+        )
+    } else {
+        programs::<H>()
+    }
+}
+
+fn registered<H: Harness>(
+    agent_routes: u32,
+    agents: u32,
+    git_commands: u32,
+) -> Vec<(HostedProgram<Process<H>>, StartupRoots)> {
     vec![
         (
             HostedProgram {
                 program: documents::PINNED_AGENT_PROGRAM.into(),
                 make: agent::<H>,
-                instances: documents::AGENTS,
-                operations: (documents::agent_limits().routes + H::agent_workspace_roots() + 2)
-                    .max(smith_agent_shell::list::operations()),
+                instances: agents,
+                operations: (agent_routes + H::agent_workspace_roots() + 2).max(smith_agent_shell::list::operations()),
             },
             agent_roots::<H>,
         ),
@@ -537,13 +563,18 @@ pub fn programs<H: Harness>() -> Vec<(HostedProgram<Process<H>>, StartupRoots)> 
             HostedProgram {
                 program: b"/setup/demo/bin/git".as_slice().into(),
                 make: git::<H>,
-                instances: 1,
+                instances: git_commands,
                 operations: 1,
             },
             worker_root,
         ),
         (
-            HostedProgram { program: b"/usr/bin/git".as_slice().into(), make: git::<H>, instances: 1, operations: 1 },
+            HostedProgram {
+                program: b"/usr/bin/git".as_slice().into(),
+                make: git::<H>,
+                instances: git_commands,
+                operations: 1,
+            },
             worker_root,
         ),
         (

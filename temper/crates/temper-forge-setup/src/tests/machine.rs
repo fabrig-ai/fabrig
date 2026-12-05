@@ -107,16 +107,16 @@ fn owned_entry_uses_its_number_and_machine() {
 }
 
 #[test]
-fn fake_entry_uses_its_number_and_playground_repository() {
+fn fake_entry_uses_its_number_and_supplied_repository() {
     for dirs in [Directories::working(), directories()] {
         let machine = read(TEMPLATE_MACHINE, &dirs);
         let entry = machine::entry(&machine, 1, BoxKind::Fake, &dirs).unwrap();
         assert_eq!(entry.forge, 1);
         assert_eq!(entry.directory, dirs.join(jig_protocol_config::Directory::Data, b"playground-1").unwrap());
         let Mode::Fake(fake) = entry.mode else { panic!("fake entry") };
-        assert_eq!(fake.owner.as_ref(), b"playground");
-        assert_eq!(fake.repositories[0].name.as_ref(), b"widget");
-        assert_eq!(fake.repositories[0].landing.as_ref(), b"main");
+        assert_eq!(fake.owner.as_ref(), b"team");
+        assert_eq!(fake.repositories[0].name.as_ref(), b"ledger");
+        assert_eq!(fake.repositories[0].landing.as_ref(), b"stable");
     }
 }
 

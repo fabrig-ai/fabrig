@@ -268,7 +268,15 @@ fn start_with_routes(
         .flatten();
     let dirs = jig_directories(directories);
     let setup = (inputs.setup)(directories, number, verb, setup_flags).map_err(refused)?;
-    let entry = setup.entry(number, &dirs).ok_or_else(|| refused("invalid setup directory".into()))?;
+    let widget;
+    let fake_repository = match setup.kind() {
+        BoxKind::Owned => None,
+        BoxKind::Fake => {
+            widget = temper_engine_domain_forge::playground_story::Story::widget();
+            Some(widget.repository())
+        }
+    };
+    let entry = setup.entry(number, &dirs, fake_repository).ok_or_else(|| refused("invalid setup directory".into()))?;
     if verb == "remove" {
         return remove_directory(
             super::path(&directories.data),
@@ -573,16 +581,24 @@ fn webhook_listener(named: &temper_engine_service::startup::Named) -> Result<Opt
 }
 
 /// Composes a forge's setup entry: its group's kind, or the machine's `owned` part with none
-/// (temper/docs/design/protocol/setup/box.md, 1 and 4).
-pub fn entry(directories: &super::Directories, number: u16) -> Result<temper_forge_setup::setup::Entry, String> {
+/// (temper/docs/design/protocol/setup/box.md, 1 and 4). A fake group takes its seed identity
+/// from the composition, not the setup file.
+pub fn entry(
+    directories: &super::Directories,
+    number: u16,
+    story: Option<&temper_engine_domain_forge::playground_story::Story>,
+) -> Result<temper_forge_setup::setup::Entry, String> {
     let kind = read_group_kind_with(&group_path(directories, number), &skein_shell::read_file, &|path| {
         path.symlink_metadata().map(|_| ())
     })?
     .unwrap_or(BoxKind::Owned);
     let dirs = jig_directories(directories);
-    temper_forge_setup_shell::setup_file::read(&dirs, number, kind)?
-        .entry(number, &dirs)
-        .ok_or("invalid setup directory".into())
+    let setup = temper_forge_setup_shell::setup_file::read(&dirs, number, kind)?;
+    let fake_repository = match kind {
+        BoxKind::Owned => None,
+        BoxKind::Fake => Some(story.ok_or("fake forge needs a playground story")?.repository()),
+    };
+    setup.entry(number, &dirs, fake_repository).ok_or("invalid setup directory".into())
 }
 
 fn group_path(directories: &super::Directories, number: u16) -> std::path::PathBuf {

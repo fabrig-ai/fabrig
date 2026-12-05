@@ -653,3 +653,39 @@ and combines it with the newer stock instructions. The start held and peak
 bounds use these measurements plus a quarter; the first-step measurements
 remain within the existing bounds. The focused memory test passes with these
 bounds.
+
+## Whiteboard
+
+Measured on 2026-12-05 at seed 7, in the shipped worker's composition, by
+`tests/playground`'s `memory` binary. The Widget figures above remain the
+bounds of the explicit Widget test.
+
+| Process | First step held / peak | Arrival held / largest peak |
+|---|---:|---:|
+| Service (engine + worker) | 451,909 / 739,502 | 2,891,365 / 4,027,472 |
+| Fake LLM | 112,128 / 112,128 | 115,568 / 1,429,363 |
+| Fake forge HTTP | 63,827 / 63,827 | 602,775 / 655,322 |
+| Visitor | 1,062 / 1,076 | 4,422,120 / 4,428,610 |
+| Agents (35 retained at arrival) | none | 3,765,052 / 1,418,339 |
+| Git (561 retained at arrival) | none | 17,097,673 / 162,963 |
+
+Arrival is the kept log's end (`stories/whiteboard/arrival.log`, step
+227,468, 52.513 simulated seconds). Its held column is retained bytes there;
+its peak is the largest single process's peak in each class, not a
+simultaneous sum. Outside process spans, the fake disk held 4,509 B at the
+first step and 10,526,435 B at arrival, the shared forge 22,304 B and
+444,382 B, and the prepared schemas 758,795 B.
+
+`whiteboard_heap_at_its_first_step` holds the first step's figures, each
+plus a quarter. `whiteboard_heap_at_arrival` meters a replay of the kept
+log and runs by hand: it is ignored in the gate.
+
+The doubled replay (`../design/playground.md`, 9) doubles
+`tasks.batch_bytes`, `hub.transcript_bytes` and
+`root.loads.{bytes,read_bytes,reply_bytes}`. Two stay as recorded because
+doubling them makes startup refuse: `root.journal.transcript_bytes`, which
+also gives core's resume bound, so `engine.limits` refuses before sign-in;
+and `core.run_bytes`, which the startup store's codec refuses. Those
+counted by payload alone stay as recorded too: `notes.party_bytes`,
+`tasks.message_bytes`, `tasks.result_bytes`, `brief.brief_bytes`, and the
+per-message tool and channel carriers' figures.

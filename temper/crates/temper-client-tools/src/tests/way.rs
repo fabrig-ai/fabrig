@@ -584,7 +584,7 @@ fn way_list_prints_diff_and_branch_with_their_executors_and_controls() {
                     b"priority".as_slice().into(),
                     b"from".as_slice().into(),
                 ])),
-                headline: b"Land what you and the agent made".as_slice().into(),
+                headline: b"Land".as_slice().into(),
                 line: None,
                 default: false,
                 ignored: List::with_capacity(0),
@@ -618,13 +618,13 @@ fn way_list_prints_diff_and_branch_with_their_executors_and_controls() {
             let actual: serde_json::Value = serde_json::from_slice(&answer.stdout).unwrap();
             let expected: serde_json::Value = serde_json::from_slice(br#"[
                 {"name":"land","start":"change","takes":["diff"],"inputs":["repository","priority","from"],
-                 "headline":"Land what you and the agent made","line":null,"default":false,"ignored":[]},
+                 "headline":"Land","line":null,"default":false,"ignored":[]},
                 {"name":"build","start":"agent","takes":["branch","words","documents"],"inputs":["repository","priority","from"],
                  "headline":"Build from your branch","line":null,"default":false,"ignored":[]}
             ]"#).expect("expected wire fields");
             assert_eq!(actual["offered"], expected);
         } else {
-            assert_eq!(answer.stdout.as_ref(), b"stock ways\nland  change  Land what you and the agent made\n  takes diff, repository, priority, from\nbuild  agent  Build from your branch\n  takes branch, words, documents, repository, priority, from\n");
+            assert_eq!(answer.stdout.as_ref(), b"stock ways\nland  change  Land\n  takes diff, repository, priority, from\nbuild  agent  Build from your branch\n  takes branch, words, documents, repository, priority, from\n");
         }
     }
 }

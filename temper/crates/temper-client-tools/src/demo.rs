@@ -36,6 +36,12 @@ fn text(answer: &StartAnswer, kept: bool, limits: &Limits, out: &mut Text) {
                 StartFailure::Account => out.put(b"the account refused"),
                 StartFailure::Adoption => out.put(b"the adoption refused"),
                 StartFailure::NotConnected => out.put(b"the forge not connected in time"),
+                StartFailure::Prelude { act } => {
+                    out.put(b"the prelude act ");
+                    out.put(&words::lossy(act));
+                    out.put(b" was refused");
+                }
+                StartFailure::History => out.put(b"its history did not finish"),
             }
             out.put(b"\n");
         }
@@ -81,6 +87,16 @@ fn json(answer: &StartAnswer, kept: bool, out: &mut Encoder) {
                 StartFailure::Account => out.string(b"account"),
                 StartFailure::Adoption => out.string(b"adoption"),
                 StartFailure::NotConnected => out.string(b"not_connected"),
+                StartFailure::Prelude { act } => {
+                    out.object_start();
+                    out.key(b"prelude");
+                    out.object_start();
+                    out.key(b"act");
+                    out.string(&words::lossy(act));
+                    out.object_end();
+                    out.object_end();
+                }
+                StartFailure::History => out.string(b"history"),
             }
         }
         StartAnswer::Running | StartAnswer::Unknown => {}

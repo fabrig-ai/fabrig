@@ -15,7 +15,7 @@ Land what you and the chat made when you accept it, after CI and with no review 
 ```
 # .temper/ways/land.toml: Land this, the chat's own change
 format = 1
-headline = "Land what you and the agent made"
+headline = "Land"
 line = "The change you made together, checked by CI, lands in main."
 start = "land"
 takes = ["diff"]

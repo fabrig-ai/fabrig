@@ -120,14 +120,14 @@ the box's scripted provider, and what the document loses.
   any, since the box's start resets a playground it finds
   (`../setup/playground.md`). The fake LLM reads it at its start, and the
   playground's start adds it as the scripted account, as both do today.
-- **Its scripts are in the binary:** `temper-fake`'s
-  `demo/scripts.json` gives the scripts and their pace. The box and the
-  browser use one script reader (`../setup/playground.md`, 4 and 9). The
-  box plays the rules the reader gives it and suggests the `asked` cues.
-- **The playground is the box's:** the box's typed configuration holds
-  its `Demo` at every start, its provider 3, its key file
-  `demo/llm.key`, its cues the scripts'; an engine alone holds none, and
-  a test world that runs a playground builds its own in code
+- **Its scripts are in the binary:** the box and browser take the
+  same expansion of `temper-fake`'s Whiteboard screenplay
+  (`../setup/playground.md`, 4 and 9). The scripted peer plays those
+  rules and the client receives the `asked` cues.
+- **The box composes the playground:** its typed configuration provides
+  the story, provider 3, the `demo/llm.key` path and request cues. An
+  engine alone holds none; the browser world supplies its own provider
+  and paths with the same story. A test world can provide its own
   (`moved.md`, 2). Whether the playground is offered stays the welcome's,
   kind 20 (`settings-kinds.md`, 1).
 - **`temper-box fake llm DIRS`** takes its listener from the box, its key

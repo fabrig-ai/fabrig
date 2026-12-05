@@ -45,7 +45,8 @@ fn playground_read(row: Option<&forge::Playground>, demo: Option<&crate::setting
 fn the_playground_read_answers_from_the_row_and_the_settings() {
     let mut service = fixtures::demo_service();
     let demo = service.engine.as_mut().unwrap().demo.as_mut().unwrap();
-    demo.owner = b"playground".as_slice().into();
+    demo.story.owner = b"studio".as_slice().into();
+    demo.story.name = b"canvas".as_slice().into();
     for (state, project, expected) in [
         (forge::PlaygroundState::Starting, None, w::PlaygroundState::Starting),
         (forge::PlaygroundState::Running, Some(13), w::PlaygroundState::Running),
@@ -58,8 +59,8 @@ fn the_playground_read_answers_from_the_row_and_the_settings() {
         let answer = wire::decode_playground_answer(&record, &w::CEILINGS).unwrap();
         assert_eq!((answer.forge, answer.project, answer.provider), (9, project, demo.provider));
         assert_eq!(&answer.state, &expected);
-        assert_eq!(answer.owner.as_ref(), b"playground");
-        assert_eq!(answer.name.as_ref(), b"widget");
+        assert_eq!(answer.owner.as_ref(), b"studio");
+        assert_eq!(answer.name.as_ref(), b"canvas");
         assert_eq!(answer.cues.as_slice(), demo.cues.as_ref());
     }
 }
@@ -214,8 +215,9 @@ fn deployment_reads_follow_the_box_default_and_committed_welcome_changes() {
 
 #[test]
 fn playground_config_is_ready_whenever_demo_is_configured() {
-    let service = fixtures::demo_service();
-    let demo = service.engine.as_ref().unwrap().demo.as_ref().unwrap();
+    let mut demo = fixtures::demo();
+    demo.wait_for_arrival = true;
+    let demo = &demo;
     let deadline = skein_lib::Duration::from_secs(10);
     for (demo, offered) in [(None, false), (Some(demo), true)] {
         let config = crate::system::playground_config(demo, deadline);
@@ -223,6 +225,8 @@ fn playground_config_is_ready_whenever_demo_is_configured() {
         if let Some(config) = config {
             assert_eq!(config.provider, demo.unwrap().provider);
             assert_eq!(config.deadline, deadline);
+            assert_eq!(config.story, demo.unwrap().story);
+            assert_eq!(config.wait_for_arrival, demo.unwrap().wait_for_arrival);
         }
     }
 }

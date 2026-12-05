@@ -28,7 +28,7 @@ fn exits_keep_offer_order_and_the_ways_words() {
         land,
         &Exit {
             name: b"land".as_slice().into(),
-            headline: b"Land what you and the agent made".as_slice().into(),
+            headline: b"Land".as_slice().into(),
             line: Some(b"The change you made together, checked by CI, lands in main.".as_slice().into()),
             kind: ExitKind::Landing,
             takes: Box::new([Take::Diff]),

@@ -246,6 +246,8 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
                 super::copy_read::answered(domain, env, decision, pending, *answer, facts);
             } else if let Some(pending) = domain.decided_reads.remove(&token) {
                 crate::decided::answered(domain, env, decision, pending, *answer, facts);
+            } else if super::playground::arrival::waiting(domain, token) {
+                super::playground::arrival::answered(domain, *answer, facts);
             } else if domain.status_reading.contains_key(&token) {
                 forge_route::status_route::read_answered(domain, env, token, *answer, facts);
             } else if super::page_reads::waiting(domain, token) {

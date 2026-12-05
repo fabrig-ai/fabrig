@@ -334,7 +334,7 @@ pub(super) fn admitted(
                     finished(domain, request, Err(people::Again::Busy));
                     return;
                 }
-                domain.playground_calls.stage(request, context);
+                domain.playground_calls.stage(request, context, person);
             }
             domain.work.push(Work::Forge(forge::Event::Application { request, token, retention, ask, role, carried }));
         }

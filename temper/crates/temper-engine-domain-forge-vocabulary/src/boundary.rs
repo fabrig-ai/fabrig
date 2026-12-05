@@ -512,8 +512,8 @@ pub struct Reached {
     pub name: Box<[u8]>,
     pub private: bool,
 }
-/// The start is answered once both are done, *running*, or at the first that
-/// fails, *start failed*, naming why (protocol/setup/playground.md).
+/// The start is answered *running* at the configured answer boundary, or
+/// *start failed* if a preceding act refuses (protocol/setup/playground.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum StartAnswer {
     Running,
@@ -526,12 +526,17 @@ pub enum StartFailure {
     Account,
     Adoption,
     NotConnected,
+    Prelude { act: Box<[u8]> },
+    History,
 }
-/// The playground's scripted provider and start deadline (temper/docs/design/protocol/setup/playground.md).
+/// The playground's scripted provider, story and start deadline (temper/docs/design/protocol/setup/playground.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PlaygroundConfig {
     pub provider: u32,
     pub deadline: skein_lib::Duration,
+    pub story: crate::playground_story::Story,
+    /// Whether the start answer waits for the story's arrival marks.
+    pub wait_for_arrival: bool,
 }
 /// The reset's acts (temper/docs/design/protocol/setup/playground.md).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -3184,11 +3189,14 @@ pub enum Event {
         address: Box<[u8]>,
         subject: Box<[u8]>,
     },
+    PlaygroundAdopted {
+        request: Token,
+    },
     PlaygroundMade {
-        project: u32,
-        account: u32,
+        request: Token,
     },
     PlaygroundFailed {
+        request: Token,
         why: StartFailure,
     },
     ResetActAnswered {

@@ -23,6 +23,8 @@
 //! - [`writer_world`]: one writer from a seed, between a body below that
 //!   grants room late and fails and a user above that writes events and
 //!   comments, read back by the reference reader and the reader's world.
+//! - [`fuzz`]: the server, client and event stream reader under
+//!   coverage-guided fuzzing.
 //! - [`reference`]: simple readers of a whole response, a whole request
 //!   and a whole event stream, held in memory, which the machines are
 //!   checked against.
@@ -38,6 +40,7 @@
 //! `tests/fuzzy_*.rs` (testing-strategy.md, 8).
 
 pub mod client_world;
+pub mod fuzz;
 pub mod generate;
 pub mod request_transcript;
 pub mod requests;

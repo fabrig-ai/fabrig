@@ -22,9 +22,10 @@ use std::{
     path::{Path, PathBuf},
     rc::Rc,
 };
+use temper_engine_domain_forge::playground_story::Story;
 use temper_fake::{
     credential::{self, credential},
-    demo, forge, limits, llm, oauth,
+    demo, forge, limits, llm, oauth, whiteboard,
 };
 
 pub const LLM_SETTINGS: Settings = Settings {
@@ -336,6 +337,7 @@ pub trait Inputs: Disk {
         &mut self,
         directories: &super::Directories,
         forge: u16,
+        story: &Story,
     ) -> Result<temper_forge_setup::setup::Entry, String>;
 }
 impl Inputs for Native {
@@ -349,8 +351,9 @@ impl Inputs for Native {
         &mut self,
         directories: &super::Directories,
         forge: u16,
+        story: &Story,
     ) -> Result<temper_forge_setup::setup::Entry, String> {
-        forge_entry(directories, forge)
+        forge_entry(directories, forge, story)
     }
 }
 
@@ -358,15 +361,18 @@ fn read_document(inputs: &mut impl Inputs, path: &Path, bound: u32) -> Result<Bo
     inputs.document(path, bound).map_err(|why| format!("{}: {}", path.display(), super::unread(why)))
 }
 /// The box's group selects its machine kind (temper/docs/design/protocol/setup/box.md, 1).
-fn forge_entry(directories: &super::Directories, forge: u16) -> Result<temper_forge_setup::setup::Entry, String> {
-    super::forge::entry(directories, forge)
+fn forge_entry(
+    directories: &super::Directories,
+    forge: u16,
+    story: &Story,
+) -> Result<temper_forge_setup::setup::Entry, String> {
+    super::forge::entry(directories, forge, Some(story))
 }
 fn forge_document(
     inputs: &mut impl Inputs,
     source: &Source,
     seed: u64,
     created: &mut Created,
-    setup_pace: &[u8],
 ) -> Result<(forge::Document, [u8; 40]), String> {
     match source {
         Source::Demo { .. } => unreachable!("forge has document and setup forms"),
@@ -381,7 +387,8 @@ fn forge_document(
             Ok((document, token))
         }
         Source::Setup { directories, forge } => {
-            let entry = inputs.forge_entry(directories, *forge)?;
+            let screenplay = whiteboard::load().map_err(|why| String::from_utf8_lossy(&why.line()).into_owned())?;
+            let entry = inputs.forge_entry(directories, *forge, screenplay.story())?;
             let fake = match &entry.mode {
                 temper_forge_setup::setup::Mode::Fake(fake) => fake,
                 temper_forge_setup::setup::Mode::Owned(_) => return Err("it is owned, not fake".into()),
@@ -396,8 +403,9 @@ fn forge_document(
                 .ok()
                 .filter(|bytes: &[u8; 40]| bytes.iter().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b)))
                 .ok_or_else(|| format!("{}: expected 40 lowercase hexadecimal digits", path.display()))?;
-            let document = forge::Document::fake_paced(fake, path.as_os_str().as_bytes(), setup_pace)
-                .map_err(|why| format!("demo/forge-pace.json: {}", String::from_utf8_lossy(&why.line())))?;
+            let document = screenplay
+                .forge(fake.listen, path.as_os_str().as_bytes())
+                .map_err(|why| String::from_utf8_lossy(&why.line()).into_owned())?;
             Ok((document, token))
         }
     }
@@ -555,8 +563,7 @@ fn admit<D: Inputs>(
             (Peer::Llm(peer), None, observations, writer, buffer)
         }
         Kind::Forge => {
-            let (document, token) =
-                forge_document(inputs, &arguments.source, arguments.seed, created, temper_fake::demo::FORGE_PACE)?;
+            let (document, token) = forge_document(inputs, &arguments.source, arguments.seed, created)?;
             let (mut peer, shared) =
                 forge::peer(&document, &token, arguments.seed).map_err(|why| format!("peer: {why:?}"))?;
             if let Some(path) = &arguments.state {

@@ -411,6 +411,8 @@ fn box_refuses_sixty_five_endpoints_before_composing() {
 
 #[test]
 fn every_box_pins_the_chosen_scripted_listener_in_its_fixed_provider_and_worker() {
+    use temper_forge_setup::Stage;
+
     let preferred = std::net::TcpListener::bind(crate::scripted::PREFERRED).ok();
     let listener = crate::scripted::choose().unwrap();
     let address = listener.local_addr().unwrap();
@@ -427,12 +429,27 @@ fn every_box_pins_the_chosen_scripted_listener_in_its_fixed_provider_and_worker(
     let core = jig_protocol_config::core(&jig, [1; 16], 1);
     assert_eq!(core.fixed_providers.as_ref(), &[temper_service::stock::scripted(address)]);
     assert!(jig.llm.providers.iter().any(|provider| provider.number == 3));
-    let demo =
-        crate::setup::check_with(&bytes, &temper_service_shell::jig_directories(&dirs), &given).unwrap().demo.unwrap();
+    let deployment = crate::setup::check_with(&bytes, &temper_service_shell::jig_directories(&dirs), &given).unwrap();
+    let demo = deployment.demo.as_ref().expect("scripted provider");
     assert_eq!(demo.llm().listen(), address);
+    let (steps, _) = crate::box_command::configuration_steps_checked(&dirs, &deployment, Box::new([]), false).unwrap();
+    let group = steps.asked.iter().find(|group| group.kind == Some(temper_forge_setup::machine::BoxKind::Fake));
+    let [(llm_stage, llm), (prepare_stage, prepare), (forge_stage, forge)] = group.expect("fake group").steps.as_ref()
+    else {
+        panic!("the fake group starts the model, prepares the token, then starts the forge")
+    };
+    assert_eq!((*llm_stage, *prepare_stage, *forge_stage), (Stage::Run, Stage::Prepare, Stage::Run));
+    assert_eq!(llm.listeners(), &[address]);
+    assert_eq!(llm.name(), b"fake llm");
+    assert!(prepare.name().starts_with(b"prepare "));
+    assert!(forge.name().starts_with(b"fake forge ") && forge.takes_group_listener());
     let environment = [(Box::from(crate::scripted::ADDRESS), address.to_string().into_bytes().into_boxed_slice())];
     let mut owned = Vec::new();
-    let prepared = crate::prepare(&environment, b"/", &dirs, &bytes, &mut owned).unwrap();
+    let mut prepared = crate::prepare(&environment, b"/", &dirs, &bytes, &mut owned).unwrap();
+    let config = prepared.engine_component().domain().playground_config().expect("engine's playground");
+    assert_eq!(config.provider, demo.provider());
+    assert_eq!(&config.story, demo.story());
+    assert!(config.wait_for_arrival, "the stock box answers only after arrival");
     drop(prepared);
     crate::close(owned);
     let actual: serde_json::Value =

@@ -201,7 +201,7 @@ impl BoxPeer {
             let entry = self
                 .setup(forge)
                 .expect("owned group's setup")
-                .entry(forge, &directories)
+                .entry(forge, &directories, None)
                 .expect("owned group's entry");
             let path = Place { directory: entry.directory, user: Box::new([]) }.path(File::AdminToken);
             machine::lay_handover(

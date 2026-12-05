@@ -12,7 +12,7 @@ fn start(name: &[u8]) -> bridge::Start {
 
 #[test]
 fn start_message_makes_slices_that_post_the_printed_link() {
-    let start = start(b"a");
+    let start = start(b"whiteboard");
     let browser = Time::from_nanos(3_000_000_000);
     let mut slices = story::start_slices(&start, browser).expect("known story");
     assert_eq!(slices.world().seed(), start.seed);

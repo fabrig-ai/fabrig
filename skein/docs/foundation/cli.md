@@ -418,18 +418,14 @@ round or milestone that removes it:
   `until` being `never: a fuzz target`. Both list the issuer world's
   four, `skein-oauth-issuer-world authorize`, `bearer`, `state` and
   `token`, and the HTTP world's three, `skein-http-world client`,
-  `events` and `server`, the HTTP three before their targets are built
-  (the user, 2026-12-05). A change that adds a later target adds its
+  `events` and `server`. A change that adds a later target adds its
   two exceptions, and the change that removes one removes them. Check 2
   needs none: the target's source is one line.
 
 A check's exceptions only shrink, but for a fuzz target's, added with
-its target: one that no longer matches anything fails its check, so the
-change that brings a thing into line removes its exception. Until the
-HTTP world's three targets are built, an exception whose `until` is
-`never: a fuzz target` doesn't fail for matching nothing (the user,
-2026-12-05); the change that builds them removes that leniency, from
-this section and from the checks, with them.
+its target: one that no longer matches anything fails its check, a fuzz
+target's as any other, so the change that brings a thing into line
+removes its exception.
 
 ## 10. Later
 

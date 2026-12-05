@@ -31,3 +31,61 @@ fn an_owned_forges_repository_opens_through_tempers_sign_in() {
         "{html}"
     );
 }
+
+fn quiet_page() -> Page {
+    use skein_lib::Wall;
+    use temper_playground::stories::A;
+    let mut page = Page::start(A.start(facts::SEED, Wall::EPOCH), A.name.as_bytes()).expect("page");
+    let end = page.now().saturating_add(WITHIN);
+    page.wait(&Find::exactly_named(Role::Button, b"Try the playground"), Some(&Act::Press), WITHIN)
+        .expect("signed-in welcome");
+    page.until(end, |page| Ok((!page.pending_input && !page.world().busy()).then_some(())))
+        .expect("initial watch settles");
+    page
+}
+
+#[test]
+fn a_stream_burst_can_spend_more_than_128_credits() {
+    let mut page = quiet_page();
+    let at = page.now();
+    let mut remaining = TURNS_AT_ONE_INSTANT + 1;
+    let before = page.log();
+    page.until(at.saturating_add(WITHIN), |page| {
+        if remaining == 0 {
+            return Ok((!page.pending_input).then_some(()));
+        }
+        // A nonempty SSE comment from the transport has no client action, but
+        // the page owes it one read credit before the next piece can arrive.
+        page.inbox.raise(Report::Fetch(fetch::Report::StreamPiece { bytes: b":\n\n".as_slice().into() }));
+        page.pending_input = true;
+        remaining -= 1;
+        Ok(None)
+    })
+    .expect("the finite stream burst is progress, not a stall");
+    let credits = |text: &[u8]| {
+        skein_ui_web::log::read(text)
+            .expect("session log")
+            .entries
+            .iter()
+            .filter(|entry| entry.stamp.instant == at && matches!(entry.input, bridge::Input::ReadOn))
+            .count()
+    };
+    assert_eq!(credits(&page.log()) - credits(&before), skein_lib::usize_of(TURNS_AT_ONE_INSTANT + 1));
+    assert_eq!(page.now(), at);
+}
+
+#[test]
+fn a_same_instant_loop_refuses_after_128_stalled_turns() {
+    let mut page = quiet_page();
+    let at = page.now();
+    let mut stalled = 0;
+    let answer = page.until(at.saturating_add(WITHIN), |page| {
+        page.inbox.raise(Report::Due);
+        page.pending_input = true;
+        stalled += 1;
+        Ok::<Option<()>, _>(None)
+    });
+    assert_eq!(answer, Err(Failed::Turns));
+    assert_eq!(stalled, TURNS_AT_ONE_INSTANT);
+    assert_eq!(page.now(), at);
+}

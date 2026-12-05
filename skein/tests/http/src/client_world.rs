@@ -179,6 +179,19 @@ pub struct Exchange {
     pub upload: Vec<u8>,
 }
 
+/// `count` calls and the server's responses, from `rng`.
+pub fn scenario(rng: &mut Rng, count: usize) -> (Vec<Exchange>, Vec<u8>) {
+    let mut exchanges = Vec::new();
+    let mut server = Vec::new();
+    for index in 0..count {
+        let (call, upload) = generate::call(rng);
+        let body = generate::body(rng);
+        server.extend(generate::response(rng, call.method, &body, index + 1 == count));
+        exchanges.push(Exchange { call, upload });
+    }
+    (exchanges, server)
+}
+
 /// What one exchange came to, as the neighbours saw it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Seen {

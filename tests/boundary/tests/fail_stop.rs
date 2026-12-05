@@ -122,11 +122,18 @@ fn an_exception_that_matches_no_breach_must_be_removed() {
 }
 
 #[test]
-fn a_fuzz_target_exception_passes_without_a_breach() {
-    let exceptions = [Exception { what: "fixture-a nosuch", until: "never: a fuzz target" }];
+fn a_fuzz_target_exception_requires_its_breach() {
+    let binaries = fixture();
+    let exceptions = [Exception { what: "fixture-a first", until: "never: a fuzz target" }];
     assert_eq!(
-        breaches(&fixture(), &exceptions, |_| Ok("fn main() { skein_fail_stop::install(); }")),
+        breaches(&binaries, &exceptions, |binary| {
+            if binary.name == "first" { Ok("#![no_main]") } else { Ok("fn main() { skein_fail_stop::install(); }") }
+        }),
         Vec::<String>::new()
+    );
+    assert_eq!(
+        breaches(&binaries, &exceptions, |_| Ok("fn main() { skein_fail_stop::install(); }")),
+        ["fail-stop: fixture-a first (until never: a fuzz target): remove it: the check's exceptions only shrink"]
     );
 }
 

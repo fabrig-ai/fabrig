@@ -40,7 +40,7 @@ fn a_reported_build_refusal_draws_and_stops_every_host_send_until_close() {
             host.state.as_mut().expect("started TUI").header(false, b"0.0.0 (b948f40d6df1)".as_slice().into());
             empty(&host.report(Report::Heard(report)));
             if family {
-                assert_ne!(host.root.client().link().not_served, []);
+                assert_ne!(host.root.client().link().not_served, [0_u16; 0]);
                 assert_ne!(host.root.client().link().state, Link::OutOfDate);
             } else {
                 assert_eq!(host.root.client().link().state, Link::OutOfDate);

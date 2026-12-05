@@ -93,22 +93,21 @@ fn each_frame_control_has_its_report() {
         (TEN, Control::Speed(Speed(10_000))),
         (RESET, Control::Reset),
         (START_OVER, Control::Reset),
-        (STORY, Control::Story("a")),
+        (STORY, Control::Story("whiteboard")),
         (LOG, Control::Log),
     ] {
-        assert_eq!(control(id, "a"), Some(expected), "{id}");
+        assert_eq!(control(id, DEFAULT_STORY), Some(expected), "{id}");
     }
     assert_eq!(control(STORY, "unknown"), None);
-    assert_eq!(control(APP, "a"), None);
+    assert_eq!(control(APP, DEFAULT_STORY), None);
 }
 
 #[test]
-fn story_a_has_its_own_description() {
-    let (_, description) = STORIES.iter().find(|(name, _)| *name == "a").expect("story a");
-    assert_eq!(
-        *description,
-        "Try the playground, then ask the three suggested requests: accept the CSV export offer to have the change pushed, reviewed, checked by CI and landed on main; the dark theme and the empty search are answered in text."
-    );
+fn only_whiteboard_is_offered_with_its_own_description() {
+    assert_eq!(DEFAULT_STORY, "whiteboard");
+    let [("whiteboard", description)] = STORIES else { panic!("the frame only offers Whiteboard") };
+    assert!(description.contains("Whiteboard") && description.contains("Offline mode"));
+    assert_eq!(control(STORY, "a"), None, "Widget is not offered");
 }
 
 #[test]

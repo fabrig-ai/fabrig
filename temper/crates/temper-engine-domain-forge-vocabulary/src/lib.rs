@@ -62,6 +62,7 @@ pub use milestones::{MilestoneEnd, MilestoneLanding, MilestoneOutcome, Milestone
 pub mod making;
 pub mod panel;
 pub mod parts;
+pub mod playground_story;
 pub mod preparation;
 pub mod public;
 pub mod purpose;

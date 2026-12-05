@@ -61,12 +61,14 @@ tests/json                      the JSON tokenizer's machine worlds, the writer 
 tests/json/transcripts          its transcripts, each with what it must decode to
 tests/http                      the HTTP client's and server's and the event stream reader's and writer's machine worlds, each read by a reference reader of `skein-http-kit`, the client and the reader stacked with JSON, and their peaks under scenario ceilings with the counting allocator, skein-http-world
 tests/http/transcripts          its transcripts, responses and, in requests/, requests, each with what it must decode to
+tests/http/fuzz                 its fuzz targets, a one-line libFuzzer binary each in targets/, the event streams' seeds in seeds/events/, and http.dict (../net/http/testing.md, 8)
 tests/protocol                  the protocol worlds: an LLM client's stack against a server's, joined by bytes cut at random, skein-protocol-world
 tests/llm                       skein-llm's subscription protocol worlds, fragmentation and fault sweeps, and bounds against the counting allocator, skein-llm-world; the archived Anthropic captures they replay, with their provenance, in tests/fixtures/anthropic
 tests/llm-connection            the LLM connection component's worlds, skein-llm-connection-world
 tests/oauth                     the OAuth client against the independent issuer, skein-oauth-world
 tests/oauth-accounts            the OAuth driver's worlds, its owner scripted, skein-oauth-accounts-world (oauth.md)
 tests/oauth-issuer              the client against the OAuth issuer, skein-oauth-issuer-world (oauth-issuer.md)
+tests/oauth-issuer/fuzz         its fuzz targets, a one-line libFuzzer binary each in targets/, their seeds in seeds/<target>/, and oauth.dict (../oauth/issuer.md, 9)
 tests/forge/machine             the forge component's machine world and the listener's, against a scripted HTTP peer and the fake's GitHub layer on its clock, and their peaks under scenario ceilings with the counting allocator, every holder filled (../forge/connection.md, 10)
 tests/forge/protocol            the protocol world: the client and the component against the fake forge's protocol layer and domain, joined by streams cut at random, under a scripted durable owner that restarts; its fuzzy runs take seeds (../forge/connection.md, 10)
 tests/forge/client              the client world: the client alone under a scripted parent, over the fake forge's domain (../forge/client.md, 10)

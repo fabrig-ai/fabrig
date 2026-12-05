@@ -9,8 +9,7 @@
 //! A source with no `fn main()` or one the check cannot read is a breach.
 //! The issuer world's four fuzz targets and the HTTP world's three use libFuzzer's `main`
 //! and have permanent exceptions by name (skein/docs/foundation/cli.md, 9).
-//! Unreadable metadata or an unmatched exception fails the check, except that an unmatched
-//! fuzz-target exception passes until the HTTP world's targets are built.
+//! Unreadable metadata or an unmatched exception fails the check.
 
 use std::path::Path;
 

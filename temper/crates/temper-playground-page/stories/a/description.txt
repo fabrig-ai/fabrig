@@ -1,1 +1,0 @@
-Try the playground, then ask the three suggested requests: accept the CSV export offer to have the change pushed, reviewed, checked by CI and landed on main; the dark theme and the empty search are answered in text.

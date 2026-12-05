@@ -17,17 +17,3 @@ contract = "change"
 [tasks.review]
 executor = { agent = "reviewer" }
 contract = "verdict"
-
-[reaches]
-wording = "decide"
-retry = "decide"
-implementation = "ask"
-tests = "decide"
-dependency = "ask"
-departure = "ask"
-findings = "ask"
-
-[[reaches.narrow]]
-kind = "findings"
-words = "a repair goal for a routine red after landing"
-class = "decide"

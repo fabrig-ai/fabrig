@@ -1017,7 +1017,8 @@ pub struct Checks {
     /// Sequence ranges are inclusive, within 60 seconds, and exclude automatic reruns.
     #[expect(clippy::type_complexity, reason = "ordered optional ranges, each independently inheritable")]
     pub sequence: Option<Box<[Option<(Duration, Duration)>]>>,
-    /// A sequence uses the first rule whose path differs from the head's first parent.
+    /// A sequence uses the first rule whose path differs from the head's parent.
+    /// A merge head compares with its last parent, the side merged in.
     /// Empty unless a sequence is configured.
     pub head_pace: Box<[HeadPace]>,
     /// Context-specific cues; an absent entry inherits `cue`, then `passes`.

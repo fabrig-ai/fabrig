@@ -158,11 +158,12 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
   talks with it, `Act::Go` to its `Talk { project, task }`, as
   `/talk`'s choice does (`README.md`, 2, *`/talk`*); `o` opens it on
   the web. The person's own row, "You", is none of the list.
-- **A goal's row** (Brief, `launchpad.md`, 3): Enter, Right and `o`
-  open its page on the web.
+- **A piece's row** (Brief, `launchpad.md`, 3, *Your work in flight*):
+  a milestone's, a goal's, a change's or a land's, whatever its way:
+  Enter, Right and `o` open its page on the web.
 - **Its page on the web,** opened as `/open` opens a page (`README.md`,
   2, *`/open`*), which opens the same page for the row picked: a
-  chat's, `/chats/T`; a goal's, `/tasks/T`; a need's, Needs you for
+  chat's, `/chats/T`; a piece's, `/tasks/T`; a need's, Needs you for
   the project, `/needs?project=P`, whatever its kind, the page the
   walk's "Open it on the web" opens (`launchpad.md`, 6); a role's, Team
   with the role open, `Team { project, role: Some(task) }`, as a talk

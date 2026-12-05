@@ -16,7 +16,11 @@ fn setup_files_keep_every_member_and_refuse_other_versions() {
         assert_eq!(setup.kind(), kind);
         let encoded = setup_file::encode(&setup);
         assert_eq!(setup_file::decode(&encoded, &directories).unwrap(), setup);
-        assert_eq!(setup.entry(17, &directories).unwrap().forge, 17);
+        let fake_repository = match kind {
+            BoxKind::Owned => None,
+            BoxKind::Fake => Some((b"team".as_slice(), b"ledger".as_slice(), b"stable".as_slice())),
+        };
+        assert_eq!(setup.entry(17, &directories, fake_repository).unwrap().forge, 17);
         match &setup {
             SetupFile::Owned(o) => assert_eq!(o.person.login.as_ref(), b"ada"),
             SetupFile::Fake(f) => assert_eq!(f.git.as_ref(), b"/data/demo/bin/git"),

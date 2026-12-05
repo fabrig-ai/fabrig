@@ -122,7 +122,7 @@ impl Home {
             self.watch_status(next, limits.forge, out);
         }
         if let Some(brief) = &mut self.brief {
-            brief.configure(self.project, me, limits, out);
+            brief.configure(self.project, me, next, limits, out);
         }
         if !self.launchpad {
             self.watch_dashboard(next, out);
@@ -159,8 +159,8 @@ impl Home {
             self.dashboard = Some(dashboard::Reads::open(self.project, next, out));
         }
     }
-    pub(super) fn leave(&self, out: &mut Queue<Request>) {
-        if let Some(brief) = &self.brief {
+    pub(super) fn leave(&mut self, out: &mut Queue<Request>) {
+        if let Some(brief) = self.brief.take() {
             brief.leave(out);
         }
         if let Some(reads) = &self.dashboard {
@@ -301,11 +301,6 @@ impl Home {
                 true
             }
             Told::Changed { handle } | Told::Ended { handle, .. } => {
-                if let Some(brief) = &self.brief
-                    && brief.owns(*handle)
-                {
-                    return true;
-                }
                 *handle == self.settings || self.dashboard_told(told, client, now, out)
             }
             Told::Pending { key } if Some(*key) == self.skip => true,

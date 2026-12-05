@@ -25,6 +25,7 @@ its Chats tab open, the box holding the focus:
 
  Chats 12   Needs you 3   Team 4   Brief                           Tab switches
  ────────
+ Open
    Away mode                              waiting on you            today 08:12
    csv-export questions                   ✶ Working                 today 07:42
    Why does kache miss on CI?             waiting on you            today 07:10
@@ -32,8 +33,7 @@ its Chats tab open, the box holding the focus:
    Ask temper                                                         yesterday
    Draft: monthly totals page                                         Thu 18:40
    Porter's budget                                                    Thu 11:02
-   Spike: SQLite for the queue                                        Wed 09:15
-   ↓ 4 more  ·  c shows closed
+   ↓ 5 more  ·  c shows closed
 
 ────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands
@@ -49,8 +49,9 @@ its Chats tab open, the box holding the focus:
   one tab at a time, as Codex's agent list and Claude Code's agents
   panel are, and Start goes, `/ask`, `/talk` and `/web` staying
   commands (`README.md`, 2).
-- **The tab row,** the region `tui-tabs` under the header, which stays
-  in view whatever the open tab holds (`../theme.md`, *Its regions*):
+- **The tab row,** the region `tui-tabs` under the header and the blank
+  row the header keeps under it (`README.md`, 3), on every tab, which
+  stays in view whatever the open tab holds (`../theme.md`, *Its regions*):
   the tabs' names in this order, "Chats", "Needs you", "Team", "Brief",
   three spaces between two, each but Brief's with its count after a
   space: Chats' its open chats (4), Needs you's the quiet line's count
@@ -74,7 +75,7 @@ its Chats tab open, the box holding the focus:
 - **The window** (the request: "as many rows as the body holds, the
   list scrolling as the focus moves past its edge, with a line saying
   how many more are below"): the rows of Chats, Needs you, Team and
-  Brief's goals stand in a window as many rows high as the body holds,
+  Brief's work stand in a window as many rows high as the body holds,
   the rows the host was told the body has (`Tui::body_rows()`,
   `../host.md`, 1, *The frame*), less every other line the tab draws:
   its blank rows and heads, its "more" lines, the other projects' line,
@@ -172,11 +173,16 @@ its Chats tab open, the box holding the focus:
   - *Brief's reads,* `pages::launchpad::Brief`, opened the first time
     the Brief tab shows on the project's launchpad, never before (3,
     *Read on demand*): Home's watch of the project's status, its facts'
-    `status` and `Looked`, as the browser's Home watches it; and a watch
-    of jig's `Tasks` in the root's project, the person's goals: requester
-    the person, the goal template's label
-    (`jig_client::shapes::template` of `shapes::GOAL`), `tracked` and
-    the order `Activity`, its window the client's `rows` limit.
+    `status` and `Looked`, as the browser's Home watches it; and Brief's
+    own copies of the reads Work's In flight places pieces by
+    (`../../pages/work.md`, 1, *Its reads*): the project's live work
+    roots with their `WorkPart`s, read on past the watch's window as
+    Work reads them (*Complete live lists*), the project's ways in offer
+    order and its `changes`, the needs being Home's own. The roots' query
+    names no requester: a piece started by an offer the person accepted
+    in a chat is the chat's request (`../../../domain/copies/offers.md`,
+    3.2), so the person's own are picked from the project's (3, *Your
+    work in flight*).
   - *the team's reads,* for Team (7): Team's roles' watch and
     the project's document, which every project page reads
     (`../../pages/team.md`, 1, *Its reads*); each listed role's Now, read
@@ -237,9 +243,10 @@ its Chats tab open, the box holding the focus:
     24, as before and as in the browser (`delegation::bound`). The kept
     reads hold about eight watches before Brief opens (the needs watch,
     Home's chats', the roles' watch, the project's document, decided,
-    findings) and two more once it has (the project's status, the
-    goals'); a role's Now is a read, its handle given back at its
-    answer, so the roles listed take none. The rest of the 17 is for the
+    findings) and four more once it has (the project's status, and the
+    work roots, ways and changes of Brief's work); a role's Now and a
+    cursor read of the roots past their window are reads, each handle
+    given back at its answer, so they take none. The rest of the 17 is for the
     later reads that join them. A launchpad that would keep more than 17
     is the user's to size, never a chat's room taken.
   - *Seen from the pages:* while another page stands, the root's page
@@ -272,10 +279,16 @@ its Chats tab open, the box holding the focus:
   `boundary::Event::Brief { shown: bool }`, the Brief tab shown on the
   launchpad or no longer (3, *Read on demand*);
   `Pages::launchpad_brief(&self) -> Option<&launchpad::Brief>`, `Some`
-  on a Home that holds Brief's reads; `Brief::goals(&self, client:
-  &Client) -> Option<&c::Tasks>`, `None` until its watch has delivered,
-  and `Brief::too_large(&self, client: &Client) ->
-  Option<jig_client::TooLarge>`; `Pages::chats()`'s `Chats::live`,
+  on a Home that holds Brief's reads; `pages::launchpad::work(root:
+  &dyn Root, project: u32) -> Option<List<work::Piece>>`, the person's
+  own pieces in flight in Work's In flight order (3, *Your work in
+  flight*), `None` until Brief's reads have answered as
+  `work::flight` waits on Work's, each `Piece` as `work::flight` gives
+  it; `Brief::line(&self, client: &Client, task: u64) ->
+  Option<&c::TaskLine>`, a listed piece's live task line, for its state,
+  counts and activity; and `Brief::too_large(&self, client: &Client) ->
+  Option<jig_client::TooLarge>`, the first of its roots', ways' and
+  changes' refusals; `Pages::chats()`'s `Chats::live`,
   `Chats::closed_rows` and `Chats::more_closed`, as `/chats` and the
   web's Chats read them;
   `pages::launchpad::answered(root: &dyn Root, project: u32) -> bool`,
@@ -351,7 +364,7 @@ its Chats tab open, the box holding the focus:
 
 The fourth tab (the user's request of 2026-12-05: "read on demand
 … as a small version of the web's Home"): the project's headline,
-its brief whole and the person's goals in flight, which leave the
+its brief whole and the person's work in flight, which leave the
 other tabs. Illustrative, at 80 columns:
 
 ```
@@ -359,13 +372,15 @@ other tabs. Illustrative, at 80 columns:
                                    ─────
  Three pieces of work landed since you last looked. Three things need you.
 
- CSV export is in review; Porter is held on its budget, and the kache
- change broke two suites, which Prover is repairing.
-                                              written by the status agent 07:42
+  • CSV export is in review, its last two changes queued to land.
+  • Porter is held on its budget, and the kache change broke two of the suites
+    that Prover is repairing.
+                                           Written by the status agent at 07:42
 
- Your goals
-   csv-export                          ✶ Working  2 of 3 tasks      today 07:42
-   Porter, budget alerts               held: budget                   yesterday
+ Your work in flight
+   goal       Porter's budget       held: budget            0 of 2    yesterday
+   milestone  Monthly totals and…   waiting on 2 delegates  1 of 3  today 07:50
+   goal       csv-export            ✶ Working               2 of 3  today 07:42
 ```
 
 - **Read on demand:** nothing of it is read until its tab first shows
@@ -381,28 +396,51 @@ other tabs. Illustrative, at 80 columns:
   (`../../pages/README.md`, 4: delivered, too large, or none to ask for
   a project To begin), a blank row and "Reading PROJECT's brief…"
   (`tui-hint`), alone; then its parts together, so that none above the
-  goals moves. Each is drawn as its read answers after that.
+  work moves. Each is drawn as its read answers after that.
 - **The headline:** Home's landed sentence and its needs sentence, as
   the browser's Home on the project says them
   (`shared::home_headline`, 2, *The view's words*), "4 pieces of work
   landed since you last looked. One thing needs you.", one paragraph,
-  never the brief's sentence, the headline being code's.
-- **The brief whole:** the project's latest brief, new to the person or
-  not (its status's `brief`, where `home::Facts::brief()` holds only a
-  new one): its `sentence`, a paragraph, then its `lede`, a paragraph,
-  in the headline's paint; then the byline "written by the status agent
-  HH:MM" (`tui-byline`, aligned to the end), HH:MM the brief's `at` in
-  the view's clock (`../../view.md`, 6, *clock*). With no brief, none
-  of them; refused as too large, the refusal's line in their place.
-- **Your goals:** the head "Your goals" (`tui-head`) and under it the
-  person's goals that have not ended (`Brief::goals`), newest activity
-  first, the lower task first between two of one time, in the window
-  (1): its title; its state, as a chat's (4), the view's
-  `shared::chat_state` painted by its kind; "N of M tasks" (`tui-hint`),
-  its `delegates_done` and `delegates_total`, where it has delegates;
-  and its last activity, dated, at the row's end. Enter or Right on one
-  opens its page on the web (`/tasks/T`), as `/open` does (7, *The
-  list*). Left out with no such goal and until the watch answers.
+  bold (`tui-headline`), never the brief's sentence, the headline being
+  code's.
+- **The brief whole,** as the web's Home draws its brief
+  (`../../pages/home.md`, 1.1, *The brief*), the user's request of
+  2026-12-05: the project's latest brief, new to the person or not
+  (its status's `brief`, where `home::Facts::brief()` holds only a new
+  one), a blank row under the headline, then its points, every one in
+  order, each a bullet (`tui-points`): a "•" in the dim colour one
+  column in from the headline's first, a space, then the point's words,
+  wrapping under its own words and never cut, where the web draws at
+  most four, each cut to its line; then the byline in the web's words,
+  `HomeByline`'s "Written by the status agent at HH:MM" (`tui-byline`,
+  aligned to the end), HH:MM the brief's `at` in the view's clock
+  (`../../view.md`, 6, *clock*). With no brief, none of them; refused
+  as too large, the refusal's line in their place.
+- **Your work in flight** (the same request, after a milestone of the
+  user's was missing from "Your goals"): the head "Your work in flight"
+  (`tui-head`) and under it `pages::launchpad::work` (2), the person's
+  own pieces of work in the project that have not ended: the pieces
+  Work's In flight lists (`../../pages/work.md`, 1, *What goes where*:
+  a task naming its way in `recipes` that is its own work, a milestone
+  one row with its goals inside it, a chat none), those whose requester
+  is the person or whose `WorkPart` holds a `source_chat`, which it
+  holds only for whoever accepted the offer that started it in their
+  chat (`../../forge/parts.md`, 3); in In flight's order, what needs
+  attention first (waits on you, held, failed, repairing, then reds
+  owed), then newest started; in the window (1). Each row, its columns
+  aligned down the list (1, *Their rows*): the way's tag, its
+  `recipes.name` ("milestone", "goal", "change", "land"), in a column
+  as wide as the widest tag, painted by the way's place in the
+  project's offer, `tui-way-1` to `tui-way-6` (`../theme.md`, 1, *The
+  ways' colours*), past six or no longer offered `tui-hint`; its
+  title, cut at a word with "…"; its state, as a chat's (4), the view's
+  `shared::chat_state` of its line (`Brief::line`) painted by its kind;
+  "N of M" (`tui-hint`), its `delegates_done` and `delegates_total`,
+  where it has direct tasks; and its last activity, dated, at the row's
+  end. Enter, Right or `o` on one opens its page on the web
+  (`/tasks/T`), as `/open` does (7, *The list*). Left out with none and
+  until its reads answer; refused as too large, the refusal's line under
+  the head.
 - **The look** (`../../pages/home.md`, 1.1, *The look*): the
   launchpad's looks go only while Brief shows, since only Brief shows
   what a look says was seen: the first once the status is delivered
@@ -414,7 +452,7 @@ other tabs. Illustrative, at 80 columns:
   Home.
 - **In front of a box,** the playground's project has no brief and no
   headline: its banner stands in their place (`../box.md`), and Your
-  goals under it.
+  work in flight under it.
 - **`/brief`** opens this tab (`README.md`, 2), as Tab reaching it does.
 
 ## 4. Chats
@@ -430,6 +468,13 @@ the launchpad on, before its read ends (`chat.md`, section 1,
 *Closing*); all of them, newest activity first, the lower task first
 between two of one time, in the window (1).
 
+- *The head "Open"* (`tui-head`, as "Closed" is), the user's request
+  of 2026-12-05: the tab's first line, over the open chats' rows,
+  whether the closed chats show or not, so that `c` moves no row; it
+  scrolls with the rows, in the one window, as "Closed" does. "Open"
+  pairs with "Closed" and "No open chats"; the web's Chats filter's
+  word, "Live", is not used, the quiet line's "● Live" saying it of the
+  link.
 - *Each row:* its title (`shared::chat_row_title`); its state as
   Home's Chats row words it (`shared::chat_state`), in the state's
   column; and its last activity at the row's end, in the view's *dated*
@@ -446,7 +491,8 @@ between two of one time, in the window (1).
   below, then, after "  ·  ", "c shows closed" (`tui-hint`), or that key
   alone where none lie below: "↓ 4 more  ·  c shows closed".
 - *No open chat:* once the list has answered with none, the line "No
-  open chats" in the rows' place, then the key after "  ·  ".
+  open chats" in the rows' place, under the head, then the key after
+  "  ·  ".
 - *The closed chats,* shown and hidden again by `c` in the list
   (`keys.md`, 3): after the open ones, a blank row, the head "Closed"
   (`tui-head`), then the closed chats Home's chats read
@@ -454,15 +500,15 @@ between two of one time, in the window (1).
   first), each a row as an open one's but with no state, its whole row
   `tui-chat-closed`; the last line then "↓ N more" where rows lie below,
   "↓ N more closed" where all of them are closed, and "c hides them".
-  The open and the closed rows are one list in one window, so the head
-  scrolls with them. Older closed chats, past the read's first page,
+  The open and the closed rows are one list in one window, so the heads
+  scroll with them. Older closed chats, past the read's first page,
   are the web's Chats page's (8).
 - *Opening one:* Enter or Right on an open chat's row opens it,
   `Act::Go` to its `Chat { task }`, as a chat chosen from `/chats` is;
   on a closed chat's, the same, which draws the chat closed, its box
   saying so and taking no words (`chat.md`, 1, *Closing*).
 
-Not listed: the person's goals, the newest among them now Brief's (3);
+Not listed: the person's work in flight, Brief's (3);
 and a talk with a role (`../../../draft/surfaces.md`, 11.1 and 11.3):
 no read lists the talks a person has open (`../../pages/talk.md`, 4),
 and `/talk NAME` opens a role, and its open talk with it (`README.md`,
@@ -597,9 +643,9 @@ no bare letter starts the walk. On a chat a chat's question is its own.
   a list above the box): the open tab's rows, Chats' (its open chats,
   then its closed ones while shown), Needs you's, Team's (a role's row:
   the person's "You" acts on nothing and is none of it) or Brief's
-  goals; the headline, the brief, the lines "↑ N more" and "↓ N more",
-  the other projects' line and the notes are none of it. It and the box
-  are the focus's two places, and the keys that move the focus between
+  pieces; the heads, the headline, the brief, the lines "↑ N more" and
+  "↓ N more", the other projects' line and the notes are none of it. It
+  and the box are the focus's two places, and the keys that move the focus between
   them, the list's single keys and a row's, renaming a chat on its row,
   the quiet line's keys and the keys screen are `keys.md`'s (the user's
   request of 2026-12-04, agreed on 2026-12-05). `/chats` still opens
@@ -645,7 +691,7 @@ no bare letter starts the walk. On a chat a chat's question is its own.
   - *Its state,* `Tui`'s, kept for the run across leaving the launchpad
     (*Coming back*): the open tab; whether the closed chats show; the
     window's first row; the row picked, by what it is (a chat's, a
-    goal's or a role's task, a need's object), and whether the list
+    piece's or a role's task, a need's object), and whether the list
     holds the focus; the chat whose row is wanted; the chat being
     closed from its row, until its answer; whether the keys stand
     (`keys.md`, 7); the view's events `Picked { row }`, `Tab { tab }`,

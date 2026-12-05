@@ -13,6 +13,8 @@ use temper_fake::credential::{ADMIN_TOKEN, credential};
 const STATE: &str = "/fixture/forge.state";
 const TOKEN: &str = "/fixture/forge/admin_token";
 const CI_MS: u64 = 1500;
+// The Whiteboard screenplay's root tree, not the Widget fixture's default tree.
+const WHITEBOARD_FILES: usize = 56;
 
 fn forge_document(landing: &str) -> Value {
     json!({"listen":{"socket":"127.0.0.1:0"},"admin_token":TOKEN,"owner":"fake",
@@ -24,10 +26,10 @@ fn forge_state(tree: &mut Tree, value: &Value, observations: &str) -> Arguments 
     args.observations = Some(observations.into());
     args
 }
-fn grant(run: &mut Running, owner: &str, auth: &str) {
+fn grant(run: &mut Running, repository: &str, auth: &str) {
     run.request(
         "PUT",
-        &format!("/api/v1/repos/{owner}/widget/collaborators/temper-admin"),
+        &format!("/api/v1/repos/{repository}/collaborators/temper-admin"),
         auth,
         br#"{"permission":"admin"}"#,
     )
@@ -54,7 +56,7 @@ fn forge_state_keeps_an_api_write_only_after_an_orderly_stop() {
     let mut run = Running::start(args, &mut tree);
     assert!(!tree.contains(state), "startup writes no state");
     let auth = token_auth(&credential(SEED, ADMIN_TOKEN));
-    grant(&mut run, "fake", &auth);
+    grant(&mut run, "fake/widget", &auth);
     run.request(
         "POST",
         "/api/v1/repos/fake/widget/issues",
@@ -176,14 +178,14 @@ fn forge_run() {
         let mut tree = Tree::new();
         let document = document(&mut tree, &forge_document("trunk"));
         let address = "127.0.0.1:8200".parse().expect("setup listen address");
-        let (source, token_path, token, owner, landing) = if from_setup {
+        let (source, token_path, token, repository, landing) = if from_setup {
             tree.setup_at(address);
             let token = *b"0123456789abcdef0123456789abcdef01234567";
             let path = "/fixture/playground-1/admin_token";
             tree.seed(path.as_ref(), &token);
-            (Source::Setup { directories: directories(), forge: 1 }, path, token, "playground", "main")
+            (Source::Setup { directories: directories(), forge: 1 }, path, token, "playground/whiteboard", "main")
         } else {
-            (document, TOKEN, credential(SEED, ADMIN_TOKEN), "fake", "trunk")
+            (document, TOKEN, credential(SEED, ADMIN_TOKEN), "fake/widget", "trunk")
         };
         let mut run = Running::start(arguments(Kind::Forge, source), &mut tree);
         assert!(run.control.is_none());
@@ -200,11 +202,11 @@ fn forge_run() {
         let user = run.request("GET", "/api/v1/user", &auth, b"");
         user.status(200);
         assert_eq!(user.json()["login"], "temper-admin");
-        let repository = run.request("GET", "/api/v1/repositories/1", &auth, b"");
-        repository.status(200);
-        let repository = repository.json();
-        assert_eq!(repository["default_branch"], landing);
-        assert_eq!(repository["html_url"], format!("http://{}/{owner}/widget", run.address));
+        let reply = run.request("GET", "/api/v1/repositories/1", &auth, b"");
+        reply.status(200);
+        let info = reply.json();
+        assert_eq!(info["default_branch"], landing);
+        assert_eq!(info["html_url"], format!("http://{}/{repository}", run.address));
         let objects = run.request("POST", "/.fake/git/objects", "", br#"{"commits":[1]}"#);
         objects.status(200);
         let objects = objects.json();
@@ -212,11 +214,18 @@ fn forge_run() {
         assert_eq!(object["commit"], 1);
         assert!(object["parent"].is_null());
         let files = object["tree"].as_array().expect("commit tree");
-        assert_eq!(files.len(), temper_fake::forge::FILES.len());
-        let path = base64(b".forgejo/workflows/check.yml");
+        if from_setup {
+            assert_eq!(files.len(), WHITEBOARD_FILES);
+        } else {
+            assert_eq!(files.len(), temper_fake::forge::FILES.len());
+        }
+        let path = base64(if from_setup { b".forgejo/workflows/ci.yml" } else { b".forgejo/workflows/check.yml" });
         assert!(files.iter().any(|file| file["path"] == path));
 
-        grant(&mut run, owner, &auth);
+        grant(&mut run, repository, &auth);
+        if from_setup {
+            whiteboard_issues(&mut run, &auth);
+        }
         let writer = tree.capture(observations);
         run.before_reply(move || {
             let bytes = writer.bytes();
@@ -226,14 +235,68 @@ fn forge_run() {
         });
         run.request(
             "POST",
-            &format!("/api/v1/repos/{owner}/widget/branches"),
+            &format!("/api/v1/repos/{repository}/branches"),
             &auth,
             br#"{"new_branch_name":"work","old_ref_name":"910a2dec89025cc1000000000000000100000000"}"#,
         )
         .status(201);
+        if from_setup {
+            whiteboard_checks(&mut run, &auth);
+        }
         run.stop(&mut tree);
         assert_eq!(tree.bytes(token_path), token, "token kept at stop");
         assert!(tree.contains(observations));
         assert!(tree.contains(DOCUMENT.as_ref()));
+        if from_setup {
+            let mut args = arguments(Kind::Forge, Source::Setup { directories: directories(), forge: 1 });
+            args.observations = None;
+            let mut again = Running::start(args, &mut tree);
+            let root = again.request("POST", "/.fake/git/objects", "", br#"{"commits":[1]}"#);
+            root.status(200);
+            assert_eq!(root.json(), objects, "recreating the fake starts from exactly the same root");
+            grant(&mut again, repository, &auth);
+            again.request("GET", "/api/v1/repos/playground/whiteboard/branches/work", &auth, b"").status(404);
+            whiteboard_issues(&mut again, &auth);
+            again.stop(&mut tree);
+        }
+    }
+}
+
+fn whiteboard_issues(run: &mut Running, auth: &str) {
+    let reply = run.request("GET", "/api/v1/repos/playground/whiteboard/issues", auth, b"");
+    reply.status(200);
+    let issues = reply.json();
+    let mut numbers: Vec<_> = issues.as_array().expect("issues").iter().map(|issue| issue["number"].as_u64()).collect();
+    numbers.sort_unstable();
+    assert_eq!(numbers, [Some(12), Some(13), Some(14)]);
+}
+
+fn whiteboard_checks(run: &mut Running, auth: &str) {
+    const REPO: &str = "/api/v1/repos/playground/whiteboard";
+    let pushed = run.now();
+    run.request(
+        "POST",
+        &format!("{REPO}/contents/client/src/i18n/ja.json"),
+        auth,
+        br#"{"branch":"work","content":"e30=","message":"Add Japanese labels","author":{"name":"member","email":"member@example.invalid"},"committer":{"name":"member","email":"member@example.invalid"}}"#,
+    )
+    .status(201);
+    let branch = run.request("GET", &format!("{REPO}/branches/work"), auth, b"");
+    branch.status(200);
+    let branch = branch.json();
+    let head = branch["commit"]["id"].as_str().expect("the edited head");
+    // Each job on this tree takes 52–60 s. At multiples of the upper bound,
+    // the next job cannot already have completed even at the lower bound.
+    for (elapsed, passed) in [(0, 0), (60_000, 1), (120_000, 2), (180_000, 3)] {
+        run.advance_to(pushed.saturating_add(Duration::from_millis(elapsed)));
+        let reply = run.request("GET", &format!("{REPO}/commits/{head}/status"), auth, b"");
+        reply.status(200);
+        let status = reply.json();
+        let jobs = status["statuses"].as_array().expect("CI jobs");
+        assert_eq!(jobs.len(), 3);
+        for (index, context) in ["lint", "unit", "e2e"].into_iter().enumerate() {
+            let job = jobs.iter().find(|job| job["context"] == context).expect("named check");
+            assert_eq!(job["status"], if index < passed { "success" } else { "pending" }, "{context} at {elapsed}ms");
+        }
     }
 }

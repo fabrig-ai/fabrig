@@ -1,2 +1,36 @@
-offer = ["goal", "milestone", "change", "land"]
+offer = ["land", "change", "goal", "milestone"]
 default = "goal"
+
+# What an agent may decide for a person (temper/docs/design/domain/forge/attention.md, 6),
+# for every way here. The stock's classes, with product choices at must-ask, so
+# that a hands-off dial decides everything but those, and the kinds that always
+# wait. An asker names a worded item below with `under`.
+[defaults.reaches]
+wording = "decide"
+retry = "decide"
+tests = "decide"
+implementation = "ask"
+dependency = "ask"
+departure = "ask"
+findings = "ask"
+
+[[defaults.reaches.narrow]]
+kind = "findings"
+words = "a repair goal for a routine red after landing"
+class = "decide"
+
+[[defaults.reaches.narrow]]
+kind = "implementation"
+words = "a product choice: what a person sees, reads or can do, or what temper offers them"
+class = "must-ask"
+
+[[defaults.reaches.narrow]]
+kind = "departure"
+words = "a departure that changes what a person sees, reads or can do"
+class = "must-ask"
+
+# A choice touching the test budgets takes at least ask, its reason "budgets".
+[[defaults.sets]]
+name = "budgets"
+patterns = ["tools/tiers/budgets.toml"]
+reaches = "ask"

@@ -60,6 +60,25 @@ pub fn offered_ways(project: u32, names: &[&[u8]]) -> temper_client_protocol_wir
     }
 }
 
+/// A project with no queued or landed changes held by its watch.
+pub fn empty_changes(project: u32) -> temper_client_protocol_wire::v1::ChangesPanel {
+    use temper_client_protocol_wire::v1 as w;
+    w::ChangesPanel {
+        project,
+        landing: b"main".as_slice().into(),
+        queues: List::with_capacity(0),
+        more: 0,
+        landed: List::with_capacity(0),
+        landed_more: 0,
+        landed_default: List::with_capacity(0),
+        landed_default_more: 0,
+        landed_signoffs: None,
+        catching_up: None,
+        attending: List::with_capacity(0),
+        attending_more: 0,
+    }
+}
+
 pub fn entry(
     object: c::ObjectKey,
     project: u32,

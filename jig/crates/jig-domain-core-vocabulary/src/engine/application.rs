@@ -168,6 +168,8 @@ pub enum Read {
     ProjectlessTasks { charter: u32 },
     /// As the deployment, find its held account for one provider.
     DeploymentAccount { provider: u32 },
+    /// The authority the numbered project member's own creation form fills.
+    CreatingAuthority { project: u32, party: u64 },
     /// A named task's current context for a trusted application decision, once open.
     TaskContext { task: u64 },
     /// Named deployment charters' base words from accepted settings, without overlays.
@@ -179,6 +181,7 @@ pub enum Facts {
     PersonAccount(AccountChoice),
     ProjectlessTasks(List<u64>),
     DeploymentAccount(Option<u32>),
+    CreatingAuthority(Option<Box<jig_domain_authority::Authority>>),
     TaskContext(Option<Box<ops::RunContext>>),
     DeploymentCharterBases(Box<[CharterBase]>),
 }

@@ -32,17 +32,3 @@ landing = { ci = false, up_to_date = false }
 [tasks.build]
 executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }
 contract = "change"
-
-[reaches]
-wording = "decide"
-retry = "decide"
-implementation = "ask"
-tests = "decide"
-dependency = "ask"
-departure = "ask"
-findings = "ask"
-
-[[reaches.narrow]]
-kind = "findings"
-words = "a repair goal for a routine red after landing"
-class = "decide"

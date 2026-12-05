@@ -466,6 +466,7 @@ PlaygroundAnswer: ceilings encoded=4154 decoded=4224; at_most(3) encoded=53 deco
 PlaygroundState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 PrefixGate: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 PrefixJudgement: ceilings encoded=677 decoded=1024; at_most(3) encoded=67 decoded=48
+PreludeFailed: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 ProgramEnvironmentAnswer: ceilings encoded=49222 decoded=49216; at_most(3) encoded=9 decoded=3
 ProjectAreas: ceilings encoded=8916 decoded=9600; at_most(3) encoded=73 decoded=195
 ProjectClasses: ceilings encoded=6626 decoded=8032; at_most(3) encoded=164 decoded=510

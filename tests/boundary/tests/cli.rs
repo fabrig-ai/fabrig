@@ -35,11 +35,13 @@ fn exceptions_only_shrink() {
 }
 
 #[test]
-fn fuzz_target_exceptions_pass_with_or_without_a_finding() {
+fn a_fuzz_target_exception_requires_its_finding() {
     let exceptions = [Exception { what: "demo fuzz", until: "never: a fuzz target" }];
-    for findings in [vec![], vec!["demo fuzz".to_owned()]] {
-        assert_eq!(judged("demo", &findings, &exceptions), None);
-    }
+    assert_eq!(judged("demo", &["demo fuzz".to_owned()], &exceptions), None);
+    assert_eq!(
+        judged("demo", &[], &exceptions).as_deref(),
+        Some("demo: demo fuzz (until never: a fuzz target): remove it: the check's exceptions only shrink")
+    );
 }
 
 #[test]

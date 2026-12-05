@@ -227,7 +227,7 @@ fn a_retired_goal_command_is_unknown_on_a_chat() {
     host.frame();
     let duties = host.report(Report::Key(Key::Enter));
     assert_eq!(sent_ask(&duties), []);
-    assert_eq!(host.words(), []);
+    assert_eq!(host.words(), b"");
     assert_eq!(host.root.pages().address(), &Address::Chat { task: 9 });
     assert_eq!(host.state().notice(), Some(&temper_client_tui::Notice::Unknown { words: b"/goal".as_slice().into() }));
     assert!(text(&mut host).contains("Unknown command /goal · /help lists them"));

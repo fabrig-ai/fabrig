@@ -476,6 +476,27 @@ each of a service's decoders, is fuzzed alone with `cargo fuzz`, fed
 `Bytes` under every demand; step functions are fuzzed with recorded event
 sequences.
 
+- **A fuzz target lives in the world of what it fuzzes,** since no package
+  depends on a world (../design/testing/layout.md, 1): its body is a
+  public function of the world library's `fuzz` module, naming no
+  libFuzzer type, which panics on a failed check as the world does; its
+  libFuzzer binary is one line in the package's `fuzz/targets/`, its seeds
+  and dictionary beside it. A failure names the check on its message's
+  first line and what replays it on the lines after, so that one fault
+  makes one signature (`tools/tiers/campaign.md`, 5). The HTTP machines' are
+  ../design/net/http/testing.md, 8; the OAuth issuer's,
+  ../design/oauth/issuer.md, 9.
+- **Off the gate:** the gate's clippy compiles every target, so none rots,
+  and none runs in the gate or the delivery check, whose tests do the same
+  work at every run (section 1). `tools/fuzz/run` runs them by hand
+  (`tools/fuzz/design.md`).
+- **A finding is pinned** in the lowest tier that shows it (section 9): an
+  HTTP finding as a hostile transcript with its expectation or as a step
+  test, an issuer's as a step test. The nearest sweep is widened where its
+  draws couldn't reach the finding's kind. The input's bytes go into the
+  transcript or the test, and join the target's seeds where they aren't
+  the transcripts, never as a committed crash file.
+
 ## 7. Scenarios and the referee
 
 A **scenario** is what a test sets up, in the fakes' own terms, with a

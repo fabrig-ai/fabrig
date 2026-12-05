@@ -82,12 +82,8 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
             if changed || was_leaving != side.playground.leaving {
                 side.changed();
             }
-            // Transitional rows are read until running or erased (4.8).
-            if let Some(answer) = &side.playground.answer {
-                match answer.state {
-                    PlaygroundState::Starting | PlaygroundState::Resetting => read(side, out),
-                    PlaygroundState::Running => {}
-                }
+            if read_transition(side) {
+                read(side, out);
             }
             true
         }
@@ -139,6 +135,17 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
         | Told::Dropped { .. } => false,
     }
 }
+fn read_transition(side: &Side) -> bool {
+    let Some(answer) = &side.playground.answer else { return false };
+    match answer.state {
+        // Our own start's answer will read again. Do not spin on the same
+        // Starting row while that request is pending, or after it failed.
+        PlaygroundState::Starting => side.playground.start.is_none() && side.playground.failure.is_none(),
+        PlaygroundState::Resetting => true,
+        PlaygroundState::Running => false,
+    }
+}
+
 fn owns(side: &Side, key: jig_client::Key, start: bool) -> bool {
     if key.asker != crate::owner::Owner::Forge.asker() {
         return false;
@@ -317,6 +324,8 @@ pub enum StartFailure {
     Account,
     Adoption,
     NotConnected,
+    Prelude { act: Box<[u8]> },
+    History,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StartAnswer {

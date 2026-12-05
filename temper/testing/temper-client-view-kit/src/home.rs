@@ -522,20 +522,7 @@ struct StatusTraffic {
 /// A project with no queued or landed changes held by its watch.
 #[must_use]
 pub fn empty_changes() -> w::ChangesPanel {
-    w::ChangesPanel {
-        project: f::PROJECT,
-        landing: b"main".as_slice().into(),
-        queues: List::with_capacity(0),
-        more: 0,
-        landed: List::with_capacity(0),
-        landed_more: 0,
-        landed_default: List::with_capacity(0),
-        landed_default_more: 0,
-        landed_signoffs: None,
-        catching_up: None,
-        attending: List::with_capacity(0),
-        attending_more: 0,
-    }
+    temper_fixtures::client_documents::empty_changes(f::PROJECT)
 }
 
 pub fn deliver_changes(root: &mut d::Domain, watch: Token, changes: &w::ChangesPanel) -> Queue<d::Request> {

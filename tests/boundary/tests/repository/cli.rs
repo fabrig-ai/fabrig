@@ -9,8 +9,7 @@
 //! Findings are excepted by name until their tree's round or temper's
 //! milestone. The issuer world's four fuzz targets and the HTTP world's three
 //! have permanent layout exceptions (skein/docs/foundation/cli.md, 9).
-//! An unmatched exception fails the check, except that an unmatched fuzz-target
-//! exception passes until the HTTP world's targets are built.
+//! An unmatched exception fails the check.
 //! Metadata, sources and manifest lines the check cannot read fail it.
 
 use std::path::Path;

@@ -80,7 +80,7 @@ impl Write for File {
 pub struct Tree {
     named: BTreeMap<PathBuf, File>,
     next: u64,
-    setup: Option<Entry>,
+    setup: Option<setup_file::SetupFile>,
 }
 impl Tree {
     pub fn new() -> Self {
@@ -108,7 +108,7 @@ impl Tree {
             format!(r#"{{"version":1,"kind":"fake","listen":{{"socket":"{address}"}},"remote":"http://{address}","git":"demo/bin/git"}}"#).as_bytes(),
             &dirs,
         ).expect("fake setup");
-        self.setup = Some(setup.entry(1, &dirs).expect("forge entry"));
+        self.setup = Some(setup);
     }
     pub fn capture(&self, path: &Path) -> Capture {
         self.named(path).expect("fixture file").content.clone()
@@ -204,9 +204,20 @@ impl Inputs for Tree {
     fn private_file(&mut self, path: &Path, bound: u32) -> Result<skein_lib::Secret, Unread> {
         self.bounded(path, bound, true).map(skein_lib::Secret::new)
     }
-    fn forge_entry(&mut self, directories: &Directories, forge: u16) -> Result<Entry, String> {
+    fn forge_entry(
+        &mut self,
+        directories: &Directories,
+        forge: u16,
+        story: &temper_engine_domain_forge::playground_story::Story,
+    ) -> Result<Entry, String> {
         assert_eq!(directories.data.as_ref(), ROOT.as_bytes());
         assert_eq!(forge, 1);
-        Ok(self.setup.clone().expect("supplied forge setup"))
+        let dirs = jig_directories(directories);
+        Ok(self
+            .setup
+            .as_ref()
+            .expect("supplied forge setup")
+            .entry(forge, &dirs, Some(story.repository()))
+            .expect("forge entry"))
     }
 }

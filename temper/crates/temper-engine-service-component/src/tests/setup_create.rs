@@ -701,10 +701,9 @@ fn fresh_with_programs(
     if playground {
         config.demo = Some(crate::settings::Demo {
             provider: 1,
-            owner: b"playground".as_slice().into(),
-            name: b"widget".as_slice().into(),
+            story: domain::playground_story::Story::widget(),
+            wait_for_arrival: false,
             cues: Box::new([]),
-            landing: b"main".as_slice().into(),
             key_file: b"/data/demo/llm.key".as_slice().into(),
         });
     }

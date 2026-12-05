@@ -25,8 +25,11 @@ A sequence may also choose the pace for a particular head without changing
 its verdict or adding a timing file to the tree. In declaration order, the
 first pace rule whose file differs from the head's first parent sets the
 range for all jobs of that head, overriding their inherited or individual
-ranges. An absent file differs from a present one; an unchanged file, or
-one on a root commit, matches no rule. This also applies to a staged or
+ranges. A merge head compares with its last parent instead, the side
+merged in: a branch brought up to date with its target is paced by what
+the branch carries, not by what the target gained since. An absent file
+differs from a present one; an unchanged file, or one on a root commit,
+matches no rule. This also applies to a staged or
 squashed head by its own tree and parent, not by the branch name. Up to 16
 rules, each with a distinct path, use the same range bound as a job's own
 pace. Rules are kept with the checks across restart.

@@ -305,7 +305,6 @@ pub(crate) fn draw(b: &mut Builder, part: &Welcome, words: &Words) {
     super::header::draw(b, true, part.plain, &part.version, &part.address, words);
     b.open(Role::Region);
     b.region(look::SECTIONS);
-    text(b, Role::Paragraph, b"", None);
     b.open(Role::Group);
     b.style(look::SPACED);
     if let Some(line) = &part.out_of_date {

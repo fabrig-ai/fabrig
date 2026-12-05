@@ -380,7 +380,7 @@ fn demo_answers_the_latest_request() {
 
 fn template() -> Value {
     let mut value = fixture();
-    let scripts: Value = serde_json::from_slice(demo::SCRIPTS).unwrap();
+    let scripts: Value = serde_json::from_slice(demo::WIDGET_SCRIPTS).unwrap();
     for name in ["asked", "cued", "otherwise"] {
         value["scripts"][name] = scripts[name].clone();
     }
@@ -401,7 +401,7 @@ const REVIEW: &str = "Review the change with read-only authority.\n\n## Task\n\n
 
 #[test]
 fn the_binary_scripts_fit_the_fakes_bounds_and_keep_the_cues_in_order() {
-    let scripts = demo::scripts().unwrap();
+    let scripts = demo::widget_scripts().unwrap();
     assert_eq!(
         scripts.asked.iter().map(|s| s.cue.as_ref()).collect::<Vec<_>>(),
         [b"Add CSV export to widget".as_slice(), b"Add a dark theme to widget", b"Fix widget's empty search state",]

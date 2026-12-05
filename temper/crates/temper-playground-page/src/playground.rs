@@ -30,7 +30,8 @@ pub const FAILURE_LOG: &str = "playground-failure-log";
 pub const START_OVER: &str = "playground-start-over";
 
 /// Descriptions are the frame's own; the page links no world.
-pub const STORIES: &[(&str, &str)] = &[("a", include_str!("../stories/a/description.txt"))];
+pub const DEFAULT_STORY: &str = "whiteboard";
+pub const STORIES: &[(&str, &str)] = &[(DEFAULT_STORY, include_str!("../stories/whiteboard/description.txt"))];
 
 /// The report for a frame element; a story choice must name an offered story.
 #[must_use]

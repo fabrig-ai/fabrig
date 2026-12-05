@@ -114,8 +114,7 @@ fn named_finds_each_story() {
         let story = stories::named(b"a").expect("story a");
         assert_eq!(story.name, stories::A.name);
         assert_eq!(story.deployment, stories::A.deployment);
-        assert_eq!(story.llm, stories::A.llm);
-        assert_eq!(story.forge, stories::A.forge);
+        assert_eq!(story.configuration(), stories::A.configuration());
         assert!(stories::named(b"unknown").is_none());
     });
 }

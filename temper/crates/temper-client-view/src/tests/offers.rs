@@ -9,7 +9,7 @@ use temper_client_protocol_wire::{
     v1::{self as w, Record as _},
 };
 
-const LAND: &[u8] = b"Land what you and the agent made";
+const LAND: &[u8] = b"Land";
 const TITLE: &[u8] = b"Retry a short write";
 const PROMPT: &[u8] = b"It may spend up to 40.";
 const ACCEPTED: &[u8] = b"You accepted Change: T16, Retry a short write, is this chat's work.";
@@ -172,8 +172,7 @@ fn offers_follow_the_conversation_in_newest_first_order() {
     let mut text = 0;
     let mut buttons = List::with_capacity(2);
     let after_region = start.checked_add(usize::try_from(tree.find(region).unwrap().size).unwrap()).unwrap();
-    let rows =
-        ["Change · Retry a short write".as_bytes(), PROMPT, "Land what you and the agent made · Ship it".as_bytes()];
+    let rows = ["Change · Retry a short write".as_bytes(), PROMPT, "Land · Ship it".as_bytes()];
     for node in nodes.get(start..after_region).unwrap() {
         for run in &node.text {
             assert_eq!(run.text.as_ref(), *rows.get(text).unwrap());
