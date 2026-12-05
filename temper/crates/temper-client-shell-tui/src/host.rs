@@ -185,6 +185,10 @@ pub struct Host {
     focus: Focus,
     deleted: Box<[u8]>,
     frame: Frame,
+    #[cfg(test)]
+    built_for: u16,
+    #[cfg(test)]
+    laid_for: Vec<u16>,
     conversation: Option<jig_client::Handle>,
     draft_shown: bool,
     mapping: jig_client_protocol_http::Mapping,
@@ -254,6 +258,10 @@ impl Host {
             focus: Focus::default(),
             deleted: Box::default(),
             frame: Frame::new(limits.most),
+            #[cfg(test)]
+            built_for: 0,
+            #[cfg(test)]
+            laid_for: Vec::new(),
             conversation: None,
             draft_shown: false,
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
@@ -592,6 +600,10 @@ impl Host {
             self.tell(Told::LaunchpadWaitEnded);
         }
         self.patches.clear();
+        #[cfg(test)]
+        {
+            self.built_for = self.state().body_rows();
+        }
     }
 
     fn start(&mut self, start: Start, duties: &mut Duties) {
@@ -2150,6 +2162,8 @@ impl Host {
     }
 
     pub fn frame(&mut self) -> &Frame {
+        #[cfg(test)]
+        self.laid_for.clear();
         if self.state.is_some() {
             let draft = self.view.pane_mode() == Some(root::pages::chat::document::Mode::Draft);
             let conversation = self.root.pages().chat().map(|chat| chat.document);
@@ -2166,11 +2180,28 @@ impl Host {
                 }
                 self.draft_shown = draft;
             }
-            skein_ui_screen::render(self.view.tree(), &self.theme, self.size, &mut self.focus, &mut self.frame);
+            let mut focus = self.focus;
+            self.lay_frame(&mut focus);
+            let rows = focus.rows;
+            if rows != self.state().body_rows() {
+                self.tell(Told::Body { rows });
+                self.build_view();
+                // Only the frame shown can change the scroll or honour a focus request.
+                focus = self.focus;
+                self.lay_frame(&mut focus);
+                assert_eq!(focus.rows, rows, "the bands alone determine the body's rows");
+            }
+            self.focus = focus;
         } else {
             self.frame.clear(self.size, Cell::BLANK);
         }
         &self.frame
+    }
+
+    fn lay_frame(&mut self, focus: &mut Focus) {
+        #[cfg(test)]
+        self.laid_for.push(self.built_for);
+        skein_ui_screen::render(self.view.tree(), &self.theme, self.size, focus, &mut self.frame);
     }
 
     #[must_use]

@@ -70,10 +70,11 @@ fn alarm_paint_takes_the_first_matching_palette_name() {
 }
 
 #[test]
-fn the_stylesheet_names_the_alarm_and_code_colours_in_each_scheme() {
+fn the_stylesheet_names_alarm_amber_and_code_colours() {
     let css = stylesheet();
     for (name, dark, light) in [
         ("alarm", "#F28B82", "#B8664E"),
+        ("amber", "#E8A557", "#94560A"),
         ("code", "#80CBC4", "#24706B"),
         ("keyword", "#D8A0DF", "#9C4A8C"),
         ("string", "#E3C27A", "#80600F"),

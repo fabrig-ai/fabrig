@@ -706,7 +706,7 @@ fn draw_team(b: &mut Builder, part: &Launchpad, words: &Words) {
     b.open(Role::Region);
     text(b, Role::Paragraph, &words.say(Word::TeamHead, &[Hole::Name(copy_of(project))]), Some(look::HEAD));
     b.open(Role::List);
-    b.style(look::LEFT_OFF);
+    b.style(look::ROWS);
     for row in &part.team {
         let picked = match row.role {
             Some((project, task)) => part.picks(Row::Role { project, task }),
@@ -760,7 +760,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
             too_large(b, words, &heading, refused);
         }
         b.open(Role::List);
-        b.style(look::LEFT_OFF);
+        b.style(look::ROWS);
         for left in &part.left_off {
             let picked = part.picks(left.row());
             item(b, picked);
@@ -789,7 +789,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
             too_large(b, words, &words.view().say(Shared::NeedsYou, &[]), refused);
         }
         b.open(Role::List);
-        b.style(look::LEFT_OFF);
+        b.style(look::ROWS);
         for (index, need) in part.needs.iter().take(5).enumerate() {
             let picked = part.picks(Row::Need { object: need.object });
             item(b, picked);
@@ -834,7 +834,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
         b.open(Role::Region);
         text(b, Role::Paragraph, &words.say(Word::StartHead, &[]), Some(look::HEAD));
         b.open(Role::List);
-        b.style(look::LEFT_OFF);
+        b.style(look::ROWS);
         let mut widest = 0;
         for command in START {
             if part.starts(command) {
