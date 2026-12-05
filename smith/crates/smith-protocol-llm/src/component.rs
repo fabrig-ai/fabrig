@@ -504,6 +504,7 @@ impl Component {
             credential,
             deadlines,
             drop_reasoning,
+            reasoning_summary: true,
         };
         self.submit(env, Prepared { owner, whole, request }, observation.is_some(), to_domain, io);
     }

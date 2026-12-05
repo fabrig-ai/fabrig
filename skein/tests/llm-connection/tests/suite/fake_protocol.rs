@@ -115,6 +115,7 @@ fn run(dialect: Provider, seed: u64) -> (Trace, (u32, u32)) {
         &env,
         Request::Start {
             drop_reasoning: false,
+            reasoning_summary: true,
             call: Token::new(7),
             endpoint: 0,
             prompt: call.prompt,

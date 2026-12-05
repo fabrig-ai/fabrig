@@ -197,6 +197,7 @@ fn raw_request(arguments: &[u8]) -> openai::Request {
             arguments: arguments.into(),
         }]),
         effort: None,
+        reasoning_summary: true,
         prompt_cache_key: None,
         service_tier: None,
         choice: skein_llm::ToolChoice::Auto,

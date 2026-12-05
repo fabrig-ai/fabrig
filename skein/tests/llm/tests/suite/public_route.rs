@@ -89,6 +89,21 @@ fn the_public_route_sends_affinity_in_the_body_and_the_session_field() {
 }
 
 #[test]
+fn default_responses_upload_asks_for_summary_only_with_effort() {
+    for (effort, expected) in [(Some(b"low".as_slice()), Some(b"auto".as_slice())), (None, None)] {
+        let mut input = public_call(1);
+        input.prompt.reasoning_effort = effort.map(Into::into);
+        let world = sent(input);
+        let json = Json::from_bytes(body(&world), &limits().native().document()).expect("request document");
+        let document = json.document();
+        let options = document.member(0, b"reasoning");
+        assert_eq!(options.is_some(), effort.is_some());
+        let summary = options.and_then(|options| document.member(options, b"summary"));
+        assert_eq!(summary.and_then(|summary| document.text(document.token(summary).unwrap())), expected);
+    }
+}
+
+#[test]
 fn a_call_without_a_credential_sends_no_authorization() {
     let mut input = public_call(1);
     input.credential = None;

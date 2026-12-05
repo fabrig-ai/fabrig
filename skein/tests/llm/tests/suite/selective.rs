@@ -36,6 +36,7 @@ fn a_synthetic_echo_heavy_completion_decodes_under_tiny_retained_limits() {
             refusal: false,
         }]),
         effort: None,
+        reasoning_summary: true,
         prompt_cache_key: None,
         service_tier: None,
         choice: skein_llm::ToolChoice::Auto,

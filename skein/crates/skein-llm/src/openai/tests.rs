@@ -72,6 +72,7 @@ fn request() -> Request {
             Input::FunctionOutput { call_id: owned(b"call"), output: owned(b"ok") },
         ]),
         effort: Some(owned(b"high")),
+        reasoning_summary: true,
         prompt_cache_key: Some(owned(b"conversation")),
         service_tier: None,
         choice: crate::ToolChoice::Auto,
@@ -141,6 +142,37 @@ fn measured_request_replays_all_input_kinds_and_bounded_raw_arguments() {
     invalid = request;
     invalid.model = owned(&[0xff]);
     assert_eq!(encode_request(&invalid, &LIMITS), Err(DecodeError::Malformed));
+}
+
+#[test]
+fn native_summary_option_roundtrips_only_with_effort() {
+    for (effort, summary, wire, decoded_summary) in [
+        (Some(b"low".as_slice()), true, Some(br#"{"effort":"low","summary":"auto"}"#.as_slice()), true),
+        (Some(b"low".as_slice()), false, Some(br#"{"effort":"low"}"#.as_slice()), false),
+        (None, true, None, false),
+    ] {
+        let mut request = request();
+        request.effort = effort.map(owned);
+        request.reasoning_summary = summary;
+        let encoded = encode_request(&request, &LIMITS).expect("bounded native request");
+        let document = value(&encoded);
+        let view = document.view();
+        let reasoning = json::optional_at(view, json::field(view, b"reasoning").unwrap()).unwrap();
+        assert_eq!(
+            reasoning
+                .map(|reasoning| {
+                    Json::from_view(reasoning, &LIMITS.request_document())
+                        .unwrap()
+                        .to_bytes(&LIMITS.document())
+                        .unwrap()
+                })
+                .as_deref(),
+            wire,
+        );
+        let decoded = decode_request(&document, &LIMITS).expect("decode native reasoning setting");
+        assert_eq!((decoded.effort.as_deref(), decoded.reasoning_summary), (effort, decoded_summary));
+        assert_eq!(encode_request(&decoded, &LIMITS).unwrap(), encoded);
+    }
 }
 
 #[test]

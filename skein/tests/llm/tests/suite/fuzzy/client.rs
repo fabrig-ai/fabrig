@@ -224,6 +224,73 @@ fn randomized_receiving_limits_name_the_cap_and_the_bound_that_was_passed() {
 }
 
 #[test]
+fn seeded_replay_order_and_wire_cuts_keep_normalized_writer_parity() {
+    use skein_llm::{Block, Json, Message, Provider, Replay, Role, openai};
+
+    const SEEDS: u64 = 64;
+    const SUMMARY_BYTES: u64 = 256; // The stored summary stays inside the fixture's document bounds.
+    const MAX_CUT: u64 = 73; // Within the fixture's 256-byte reads, with cuts inside fields.
+    const ROOM_DELAY: u32 = 3;
+    let test = this_test!("seeded_replay_order_and_wire_cuts_keep_normalized_writer_parity");
+    cases(test, 1..=SEEDS, |seed| {
+        let mut rng = skein_lib::Rng::new(seed);
+        let words = "r".repeat(usize::try_from(rng.below(SUMMARY_BYTES) + 1).expect("bounded summary"));
+        let summary = format!(r#""summary":[{{"type":"summary_text","text":"{words}"}}]"#);
+        let mut members = [
+            (br#""id":"r""#.as_slice(), br#""id":"r""#.as_slice()),
+            (br#""type":"reasoning""#, br#""type":"reasoning""#),
+            (br#""encrypted_content":"cipher""#, br#""encrypted_content":"cipher""#),
+            (summary.as_bytes(), br#""summary":[]"#),
+        ];
+        let positions = u64::try_from(members.len()).expect("fixed field count");
+        members.rotate_left(usize::try_from(rng.below(positions)).expect("bounded rotation"));
+        let encode_item = |members: &[&[u8]]| [b"{", members.join(&b',').as_slice(), b"}"].concat();
+        let retained = encode_item(&members.map(|(retained, _)| retained));
+        let normalized = encode_item(&members.map(|(_, normalized)| normalized));
+        let bounds = limits();
+        let native_bounds = bounds.native();
+        let replay = Replay {
+            provider: Provider::OpenAi,
+            value: Json::from_bytes(&retained, &native_bounds.document()).expect("bounded retained item"),
+        };
+        let mut input = call(seed);
+        input.prompt.affinity = None;
+        input.prompt.reasoning_effort = Some(b"low".as_slice().into());
+        input.prompt.messages = Box::new([Message {
+            role: Role::Assistant,
+            content: Box::new([Block::Reasoning { replay: replay.clone() }]),
+        }]);
+        let reasoning_summary = rng.chance(500);
+        let native = openai::Request {
+            model: input.prompt.model.clone(),
+            instructions: input.prompt.instructions.clone(),
+            tools: Box::new([]),
+            input: Box::new([openai::Input::Opaque { value: replay.value }]),
+            effort: input.prompt.reasoning_effort.clone(),
+            reasoning_summary,
+            prompt_cache_key: None,
+            service_tier: None,
+            choice: input.prompt.choice.clone(),
+        };
+        let expected = openai::encode_request(&native, &native_bounds).expect("owned writer");
+        let measured = client::measure_request_with_summary(input, &bounds, false, reasoning_summary)
+            .expect("bounded Responses request");
+        let machine = client::Client::prepare_measured(measured).expect("borrowed writer");
+        let mut world = World::prepared(machine, bounds, text_response(rng.chance(500)), seed);
+        world.fragmentation(u32::try_from(rng.below(MAX_CUT) + 1).expect("bounded cut"), ROOM_DELAY);
+        world.request(client::Request::Start);
+        world.run();
+        world.assert_once();
+        let head = skein_lib::bytes::find(&world.sent, b"\r\n\r\n").expect("request head") + b"\r\n\r\n".len();
+        let body = world.sent.get(head..).expect("written body");
+        assert_eq!(body, expected.as_ref());
+        assert!(skein_lib::bytes::find(body, &normalized).is_some());
+        Ok::<(), Infallible>(())
+    })
+    .unwrap_or_else(|case| panic!("{case}"));
+}
+
+#[test]
 fn selective_known_events_ignore_seeded_extensions_and_field_order() {
     let test = this_test!("selective_known_events_ignore_seeded_extensions_and_field_order");
     cases(test, 1..=256, |seed| {

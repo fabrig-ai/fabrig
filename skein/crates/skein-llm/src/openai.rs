@@ -4,7 +4,7 @@ pub(crate) mod filter;
 pub(crate) use crate::wire::json;
 pub(crate) use common::{limit_detail, measured};
 mod request;
-pub(crate) use request::VERBOSITY;
+pub(crate) use request::{VERBOSITY, write_reasoning_options, write_replay_item};
 pub(crate) mod response;
 pub use crate::{Failure, Stop, Usage};
 pub(crate) use common::clipped as clip_detail;

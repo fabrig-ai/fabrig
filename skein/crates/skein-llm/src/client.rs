@@ -193,6 +193,19 @@ pub enum Evidence {
     },
 }
 
+const SUMMARY_PARAM: &[u8] = b"reasoning.summary";
+
+/// Whether a pre-stream Responses error named the reasoning summary option
+/// (`skein/docs/design/llm/wire.md`, 1.8). The owner decides what to do with it.
+#[must_use]
+pub fn is_summary_refusal(provider: Provider, evidence: Evidence, report: &Report) -> bool {
+    let client_error = match evidence {
+        Evidence::Response { status: 400..=499 } => true,
+        Evidence::Response { .. } | Evidence::Unsent | Evidence::Unknown => false,
+    };
+    provider == Provider::OpenAi && client_error && report.field.as_ref() == SUMMARY_PARAM
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Event {
     Delta {
@@ -331,13 +344,14 @@ pub struct Measured {
 }
 
 /// An owned request and the exact configuration under which it was admitted.
-/// Only `measure_request` constructs it; preparation consumes it without
+/// Only owned measurement constructs it; preparation consumes it without
 /// accepting replacement input, endpoint, limits or reasoning policy.
 #[expect(missing_debug_implementations, reason = "the measured request owns bearer credentials")]
 pub struct MeasuredRequest {
     input: Call,
     limits: Limits,
     drop_reasoning: bool,
+    reasoning_summary: bool,
     measured: Measured,
     keep_body: bool,
 }
@@ -355,10 +369,21 @@ impl MeasuredRequest {
     }
 }
 
-/// Checks and measures an owned request once, retaining its admission inputs.
+/// Checks and measures an owned request, asking Responses for summaries with effort.
 pub fn measure_request(input: Call, limits: &Limits, drop_reasoning: bool) -> Result<MeasuredRequest, Error> {
-    let measured = measure(&input.prompt, input.credential.as_ref(), &input.endpoint, limits)?;
-    Ok(MeasuredRequest { input, limits: *limits, drop_reasoning, measured, keep_body: false })
+    measure_request_with_summary(input, limits, drop_reasoning, true)
+}
+
+/// Checks and measures an owned request once, retaining the chosen summary option.
+pub fn measure_request_with_summary(
+    input: Call,
+    limits: &Limits,
+    drop_reasoning: bool,
+    reasoning_summary: bool,
+) -> Result<MeasuredRequest, Error> {
+    let measured =
+        measure_with_summary(&input.prompt, input.credential.as_ref(), &input.endpoint, limits, reasoning_summary)?;
+    Ok(MeasuredRequest { input, limits: *limits, drop_reasoning, reasoning_summary, measured, keep_body: false })
 }
 
 /// Validate exactly the preparation entrance, without allocating its body.
@@ -369,9 +394,20 @@ pub fn measure(
     endpoint: &Endpoint,
     limits: &Limits,
 ) -> Result<Measured, Error> {
+    measure_with_summary(prompt, credential, endpoint, limits, true)
+}
+
+/// Measures the exact request for this summary option, without allocating its body.
+pub fn measure_with_summary(
+    prompt: &Prompt,
+    credential: Option<&Credential>,
+    endpoint: &Endpoint,
+    limits: &Limits,
+    reasoning_summary: bool,
+) -> Result<Measured, Error> {
     check_preparation(limits)?;
     let body = match endpoint.provider {
-        Provider::OpenAi => translate::measure_request(endpoint.provider, prompt, &limits.native())?,
+        Provider::OpenAi => translate::measure_request(endpoint.provider, prompt, &limits.native(), reasoning_summary)?,
         Provider::Anthropic => anthropic::measure_request(prompt, limits.declared_output_tokens, &limits.native())?,
     };
     let compressed = compressed(endpoint, body, limits);
@@ -502,11 +538,14 @@ impl Client {
     /// The encoder finishes only when its writer filled exactly the measured
     /// body; the resulting lengths come from those bytes and a fresh head check.
     pub fn prepare_measured(request: MeasuredRequest) -> Result<Client, Error> {
-        let MeasuredRequest { input, limits, drop_reasoning: enabled, measured, keep_body } = request;
+        let MeasuredRequest { input, limits, drop_reasoning: enabled, reasoning_summary, measured, keep_body } =
+            request;
         let limits = &limits;
         let provider = input.endpoint.provider;
         let rendered = match provider {
-            Provider::OpenAi => translate::encode_measured_request(&input.prompt, &limits.native(), measured.body)?,
+            Provider::OpenAi => {
+                translate::encode_measured_request(&input.prompt, &limits.native(), measured.body, reasoning_summary)?
+            }
             Provider::Anthropic => anthropic::encode_measured_request(
                 &input.prompt,
                 limits.declared_output_tokens,
@@ -1482,7 +1521,24 @@ fn error_end(client: &mut Client, env: &Env<Limits>, above: &mut Queue<Event>) {
         depth: env.limits.depth,
     };
     let decoded = match openai::Json::from_bytes(body.as_slice(), &document) {
-        Ok(json) => openai::decode_error(&json, &limits),
+        Ok(json) => {
+            let decoded = openai::decode_error(&json, &limits);
+            match decoded {
+                Ok(mut error) => {
+                    // A bare error still classifies a failure, but cannot supply
+                    // summary-refusal evidence: only error.param does.
+                    if client.provider == Provider::OpenAi
+                        && (400..500).contains(&answer.status)
+                        && error.param.as_ref() == SUMMARY_PARAM
+                        && openai::json::field(json.view(), b"error") == Ok(None)
+                    {
+                        error.param = Box::new([]);
+                    }
+                    Ok(error)
+                }
+                Err(error) => Err(error),
+            }
+        }
         Err(error) => Err(error),
     };
     let error = decoded.ok();
