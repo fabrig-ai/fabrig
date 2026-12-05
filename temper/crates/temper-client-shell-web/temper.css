@@ -4008,7 +4008,8 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-catalogue-tab:hover, .temper-catalogue-selected, .temper-catalogue-pane { background: var(--gf-hover); }
 .temper-catalogue-pane { min-width: 0; padding: 18px 24px 14px; border-radius: 8px; }
 .temper-catalogue-pane-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px 16px; }
-.temper-catalogue-line, .temper-catalogue-pane-head > .temper-catalogue-removed { margin: 0; max-width: 560px; min-height: 3.1em; font-size: 14px; line-height: 1.55; }
+.temper-catalogue-line,
+.temper-catalogue-pane-head > .temper-catalogue-removed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; max-width: 560px; min-height: 3.1em; font-size: 14px; line-height: 1.55; }
 .temper-catalogue-removed { opacity: .35; }
 .temper-catalogue-acts, .temper-catalogue-foot-acts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .temper-catalogue-quiet { border: 0; padding: 0; background: none; color: var(--gf-muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }

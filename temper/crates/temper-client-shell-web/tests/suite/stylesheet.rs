@@ -121,6 +121,23 @@ fn catalogue_names_ellipsize_beside_and_above_the_pane() {
 }
 
 #[test]
+fn a_ways_line_is_cut_at_the_two_lines_its_box_holds() {
+    for selector in [".temper-catalogue-line", ".temper-catalogue-pane-head > .temper-catalogue-removed"] {
+        for (property, value) in [
+            ("display", "-webkit-box"),
+            ("-webkit-box-orient", "vertical"),
+            ("-webkit-line-clamp", "2"),
+            ("overflow", "hidden"),
+            ("max-width", "560px"),
+            ("min-height", "3.1em"),
+            ("line-height", "1.55"),
+        ] {
+            assert_eq!(property_values(selector, property), [value], "{selector} {property}");
+        }
+    }
+}
+
+#[test]
 fn a_need_from_line_sets_work_links_in_ink_and_metadata_in_muted_mono() {
     let from = "#app > .temper-home .temper-need-from";
     assert_eq!(property_values(from, "font"), ["400 13px/1.6 var(--gf-mono)"]);

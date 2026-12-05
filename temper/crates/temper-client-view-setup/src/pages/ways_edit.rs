@@ -7,7 +7,7 @@ use crate::{
 use alloc::boxed::Box;
 use core::hash::Hasher;
 use skein_lib::{List, StateHasher};
-use skein_ui::{Builder, Role, State, phrases::Hole};
+use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
     pages::{
@@ -198,7 +198,7 @@ fn tab(b: &mut Builder, words: &Words, bindings: &mut Bindings, project: u32, ro
     if words.shell == Shell::Terminal
         && let Some(line) = row.line
     {
-        way_line(b, row, line);
+        way_line(b, words, row, line);
     }
     for fault in row.faults {
         foot::line(b, fault);
@@ -227,7 +227,7 @@ fn pane(
     if words.shell == Shell::Browser
         && let Some(line) = row.line
     {
-        way_line(b, row, line);
+        way_line(b, words, row, line);
     }
     if editable {
         b.open(Role::Slot);
@@ -256,8 +256,16 @@ fn pane(
     b.close();
 }
 
-fn way_line(b: &mut Builder, row: &Row<'_>, line: &[u8]) {
-    text(b, Role::Paragraph, line, if row.removed { look::CATALOGUE_REMOVED } else { look::CATALOGUE_LINE });
+/// The way's line; the browser cuts it at two lines, so it is whole on hover.
+fn way_line(b: &mut Builder, words: &Words, row: &Row<'_>, line: &[u8]) {
+    b.open(Role::Paragraph);
+    b.style(if row.removed { look::CATALOGUE_REMOVED } else { look::CATALOGUE_LINE });
+    b.name(line);
+    if words.shell == Shell::Browser {
+        b.hint(line);
+    }
+    b.text(Run::Plain, line);
+    b.close();
 }
 
 #[expect(clippy::too_many_arguments, reason = "the offered acts share the panel permissions and selection")]
