@@ -43,6 +43,7 @@ pub fn own_tasks() -> jig_domain_core::documents::TaskQuery {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: jig_domain_core::documents::QueryOrder::Number,
     }
 }

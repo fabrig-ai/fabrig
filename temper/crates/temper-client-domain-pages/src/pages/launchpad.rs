@@ -476,6 +476,7 @@ impl Brief {
                 phase: None,
                 executor: None,
                 tracked: Some(true),
+                work_roots: false,
                 order: c::QueryOrder::Activity,
             }),
             None => None,

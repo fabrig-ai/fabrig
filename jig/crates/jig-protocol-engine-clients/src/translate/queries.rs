@@ -29,6 +29,7 @@ pub(super) fn query(value: w::TaskQuery) -> Option<d::TaskQuery> {
             None => None,
         },
         tracked: value.tracked,
+        work_roots: value.work_roots,
         order: mapped::query_order_to_domain(value.order),
     })
 }

@@ -11,9 +11,8 @@ const QUERY_PARENT: u64 = 8;
 const QUERY_REQUESTER: u64 = 9;
 const QUERY_WATCHER: Token = Token::new(11);
 const QUERY_SIGN_IN: u64 = 41;
-#[test]
-fn a_task_query_subject_reaches_the_core_with_its_keys() {
-    let query = w::TaskQuery {
+fn wire_query() -> w::TaskQuery {
+    w::TaskQuery {
         parts: skein_lib::List::with_capacity(0),
         project: Some(QUERY_PROJECT),
         requester: Some(w::Requester::Person(w::RequesterPerson { value: QUERY_REQUESTER })),
@@ -23,9 +22,16 @@ fn a_task_query_subject_reaches_the_core_with_its_keys() {
         phase: Some(w::PhaseClass::Held),
         executor: Some(w::ExecutorKind::Person),
         tracked: Some(true),
+        work_roots: true,
         order: w::QueryOrder::Priority,
-    };
-    let subject = w::Subject::Tasks(w::SubjectTasks { query, window: 2 });
+    }
+}
+
+#[test]
+fn a_task_query_subject_reaches_the_core_with_its_keys() {
+    let subject = w::Subject::Tasks(w::SubjectTasks { query: wire_query(), window: 2 });
+    let bytes = subject.encode(&w::CEILINGS).unwrap();
+    let subject = w::Subject::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&bytes)).unwrap();
     let Some(party::In::Watch { watcher, sign_in, subject, window }) =
         watches::watch(QUERY_WATCHER, QUERY_SIGN_IN, subject, 32)
     else {
@@ -40,7 +46,101 @@ fn a_task_query_subject_reaches_the_core_with_its_keys() {
         (query.phase, query.executor, query.tracked, query.order),
         (Some(d::PhaseClass::Held), Some(d::ExecutorKind::Person), Some(true), d::QueryOrder::Priority)
     );
+    assert!(query.work_roots);
 }
+
+#[test]
+fn a_task_query_rejects_live_and_ended_cursors_for_the_other_selector() {
+    use jig_domain_core_vocabulary::reads;
+    for work_roots in [false, true] {
+        let query = w::TaskQuery { work_roots, ..wire_query() };
+        let mut exchange = fixtures::read_exchange();
+        let (_, _, read) =
+            exchange.read(&w::Read::Tasks(w::ReadTasks { query: query.clone(), live: None, ended: None }));
+        let reads::Read::Tasks { query: core_query, .. } = read else { panic!("tasks read") };
+        assert_eq!(core_query.work_roots, work_roots);
+        let scope = reads::Scope::Tasks { query: core_query.clone() };
+        for cursor in [
+            reads::Cursor::Live {
+                scope: scope.clone(),
+                after: d::Cursor::Number { number: QUERY_ROOT },
+                store_after: None,
+            },
+            reads::Cursor::Store { scope, after: None },
+        ] {
+            let held =
+                w::Cursor { value: crate::translate::cursor::encode(&cursor, w::CEILINGS.cursor_value).unwrap() };
+            let (live, ended) =
+                if let reads::Cursor::Live { .. } = &cursor { (Some(held), None) } else { (None, Some(held)) };
+            let mut matching = fixtures::read_exchange();
+            let (_, _, read) = matching.read(&w::Read::Tasks(w::ReadTasks {
+                query: query.clone(),
+                live: live.clone(),
+                ended: ended.clone(),
+            }));
+            let (live_cursor, ended_cursor) = if live.is_some() { (Some(cursor), None) } else { (None, Some(cursor)) };
+            assert_eq!(read, reads::Read::Tasks { query: core_query.clone(), live: live_cursor, ended: ended_cursor });
+
+            let mismatched = w::Read::Tasks(w::ReadTasks {
+                query: w::TaskQuery { work_roots: !work_roots, ..query.clone() },
+                live,
+                ended,
+            });
+            let mut exchange = fixtures::read_exchange();
+            let owner = exchange.send(crate::Message::Read(fixtures::owned_read(
+                w::Owner::Jig,
+                jig_client_protocol_wire::VERSION,
+                fixtures::encoded_read(&mismatched),
+            )));
+            exchange.authenticate();
+            assert!(exchange.out.is_empty(), "a mismatched cursor did not reach core");
+            assert_eq!(exchange.read_answer(owner), fixtures::read_none(w::ReadNone::Unknown));
+        }
+    }
+}
+#[test]
+fn a_task_query_without_the_key_converts_to_default_off() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+    let query = w::TaskQuery { work_roots: false, ..wire_query() };
+    let read =
+        crate::translate::reads::read(w::Read::Tasks(w::ReadTasks { query: query.clone(), live: None, ended: None }))
+            .unwrap();
+    let jig_domain_core_vocabulary::reads::Read::Tasks { query: core_query, .. } = read else { panic!("tasks query") };
+    let cursor = crate::generated::cursor::query_to_record(&core_query).unwrap();
+    for (text, name, field, current_bytes) in [
+        (w::CLIENT_SCHEMA, b"TaskQuery".as_slice(), " work_roots:", query.encode(&w::CEILINGS).unwrap()),
+        (
+            jig_protocol_engine_clients_codec::SCHEMA,
+            b"Query".as_slice(),
+            ", work_roots:",
+            cursor.encode(&crate::cursor_v2::CEILINGS).unwrap(),
+        ),
+    ] {
+        // Both add the bool at the end of the record. Remove the declaration and its byte.
+        let (before, tail) = text.split_once(field).unwrap();
+        let end = tail.find(['}', '\n']).unwrap();
+        let mut previous = Buffer::with_capacity(u32::try_from(text.len()).unwrap());
+        previous.put(before.as_bytes()).unwrap();
+        previous.put(&tail.as_bytes()[end..]).unwrap();
+        let previous = schema::parse(previous.as_slice()).unwrap();
+        let current = schema::parse(text.as_bytes()).unwrap();
+        let old_root = previous.root(name, None).unwrap();
+        let new_root = current.root(name, None).unwrap();
+        let plan = Plan::between(Mode::Read, &previous, old_root, &[], &current, new_root, &[]).unwrap();
+        let mut work = Workspace::new();
+        assert!(work.fit(&plan));
+        let (last, old_bytes) = current_bytes.split_last().unwrap();
+        assert_eq!(*last, 0, "default-off encoding");
+        let mut converted = Buffer::with_capacity(u32::try_from(current_bytes.len()).unwrap());
+        plan.convert(old_bytes, &mut converted, &mut work).unwrap();
+        assert_eq!(converted.as_slice(), current_bytes.as_ref(), "absent key writes false");
+    }
+}
+
 #[test]
 #[expect(clippy::too_many_lines, reason = "one passage follows admission, both row groups, delivery and continuation")]
 fn task_parts_keep_their_places_across_pages_deliveries_and_continuations() {
@@ -54,7 +154,12 @@ fn task_parts_keep_their_places_across_pages_deliveries_and_continuations() {
         d::PartAsk { owner: 9, kind: 2, version: 2 },
         d::PartAsk { owner: 9, kind: 1, version: 3 },
     ]));
-    let expected_query = d::TaskQuery { parts: asks.clone(), ..fixtures::tasks_document().query };
+    let expected_query = d::TaskQuery {
+        parts: asks.clone(),
+        work_roots: true,
+        order: d::QueryOrder::Number,
+        ..fixtures::tasks_document().query
+    };
     let mut wire_asks = List::with_capacity(4);
     for ask in &asks {
         wire_asks
@@ -71,6 +176,7 @@ fn task_parts_keep_their_places_across_pages_deliveries_and_continuations() {
         phase: None,
         executor: None,
         tracked: expected_query.tracked,
+        work_roots: expected_query.work_roots,
         order: w::QueryOrder::Number,
     };
     let value = w::Read::Tasks(w::ReadTasks { query: query.clone(), live: None, ended: None });
@@ -161,7 +267,7 @@ fn task_parts_keep_their_places_across_pages_deliveries_and_continuations() {
         else {
             panic!("query cursor")
         };
-        assert_eq!(held.parts, asks);
+        assert_eq!(held, expected_query);
         let next = w::Read::Tasks(w::ReadTasks { query: query.clone(), live: Some(continuation), ended: None });
         let (_, _, read) = exchange.read(&next);
         let reads::Read::Tasks {

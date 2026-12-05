@@ -18,6 +18,11 @@ use jig_client::contract as c;
 use skein_lib::{Duration, List, Map, Set, Wall};
 use temper_client_protocol_wire::v1 as w;
 
+/// A way starts a piece at its own work root, not at a conversation.
+pub(crate) const fn is_piece(task: u64, work: u64, has_recipes: bool, conversation: bool) -> bool {
+    task == work && has_recipes && !conversation
+}
+
 /// The lists and drawn milestones read for Work.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {

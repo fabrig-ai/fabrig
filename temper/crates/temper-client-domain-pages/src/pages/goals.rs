@@ -636,6 +636,7 @@ pub fn query(me: &c::Me, project: u32) -> Option<c::TaskQuery> {
         project: Some(project),
         label: Some(jig_client::shapes::template(me, project, jig_client::shapes::GOAL)?.label),
         tracked: Some(true),
+        work_roots: false,
         order: c::QueryOrder::Priority,
         requester: None,
         root: None,

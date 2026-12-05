@@ -30,7 +30,7 @@ enum Requester { none, person: Number, task: Number }
 record PartAsk { owner: u16 kind: u32 version: u32 }
 record Query {
     project: option u32, requester: Requester, root: option u64, parent: option u64,
-    label: option u32, phase: option u32, executor: option u32, tracked: option u32, order: u32, parts: list 4 PartAsk
+    label: option u32, phase: option u32, executor: option u32, tracked: option u32, order: u32, parts: list 4 PartAsk, work_roots: bool = false
 }
 enum Scope { task: Number, proposal: Proposal, escalation: Number, question: Question, person_task: Number, result: Number, reply: Reply, turn: Turn, ended_delegates: Number, history: History, activity: Number, inbox: Inbox, notes: Project, scoped_notes: ScopedNotes, spend: Project, tasks: Query
 }

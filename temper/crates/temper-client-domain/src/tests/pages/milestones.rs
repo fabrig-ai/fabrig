@@ -306,6 +306,7 @@ fn milestones_read_the_query_and_keep_it_across_the_four_pages() {
         project: Some(PROJECT),
         label: Some(LABEL),
         tracked: Some(true),
+        work_roots: false,
         order: c::QueryOrder::Priority,
         requester: None,
         root: None,

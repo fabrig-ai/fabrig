@@ -13,6 +13,7 @@ pub fn conversations(party: u64, chat_label: u32, project: Option<u32>) -> TaskQ
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: QueryOrder::Activity,
     }
 }
@@ -42,6 +43,7 @@ pub fn goals(project: u32) -> TaskQuery {
         phase: None,
         executor: None,
         tracked: Some(true),
+        work_roots: false,
         order: QueryOrder::Priority,
     }
 }

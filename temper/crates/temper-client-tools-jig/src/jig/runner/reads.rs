@@ -278,6 +278,7 @@ fn start_detail(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut rea
                 phase: None,
                 executor: None,
                 tracked: None,
+                work_roots: false,
                 order: c::QueryOrder::Number,
             };
             let live = cursor(&reading.called.call, 1);
@@ -945,6 +946,7 @@ pub fn task_query(call: &Call, me: &c::Me) -> Option<c::TaskQuery> {
         phase: if ended { Some(c::PhaseClass::Ended) } else { None },
         executor: None,
         tracked: if value(call, 2).is_some() { Some(true) } else { None },
+        work_roots: false,
         order: match value(call, 5) {
             Some(Value::Order(order)) => *order,
             _ => c::QueryOrder::Number,

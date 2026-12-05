@@ -406,6 +406,7 @@ fn page(f: &mut Reads, event: Event) -> Effects {
                         phase: None,
                         executor: None,
                         tracked: None,
+                        work_roots: false,
                         order: c::QueryOrder::Activity,
                     }
                 );

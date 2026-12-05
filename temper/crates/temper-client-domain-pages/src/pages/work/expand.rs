@@ -57,6 +57,7 @@ impl GoalTasks {
             phase: None,
             executor: None,
             tracked: None,
+            work_roots: false,
             order: c::QueryOrder::Number,
             parts: asks,
         };

@@ -40,6 +40,8 @@ pub struct TaskQuery {
     pub phase: Option<PhaseClass>,
     pub executor: Option<ExecutorKind>,
     pub tracked: Option<bool>,
+    /// Select only tasks that root a declared recipe set.
+    pub work_roots: bool,
     pub order: QueryOrder,
     /// At most four parts, in row-answer order.
     pub parts: skein_lib::List<super::PartAsk>,

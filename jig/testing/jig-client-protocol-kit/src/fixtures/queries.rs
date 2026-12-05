@@ -15,6 +15,7 @@ pub fn task_query(project: u32) -> c::TaskQuery {
         phase: None,
         executor: None,
         tracked: Some(true),
+        work_roots: false,
         order: c::QueryOrder::Priority,
     }
 }
