@@ -391,7 +391,7 @@ fn page(f: &mut Reads, event: Event) -> Effects {
             Request::Client(jig_client::Event::Watch {
                 handle,
                 subject: Watchable::Jig(c::Subject::Tasks { query, window }),
-            }) if query.label.is_none() && query.phase.is_none() => {
+            }) if !query.work_roots && query.label.is_none() && query.phase.is_none() => {
                 assert_eq!(window, fixtures::limits().client.domain.rows);
                 let Some(c::Requester::Person(party)) = query.requester else { panic!("person requester") };
                 assert_eq!(

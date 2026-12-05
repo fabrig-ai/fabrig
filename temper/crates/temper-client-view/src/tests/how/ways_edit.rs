@@ -44,7 +44,7 @@ impl World {
     fn open(written_default: Option<w::WrittenDefault>) -> Self {
         let address = Address::Settings { project: f::PROJECT };
         let (mut root, ..) = f::root_at_with_values(
-            Address::Home { project: f::PROJECT },
+            Address::Team { project: f::PROJECT, role: None },
             &f::domain_limits(),
             b"acme",
             None,

@@ -24,7 +24,15 @@ pub fn offered_ways(project: u32, names: &[&[u8]]) -> temper_client_protocol_wir
         own: w::BranchPath {
             repository: None,
             branch: b"main".as_slice().into(),
-            stops: List::uncapped(),
+            stops: List::from_boxed(Box::new([w::Stop {
+                actor: w::Actor::Person,
+                step: w::PathStep::Ask,
+                words: b"you ask".as_slice().into(),
+                needed: false,
+                over: Box::default(),
+                opens: w::Opens::Nothing,
+                card: w::Card { name: Box::default(), who: Box::default(), facts: List::uncapped(), line: None },
+            }])),
             gathered: None,
         },
         rules: w::PathRules { rows: List::uncapped(), note: Box::default() },

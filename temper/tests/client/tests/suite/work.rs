@@ -130,6 +130,11 @@ fn configuration(limits: &mut engine::Limits) -> engine::Config {
 }
 
 fn ask(front: &mut Joint, key: u8, ask: jig_domain_people::PartyIntent) -> people::Outcome {
+    let sign_in = front.engine.session();
+    ask_as(front, sign_in, key, ask)
+}
+
+fn ask_as(front: &mut Joint, sign_in: u64, key: u8, ask: jig_domain_people::PartyIntent) -> people::Outcome {
     let driver = &mut front.engine;
     let to = ReplyTo::new(Token::new(u64::from(key)));
     driver.send(engine::Event::Party(engine::PartyInput::Act {
@@ -138,7 +143,7 @@ fn ask(front: &mut Joint, key: u8, ask: jig_domain_people::PartyIntent) -> peopl
             jig_domain_contract::ops::Act {
                 by: jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(u64::from(key))),
-                    sign_in: driver.session(),
+                    sign_in,
                     key: [key; 16],
                 },
                 scope: intent.scope,
@@ -422,7 +427,7 @@ fn first_project(world: &mut ClientWorld, person: ClientId) {
         person,
         vec![
             see(Find::text("Project 1 · Work".as_bytes())),
-            see(Find::exactly_named(Role::Heading { level: 1 }, b"One in flight.")),
+            see(Find::exactly_named(Role::Heading { level: 1 }, b"Two in flight.")),
             gone(filter(b"All")),
             gone(filter(b"Drafts")),
             gone(filter(b"Goals")),
@@ -437,6 +442,14 @@ fn first_project(world: &mut ClientWorld, person: ClientId) {
             gone(Find::text(b"draft-for-project-2")),
         ],
     );
+    let (_, roots) = root_head(world, person);
+    let change = roots
+        .rows
+        .iter()
+        .find(|row| row.recipes.as_ref().is_some_and(|recipes| recipes.name.as_ref() == b"change"))
+        .expect("the accepted change is a root, not its chat");
+    let title = temper_client_view::shared::row_title(change.chip.title.bytes());
+    run(world, person, vec![see(Find::named(Role::Link, &title))]);
 }
 
 #[test]
@@ -555,14 +568,29 @@ fn assert_tenth_work_line(world: &ClientWorld, person: ClientId, state: &[u8]) {
     );
 }
 
-#[test]
-fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
+fn nine_live_goals() -> (Joint, u64) {
     let mut front = front(&cut_limits(), 12, 12, 10);
     fixtures::adopt_work_ways(&mut front, false);
-    for key in 70..79 {
+    let first = fixtures::start_report_work(&mut front, FIRST, 70, b"Plan stretch 1", Some(20));
+    for key in 71..78 {
         let title = format!("Plan stretch {}", key - 69);
-        fixtures::start_report_work(&mut front, FIRST, key, title.as_bytes(), Some(20));
+        if key < 73 {
+            // Along with the ninth, these live goals leave worker room for the
+            // tenth and its delegate without taking any goals out of the list.
+            fixtures::start_report_work_after(&mut front, FIRST, key, title.as_bytes(), Some(20), Box::new([first]));
+        } else {
+            fixtures::start_report_work(&mut front, FIRST, key, title.as_bytes(), Some(20));
+        }
     }
+    let ninth =
+        fixtures::start_report_work_after(&mut front, FIRST, 78, b"Plan stretch 9", Some(20), Box::new([first]));
+    (front, ninth)
+}
+
+#[test]
+fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
+    let (front, ninth) = nine_live_goals();
+    let sign_in = front.engine.session();
     let mut world =
         World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
     world.front().next_client_limits(cut_limits());
@@ -638,7 +666,7 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
     assert_eq!(changes_handle(&world, person), changes);
     assert!(world.root(person).person().pages().goals().is_none(), "Work does not keep Home Progress's lists");
 
-    paused_delegate_reaches_work_and_home(&mut world, person, tenth, handle);
+    paused_delegate_reaches_work_and_home(&mut world, person, sign_in, ninth, tenth, handle, changes);
 
     world.go(person, Address::Goals { project: FIRST, filter: GoalsFilter::Live });
     run(
@@ -654,25 +682,50 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
     assert!(goal_head(&world, person).1.more);
 }
 
-fn paused_delegate_reaches_work_and_home(world: &mut ClientWorld, person: ClientId, tenth: u64, handle: Handle) {
-    // Only the delegate is held. The root's paused state originates in the engine's WorkPart.
+fn paused_delegate_reaches_work_and_home(
+    world: &mut ClientWorld,
+    person: ClientId,
+    sign_in: u64,
+    ninth: u64,
+    tenth: u64,
+    handle: Handle,
+    changes: Handle,
+) {
+    // The ninth goal's phase class moves the tail and starts the walk. A child-only
+    // hold on an omitted root does not invalidate it (jig/docs/design/client/domain/contract/watches.md, 1.2).
+    let (_, before) = root_head(world, person);
+    assert!(before.rows.iter().all(|row| row.chip.task != ninth && row.chip.task != tenth));
     let child = fixtures::delegate_report(world.front(), tenth);
-    ask(
+    let stopped = ask_as(
         world.front(),
+        sign_in,
         80,
         people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(FIRST),
             jig_domain_contract::ops::Op::Stop { task: child, reason: b"Pause the review".as_slice().into() },
         ),
     );
+    let phase = world.front().engine.task(child).expect("the delegate is still live").phase.clone();
+    assert!(matches!(phase, jig_domain_tasks::Phase::Held { .. }), "delegate {child}: {phase:?}; stop: {stopped:?}");
+    release_ninth_dependency(world.front(), sign_in, ninth);
     let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    let (observed, latest) = root_head(world, person);
+    assert_eq!(before.rows.as_slice(), latest.rows.as_slice(), "the tail moves without moving the head");
+    assert_ne!(before.live_tail, latest.live_tail, "the ninth goal is now working");
+    assert_eq!(changes_handle(world, person), changes);
+    let flight = temper_client_domain::pages::work::flight(world.root(person).person(), FIRST).expect("flight");
+    let piece = flight.pieces.iter().find(|piece| piece.task == tenth).expect("tenth piece");
+    assert_eq!(piece.state, temper_client_domain::pages::work::WorkState::Paused, "{piece:?}");
     assert_tenth_work_line(world, person, b"paused");
-    assert_eq!(root_head(world, person).0, handle);
+    assert_eq!(observed, handle);
     world.go(person, Address::Home { project: FIRST });
     let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
-    assert_eq!(root_head(world, person).0, handle, "Work to Home keeps the root watch");
+    let (retained, head) = root_head(world, person);
+    assert_eq!(retained, handle, "Work to Home keeps the root watch");
+    assert_eq!(head.rows.as_slice(), before.rows.as_slice());
+    assert_eq!(changes_handle(world, person), changes);
     assert_eq!(work_number(world, person), Some(b"10".as_slice()));
     let tiles = temper_client_domain::pages::home::dashboard::facts(world.root(person).person(), FIRST, None);
     assert!(
@@ -684,6 +737,43 @@ fn paused_delegate_reaches_work_and_home(world: &mut ClientWorld, person: Client
             .iter()
             .any(|row| row.state == temper_client_domain::pages::work::WorkState::Paused && row.count == 1)
     );
+}
+
+fn release_ninth_dependency(front: &mut Joint, sign_in: u64, ninth: u64) {
+    use jig_domain_contract::ops::{Amending, Op};
+    use jig_domain_tasks::Phase;
+    let row = front.engine.task(ninth).expect("the ninth goal is live");
+    assert_eq!(row.phase, Phase::Waiting);
+    let revision = row.revisions.spec;
+    let outcome = ask_as(
+        front,
+        sign_in,
+        81,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(FIRST),
+            Op::Amend {
+                task: ninth,
+                revision,
+                change: Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        dependencies: Some(Box::new([])),
+                        reason: b"Plan the ninth stretch on its own".as_slice().into(),
+                        name: None,
+                        tracked: None,
+                        addressed: None,
+                        instructions: None,
+                        spec: None,
+                        wake: None,
+                        authority: None,
+                        llm: None,
+                    }),
+                    release: None,
+                },
+            },
+        ),
+    );
+    assert!(matches!(outcome, people::Outcome::Amended { .. }), "{outcome:?}");
+    assert!(matches!(front.engine.task(ninth).expect("the ninth goal remains live").phase, Phase::Active(_)));
 }
 
 #[test]

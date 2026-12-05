@@ -1645,7 +1645,7 @@ fn step_with_approvals(
     launchpad::configure_projects(pages, env, client, out);
     launchpad::Kept::configure(pages, env, client, out);
     configure_project_needs(pages, env, client, signed_in, out);
-    if let Some(project) = work_lists_project(&pages.address, pages.launchpad) {
+    if let Some(project) = work_lists_project(&pages.address, pages.on_launchpad()) {
         if pages.milestones.is_none() {
             pages.milestones = Some(milestones::Milestones::new(&mut pages.next));
         }
@@ -1704,7 +1704,7 @@ fn configure_work_reads(
     signed_in: bool,
     out: &mut Queue<Request>,
 ) {
-    let Some(project) = piece_project(&pages.address, pages.launchpad) else { return };
+    let Some(project) = piece_project(&pages.address, pages.on_launchpad()) else { return };
     if !signed_in || pages.project != Some(project) {
         leave_work_reads(pages, out);
         return;
@@ -2344,15 +2344,18 @@ fn went(
     out: &mut Queue<Request>,
 ) {
     pages.root_pending = false;
+    // Opting in changes the next Home entry, not the Home being left.
+    let was_launchpad = pages.on_launchpad();
+    let launchpad = if !returned && address == pages.address { was_launchpad } else { pages.launchpad };
     if returned || work::expand::project_of(&address) != work::expand::project_of(&pages.address) {
         work::expand::leave(pages, out);
     }
-    if returned || piece_project(&address, pages.launchpad) != piece_project(&pages.address, pages.launchpad) {
+    if returned || piece_project(&address, launchpad) != piece_project(&pages.address, was_launchpad) {
         leave_work_reads(pages, out);
     }
     if (returned
-        || work_lists_project(&address, pages.launchpad).is_none()
-        || work_lists_project(&address, pages.launchpad) != work_lists_project(&pages.address, pages.launchpad))
+        || work_lists_project(&address, launchpad).is_none()
+        || work_lists_project(&address, launchpad) != work_lists_project(&pages.address, was_launchpad))
         && let Some(mut reads) = pages.milestones.take()
     {
         reads.leave(out);
@@ -2380,9 +2383,9 @@ fn went(
         leave_tasks(pages, out);
     }
     let changing = returned || pages.address != address;
-    let lists = work_lists_project(&address, pages.launchpad);
-    let keep_work_lists = !returned && lists.is_some() && lists == work_lists_project(&pages.address, pages.launchpad);
-    let changes_project = lists.or(piece_project(&address, pages.launchpad));
+    let lists = work_lists_project(&address, launchpad);
+    let keep_work_lists = !returned && lists.is_some() && lists == work_lists_project(&pages.address, was_launchpad);
+    let changes_project = lists.or(piece_project(&address, launchpad));
     let keep_changes = !returned
         && match &pages.changes {
             Some(changes) => changes_project == Some(changes.project),
@@ -2584,8 +2587,8 @@ fn went(
         if let Some(page) = pages.how.take() {
             page.leave(out);
         }
-        let next_ways = ways_project(&address, pages.launchpad);
-        let keep_ways = !returned && next_ways.is_some() && next_ways == ways_project(&pages.address, pages.launchpad);
+        let next_ways = ways_project(&address, launchpad);
+        let keep_ways = !returned && next_ways.is_some() && next_ways == ways_project(&pages.address, was_launchpad);
         if keep_ways {
             if let Some(page) = &mut pages.project_ways {
                 page.leave_settings(out);
@@ -3252,7 +3255,7 @@ fn ways_project(address: &Address, launchpad: bool) -> Option<u32> {
 }
 
 fn leave_work_ways(pages: &mut Pages, out: &mut Queue<Request>) {
-    if piece_project(&pages.address, pages.launchpad).is_some()
+    if piece_project(&pages.address, pages.on_launchpad()).is_some()
         && let Some(mut page) = pages.project_ways.take()
     {
         page.leave(out);

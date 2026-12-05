@@ -2,7 +2,7 @@
 pub mod b2;
 pub mod terminal;
 pub(crate) mod work_ways;
-pub use work_ways::{configure_copy_work, configure_work_ways, start_report_work};
+pub use work_ways::{configure_copy_work, configure_work_ways, start_report_work, start_report_work_after};
 #[cfg(test)]
 mod tests;
 use crate::{app::Temper, front::Joint};
@@ -1253,15 +1253,21 @@ pub fn goal_with_held_delegate(front: &mut Joint) -> (u64, u64) {
     assert!(matches!(driver.task(held).expect("delegate").phase, tasks::Phase::Held { .. }));
     (goal, held)
 }
-/// Ask the just-started report goal for one named direct delegate.
+/// Ask the running report goal for one named direct delegate.
 pub fn delegate_report(front: &mut Joint, goal: u64) -> u64 {
+    // The joint records assignments when it drains the engine's deliveries.
+    let attempt = if let Some(attempt) = front.hosted_attempt(goal) {
+        attempt
+    } else {
+        let parent = front.engine.last_assignment();
+        assert_eq!(parent.task, goal);
+        parent.attempt
+    };
     let driver = &mut front.engine;
-    let parent = driver.last_assignment();
-    assert_eq!(parent.task, goal);
     driver.call(
         QUESTION_WORKER,
-        parent.task,
-        parent.attempt,
+        goal,
+        attempt,
         DELEGATE_CALL,
         engine::Call {
             completion: DELEGATE_COMPLETION,

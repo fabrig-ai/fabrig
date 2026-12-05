@@ -313,7 +313,10 @@ fn work_changes(full: bool) -> w::ChangesPanel {
     }
     let landed = if full {
         list(&[w::ChangesLanded {
-            work: None,
+            work: Some(w::WorkLanding {
+                piece: origin(GOAL),
+                inside: Some(w::ChangeFrom { task: 100, title: b"Store shape".as_slice().into() }),
+            }),
             goal: Some(origin(GOAL)),
             chat: None,
             milestone: Some(w::ChangeFrom { task: 100, title: b"Store shape".as_slice().into() }),

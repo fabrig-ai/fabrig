@@ -146,18 +146,18 @@ fn ways_watch_has_project_scope_and_the_pages_lifetime() {
         &w::Watch::Ways(w::WaysSubject { project: f::PROJECT })
     );
     for address in [Address::Ask { project: f::PROJECT }, Address::Settings { project: f::PROJECT }] {
-        for input in [
-            Event::Went { place: Place::Address(Address::Home { project: f::PROJECT }) },
-            Event::Went { place: Place::Address(Address::Ask { project: OTHER }) },
-            Event::Went { place: Place::Address(Address::Settings { project: OTHER }) },
-            Event::Went { place: Place::Missing },
+        for (input, closing) in [
+            (Event::Went { place: Place::Address(Address::Home { project: f::PROJECT }) }, false),
+            (Event::Went { place: Place::Address(Address::Ask { project: OTHER }) }, true),
+            (Event::Went { place: Place::Address(Address::Settings { project: OTHER }) }, true),
+            (Event::Went { place: Place::Missing }, true),
         ] {
             let mut f = fixture();
             go(&mut f.root, address.clone());
             assert_eq!(f.root.pages().project_ways().unwrap().state(), &State::Loading);
             assert_eq!(f.root.pages().project_ways().unwrap().path(), None);
             let out = event(&mut f.root, input);
-            assert!(closed(&out, f.watch));
+            assert_eq!(closed(&out, f.watch), closing);
         }
     }
     let mut f = fixture();
@@ -178,7 +178,11 @@ fn ways_watch_has_project_scope_and_the_pages_lifetime() {
         act(&mut f, pages::Act::WayStop { project: OTHER, stop: 1 });
         assert_eq!(f.root.pages().project_ways().unwrap().open(), Some(0));
     }
-    go(&mut f.root, Address::Home { project: f::PROJECT });
+    let home = go(&mut f.root, Address::Home { project: f::PROJECT });
+    let subject = project_ways::watch(f::PROJECT, &f::limits().forge).unwrap();
+    assert!(!closed(&home, f.watch) && opened(&home, &subject).is_none());
+    let left = go(&mut f.root, Address::Accounts);
+    assert!(closed(&left, f.watch));
     up(&mut f.root, Up::WatchEnded { watch: f.watch, end: c::WatchEnd::Closed });
     let out = go(&mut f.root, Address::Settings { project: f::PROJECT });
     let watch =
@@ -186,6 +190,8 @@ fn ways_watch_has_project_scope_and_the_pages_lifetime() {
     assert_ne!(watch, f.watch);
     up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
     let out = go(&mut f.root, Address::Home { project: f::PROJECT });
+    assert!(!closed(&out, watch) && opened(&out, &subject).is_none());
+    let out = go(&mut f.root, Address::Accounts);
     assert!(closed(&out, watch));
 }
 

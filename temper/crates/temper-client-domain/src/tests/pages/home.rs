@@ -350,9 +350,11 @@ fn the_ways_step_waits_for_its_document() {
 #[test]
 fn a_refused_or_ended_watch_leaves_the_ways_step() {
     for end in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded] {
-        let mut f = fixture();
-        let out = event(&mut f.root, Event::Went { place: Place::Address(Address::Ask { project: f::PROJECT }) });
-        let watch = opened(&out, &project_ways::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
+        let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+        let subject = project_ways::watch(f::PROJECT, &f::limits().forge).unwrap();
+        let watch = opened(&opening, &subject).expect("Home opens the ways step's watch");
+        let moved = event(&mut f.root, Event::Went { place: Place::Address(Address::Ask { project: f::PROJECT }) });
+        assert!(opened(&moved, &subject).is_none(), "Ask keeps Home's ways watch");
         up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
         up(&mut f.root, Up::WatchEnded { watch, end });
         let state = f.root.pages().project_ways().unwrap().state();
@@ -2342,8 +2344,8 @@ fn home_watches_decided_while_open() {
         Address::Inbox { filter: Filter { project: Some(f::PROJECT), kind: None, goal: None } },
         Address::Inbox { filter: Filter { project: None, kind: None, goal: None } },
     ] {
-        let mut f = fixture();
-        open_home_watches(&mut f);
+        let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+        admit_watches(&mut f, &opening);
         decisions(&mut f, &[decision(1, 100)]);
         let delivery = decisions(&mut f, &[decision(2, 100)]);
         assert!(task_reads(&delivery).is_empty());
@@ -2357,6 +2359,7 @@ fn home_watches_decided_while_open() {
                 assert_ne!(*watch, f.decided, "wanted project keeps its watch");
             }
         }
+        admit_watches(&mut f, &out);
         finish_closes(&mut f, &out);
         assert_eq!(
             f.root.pages().decided(None, Wall::from_nanos(100)).unwrap().rows[0].state,
@@ -2364,9 +2367,12 @@ fn home_watches_decided_while_open() {
         );
         let out = event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
         assert!(f.root.pages().decided(None, Wall::from_nanos(100)).is_none());
+        admit_watches(&mut f, &out);
         finish_closes(&mut f, &out);
         let out = go(&mut f.root, f::PROJECT);
-        let next = opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
+        let Some(next) = opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()) else {
+            panic!("Home reopens decided: {out:?}");
+        };
         assert_ne!(next, f.decided);
     }
 }
@@ -2608,6 +2614,17 @@ fn a_decision_without_facts_has_no_title_or_ending() {
     assert_eq!(form.rows[0].title, None);
     assert_eq!(form.rows[0].milestone, None);
     assert!(task_reads(&out).is_empty());
+}
+
+// A watch admitted by the peer can close on departure, freeing its wire slot.
+fn admit_watches(f: &mut Fixture, opening: &Queue<Request>) {
+    for request in opening {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, .. } } } =
+            request
+        {
+            up(&mut f.root, Up::Watched { watch: *watch, event: c::WatchEvent::Opened });
+        }
+    }
 }
 
 fn finish_closes(f: &mut Fixture, out: &Queue<Request>) {
@@ -3702,6 +3719,7 @@ fn reds_change_moving_to_repairing_only_after_goal_work_is_done() {
     ] {
         goal.delegates_done = done;
         goal.delegates_total = total;
+        goal.chip.details.details.live_delegates = total.checked_sub(done).expect("done delegates were made");
         work_goal_with_reds(&mut goal, closing, attention, owed);
         work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
         check_work_tile(&f, ONE, &[(expected, ONE)], red_pieces);

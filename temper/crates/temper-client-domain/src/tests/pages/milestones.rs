@@ -353,7 +353,6 @@ fn milestones_read_the_query_and_keep_it_across_the_four_pages() {
     let handles = (h.reads().live, h.reads().ended);
     for address in [
         Address::Home { project: PROJECT },
-        Address::Work { project: PROJECT, filter: WorkFilter::All },
         Address::Changes { project: PROJECT },
         Address::Goals { project: PROJECT, filter: GoalsFilter::Live },
     ] {
@@ -362,6 +361,16 @@ fn milestones_read_the_query_and_keep_it_across_the_four_pages() {
         assert_eq!((h.reads().live, h.reads().ended), handles);
         assert!(h.reads().milestone(M).is_some(), "drawn read kept on {address:?}");
     }
+    h.went(Address::Work { project: PROJECT, filter: WorkFilter::All });
+    assert!(h.root.pages().milestones().is_none(), "Work uses roots, not drawn milestones");
+    assert!(h.down().contains(&Down::Close { watch: live }));
+    let opened = h.open();
+    let reopened = watch(&opened, Some(LABEL), None, WINDOW);
+    assert_ne!(reopened, live);
+    assert_ne!((h.reads().live, h.reads().ended), handles);
+    h.answer(ended_read(&opened, Some(LABEL), None), page(&[], false));
+    h.live(reopened, &[line(M, WALL)]);
+    assert!(h.reads().milestone(M).is_some(), "the drawn list returns on Goals");
     h.went(Address::Task { task: 9 });
     assert!(h.root.pages().milestones().is_none());
     let mut closed = Vec::new();
@@ -370,7 +379,7 @@ fn milestones_read_the_query_and_keep_it_across_the_four_pages() {
             closed.push(watch);
         }
     }
-    assert!(closed.contains(&live));
+    assert!(closed.contains(&reopened));
 }
 
 #[test]
@@ -711,9 +720,11 @@ fn milestone_facts_take_each_pages_list_and_keep_it_until_their_own_delivery() {
         Address::Goals { project: PROJECT, filter: GoalsFilter::All },
         Address::Changes { project: PROJECT },
     ] {
+        let roots_only = address == (Address::Work { project: PROJECT, filter: WorkFilter::All });
         let mut h = Harness::at(identity.clone(), Some(address));
         let opened = h.down();
-        let listed = watch(&opened, Some(LABEL), None, WINDOW);
+        let listed = watch(&opened, Some(LABEL), None, if roots_only { 1 } else { WINDOW });
+        assert_eq!(h.root.pages().milestones().is_none(), roots_only);
         let read = ended_read(&opened, Some(LABEL), None);
         assert_eq!(
             opened
@@ -761,12 +772,29 @@ fn milestone_facts_take_each_pages_list_and_keep_it_until_their_own_delivery() {
         h.went(Address::Settings { project: PROJECT });
         assert!(h.root.has_goals(PROJECT), "leaving a list cannot blink the entry off");
         let opened = h.down();
-        let own = watch(&opened, Some(LABEL), None, 1);
-        assert!(opened.contains(&Down::Close { watch: listed }));
-        let read = ended_read(&opened, Some(LABEL), None);
-        h.answer(read, page(&[], false));
+        let own = if roots_only {
+            assert!(!opened.contains(&Down::Close { watch: listed }));
+            for request in &opened {
+                if let Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } = request {
+                    assert_ne!(query.label, Some(LABEL), "Settings keeps Work's standalone fact watch");
+                }
+            }
+            listed
+        } else {
+            let own = watch(&opened, Some(LABEL), None, 1);
+            assert!(opened.contains(&Down::Close { watch: listed }));
+            let read = ended_read(&opened, Some(LABEL), None);
+            h.answer(read, page(&[], false));
+            own
+        };
         assert!(h.root.has_goals(PROJECT), "kept until the first own delivery");
-        h.live(own, &[]);
+        if roots_only {
+            h.live_at(own, &[], 2);
+            let read = ended_read(&h.down(), Some(LABEL), None);
+            h.answer(read, page_at(&[], false, 2));
+        } else {
+            h.live(own, &[]);
+        }
         assert!(!h.root.has_goals(PROJECT));
     }
 }
@@ -1177,7 +1205,7 @@ fn a_cut_milestone_list_selects_after_the_walk_and_releases_it_on_a_project_move
     let reads: Vec<_> = h.down().into_iter().filter_map(live_lists::task_read).collect();
     let stale = live_lists::live_read(&reads, &query, c::PhaseClass::Working, None);
     let before = h.reads().live;
-    h.went(Address::Work { project: OTHER_PROJECT, filter: WorkFilter::All });
+    h.went(Address::Goals { project: OTHER_PROJECT, filter: GoalsFilter::All });
     assert!(h.down().contains(&Down::Close { watch: listed }));
     assert_ne!(h.reads().live, before);
     h.answer(stale, Readout::Jig(c::ReadResult::Value(live_lists::page(&lines[..2], Some(live_lists::cursor())))));
