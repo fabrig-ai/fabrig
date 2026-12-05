@@ -130,7 +130,9 @@ The browser's addresses and navigation are split from [the browser overview](REA
 - **A decision's number is local to its project.** `/needs/decided/<number>`
   with a `project` filter names that project's number. A link from an
   unfiltered list prints `in=<project>` after the filter; `in` identifies
-  the decision without filtering the list on return. A number alone with
+  the decision without filtering the list on return. If both fields name
+  the same project, print just the filter; if they name different projects,
+  the explicit key is malformed. A number alone with
   neither field opens only an unambiguous match; never choose the first of
   several projects or infer uniqueness from a partial read. The usual
   decimal and filter rules apply. A malformed detail path or explicit key
