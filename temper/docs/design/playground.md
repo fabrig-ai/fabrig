@@ -15,8 +15,9 @@ desktop browsers are well supported (the user, 10-26).
 - **The box's playground, with no box.** The playground a person meets
   in `temper box` runs in the visitor's browser: "Try the playground"
   makes its ordinary records, the Playground forge, the Scripted model
-  and the project Demo with `playground/widget` adopted, and the
-  banner's "set up temper" resets them (`protocol/setup/playground.md`).
+  and the project `whiteboard` with `playground/whiteboard` adopted. A
+  prelude makes the project's work before arrival; reset removes the
+  project, account and forge (`protocol/setup/playground.md`).
   Nothing to install, no account, no server, no real model.
 - **Product code on fakes, with no fake branch.** The engine, the
   worker, the store, the agents and the client are the shipped crates.
@@ -30,9 +31,9 @@ desktop browsers are well supported (the user, 10-26).
   service prints as `temper-box serve` does; the page puts it in the
   address and the client spends it as a person's browser does
   (section 6).
-- **Stories are data** (section 5): the box's three requests first,
-  from the box's own scripts, with a pace a person can follow; then the
-  ladder's rungs as their live transcripts become scripts.
+- **One story for both hosts** (section 5): the Whiteboard screenplay
+  gives the project history and two pieces of work to try, at a pace a
+  person can follow.
 - **A world that lives while the page does,** paused and sped by the
   page's frame, reset by starting it again, and nothing saved (section
   6). A failure offers the session's log, which replays natively as a
@@ -41,7 +42,7 @@ desktop browsers are well supported (the user, 10-26).
   no model, no analytics, no telemetry (section 7).
 - **Bounded by its documents** (section 8): capacities just big enough
   for its stories, the simulator's trace off, no captures.
-- **Its bar for v0.1.0** (section 10): story A walked in desktop
+- **Its bar for v0.1.0** (section 10): Whiteboard walked in desktop
   browsers, published with the release.
 
 ## 2. What the visitor sees
@@ -50,11 +51,12 @@ desktop browsers are well supported (the user, 10-26).
   following the printed link: signed in as the deployment's owner, on
   the welcome. The visitor chooses "Try the playground", which sends
   `StartPlayground`: the playground's ordinary records are made, the
-  fake forge's, the scripted account and the project Demo, and
-  `playground/widget` is adopted into it once the fake forge connects
-  (`protocol/setup/playground.md`). From there, the box's playground: the
-  banner, the three suggested requests, a change followed from a branch
-  to `main`.
+  fake forge's, the scripted account and the project `whiteboard`, with
+  `playground/whiteboard` adopted when the fake forge connects
+  (`protocol/setup/playground.md`). The person finds a project already at
+  work. The seven landings and in-flight work show in the same project
+  reads as any other project. The browser may show the last pieces
+  arriving if its start answers at adoption.
 - **Only what the deployment can do is offered.** While the playground
   runs, its pages offer nothing to add, no forge and no model, as on
   any deployment (`client/forge/family.md`, 7). The playground's world can
@@ -83,7 +85,7 @@ desktop browsers are well supported (the user, 10-26).
 
 | Crate | Where | What |
 |---|---|---|
-| `temper-playground` | `crates/` | the world's composition and its stories' documents, with story A's kept log beside them (section 9); on wasm32, the worker's start |
+| `temper-playground` | `crates/` | the world's composition and its stories' documents, with the kept arrival log beside them (section 9); on wasm32, the worker's start |
 | `temper-playground-page` | `crates/` | the page's entry, a `cdylib` for wasm32 with a bundle of its own: skein's worker platform for the shipped shell's loop, the starter, the frame with each story's description, the failure page and the page's files (`index.html`, `playground.css`) (section 6; `client/web/shell.md`, 1); the build takes the page's `headers` from temper-engine-service-component, beside the policy it writes out |
 | `temper-fake-git-hosted` | `crates/` | moved from `testing/`, its fixtures staying with the tests: the fake git program the world hosts ships in it; what the composition takes from `tests/fake-checkout` moves to it too |
 | `temper-playground-world` | `tests/playground` | the stories walked natively, through the client's host (section 9) |
@@ -145,7 +147,7 @@ desktop browsers are well supported (the user, 10-26).
   the composition starts at a forge address of its caller's, every part
   that names the forge taking it from that one address, and may hold a
   fake OAuth issuer among its fakes, with the service given its
-  accounts' runtime. The page's start, story A's, keeps
+  accounts' runtime. The page's start keeps
   `documents::FORGE` and holds no issuer.
 
 ## 5. Stories
@@ -165,12 +167,11 @@ desktop browsers are well supported (the user, 10-26).
   names the seeded repository, the adoption and the playground read.
   The page and the client do not link the screenplay. The old Widget
   documents can still be used by tests that explicitly run that fixture.
-- **Exported for the tests that read them:** `temper_playground::stories`
-  gives each story's documents (`stories::A`), and story A's model
-  catalogue and kept log as consts of their own (section 9), so that a
-  const is linked only where it is used and the log stays out of the
-  worker's module. Another package reads them through this API, never
-  by path (`draft/archive/own-files.md`, 2).
+- **Exported for tests:** `temper_playground::stories` exposes the
+  Whiteboard composition and the separate arrival log (section 9),
+  which stays out of the worker's module. The Widget fixture still gives
+  tests that name it their original documents. Another package reads
+  them through this API, never by path (`draft/archive/own-files.md`, 2).
 - **Its pace** is the fakes' latencies from their documents
   (`protocol/setup/playground.md`, 9), on the box too. The model takes
   a seeded delay before each reply, inheriting the document's range
@@ -297,10 +298,12 @@ desktop browsers are well supported (the user, 10-26).
 
 ## 8. Bounded
 
-- **Its documents bound it:** the engine's and the worker's memory, jig's
-  capacities, smith's windows and the fakes' limits, each just big
-  enough for its stories, every story at its high water. The trace is
-  off (skein's `testing/world.md`, 7) and nothing is captured.
+- **Its documents bound it:** the engine's and worker's memory, jig's
+  capacities, smith's windows and the fakes' limits. Size Whiteboard for
+  the prelude and both tours in either order, including retained tasks,
+  branches and items, two concurrent goals with their agents and checkouts,
+  and the largest edited tree. The box uses its own deployment limits.
+  The trace is off (skein's `testing/world.md`, 7) and nothing is captured.
 - **Clear of the bounds that count slots:** a bound that counts what it
   holds by its slots' size (jig's and temper's byte bounds that add
   `size_of` of a row, a record or a box to its owned bytes) holds more
@@ -323,15 +326,20 @@ desktop browsers are well supported (the user, 10-26).
 
 ## 9. Testing
 
-- **Natively, in the gate,** `tests/playground`
-  (`temper-playground-world`): each story walked whole in the
-  playground's world through the web client's host built natively,
-  driven by skein's fake person on its tree as a journey's replay drives
-  it (`client/web/journeys.md`, section 2), the host's duties carried to the
-  world by skein's bridge in memory (skein's `playground.md`, 5): story
-  A from the welcome to the CSV change landed and the other two
-  requests answered. Within a world's budget (`testing/checks.md`,
-  1).
+- **Natively, in the gate,** `tests/playground` (`temper-playground-world`)
+  drives the shipped web host with skein's fake person. Walk Whiteboard
+  from the welcome through arrival: check the repository, seven landed
+  and three in-flight pieces, four chats, the question, Triager and brief
+  on their ordinary reads, by title as well as count. The Widget fixture
+  continues to witness its own operations.
+- **Arrival timing:** start at the signed-in visitor's Try the playground
+  and stop when the arrival marks first all hold. Measure the native
+  walk and the browser worker's world composition at 1×, reporting host
+  elapsed separately from simulated time. Wake, sign-in and drain are
+  not part of arrival. Select an adoption-time browser answer when the
+  production browser world's simulated arrival takes over about fifteen
+  seconds; do not skip making or checking the history. A native run of
+  the worker's world measures that world, not a browser tab's wall time.
 - **Native work timing:** measure a scripted stock goal and a standalone
   scripted change from identical ready worlds, with zero injected model
   and CI delay. Use a fixed seed and the same small edit. Stop the change's
@@ -352,22 +360,18 @@ desktop browsers are well supported (the user, 10-26).
 - **The wasm32 builds,** in the gate: `temper-playground`, and the web
   shell with `playground`, with clippy's lints as errors for
   `wasm32-unknown-unknown`.
-- **A log replayed:** a session log of story A, kept beside the story in
-  `temper-playground` (`stories/a/story-a.log`) and exported with it
-  (5.1), replays natively under the one-process world's referee to the same
-  end. `temper-playground-world`'s walk writes it there when asked to
-  record. A change that makes it differ is a new log, recorded again, or a
-  finding.
-- **Clear of its byte bounds, in the gate:** story A's kept log replays
-  natively the same over its deployment with each byte bound it
-  overrides doubled (every `*_bytes` override of its engine, its
-  worker and its application; the `small` profile's own are roomy), so
-  the story decides nothing at those bounds and the browser's wasm32
-  world, whose slots are smaller, says what the native replay says
-  (section 8). A bound the story reaches by its payload alone, the
-  same on both builds, or one whose doubling startup refuses, is left
-  out by name with its reason.
-- **In a browser, outside the gate:** the browser tier walks story A on
+- **A log replayed:** the Whiteboard arrival recording supersedes Story
+  A's kept log. It lives in `temper-playground` at
+  `stories/whiteboard/arrival.log`, separate from the worker module (5.1).
+  The arrival walk can record it; replay uses the same story and world
+  composition and reaches the same end. A change that makes it differ
+  requires a new recording or a finding.
+- **Clear of its byte bounds:** replay the kept log both with the world
+  as recorded and with its slot-counted byte overrides doubled. The
+  story should not decide at those limits (section 8). State by name
+  with its reason any limit counted by payload alone or whose doubling
+  makes startup refuse.
+- **In a browser, outside the gate:** the browser tier walks Whiteboard on
   the built playground in headless Chromium (`client/web/testing.md`
   ), and measures the download from the bundle's files (raw,
   and each compressed alone by the machine's `gzip`, a tool beside the
@@ -376,7 +380,7 @@ desktop browsers are well supported (the user, 10-26).
   high water and the longest slice
   from what the frame shows, reported against their bars.
 - **By hand, before the release:** Firefox and Safari on a desktop,
-  walking story A.
+  walking Whiteboard.
 
 The calm-start check keeps the service, the fake model peer and the fake
 forge running. A hosted git command may have ended successfully, including
@@ -387,9 +391,9 @@ running (decided 2026-11-03).
 
 ## 10. Its bar for v0.1.0
 
-- **Story A walks in the browser,** from the welcome to the CSV change
-  landed and the other two requests answered: in the browser tier, and
-  by hand on Firefox and Safari on a desktop.
+- **Whiteboard walks in the browser,** from welcome through arrival and
+  the pair tour to its landing: in the browser tier, and by hand on
+  Firefox and Safari on a desktop.
 - **Within its bars,** once the user sets them for a desktop browser
   (section 8), and a page that answers while the world steps.
 - **A failure offers its log,** and a log replays natively.
@@ -406,7 +410,7 @@ running (decided 2026-11-03).
   256 MiB was a phone's, and a page that answers while the world steps
   has no figure. The browser tier measures both
   (`temper/docs/development/playground-figures.md`). The user sets
-  them, at about 1.5 times what story A measures with the tier failing
+  them, at about 1.5 times what Whiteboard measures with the tier failing
   past them, or keeps them reported until a second story exists.
   Default: reported, no bar enforced.
 - **The frame's download link:** no document names the download's
@@ -428,12 +432,11 @@ running (decided 2026-11-03).
 - **Saving across a reload,** in IndexedDB.
 - **The playground forge's pages:** a pull request's diff in the page,
   shared with the box's playground.
-- **The reference case's acts as stories,** once rung C passes; **the
-  box's playground taking every story;** **journeys recorded on the
-  browser playground,** with no box behind it.
+- **The reference case's acts as stories,** once rung C passes; **journeys
+  recorded on the browser playground,** with no box behind it.
 - **Phones,** once desktop browsers are well supported.
 - **The client's placeholder on its page,** in place of the frame's line
-  (section 7; `client/web/look.md`): story A's to take, once its wait
+  (section 7; `client/web/look.md`): to take once the wait
   asks for more than a line.
 - **What the start's heap grew by before its bound** (9):
   `../development/playground-memory.md` keeps two measured tables, and

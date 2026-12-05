@@ -235,26 +235,15 @@ only the steps that its run could take on any project.
   `without_records` as a peer serving a person is (skein's
   `testing/fakes/llm.md`), with `asked` as its asked scripts, `cued` as
   its system-cued scripts, `otherwise` as its fallback, and the
-  document's input rules and pace. It has no menu. A fresh Open chat's opening user message holds
-  its person's brief, whole; its system text holds its instructions
-  (smith's `domain/run-start.md`, 1.4). The chat's suggested requests are
-  therefore `asked`; the coding agent's and reviewer's briefs stay in
-  system text and are `cued`. Skein chooses a system cue first, then
-  a cue in the last user message holding text, then the fallback
-  (skein's `testing/fakes/llm.md`, 2.4). A script with `inputs` chooses
-  its turn from fresh input. Otherwise an asked script's turns count
-  the assistant messages after that user message. Tool results, the
-  waking words returned by a pending `wait` among them, keep that
-  count: the CSV chat delegates, waits, then reports landing and
-  waits again. A new user message holding text selects from its own
-  words and starts the count again. A one-turn text reply waits for
-  the person's next words; the chat stays open (above). Past a
-  script's turns the reply is "done". It reads the key file before it
-  binds, and refuses to start without it, naming the file; it accepts
-  that one credential, and refuses every other request as the provider
-  would. It serves `llm.provider`'s models, at their windows and
-  outputs; latency comes from its embedded document (sections 4 and
-  9), and its limits are `temper-fake`'s constants.
+  document's input rules and pace. It has no menu. The system cue
+  takes precedence over a request cue in the last user message holding
+  text, then the fallback (skein's `testing/fakes/llm.md`, 2.4). A rule
+  script chooses its turn from fresh input; a counted script counts
+  assistant messages after the last user message. A text reply leaves
+  an Open chat waiting for the next words. The model peer reads the key
+  file before binding and serves the configured provider's models and
+  windows, refusing other credentials. The screenplay supplies the
+  script latencies (sections 4 and 9), not the provider's deployment.
 - **`temper-box forge prepare DIRS N` on a fake forge,** a once step: its
   directory made private; `admin_token` written when absent, 20 bytes
   from the kernel's random source as 40 lowercase hexadecimal digits,
@@ -264,29 +253,13 @@ only the steps that its run could take on any project.
 - **`temper-box fake forge DIRS N`,** a long step: skein's fake forge peer,
   `without_records`, at the machine's `fake.listen`. It reads `admin_token` before it
   binds, refusing to start without it, naming the file, and leaves the
-  file for `temper-box serve`. Its embedded pace document shares the
-  standalone forge's `pace` reader (section 9) and defaults to zero for
-  Widget. The setup file still supplies the machine and repository
-  names. Its seed:
-  - *temper's admin,* `temper-admin`, a site admin of the setup's
-    routes, its one token the handover's, with every scope (skein's
-    `testing/fakes/forgejo.md`, section 1);
-  - *the owner,* its setup's, `playground` (`init.md`), a user of the
-    domain, numbered apart from the setup's accounts (skein's
-    `testing/fakes/forge.md`, section 5);
-  - *its repositories,* its setup's, `widget` on `main`, each the owner's, in the
-    protocol's `config.repositories` and the domain alike, numbered
-    from 1 in the list's order at every start, so the box's
-    `playground/widget` and the document form's `fake/widget` are each 1; on its
-    `landing` branch, one commit of `temper-fake`'s constants, its
-    files, author and time alike, so its head is the same commit at
-    every start: `../README.md`; `src/main.rs`, whose `main` prints
-    widget's table, three rows of a name and a count, the file the
-    playground's change edits; and `.forgejo/workflows/check.yml`, which
-    describes the check the fake's CI stands for and is not run;
-  - *its CI,* one passing context, `check`, with the document's pace
-    and no silence or rerun. A standalone document may instead give
-    a check a cue or name several sequential checks (section 9).
+  file for `temper-box serve`. Its Whiteboard seed comes from the same
+  screenplay as the browser's (section 4). Temper's site admin, the
+  `playground` owner and the seed repository are as in the fake's ordinary
+  document. The seed has the home tree on `main` and the three issues
+  from #12; CI runs lint, unit and end-to-end in order, at the story's
+  head-dependent pace. Standalone documents keep their own seeds and
+  pace (section 9). The separate owned-forge sample remains Widget.
 
   The bot is reconcile's, and its access to a repository the adoption's
   collaborator grant, which reaches the fake's domain (skein's
