@@ -1,6 +1,7 @@
 //! The TUI's two themes (temper/docs/design/client/tui/theme.md and temper/docs/design/client/tui/box.md).
 use crate::look;
 use alloc::boxed::Box;
+use skein_lib::List;
 use skein_ui_screen::{Align, Arrange, Border, Glyphs, Mark, Paint, Place, RegionLook, Rgb, StyleLook, Theme};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -206,23 +207,29 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
 }
 
 fn styles(palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> Box<[StyleLook]> {
-    use temper_client_view_words::look as job;
-    let &[
-        _,
-        _,
-        (_, dim),
-        (_, faint),
-        (_, accent),
-        (_, good),
-        (_, alarm),
-        (_, amber),
-        (_, code),
-        (_, keyword),
-        (_, string),
-    ] = palette;
+    let common = common_styles(palette, back);
+    let markdown = markdown_styles(palette);
+    let launchpad = launchpad_styles(palette);
+    let output = output_styles(palette);
+    let groups = [common.as_slice(), &markdown, &launchpad, &output];
+    let mut count = 0_usize;
+    for group in groups {
+        count = count.saturating_add(group.len());
+    }
+    let mut styles = List::allocated(u32::try_from(count).expect("the theme's token count fits u32"));
+    for group in groups {
+        for &row in group {
+            styles.push(row).expect("room for every token in the theme");
+        }
+    }
+    styles.into_boxed()
+}
+
+fn common_styles(palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> [StyleLook; 42] {
+    let &[_, _, (_, dim), (_, faint), (_, accent), (_, good), (_, alarm), ..] = palette;
     let star = Some(Mark { glyph: '✦', paint: fore(accent), gap: 1 });
     let bold = Paint { bold: true, ..Paint::NONE };
-    Box::new([
+    [
         style(look::STRONG, bold),
         style(look::EMPHASIS, Paint { italic: true, ..Paint::NONE }),
         style(look::TITLE, Paint { bold: true, ..fore(accent) }),
@@ -282,6 +289,13 @@ fn styles(palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> Box<[StyleLook]> {
             ..style(look::PICKED, Paint { back, ..fore(accent) })
         },
         StyleLook { align: Align::End, ..style(look::RULE_TITLE, Paint::NONE) },
+    ]
+}
+
+fn markdown_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 9] {
+    let &[_, _, (_, dim), (_, faint), (_, accent), (_, good), (_, alarm), _, (_, code), (_, keyword), (_, string)] =
+        palette;
+    [
         style(look::CODE, fore(code)),
         StyleLook {
             mark: Some(Mark { glyph: '▎', paint: fore(faint), gap: 0 }),
@@ -300,6 +314,12 @@ fn styles(palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> Box<[StyleLook]> {
             mark: Some(Mark { glyph: '▎', paint: fore(faint), gap: 1 }),
             ..style(look::QUOTE, Paint { italic: true, ..Paint::NONE })
         },
+    ]
+}
+
+fn launchpad_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 12] {
+    let &[_, _, (_, dim), (_, faint), (_, accent), (_, good), (_, alarm), (_, amber), ..] = palette;
+    [
         style(look::TAB, fore(dim)),
         style(look::TAB_OPEN, Paint { bold: true, ..fore(accent) }),
         style(look::TAB_COUNT, fore(accent)),
@@ -312,8 +332,15 @@ fn styles(palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> Box<[StyleLook]> {
         style(look::NEED_MONEY, fore(amber)),
         style(look::NEED_SIGN_OFF, fore(good)),
         style(look::NEED_OTHER, fore(dim)),
+    ]
+}
+
+fn output_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 3] {
+    use temper_client_view_words::look as job;
+    let &[_, _, (_, dim), _, _, _, (_, alarm), ..] = palette;
+    [
         style(job::OUTPUT_STDERR, Paint { underline: true, ..fore(alarm) }),
         style(job::OUTPUT_GAP, fore(dim)),
         style(job::OUTPUT_END, fore(dim)),
-    ])
+    ]
 }
