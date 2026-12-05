@@ -1,4 +1,4 @@
 +++
 settings = 'reviewer'
 +++
-Review the requested change.
+Review the change.

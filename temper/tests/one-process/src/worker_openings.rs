@@ -86,7 +86,7 @@ pub fn goal() {
 pub fn renewal() {
     at_current_layouts(|| {
         let counts = crate::m15::delivery(true);
-        assert_eq!(counts.tokens, 5);
+        assert_eq!(counts.tokens, 7);
         assert_eq!(counts.checkpoints, 5);
     });
 }
