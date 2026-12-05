@@ -1827,7 +1827,6 @@ fn delegate_change_step(
     offer: &(forge_change::Delegate, Option<forge_change::CloseAt>, Option<skein_forge::api::Commit>),
 ) {
     let (kind, close_at, catch_up_head) = offer;
-    let kept = (kind.clone(), *close_at);
     if temper_engine_domain_procedures::relay::continuing_asker(&domain.forge, task, kind.clone()) {
         let decision = append_change_replies(domain, env, task, ProcedureStep::new(StepEnd::Wait));
         domain.work.push(super::procedure_step(connector, task, step, code, decision));
@@ -1872,6 +1871,12 @@ fn delegate_change_step(
         domain.work.push(super::procedure_step(connector, task, step, code, decision));
         return;
     };
+    let recipe = match domain.forge.change(task) {
+        Some(row) => forge::change_way::delegate_recipe(row, kind, domain.forge.review_touched(row)),
+        None => None,
+    };
+    let kept =
+        temper_engine_domain_procedures::relay::AdmittingDelegate { kind: kind.clone(), close_at: *close_at, recipe };
     if let Some(pending) = domain.forge_delegating.get_mut(&(task, step)) {
         pending.delegate = Some(kept);
     } else {

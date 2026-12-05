@@ -683,11 +683,18 @@ pub(super) fn message_room(step: &ProcedureStep, batch: u32) -> u32 {
 /// A proposed step's relay is saved only after jig admits the whole step.
 #[derive(Hash, Debug)]
 pub struct ChangeStep {
-    pub delegate: Option<(change::Delegate, Option<change::CloseAt>)>,
+    pub delegate: Option<AdmittingDelegate>,
     pub relayed: Option<change::Relayed>,
     pub refusal: Option<Box<[u8]>>,
     pub released: bool,
     pub passing: Option<Passing>,
+}
+
+#[derive(Hash, Debug)]
+pub struct AdmittingDelegate {
+    pub kind: change::Delegate,
+    pub close_at: Option<change::CloseAt>,
+    pub recipe: Option<Box<[u8]>>,
 }
 
 #[derive(Hash, Debug)]

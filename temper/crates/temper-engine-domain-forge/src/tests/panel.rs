@@ -271,7 +271,10 @@ fn queue_entry_and_departure_mark_the_nearest_followers_within_the_subject_bound
         ]
     );
     // Refusing an outstanding delegate holds the queued change, taking it out.
-    outputs(&mut d, Event::Delegated { task: 51, child: 90, kind: change::Delegate::Produce, close_at: None });
+    outputs(
+        &mut d,
+        Event::Delegated { task: 51, child: 90, kind: change::Delegate::Produce, close_at: None, recipe: None },
+    );
     let got = outputs(&mut d, Event::DelegateRefused { task: 51, child: 90 });
     let Some([Request::Save { .. }, Request::Marked { tasks }, Request::Marked { tasks: status }]) =
         got.last_chunk::<3>()

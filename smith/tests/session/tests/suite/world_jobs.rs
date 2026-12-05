@@ -50,7 +50,7 @@ fn done() -> Turn {
 }
 
 fn script(cue: &[u8], turns: Vec<Turn>) -> Script {
-    Script { cue: bytes(cue), turns: turns.into() }
+    Script { pace: None, cue: bytes(cue), turns: turns.into() }
 }
 
 fn story_world(scripts: Box<[Script]>) -> World {

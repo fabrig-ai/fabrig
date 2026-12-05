@@ -286,6 +286,7 @@ pub struct StockWay {
 pub struct WayChange {
     pub into: Into,
     pub producer: Option<GateCharter>,
+    pub producer_recipe: Option<Name>,
     pub handed: bool,
     pub producer_llm: Option<WayLlm>,
     pub questions: Questions,

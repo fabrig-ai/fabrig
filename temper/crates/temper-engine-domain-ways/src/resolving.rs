@@ -147,6 +147,7 @@ pub fn resolve(input: &Resolving<'_>, way: &Way) -> Result<Resolved, Unresolved>
     }
     Ok(Resolved {
         recipes: Recipes {
+            origin: None,
             name: input.name.clone(),
             shown: way.headline.clone(),
             source: input.source.clone(),
@@ -177,6 +178,7 @@ pub fn resolve_chat(input: &Resolving<'_>, chat: &Recipe) -> Result<Resolved, Un
     let classes = write_classes(&Classes { items: Box::default(), sets: Box::default() });
     Ok(Resolved {
         recipes: Recipes {
+            origin: None,
             name: chat.name.clone(),
             shown: Box::new([]),
             source: input.source.clone(),

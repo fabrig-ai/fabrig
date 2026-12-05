@@ -96,7 +96,7 @@ pub fn read(facts: &Facts<'_>) -> Result<Option<Demo>, Refusal> {
         Ok(path) => path,
         Err(what) => return Err(read::kind(&p, what)),
     };
-    let llm = llm::Document::checked(listen, key, None, models, scripts()?, &p)?;
+    let llm = llm::Document::embedded(listen, key, models, decode_scripts(SCRIPTS)?);
     Ok(Some(Demo { llm, provider: 3 }))
 }
 
@@ -104,40 +104,16 @@ pub fn read(facts: &Facts<'_>) -> Result<Option<Demo>, Refusal> {
 #[expect(clippy::disallowed_macros, reason = "the playground's scripts are the binary's constant")]
 pub const SCRIPTS: &[u8] = include_bytes!("demo/scripts.json");
 
+/// The stock box's commit-check pace; the setup still names the forge and repositories.
+#[expect(clippy::disallowed_macros, reason = "the playground's pace is the binary's constant")]
+pub const FORGE_PACE: &[u8] = include_bytes!("demo/forge-pace.json");
+
 pub fn scripts() -> Result<api::Scripts, Refusal> {
-    decode_scripts(SCRIPTS)
+    Ok(decode_scripts(SCRIPTS)?.into_scripts())
 }
 
-pub(crate) fn decode_scripts(bytes: &[u8]) -> Result<api::Scripts, Refusal> {
-    let document = read::document(bytes)?;
-    let document = &document;
-    let lp = Path::root().member(b"demo");
-    let mut o = read::object(document, 0, &lp)?;
-    let asked_at = read::required(&mut o, document, b"asked", &lp)?;
-    let cued_at = o.member(document, b"cued");
-    let otherwise_at = read::required(&mut o, document, b"otherwise", &lp)?;
-    read::finish(o, document, &lp)?;
-    let asked = llm::scripts(document, asked_at, &lp.member(b"asked"))?;
-    let cp = lp.member(b"cued");
-    let cued = match cued_at {
-        Some(at) => llm::scripts(document, at, &cp)?,
-        None => Box::new([]),
-    };
-    let count = asked.len().checked_add(cued.len()).expect("two bounded script lists");
-    if count > usize::try_from(crate::ENTRIES).expect("sixteen scripts") {
-        return Err(read::why(&cp, b"past its bound"));
-    }
-    for (index, script) in cued.iter().enumerate() {
-        for previous in &asked {
-            if previous.cue == script.cue {
-                return Err(read::why(&read::index(&cp, index).member(b"cue"), b"must be unique"));
-            }
-        }
-    }
-    let scripts =
-        api::Scripts { cued, asked, otherwise: llm::turns(document, otherwise_at, &lp.member(b"otherwise"))? };
-    llm::check_scripts(&scripts, &lp.member(b"otherwise"))?;
-    Ok(scripts)
+pub(crate) fn decode_scripts(bytes: &[u8]) -> Result<llm::EmbeddedScripts, Refusal> {
+    llm::embedded_scripts(bytes, &Path::root().member(b"demo"))
 }
 fn unique_listen(listen: SocketAddr, facts: &Facts<'_>, p: &Path) -> Result<(), Refusal> {
     if facts.listeners.contains(&listen) {

@@ -9,8 +9,9 @@ pub const READ: u32 = 4096;
 pub const SEND: u32 = 4096;
 pub const HEADERS: u32 = 32;
 pub const BUFFER: u32 = 32_768;
-// Smallest power of two holding a full fake git tree (710,928 bytes in the answer).
-pub const FORGE_BODY: u32 = 1 << 20;
+// Holds a full Forgejo Git tree (2,825,856 bytes in a one-object answer).
+pub const FORGE_BODY: u32 = 3 << 20;
+pub(crate) const GITHUB_BODY: u32 = 1 << 20;
 pub const JSON_DEPTH: u32 = 32;
 pub const MODEL_CEILING: u32 = 16_384;
 pub const PATH_BYTES: u32 = 4096;

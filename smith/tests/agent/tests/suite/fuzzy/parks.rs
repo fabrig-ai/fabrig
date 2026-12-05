@@ -85,11 +85,13 @@ fn scripts(draw: Draw, charter: &run::Charter) -> Box<[Script]> {
         _ => unreachable!("park kind from KINDS"),
     };
     let mut scripts = vec![Script {
+        pace: None,
         cue: charter.brief.sections[0].text.clone(),
         turns: opening.into_iter().chain([finish()]).collect(),
     }];
     if draw.kind == SUB_AGENT_KEPT {
         scripts.push(Script {
+            pace: None,
             cue: CHILD_CUE.into(),
             turns: Box::new([
                 batch([call(b"shell", br#"{"command":"park command"}"#)]),

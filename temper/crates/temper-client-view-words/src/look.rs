@@ -1970,9 +1970,17 @@ pub const NAMES: Names<'static> = Names {
         b"temper-work-day-time",
         b"temper-work-day-check",
         b"temper-work-day-title",
-        b"temper-work-day-milestone",
+        b"temper-work-day-inside",
         b"temper-work-day-commit",
         b"temper-work-day-fold",
+        b"temper-flight-way-1",
+        b"temper-flight-way-2",
+        b"temper-flight-way-3",
+        b"temper-flight-way-4",
+        b"temper-flight-way-5",
+        b"temper-flight-way-6",
+        b"temper-flight-way-other",
+        b"temper-flight-recipe",
     ],
     regions: &[b"temper-link"],
 };
@@ -2764,9 +2772,18 @@ pub const WORK_DAY_ROW: Style = Style { owner: owner(), token: 1155 };
 pub const WORK_DAY_TIME: Style = Style { owner: owner(), token: 1156 };
 pub const WORK_DAY_CHECK: Style = Style { owner: owner(), token: 1157 };
 pub const WORK_DAY_TITLE: Style = Style { owner: owner(), token: 1158 };
-pub const WORK_DAY_MILESTONE: Style = Style { owner: owner(), token: 1159 };
+pub const WORK_DAY_INSIDE: Style = Style { owner: owner(), token: 1159 };
 pub const WORK_DAY_COMMIT: Style = Style { owner: owner(), token: 1160 };
 pub const WORK_DAY_FOLD: Style = Style { owner: owner(), token: 1161 };
+
+pub const FLIGHT_WAY_1: Style = Style { owner: owner(), token: 1032 };
+pub const FLIGHT_WAY_2: Style = Style { owner: owner(), token: 1033 };
+pub const FLIGHT_WAY_3: Style = Style { owner: owner(), token: 1034 };
+pub const FLIGHT_WAY_4: Style = Style { owner: owner(), token: 1035 };
+pub const FLIGHT_WAY_5: Style = Style { owner: owner(), token: 1036 };
+pub const FLIGHT_WAY_6: Style = Style { owner: owner(), token: 1037 };
+pub const FLIGHT_WAY_OTHER: Style = Style { owner: owner(), token: 1038 };
+pub const FLIGHT_RECIPE: Style = Style { owner: owner(), token: 1039 };
 
 #[cfg(test)]
 mod tests {

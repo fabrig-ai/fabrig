@@ -271,6 +271,7 @@ fn a_tracked_task_reads_its_report_and_line_and_opens_its_inbox() {
                 requester: Some(task.requester),
                 label: Some(task.label),
                 tracked: Some(true),
+                work_roots: false,
                 order: c::QueryOrder::Number,
                 root: None,
                 parent: None,

@@ -94,6 +94,7 @@ fn provider_world(account: Option<u32>, held: Option<Grant>) -> World {
         ..smith_domain_fixtures::start(Token::new(1), charter)
     });
     let scripts = Box::new([Script {
+        pace: None,
         cue: b"@report".as_slice().into(),
         turns: Box::new([smith_agent_world::fixture::calls(
             Box::new([Line::Call {

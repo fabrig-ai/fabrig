@@ -73,8 +73,7 @@ pub enum Word {
     MsFoldFailed,
     MsFoldClosed,
     MsLastDone,
-    WorkInMilestone,
-    WorkMilestoneComplete,
+    WorkInsidePiece,
 
     MsTag,
     MsTagTerminal,
@@ -941,6 +940,7 @@ pub enum Word {
     WorkChatTag,
     WorkRedOne,
     WorkRedMany,
+    WorkFromChat,
     WorkWithYou,
     WorkChatTitle,
     WorkAChatWithYou,
@@ -2741,7 +2741,7 @@ const PHRASES: u32 = 3272;
 // Project name refusals add seven literal segments.
 const SEGMENTS: u32 = 6093;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 75654;
+const ENGLISH_BYTES: u32 = 75662;
 const ALL: [Word; 2508] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
@@ -2770,8 +2770,7 @@ const ALL: [Word; 2508] = [
     Word::MsFoldFailed,
     Word::MsFoldClosed,
     Word::MsLastDone,
-    Word::WorkInMilestone,
-    Word::WorkMilestoneComplete,
+    Word::WorkInsidePiece,
     Word::MsTag,
     Word::MsTagTerminal,
     Word::MsComplete,
@@ -3624,6 +3623,7 @@ const ALL: [Word; 2508] = [
     Word::WorkChatTag,
     Word::WorkRedOne,
     Word::WorkRedMany,
+    Word::WorkFromChat,
     Word::WorkWithYou,
     Word::WorkChatTitle,
     Word::WorkAChatWithYou,
@@ -6057,6 +6057,7 @@ impl Word {
             Self::WorkChatTag => 4671,
             Self::WorkRedOne => 10400,
             Self::WorkRedMany => 10401,
+            Self::WorkFromChat => 10402,
             Self::WorkWithYou => 4673,
             Self::WorkChatTitle => 4674,
             Self::WorkAChatWithYou => 4676,
@@ -6105,8 +6106,7 @@ impl Word {
             Self::MsFoldFailed => 9762,
             Self::MsFoldClosed => 9763,
             Self::MsLastDone => 9764,
-            Self::WorkInMilestone => 9765,
-            Self::WorkMilestoneComplete => 9766,
+            Self::WorkInsidePiece => 9765,
             Self::MsTag => 9730,
             Self::MsTagTerminal => 9731,
             Self::MsComplete => 9732,
@@ -8966,6 +8966,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkChatTag => (&[b"chat"], &[]),
         Word::WorkRedOne => (&[b"1 red"], &[]),
         Word::WorkRedMany => (&[b"", b" reds"], &[Number]),
+        Word::WorkFromChat => (&[b" \xc2\xb7 from your chat \xe2\x80\x9c", b"\xe2\x80\x9d"], &[Name]),
         Word::WorkWithYou => (&[b"with you"], &[]),
         Word::WorkChatTitle => (&[b"\xe2\x80\x9c", b"\xe2\x80\x9d"], &[Name]),
         Word::WorkAChatWithYou => (&[b"a chat with you"], &[]),
@@ -9076,8 +9077,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::MsFoldFailed => (&[b"", b" failed"], &[Number]),
         Word::MsFoldClosed => (&[b"", b" closed"], &[Number]),
         Word::MsLastDone => (&[b"", b", the last at ", b""], &[Name, Name]),
-        Word::WorkInMilestone => (&[b"in ", b""], &[Name]),
-        Word::WorkMilestoneComplete => (&[b"in ", b", now complete"], &[Name]),
+        Word::WorkInsidePiece => (&[b"in ", b""], &[Name]),
         Word::MsTag => (&[b"milestone"], &[]),
         Word::MsTagTerminal => (&[b"milestone \xc2\xb7 "], &[]),
         Word::MsComplete => (&[b"complete"], &[]),

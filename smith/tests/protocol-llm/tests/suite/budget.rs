@@ -15,6 +15,7 @@ const FINISH_REPORT: &[u8] = br#"{"form":"report","text":"Native answer.","field
 
 fn script() -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"@report".as_slice().into(),
         turns: Box::new([
             smith_protocol_llm_world::fixture::says(
@@ -91,6 +92,7 @@ fn served_turn(dialect: Dialect, requested: &[u8], multiplier: u64, served: Opti
         lines.push(Line::Call { name: b"finish".as_slice().into(), arguments: FINISH_REPORT.into() });
     }
     let scripts = Box::new([Script {
+        pace: None,
         cue: b"@report".as_slice().into(),
         turns: Box::new([Turn { lines: lines.into_boxed_slice(), finish, tokens: 20 }]),
     }]);

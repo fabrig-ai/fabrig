@@ -2640,6 +2640,7 @@ fn progress_goals() -> [c::TaskLine; 2] {
 fn five_progress_pieces(status: w::ProjectStatus) -> d::Domain {
     let mut changes = f::home::empty_changes();
     changes.landed_default = List::from_boxed(Box::new([w::ChangesLanded {
+        work: None,
         task: LANDED_PROGRESS_CHANGE,
         title: b"Fix fit".as_slice().into(),
         at: STATUS_NOW - STATUS_MINUTE,
@@ -2992,7 +2993,7 @@ fn home_progress_draws_grouping_rows_only_in_the_browser() {
 }
 
 fn latest_home() -> d::Domain {
-    const SETTINGS_GOAL: u64 = 812;
+    const SETTINGS_PIECE: u64 = 812;
     const SAVE_CHANGE: u64 = 901;
     const SAVE_FOLLOWUP: u64 = 902;
     const FOOT_CHANGE: u64 = 905;
@@ -3002,12 +3003,16 @@ fn latest_home() -> d::Domain {
     const AT_1807: u64 = STATUS_NOW + (18 * 60 + 7) * STATUS_MINUTE;
     const AT_1805: u64 = STATUS_NOW + (18 * 60 + 5) * STATUS_MINUTE;
     const ONE_START: u32 = 1;
-    let settings = w::ChangeFrom { task: SETTINGS_GOAL, title: b"Settings saving".as_slice().into() };
+    let settings = w::WorkLanding {
+        piece: w::ChangeFrom { task: SETTINGS_PIECE, title: b"Settings saving".as_slice().into() },
+        inside: None,
+    };
     let save = w::ChangesLanded {
+        work: Some(settings),
         task: SAVE_FOLLOWUP,
         title: b"Persist settings".as_slice().into(),
         at: AT_1819,
-        goal: Some(settings),
+        goal: None,
         chat: None,
         milestone: None,
         signed: List::with_capacity(0),
@@ -3019,7 +3024,7 @@ fn latest_home() -> d::Domain {
         task: FOOT_CHANGE,
         at: AT_1805,
         title: b"Fix the foot".as_slice().into(),
-        goal: None,
+        work: None,
         ..save.clone()
     };
     let changes =
@@ -3084,10 +3089,16 @@ fn latest_draws_event_marks_names_and_clocks_in_kept_rows() {
         assert_eq!(node.styles.as_slice(), &[look::HOME_EMPTY_ROW]);
         assert!(node.text.is_empty());
     }
-    let terminal = printed(&home_view_at(&root, false, wall));
-    for line in ["✓ Settings saving landed 18:19", "▸ Sign-in by link started 18:07", "✓ Fix the foot landed 18:05"]
-    {
-        contains(&terminal, line);
+    let terminal = home_view_at(&root, false, wall);
+    let tree = terminal.tree();
+    let latest = styled(tree, look::HOME_LATEST);
+    let drawn = children(subtree(tree, latest.id));
+    let [_, lines @ ..] = drawn.as_ref() else { panic!("Latest has a heading") };
+    let expected = ["✓ Settings saving landed 18:19", "▸ Sign-in by link started 18:07", "✓ Fix the foot landed 18:05"];
+    assert_eq!(lines.len(), expected.len());
+    for (node, line) in lines.iter().zip(expected) {
+        assert_eq!(node.role, Role::Paragraph);
+        assert_eq!(f::nodes_text(subtree(tree, node.id)).as_ref(), line.as_bytes());
     }
 }
 
@@ -3597,9 +3608,9 @@ fn work_tile_goal(
     attention: Option<w::Attention>,
 ) -> c::TaskLine {
     let mut line = progress_goal(task, b"Preferences", phase);
-    line.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part_with_closing(
-        None, None, false, attention, closing,
-    )]));
+    temper_fixtures::client_documents::way_root(&mut line, b"goal");
+    let reds = if let Some(w::Attention::Reds(owed)) = &attention { owed.owed } else { 0 };
+    line.parts = List::from_boxed(Box::new([super::work::work_part(attention, closing, reds)]));
     line
 }
 
@@ -3796,7 +3807,24 @@ fn dashboard_work_fades_a_signal_row_without_accenting_the_tile() {
         attention: w::Attention::ForgeHeld(w::AttentionForgeHeld { since: STATUS_NOW, hold: w::Hold::Repairs }),
     }]));
     f::home::deliver_changes(&mut page.root, page.changes, &panel);
+    let mut held = work_tile_goal(TILE_WORK, c::ChipPhase::Active(c::RunStage::Idle), w::GoalClosing::None, None);
+    temper_fixtures::client_documents::way_root(&mut held, b"change");
+    deliver(
+        &mut page.root,
+        page.work,
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            rows: List::from_boxed(Box::new([held])),
+            more: false,
+            ended_mark: 0,
+            live_tail: None,
+        })),
+    );
     check_work_styles(&status_view(&page.root, true), &[(WORK_STUCK_TITLE, &[STATE, SIGNAL])], true);
+    deliver(
+        &mut page.root,
+        page.work,
+        c::Delivery::Tasks(Box::new(c::Tasks { rows: List::uncapped(), more: false, ended_mark: 0, live_tail: None })),
+    );
     f::home::deliver_changes(&mut page.root, page.changes, &f::home::empty_changes());
     let mut view = status_view(&page.root, true);
     check_tile(&mut view, "Work", "0", &["stuck 0"], WORK_ADDRESS, true);
@@ -4484,6 +4512,7 @@ fn dashboard_redraws_the_rolling_landed_tile_each_local_hour() {
             changes
                 .landed_default
                 .push(w::ChangesLanded {
+                    work: None,
                     task,
                     title: b"Track the day".as_slice().into(),
                     at,

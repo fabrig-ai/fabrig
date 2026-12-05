@@ -711,7 +711,7 @@ fn task_cancel_keeps_the_handover_and_its_question_until_it_lands() {
 const CHAT_PERSON: u64 = 1;
 const PERSON_ANSWER: &[u8] = b"Keep the new behaviour";
 
-fn close_handover(world: &mut World, chat: u64) {
+pub(super) fn close_handover(world: &mut World, chat: u64) {
     let chat_number = chat.to_string();
     let printed = tier_task_show::call(world, &close_args(chat_number.as_bytes()), false, ctl_act);
     assert_eq!(printed.status, 0, "{printed:?}");

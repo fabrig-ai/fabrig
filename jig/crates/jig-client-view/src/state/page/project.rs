@@ -74,6 +74,7 @@ impl ProjectPage {
                 phase: None,
                 executor: None,
                 tracked: None,
+                work_roots: false,
                 order: contract::QueryOrder::Changed,
             },
             notes: List::with_capacity(rows),
@@ -106,6 +107,7 @@ impl ProjectPage {
             phase: None,
             executor: None,
             tracked: None,
+            work_roots: false,
             order: contract::QueryOrder::Changed,
         };
         self.notes.clear();

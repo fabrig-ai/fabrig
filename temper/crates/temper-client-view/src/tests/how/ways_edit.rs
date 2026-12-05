@@ -60,7 +60,7 @@ impl World {
         );
         up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
         let out = event(&mut root, d::Event::Went { place: d::Place::Address(address) });
-        let wanted = pages::project_ways::watch(f::PROJECT, &f::domain_limits().forge).unwrap();
+        let wanted = pages::project_ways::watch(f::PROJECT, &limits.forge).unwrap();
         let watch = out
             .iter()
             .find_map(|request| {

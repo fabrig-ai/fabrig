@@ -484,6 +484,7 @@ pub(crate) fn offer_scripts(
     let (original, changed) = readme_text(readme, edit);
     Box::new([
         Script {
+            pace: None,
             cue: cue.into(),
             turns: Box::new([
                 call(b"deliver", &json!({"way":"change","title":REQUESTED,"body":coding})),
@@ -496,6 +497,7 @@ pub(crate) fn offer_scripts(
             ]),
         },
         Script {
+            pace: None,
             cue: coding.as_bytes().into(),
             turns: Box::new([
                 call(b"read", &json!({"path":"README.md"})),
@@ -503,7 +505,7 @@ pub(crate) fn offer_scripts(
                 call(b"finish", &change_result()),
             ]),
         },
-        Script { cue: REVIEW_WORDS.as_bytes().into(), turns: Box::new([call(b"finish", &verdict())]) },
+        Script { pace: None, cue: REVIEW_WORDS.as_bytes().into(), turns: Box::new([call(b"finish", &verdict())]) },
     ])
 }
 

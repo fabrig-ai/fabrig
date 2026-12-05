@@ -176,6 +176,7 @@ fn history_edge(provider: skein_llm::Provider) {
 
 fn scripts(system: &[u8]) -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: system.into(),
         turns: Box::new([smith_protocol_llm_world::fixture::says(
             Box::new([Line::Text { text: b"done".as_slice().into() }]),

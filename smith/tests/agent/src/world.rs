@@ -2791,6 +2791,7 @@ mod bridge_tests {
             ..smith_domain_fixtures::start(Token::new(71), charter)
         });
         let scripts = Box::new([Script {
+            pace: None,
             cue: b"@hosttools".as_slice().into(),
             turns: Box::new([
                 crate::fixture::calls(

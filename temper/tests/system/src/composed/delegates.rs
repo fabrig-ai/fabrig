@@ -29,6 +29,7 @@ pub fn survey_delegation(model: u8) -> Script {
         "authority":{"tools":2,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":100},"notes":0}
     }]})).expect("survey fixture");
     Script {
+        pace: None,
         cue: b"@system".as_slice().into(),
         turns: Box::new([super::call(b"delegate", &arguments), super::call(b"wait", b"{}")]),
     }

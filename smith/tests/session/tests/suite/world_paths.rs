@@ -21,7 +21,7 @@ fn call(name: &[u8], arguments: &[u8]) -> Turn {
 }
 
 fn script(turns: Vec<Turn>) -> Box<[Script]> {
-    Box::new([Script { cue: bytes(SYSTEM), turns: turns.into() }])
+    Box::new([Script { pace: None, cue: bytes(SYSTEM), turns: turns.into() }])
 }
 
 fn scripted_results(settings: &Settings, mut turns: Vec<Turn>) -> Vec<(Box<[u8]>, bool)> {

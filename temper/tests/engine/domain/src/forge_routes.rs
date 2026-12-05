@@ -1970,6 +1970,8 @@ impl World {
                 .collect(),
             labels: Box::new([]),
             checks: raw::Checks {
+                sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts: if let Some(contexts) = timing.ci_contexts {
                     contexts.iter().map(|context| Box::from(*context)).collect()

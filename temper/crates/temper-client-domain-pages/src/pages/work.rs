@@ -2,10 +2,12 @@
 
 pub(super) mod expand;
 pub mod recent;
+pub(super) mod roots;
 mod state;
-pub use expand::{GoalTask, GoalTaskState, GoalTasks};
+pub use expand::{DirectTask, DirectTaskState, DirectTasks};
+pub use roots::{Flight, Piece, flight, flight_refusals};
 pub(super) mod status;
-pub use state::{WorkState, state};
+pub use state::WorkState;
 pub use status::Branch;
 
 use crate::pages::{Budget, Root, attention};
@@ -17,6 +19,11 @@ use core::cmp::Reverse;
 use jig_client::contract as c;
 use skein_lib::{Duration, List, Map, Set, Wall};
 use temper_client_protocol_wire::v1 as w;
+
+/// A way starts a piece at its own work root, not at a conversation.
+pub(crate) const fn is_piece(task: u64, work: u64, has_recipes: bool, conversation: bool) -> bool {
+    task == work && has_recipes && !conversation
+}
 
 /// The lists and drawn milestones read for Work.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -122,45 +129,6 @@ pub struct Progress {
     pub done: u32,
     pub live: u32,
     pub waiting: u32,
-}
-
-/// The already-held direct summary, independent of any opened rows.
-#[must_use]
-pub fn progress(root: &dyn Root, item: Item) -> Option<Progress> {
-    let pages = root.pages();
-    match item {
-        Item::Goal(task) => {
-            let goals = pages.goals()?;
-            let live = goals.live_tasks(task)?;
-            let rows = match goals.live(root.client()) {
-                Some(rows) => rows.as_slice(),
-                None => &[],
-            };
-            for rows in [rows, goals.ended()] {
-                for row in rows {
-                    if row.chip.task == task {
-                        let total = row.delegates_total;
-                        let done = row.delegates_done;
-                        return (live <= total.checked_sub(done)?).then_some(Progress {
-                            total,
-                            done,
-                            live,
-                            waiting: 0,
-                        });
-                    }
-                }
-            }
-            None
-        }
-        Item::Milestone(task) => {
-            let milestone = pages.milestones()?.milestone(task)?;
-            let totals = milestone.totals.as_ref()?;
-            let total = totals.done.checked_add(totals.failed)?.checked_add(totals.closed)?.checked_add(totals.live)?;
-            let waiting = milestone.waiting_goals?;
-            Some(Progress { total, done: totals.done, live: totals.live.checked_sub(waiting)?, waiting })
-        }
-        Item::Change(_) | Item::Chat(_) => None,
-    }
 }
 
 /// A card's changes by queue place then newest landing, or a milestone's live goal lines.
@@ -286,24 +254,6 @@ pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
     let week_start = Wall::from_nanos(wall.as_nanos().saturating_sub(LANDED_THIS_WEEK.as_nanos()));
     work.landed = landed_this_week(&facts.landed_default, week_start, wall);
     work
-}
-
-/// Place Work's cards when the lists have answered; the 24-hour rows have their own input.
-#[must_use]
-pub fn flight(root: &dyn Root, project: u32) -> Option<List<Card>> {
-    let (_, cards) = flight_with_facts(root, project)?;
-    Some(cards)
-}
-
-/// Place Work's cards and keep the same facts for classifying their states.
-#[must_use]
-pub fn flight_with_facts(root: &dyn Root, project: u32) -> Option<(Facts, List<Card>)> {
-    let facts = gather_facts(root, project, false)?;
-    if !facts.known.all() {
-        return None;
-    }
-    let cards = flight_placements(&facts).in_flight;
-    Some((facts, cards))
 }
 
 fn flight_placements(facts: &Facts) -> Work {
@@ -644,12 +594,11 @@ pub fn signed(reader: u64, signers: &[w::ChangesSigned]) -> Option<Box<[u8]>> {
 
 /// Gather the four lists only once each has answered (client/pages/README.md, Work).
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "legacy filter and Progress lists and each landing's signers join in one facts read"
+)]
 pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
-    gather_facts(root, project, true)
-}
-
-#[expect(clippy::too_many_lines, reason = "Work joins its four lists and each landing's signers in one facts read")]
-fn gather_facts(root: &dyn Root, project: u32, history: bool) -> Option<Facts> {
     use super::changes::State;
     let goals = root.pages().goals()?;
     let milestones = root.pages().milestones()?;
@@ -728,20 +677,18 @@ fn gather_facts(root: &dyn Root, project: u32, history: bool) -> Option<Facts> {
                 })
                 .expect("one fact per change row");
         }
-        if history {
-            for row in &panel.landed_default {
-                facts
-                    .landed_default
-                    .push(Landing {
-                        task: row.task,
-                        commit: row.commit,
-                        at: Wall::from_nanos(row.at),
-                        belongs: origins(row.goal.as_ref(), row.chat.as_ref()),
-                        signed: signed(reader, row.signed.as_slice()),
-                        milestone: landed_milestone(root, row),
-                    })
-                    .expect("one fact per default-branch landing");
-            }
+        for row in &panel.landed_default {
+            facts
+                .landed_default
+                .push(Landing {
+                    task: row.task,
+                    commit: row.commit,
+                    at: Wall::from_nanos(row.at),
+                    belongs: origins(row.goal.as_ref(), row.chat.as_ref()),
+                    signed: signed(reader, row.signed.as_slice()),
+                    milestone: landed_milestone(root, row),
+                })
+                .expect("one fact per default-branch landing");
         }
     }
     if let Some(live) = chats.live(root.client()) {
@@ -832,23 +779,12 @@ fn gather_reds(facts: &mut Facts, task: u64, owed: u32) {
     }
 }
 
-/// A named milestone on the selected row, with completion only in this window.
-#[must_use]
-pub fn window_milestone(root: &dyn Root, row: &w::ChangesLanded, clock: &recent::Clock) -> Option<LandedMilestone> {
-    let mut milestone = landed_milestone(root, row)?;
-    if let Some(at) = milestone.completed
-        && clock.hour(at).is_none()
-    {
-        milestone.completed = None;
-    }
-    Some(milestone)
-}
-
 fn landed_milestone(root: &dyn Root, row: &w::ChangesLanded) -> Option<LandedMilestone> {
     row.goal.as_ref()?;
     let from = row.milestone.as_ref()?;
     let mut completed = None;
-    if let Some(milestone) = root.pages().milestones()?.milestone(from.task)
+    if let Some(milestones) = root.pages().milestones()
+        && let Some(milestone) = milestones.milestone(from.task)
         && let Some(totals) = &milestone.totals
         && let Some(ended) = &totals.ended
         && let Some(landing) = &totals.last_landing

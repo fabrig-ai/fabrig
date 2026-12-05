@@ -62,7 +62,7 @@ fn sources_seed_their_trees_branches_and_catalogue() {
             Ok(skein_fake_forge_domain::api::Permission::Read),
             "the site admin can fetch the catalogue source for migration"
         );
-        assert!(skein_fake_forge_forgejo::valid(&crate::wire::forge_limits(), &config));
+        assert!(skein_fake_forge_forgejo::valid(&crate::forge::git_limits(), &config));
         assert_eq!(
             forge.domain.metadata(&source.repository).expect("seeded repository").default_branch.as_ref(),
             b"trunk"
@@ -104,13 +104,17 @@ fn sources_fill_the_remaining_repository_capacity() {
     let mut value = fixture();
     value["sources"] = sources(SOURCE_COUNT);
     let document = decode(&value).expect("sources fit remaining repository slots");
-    let (forge, config) = document.seed(7);
+    let (mut forge, config) = document.seed(7);
     assert_eq!(config.sources.len(), usize::try_from(SOURCE_COUNT).expect("count fits"));
     assert_eq!(config.repositories.len(), crate::ENTRIES);
     for source in &config.sources {
         assert!(forge.domain.branch(&source.repository, b"trunk").is_some());
         assert!(forge.domain.branch(&source.repository, b"topic").is_some());
     }
+    assert_eq!(
+        skein_fake_forge_domain::create_empty_repository(&mut forge.domain, &forge.config, b"person/extra", 1),
+        Err(skein_fake_forge_domain::api::Error::Full)
+    );
 }
 
 #[test]

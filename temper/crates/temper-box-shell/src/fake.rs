@@ -366,6 +366,7 @@ fn forge_document(
     source: &Source,
     seed: u64,
     created: &mut Created,
+    setup_pace: &[u8],
 ) -> Result<(forge::Document, [u8; 40]), String> {
     match source {
         Source::Demo { .. } => unreachable!("forge has document and setup forms"),
@@ -395,7 +396,9 @@ fn forge_document(
                 .ok()
                 .filter(|bytes: &[u8; 40]| bytes.iter().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b)))
                 .ok_or_else(|| format!("{}: expected 40 lowercase hexadecimal digits", path.display()))?;
-            Ok((forge::Document::fake(fake, path.as_os_str().as_bytes()), token))
+            let document = forge::Document::fake_paced(fake, path.as_os_str().as_bytes(), setup_pace)
+                .map_err(|why| format!("demo/forge-pace.json: {}", String::from_utf8_lossy(&why.line())))?;
+            Ok((document, token))
         }
     }
 }
@@ -552,7 +555,8 @@ fn admit<D: Inputs>(
             (Peer::Llm(peer), None, observations, writer, buffer)
         }
         Kind::Forge => {
-            let (document, token) = forge_document(inputs, &arguments.source, arguments.seed, created)?;
+            let (document, token) =
+                forge_document(inputs, &arguments.source, arguments.seed, created, temper_fake::demo::FORGE_PACE)?;
             let (mut peer, shared) =
                 forge::peer(&document, &token, arguments.seed).map_err(|why| format!("peer: {why:?}"))?;
             if let Some(path) = &arguments.state {

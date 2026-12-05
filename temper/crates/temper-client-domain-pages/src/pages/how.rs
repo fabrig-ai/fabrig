@@ -615,6 +615,7 @@ impl Open {
             parts: List::with_capacity(0),
             project: Some(project),
             label: Some(3),
+            work_roots: false,
             order: c::QueryOrder::Number,
             requester: None,
             root: None,

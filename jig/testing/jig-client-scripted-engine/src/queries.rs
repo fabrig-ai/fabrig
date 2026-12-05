@@ -20,6 +20,7 @@ pub(crate) fn selects(query: &TaskQuery, task: &Task) -> bool {
         && query.phase.map_or(phase != PhaseClass::Ended, |v| v == phase)
         && query.executor.is_none_or(|v| v == executor)
         && query.tracked.is_none_or(|v| v == task.priority.is_some())
+        && (!query.work_roots || (task.work != 0 && task.work == task.chip.task && task.recipes.is_some()))
 }
 pub(crate) fn line<'a>(
     task: &Task,

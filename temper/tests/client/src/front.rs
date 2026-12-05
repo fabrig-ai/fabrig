@@ -137,6 +137,8 @@ pub enum HostAnswer {
 #[derive(Clone, Copy)]
 enum LandingMode {
     Change,
+    StockChange,
+    Work { second_subject: u64 },
     CopyChat,
     Settings,
     Goal,
@@ -1578,6 +1580,16 @@ impl Joint {
     pub fn with_change_approval(seed: u64, limits: &client::Limits) -> Self {
         Self::change_landing(seed, limits, None, LandingMode::Change, true, None, None)
     }
+    /// The approval case with Work's parts and two authorized readers.
+    #[must_use]
+    pub fn with_work_approval(seed: u64, limits: &client::Limits, second_subject: u64) -> Self {
+        Self::change_landing(seed, limits, None, LandingMode::Work { second_subject }, true, None, None)
+    }
+    /// The stock change way, with the floor's review and an unmet human approval.
+    #[must_use]
+    pub fn with_stock_change_work(seed: u64, limits: &client::Limits) -> Self {
+        Self::change_landing(seed, limits, None, LandingMode::StockChange, true, None, None)
+    }
     /// Settings and a following change through the same joined engine.
     #[must_use]
     pub fn with_settings_changes(seed: u64, limits: &client::Limits) -> Self {
@@ -1615,6 +1627,18 @@ impl Joint {
         let tree_tasks = CHANGE_DESCENDANTS + if goal { 2 } else { 1 };
         let [(bootstrap, engine_limits), (config, _)] = std::array::from_fn(|_| {
             let (mut config, mut limits) = Self::procedure_config(seed);
+            if let LandingMode::Work { second_subject } = mode {
+                limits.streams = 2; // Two independent readers of the same Work.
+                limits.people.initial_owners = 2;
+                config.core.parts = temper_engine_domain_forge::parts::kinds(fixtures::FORGE);
+                config.core.owners = Box::new([
+                    config.core.owners[0].clone(),
+                    jig_domain_people::InitialOwner {
+                        project: 1,
+                        identity: temper_engine_domain_forge::user_key(fixtures::FORGE, second_subject),
+                    },
+                ]);
+            }
             if let Some(grace) = unknown_grace {
                 limits.forge.change_policy.unknown_grace = grace;
             }
@@ -1703,7 +1727,10 @@ impl Joint {
             limits.tasks.tree_tasks = tree_tasks;
             limits.tasks.depth = rules.ceiling.delegation.depth;
             limits.tasks.parameters = 5;
-            if matches!(mode, LandingMode::Change | LandingMode::Goal) {
+            if matches!(
+                mode,
+                LandingMode::Change | LandingMode::StockChange | LandingMode::Work { .. } | LandingMode::Goal
+            ) {
                 fixtures::configure_work_ways(&mut config, &mut limits);
                 limits.tasks.holdings = limits.tasks.holdings.max(3);
                 limits.authority.writes = limits.authority.writes.max(2);
@@ -1725,6 +1752,10 @@ impl Joint {
             limits.tasks.executor_kinds = limits.authority.executors;
             limits.tasks.charters = 4;
             Self::landing_reviewer(&mut config);
+            if matches!(mode, LandingMode::StockChange) {
+                config.core.defaults.charters[0].name = Some(b"implementer".as_slice().into());
+                config.core.parts = temper_engine_domain_forge::parts::kinds(connector);
+            }
             if matches!(mode, LandingMode::CopyChat) {
                 fixtures::configure_copy_chat(&mut config, &mut limits);
             }

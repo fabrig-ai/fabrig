@@ -337,6 +337,7 @@ fn anthropic_all_usage_signed_and_redacted_replay_continue_exactly() {
 
 fn correction_script() -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"@hosttools".as_slice().into(),
         turns: Box::new([
             smith_protocol_llm_world::fixture::calls(
@@ -512,6 +513,7 @@ const DISPLAY_ITEM: &[u8] = br#"{"id":"rs_c","type":"reasoning","encrypted_conte
 
 fn display_turns(reasoning: &[u8]) -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"@hosttools".as_slice().into(),
         turns: Box::new([
             smith_protocol_llm_world::fixture::calls(

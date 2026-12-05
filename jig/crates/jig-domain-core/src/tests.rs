@@ -2932,6 +2932,7 @@ fn watch_subjects() -> [(&'static str, Watched, Subject); 9] {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: QueryOrder::Changed,
     };
     [
@@ -3307,6 +3308,7 @@ fn one_task_change_marks_trees_queries_and_named_chips_once() {
                 phase: None,
                 executor: None,
                 tracked: Some(true),
+                work_roots: false,
                 order: QueryOrder::Priority,
             },
         },
@@ -4793,6 +4795,7 @@ fn finishing_inspects_membership_role_and_query_visibility_without_clocks() {
                     phase: None,
                     executor: None,
                     tracked: None,
+                    work_roots: false,
                     order: QueryOrder::Priority,
                 },
             }

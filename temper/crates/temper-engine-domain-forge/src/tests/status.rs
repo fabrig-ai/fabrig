@@ -1737,6 +1737,7 @@ fn signed_landing(task: u64, at: Wall, people: &[u64]) -> LoggedLanding {
         branch: b"main".as_slice().into(),
         at,
         changes: Box::new([LoggedChange {
+            work: None,
             fixes: Box::new([]),
             goal: None,
             milestone: None,
@@ -1847,6 +1848,7 @@ fn its_words_say_what_landed_since_the_brief() {
                 branch: if n == 22 { b"temper/goal/5".as_slice() } else { b"main".as_slice() }.into(),
                 at: after(u64::from(n)),
                 changes: Box::new([LoggedChange {
+                    work: None,
                     fixes: Box::new([]),
                     goal: if n == 23 { Some(812) } else { None },
                     milestone: None,

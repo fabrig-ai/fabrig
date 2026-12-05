@@ -3,11 +3,43 @@
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
-/// Memory-only task names on changes rows (client/forge/records.md, Where each row came from).
+/// Bounded task names on changes rows (client/forge/records.md, Where each row came from).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeFrom {
     pub task: u64,
     pub title: Box<[u8]>,
+}
+
+/// The piece a landed change belongs to, and its nearest enclosing piece.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WorkLanding {
+    pub piece: ChangeFrom,
+    pub inside: Option<ChangeFrom>,
+}
+
+impl WorkLanding {
+    /// Names supplied at registration by Jig, not by a later task read.
+    #[expect(clippy::manual_map, reason = "the projection spells out optional facts without closures")]
+    pub fn from_context(context: &jig_domain_core_vocabulary::tasks::RunContext) -> Option<Self> {
+        let (piece, enclosing) = context.work_lineage.split_first()?;
+        if context.work_root != Some(piece.task) || piece.flags.conversation {
+            return None;
+        }
+        let inside = match enclosing.first() {
+            Some(row) => Some(ChangeFrom { task: row.task, title: row.title.clone() }),
+            None => None,
+        };
+        Some(Self { piece: ChangeFrom { task: piece.task, title: piece.title.clone() }, inside })
+    }
+}
+
+pub(crate) fn work_title_bytes(work: Option<&WorkLanding>) -> usize {
+    let Some(work) = work else { return 0 };
+    let inside = match &work.inside {
+        Some(row) => row.title.len(),
+        None => 0,
+    };
+    work.piece.title.len().saturating_add(inside)
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -78,6 +110,7 @@ pub struct ChangesQueued {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangesLanded {
+    pub work: Option<WorkLanding>,
     pub goal: Option<ChangeFrom>,
     pub chat: Option<ChangeFrom>,
     pub milestone: Option<ChangeFrom>,

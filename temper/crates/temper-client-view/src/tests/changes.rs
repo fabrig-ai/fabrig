@@ -63,6 +63,7 @@ fn panel(queues: &[w::ChangesQueue], more: u32, landed: bool, landing: &[u8]) ->
     if landed {
         recent
             .push(w::ChangesLanded {
+                work: None,
                 goal: None,
                 chat: None,
                 milestone: None,

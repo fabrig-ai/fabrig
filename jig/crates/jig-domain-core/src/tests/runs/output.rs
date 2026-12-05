@@ -165,6 +165,7 @@ fn a_written_record_marks_only_its_task_subject() {
                 phase: None,
                 executor: None,
                 tracked: None,
+                work_roots: false,
                 order: QueryOrder::Number,
             },
         },

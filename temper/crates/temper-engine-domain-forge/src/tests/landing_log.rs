@@ -24,6 +24,7 @@ fn a_merge_logs_its_change_with_its_title() {
             recent_main: Some(RecentMain {
                 branch: b"main".as_slice().into(),
                 changes: Box::new([RecentLanding {
+                    work: None,
                     at: env().wall,
                     commit: FIRST,
                     task: CHANGE,
@@ -38,6 +39,7 @@ fn a_merge_logs_its_change_with_its_title() {
                 branch: Box::from(b"main".as_slice()),
                 at: env().wall,
                 changes: Box::new([LoggedChange {
+                    work: None,
                     fixes: Box::new([]),
                     goal: None,
                     milestone: None,
@@ -240,6 +242,13 @@ fn a_commit_logged_already_gains_the_change() {
 #[test]
 fn a_main_observation_of_a_goal_commit_is_saved_once_beside_its_verdict() {
     use crate::tests::outputs;
+    use jig_tasks_kit::work_lineage::{NESTED, NESTED_TITLE, OUTER, OUTER_TITLE};
+
+    let context = jig_tasks_kit::work_lineage::nested();
+    let work = Some(WorkLanding {
+        piece: ChangeFrom { task: NESTED, title: NESTED_TITLE.into() },
+        inside: Some(ChangeFrom { task: OUTER, title: OUTER_TITLE.into() }),
+    });
 
     for member_room in [false, true] {
         let goal = b"goal/7";
@@ -253,7 +262,12 @@ fn a_main_observation_of_a_goal_commit_is_saved_once_beside_its_verdict() {
 
         add_change(&mut d, SECOND, b"main");
         let title = b"Land the goal".as_slice();
-        d.changes.get_mut(&SECOND).unwrap().title = title.into();
+        let mut change = d.changes.get(&SECOND).unwrap().clone();
+        change.title = title.into();
+        change.work = WorkLanding::from_context(&context);
+        let (cold, hot) = change.split();
+        assert_eq!(cold.work, work, "registration keeps both task names in the cold part");
+        d.changes.insert(SECOND, ChangeRow::join(cold, hot)).unwrap();
         let sign = SignOff { person: 7, head: HEAD, at: env().wall };
         let later = Wall::from_nanos(env().wall.as_nanos() + 1);
         let mut out = Queue::uncapped();
@@ -275,11 +289,15 @@ fn a_main_observation_of_a_goal_commit_is_saved_once_beside_its_verdict() {
         );
         assert_eq!(landing.changes.len(), if member_room { 2 } else { 1 });
         assert_eq!(landing.changes[0], prior.landings[0].changes[0]);
+        if member_room {
+            assert_eq!(landing.changes[1].work, work);
+        }
         assert_eq!(
             row.recent_main,
             Some(RecentMain {
                 branch: b"main".as_slice().into(),
                 changes: Box::new([RecentLanding {
+                    work: work.clone(),
                     at: later,
                     commit: FIRST,
                     task: SECOND,
@@ -289,7 +307,9 @@ fn a_main_observation_of_a_goal_commit_is_saved_once_beside_its_verdict() {
             })
         );
 
-        d.changes.get_mut(&SECOND).unwrap().title = b"Replay".as_slice().into();
+        let change = d.changes.get_mut(&SECOND).unwrap();
+        change.title = b"Replay".as_slice().into();
+        change.work = None;
         let mut replay = Queue::uncapped();
         landing_log::landed(&mut d, Wall::from_nanos(later.as_nanos() + 1), FIRST, SECOND, Box::new([]), &mut replay);
         assert!(saved(&replay).is_empty());
@@ -302,6 +322,7 @@ fn a_main_observation_of_a_goal_commit_is_saved_once_beside_its_verdict() {
         let [shown] = panel.landed_default.as_ref() else { panic!("one main landing") };
         assert_eq!((shown.task, shown.title.as_ref(), shown.at, shown.commit), (SECOND, title, later, FIRST));
         assert!(shown.default_branch);
+        assert_eq!(shown.work, work);
         assert_eq!(
             shown.signed.as_ref(),
             &[ChangesSigned { name: None, person: sign.person, head: sign.head, at: sign.at }]
@@ -309,6 +330,7 @@ fn a_main_observation_of_a_goal_commit_is_saved_once_beside_its_verdict() {
         for row in &panel.landed {
             assert_eq!(row.at, env().wall);
             assert!(!row.default_branch);
+            assert_eq!(row.work, if row.task == SECOND { work.clone() } else { None });
         }
     }
 }
@@ -324,6 +346,7 @@ fn a_main_capture_discards_expired_rows_and_caps_the_repository_history() {
             let at = Wall::from_nanos(u64::from(task));
             changes
                 .push(RecentLanding {
+                    work: None,
                     at,
                     commit: FIRST,
                     task: u64::from(task),

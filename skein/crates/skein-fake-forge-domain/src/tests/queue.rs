@@ -103,7 +103,7 @@ fn queue_harness(silent: bool) -> Harness {
     )
 }
 
-fn admit(h: &mut Harness, branch: &[u8], changes: &[(&[u8], &[u8])]) -> (u64, u64, u64) {
+pub(super) fn admit(h: &mut Harness, branch: &[u8], changes: &[(&[u8], &[u8])]) -> (u64, u64, u64) {
     let head = h.commit(FIRST, changes);
     h.push(ENGINE, branch, head).unwrap();
     let Answer::Created(number) = h.open(branch).unwrap() else { panic!("opened pull") };

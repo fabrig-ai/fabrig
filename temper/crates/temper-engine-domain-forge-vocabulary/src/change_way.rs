@@ -21,6 +21,7 @@ pub const WAY_RULE_SCOPE: u32 = u32::MAX;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeWay {
     pub producer: Option<WayCharter>,
+    pub producer_recipe: Option<Box<[u8]>>,
     pub landing: WayRequirements,
     pub gates: Box<[WayGate]>,
     pub rules: Box<[WayPathRule]>,
@@ -146,6 +147,45 @@ impl ChangeWay {
     }
 }
 
+/// The scheduled way alias of the first covering floor agent gate. Use the same
+/// alias for the review brief and the admitted child's display name.
+#[must_use]
+pub(crate) fn shared_review(row: &crate::ChangeRow, number: u64, touched: Touched) -> Option<&WayGate> {
+    let way = row.way_policy.as_deref()?;
+    let shared = way.gates.get(way.shared_gate(row.review_charter)?)?;
+    if !way.covers_gate(shared, touched) {
+        return None;
+    }
+    for gate in &row.change.gates {
+        if gate.number < WAY_GATE_FIRST && gate.kind == change::GateKind::Agent {
+            return (gate.number == number).then_some(shared);
+        }
+    }
+    None
+}
+
+/// The recipe selected for the offered procedure child, not a Jig recipe edge.
+#[must_use]
+pub fn delegate_recipe(row: &crate::ChangeRow, kind: &change::Delegate, touched: Touched) -> Option<Box<[u8]>> {
+    let way = row.way_policy.as_deref()?;
+    match kind {
+        change::Delegate::Produce => way.producer_recipe.clone(),
+        change::Delegate::Gate { number, .. } => {
+            let gate = match way.gate(*number) {
+                Some(gate) => gate,
+                None => shared_review(row, *number, touched)?,
+            };
+            Some(gate.name.clone())
+        }
+        change::Delegate::Close
+        | change::Delegate::Head { .. }
+        | change::Delegate::Finish
+        | change::Delegate::Repair(_)
+        | change::Delegate::Resolve { .. }
+        | change::Delegate::Merge { .. } => None,
+    }
+}
+
 /// Bytes owned below the optional cold-row policy, including its box.
 pub(crate) fn owned_bytes(way: Option<&ChangeWay>) -> Option<u64> {
     let Some(way) = way else { return Some(0) };
@@ -164,6 +204,9 @@ pub(crate) fn owned_bytes(way: Option<&ChangeWay>) -> Option<u64> {
         for name in names {
             size = size.checked_add(skein_lib::len_u64(name.len()))?;
         }
+    }
+    if let Some(recipe) = &way.producer_recipe {
+        size = size.checked_add(skein_lib::len_u64(recipe.len()))?;
     }
     if let Some(producer) = &way.producer {
         size = size.checked_add(charter_bytes(producer)?)?;
@@ -260,6 +303,7 @@ mod tests {
         };
         let way = ChangeWay {
             producer: None,
+            producer_recipe: None,
             landing,
             gates: Box::new([]),
             rules: Box::new([rule.clone(), WayPathRule { unless_only: true, ..rule }]),

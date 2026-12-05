@@ -1219,6 +1219,7 @@ impl Task {
                     phase: Some(c::PhaseClass::Ended),
                     executor: None,
                     tracked: None,
+                    work_roots: false,
                     order: c::QueryOrder::Ended,
                 },
                 live: None,

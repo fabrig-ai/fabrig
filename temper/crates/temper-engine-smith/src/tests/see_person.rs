@@ -720,6 +720,7 @@ fn changes() -> Box<temper_engine_domain_forge::Document> {
             },
         ]),
         landed: Box::new([f::ChangesLanded {
+            work: None,
             goal: None,
             chat: None,
             milestone: None,

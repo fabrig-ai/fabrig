@@ -688,9 +688,9 @@ static HOLDS: [Holds; samples::N] = [
                 section: "In flight · 4",
                 titles: &[
                     "Witness rejoin test",
+                    "Comment rewritten from the code",
                     "fuzz-corpus",
                     "membership-handoff",
-                    "the comment on vsr_step_many is stale",
                 ],
             },
             Part::Named { role: Role::Region, name: "Landed, last 24 h · 3" },
@@ -805,9 +805,9 @@ static HOLDS: [Holds; samples::N] = [
                 section: "In flight · 4",
                 titles: &[
                     "Witness rejoin test",
+                    "Comment rewritten from the code",
                     "fuzz-corpus",
                     "membership-handoff",
-                    "the comment on vsr_step_many is stale",
                 ],
             },
             Part::Pressed { name: "Night mode" },

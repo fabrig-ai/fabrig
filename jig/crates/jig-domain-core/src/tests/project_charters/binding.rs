@@ -823,6 +823,7 @@ fn work_recipes(start: tasks::Recipe, child: tasks::Recipe) -> tasks::Recipes {
     let mut start = start;
     start.delegates = Box::new([tasks::recipes::Edge { recipe: child.name.clone(), at_most: Some(2) }]);
     tasks::Recipes {
+        origin: None,
         name: b"sample".as_slice().into(),
         shown: b"Change".as_slice().into(),
         source: b"opaque application source".as_slice().into(),

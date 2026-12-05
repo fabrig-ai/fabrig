@@ -544,6 +544,7 @@ mod tests {
             Box::new([fail])
         };
         api::Script {
+            pace: None,
             cue: b"cue".as_slice().into(),
             turns: Box::new([api::Turn { lines, finish: api::Finish::Stop, tokens: 1 }]),
         }

@@ -302,12 +302,12 @@ pub fn facts(root: &dyn Root, project: u32, landed: Option<Landed>) -> Tiles {
 }
 
 /// Record the counts after the root has routed changes to all of the shared inputs.
-pub fn refresh(root: &mut dyn crate::pages::Routing, now: Time, wall: Wall) {
+pub fn refresh(root: &mut dyn crate::pages::Routing, now: Time) {
     let crate::Address::Home { project } = *root.pages().address() else { return };
     if let Some(home) = root.pages().home()
         && home.dashboard.is_some()
     {
-        let counts = work::counts(root, project, wall);
+        let counts = work::counts(root, project);
         if let Some(home) = &mut root.pages_mut().home
             && let Some(reads) = &mut home.dashboard
         {

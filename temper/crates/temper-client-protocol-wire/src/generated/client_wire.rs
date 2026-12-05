@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xd7, 0x88, 0x92, 0xd5, 0x2d, 0x31, 0x8c, 0x6f, 0x9a, 0xbd, 0xf6, 0xa2, 0x6e, 0x99, 0x5a, 0xc9, 0x26, 0x4e, 0x42,
-    0x77, 0x25, 0x0b, 0xe4, 0x15, 0x87, 0xd0, 0x33, 0x15, 0xd7, 0xed, 0xdd, 0x07,
+    0x72, 0x79, 0x8a, 0x9b, 0x1d, 0x13, 0xca, 0xb6, 0x90, 0xe7, 0xb6, 0x2f, 0x21, 0x02, 0xac, 0x2d, 0x93, 0xdb, 0x71,
+    0x4c, 0x75, 0x05, 0x73, 0xea, 0x1c, 0x3d, 0x2f, 0x40, 0xe6, 0x59, 0xa8, 0xd2,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -399,7 +399,9 @@ pub struct Limits {
     pub milestone_goal_line: u32,
     pub milestone_goal_headline_some: u32,
     pub milestone_part_goals: u32,
+    pub change_part_recipe_some: u32,
     pub need_part_path: u32,
+    pub work_part_source_chat_some: u32,
     pub changes_attending_title: u32,
     pub changes_sign_off_signed: u32,
     pub changes_sign_off_history_rows: u32,
@@ -883,7 +885,9 @@ pub const CEILINGS: Limits = Limits {
     milestone_goal_line: 16_384,
     milestone_goal_headline_some: 512,
     milestone_part_goals: 16,
+    change_part_recipe_some: 32,
     need_part_path: 4,
+    work_part_source_chat_some: 256,
     changes_attending_title: 256,
     changes_sign_off_signed: 8,
     changes_sign_off_history_rows: 32,
@@ -1367,7 +1371,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "milestone_goal_line",
     "milestone_goal_headline_some",
     "milestone_part_goals",
+    "change_part_recipe_some",
     "need_part_path",
+    "work_part_source_chat_some",
     "changes_attending_title",
     "changes_sign_off_signed",
     "changes_sign_off_history_rows",
@@ -1855,7 +1861,9 @@ impl Limits {
             self.milestone_goal_line,
             self.milestone_goal_headline_some,
             self.milestone_part_goals,
+            self.change_part_recipe_some,
             self.need_part_path,
+            self.work_part_source_chat_some,
             self.changes_attending_title,
             self.changes_sign_off_signed,
             self.changes_sign_off_history_rows,
@@ -2344,7 +2352,9 @@ impl Limits {
             milestone_goal_line: self.milestone_goal_line.min(most),
             milestone_goal_headline_some: self.milestone_goal_headline_some.min(most),
             milestone_part_goals: self.milestone_part_goals.min(most),
+            change_part_recipe_some: self.change_part_recipe_some.min(most),
             need_part_path: self.need_part_path.min(most),
+            work_part_source_chat_some: self.work_part_source_chat_some.min(most),
             changes_attending_title: self.changes_attending_title.min(most),
             changes_sign_off_signed: self.changes_sign_off_signed.min(most),
             changes_sign_off_history_rows: self.changes_sign_off_history_rows.min(most),
@@ -2841,7 +2851,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::MILESTONE_GOAL_LINE,
     paths::MILESTONE_GOAL_HEADLINE,
     paths::MILESTONE_PART_GOALS,
+    paths::CHANGE_PART_RECIPE,
     paths::NEED_PART_PATH,
+    paths::WORK_PART_SOURCE_CHAT,
     paths::CHANGES_ATTENDING_TITLE,
     paths::CHANGES_SIGN_OFF_SIGNED,
     paths::CHANGES_SIGN_OFF_HISTORY_ROWS,
@@ -4544,6 +4556,9 @@ pub mod paths {
     pub const CHANGES_SIGNED_AT: Path = Path::new("ChangesSigned.at");
     pub const CHANGES_SIGNED_NAME: Path = Path::new("ChangesSigned.name");
     pub const CHANGES_SIGNED_TAIL: Path = Path::new("ChangesSigned (tail)");
+    pub const WORK_LANDING_PIECE: Path = Path::new("WorkLanding.piece");
+    pub const WORK_LANDING_INSIDE: Path = Path::new("WorkLanding.inside");
+    pub const WORK_LANDING_TAIL: Path = Path::new("WorkLanding (tail)");
     pub const CHANGES_LANDED_SIGNED: Path = Path::new("ChangesLanded.signed");
     pub const CHANGES_LANDED_TASK: Path = Path::new("ChangesLanded.task");
     pub const CHANGES_LANDED_TITLE: Path = Path::new("ChangesLanded.title");
@@ -4553,6 +4568,7 @@ pub mod paths {
     pub const CHANGES_LANDED_GOAL: Path = Path::new("ChangesLanded.goal");
     pub const CHANGES_LANDED_CHAT: Path = Path::new("ChangesLanded.chat");
     pub const CHANGES_LANDED_MILESTONE: Path = Path::new("ChangesLanded.milestone");
+    pub const CHANGES_LANDED_WORK: Path = Path::new("ChangesLanded.work");
     pub const CHANGES_LANDED_TAIL: Path = Path::new("ChangesLanded (tail)");
     pub const STATUS_PURPOSE_NAME: Path = Path::new("StatusPurpose.name");
     pub const STATUS_PURPOSE_PIECES: Path = Path::new("StatusPurpose.pieces");
@@ -4667,6 +4683,7 @@ pub mod paths {
     pub const GOAL_BRANCH_LANDING_TAIL: Path = Path::new("GoalBranchLanding (tail)");
     pub const CHANGE_PART_ATTENTION: Path = Path::new("ChangePart.attention");
     pub const CHANGE_PART_GOAL_BRANCH_LANDING: Path = Path::new("ChangePart.goal_branch_landing");
+    pub const CHANGE_PART_RECIPE: Path = Path::new("ChangePart.recipe");
     pub const CHANGE_PART_VERSION: Path = Path::new("ChangePart (version)");
     pub const CHANGE_PART_TAIL: Path = Path::new("ChangePart (tail)");
     pub const NEED_NODE_KIND_TAG: Path = Path::new("NeedNodeKind (tag)");
@@ -4679,6 +4696,14 @@ pub mod paths {
     pub const NEED_PART_PATH: Path = Path::new("NeedPart.path");
     pub const NEED_PART_VERSION: Path = Path::new("NeedPart (version)");
     pub const NEED_PART_TAIL: Path = Path::new("NeedPart (tail)");
+    pub const WORK_PART_ATTENTION: Path = Path::new("WorkPart.attention");
+    pub const WORK_PART_REDS_OWED: Path = Path::new("WorkPart.reds_owed");
+    pub const WORK_PART_CLOSING: Path = Path::new("WorkPart.closing");
+    pub const WORK_PART_LIVE_TASKS: Path = Path::new("WorkPart.live_tasks");
+    pub const WORK_PART_WAITING_TASKS: Path = Path::new("WorkPart.waiting_tasks");
+    pub const WORK_PART_SOURCE_CHAT: Path = Path::new("WorkPart.source_chat");
+    pub const WORK_PART_VERSION: Path = Path::new("WorkPart (version)");
+    pub const WORK_PART_TAIL: Path = Path::new("WorkPart (tail)");
     pub const CHANGES_ATTENDING_TASK: Path = Path::new("ChangesAttending.task");
     pub const CHANGES_ATTENDING_TITLE: Path = Path::new("ChangesAttending.title");
     pub const CHANGES_ATTENDING_SINCE: Path = Path::new("ChangesAttending.since");
@@ -35512,6 +35537,61 @@ impl Record for ChangesSigned {
     }
 }
 
+// Type: WorkLanding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkLanding {
+    pub piece: ChangeFrom,
+    pub inside: Option<ChangeFrom>,
+}
+
+// Record: WorkLanding.
+impl WorkLanding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ChangeFrom"),
+        skein_codec::bounds::Node::Named("ChangeFrom"),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 25;
+}
+
+impl Record for WorkLanding {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_LANDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkLanding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkLanding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.piece, limits, out, paths::WORK_LANDING_PIECE)?;
+        field::write(field::Optional { item: field::Nested }, &self.inside, limits, out, paths::WORK_LANDING_INSIDE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            piece: field::read(field::Nested, limits, reader, paths::WORK_LANDING_PIECE)?,
+            inside: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORK_LANDING_INSIDE)?,
+        })
+    }
+}
+
 // Type: ChangesLanded.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangesLanded {
@@ -35524,6 +35604,7 @@ pub struct ChangesLanded {
     pub goal: Option<ChangeFrom>,
     pub chat: Option<ChangeFrom>,
     pub milestone: Option<ChangeFrom>,
+    pub work: Option<WorkLanding>,
 }
 
 // Record: ChangesLanded.
@@ -35542,11 +35623,13 @@ impl ChangesLanded {
         skein_codec::bounds::Node::Option { item: 9 },
         skein_codec::bounds::Node::Named("ChangeFrom"),
         skein_codec::bounds::Node::Option { item: 11 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5, 6, 8, 10, 12] },
+        skein_codec::bounds::Node::Named("WorkLanding"),
+        skein_codec::bounds::Node::Option { item: 13 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5, 6, 8, 10, 12, 14] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 96;
+    pub const ENCODED_AT_ZERO: u64 = 122;
 }
 
 impl Record for ChangesLanded {
@@ -35580,6 +35663,7 @@ impl Record for ChangesLanded {
         field::write(field::Optional { item: field::Nested }, &self.goal, limits, out, paths::CHANGES_LANDED_GOAL)?;
         field::write(field::Optional { item: field::Nested }, &self.chat, limits, out, paths::CHANGES_LANDED_CHAT)?;
         field::write(field::Optional { item: field::Nested }, &self.milestone, limits, out, paths::CHANGES_LANDED_MILESTONE)?;
+        field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::CHANGES_LANDED_WORK)?;
         Ok(())
     }
 
@@ -35594,6 +35678,7 @@ impl Record for ChangesLanded {
             goal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_LANDED_GOAL)?,
             chat: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_LANDED_CHAT)?,
             milestone: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_LANDED_MILESTONE)?,
+            work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_LANDED_WORK)?,
         })
     }
 }
@@ -37707,6 +37792,7 @@ impl Record for GoalBranchLanding {
 pub struct ChangePart {
     pub attention: Option<Attention>,
     pub goal_branch_landing: Option<GoalBranchLanding>,
+    pub recipe: Option<Box<[u8]>>,
 }
 
 // Record: ChangePart.
@@ -37716,11 +37802,13 @@ impl ChangePart {
         skein_codec::bounds::Node::Option { item: 0 },
         skein_codec::bounds::Node::Named("GoalBranchLanding"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_part_recipe_some) },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 41;
+    pub const ENCODED_AT_ZERO: u64 = 46;
 }
 
 impl Record for ChangePart {
@@ -37748,6 +37836,7 @@ impl Record for ChangePart {
         field::put(out, &VERSION.to_be_bytes(), paths::CHANGE_PART_VERSION)?;
         field::write(field::Optional { item: field::Nested }, &self.attention, limits, out, paths::CHANGE_PART_ATTENTION)?;
         field::write(field::Optional { item: field::Nested }, &self.goal_branch_landing, limits, out, paths::CHANGE_PART_GOAL_BRANCH_LANDING)?;
+        field::write(field::Optional { item: field::Text { limit: limits.change_part_recipe_some.min(CEILINGS.change_part_recipe_some) } }, &self.recipe, limits, out, paths::CHANGE_PART_RECIPE)?;
         Ok(())
     }
 
@@ -37756,6 +37845,7 @@ impl Record for ChangePart {
         Ok(Self {
             attention: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_ATTENTION)?,
             goal_branch_landing: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_GOAL_BRANCH_LANDING)?,
+            recipe: field::read(field::Optional { item: field::Text { limit: limits.change_part_recipe_some.min(CEILINGS.change_part_recipe_some) } }, limits, reader, paths::CHANGE_PART_RECIPE)?,
         })
     }
 }
@@ -37959,6 +38049,81 @@ impl Record for NeedPart {
             milestone: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NEED_PART_MILESTONE)?,
             goal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NEED_PART_GOAL)?,
             path: field::read(field::Sequence { limit: limits.need_part_path.min(CEILINGS.need_part_path), minimum: 9, item: field::Nested }, limits, reader, paths::NEED_PART_PATH)?,
+        })
+    }
+}
+
+// Type: WorkPart.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkPart {
+    pub attention: Option<Attention>,
+    pub reds_owed: u32,
+    pub closing: GoalClosing,
+    pub live_tasks: Option<MilestoneLiveGoals>,
+    pub waiting_tasks: u32,
+    pub source_chat: Option<Box<[u8]>>,
+}
+
+// Record: WorkPart.
+impl WorkPart {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Attention"),
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("GoalClosing"),
+        skein_codec::bounds::Node::Named("MilestoneLiveGoals"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_part_source_chat_some) },
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 3, 5, 6, 8] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 40;
+}
+
+impl Record for WorkPart {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_PART_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkPart")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkPart")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::put(out, &VERSION.to_be_bytes(), paths::WORK_PART_VERSION)?;
+        field::write(field::Optional { item: field::Nested }, &self.attention, limits, out, paths::WORK_PART_ATTENTION)?;
+        field::write(field::U32, &self.reds_owed, limits, out, paths::WORK_PART_REDS_OWED)?;
+        field::write(field::Nested, &self.closing, limits, out, paths::WORK_PART_CLOSING)?;
+        field::write(field::Optional { item: field::Nested }, &self.live_tasks, limits, out, paths::WORK_PART_LIVE_TASKS)?;
+        field::write(field::U32, &self.waiting_tasks, limits, out, paths::WORK_PART_WAITING_TASKS)?;
+        field::write(field::Optional { item: field::Text { limit: limits.work_part_source_chat_some.min(CEILINGS.work_part_source_chat_some) } }, &self.source_chat, limits, out, paths::WORK_PART_SOURCE_CHAT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        field::version(reader, VERSION, paths::WORK_PART_VERSION)?;
+        Ok(Self {
+            attention: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORK_PART_ATTENTION)?,
+            reds_owed: field::read(field::U32, limits, reader, paths::WORK_PART_REDS_OWED)?,
+            closing: field::read(field::Nested, limits, reader, paths::WORK_PART_CLOSING)?,
+            live_tasks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORK_PART_LIVE_TASKS)?,
+            waiting_tasks: field::read(field::U32, limits, reader, paths::WORK_PART_WAITING_TASKS)?,
+            source_chat: field::read(field::Optional { item: field::Text { limit: limits.work_part_source_chat_some.min(CEILINGS.work_part_source_chat_some) } }, limits, reader, paths::WORK_PART_SOURCE_CHAT)?,
         })
     }
 }
@@ -38211,9 +38376,9 @@ impl Record for ChangesPanel {
         field::write(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, &self.landing, limits, out, paths::CHANGES_PANEL_LANDING)?;
         field::write(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 20, item: field::Nested }, &self.queues, limits, out, paths::CHANGES_PANEL_QUEUES)?;
         field::write(field::U32, &self.more, limits, out, paths::CHANGES_PANEL_MORE)?;
-        field::write(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 60, item: field::Nested }, &self.landed, limits, out, paths::CHANGES_PANEL_LANDED)?;
+        field::write(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 61, item: field::Nested }, &self.landed, limits, out, paths::CHANGES_PANEL_LANDED)?;
         field::write(field::U32, &self.landed_more, limits, out, paths::CHANGES_PANEL_LANDED_MORE)?;
-        field::write(field::Sequence { limit: limits.changes_panel_landed_default.min(CEILINGS.changes_panel_landed_default), minimum: 60, item: field::Nested }, &self.landed_default, limits, out, paths::CHANGES_PANEL_LANDED_DEFAULT)?;
+        field::write(field::Sequence { limit: limits.changes_panel_landed_default.min(CEILINGS.changes_panel_landed_default), minimum: 61, item: field::Nested }, &self.landed_default, limits, out, paths::CHANGES_PANEL_LANDED_DEFAULT)?;
         field::write(field::U32, &self.landed_default_more, limits, out, paths::CHANGES_PANEL_LANDED_DEFAULT_MORE)?;
         field::write(field::Optional { item: field::Nested }, &self.catching_up, limits, out, paths::CHANGES_PANEL_CATCHING_UP)?;
         field::write(field::Sequence { limit: limits.changes_panel_attending.min(CEILINGS.changes_panel_attending), minimum: 22, item: field::Nested }, &self.attending, limits, out, paths::CHANGES_PANEL_ATTENDING)?;
@@ -38229,9 +38394,9 @@ impl Record for ChangesPanel {
             landing: field::read(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, limits, reader, paths::CHANGES_PANEL_LANDING)?,
             queues: field::read(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 20, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_QUEUES)?,
             more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_MORE)?,
-            landed: field::read(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 60, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED)?,
+            landed: field::read(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 61, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED)?,
             landed_more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_LANDED_MORE)?,
-            landed_default: field::read(field::Sequence { limit: limits.changes_panel_landed_default.min(CEILINGS.changes_panel_landed_default), minimum: 60, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED_DEFAULT)?,
+            landed_default: field::read(field::Sequence { limit: limits.changes_panel_landed_default.min(CEILINGS.changes_panel_landed_default), minimum: 61, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED_DEFAULT)?,
             landed_default_more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_LANDED_DEFAULT_MORE)?,
             catching_up: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_PANEL_CATCHING_UP)?,
             attending: field::read(field::Sequence { limit: limits.changes_panel_attending.min(CEILINGS.changes_panel_attending), minimum: 22, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_ATTENDING)?,
@@ -45952,8 +46117,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WorkDeadlineSpan", nodes: WorkDeadlineSpan::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkFreshness", nodes: WorkFreshness::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkFrom", nodes: WorkFrom::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkLanding", nodes: WorkLanding::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkLlm", nodes: WorkLlm::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkMoved", nodes: WorkMoved::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkPart", nodes: WorkPart::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkRefused", nodes: WorkRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "WriteWays", nodes: WriteWays::SHAPE },
     skein_codec::bounds::Declaration { name: "WrittenDefault", nodes: WrittenDefault::SHAPE },
@@ -46342,7 +46509,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.milestone_goal_line,
     CEILINGS.milestone_goal_headline_some,
     CEILINGS.milestone_part_goals,
+    CEILINGS.change_part_recipe_some,
     CEILINGS.need_part_path,
+    CEILINGS.work_part_source_chat_some,
     CEILINGS.changes_attending_title,
     CEILINGS.changes_sign_off_signed,
     CEILINGS.changes_sign_off_history_rows,

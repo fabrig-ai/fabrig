@@ -374,7 +374,7 @@ impl World {
             if self.agent().turns().is_empty() {
                 self.lanes[0].process = super::Process::new(self.seed, script);
             } else {
-                self.lanes[0].process.resume(Script { cue: Box::default(), turns: Box::default() });
+                self.lanes[0].process.resume(Script { pace: None, cue: Box::default(), turns: Box::default() });
                 self.lanes[0].process.fresh = Some(script);
             }
             self.lanes[0].process.held_query = Some(1);

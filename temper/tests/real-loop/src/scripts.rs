@@ -9,6 +9,7 @@ pub const EARLY: &[u8] = b"World";
 pub fn chat_scripts(chats: usize) -> Box<[api::Script]> {
     (0..chats)
         .map(|_| api::Script {
+            pace: None,
             cue: Box::default(),
             turns: Box::new([api::Turn {
                 lines: Box::new([
@@ -31,6 +32,7 @@ pub const LIVE: &[u8] = b"live-reply";
 #[must_use]
 pub fn live_scripts() -> Box<[api::Script]> {
     Box::new([api::Script {
+        pace: None,
         cue: Box::default(),
         turns: Box::new([api::Turn {
             lines: Box::new([

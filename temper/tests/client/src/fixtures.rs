@@ -2,7 +2,7 @@
 pub mod b2;
 pub mod terminal;
 pub(crate) mod work_ways;
-pub use work_ways::{configure_copy_work, configure_work_ways, start_report_work};
+pub use work_ways::{configure_copy_work, configure_work_ways, start_report_work, start_report_work_after};
 #[cfg(test)]
 mod tests;
 use crate::{app::Temper, front::Joint};
@@ -1238,13 +1238,36 @@ pub fn task_budget(front: &mut Joint, task: u64) -> jig_domain_core::documents::
 pub fn goal_with_held_delegate(front: &mut Joint) -> (u64, u64) {
     *front = Joint::with_questions(SEED, &domain_limits());
     let goal = make_goal(front);
+    let parent = front.engine.last_assignment();
+    let held = delegate_report(front, goal);
     let driver = &mut front.engine;
-    let parent = driver.last_assignment();
-    assert_eq!(parent.task, goal);
+    driver.answer(QUESTION_WORKER, parent.task, parent.attempt, NO_SPEND, tasks::End::Parked, engine::Parts::none());
+    driver.settle();
+    fail_delegate(driver, held);
+    driver.env.now = RETRY_AT;
+    engine::fire(&mut driver.root, &driver.env);
+    engine::release(&mut driver.root, &driver.env, &mut driver.out);
+    driver.collect();
+    driver.settle();
+    fail_delegate(driver, held);
+    assert!(matches!(driver.task(held).expect("delegate").phase, tasks::Phase::Held { .. }));
+    (goal, held)
+}
+/// Ask the running report goal for one named direct delegate.
+pub fn delegate_report(front: &mut Joint, goal: u64) -> u64 {
+    // The joint records assignments when it drains the engine's deliveries.
+    let attempt = if let Some(attempt) = front.hosted_attempt(goal) {
+        attempt
+    } else {
+        let parent = front.engine.last_assignment();
+        assert_eq!(parent.task, goal);
+        parent.attempt
+    };
+    let driver = &mut front.engine;
     driver.call(
         QUESTION_WORKER,
-        parent.task,
-        parent.attempt,
+        goal,
+        attempt,
         DELEGATE_CALL,
         engine::Call {
             completion: DELEGATE_COMPLETION,
@@ -1258,18 +1281,7 @@ pub fn goal_with_held_delegate(front: &mut Joint) -> (u64, u64) {
     let Some(engine::CallAnswer::Delegated(children)) = driver.answered(DELEGATE_CALL) else {
         panic!("delegate admitted: {:?}", driver.answered(DELEGATE_CALL));
     };
-    let held = children[0].task;
-    driver.answer(QUESTION_WORKER, parent.task, parent.attempt, NO_SPEND, tasks::End::Parked, engine::Parts::none());
-    driver.settle();
-    fail_delegate(driver, held);
-    driver.env.now = RETRY_AT;
-    engine::fire(&mut driver.root, &driver.env);
-    engine::release(&mut driver.root, &driver.env, &mut driver.out);
-    driver.collect();
-    driver.settle();
-    fail_delegate(driver, held);
-    assert!(matches!(driver.task(held).expect("delegate").phase, tasks::Phase::Held { .. }));
-    (goal, held)
+    children[0].task
 }
 fn fail_delegate(driver: &mut Driver, held: u64) {
     let run = driver.last_assignment();
@@ -2386,14 +2398,31 @@ pub fn produced_change(front: &mut Joint, pending_ci: bool) -> (u64, Option<u64>
             work_ways::publish_offer(&mut front.engine, &run, b"change", b"Wait for CI on the pushed change", None);
         (work_ways::accept_offer(&mut front.engine, GOAL_PROJECT, 98, chat, offer, 200), Some(chat))
     } else {
-        let mut start = work_ways::start_request(GOAL_PROJECT, b"change", b"Update repository");
-        start.values.budget = Some(jig_domain_people::TemplateBudget::Amount(200));
-        work_ways::send_start(&mut front.engine, GOAL_REPLY, GOAL_KEY, start);
-        front.engine.settle();
-        (work_ways::started(&front.engine, GOAL_REPLY, b"change"), None)
+        (start_produced_change(front), None)
     };
     work_ways::finish_producer(&mut front.engine, task, pending_ci);
     (task, chat)
+}
+
+fn start_produced_change(front: &mut Joint) -> u64 {
+    let mut start = work_ways::start_request(GOAL_PROJECT, b"change", b"Update repository");
+    start.values.budget = Some(jig_domain_people::TemplateBudget::Amount(200));
+    work_ways::send_start(&mut front.engine, GOAL_REPLY, GOAL_KEY, start);
+    front.engine.settle();
+    work_ways::started(&front.engine, GOAL_REPLY, b"change")
+}
+
+/// Start the stock way on a project without repository ways and finish its writer.
+pub fn produced_stock_change(front: &mut Joint) -> (u64, u64) {
+    front.engine.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with_checks_and_files(
+        REPOSITORIES,
+        &[b"build"],
+        &[],
+    ));
+    adopt_current_home(front);
+    let task = start_produced_change(front);
+    let writer = work_ways::finish_producer(&mut front.engine, task, false);
+    (task, writer)
 }
 
 /// Prepare both projects' homes with a report way. The first can also have the copy exits.

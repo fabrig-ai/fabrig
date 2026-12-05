@@ -104,7 +104,12 @@ jig's task numbers (the draft's 6.7).
   finds it, is the one value any ask carries for a task: beside a run's facts, the task's
   lineage (its root, its depth, its nearest tracked goal with that goal's words and ending), its
   phase and hold with their revisions and walls, why it is due, its offered inbox's position,
-  its questions, and its delegates' executors, contracts and phases.
+  its questions, and its delegates' executors, contracts and phases. A
+  connector's procedure context can name the task's work root and the
+  other work roots on that root's live, same-project requester chain,
+  nearest first. These name tasks by number, bounded title and flags;
+  work identity is independent of requester root. This is projection
+  evidence, not a basis for delegation or authority.
 - **A connector's own work is told to it as it changes** (the draft's 6.3): its procedure
   tasks' lifecycle, each with the task's context, their delegates' moves from phase to phase,
   each with the procedure task's context again, and each step's outcome

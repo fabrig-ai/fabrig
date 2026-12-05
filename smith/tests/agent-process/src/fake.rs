@@ -202,7 +202,7 @@ fn one_turn() -> Box<[api::Script]> {
         Box::new([api::Line::Text { text: b"Hello".as_slice().into() }]),
         1,
     )]);
-    Box::new([api::Script { cue: Box::new([]), turns }])
+    Box::new([api::Script { pace: None, cue: Box::new([]), turns }])
 }
 
 /// The shared scenario credential for the selected provider dialect.
@@ -221,7 +221,7 @@ pub fn scripted_reply(turns: Box<[api::Turn]>, anthropic: bool) -> llm::Peer {
 /// Write the supplied turns through the scenario's provider dialect.
 #[must_use]
 pub fn scripted(turns: Box<[api::Turn]>, credential: skein_llm::Credential, anthropic: bool) -> llm::Peer {
-    let scripts = Box::new([api::Script { cue: Box::new([]), turns }]);
+    let scripts = Box::new([api::Script { pace: None, cue: Box::new([]), turns }]);
     // Live pressure stories pass 16 KiB by one byte; script and document room
     // admit those turns and their replay within 128 KiB.
     Options { anthropic, request_bytes: 131_072, document_bytes: 131_072, ..Options::default() }

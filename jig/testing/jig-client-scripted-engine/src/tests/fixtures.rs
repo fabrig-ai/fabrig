@@ -61,6 +61,7 @@ pub(super) fn query(project: u32) -> TaskQuery {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: QueryOrder::Changed,
     }
 }

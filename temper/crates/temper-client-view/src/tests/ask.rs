@@ -91,7 +91,7 @@ fn up(root: &mut d::Domain, up: Up) -> Queue<d::Request> {
 }
 fn loading_fixture() -> Ways {
     let (mut root, me, _, _, _, _, _, _) = f::root_at_with_values(
-        Address::Home { project: f::PROJECT },
+        Address::Team { project: f::PROJECT, role: None },
         &f::domain_limits(),
         b"Shop",
         None,

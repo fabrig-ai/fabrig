@@ -74,6 +74,7 @@ impl Harness for Hosted {
     }
     fn provider(_: u64) -> Peer {
         fixtures::scripted_provider(Box::new([Script {
+            pace: None,
             cue: Box::default(),
             turns: Box::new([
                 Turn {

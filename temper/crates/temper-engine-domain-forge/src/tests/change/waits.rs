@@ -402,8 +402,10 @@ fn live_children_clear_the_report_until_their_ends() {
     ] {
         let mut d = started();
         outputs(&mut d, Event::Change { row: opened(State::Checking { head: HEAD }) });
-        let admitted =
-            outputs(&mut d, Event::Delegated { task: CHANGE, child: CHILD, kind: kind.clone(), close_at: None });
+        let admitted = outputs(
+            &mut d,
+            Event::Delegated { task: CHANGE, child: CHILD, kind: kind.clone(), close_at: None, recipe: None },
+        );
         let ended = outputs(&mut d, terminal(CHILD));
         assert_eq!(wait_report(&admitted, CHANGE), Some([].as_slice()), "{kind:?}");
         assert_eq!(
@@ -454,8 +456,10 @@ fn a_live_asker_and_the_held_change_report_none() {
         ..change::Questions::default()
     };
     outputs(&mut d, Event::Relayed { task: CHANGE, questions: questions.clone() });
-    let opened =
-        outputs(&mut d, Event::Delegated { task: CHANGE, child: CHILD, kind: Delegate::Produce, close_at: None });
+    let opened = outputs(
+        &mut d,
+        Event::Delegated { task: CHANGE, child: CHILD, kind: Delegate::Produce, close_at: None, recipe: None },
+    );
     let answered = outputs(&mut d, Event::Relayed { task: CHANGE, questions: change::Questions::default() });
     outputs(&mut d, terminal(CHILD));
     let held = outputs(&mut d, Event::RelayRefused { task: CHANGE, questions, words: b"Refused".as_slice().into() });
@@ -480,7 +484,10 @@ fn held_answer(number: u64, question: u64, blocked: Option<change::Blocked>) -> 
 fn live_producer() -> Domain {
     let mut d = started();
     outputs(&mut d, Event::Change { row: row(State::Producing { requested: true }) });
-    outputs(&mut d, Event::Delegated { task: CHANGE, child: CHILD, kind: Delegate::Produce, close_at: None });
+    outputs(
+        &mut d,
+        Event::Delegated { task: CHANGE, child: CHILD, kind: Delegate::Produce, close_at: None, recipe: None },
+    );
     d
 }
 

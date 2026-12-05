@@ -399,6 +399,7 @@ record LandingsPanel = f::LandingsView { now via s::wall, turn_since via s::wall
 record ChangesQueued = f::ChangesQueued { ready_since via s::wall, checks_since via s::wall }
 record ChangesQueue = f::ChangesQueue { changes slice }
 record ChangesSigned = f::ChangesSigned { party = person, at via s::wall }
+record WorkLanding = f::WorkLanding
 record ChangesLanded = f::ChangesLanded { signed slice, at via s::wall }
 record StatusPurpose = f::Purpose { pieces slice }
 record StatusBrief by hand

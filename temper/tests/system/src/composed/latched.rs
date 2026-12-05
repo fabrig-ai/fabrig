@@ -25,6 +25,7 @@ fn planner() -> Script {
         }));
     }
     Script {
+        pace: None,
         cue: b"@turn-latch ".as_slice().into(),
         turns: Box::new([
             call(b"delegate", &serde_json::to_vec(&json!({"batch":batch})).expect("delegate JSON")),
@@ -35,6 +36,7 @@ fn planner() -> Script {
 
 fn report(cue: &[u8], text: &str) -> Script {
     Script {
+        pace: None,
         cue: cue.into(),
         turns: Box::new([call(b"finish", &serde_json::to_vec(&json!({"report":text})).expect("report JSON"))]),
     }

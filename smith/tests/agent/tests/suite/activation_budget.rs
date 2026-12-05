@@ -234,7 +234,7 @@ fn says(text: &[u8], tokens: u64) -> Turn {
 }
 
 fn script(cue: &[u8], turns: Vec<Turn>) -> Script {
-    Script { cue: cue.into(), turns: turns.into() }
+    Script { pace: None, cue: cue.into(), turns: turns.into() }
 }
 
 // The fixture reserves no turns/time; count observed settled callbacks and the

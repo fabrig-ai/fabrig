@@ -1,8 +1,8 @@
 //! A placed piece's state, separate from its attention (temper/docs/design/client/pages/home.md, 1.1, Work).
 
-use super::{Belongs, Card, Facts, Item, Where, has_queued};
-use crate::pages::{Root, attention::Attention, chats, goals};
+use crate::pages::attention;
 use jig_client::contract as c;
+use skein_lib::Wall;
 use temper_client_domain_forge::parts::decode_hold_category;
 use temper_client_protocol_wire::v1 as w;
 
@@ -19,105 +19,90 @@ pub enum WorkState {
     Paused,
 }
 
-/// Classify a placed In flight row from the shared lists, independently of its sort rank.
-#[must_use]
-pub fn state(root: &dyn Root, facts: &Facts, card: &Card) -> WorkState {
-    let mut placed = false;
-    match &card.attention {
-        Some(Attention::Waits(_)) => return WorkState::NeedsYou,
-        Some(Attention::Part(part)) => match part {
-            w::Attention::Held(held) => {
-                if let Some(reason) = decode_hold_category(&held.hold) {
-                    if let c::HoldCategory::Placed { .. } = reason {
-                        placed = true;
-                    } else {
-                        return WorkState::Stuck;
-                    }
-                }
-            }
-            w::Attention::ForgeHeld(_) => return WorkState::Stuck,
-            w::Attention::Failed(_) => return WorkState::Failed,
-            w::Attention::Repairing(_)
-            | w::Attention::CloseRepairing(_)
-            | w::Attention::HeldRepairing(_)
-            | w::Attention::ForgeHeldRepairing(_) => return WorkState::Repairing,
-            w::Attention::Reds(_) => {}
-        },
-        None => {}
+/// Classify a way root and rank its attention independently of the displayed state.
+pub(super) fn piece(
+    row: &c::TaskLine,
+    part: Option<&w::WorkPart>,
+    waits: Option<Wall>,
+    queued: bool,
+    attending: Option<&w::Attention>,
+) -> (WorkState, (u8, bool, Wall)) {
+    if let Some(at) = waits {
+        return (WorkState::NeedsYou, (0, false, at));
     }
-    match card.item {
-        Item::Milestone(task) => milestone_state(root, task, placed, card.reds_owed),
-        Item::Goal(task) => goal_state(root, facts, task, placed, card.reds_owed),
-        // Placement only gives chats a card while one of their changes is in a train.
-        Item::Chat(_) => WorkState::Landing,
-        Item::Change(task) => change_state(facts, task, placed),
-    }
-}
-
-fn milestone_state(root: &dyn Root, task: u64, mut placed: bool, reds_owed: u32) -> WorkState {
-    let mut only_reds = false;
-    if let Some(milestones) = root.pages().milestones() {
-        if let Some(milestone) = milestones.milestone(task) {
-            match milestone.live_goals {
-                Some(w::MilestoneLiveGoals::Landing) => return WorkState::Landing,
-                Some(w::MilestoneLiveGoals::Waiting) => return WorkState::Waiting,
-                None => {}
-            }
-            if let Some(row) = &milestone.facts
-                && row.whole.is_some()
-                && let Some(totals) = &milestone.totals
-            {
-                only_reds =
-                    reds_owed > 0 && totals.live == 0 && (totals.done > 0 || totals.failed > 0 || totals.closed > 0);
-            }
-        }
-        if let Some(line) = goals::goal(milestones.lines(), &[], task) {
-            placed |= placed_hold(&line.chip);
-        }
-    }
-    underway(placed, only_reds)
-}
-
-fn goal_state(root: &dyn Root, facts: &Facts, task: u64, mut placed: bool, reds_owed: u32) -> WorkState {
-    let closing = match root.pages().goals() {
-        Some(goals) => goals.closing(task),
-        None => None,
+    let (own, closing, live, reds) = match part {
+        Some(part) => (part.attention.as_ref(), Some(&part.closing), part.live_tasks.as_ref(), part.reds_owed),
+        None => (None, None, None, 0),
     };
-    if closing == Some(&w::GoalClosing::Landing) {
-        return WorkState::Landing;
-    }
-    let mut only_reds = false;
-    if let Some(line) = live_goal(root, task) {
-        match goals::state(&line.chip, false, false, line.delegates_total) {
-            goals::State::Waits(_) | goals::State::WaitsForRoom => return WorkState::Waiting,
-            goals::State::Needs { .. }
-            | goals::State::Paused
-            | goals::State::Planning
-            | goals::State::Running
-            | goals::State::Landed
-            | goals::State::Closed
-            | goals::State::Failed => {}
+    let mut rank = attention::order_with_reds(None, reds);
+    let mut state = None;
+    let mut placed = placed_hold(&row.chip);
+    for fact in [own, attending].into_iter().flatten() {
+        let (kind, at) = attention::part_order(fact);
+        rank = rank.min((kind, at.is_none(), at.unwrap_or(Wall::EPOCH)));
+        if let Some((priority, class)) = attention_state(fact) {
+            if let Some((previous, _)) = state
+                && previous <= priority
+            {
+                // The higher-priority class is already held.
+            } else {
+                state = Some((priority, class));
+            }
         }
-        placed |= placed_hold(&line.chip);
-        only_reds = reds_owed > 0
-            && line.delegates_total > 0
-            && line.delegates_done == line.delegates_total
-            && closing == Some(&w::GoalClosing::None)
-            && !has_queued(&facts.changes, Belongs::Goal(task));
+        if let w::Attention::Held(held) = fact
+            && let Some(c::HoldCategory::Placed { .. }) = decode_hold_category(&held.hold)
+        {
+            placed = true;
+        }
     }
-    underway(placed, only_reds)
+    // Core facts still identify the root's own hold if neither forge source gave attention.
+    if state.is_none()
+        && let c::ChipPhase::Held { reason, .. } = row.chip.details.phase
+    {
+        rank = rank.min((1, false, row.chip.details.details.phase_since));
+        if let c::HoldCategory::Placed { .. } = reason {
+            placed = true;
+        } else {
+            return (WorkState::Stuck, rank);
+        }
+    }
+    if let Some((_, state)) = state {
+        return (state, rank);
+    }
+    if queued || closing == Some(&w::GoalClosing::Landing) || live == Some(&w::MilestoneLiveGoals::Landing) {
+        return (WorkState::Landing, rank);
+    }
+    if live == Some(&w::MilestoneLiveGoals::Waiting)
+        || (if let c::ChipPhase::Waiting { dependencies, more, holds } = &row.chip.details.phase {
+            !dependencies.is_empty() || *more || *holds
+        } else {
+            false
+        })
+    {
+        return (WorkState::Waiting, rank);
+    }
+    let only_reds = reds > 0
+        && closing == Some(&w::GoalClosing::None)
+        && row.chip.details.details.live_delegates == 0
+        && row.delegates_total > 0
+        && row.delegates_done == row.delegates_total;
+    (underway(placed, only_reds), rank)
 }
 
-fn change_state(facts: &Facts, task: u64, placed: bool) -> WorkState {
-    for change in &facts.changes {
-        if change.task == task {
-            if let Where::Queued { .. } = change.at {
-                return WorkState::Landing;
-            }
-            break;
-        }
+fn attention_state(fact: &w::Attention) -> Option<(u8, WorkState)> {
+    match fact {
+        w::Attention::Held(held) => match decode_hold_category(&held.hold) {
+            Some(c::HoldCategory::Placed { .. }) | None => None,
+            Some(_) => Some((0, WorkState::Stuck)),
+        },
+        w::Attention::ForgeHeld(_) => Some((0, WorkState::Stuck)),
+        w::Attention::Failed(_) => Some((1, WorkState::Failed)),
+        w::Attention::Repairing(_)
+        | w::Attention::CloseRepairing(_)
+        | w::Attention::HeldRepairing(_)
+        | w::Attention::ForgeHeldRepairing(_) => Some((2, WorkState::Repairing)),
+        w::Attention::Reds(_) => None,
     }
-    underway(placed, false)
 }
 
 const fn underway(placed: bool, only_reds: bool) -> WorkState {
@@ -135,22 +120,4 @@ fn placed_hold(chip: &c::Chip) -> bool {
         return true;
     }
     false
-}
-
-fn live_goal(root: &dyn Root, task: u64) -> Option<&c::TaskLine> {
-    if let Some(goals) = root.pages().goals()
-        && let Some(live) = goals.live(root.client())
-        && let Some(line) = goals::goal(live.as_slice(), &[], task)
-        && !chats::ended(&line.chip)
-    {
-        return Some(line);
-    }
-    for milestone in root.pages().milestones()?.drawn() {
-        if let Some(line) = goals::goal(milestone.goals.as_slice(), &[], task)
-            && !chats::ended(&line.chip)
-        {
-            return Some(line);
-        }
-    }
-    None
 }

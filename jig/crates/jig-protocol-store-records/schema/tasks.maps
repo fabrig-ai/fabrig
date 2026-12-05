@@ -160,6 +160,7 @@ record RecipeSymbol = d::Symbol
 record RecipeTemplate = d::RecipeTemplate { resources slice }
 record RecipeEdge = d::recipes::Edge
 record Recipe = d::Recipe { delegates slice, parameters slice }
+record WorkOrigin = d::recipes::WorkOrigin
 record Recipes = d::Recipes { parameters slice, recipes slice }
 record RecipeCount = d::RecipeCount
 record WorkRecord = d::WorkRecord { recipes boxed }

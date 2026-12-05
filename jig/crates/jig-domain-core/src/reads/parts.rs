@@ -188,6 +188,14 @@ fn start(core: &mut Core, env: &Env<Limits>, name: Token, mut retained: Map<u64,
             Some(task) if task.project == line.project => facts::task(core, &env.limits, task),
             Some(_) | None => facts::from_line(core, &env.limits, line),
         };
+        if line.chip.number == line.work
+            && facts.root.is_some()
+            && let Some(recipes) = core.work(line.work)
+            && let Some(origin) = &recipes.origin
+            && origin.party == pending.party
+        {
+            facts.work_origin_title = Some(origin.title.clone());
+        }
         if let Some(inbox) = &making.inbox {
             let at = u32::try_from(at).expect("bounded live rows");
             let slot = *inbox.live_slots.get(at).expect("one need slot per live row");

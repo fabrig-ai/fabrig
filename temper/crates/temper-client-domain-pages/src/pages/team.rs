@@ -719,6 +719,7 @@ impl Team {
                 phase: None,
                 executor: None,
                 tracked: None,
+                work_roots: false,
                 order: c::QueryOrder::Activity,
             };
             out.push(Request::Client(jig_client::Event::Watch {

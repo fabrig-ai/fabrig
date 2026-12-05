@@ -172,7 +172,7 @@ pub fn all() -> Box<[Script]> {
 pub const TITLE: &[u8] = b"Make the answer 43";
 
 fn script(cue: &[u8], turns: Vec<Turn>) -> Script {
-    Script { cue: cue.into(), turns: turns.into() }
+    Script { pace: None, cue: cue.into(), turns: turns.into() }
 }
 
 fn call(name: &str, arguments: &str) -> Line {

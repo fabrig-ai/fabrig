@@ -130,7 +130,13 @@ fn a_failed_delegates_terminal_and_words_are_retired_across_restore() {
             assert_eq!(domain.change(fixtures::CHANGE).unwrap().change.state, State::Checking { head: FRESH });
             outputs(
                 domain,
-                Event::Delegated { task: fixtures::CHANGE, child: CHILD + 1, kind: kind.clone(), close_at: None },
+                Event::Delegated {
+                    task: fixtures::CHANGE,
+                    child: CHILD + 1,
+                    kind: kind.clone(),
+                    close_at: None,
+                    recipe: None,
+                },
             );
             let replacement = domain.change(fixtures::CHANGE).unwrap();
             assert_eq!(replacement.delegate, Some((CHILD + 1, kind.clone())));

@@ -402,6 +402,7 @@ rules = []
 [producer]
 charter = "implementer"
 scope = "deployment"
+recipe = "build"
 
 [landing]
 ci = true
@@ -422,6 +423,7 @@ freshness = "clean"
             handed: false,
             into: Into::Base,
             producer: Some(charter(b"implementer", CharterScope::Deployment)),
+            producer_recipe: Some(name(b"build")),
             producer_llm: None,
             questions: Questions::Up,
             landing: ResolvedLanding { ci: true, up_to_date: true, approvals: Box::default() },
@@ -674,6 +676,7 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
         WayChange {
             into: Into::Base,
             handed: true,
+            producer_recipe: None,
             producer_llm: None,
             producer: None,
             questions: Questions::Up,
@@ -742,6 +745,7 @@ contract = 'verdict'
     .expect("the exit resolves with its review charter");
     let handed = read_change(&offer.recipe).expect("kept change text reads");
     assert!(handed.handed && !handed.landing.ci);
+    assert_eq!(handed.producer_recipe, None);
     assert_eq!(handed.gates[0].charter.scope, CharterScope::Composed);
     assert_eq!(handed.gates[0].charter.name.as_ref(), b"review");
 }
@@ -750,8 +754,10 @@ contract = 'verdict'
 fn change_text_keeps_the_producer_and_gate_recipes_models_by_name() {
     let room = Room::new();
     let way = PROJECT
-        .replace("producer = \"build\"", "producer = \"build\"\ngates = [\"way-review\"]")
-        .replace("agent = { instructions = [\"draft\"] }", "agent = { instructions = [\"draft\"] }, model = \"builder\", effort = \"high\", speed = \"fast\", sub_agents = [{ model = \"helper\" }]")
+        .replace("producer = \"build\"", "producer = \"implement\"\ngates = [\"qualify\"]")
+        .replace("[tasks.build]", "[tasks.implement]")
+        .replace("[tasks.way-review]", "[tasks.qualify]")
+        .replace("agent = { instructions = [\"draft\"] }", "agent = \"implementer\", model = \"builder\", effort = \"high\", speed = \"fast\", sub_agents = [{ model = \"helper\" }]")
         .replace("agent = \"project-reviewer\"", "agent = \"project-reviewer\", model = \"lens\"");
     let way = read_way(b"release", way.as_bytes()).unwrap();
     let defaults = landing::DEFAULTS.replace(
@@ -759,18 +765,20 @@ fn change_text_keeps_the_producer_and_gate_recipes_models_by_name() {
         "[tasks.paths]\nexecutor = { agent = \"project-reviewer\", model = \"path-lens\", effort = \"low\" }",
     );
     let ways = read_ways_toml(defaults.as_bytes()).unwrap();
+    let charters = [name(b"draft"), name(b"project-reviewer"), name(b"implementer")];
     let work = resolve(
         &Resolving {
             stock: false,
             ways: Some(&ways),
-            charters: &project_charters(),
-            composed: &composed(),
+            charters: &charters,
             ..room.input(&way.name, &WorkValues::EMPTY)
         },
         &way,
     )
     .unwrap();
     let change = change(&work, b"change");
+    assert_eq!(change.producer_recipe.as_deref(), Some(b"implement".as_slice()));
+    assert_eq!(change.producer, Some(charter(b"implementer", CharterScope::Project)));
     let models = read_llm;
     assert_eq!(
         change.producer_llm,
@@ -778,7 +786,7 @@ fn change_text_keeps_the_producer_and_gate_recipes_models_by_name() {
             models(b"model = 'builder'\neffort = 'high'\nspeed = 'fast'\n[[sub_agents]]\nmodel = 'helper'\n").unwrap()
         )
     );
-    assert_eq!(change.gates[0].name.as_ref(), b"way-review");
+    assert_eq!(change.gates[0].name.as_ref(), b"qualify");
     assert_eq!(change.gates[0].llm, Some(models(b"model = 'lens'\n").unwrap()));
     assert_eq!(change.gates[1].name.as_ref(), b"review");
     assert_eq!(change.gates[1].llm, None);

@@ -11,7 +11,7 @@ fn call(name: &[u8], arguments: &[u8]) -> Turn {
 }
 fn scripts(turns: Vec<Turn>) -> Scripts {
     Scripts {
-        cued: Box::new([Script { cue: Box::new([]), turns: turns.into_boxed_slice() }]),
+        cued: Box::new([Script { pace: None, cue: Box::new([]), turns: turns.into_boxed_slice() }]),
         asked: Box::new([]),
         otherwise: Box::new([]),
     }

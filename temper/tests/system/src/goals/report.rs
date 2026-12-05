@@ -87,6 +87,7 @@ fn script(task: u64) -> Script {
         tokens: 20,
     };
     Script {
+        pace: None,
         cue: Box::default(),
         turns: Box::new([
             call(b"note", first.as_bytes()),

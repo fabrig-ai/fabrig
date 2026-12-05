@@ -342,7 +342,13 @@ fn handed(finish: bool) -> (World, Commit, Commit) {
 
 fn finish_job(world: &mut World) {
     assert_eq!(step(world, 1), change::Decision::Delegate(change::Delegate::Finish));
-    world.event(top::Event::Delegated { task: TASK, child: CHECK, kind: change::Delegate::Finish, close_at: None });
+    world.event(top::Event::Delegated {
+        task: TASK,
+        child: CHECK,
+        kind: change::Delegate::Finish,
+        close_at: None,
+        recipe: None,
+    });
     assert!(!world.has_branch(OWN));
 }
 

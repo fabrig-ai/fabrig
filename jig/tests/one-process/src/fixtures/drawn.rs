@@ -61,7 +61,7 @@ pub(crate) fn provider(seed: u64) -> skein_fake_peers::llm::Peer {
                     scheduling: streams.seed_of(Stream::Scheduling, "llm"),
                 },
                 Scripts {
-                    cued: Box::new([Script { cue: Box::default(), turns: turns() }]),
+                    cued: Box::new([Script { pace: None, cue: Box::default(), turns: turns() }]),
                     asked: Box::new([]),
                     otherwise: Box::new([]),
                 },

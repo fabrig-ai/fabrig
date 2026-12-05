@@ -459,6 +459,8 @@ struct Fixture {
     root: Domain,
     out: Queue<Request>,
     me: Token,
+    roots: Option<Token>,
+    ways: Option<Token>,
     goals: Token,
     chats: Token,
     changes: Token,
@@ -471,6 +473,9 @@ impl Fixture {
         Self::open(false)
     }
     fn open(with_milestones: bool) -> Self {
+        Self::at(with_milestones, Address::Goals { project: f::PROJECT, filter: crate::GoalsFilter::All })
+    }
+    fn at(with_milestones: bool, address: Address) -> Self {
         let mut root = crate::unlinked(&work_limits(), f::SEED);
         let watch = f::start(&mut root, List::uncapped());
         let mut me = f::chats::me();
@@ -486,10 +491,9 @@ impl Fixture {
         project.templates = if with_milestones { list(&[chat, template, milestone]) } else { list(&[chat, template]) };
         let mut initial = super::welcome::deliver(&mut root, watch, c::Delivery::Me(Box::new(me)));
         let approvals = crate::tests::approvals::opening(&initial).expect("session approvals");
-        let mut out = super::welcome::event(
-            &mut root,
-            Event::Went { place: Place::Address(Address::Work { project: f::PROJECT, filter: WorkFilter::All }) },
-        );
+        let mut out = super::welcome::event(&mut root, Event::Went { place: Place::Address(address) });
+        let mut roots = None;
+        let mut ways = None;
         let mut goals = None;
         let mut chats = None;
         let mut changes = None;
@@ -502,7 +506,9 @@ impl Fixture {
             {
                 match subject {
                     Watchable::Jig(c::Subject::Tasks { query, .. }) => {
-                        if query.label == Some(MILESTONES_LABEL) {
+                        if query.work_roots {
+                            roots = Some(*watch);
+                        } else if query.label == Some(MILESTONES_LABEL) {
                             milestones = Some(*watch);
                         } else if query.tracked == Some(true) {
                             goals = Some(*watch);
@@ -513,6 +519,10 @@ impl Fixture {
                     Watchable::Family { .. } => {
                         if Some(subject.clone()) == crate::forge::changes::watch(f::PROJECT, &f::limits().forge) {
                             changes = Some(*watch);
+                        } else if Some(subject.clone())
+                            == crate::pages::project_ways::watch(f::PROJECT, &f::limits().forge)
+                        {
+                            ways = Some(*watch);
                         }
                     }
                     Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), .. }) => {
@@ -529,8 +539,10 @@ impl Fixture {
             root,
             out,
             me: watch,
-            goals: goals.unwrap(),
-            chats: chats.unwrap(),
+            roots,
+            ways,
+            goals: goals.unwrap_or(Token::new(0)),
+            chats: chats.unwrap_or(Token::new(0)),
             changes: changes.unwrap(),
             needs: needs.unwrap(),
             milestones,
@@ -640,6 +652,7 @@ impl Fixture {
             }]),
             more: 0,
             landed: list(&[w::ChangesLanded {
+                work: None,
                 goal: Some(origin(1)),
                 chat: None,
                 milestone: None,
@@ -1087,41 +1100,82 @@ fn busy_live_goals_use_the_same_milestone_as_goals_groups() {
 }
 
 #[test]
-fn a_goal_uses_the_newer_landing_whole_and_ties_use_the_lower_task() {
-    use temper_client_protocol_wire::v1 as w;
-    use work::recent::{Clock, select};
+fn the_window_keeps_each_pieces_newest_landing_whole() {
+    use work::recent::{Clock, select, subject};
 
     const HOUR: u64 = 3_600_000_000_000;
     const CURRENT: u64 = 48 * HOUR + HOUR / 2;
     const NOW: u64 = CURRENT + HOUR / 2;
-    let clock = Clock::new(Wall::from_nanos(NOW), -210);
-    let mut rows = List::uncapped();
-    for (task, time, title, first_byte, goal) in [
-        (16, CURRENT, b"Other task".as_slice(), 0xab, false),
-        (17, CURRENT - HOUR, b"Older title", 0x11, true),
-        (19, CURRENT, b"Larger task", 0x22, true),
-        (18, CURRENT, b"Newer title", 0x33, true),
-        (20, NOW + 1, b"Future title", 0x44, true),
-    ] {
-        rows.push(w::ChangesLanded {
-            task,
-            at: time,
-            commit: [first_byte; 32],
-            default_branch: true,
-            title: b"Change title".as_slice().into(),
-            signed: List::with_capacity(0),
-            chat: None,
-            milestone: None,
-            goal: if goal { Some(w::ChangeFrom { task: 14, title: title.into() }) } else { None },
-        })
-        .unwrap();
+    const FIRST: u64 = CURRENT - 23 * HOUR;
+    const ZONE: i32 = -210;
+    const CUSTOM: u64 = 14;
+    const OTHER_WAY: u64 = 15;
+    const LEGACY_GOAL: u64 = 13;
+    const OTHER_CHANGE: u64 = 16;
+    const OLDER: u64 = 17;
+    const NEWEST: u64 = 18;
+    const TIED: u64 = 19;
+    const FUTURE: u64 = 20;
+    const NO_WAY: u64 = 21;
+    const EXPIRED: u64 = 22;
+    const SAM: u64 = 5;
+    const KIT: u64 = 6;
+
+    let newest = w::ChangesLanded {
+        task: NEWEST,
+        at: CURRENT,
+        title: b"New pull title".as_slice().into(),
+        commit: [0x33; 32],
+        signed: list(&[signer(KIT, Some(b"Kit"))]),
+        default_branch: true,
+        chat: None,
+        milestone: None,
+        goal: Some(origin(LEGACY_GOAL)),
+        work: Some(w::WorkLanding {
+            piece: w::ChangeFrom { task: CUSTOM, title: b"Custom work".as_slice().into() },
+            inside: None,
+        }),
+    };
+    let other = w::ChangesLanded {
+        task: OTHER_CHANGE,
+        work: Some(w::WorkLanding {
+            piece: w::ChangeFrom { task: OTHER_WAY, title: b"Independent way".as_slice().into() },
+            inside: Some(origin(CUSTOM)),
+        }),
+        goal: None,
+        ..newest.clone()
+    };
+    let no_way = w::ChangesLanded {
+        task: NO_WAY,
+        at: FIRST,
+        work: None,
+        title: b"Change without a way".as_slice().into(),
+        ..newest.clone()
+    };
+    let rows = list(&[
+        other.clone(),
+        w::ChangesLanded {
+            task: OLDER,
+            at: CURRENT - HOUR,
+            commit: [0x11; 32],
+            signed: list(&[signer(SAM, Some(b"Sam"))]),
+            ..newest.clone()
+        },
+        w::ChangesLanded { task: TIED, commit: [0x22; 32], ..newest.clone() },
+        newest.clone(),
+        w::ChangesLanded { task: FUTURE, at: NOW + 1, commit: [0x44; 32], ..newest.clone() },
+        no_way.clone(),
+        w::ChangesLanded { task: EXPIRED, at: FIRST - 1, ..no_way.clone() },
+    ]);
+    let selected = select(&rows, &Clock::new(Wall::from_nanos(NOW), ZONE));
+    assert_eq!(selected.rows.as_slice(), &[&other, &newest, &no_way]);
+    let subjects =
+        [(OTHER_WAY, b"Independent way".as_slice()), (CUSTOM, b"Custom work"), (NO_WAY, b"Change without a way")];
+    for (row, expected) in selected.rows.as_slice().iter().zip(subjects) {
+        assert_eq!(subject(row), expected);
     }
-    let selected = select(&rows, &clock);
-    let [first, second] = selected.rows.as_slice() else { panic!("two pieces, newest first") };
-    assert_eq!(first.task, 16);
-    assert_eq!((second.task, second.at, second.commit), (18, CURRENT, [0x33; 32]));
-    assert_eq!(second.goal.as_ref().unwrap().title.as_ref(), b"Newer title");
-    assert_eq!(selected.hours[22..], [0, 2]);
+    // The first boundary is included; the superseded row in the previous hour is not counted.
+    assert_eq!(selected.hours, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
 }
 
 const OTHER_PROJECT: u32 = f::PROJECT + 1;
@@ -1144,18 +1198,14 @@ const REFRESH: u64 = 1;
 
 fn piece(task: u64, parent: Option<u64>) -> c::TaskLine {
     let mut row = super::goals::line(task, wall(NOW));
-    let part = w::GoalPart {
-        report: None,
-        milestone: parent,
-        own_branch: true,
-        attention: None,
-        closing: w::GoalClosing::None,
-        reds_owed: 0,
-        live_tasks: Some(3),
-    };
+    temper_fixtures::client_documents::way_root(&mut row, b"goal");
+    if let Some(parent) = parent {
+        row.requester = c::Requester::Task(parent);
+        row.work = parent;
+    }
     row.delegates_total = 7; // Three live, two done, two failed.
     row.delegates_done = 2;
-    row.parts = list(&[row_part(part.encode(&w::CEILINGS).unwrap())]);
+    row.chip.details.details.live_delegates = 3;
     row
 }
 
@@ -1164,32 +1214,40 @@ fn row_part(bytes: Box<[u8]>) -> c::RowPart {
 }
 
 fn expansion() -> Fixture {
-    let mut f = Fixture::open(true);
-    f.lists();
+    let mut f = Fixture::at(true, Address::Work { project: f::PROJECT, filter: WorkFilter::All });
     f.panel();
-    let mut milestone = super::goals::line(OPEN_MILESTONE, wall(NOW));
-    let part = w::MilestonePart {
-        whole: None,
-        totals: w::MilestoneTotals {
-            task: OPEN_MILESTONE,
-            done: 2,
-            failed: 1,
-            closed: 1,
-            live: 5,
-            ended: None,
-            last_landing: None,
-            spent: 0,
-            reds: 0,
+    f.up(Up::WatchEnded { watch: f.needs, end: c::WatchEnd::NotAllowed });
+    f.up(Up::FamilyDelivered {
+        watch: f.ways.unwrap(),
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::ways_panel(&temper_fixtures::client_documents::offered_ways(
+                f::PROJECT,
+                &[b"goal", b"gather"],
+            )),
         },
-        goals: List::uncapped(),
-        more: 9,
-        attention: None,
-        live_goals: None,
-        waiting_goals: Some(3),
-    };
-    milestone.parts = list(&[row_part(part.encode(&w::CEILINGS).unwrap())]);
-    f.live(f.milestones.unwrap(), &[milestone]);
-    f.live(f.goals, &[piece(OPEN_GOAL, None), piece(OTHER_GOAL, None), piece(NESTED_GOAL, Some(OPEN_MILESTONE))]);
+        digest: [0; 32],
+    });
+    let mut milestone = piece(OPEN_MILESTONE, None);
+    milestone.delegates_total = 9;
+    milestone.chip.details.details.live_delegates = 5;
+    milestone.parts = list(&[row_part(
+        w::WorkPart {
+            source_chat: None,
+            attention: None,
+            reds_owed: 0,
+            closing: w::GoalClosing::None,
+            live_tasks: None,
+            waiting_tasks: 3,
+        }
+        .encode(&w::CEILINGS)
+        .unwrap(),
+    )]);
+    f.live(
+        f.roots.unwrap(),
+        &[milestone, piece(OPEN_GOAL, None), piece(OTHER_GOAL, None), piece(NESTED_GOAL, Some(OPEN_MILESTONE))],
+    );
     f.out = Queue::uncapped();
     f
 }
@@ -1222,6 +1280,7 @@ fn query(task: u64) -> c::TaskQuery {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: c::QueryOrder::Number,
         parts: list(&[temper_client_domain_forge::parts::asks(wire::CHANGE_PART)]),
     }
@@ -1248,8 +1307,8 @@ fn open_goal(fixture: &mut Fixture, task: u64) -> (Token, Token) {
     (*watch, *read)
 }
 
-fn task(parent: u64, number: u64, state: work::GoalTaskState, clock_goal: Option<u64>) -> c::TaskLine {
-    use work::GoalTaskState as State;
+fn task(parent: u64, number: u64, state: work::DirectTaskState, clock_goal: Option<u64>) -> c::TaskLine {
+    use work::DirectTaskState as State;
     let mut row = super::goals::line(number, FINISHED);
     row.requester = c::Requester::Task(parent);
     let words = row.chip.title.clone();
@@ -1279,6 +1338,7 @@ fn task(parent: u64, number: u64, state: work::GoalTaskState, clock_goal: Option
         row.chip.details.details.ended_at = row.ended_at;
     }
     let change = w::ChangePart {
+        recipe: None,
         attention: None,
         goal_branch_landing: match clock_goal {
             Some(goal) => Some(w::GoalBranchLanding { goal, at: OBSERVED.as_nanos() }),
@@ -1290,7 +1350,7 @@ fn task(parent: u64, number: u64, state: work::GoalTaskState, clock_goal: Option
 }
 
 fn cancelled(parent: u64) -> c::TaskLine {
-    let mut row = task(parent, CANCELLED_TASK, work::GoalTaskState::Closed, None);
+    let mut row = task(parent, CANCELLED_TASK, work::DirectTaskState::Closed, None);
     row.chip.phase = c::Phase::Cancelled;
     row.chip.details.details.ending = Some(c::ChipEnding::Cancelled {
         reason: row.chip.title.clone(),
@@ -1310,8 +1370,8 @@ fn delegate_page(ended_mark: u64, rows: &[c::TaskLine]) -> c::ReadValue {
     }))
 }
 
-fn shown_tasks(fixture: &Fixture, task: u64) -> List<(u64, work::GoalTaskState, Option<Wall>)> {
-    let tasks = fixture.root.pages().work_goal_tasks(task).expect("goal open");
+fn shown_tasks(fixture: &Fixture, task: u64) -> List<(u64, work::DirectTaskState, Option<Wall>)> {
+    let tasks = fixture.root.pages().work_direct_tasks(task).expect("goal open");
     let rows = tasks.rows(fixture.root.client());
     let mut summary = List::with_capacity(rows.len());
     for row in &rows {
@@ -1322,11 +1382,11 @@ fn shown_tasks(fixture: &Fixture, task: u64) -> List<(u64, work::GoalTaskState, 
 
 #[test]
 fn work_delegates_open_independently_and_merge_by_number() {
-    use work::GoalTaskState::{Closed, Done, Landed, Running, Waiting};
+    use work::DirectTaskState::{Closed, Done, Landed, Running, Waiting};
     let mut f = expansion();
-    assert_eq!(toggle(&mut f, f::PROJECT, OPEN_MILESTONE).as_slice(), &[]);
+    open_goal(&mut f, OPEN_MILESTONE);
     assert!(f.root.pages().work_row_open(OPEN_MILESTONE));
-    assert!(f.root.pages().work_goal_tasks(OPEN_MILESTONE).is_none());
+    assert!(f.root.pages().work_direct_tasks(OPEN_MILESTONE).is_some());
     for (project, task) in [(f::PROJECT, NESTED_GOAL), (f::PROJECT, OTHER_TASK), (OTHER_PROJECT, OPEN_GOAL)] {
         assert_eq!(toggle(&mut f, project, task).as_slice(), &[]);
         assert!(!f.root.pages().work_row_open(task));
@@ -1337,13 +1397,21 @@ fn work_delegates_open_independently_and_merge_by_number() {
     f.live(b, &[]);
     let mut old = task(OPEN_GOAL, OLD_TASK, Landed, None);
     old.parts = list(&[row_part(Box::new([0]))]); // Previous ChangePart, with no attention and no clock.
+    let named = |task_number, state, jig: Option<Box<[u8]>>| {
+        let mut row = task(OPEN_GOAL, task_number, state, None);
+        row.recipe = jig;
+        let change =
+            w::ChangePart { recipe: Some(b"qualify".as_slice().into()), attention: None, goal_branch_landing: None };
+        row.parts = list(&[row_part(change.encode(&w::CEILINGS).unwrap())]);
+        row
+    };
     let ended = [
-        task(OPEN_GOAL, CLOSED_TASK, Closed, None),
+        named(CLOSED_TASK, Closed, Some(b"declared".as_slice().into())),
         task(OPEN_GOAL, RUNNING_TASK, Done, None),
         cancelled(OPEN_GOAL),
         task(OPEN_GOAL, LANDED_TASK, Landed, Some(OPEN_GOAL)),
         old,
-        task(OPEN_GOAL, DONE_TASK, Done, None),
+        named(DONE_TASK, Done, None),
     ];
     f.answer(a_read, delegate_page(0, &ended));
     let live = [
@@ -1361,12 +1429,29 @@ fn work_delegates_open_independently_and_merge_by_number() {
         (OLD_TASK, Landed, None),
     ];
     assert_eq!(shown_tasks(&f, OPEN_GOAL).as_slice(), &expected);
+    let rows = f.root.pages().work_direct_tasks(OPEN_GOAL).unwrap().rows(f.root.client());
+    for row in &rows {
+        let expected = match row.task {
+            CLOSED_TASK => Some(b"declared".as_slice()),
+            DONE_TASK => Some(b"qualify".as_slice()),
+            _ => None,
+        };
+        assert_eq!(row.recipe.as_deref(), expected, "child {}", row.task);
+    }
     assert_eq!(shown_tasks(&f, OTHER_GOAL).as_slice(), &[(OTHER_TASK, Landed, None)]);
     f.out = Queue::uncapped();
     let mut parent = piece(OPEN_GOAL, None);
     for changed in [wall(NOW), wall(NOW + 1)] {
         parent.last_activity = changed;
-        f.live(f.goals, &[parent.clone(), piece(OTHER_GOAL, None), piece(NESTED_GOAL, Some(OPEN_MILESTONE))]);
+        f.live(
+            f.roots.unwrap(),
+            &[
+                parent.clone(),
+                piece(OTHER_GOAL, None),
+                piece(OPEN_MILESTONE, None),
+                piece(NESTED_GOAL, Some(OPEN_MILESTONE)),
+            ],
+        );
         assert_eq!(shown_tasks(&f, OPEN_GOAL).as_slice(), &expected);
         assert!(f.root.pages().work_row_open(OTHER_GOAL));
     }
@@ -1394,14 +1479,14 @@ fn work_delegates_open_independently_and_merge_by_number() {
 
 #[test]
 fn work_removal_fences_the_old_delegate_answers() {
-    use work::GoalTaskState::Done;
+    use work::DirectTaskState::Done;
     let mut f = expansion();
     let (old_watch, old_read) = open_goal(&mut f, OPEN_GOAL);
     f.live(old_watch, &[]);
-    f.live(f.goals, &[piece(OTHER_GOAL, None)]);
+    f.live(f.roots.unwrap(), &[piece(OTHER_GOAL, None)]);
     assert_eq!(wire_requests(&f.out).as_slice(), &[Down::Close { watch: old_watch }]);
     assert!(!f.root.pages().work_row_open(OPEN_GOAL));
-    f.live(f.goals, &[piece(OPEN_GOAL, None)]);
+    f.live(f.roots.unwrap(), &[piece(OPEN_GOAL, None)]);
     let (watch, read) = open_goal(&mut f, OPEN_GOAL);
     assert_ne!(watch, old_watch);
     assert_ne!(read, old_read);
@@ -1450,17 +1535,23 @@ fn work_expansion_ends_at_address_and_identity_boundaries() {
 
 #[test]
 fn folded_work_uses_whole_direct_progress_without_reads() {
+    fn progress(f: &Fixture, task: u64) -> Option<work::Progress> {
+        let flight = work::flight(&f.root, f::PROJECT).unwrap();
+        for piece in &flight.pieces {
+            if piece.task == task {
+                return piece.progress;
+            }
+        }
+        panic!("missing piece {task}");
+    }
     let mut f = expansion();
-    assert_eq!(
-        work::progress(&f.root, Item::Goal(OPEN_GOAL)),
-        Some(work::Progress { total: 7, done: 2, live: 3, waiting: 0 })
-    );
-    assert_eq!(
-        work::progress(&f.root, Item::Milestone(OPEN_MILESTONE)),
-        Some(work::Progress { total: 9, done: 2, live: 2, waiting: 3 })
-    );
-    let old = super::goals::with_part(OPEN_GOAL, temper_fixtures::client_documents::goal_part(None, None));
-    f.live(f.goals, &[old]);
-    assert_eq!(work::progress(&f.root, Item::Goal(OPEN_GOAL)), None);
+    assert_eq!(progress(&f, OPEN_GOAL), Some(work::Progress { total: 7, done: 2, live: 3, waiting: 0 }));
+    assert_eq!(progress(&f, OPEN_MILESTONE), Some(work::Progress { total: 9, done: 2, live: 2, waiting: 3 }));
+    let mut no_children = piece(OPEN_GOAL, None);
+    no_children.delegates_total = 0;
+    no_children.delegates_done = 0;
+    no_children.chip.details.details.live_delegates = 0;
+    f.live(f.roots.unwrap(), &[no_children]);
+    assert_eq!(progress(&f, OPEN_GOAL), None);
     assert_eq!(wire_requests(&f.out).as_slice(), &[]);
 }

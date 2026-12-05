@@ -99,6 +99,8 @@ pub(super) fn forge_with_only_temper(world: &mut World) {
             protection: None,
             hooked: false,
             checks: raw::Checks {
+                sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts: Box::new([b"build".as_slice().into()]),
                 latency_min: Duration::ZERO,

@@ -1047,6 +1047,8 @@ fn forge() -> temper_fake_git_hosted::Typed {
             protection: None,
             hooked: false,
             checks: api::Checks {
+                sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts: Box::new([b"check".as_slice().into()]),
                 latency_min: skein_lib::Duration::ZERO,

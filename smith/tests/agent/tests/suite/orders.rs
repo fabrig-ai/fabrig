@@ -125,9 +125,10 @@ fn run_handoffs_drained_before_later_session_requests() {
         let cue = format!("@handoff-child-{index}");
         children.push(child(&cue, None));
         let turns = if index == 0 { vec![stopped()] } else { vec![read(), stopped()] };
-        scripts.push(Script { cue: cue.into_bytes().into(), turns: turns.into() });
+        scripts.push(Script { pace: None, cue: cue.into_bytes().into(), turns: turns.into() });
     }
     scripts.push(Script {
+        pace: None,
         cue: MAIN.into(),
         turns: vec![read(), calls(children), calls(vec![call(b"finish", FINISH)])].into(),
     });
@@ -211,12 +212,12 @@ fn child_facts_gathered_before_open_handoff_under_load() {
         for index in 0..CHILDREN {
             let cue = format!("@opening-child-{batch}-{index}");
             children.push(child(&cue, if index % 2 == 0 { None } else { Some("fake-2") }));
-            scripts.push(Script { cue: cue.into_bytes().into(), turns: Box::new([stopped()]) });
+            scripts.push(Script { pace: None, cue: cue.into_bytes().into(), turns: Box::new([stopped()]) });
         }
         parent_turns.push(calls(children));
     }
     parent_turns.push(calls(vec![call(b"finish", FINISH)]));
-    scripts.push(Script { cue: MAIN.into(), turns: parent_turns.into() });
+    scripts.push(Script { pace: None, cue: MAIN.into(), turns: parent_turns.into() });
     let mut world = fixture(&settings, charter, scripts, Window { turns: u32::MAX, bytes: u64::MAX });
     world.hold_fact_writes();
     world.run(ITERATIONS);
@@ -275,9 +276,10 @@ fn handoff_promoted_after_reclaim_for_returns_and_closes() {
     for index in 0..CHILDREN {
         let cue = format!("@reclaim-child-{index}");
         children.push(child(&cue, None));
-        scripts.push(Script { cue: cue.into_bytes().into(), turns: vec![read(), stopped()].into() });
+        scripts.push(Script { pace: None, cue: cue.into_bytes().into(), turns: vec![read(), stopped()].into() });
     }
     scripts.push(Script {
+        pace: None,
         cue: MAIN.into(),
         turns: vec![
             calls((0..REJECTIONS).map(|_| call(b"finish", REJECTED)).collect()),

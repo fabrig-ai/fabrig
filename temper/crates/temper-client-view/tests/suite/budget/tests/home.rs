@@ -142,8 +142,8 @@ fn assert_lists(batch: &w::Batch) {
     assert_eq!(
         page_members(batch),
         [
-            "watch 8", "read 8", "ways", "status", "summary", "needs", "watch 9", "read 9", "watch 7", "read 7",
-            "changes"
+            "watch 8", "read 8", "ways", "roots", "status", "summary", "needs", "watch 9", "read 9", "watch 7",
+            "read 7", "changes"
         ]
     );
 }

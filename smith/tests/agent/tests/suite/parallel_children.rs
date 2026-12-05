@@ -27,6 +27,7 @@ fn four_inspect_only_sub_agents_in_parallel_are_each_answered() {
             arguments: format!(r#"{{"brief":"{cue}","tools":["inspect"]}}"#).into_bytes().into(),
         });
         scripts.push(Script {
+            pace: None,
             cue: cue.into_bytes().into(),
             turns: Box::new([
                 calls(vec![Line::Call {
@@ -41,6 +42,7 @@ fn four_inspect_only_sub_agents_in_parallel_are_each_answered() {
         });
     }
     scripts.push(Script {
+        pace: None,
         cue: b"@pool-parent".as_slice().into(),
         turns: Box::new([
             calls(children),

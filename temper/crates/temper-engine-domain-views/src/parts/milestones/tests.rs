@@ -10,10 +10,10 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_engine_domain_forge_closer as closer;
 use temper_engine_step_kit::assignment::{funded_task, held_assignment};
 
-const MILESTONE: u64 = 1;
+pub(in crate::parts) const MILESTONE: u64 = 1;
 const FIRST_GOAL: u64 = 2;
 const CLOSER_OFFSET: u64 = 100; // Separate the closer task numbers from their goals.
-const ALL_GOALS: usize = DELEGATE_LINES + 1;
+pub(in crate::parts) const ALL_GOALS: usize = DELEGATE_LINES + 1;
 const PROJECT: u32 = 1;
 const PARTY: u64 = 1;
 const NOW: Wall = Wall::from_nanos(20);
@@ -21,11 +21,11 @@ const GATHERING: tasks::Executor =
     tasks::Executor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
 const AGENT: tasks::Executor = tasks::Executor::Agent { charter: 1 };
 const MOVING: (bool, Option<TaskHold>) = (false, None);
-const WAITING: (bool, Option<TaskHold>) = (true, None);
+pub(in crate::parts) const WAITING: (bool, Option<TaskHold>) = (true, None);
 const PLACED: (bool, Option<TaskHold>) = (false, Some(TaskHold { why: tasks::Hold::Placed { hold: 1 }, since: NOW }));
 const CORE_HELD: (bool, Option<TaskHold>) = (false, Some(TaskHold { why: tasks::Hold::EffectFailed, since: NOW }));
 
-fn lines() -> (TaskLine, TaskLine) {
+pub(in crate::parts) fn lines() -> (TaskLine, TaskLine) {
     let limits = jig_test_profile::limits().engine;
     let config = jig_test_profile::config(7);
     let declarations = config.declarations();
@@ -78,7 +78,11 @@ fn lines() -> (TaskLine, TaskLine) {
     (line(MILESTONE), line(FIRST_GOAL))
 }
 
-fn facts(live_delegates: u32, template: &TaskLine, states: &[(bool, Option<TaskHold>)]) -> (Memory, TaskFacts) {
+pub(in crate::parts) fn facts(
+    live_delegates: u32,
+    template: &TaskLine,
+    states: &[(bool, Option<TaskHold>)],
+) -> (Memory, TaskFacts) {
     let count = u32::try_from(states.len()).expect("delegate fixture count");
     let mut memory = Memory::new();
     let mut delegates = List::with_capacity(count);
@@ -109,6 +113,7 @@ fn facts(live_delegates: u32, template: &TaskLine, states: &[(bool, Option<TaskH
     (
         memory,
         TaskFacts {
+            work_origin_title: None,
             task: MILESTONE,
             root: Some(MILESTONE),
             executor: GATHERING,
@@ -134,7 +139,7 @@ fn facts(live_delegates: u32, template: &TaskLine, states: &[(bool, Option<TaskH
     )
 }
 
-fn forge() -> (forge::Domain, Env<forge::Limits>) {
+pub(in crate::parts) fn forge() -> (forge::Domain, Env<forge::Limits>) {
     let mut limits = temper_engine_step_kit::start::limits().forge;
     limits.tasks = u32::try_from(ALL_GOALS).unwrap();
     let forge = forge::Domain::new(
@@ -149,7 +154,7 @@ fn forge() -> (forge::Domain, Env<forge::Limits>) {
     (forge, Env { now: Time::ZERO, wall: NOW, limits })
 }
 
-fn set_closer(forge: &mut forge::Domain, env: &Env<forge::Limits>, goal: u64, step: closer::Step) {
+pub(in crate::parts) fn set_closer(forge: &mut forge::Domain, env: &Env<forge::Limits>, goal: u64, step: closer::Step) {
     let row = forge::CloserRow {
         task: goal.checked_add(CLOSER_OFFSET).unwrap(),
         goal,

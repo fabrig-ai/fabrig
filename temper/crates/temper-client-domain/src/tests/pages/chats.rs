@@ -497,6 +497,7 @@ fn the_chats_watch_live_lines_by_last_activity() {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: QueryOrder::Activity,
     };
     assert_eq!(
@@ -1631,6 +1632,7 @@ fn a_cut_chat_list_restores_activity_order_and_uses_parts_beyond_the_head() {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: QueryOrder::Activity,
     };
     let mut head = chat_line();

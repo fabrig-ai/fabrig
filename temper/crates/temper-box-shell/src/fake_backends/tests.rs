@@ -373,8 +373,8 @@ fn script_join_refuses_the_file_before_start() {
     let first = PathBuf::from("/first.json");
     let second = PathBuf::from("/second.json");
     let options = Options { scripts: vec![first.clone(), second.clone()], ..Options::default() };
-    // Each individual group fits; their joined list crosses the document reader's bound.
-    let full = (0..temper_fake::ENTRIES)
+    // The first cue group fits exactly; the second file adds one script past the bound.
+    let full = (0..temper_fake::llm::SCRIPT_COUNT)
         .map(|i| serde_json::json!({"cue":format!("cue {i}"),"turns":["ok"]}))
         .collect::<Vec<_>>();
     for (a, b, detail) in [

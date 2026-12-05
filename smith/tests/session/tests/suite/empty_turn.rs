@@ -73,6 +73,7 @@ fn exchange(input: llm::Prompt) -> Result<Exchange, skein_llm::Error> {
         Some(credential()),
         client_limits,
         Box::new([Script {
+            pace: None,
             cue: b"instructions".as_slice().into(),
             turns: Box::new([Turn {
                 lines: Box::new([Line::Text { text: b"next answer".as_slice().into() }]),

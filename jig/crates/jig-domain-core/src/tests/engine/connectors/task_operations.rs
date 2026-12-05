@@ -348,6 +348,7 @@ fn work_recipes() -> tasks::Recipes {
     );
     start.parameters = Box::new([ops::Parameter::Number { name: 1, value: 42 }]);
     tasks::Recipes {
+        origin: None,
         name: b"sample".as_slice().into(),
         shown: Box::new([]),
         source: b"example work".as_slice().into(),

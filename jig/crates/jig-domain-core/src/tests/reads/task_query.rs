@@ -27,6 +27,7 @@ fn all() -> TaskQuery {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: QueryOrder::Number,
     }
 }

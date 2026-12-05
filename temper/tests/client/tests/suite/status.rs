@@ -1053,13 +1053,14 @@ fn a_small_client_shares_all_43_pieces_from_the_engines_changes_document() {
 
     const GOAL_TITLE: &[u8] = b"Land one piece of work";
     const INDEPENDENT: u8 = 42;
-    const LANDED: usize = 43;
+    const LANDED: usize = 43; // One real piece and 42 independent changes.
+    const DOCUMENT_ROWS: usize = LANDED + 1; // Also includes an older landing of the same piece.
     let limits = fixtures::domain_limits();
     assert!(usize::try_from(limits.client.domain.rows).unwrap() < LANDED);
     let front = Joint::with_status_goal_landing(fixtures::SEED, limits);
     let mut story = Story::with_front(limits, front);
     let (goal, child, whole) = land_status_goal(&mut story);
-    restore_recent_changes(&mut story, INDEPENDENT);
+    let goal_at = restore_recent_changes(&mut story, INDEPENDENT);
     story.enter();
     let root = story.probes[CLIENT.0].root.person();
     let home = home::facts(root, PROJECT, story.env.wall);
@@ -1071,6 +1072,11 @@ fn a_small_client_shares_all_43_pieces_from_the_engines_changes_document() {
     assert_eq!(home_bars[23].done, u64::from(INDEPENDENT));
     assert_eq!(home_bars[23].total, u64::from(INDEPENDENT));
     assert_eq!(home.latest.rows[0].title.as_ref(), b"Independent 42");
+    // At the real landing's wall the restored independent changes are still in the future.
+    let before_independent = home::facts(root, PROJECT, goal_at);
+    assert_eq!(before_independent.landed.unwrap().count, 1);
+    let latest = &before_independent.latest.rows[0];
+    assert_eq!((latest.kind, latest.title.as_ref(), latest.at), (home::LatestKind::Landed, GOAL_TITLE, goal_at));
     let looks = story.probes[CLIENT.0].looks.len();
 
     story.go(CLIENT, Address::Work { project: PROJECT, filter: WorkFilter::All });
@@ -1078,12 +1084,14 @@ fn a_small_client_shares_all_43_pieces_from_the_engines_changes_document() {
     let root = story.probes[CLIENT.0].root.person();
     let changes = root.pages().changes().expect("Work watches changes");
     let State::Shown(panel) = changes.state() else { panic!("the engine's document decoded: {changes:?}") };
-    assert_eq!(usize::try_from(panel.landed_default.len()).unwrap(), LANDED);
+    assert_eq!(usize::try_from(panel.landed_default.len()).unwrap(), DOCUMENT_ROWS);
     assert!(panel.landed.iter().any(|row| row.task == child && !row.default_branch));
     assert!(!panel.landed_default.iter().any(|row| row.task == child));
     let goal_row = panel.landed_default.iter().find(|row| row.task == whole).expect("goal branch into main");
     assert_eq!(goal_row.goal.as_ref().map(|from| (from.task, from.title.as_ref())), Some((goal, GOAL_TITLE)));
-    assert_eq!(panel.landed_default.iter().filter(|row| row.goal.is_none()).count(), usize::from(INDEPENDENT));
+    let work = goal_row.work.as_ref().expect("the real goal's work provenance arrived over the wire");
+    assert_eq!((work.piece.task, work.piece.title.as_ref(), &work.inside), (goal, GOAL_TITLE, &None));
+    assert_eq!(panel.landed_default.iter().filter(|row| row.work.is_none()).count(), usize::from(INDEPENDENT));
     let work_view = landing_view(&story);
     let work_tree = work_view.tree();
     assert_eq!(landing_bars(work_tree, look::WORK_DAY_HOUR), home_bars);
@@ -1113,7 +1121,8 @@ fn a_small_client_shares_all_43_pieces_from_the_engines_changes_document() {
     assert_eq!(names(&section[fold_at..]).last().unwrap(), GOAL_TITLE);
 }
 
-fn restore_recent_changes(story: &mut Story, independent: u8) {
+fn restore_recent_changes(story: &mut Story, independent: u8) -> Wall {
+    const SUPERSEDED_CHANGE: u64 = 20_000;
     let mut record = story
         .front
         .engine
@@ -1131,14 +1140,21 @@ fn restore_recent_changes(story: &mut Story, independent: u8) {
         })
         .expect("the real goal landing kept a separate main history");
     let recent = record.recent_main.as_mut().expect("main history");
-    assert_eq!(recent.changes.len(), 1);
-    let mut changes = recent.changes.to_vec();
+    let [goal] = recent.changes.as_ref() else { panic!("one real landing into main") };
+    let goal_at = goal.at;
+    let mut superseded = goal.clone();
+    superseded.task = SUPERSEDED_CHANGE;
+    superseded.at = Wall::from_nanos(goal_at.as_nanos().saturating_sub(1));
+    superseded.work.as_mut().expect("the landing retained the work root").piece.title =
+        b"Superseded title".as_slice().into();
+    let mut changes = vec![superseded, goal.clone()];
     let engine = &mut story.front.engine;
     engine.close();
     story.env.now = story.env.now.saturating_add(Duration::from_secs(90 * 60));
     story.env.wall = Wall::from_nanos(story.env.now.as_nanos());
     let at = story.env.wall.as_nanos() - 60_000_000_000;
     changes.extend((1..=independent).map(|n| forge::RecentLanding {
+        work: None,
         task: 10_000 + u64::from(n),
         at: Wall::from_nanos(at + u64::from(n)),
         commit: [n; 32],
@@ -1157,6 +1173,7 @@ fn restore_recent_changes(story: &mut Story, independent: u8) {
     cold.forge = engine.forge.take();
     cold.settle();
     *engine = cold;
+    goal_at
 }
 
 fn landing_view(story: &Story) -> temper_client_view::View {

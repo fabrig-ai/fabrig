@@ -9,6 +9,8 @@ pub mod lost;
 #[doc(hidden)]
 pub mod testing;
 pub mod upgrade;
+#[cfg(test)]
+mod work_timing;
 pub mod worker_openings;
 
 mod oracle;

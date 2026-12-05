@@ -917,6 +917,7 @@ pub(super) fn recorded_way_policy() -> top::change_way::ChangeWay {
             combine: Some(LandingCombine::Squash),
         }),
         producer: Some(WayCharter::Project(b"implementer".as_slice().into())),
+        producer_recipe: None,
         landing: landing.clone(),
         gates: Box::new([WayGate {
             name: b"review".as_slice().into(),
@@ -955,6 +956,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         Cause, Change, Delegate, EffectResult, Freshness, Gate, GateKind, GateReport, Status,
     };
     top::ChangeRow {
+        work: None,
         settling: false,
         behind_wait: None,
         room: None,
@@ -1031,6 +1033,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         goal: None,
         ending: None,
         repair_tasks: Box::new([]),
+        child_recipes: Box::new([]),
         resolution_tasks: Box::new([]),
         result: top::ChangeResult::empty(),
         gate_remarks: Box::new([top::GateRemark { number: 23, head: [24; 32], words: Box::new([25]) }]),

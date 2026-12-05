@@ -1,5 +1,7 @@
 //! Conversation takes through the domain entrance (testing/fakes/llm.md, 2.6).
-use crate::api::{Answer, Error, Failure, Finish, Line, Message, Part, Piece, Query, Role, Rule, Rules, Scripts, Turn};
+use crate::api::{
+    Answer, Error, Failure, Finish, Line, Message, Part, Piece, Query, Role, Rule, Rules, Scripts, TakeSource, Turn,
+};
 use crate::tests::{CONFIG, empty_menu, query, script, user};
 use crate::{Config, Domain, Event, Request, fire, step};
 use alloc::boxed::Box;
@@ -13,7 +15,10 @@ fn line(text: &[u8]) -> Line {
     Line::Text { text: copy_of(text) }
 }
 fn take(name: &[u8], before: &[u8], after: &[u8]) -> Line {
-    Line::Take { name: copy_of(name), before: copy_of(before), after: copy_of(after) }
+    take_from(name, before, after, TakeSource::Conversation)
+}
+fn take_from(name: &[u8], before: &[u8], after: &[u8], source: TakeSource) -> Line {
+    Line::Take { name: copy_of(name), before: copy_of(before), after: copy_of(after), source }
 }
 fn turn(lines: Box<[Line]>) -> Turn {
     Turn { lines, finish: Finish::Stop, tokens: 1 }
@@ -305,4 +310,51 @@ fn input_selected_turn_plays_its_takes() {
     let mut input = query(Box::new([user(Box::new([text(b"ready <taken>")]))]));
     input.system = copy_of(b"plan");
     assert_eq!(call(&mut domain, CONFIG, &input).expect("selected turn").parts.as_ref(), &[text(b"taken")]);
+}
+
+const TASK_PREFIX: &[u8] = b"[Requested by task ";
+const TASK_SUFFIX: &[u8] = b"]";
+
+#[test]
+fn a_ruled_turn_takes_a_system_number_over_a_fresher_match() {
+    let answer = turn(Box::new([
+        take_from(b"task", TASK_PREFIX, TASK_SUFFIX, TakeSource::System),
+        take(b"recent", TASK_PREFIX, TASK_SUFFIX),
+        call_line(br#"{"target":"{{#task}}","recent":"{{#recent}}"}"#),
+    ]));
+    let scripts = Scripts {
+        cued: Box::new([script(b"plan", Box::new([turn(Box::new([line(b"default")])), answer]))]),
+        asked: Box::new([]),
+        otherwise: Box::new([]),
+    };
+    let rules = Rules {
+        cued: Box::new([Box::new([Rule { cue: copy_of(b"ready"), turn: 1 }, Rule { cue: copy_of(b""), turn: 0 }])]),
+        asked: Box::new([]),
+    };
+    let mut domain = Domain::played_by_input(&CONFIG, 1, scripts, empty_menu(), rules).expect("input-selected script");
+    // There are no assistant messages, so counting would also pick the default.
+    let mut input = query(Box::new([user(Box::new([text(b"ready [Requested by task 456]")]))]));
+    input.system = copy_of(b"plan [Requested by task 123]");
+    let answer = call(&mut domain, CONFIG, &input).expect("both numbers taken");
+    assert_eq!(arguments(&answer), br#"{"target":123,"recent":456}"#);
+}
+
+#[test]
+fn a_missing_system_take_does_not_fall_back_to_messages() {
+    let input = query(Box::new([user(Box::new([text(b"[Requested by task 456]")]))]));
+    let mut domain = Domain::played(
+        &CONFIG,
+        1,
+        scripts(Box::new([
+            line(b"not emitted"),
+            take_from(b"task", TASK_PREFIX, TASK_SUFFIX, TakeSource::System),
+            call_line(br#"{"target":"{{#task}}"}"#),
+        ])),
+        empty_menu(),
+    )
+    .expect("take script");
+    let failure = call(&mut domain, CONFIG, &input).expect_err("only the system text may supply a task number");
+    assert_eq!(failure.error, Error::InvalidRequest);
+    assert_eq!(failure.report.code.as_ref(), b"no_take");
+    assert!(failure.parts.is_empty(), "the failed take emits no reply parts");
 }

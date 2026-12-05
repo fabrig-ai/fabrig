@@ -107,6 +107,7 @@ pub struct DashboardEntry {
     pub root: d::Domain,
     pub status: Token,
     pub changes: Token,
+    pub work: Token,
     pub needs: Token,
     pub summary: Token,
 }
@@ -118,6 +119,7 @@ pub fn home_dashboard_entry() -> DashboardEntry {
         root,
         status: traffic.watch.expect("Home opens status"),
         changes: traffic.changes.expect("Home opens changes"),
+        work: traffic.work.expect("Home opens live work roots"),
         needs: traffic.needs.expect("Home opens needs"),
         summary: traffic.summary.expect("Home opens the project summary"),
     }
@@ -249,7 +251,7 @@ fn home_documents(
         } = request
         {
             match subject {
-                c::Subject::Tasks { query, .. } if query.tracked != Some(true) && query.phase.is_none() => {
+                c::Subject::Tasks { query, .. } if query.requester.is_some() && query.phase.is_none() => {
                     live = Some(*watch);
                 }
                 c::Subject::Tasks { .. }
@@ -267,8 +269,8 @@ fn home_documents(
             }
         }
     }
-    if settings_delivered {
-        let watch = ways_watch(&out).expect("Home opens the project's ways");
+    let ways = if settings_delivered {
+        assert!(ways_watch(&out).is_some(), "Home opens the project's ways");
         let mut panel = starter_ways(configured);
         panel.offered = List::from_boxed(Box::new([
             w::WayRow {
@@ -290,8 +292,10 @@ fn home_documents(
                 faults: List::with_capacity(0),
             },
         ]));
-        deliver_ways(&mut root, watch, &panel);
-    }
+        Some(panel)
+    } else {
+        None
+    };
     let mut rows = List::with_capacity(1);
     if chat {
         rows.push(super::chats::line()).unwrap();
@@ -316,8 +320,15 @@ fn home_documents(
     while let Some(request) = refreshed.pop() {
         out.push(request);
     }
-    let traffic =
-        settle_home_traffic(&mut root, &mut out, needs.as_ref(), chats.as_ref(), status, empty_changes_delivery);
+    let traffic = settle_home_traffic(
+        &mut root,
+        &mut out,
+        needs.as_ref(),
+        chats.as_ref(),
+        status,
+        empty_changes_delivery,
+        ways.as_ref(),
+    );
     (root, accounts, traffic)
 }
 
@@ -368,22 +379,23 @@ pub fn starter_ways(own_ways: bool) -> w::WaysPanel {
 }
 
 pub fn deliver_ways(root: &mut d::Domain, watch: Token, panel: &w::WaysPanel) {
-    drive(
-        root,
-        d::Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::FamilyDelivered {
-                    watch,
-                    record: jig_client::Family {
-                        family: wire::FORGE,
-                        version: wire::CLIENT_VERSION,
-                        bytes: wire::ways_panel(panel),
-                    },
-                    digest: [0; 32],
+    drive(root, ways_delivery(watch, panel));
+}
+
+fn ways_delivery(watch: Token, panel: &w::WaysPanel) -> d::Event {
+    d::Event::Client {
+        event: jig_client::Event::Up {
+            up: jig_client::Up::FamilyDelivered {
+                watch,
+                record: jig_client::Family {
+                    family: wire::FORGE,
+                    version: wire::CLIENT_VERSION,
+                    bytes: wire::ways_panel(panel),
                 },
+                digest: [0; 32],
             },
         },
-    );
+    }
 }
 
 pub fn read_done(root: &mut d::Domain, read: Token, value: c::ReadValue) -> Queue<d::Request> {
@@ -493,7 +505,8 @@ pub fn settle_home(
     chats: Option<&ChatFixture>,
     status: Option<&StatusFixture>,
 ) {
-    settle_home_traffic(root, out, needs, chats, status, EmptyChanges::Deliver);
+    let ways = temper_fixtures::client_documents::offered_ways(f::PROJECT, &[b"goal", b"change"]);
+    settle_home_traffic(root, out, needs, chats, status, EmptyChanges::Deliver, Some(&ways));
 }
 
 #[derive(Default)]
@@ -501,6 +514,7 @@ struct StatusTraffic {
     summary: Option<Token>,
     needs: Option<Token>,
     changes: Option<Token>,
+    work: Option<Token>,
     watch: Option<Token>,
     look: Option<Token>,
 }
@@ -591,6 +605,7 @@ fn settle_home_traffic(
     chats: Option<&ChatFixture>,
     status: Option<&StatusFixture>,
     empty_changes_delivery: EmptyChanges,
+    ways: Option<&w::WaysPanel>,
 ) -> StatusTraffic {
     let mut traffic = StatusTraffic::default();
     while let Some(request) = out.pop() {
@@ -678,6 +693,43 @@ fn settle_home_traffic(
                     continue;
                 }
                 answer_status_look(root, attempt)
+            }
+            jig_client::Down::Open { watch, subject, .. }
+                if let Some(ways) = ways
+                    && Some(&subject) == d::pages::project_ways::watch(f::PROJECT, &home_limits().forge).as_ref() =>
+            {
+                drive(root, ways_delivery(watch, ways))
+            }
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                ..
+            } if query.work_roots => {
+                traffic.work = Some(watch);
+                let mut rows = List::uncapped();
+                if let Some(goals) = status.and_then(|fixture| fixture.goal_rows.as_ref()) {
+                    for row in &goals.live.rows {
+                        if row.recipes.is_some() && row.work == row.chip.task {
+                            rows.push(row.clone()).expect("fixture roots");
+                        }
+                    }
+                }
+                drive(
+                    root,
+                    d::Event::Client {
+                        event: jig_client::Event::Up {
+                            up: jig_client::Up::Watched {
+                                watch,
+                                event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                                    rows,
+                                    more: false,
+                                    ended_mark: 0,
+                                    live_tail: None,
+                                }))),
+                            },
+                        },
+                    },
+                )
             }
             jig_client::Down::Open {
                 watch,
@@ -833,29 +885,24 @@ fn settle_home_traffic(
                     |chats| chats.ended.clone(),
                 ))),
             ),
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { .. }), .. }
-                if chats.is_some() =>
-            {
-                drive(
-                    root,
-                    d::Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::Watched {
-                                watch,
-                                event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(chats.map_or(
-                                    c::Tasks {
-                                        live_tail: None,
-                                        ended_mark: 0,
-                                        rows: List::with_capacity(0),
-                                        more: false,
-                                    },
-                                    |chats| chats.live.clone(),
-                                )))),
-                            },
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                ..
+            } if chats.is_some() && query.requester.is_some() && query.phase.is_none() => drive(
+                root,
+                d::Event::Client {
+                    event: jig_client::Event::Up {
+                        up: jig_client::Up::Watched {
+                            watch,
+                            event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(chats.map_or(
+                                c::Tasks { live_tail: None, ended_mark: 0, rows: List::with_capacity(0), more: false },
+                                |chats| chats.live.clone(),
+                            )))),
                         },
                     },
-                )
-            }
+                },
+            ),
             jig_client::Down::Close { watch } => drive(
                 root,
                 d::Event::Client {

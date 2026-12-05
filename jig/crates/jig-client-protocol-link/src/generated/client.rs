@@ -2580,7 +2580,7 @@ pub fn part_ask_to_record(value: &jig_client_domain::contract::PartAsk) -> jig_c
 
 #[must_use]
 pub fn task_query_to_record(value: &jig_client_domain::contract::TaskQuery) -> jig_client_protocol_wire::v44::TaskQuery {
-    let jig_client_domain::contract::TaskQuery { project: field_000000, requester: field_000001, root: field_000002, parent: field_000003, label: field_000004, phase: field_000005, executor: field_000006, tracked: field_000007, order: field_000008, parts: field_000009 } = value;
+    let jig_client_domain::contract::TaskQuery { project: field_000000, requester: field_000001, root: field_000002, parent: field_000003, label: field_000004, phase: field_000005, executor: field_000006, tracked: field_000007, order: field_000008, parts: field_000009, work_roots: field_000010 } = value;
     jig_client_protocol_wire::v44::TaskQuery {
         project: match field_000000 {
             Some(item) => {
@@ -2648,7 +2648,8 @@ pub fn task_query_to_record(value: &jig_client_domain::contract::TaskQuery) -> j
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
-        }
+        },
+        work_roots: *field_000010
     }
 }
 

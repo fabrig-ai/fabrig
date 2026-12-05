@@ -51,6 +51,7 @@ version `CLIENT_VERSION`.
 | `MILESTONE_PART` | 3 | 32,768 | `line`, `delegates`, `delegate_notes`, `records` | whole or so far; its totals; at most 16 of its goals, each its line and its report's headline; how many more; what needs attention |
 | `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention |
 | `NEED_PART` | 5 | 1,024 | `line` | its task's requester; the milestone and the goal it comes from; its path up to a chat |
+| `WORK_PART` | 6 | 2,048 | `line`, `records` | a work root's attention, reds, closing and direct live task facts |
 
 - **Within the window:** the browser's and the terminal's windows are 16
   rows (jig's `client/domain/client/README.md`, section 11), so 16 rows,
@@ -90,12 +91,30 @@ record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
 enum MilestoneLiveGoals { landing, waiting }
 versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none waiting_goals: option u32 = none }
 record GoalBranchLanding { goal: u64 at: u64 }
-versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none }
+versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none recipe: option text 32 = none }
 # ChangeFrom: records.md, *A project's changes*.
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
 versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] }
+versioned record WorkPart { attention: option Attention reds_owed: u32 closing: GoalClosing live_tasks: option MilestoneLiveGoals waiting_tasks: u32 source_chat: option text 256 = none }
 ```
+
+- **`WorkPart`:** made only for a live root started in a way
+  (`../pages/work.md`, 1), with no note or ended-delegate read. Reuse the
+  attention and reds joins of section 4, including failure and repair
+  from the piece's own work. An own-branch closer supplies `closing` as
+  before; a change's current place comes from `changes`. The whole live
+  direct tasks of a gathering may supply a common state and waiting count
+  as for `MilestonePart`, without the nested task lines; other roots
+  need no common state. The part is supplemental: the root's task line
+  still names it and carries its whole direct count. A missing part
+  doesn't remove the piece. `source_chat` is the chat's opening title
+  kept by an accepted start (`../../domain/copies/offers.md`, 3), only
+  for the party who accepted it; neither current requester ancestry nor
+  the contents of the copy establish this origin. There is no client
+  read for the chat and closing it doesn't remove the hover words.
+  This is a new row kind at the existing family version
+  (`../../protocol/wires.md`, 9).
 
 - **`GoalPart`:** `report`, the newest note in the task's scope whose
   description begins `report: ` (`../../domain/agent/agents.md`, *A
@@ -169,7 +188,17 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   rows that ask it (5). `goal_branch_landing`, only for a change, is
   the owning goal and recorded observation time of its landing into
   that goal's branch (`../../domain/forge/change/records.md`, 1).
-  No clock for an older row without evidence. `attention`, appended to
+  No clock for an older row without evidence. `recipe` is the recorded
+  name of a change procedure's child from the change in its requester
+  (`../../domain/ways/README.md`, 7), not a charter name. Work uses it
+  only when Jig's line names no recipe. The writer's name is kept in
+  the resolved change parameter and its saved rule. At admission of a
+  writer or gate child, the change associates the selected recipe name
+  with that task number; a review shared with the floor takes its name
+  from the way-gate alias. Keep the bounded display fact with the change
+  when the child ends or a new delegate replaces it. It adds no recipe
+  edge. An unnamed job, floor-only gate or handed producer doesn't take
+  a guessed name. The older layout defaults to no names. `attention`, appended to
   `GoalPart` and `MilestonePart` with its default, so a part of an engine
   before reads none: what needs attention (4, *What needs attention*),
   none where nothing does. `held`, a task's own hold, by its `task`, its

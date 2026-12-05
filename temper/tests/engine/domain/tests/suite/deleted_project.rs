@@ -131,6 +131,7 @@ fn tier(repository: Repository) -> forge::Stored {
 #[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 fn ended_change(repository: Repository) -> forge::Stored {
     forge::Stored::Change(Box::new(forge::ChangeRow {
+        work: None,
         settling: false,
         behind_wait: None,
         opened_source: None,
@@ -188,6 +189,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
         goal: None,
         ending: Some(forge::Ending::NoChange),
         repair_tasks: Box::new([]),
+        child_recipes: Box::new([]),
         resolution_tasks: Box::new([]),
         result: forge::ChangeResult::empty(),
         priority: 0,

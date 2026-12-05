@@ -37,5 +37,5 @@ pub mod gathering {
 
 /// Values shared with the recipe records.
 pub mod recipes {
-    pub use jig_domain_tasks::recipes::Edge;
+    pub use jig_domain_tasks::recipes::{Edge, WorkOrigin};
 }

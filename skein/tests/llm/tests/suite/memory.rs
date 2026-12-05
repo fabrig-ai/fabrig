@@ -605,6 +605,7 @@ fn scripted_byte_peer_and_client_stay_under_their_peak_ceiling() {
     let mut input = call(1);
     input.prompt.instructions = b"maximum-script".as_slice().into();
     let scripts = Box::new([Script {
+        pace: None,
         cue: b"maximum-script".as_slice().into(),
         turns: Box::new([Turn {
             lines: Box::new([Line::Text {

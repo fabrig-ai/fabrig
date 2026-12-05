@@ -164,6 +164,8 @@ pub fn named(full: &[u8], protected: Option<&[u8]>) -> Scenario {
         tree: files(tree(b"base\n")),
         labels: Box::new([]),
         checks: api::Checks {
+            sequence: None,
+            head_pace: Box::new([]),
             cues: Box::new([]),
             contexts: Box::new([]),
             latency_min: Duration::ZERO,

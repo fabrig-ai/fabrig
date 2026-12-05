@@ -2855,6 +2855,7 @@ fn a_release_keeps_the_repair_and_resolution_tasks_made_before_it() {
             child: 90,
             kind: change::Delegate::Resolve { base: fixtures::BASE },
             close_at: None,
+            recipe: None,
         },
     );
     outputs(
@@ -2864,6 +2865,7 @@ fn a_release_keeps_the_repair_and_resolution_tasks_made_before_it() {
             child: 52,
             kind: change::Delegate::Repair(change::Repair::Gate(1)),
             close_at: None,
+            recipe: None,
         },
     );
     let row = d.changes.get_mut(&fixtures::CHANGE).expect("live change");
@@ -2896,6 +2898,7 @@ fn a_release_keeps_the_repair_and_resolution_tasks_made_before_it() {
             child: 53,
             kind: change::Delegate::Repair(change::Repair::Gate(1)),
             close_at: None,
+            recipe: None,
         },
     );
     let row = d.change(fixtures::CHANGE).expect("second repair");
