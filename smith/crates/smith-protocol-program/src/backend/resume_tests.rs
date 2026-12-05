@@ -211,6 +211,8 @@ fn launch_from_listener(
     spawn.expect("backend emitted the spawn")
 }
 
+const RESUME_INIT: &[u8] = br#"{"type":"system","subtype":"init","mcp_servers":[{"name":"smith","status":"connected"}],"tools":["mcp__smith__permission_prompt"]}"#;
+
 fn running_history(up: &mut Queue<ToDomain>, below: &mut Queue<Below>) -> (Backend, [u8; 16]) {
     let mut backend = launchable();
     fixtures::preparing(&mut backend);
@@ -258,7 +260,7 @@ fn running_history(up: &mut Queue<ToDomain>, below: &mut Queue<Below>) -> (Backe
         up,
         below,
     );
-    backend.admit_init(&env(0), br#"{"type":"system","subtype":"init","mcp_servers":[{"name":"smith","status":"connected"}],"tools":["mcp__smith__permission_prompt"]}"#, up, below);
+    backend.line(&env(0), RESUME_INIT, up, below);
     (backend, id)
 }
 
@@ -293,10 +295,13 @@ fn a_retry_after_a_stopped_process_resumes() {
     let mut up = Queue::with_capacity(32);
     let mut below = Queue::with_capacity(64);
     let (mut backend, id) = running_history(&mut up, &mut below);
+    let run_directory = skein_lib::bytes::concat(&[&backend.run_relative(), b"/work"]);
+    let run_root = backend.settings.directory.expect("private directory root").descriptor;
     below = Queue::with_capacity(64);
     backend.fire(&env(1), &mut up, &mut below);
     let Some(ToDomain::Failed { failure, .. }) = up.pop() else { panic!("head failure") };
     assert_eq!(failure, llm::Failure::TimedOut { phase: llm::CompletionPhase::Head });
+    while backend.pop_measure().is_some() {}
     let mut retry = history(&backend);
     let FromDomain::Complete { owner, prompt, .. } = &mut retry else { panic!("retry") };
     *owner = Token::new(81);
@@ -306,8 +311,9 @@ fn a_retry_after_a_stopped_process_resumes() {
     assert!(up.is_empty(), "the old result has no terminal for the retry");
     assert!(backend.startup.resuming());
     assert!(!backend.closed());
-    assert!(backend.settings.directory.is_some());
     let spawn = launch_from_listener(&mut backend, 1, &mut up, &mut below);
+    assert_eq!(spawn.root, run_root);
+    assert_eq!(spawn.dir, run_directory, "resume reuses the private work directory");
     assert!(spawn.args.windows(2).any(|pair| pair[0].as_ref() == b"--resume" && pair[1].as_ref() == session::uuid(id)));
     assert!(!spawn.args.iter().any(|argument| argument.as_ref() == b"--session-id"));
     backend.from_io(
@@ -348,6 +354,32 @@ fn a_retry_after_a_stopped_process_resumes() {
     let value: serde_json::Value = serde_json::from_slice(sent).expect("one user message");
     assert_eq!(value["message"]["content"], "result of wait-id: wait result\nnew instruction\n");
     assert!(backend.outgoing.is_none());
+
+    let until = backend.startup.startup_deadline().expect("startup deadline");
+    backend.from_io(
+        &env(2),
+        BelowEvent::Io(io::Event::Stream {
+            owner: Token::new(52),
+            up: skein_lib::stream::Up::Bytes(b"{\"type\":\"system\",\"subtype\":\"status\"}\n".as_slice().into()),
+        }),
+        &mut up,
+        &mut below,
+    );
+    assert!(up.is_empty(), "the notice must not fail the retry: {:?}", up.pop());
+    assert_eq!(backend.startup.phase(), State::Starting);
+    assert_eq!(backend.startup.startup_deadline(), Some(until));
+    backend.from_io(
+        &env(2),
+        BelowEvent::Io(io::Event::Stream {
+            owner: Token::new(52),
+            up: skein_lib::stream::Up::Bytes(skein_lib::bytes::concat(&[RESUME_INIT, b"\n"])),
+        }),
+        &mut up,
+        &mut below,
+    );
+    assert!(up.is_empty());
+    assert_eq!(backend.startup.phase(), State::Running);
+    assert_eq!(backend.startup.startup_deadline(), None);
 }
 
 #[test]
@@ -388,7 +420,7 @@ fn a_first_call_retry_resumes_the_recorded_session() {
         let mut below = Queue::with_capacity(64);
         let init = br#"{"type":"system","subtype":"init","mcp_servers":[{"name":"smith","status":"connected"}],"tools":["mcp__smith__permission_prompt"]}"#;
         if init_first {
-            backend.admit_init(&env(0), init, &mut up, &mut below);
+            backend.line(&env(0), init, &mut up, &mut below);
         }
         assert_eq!(backend.startup.recorded(), None);
         backend.from_io(
@@ -405,7 +437,7 @@ fn a_first_call_retry_resumes_the_recorded_session() {
         );
         if !init_first {
             assert_eq!(backend.startup.recorded(), None, "input alone does not record the ID");
-            backend.admit_init(&env(0), init, &mut up, &mut below);
+            backend.line(&env(0), init, &mut up, &mut below);
         }
         assert_eq!(backend.startup.recorded(), Some(id));
         backend.fire(&env(1), &mut up, &mut below);

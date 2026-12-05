@@ -325,20 +325,151 @@ fn a_valid_later_init_allows_the_second_turn() {
 }
 
 fn init_failure(mut up: Queue<ToDomain>) -> (llm::Failure, Box<[u8]>) {
-    let Some(ToDomain::Failed { failure, detail, .. }) = up.pop() else { panic!("init failure") };
+    let Some(ToDomain::Failed { failure, detail, .. }) = up.pop() else { panic!("init failure: {up:?}") };
+    assert!(up.is_empty(), "startup failure has no other domain event");
     (failure, detail)
 }
 
+fn stdout(backend: &mut Backend, bytes: Box<[u8]>, up: &mut Queue<ToDomain>, below: &mut Queue<Below>) {
+    backend.from_io(
+        &env(1),
+        BelowEvent::Io(io::Event::Stream {
+            owner: backend.process.pipes().output.expect("stdout"),
+            up: skein_lib::stream::Up::Bytes(bytes),
+        }),
+        up,
+        below,
+    );
+}
+
+fn assert_init_failure(line: &[u8], failure: llm::Failure, detail: &[u8]) {
+    let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(fixtures::starting());
+    backend.current.request_mut().expect("startup request").prompt.served = Box::new([llm::Served::Finish]);
+    let valid = stream::tests::init_line(&["mcp__smith__finish"]);
+    stdout(&mut backend, skein_lib::bytes::concat(&[STATUS, b"\n", line, b"\n", &valid, b"\n"]), &mut up, &mut below);
+    while backend.pop_measure().is_some() {}
+    backend.fire(&env(1), &mut up, &mut below);
+    assert_eq!(backend.startup.phase(), State::Ending, "a following valid init cannot rescue startup");
+    assert_eq!(init_failure(up), (failure, detail.into()));
+
+    let (mut later, mut up, mut below) = second_turn();
+    later.line(&env(1), line, &mut up, &mut below);
+    assert_eq!(init_failure(up), (failure, detail.into()));
+}
+
+const SMITH_CONNECTED: &[u8] = br#"[{"name":"smith","status":"connected"}]"#;
+const FINISH_LISTED: &[u8] = br#"["mcp__smith__finish"]"#;
+
+fn inventory_line(servers: &[u8], tools: &[u8]) -> Box<[u8]> {
+    skein_lib::bytes::concat(&[
+        br#"{"type":"system","subtype":"init","payload":"private fixture payload","mcp_servers":"#,
+        servers,
+        br#", "tools":"#,
+        tools,
+        b"}",
+    ])
+}
+
 #[test]
-fn a_later_init_fails_like_startup_when_tools_are_missing() {
-    let line = stream::tests::init_line(&[]);
-    let (mut startup, mut startup_up, mut startup_below) = second_turn();
-    startup.admit_init(&env(0), &line, &mut startup_up, &mut startup_below);
-    let (mut later, mut later_up, mut later_below) = second_turn();
-    later.line(&env(0), &line, &mut later_up, &mut later_below);
-    let expected = (llm::Failure::Untooled, b"smith: the program started without smith's tools".as_slice().into());
-    assert_eq!(init_failure(startup_up), expected);
-    assert_eq!(init_failure(later_up), expected);
+fn a_later_init_checks_the_same_mcp_handshake_as_startup() {
+    let cases: &[(&[u8], &[u8], &[u8])] = &[
+        (b"[]", FINISH_LISTED, b"no MCP server listed"),
+        (
+            br#"[{"name":"smith","status":"private fixture status"}]"#,
+            FINISH_LISTED,
+            b"smith's MCP server is not connected",
+        ),
+        (br#"[{"name":"private fixture server","status":"connected"}]"#, FINISH_LISTED, b"unexpected MCP server set"),
+        (
+            br#"[{"name":"smith","status":"connected"},{"name":"private fixture extra server","status":"connected"}]"#,
+            FINISH_LISTED,
+            b"unexpected MCP server set",
+        ),
+        (SMITH_CONNECTED, b"[]", b"missing MCP tools"),
+        (
+            SMITH_CONNECTED,
+            br#"["mcp__smith__finish","mcp__smith__private fixture tool"]"#,
+            b"unexpected or repeated MCP tools",
+        ),
+        (SMITH_CONNECTED, br#"["mcp__smith__finish","mcp__smith__finish"]"#, b"unexpected or repeated MCP tools"),
+    ];
+    for (servers, tools, reason) in cases {
+        let line = inventory_line(servers, tools);
+        let detail = skein_lib::bytes::concat(&[b"smith: the program started without smith's tools: ", reason]);
+        assert_init_failure(&line, llm::Failure::Untooled, &detail);
+    }
+}
+
+#[test]
+fn a_malformed_inventory_is_not_an_mcp_handshake_failure() {
+    for (servers, tools) in [
+        (b"[]".as_slice(), b"[42]".as_slice()),
+        (b"{}", FINISH_LISTED),
+        (SMITH_CONNECTED, b"\"private fixture tools\""),
+        (br#"[{"name":"smith","status":false}]"#, FINISH_LISTED),
+        (br#"[{"name":"smith"}]"#, FINISH_LISTED),
+    ] {
+        assert_init_failure(
+            &inventory_line(servers, tools),
+            llm::Failure::Program { exit: None },
+            b"smith: the program sent a malformed system/init inventory",
+        );
+    }
+}
+
+#[test]
+fn pre_init_notices_never_replace_init_or_extend_startup() {
+    let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(fixtures::starting());
+    let until = backend.startup.startup_deadline().expect("startup deadline");
+    let notices = skein_lib::bytes::concat(&[
+        STATUS,
+        b"\n",
+        br#"{"type":"system","subtype":"thinking_tokens"}
+{"type":"system","subtype":"new_notice"}
+{"type":"new_notice"}
+"#,
+    ]);
+    stdout(&mut backend, notices, &mut up, &mut below);
+    assert!(up.is_empty());
+    assert_eq!(backend.startup.phase(), State::Starting);
+    assert_eq!(backend.startup.startup_deadline(), Some(until));
+    let mut at_deadline = env(1);
+    at_deadline.now = until;
+    backend.fire(&at_deadline, &mut up, &mut below);
+    assert_eq!(
+        init_failure(up),
+        (llm::Failure::Program { exit: None }, b"smith: the program did not initialize".as_slice().into()),
+    );
+}
+
+#[test]
+fn startup_refuses_bad_frames_and_premature_records() {
+    const DECODE: &[u8] = b"smith: the program stream does not decode";
+    let cases: &[(&[u8], &[u8])] = &[
+        (b"\n", DECODE),
+        (b"{\"private fixture payload\":\n", DECODE),
+        (br#"{"type":"new_notice"}{"type":"new_notice"}
+"#, DECODE),
+        (b"{\"type\":42}\n", b"smith: program record: decode fields: malformed record"),
+        (b"{\"type\":\"system\"}\n", b"smith: program system: decode fields: malformed record"),
+        (b"{\"type\":\"system\",\"subtype\":\"api_retry\"}\n", b"smith: the program sent system before system/init"),
+        (b"{\"type\":\"system\",\"subtype\":\"compact_boundary\"}\n", b"smith: the program sent system before system/init"),
+        (b"{\"type\":\"control_response\"}\n", b"smith: the program sent control_response before system/init"),
+        (b"{\"type\":\"stream_event\"}\n", b"smith: the program sent stream_event before system/init"),
+        (b"{\"type\":\"user\",\"message\":{\"content\":\"tool answer\"}}\n", b"smith: the program sent user before system/init"),
+        (b"{\"type\":\"assistant\",\"message\":{\"id\":\"reply\",\"content\":[{\"type\":\"text\",\"text\":\"reply\"}]}}\n", b"smith: the program sent assistant before system/init"),
+        (b"{\"type\":\"result\",\"is_error\":false}\n", b"smith: the program sent result before system/init"),
+        (
+            br#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"five_hour"}}
+"#,
+            b"smith: the program sent rate_limit_event before system/init",
+        ),
+    ];
+    for (line, detail) in cases {
+        let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(fixtures::starting());
+        stdout(&mut backend, (*line).into(), &mut up, &mut below);
+        assert_eq!(init_failure(up), (llm::Failure::Program { exit: None }, (*detail).into()));
+    }
 }
 
 #[test]
@@ -348,11 +479,10 @@ fn a_summary_init_offering_tools_is_a_program_fault() {
         let (mut backend, mut up, mut below) = second_turn();
         let Some(Complete { prompt, .. }) = backend.current.request_mut() else { panic!("request") };
         prompt.purpose = llm::Purpose::Compaction { room: 1000 };
-        if later {
-            backend.later_init(&env(0), &line, &mut up, &mut below);
-        } else {
-            backend.admit_init(&env(0), &line, &mut up, &mut below);
+        if !later {
+            fixtures::preparing(&mut backend);
         }
+        backend.line(&env(0), &line, &mut up, &mut below);
         assert_eq!(
             init_failure(up),
             (llm::Failure::Program { exit: None }, b"smith: summary program offered tools".as_slice().into()),
@@ -371,6 +501,15 @@ fn a_later_init_rechecks_the_runs_builtin_grants() {
             llm::Failure::Program { exit: None },
             b"smith: the program offers a built-in tool the run did not grant: Read".as_slice().into()
         )
+    );
+}
+
+#[test]
+fn an_unknown_builtin_is_not_repeated_in_the_detail() {
+    assert_init_failure(
+        &inventory_line(b"[]", br#"["mcp__smith__finish","private fixture builtin"]"#),
+        llm::Failure::Program { exit: None },
+        b"smith: the program offers a built-in tool the run did not grant",
     );
 }
 

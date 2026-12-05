@@ -116,6 +116,7 @@ fn init(tools: &[&str], granted: bool) -> (Backend, Queue<ToDomain>) {
 
 fn init_contract(tools: &[&str], granted: bool, contract: bool) -> (Backend, Queue<ToDomain>) {
     let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(active());
+    fixtures::preparing(&mut backend);
     backend.settings.workspace = Some(Root { file: Token::new(50), descriptor: kernel::Fd::new(51) });
     if let Some(Complete { prompt, .. }) = backend.current.request_mut() {
         prompt.tools.inspect = granted;
@@ -127,7 +128,7 @@ fn init_contract(tools: &[&str], granted: bool, contract: bool) -> (Backend, Que
         fixtures::retain_request(report_request(&backend), &mut backend);
     }
     let bytes = serde_json::to_vec(&serde_json::json!({"type":"system","subtype":"init","mcp_servers":[{"name":"smith","status":"connected"}],"tools":tools})).expect("init");
-    backend.admit_init(&env(0), &bytes, &mut up, &mut below);
+    backend.line(&env(0), &bytes, &mut up, &mut below);
     (backend, up)
 }
 
@@ -383,12 +384,17 @@ fn an_init_listing_a_served_sub_agent_is_admitted() {
         let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(active());
         let Some(Complete { prompt, .. }) = backend.current.request_mut() else { panic!("request") };
         prompt.served = if served { Box::new([llm::Served::SubAgent]) } else { Box::default() };
-        backend.admit_init(&env(0), init, &mut up, &mut below);
+        fixtures::preparing(&mut backend);
+        backend.line(&env(0), init, &mut up, &mut below);
         if served {
             assert!(up.is_empty());
             assert_eq!(backend.startup.phase(), State::Running);
         } else {
-            failed(up.pop(), llm::Failure::Untooled, b"smith: the program started without smith's tools");
+            failed(
+                up.pop(),
+                llm::Failure::Untooled,
+                b"smith: the program started without smith's tools: unexpected or repeated MCP tools",
+            );
             assert_eq!(backend.startup.phase(), State::Ending);
         }
     }
