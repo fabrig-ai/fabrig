@@ -123,8 +123,6 @@ fn project_parts_keep_to_begin_and_brief() {
             skip_refused: false,
             status,
             decided: away,
-            latest: home::LatestEvents::empty(),
-            landed: None,
         };
         assert_eq!(facts.parts_facts(), expected, "{case}");
     }

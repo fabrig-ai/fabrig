@@ -167,7 +167,7 @@ fn intro(main: &[u8], project: &Project) {
 
 fn drawn(tree: &Tree, project: &Project) {
     let main = kit::main_text(tree);
-    for removed in ["Decided for you", "Where things stand", "you last looked", "Need question 1?"] {
+    for removed in ["Decided for you", "Where things stand", "you last looked", "Need question 1?", "Latest"] {
         assert!(!has(&main, removed), "removed part: {removed}");
     }
     if project.beginning {
@@ -180,8 +180,15 @@ fn drawn(tree: &Tree, project: &Project) {
         return;
     }
     intro(&main, project);
-    contains(&main, "Progress");
-    contains(&main, "Latest");
+    if project.status.read.is_some() {
+        contains(&main, "In flight · ");
+        contains(&main, "Landed, last 24 h · ");
+        assert!(!has(&main, "Progress"));
+    } else {
+        contains(&main, "Progress");
+        assert!(!has(&main, "In flight · "));
+        assert!(!has(&main, "Landed, last 24 h · "));
+    }
     if project.goals.is_empty() && project.milestones.is_empty() {
         contains(&main, "Draft chat 0");
         contains(&main, "A chat suits one change.");

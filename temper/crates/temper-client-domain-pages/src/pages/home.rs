@@ -1,17 +1,10 @@
 //! Home's facts, watches and looks (temper/docs/design/client/pages/home.md, 1.1;
 //! temper/docs/design/client/pages/home-decisions.md, 1, On Home).
 pub mod dashboard;
-mod latest;
-pub use latest::{LATEST_ROWS, LatestEvents, LatestKind, LatestRow};
 mod progress;
 pub use progress::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, ProgressShares, progress};
 
-use super::{
-    Request,
-    launchpad::Brief,
-    welcome,
-    work::recent::{self, Input},
-};
+use super::{Request, launchpad::Brief, welcome};
 use crate::pages::{Root, Routing};
 use crate::{forge, owner::Owner};
 use alloc::boxed::Box;
@@ -591,8 +584,6 @@ pub struct Facts {
     pub skip_refused: bool,
     pub status: Status,
     pub decided: Option<super::decided::Shown>,
-    pub latest: LatestEvents,
-    pub landed: Option<dashboard::Landed>,
 }
 /// The status document the page can draw, if any.
 #[derive(Debug, PartialEq, Eq)]
@@ -828,8 +819,6 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         skip_refused,
         status: Status::Unknown,
         decided: None,
-        latest: LatestEvents::empty(),
-        landed: None,
     };
     if !facts.to_begin()
         && let Some(home) = home
@@ -843,21 +832,6 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
             facts.refreshing_from = home.refreshing_from;
         }
         facts.decided = root.pages().decided(Some(project), wall);
-        let clock = recent::Clock::new(wall, root.zone_minutes());
-        let empty = List::with_capacity(0);
-        let (rows, refused) = match recent::input(root, project) {
-            Input::Ready(rows) => (Some(rows.unwrap_or(&empty)), None),
-            Input::Pending => (None, None),
-            Input::Refused(refused) => (None, Some(refused)),
-        };
-        let selected = if let Some(rows) = rows { Some(recent::select(rows, &clock)) } else { None };
-        let titles = if let Some(rows) = &selected {
-            facts.landed = Some(dashboard::landed(rows, &clock, &facts.status));
-            rows.rows.as_slice()
-        } else {
-            &[]
-        };
-        facts.latest = latest::facts(root, project, wall, titles, refused);
     }
     facts
 }
@@ -1124,6 +1098,16 @@ pub(super) fn delivered(client: &Client, handle: Handle) -> bool {
 /// Reconcile the current Home's look, including the launchpad's visible Brief.
 pub fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     super::all_home::look(root, env);
+    if let crate::Address::Home { project } = *root.pages().address()
+        && !root.pages().work_rows.is_empty()
+        && beginning(root, project, env.wall)
+    {
+        let mut requests = Queue::uncapped();
+        super::work::expand::leave(root.pages_mut(), &mut requests);
+        for _index in 0..requests.len() {
+            root.request(env, requests.pop().expect("one request per queued release"));
+        }
+    }
     project_look(root, env);
 }
 

@@ -1,6 +1,7 @@
 //! Work's head, filters and lines (temper/docs/design/client/pages/work.md, 1).
 mod flight;
 mod last_day;
+pub(super) use flight::Rows;
 
 use crate::{
     bindings::Bindings,
@@ -45,23 +46,36 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
         None => None,
     };
     work_intro(b, root, words, project, times, pieces, landed_count);
-    if let Some(pieces) = pieces
-        && !pieces.is_empty()
-    {
-        section(b, words, Word::WorkFlightSection, pieces.len(), Some(Word::WorkNewest));
-        flight_refusals(b, root, words, project);
-        flight::Rows { root, words, bindings, times, project }.draw(b, pieces.as_slice());
-        b.close();
-    } else {
-        flight_refusals(b, root, words, project);
-    }
-    if flight.is_some()
-        && let Some(landed) = &landed
-        && !landed.rows.is_empty()
-    {
-        last_day::draw(b, words, bindings, project, times, &clock, landed);
-    }
+    Rows { root, words, bindings, times, project }.sections(b, flight.as_ref(), landed.as_ref(), Some(&clock));
     b.close();
+}
+
+impl Rows<'_> {
+    /// Both pages draw the same sections once their inputs and the preceding section's inputs have answered.
+    pub(in crate::pages) fn sections(
+        &mut self,
+        b: &mut Builder,
+        flight: Option<&work::Flight>,
+        landed: Option<&recent::Landings<'_>>,
+        chart: Option<&recent::Clock>,
+    ) {
+        if let Some(flight) = flight
+            && !flight.pieces.is_empty()
+        {
+            section(b, self.words, Word::WorkFlightSection, flight.pieces.len(), Some(Word::WorkNewest));
+            flight_refusals(b, self.root, self.words, self.project);
+            self.draw(b, flight.pieces.as_slice());
+            b.close();
+        } else {
+            flight_refusals(b, self.root, self.words, self.project);
+        }
+        if flight.is_some()
+            && let Some(landed) = landed
+            && !landed.rows.is_empty()
+        {
+            last_day::draw(b, self.words, self.bindings, self.project, self.times, chart, landed);
+        }
+    }
 }
 
 fn flight_refusals(b: &mut Builder, root: &Domain, words: &Words, project: u32) {

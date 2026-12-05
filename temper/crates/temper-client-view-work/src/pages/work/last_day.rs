@@ -1,4 +1,4 @@
-//! The shared landing window on Work (temper/docs/design/client/pages/work.md, 1).
+//! The shared landing rows on Home and Work (temper/docs/design/client/pages/work.md, 1).
 use super::{
     Address, Bindings, Builder, Hole, Role, Run, Shell, TimeForm, Times, Word, Words, link, look, section, text, work,
 };
@@ -15,14 +15,16 @@ pub(super) fn draw(
     bindings: &mut Bindings,
     project: u32,
     times: &mut Times,
-    clock: &Clock,
+    chart_clock: Option<&Clock>,
     landed: &Landings<'_>,
 ) {
     section(b, words, Word::WorkDaySection, landed.rows.len(), None);
     link(b, words, bindings, &words.say(Word::Changes, &[]), Address::Changes { project });
     b.close();
     b.close();
-    if words.shell == Shell::Browser {
+    if words.shell == Shell::Browser
+        && let Some(clock) = chart_clock
+    {
         chart(b, words, clock, &landed.hours);
     }
     let rows = landed.rows.as_slice();

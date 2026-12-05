@@ -1694,12 +1694,12 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tiles",
         b"temper-home-list",
         b"temper-home-progress",
-        b"temper-home-latest",
+        b"temper-home-tile",
         b"temper-home-empty-row",
-        b"temper-home-latest-row",
-        b"temper-home-latest-name",
-        b"temper-home-latest-time",
-        b"temper-home-latest-landed",
+        b"temper-reserved-886",
+        b"temper-reserved-887",
+        b"temper-reserved-888",
+        b"temper-reserved-889",
         b"temper-home-tile-label",
         b"temper-home-tile-number",
         b"temper-home-tile-foot",
@@ -2608,12 +2608,8 @@ pub const HOME_PROGRESS_UNDERWAY: Style = Style { owner: owner(), token: 867 };
 pub const HOME_PROGRESS_FIGURE: Style = Style { owner: owner(), token: 868 };
 pub const HOME_PROGRESS_PIECES: Style = Style { owner: owner(), token: 869 };
 pub const HOME_PROGRESS_NOTE: Style = Style { owner: owner(), token: 870 };
-pub const HOME_LATEST: Style = Style { owner: owner(), token: 884 };
+pub const HOME_TILE: Style = Style { owner: owner(), token: 884 };
 pub const HOME_EMPTY_ROW: Style = Style { owner: owner(), token: 885 };
-pub const HOME_LATEST_ROW: Style = Style { owner: owner(), token: 886 };
-pub const HOME_LATEST_NAME: Style = Style { owner: owner(), token: 887 };
-pub const HOME_LATEST_TIME: Style = Style { owner: owner(), token: 888 };
-pub const HOME_LATEST_LANDED: Style = Style { owner: owner(), token: 889 };
 // Home while its brief is written (temper/docs/design/client/pages/home-writing.md, 1).
 pub const HOME_PALE: Style = Style { owner: owner(), token: 900 };
 pub const HOME_PALE_ROW: Style = Style { owner: owner(), token: 901 };

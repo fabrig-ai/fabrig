@@ -845,6 +845,12 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
     {
         return;
     }
+    if let Event::Act { act: Act::ToggleWorkRow { project, .. } } = &event
+        && root.pages().address() == &(Address::Home { project: *project })
+        && home::beginning(root, *project, env.wall)
+    {
+        return;
+    }
     if let Event::Act {
         act: Act::WaysEdit { project, act: act @ (project_ways::Act::Keep | project_ways::Act::Later) },
     } = &event
@@ -2535,11 +2541,9 @@ fn went(
     // Opting in changes the next Home entry, not the Home being left.
     let was_launchpad = pages.on_launchpad();
     let launchpad = if !returned && address == pages.address { was_launchpad } else { pages.launchpad };
-    if returned || work::expand::project_of(&address) != work::expand::project_of(&pages.address) {
-        work::expand::leave(pages, out);
-    }
     let changing = returned || pages.address != address;
     if changing {
+        work::expand::leave(pages, out);
         pages.chat_sheet = None;
     }
     if returned || piece_project(&address, launchpad) != piece_project(&pages.address, was_launchpad) {

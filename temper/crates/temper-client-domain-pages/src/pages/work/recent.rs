@@ -102,6 +102,16 @@ pub fn select<'a>(rows: &'a List<ChangesLanded>, clock: &Clock) -> Landings<'a> 
     result
 }
 
+/// The Dashboard's landed tile and rows use one selection, including an answered empty window.
+#[must_use]
+pub fn dashboard_window<'a>(root: &'a dyn Root, project: u32, clock: &Clock) -> Option<Landings<'a>> {
+    match input(root, project) {
+        Input::Ready(Some(rows)) => Some(select(rows, clock)),
+        Input::Ready(None) => Some(Landings { rows: List::with_capacity(0), hours: [0; HOURS] }),
+        Input::Pending | Input::Refused(_) => None,
+    }
+}
+
 /// A refused document must not be used, even if the watch kept its last contents.
 /// Ended is answered and empty; pending does not claim an empty window.
 #[derive(Debug)]

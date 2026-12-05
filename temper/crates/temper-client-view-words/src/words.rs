@@ -1341,8 +1341,6 @@ pub enum Word {
     HomeProgressDone,
     HomeGrouped,
     HomeBeingGrouped,
-    HomeLatest,
-    HomeLatestStarted,
     HomeUnpaid,
     HomeTryStopped,
     HomeLanding,
@@ -2788,7 +2786,7 @@ const PHRASES: u32 = 3317;
 const SEGMENTS: u32 = 6180;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
 const ENGLISH_BYTES: u32 = 76645;
-const ALL: [Word; 2553] = [
+const ALL: [Word; 2551] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4064,8 +4062,6 @@ const ALL: [Word; 2553] = [
     Word::HomeProgressDone,
     Word::HomeGrouped,
     Word::HomeBeingGrouped,
-    Word::HomeLatest,
-    Word::HomeLatestStarted,
     Word::HomeUnpaid,
     Word::HomeTryStopped,
     Word::HomeLanding,
@@ -6668,8 +6664,6 @@ impl Word {
             Self::HomeProgressDone => 10242,
             Self::HomeGrouped => 10217,
             Self::HomeBeingGrouped => 10260,
-            Self::HomeLatest => 10218,
-            Self::HomeLatestStarted => 10219,
             Self::HomeUnpaid => 4540,
             Self::HomeTryStopped => 3876,
             Self::HomeLanding => 3625,
@@ -9887,8 +9881,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeProgressDone => (&[b"done"], &[]),
         Word::HomeGrouped => (&[b"Grouped by the status agent at ", b""], &[Name]),
         Word::HomeBeingGrouped => (&[b"Being grouped"], &[]),
-        Word::HomeLatest => (&[b"Latest"], &[]),
-        Word::HomeLatestStarted => (&[b"started ", b""], &[Name]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
         Word::HomeLanding => (&[b"Landing: "], &[]),
         Word::HomeChatsSentence => (&[b"A chat suits one change."], &[]),

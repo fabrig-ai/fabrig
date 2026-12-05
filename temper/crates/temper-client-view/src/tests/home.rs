@@ -2475,7 +2475,7 @@ fn home_top_line_follows_the_read_and_refreshes_in_place() {
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test inspects child and subtree order")]
-fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
+fn home_keeps_top_and_area_but_draws_only_its_shown_list() {
     use crate::look;
     use d::pages::{
         Act as PageAct,
@@ -2492,12 +2492,19 @@ fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
         drive(&mut root, d::Event::Act { action: d::Action::Pages(PageAct::Home(HomeAct::Choose(mode))) });
         let mut view = home_view_at(&root, true, wall);
         let tree = view.tree();
-        for cell in [look::HOME_TOP_STATES, look::HOME_AREA, look::HOME_LIST] {
+        for cell in [look::HOME_TOP_STATES, look::HOME_AREA] {
             let modes = children(subtree(tree, styled(tree, cell).id));
             assert_eq!(modes.len(), 2);
             let hidden = usize::from(mode == Mode::Brief);
             assert!(modes[hidden].styles.as_slice().contains(&look::HOME_HIDDEN));
             assert!(!modes[1 - hidden].styles.as_slice().contains(&look::HOME_HIDDEN));
+        }
+        let list = children(subtree(tree, styled(tree, look::HOME_LIST).id));
+        if mode == Mode::Brief {
+            assert_eq!(list.len(), 1);
+            assert!(list[0].styles.as_slice().contains(&look::HOME_PROGRESS));
+        } else {
+            assert!(list.is_empty(), "the answered empty Dashboard has no sections or hidden Progress");
         }
         let switch = children(subtree(tree, styled(tree, look::HOME_SWITCH).id));
         for (node, (label, pressed)) in
@@ -2534,7 +2541,6 @@ fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
         } else {
             absent(&printed, BRIEF_SENTENCE);
             absent(&printed, "Progress");
-            contains(&printed, "Latest");
             contains(&printed, "Tasks");
         }
     }
@@ -2988,113 +2994,142 @@ fn home_progress_draws_grouping_rows_only_in_the_browser() {
     }
 }
 
-fn latest_home() -> d::Domain {
-    const SETTINGS_PIECE: u64 = 812;
-    const SAVE_CHANGE: u64 = 901;
-    const SAVE_FOLLOWUP: u64 = 902;
-    const FOOT_CHANGE: u64 = 905;
-    const LINK_GOAL: u64 = 810;
-    const AT_1819: u64 = STATUS_NOW + (18 * 60 + 19) * STATUS_MINUTE;
-    const AT_1810: u64 = STATUS_NOW + (18 * 60 + 10) * STATUS_MINUTE;
-    const AT_1807: u64 = STATUS_NOW + (18 * 60 + 7) * STATUS_MINUTE;
-    const AT_1805: u64 = STATUS_NOW + (18 * 60 + 5) * STATUS_MINUTE;
-    const ONE_START: u32 = 1;
-    let settings = w::WorkLanding {
-        piece: w::ChangeFrom { task: SETTINGS_PIECE, title: b"Settings saving".as_slice().into() },
-        inside: None,
-    };
-    let save = w::ChangesLanded {
-        work: Some(settings),
-        task: SAVE_FOLLOWUP,
+const DASHBOARD_WALL: skein_lib::Wall = skein_lib::Wall::from_nanos(STATUS_NOW + (18 * 60 + 24) * STATUS_MINUTE);
+const SETTINGS_PIECE: u64 = 812;
+const SAVE_CHANGE: u64 = 901;
+const FIRST_INDEPENDENT: u64 = 905;
+// Eight independent changes and one way root, plus its older duplicate.
+const INDEPENDENT_TITLES: [&[u8]; 8] = [
+    b"Independent 1",
+    b"Independent 2",
+    b"Independent 3",
+    b"Independent 4",
+    b"Independent 5",
+    b"Independent 6",
+    b"Independent 7",
+    b"Independent 8",
+];
+const NOW_LANDING: u64 = STATUS_NOW + 18 * 60 * STATUS_MINUTE;
+
+fn dashboard_rows_home() -> d::Domain {
+    let sample = w::ChangesLanded {
+        work: Some(w::WorkLanding {
+            piece: w::ChangeFrom { task: SETTINGS_PIECE, title: b"Settings saving".as_slice().into() },
+            inside: None,
+        }),
+        task: SAVE_CHANGE,
         title: b"Persist settings".as_slice().into(),
-        at: AT_1819,
+        at: NOW_LANDING,
         goal: None,
         chat: None,
         milestone: None,
         signed: List::with_capacity(0),
         default_branch: true,
-        commit: [0; 32],
+        commit: [1; 32],
     };
-    let form = w::ChangesLanded { task: SAVE_CHANGE, at: AT_1810, ..save.clone() };
-    let foot = w::ChangesLanded {
-        task: FOOT_CHANGE,
-        at: AT_1805,
-        title: b"Fix the foot".as_slice().into(),
-        work: None,
-        ..save.clone()
-    };
-    let changes =
-        w::ChangesPanel { landed_default: List::from_boxed(Box::new([save, form, foot])), ..f::home::empty_changes() };
-    let mut decided = decisions_fixture(ONE_START);
-    let start = decided.get_mut(0).expect("one start");
-    start.goal = Some(LINK_GOAL);
-    start.goal_title = Some(b"Sign-in by link".as_slice().into());
-    start.at = AT_1807;
-    let fixture = StatusFixture {
-        document: Some(status_parts()),
-        changes: Some(changes),
-        answered: true,
-        goals: false,
-        shown: false,
-        goal_rows: None,
-        decisions: Some(decided),
-    };
-    let (mut root, _) =
-        home_documents_with_status(forge_rows(true), true, true, None, None, Some(&[]), true, Some(&fixture));
-    drive(
-        &mut root,
-        d::Event::Act {
-            action: d::Action::Pages(d::pages::Act::Home(d::pages::home::Act::Choose(d::pages::home::Mode::Dashboard))),
-        },
+    let mut landings = List::uncapped();
+    landings.push(sample.clone()).unwrap();
+    landings
+        .push(w::ChangesLanded { task: SAVE_CHANGE + 1, at: NOW_LANDING - STATUS_MINUTE, ..sample.clone() })
+        .unwrap();
+    for (index, &title) in INDEPENDENT_TITLES.iter().enumerate() {
+        let index = u64::try_from(index).unwrap();
+        let minute = index.checked_add(1).unwrap().checked_mul(STATUS_MINUTE).unwrap();
+        landings
+            .push(w::ChangesLanded {
+                task: FIRST_INDEPENDENT.checked_add(index).unwrap(),
+                title: title.into(),
+                at: NOW_LANDING.checked_add(minute).unwrap(),
+                work: None,
+                ..sample.clone()
+            })
+            .unwrap();
+    }
+    let panel = w::ChangesPanel { landed_default: landings, ..f::home::empty_changes() };
+    let mut goal = work_tile_goal(
+        TILE_WORK,
+        c::ChipPhase::Active(c::RunStage::Running { attempt: 1 }),
+        w::GoalClosing::None,
+        None,
     );
-    root
+    goal.delegates_total = 1;
+    goal.chip.title = f::task::document_words(b"Live preferences");
+    work_tile_root_with_changes(&[goal], &[], panel)
 }
 
 #[test]
-fn latest_draws_event_marks_names_and_clocks_in_kept_rows() {
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the fixture inspects headings, rows and the disclosure subtree in order"
+)]
+fn dashboard_lists_work_below_tiles_without_an_extra_chart() {
     use crate::look;
-    const NOW: u64 = STATUS_NOW + (18 * 60 + 24) * STATUS_MINUTE;
-    const EMPTY_ROWS: usize = 2; // The sample fills three of Latest's five rows.
-    let rows = [
-        ("✓", "Settings saving", "landed 18:19", Some(look::HOME_LATEST_LANDED)),
-        ("▸", "Sign-in by link", "started 18:07", None),
-        ("✓", "Fix the foot", "landed 18:05", Some(look::HOME_LATEST_LANDED)),
-    ];
-    let root = latest_home();
-    let wall = skein_lib::Wall::from_nanos(NOW);
-    let browser = home_view_at(&root, true, wall);
+    const FLIGHT: &[u8] = "In flight · 1".as_bytes();
+    const LANDED: &[u8] = "Landed, last 24 h · 9".as_bytes();
+    const FOLD: &[u8] = b"1 more in the last 24 hours";
+    let mut root = dashboard_rows_home();
+    let mut browser = home_view_at(&root, true, DASHBOARD_WALL);
     let tree = browser.tree();
-    let latest = styled(tree, look::HOME_LATEST);
-    let drawn = children(subtree(tree, latest.id));
-    assert_eq!(drawn.len(), 1 + rows.len() + EMPTY_ROWS); // The section head is first.
-    let (filled, empty) = drawn[1..].split_at_checked(rows.len()).expect("three drawn rows");
-    for (node, (mark, title, time, mark_style)) in filled.iter().zip(rows) {
-        assert_eq!(node.styles.as_slice(), &[look::HOME_LATEST_ROW]);
-        let fields = children(subtree(tree, node.id));
-        assert_eq!(fields.len(), 3); // Mark, name and time.
-        for (field, (label, style)) in fields.iter().zip([
-            (mark, mark_style),
-            (title, Some(look::HOME_LATEST_NAME)),
-            (time, Some(look::HOME_LATEST_TIME)),
-        ]) {
-            assert_eq!(f::nodes_text(subtree(tree, field.id)).as_ref(), label.as_bytes());
-            assert_eq!(field.styles.as_slice(), style.as_slice());
+    let main = children(main_nodes(tree));
+    let list = styled(tree, look::HOME_LIST);
+    let at = main.iter().position(|node| node.id == list.id).unwrap();
+    assert!(subtree(tree, main[at - 1].id).iter().any(|node| node.styles.as_slice().contains(&look::HOME_TILES)));
+    let sections = children(subtree(tree, list.id));
+    assert_eq!(
+        sections.iter().map(|node| node.name.as_deref().unwrap()).collect::<Box<[_]>>().as_ref(),
+        [FLIGHT, LANDED]
+    );
+    for (section, heading) in sections.iter().zip([FLIGHT, LANDED]) {
+        assert_eq!(section.role, Role::Region);
+        assert!(
+            subtree(tree, section.id)
+                .iter()
+                .any(|node| { node.role == Role::Heading { level: 2 } && node.name.as_deref() == Some(heading) })
+        );
+    }
+    let landed = subtree(tree, sections[1].id);
+    let fold =
+        landed.iter().position(|node| node.role == Role::Disclosure && node.name.as_deref() == Some(FOLD)).unwrap();
+    let rows =
+        |nodes: &[skein_ui::Node]| nodes.iter().filter(|n| n.styles.as_slice().contains(&look::WORK_DAY_ROW)).count();
+    assert_eq!(rows(&landed[..fold]), INDEPENDENT_TITLES.len());
+    assert_eq!(rows(&landed[fold..]), 1);
+    let links = landed.iter().filter(|node| node.role == Role::Link).map(|node| node.name.as_deref().unwrap());
+    let expected = [b"Changes".as_slice()]
+        .into_iter()
+        .chain(INDEPENDENT_TITLES.into_iter().rev())
+        .chain([b"Settings saving".as_slice()]);
+    assert!(links.eq(expected), "newest first, keeping one row per piece");
+    for style in [look::WORK_INTRO, look::WORK_HEADLINE, look::WORK_LANDING, look::WORK_DAY_CHART, look::HOME_PROGRESS]
+    {
+        assert!(main_nodes(tree).iter().all(|node| !node.styles.as_slice().contains(&style)));
+    }
+    assert_eq!(
+        main_nodes(tree).iter().filter(|node| node.styles.as_slice().contains(&look::HOME_TILE_HOUR)).count(),
+        24
+    );
+    absent(&f::main_text(tree), "Latest");
+    assert_action(
+        &mut browser,
+        Role::Link,
+        b"Live preferences",
+        d::pages::Act::Go { address: Address::Task { task: TILE_WORK } },
+    );
+    assert_action(&mut browser, Role::Link, b"Changes", d::pages::Act::Go { address: QUEUE_ADDRESS });
+    let terminal = home_view_at(&root, false, DASHBOARD_WALL);
+    for text in ["In flight · 1", "Landed, last 24 h · 9", "Settings saving", "Live preferences"] {
+        contains(&printed(&terminal), text);
+    }
+    choose_brief(&mut root);
+    for browser in [true, false] {
+        let view = home_view_at(&root, browser, DASHBOARD_WALL);
+        let tree = view.tree();
+        let list = children(subtree(tree, styled(tree, look::HOME_LIST).id));
+        assert_eq!(list.len(), 1);
+        assert!(list[0].styles.as_slice().contains(&look::HOME_PROGRESS));
+        for text in ["In flight · 1", "Landed, last 24 h · 9", "Settings saving"] {
+            absent(&f::main_text(tree), text);
         }
-    }
-    for node in empty {
-        assert_eq!(node.styles.as_slice(), &[look::HOME_EMPTY_ROW]);
-        assert!(node.text.is_empty());
-    }
-    let terminal = home_view_at(&root, false, wall);
-    let tree = terminal.tree();
-    let latest = styled(tree, look::HOME_LATEST);
-    let drawn = children(subtree(tree, latest.id));
-    let [_, lines @ ..] = drawn.as_ref() else { panic!("Latest has a heading") };
-    let expected = ["✓ Settings saving landed 18:19", "▸ Sign-in by link started 18:07", "✓ Fix the foot landed 18:05"];
-    assert_eq!(lines.len(), expected.len());
-    for (node, line) in lines.iter().zip(expected) {
-        assert_eq!(node.role, Role::Paragraph);
-        assert_eq!(f::nodes_text(subtree(tree, node.id)).as_ref(), line.as_bytes());
     }
 }
 
@@ -3515,7 +3550,7 @@ fn tile_summary(
 fn dashboard_tile(tree: &skein_ui::Tree, label: &[u8]) -> skein_ui::NodeId {
     let tiles = styled(tree, crate::look::HOME_TILES);
     for node in subtree(tree, tiles.id) {
-        if node.role == Role::Link && node.name.as_deref() == Some(label) {
+        if node.name.as_deref() == Some(label) {
             return node.id;
         }
     }
@@ -3526,7 +3561,14 @@ fn dashboard_tile(tree: &skein_ui::Tree, label: &[u8]) -> skein_ui::NodeId {
     clippy::disallowed_methods,
     reason = "the fixture checks lines and counts terminal runs in the semantic subtree"
 )]
-fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str], address: Address, browser: bool) {
+fn check_tile(
+    view: &mut crate::View,
+    label: &str,
+    number: &str,
+    lines: &[&str],
+    address: Option<Address>,
+    browser: bool,
+) {
     let tree = view.tree();
     let id = dashboard_tile(tree, label.as_bytes());
     let nodes = subtree(tree, id);
@@ -3553,23 +3595,33 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
         let runs: Box<[_]> = nodes.iter().flat_map(|node| node.text.iter()).map(|run| run.text.as_ref()).collect();
         assert_eq!(runs.as_ref(), [words.as_bytes()], "a single terminal run for {label}");
     }
-    let action = d::Action::Pages(d::pages::Act::Go { address });
-    let Some(d::Event::Act { action: triggered }) = crate::event(view, id, Act::Press) else {
-        panic!("tile act event")
-    };
-    assert_eq!(triggered, action);
-    assert_eq!(crate::act(view, id, Act::Press), Some(action));
+    if let Some(address) = address {
+        assert_eq!(nodes[0].role, Role::Link);
+        let action = d::Action::Pages(d::pages::Act::Go { address });
+        let Some(d::Event::Act { action: triggered }) = crate::event(view, id, Act::Press) else {
+            panic!("tile act event")
+        };
+        assert_eq!(triggered, action);
+        assert_eq!(crate::act(view, id, Act::Press), Some(action));
+    } else {
+        assert_eq!(nodes[0].role, if browser { Role::Slot } else { Role::Paragraph });
+        assert!(nodes[0].binding.is_none());
+        assert_eq!(crate::act(view, id, Act::Press), None);
+    }
 }
 
-const WORK_ADDRESS: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
 fn tasks_address() -> Address {
     Address::Tasks { project: f::PROJECT, task: None, view: d::address::TasksView::all(), raw: false }
 }
 
 fn work_tile_root(goals: &[c::TaskLine], objects: &[c::ObjectKey]) -> d::Domain {
+    work_tile_root_with_changes(goals, objects, f::home::empty_changes())
+}
+
+fn work_tile_root_with_changes(goals: &[c::TaskLine], objects: &[c::ObjectKey], changes: w::ChangesPanel) -> d::Domain {
     let fixture = StatusFixture {
         document: Some(dashboard_status()),
-        changes: Some(f::home::empty_changes()),
+        changes: Some(changes),
         answered: true,
         goals: true,
         shown: true,
@@ -3630,7 +3682,7 @@ fn check_work_styles(view: &crate::View, rows: &[(&str, &[skein_ui::Style])], ac
 
 fn check_work_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
     let mut terminal = status_view(root, false);
-    check_tile(&mut terminal, "Work", count, lines, WORK_ADDRESS, false);
+    check_tile(&mut terminal, "Work", count, lines, None, false);
     let tree = terminal.tree();
     for node in subtree(tree, dashboard_tile(tree, b"Work")) {
         assert!(node.styles.is_empty());
@@ -3691,7 +3743,7 @@ fn dashboard_work_draws_red_as_an_unaccented_ring() {
     let root = work_tile_root(&[goal], &[]);
     let mut view = status_view(&root, true);
     let lines = ["moving 1", "red after landing 1"];
-    check_tile(&mut view, "Work", "1", &lines, WORK_ADDRESS, true);
+    check_tile(&mut view, "Work", "1", &lines, None, true);
     check_work_styles(&view, &[("under way.", &[STATE, MOVING]), (WORK_RED_TITLE, &[STATE, RING])], false);
     check_work_terminal(&root, "1", &lines);
 }
@@ -3750,7 +3802,7 @@ fn dashboard_work_selects_priority_then_count_and_keeps_display_order() {
         let root = work_tile_root(goals.as_slice(), &[c::ObjectKey::Question { task: FIRST, message: 1 }]);
         let mut view = status_view(&root, true);
         let lines = ["needs you 1", "stuck 1", "failed 2", fourth, other, narrow_other, red_line];
-        check_tile(&mut view, "Work", count, &lines, WORK_ADDRESS, true);
+        check_tile(&mut view, "Work", count, &lines, None, true);
         let [needs, stuck, failed] = signals;
         check_work_styles(&view, &[needs, stuck, failed, fourth_style, ("", &[WIDE]), ("", &[NARROW]), red], true);
         check_work_terminal(&root, count, &["needs you 1", "stuck 1", "failed 2", fourth, other, red_line]);
@@ -3778,7 +3830,7 @@ fn dashboard_work_shows_ordinary_states_at_the_narrow_limit() {
     let root = work_tile_root(&goals, &[]);
     let mut view = status_view(&root, true);
     let lines = ["moving 1", "waiting 1", "paused 1"];
-    check_tile(&mut view, "Work", "3", &lines, WORK_ADDRESS, true);
+    check_tile(&mut view, "Work", "3", &lines, None, true);
     check_work_styles(
         &view,
         &[
@@ -3823,7 +3875,7 @@ fn dashboard_work_fades_a_signal_row_without_accenting_the_tile() {
     );
     f::home::deliver_changes(&mut page.root, page.changes, &f::home::empty_changes());
     let mut view = status_view(&page.root, true);
-    check_tile(&mut view, "Work", "0", &["stuck 0"], WORK_ADDRESS, true);
+    check_tile(&mut view, "Work", "0", &["stuck 0"], None, true);
     check_work_styles(&view, &[(WORK_STUCK_TITLE, &[STATE, SIGNAL, FADED])], false);
     check_work_terminal(&page.root, "0", &["stuck 0"]);
 }
@@ -3928,7 +3980,7 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
         "Tasks",
         "17",
         &["agent 2", "goal 3", "implementer 5", "job 7", "other 5"],
-        tasks_address(),
+        Some(tasks_address()),
         true,
     );
     check_tasks_details(&browser, true, &[], None);
@@ -3952,7 +4004,7 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
             "stuck 1",
             "not running 10",
         ],
-        tasks_address(),
+        Some(tasks_address()),
         true,
     );
     check_running_styles(
@@ -3985,7 +4037,7 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
 
 fn check_tasks_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
     let mut terminal = status_view(root, false);
-    check_tile(&mut terminal, "Tasks", count, lines, tasks_address(), false);
+    check_tile(&mut terminal, "Tasks", count, lines, Some(tasks_address()), false);
     let tree = terminal.tree();
     for node in subtree(tree, main_find(tree, Role::Link, b"Tasks")) {
         assert!(node.styles.is_empty());
@@ -4012,7 +4064,7 @@ fn dashboard_fades_a_retained_name_without_changing_its_mark() {
         "Tasks",
         "7",
         &["review 0", "job 7", "idle 3", "queued 1", "not running 4"],
-        tasks_address(),
+        Some(tasks_address()),
         true,
     );
     check_running_styles(&browser, &[("review 0", &[KIND, MARKS[2], FADED]), ("job 7", &[KIND])]);
@@ -4088,7 +4140,7 @@ fn dashboard_fades_only_the_falling_phase_and_omits_a_zero_narrow_sum() {
 
     d::fire(&mut page.root, &env, &mut Queue::uncapped());
     let mut browser = status_view(&page.root, true);
-    check_tile(&mut browser, "Tasks", "0", &[], tasks_address(), true);
+    check_tile(&mut browser, "Tasks", "0", &[], Some(tasks_address()), true);
     check_tasks_details(&browser, true, &[], None);
     check_tasks_terminal(&page.root, "0 running", &[]);
 }
@@ -4114,7 +4166,7 @@ fn dashboard_tasks_stuck_title_leaves_out_a_spent_budget() {
 fn dashboard_pending_tasks_has_no_running_or_phase_facts() {
     let page = tasks_dashboard();
     let mut browser = status_view(&page.root, true);
-    check_tile(&mut browser, "Tasks", "", &[], tasks_address(), true);
+    check_tile(&mut browser, "Tasks", "", &[], Some(tasks_address()), true);
     check_tasks_details(&browser, false, &[], None);
     check_tasks_terminal(&page.root, "", &[]);
 }
@@ -4127,7 +4179,7 @@ fn tasks_dashboard() -> f::home::DashboardEntry {
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the fixture checks the Dashboard's ordered links")]
-fn dashboard_never_draws_the_blocked_tile() {
+fn dashboard_has_three_tile_links_and_one_readout() {
     let mut page = queue_dashboard();
     tile_summary(&mut page, &[(b"job", 1, 0)], [0, 0, 2, 0, 3, 0]);
     for browser in [true, false] {
@@ -4139,7 +4191,7 @@ fn dashboard_never_draws_the_blocked_tile() {
             .filter(|node| node.role == Role::Link)
             .map(|node| node.name.as_deref().unwrap())
             .collect();
-        assert_eq!(links.as_ref(), [b"Work".as_slice(), b"Tasks", QUEUE_LABEL.as_bytes(), LANDED_LABEL.as_bytes()]);
+        assert_eq!(links.as_ref(), [b"Tasks".as_slice(), QUEUE_LABEL.as_bytes(), LANDED_LABEL.as_bytes()]);
     }
 }
 
@@ -4209,7 +4261,7 @@ fn deliver_tile_queue(page: &mut f::home::DashboardEntry, queue: w::ChangesQueue
 fn check_queue_tile(root: &d::Domain, count: &str, lines: &[&str], signal: &[&str]) {
     for browser in [true, false] {
         let mut view = status_view(root, browser);
-        check_tile(&mut view, QUEUE_LABEL, count, lines, QUEUE_ADDRESS, browser);
+        check_tile(&mut view, QUEUE_LABEL, count, lines, Some(QUEUE_ADDRESS), browser);
         if browser {
             let tree = view.tree();
             let tile = subtree(tree, main_find(tree, Role::Link, QUEUE_LABEL.as_bytes()));
@@ -4401,11 +4453,11 @@ fn landing_queue_ticks_without_waiting_for_the_branch() {
         deliver_tile_queue(&mut page, queue, 0);
         // Before status arrives, the terminal shows Brief; the browser also builds the hidden Dashboard.
         let mut before = status_view(&page.root, true);
-        check_tile(&mut before, QUEUE_LABEL, "1", &["batch of 1 change", before_line], QUEUE_ADDRESS, true);
+        check_tile(&mut before, QUEUE_LABEL, "1", &["batch of 1 change", before_line], Some(QUEUE_ADDRESS), true);
         let tick = skein_lib::Wall::from_nanos(NEXT);
         assert_eq!(before.next_change(), Some(tick));
         let mut later = home_view_at(&page.root, true, tick);
-        check_tile(&mut later, QUEUE_LABEL, "1", &["batch of 1 change", next_line], QUEUE_ADDRESS, true);
+        check_tile(&mut later, QUEUE_LABEL, "1", &["batch of 1 change", next_line], Some(QUEUE_ADDRESS), true);
     }
 }
 
@@ -4428,7 +4480,7 @@ fn landing_queue_checks_and_move_redraw_at_the_first_minute() {
             QUEUE_LABEL,
             "1",
             &["1 change", "checks running", "main moved just now"],
-            QUEUE_ADDRESS,
+            Some(QUEUE_ADDRESS),
             browser,
         );
         let tick = skein_lib::Wall::from_nanos(FIRST_MINUTE);
@@ -4439,7 +4491,7 @@ fn landing_queue_checks_and_move_redraw_at_the_first_minute() {
             QUEUE_LABEL,
             "1",
             &["1 change", "checks running 1 min", "main moved 1 min ago"],
-            QUEUE_ADDRESS,
+            Some(QUEUE_ADDRESS),
             browser,
         );
     }
@@ -4467,7 +4519,7 @@ fn landing_queue_styles_the_branch_and_clips_only_long_names() {
         deliver_tile_queue(&mut page, home_queue(w::Way::Turn, 0), 0);
         for browser in [true, false] {
             let mut view = home_view_at(&page.root, browser, skein_lib::Wall::from_nanos(SINCE));
-            check_tile(&mut view, QUEUE_LABEL, "0", &["nothing queued", line], QUEUE_ADDRESS, browser);
+            check_tile(&mut view, QUEUE_LABEL, "0", &["nothing queued", line], Some(QUEUE_ADDRESS), browser);
             let tree = view.tree();
             let tile = subtree(tree, main_find(tree, Role::Link, QUEUE_LABEL.as_bytes()));
             for (style, show) in [(HOME_TILE_BRANCH, browser), (HOME_TILE_BRANCH_CLIP, browser && clip)] {
@@ -4550,7 +4602,7 @@ fn dashboard_redraws_the_rolling_landed_tile_each_local_hour() {
             ] {
                 crate::build(&mut view, &root, Wall::from_nanos(now), &mut Queue::uncapped());
                 let lines = if in_window { core::slice::from_ref(&caption) } else { &[] };
-                check_tile(&mut view, LANDED_LABEL, count, lines, QUEUE_ADDRESS, browser);
+                check_tile(&mut view, LANDED_LABEL, count, lines, Some(QUEUE_ADDRESS), browser);
                 assert_eq!(view.next_change(), Some(Wall::from_nanos(next)));
                 let tree = view.tree();
                 let tile = subtree(tree, dashboard_tile(tree, LANDED_LABEL.as_bytes()));
@@ -4640,8 +4692,8 @@ fn dashboard_summary_refusal_leaves_the_other_tiles_drawn_and_linked() {
         absent(&words, "queued 2");
         absent(&words, "stuck 1");
         assert_action(&mut view, Role::Link, b"Tasks", d::pages::Act::Go { address: tasks_address() });
-        check_tile(&mut view, QUEUE_LABEL, "4", &["4 waiting", "main moved 1 h ago"], QUEUE_ADDRESS, browser);
-        check_tile(&mut view, LANDED_LABEL, "0", &[], QUEUE_ADDRESS, browser);
+        check_tile(&mut view, QUEUE_LABEL, "4", &["4 waiting", "main moved 1 h ago"], Some(QUEUE_ADDRESS), browser);
+        check_tile(&mut view, LANDED_LABEL, "0", &[], Some(QUEUE_ADDRESS), browser);
     }
 }
 
@@ -4674,7 +4726,7 @@ fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     assert!(f::find(view.tree(), Role::Link, b"Needs you 1").is_none());
     let foot = home_foot(view.tree());
     assert_eq!(f::nodes_text(subtree(view.tree(), foot.id)), landing);
-    check_tile(&mut view, "Tasks", "1", &["job 1"], tasks_address(), true);
+    check_tile(&mut view, "Tasks", "1", &["job 1"], Some(tasks_address()), true);
 
     watch_event(
         &mut page.root,
@@ -4771,7 +4823,7 @@ fn dashboard_work_shows_the_same_repairing_title_for_holds_and_close_checks() {
         let goal = work_tile_goal(GOAL, phase, closing, Some(attention));
         let root = work_tile_root(&[goal], &[]);
         let mut view = status_view(&root, true);
-        check_tile(&mut view, "Work", "1", &["repairing 1"], WORK_ADDRESS, true);
+        check_tile(&mut view, "Work", "1", &["repairing 1"], None, true);
         check_work_styles(&view, &[(WORK_REPAIRING_TITLE, &[STATE, REPAIR])], false);
         check_work_terminal(&root, "1", &["repairing 1"]);
     }

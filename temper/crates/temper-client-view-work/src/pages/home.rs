@@ -2,7 +2,6 @@
 //! A stopped try (temper/docs/design/domain/trial.md, 6.3).
 pub(crate) use crate::common::home::{kicker, need_words, needs_count, needs_sentence, number_word};
 use crate::common::home::{landed_sentence, top_line};
-mod latest;
 mod progress;
 #[cfg(test)]
 pub(crate) use progress::milestone_headline;
@@ -26,9 +25,10 @@ use temper_client_domain::{
         Act,
         home::{
             Act as HomeAct, AddField, AddRefused, AddSheet, CopyLine, CopyState, Facts, Mode as HomeMode, Needs,
-            Repository, Status,
+            Repository, Status, dashboard,
         },
         parts,
+        work::{self, recent},
     },
 };
 
@@ -52,7 +52,7 @@ pub fn main(
     let name = crate::pages::project_name(me, project);
     let fallback = w.say(Word::Project, &[Hole::Number(u64::from(project))]);
     let name = name.as_deref().unwrap_or(&fallback);
-    let mut facts = temper_client_domain::pages::home::facts(root, project, times.now);
+    let facts = temper_client_domain::pages::home::facts(root, project, times.now);
     let parts = parts::home(&facts.parts_facts());
     b.open(Role::Main);
     b.style(look::MAIN);
@@ -66,21 +66,32 @@ pub fn main(
             brief(b, w, bindings, &facts, times, parts.brief);
             b.close();
         }
+        let clock = recent::Clock::new(times.now, w.zone_minutes);
+        let mut landed = None;
         if open_mode(b, w, &facts, HomeMode::Dashboard) {
-            let counts = temper_client_domain::pages::home::dashboard::facts(root, project, facts.landed.take());
+            landed = recent::dashboard_window(root, project, &clock);
+            let tile = match &landed {
+                Some(window) => Some(dashboard::landed(window, &clock, &facts.status)),
+                None => None,
+            };
+            let counts = dashboard::facts(root, project, tile);
             tiles::draw(b, w, bindings, project, &facts.status, counts, times, crate::shared::budgets(root));
             b.close();
         }
         b.close();
         b.open(Role::Slot);
         b.style(look::HOME_LIST);
-        if open_mode(b, w, &facts, HomeMode::Brief) {
-            progress::draw(b, w, bindings, root, project, &facts, times);
-            b.close();
-        }
-        if open_mode(b, w, &facts, HomeMode::Dashboard) {
-            latest::draw(b, w, bindings, project, &facts.latest, times);
-            b.close();
+        match facts.mode {
+            HomeMode::Brief => progress::draw(b, w, bindings, root, project, &facts, times),
+            HomeMode::Dashboard => {
+                let flight = work::flight(root, project);
+                super::work::Rows { root, words: w, bindings, times, project }.sections(
+                    b,
+                    flight.as_ref(),
+                    landed.as_ref(),
+                    None,
+                );
+            }
         }
         b.close();
         stopped_try(b, root, w, accounts, times);
@@ -125,7 +136,7 @@ fn begin_intro(
     b.close();
 }
 
-/// The browser lays out both modes; only its shown mode can be seen or reached.
+/// The browser keeps both states of the top line and area, not of the list.
 fn open_mode(b: &mut Builder, w: &Words, facts: &Facts, mode: HomeMode) -> bool {
     let shown = facts.mode == mode;
     if !shown && w.shell == Shell::Terminal {

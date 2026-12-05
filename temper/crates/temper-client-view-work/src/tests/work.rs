@@ -96,6 +96,9 @@ impl Fixture {
         Self::at(Address::Work { project: f::PROJECT, filter: WorkFilter::All })
     }
     fn at(address: Address) -> Self {
+        Self::at_with_dismissals(address, &[])
+    }
+    fn at_with_dismissals(address: Address, dismissed: &[u32]) -> Self {
         let (mut root, me, ..) = f::root_at_with_values(
             Address::Models { project: f::PROJECT },
             &limits(),
@@ -103,7 +106,7 @@ impl Fixture {
             None,
             None,
             None,
-            Some(&[]),
+            Some(dismissed),
             true,
         );
         let mut frame = root.pages().me(root.client()).unwrap().clone();
@@ -485,7 +488,23 @@ impl Fixture {
         let mut b = Builder::new(&f::tree_limits());
         let mut bindings = Bindings::new(f::tree_limits().bindings);
         b.open(Role::Page);
-        work::main(&mut b, &self.root, words, &mut bindings, f::PROJECT, times);
+        if let Address::Home { project } = *self.root.pages().address() {
+            let limits = limits();
+            let client = limits.client.domain;
+            crate::pages::home::main(
+                &mut b,
+                &self.root,
+                words,
+                &mut bindings,
+                &mut crate::accounts::Bindings::new(client.accounts, limits.row_uses, client.rows),
+                project,
+                times,
+                40,
+                &crate::forge_sign_in::Forges::new(),
+            );
+        } else {
+            work::main(&mut b, &self.root, words, &mut bindings, f::PROJECT, times);
+        }
         b.close();
         (b.finish(), bindings)
     }
@@ -854,7 +873,10 @@ fn work_part(reds_owed: u32, attention: Option<w::Attention>, waiting_tasks: u32
 }
 
 fn compact_flight() -> (Fixture, [c::TaskLine; 6], [c::TaskLine; 2]) {
-    let mut page = Fixture::new();
+    compact_flight_at(Fixture::new())
+}
+
+fn compact_flight_at(mut page: Fixture) -> (Fixture, [c::TaskLine; 6], [c::TaskLine; 2]) {
     page.populate(false);
     let mut running = milestone_goal(21, b"C4 running");
     running.recipe = Some(b"goal".as_slice().into());
@@ -1217,8 +1239,13 @@ fn landed_delegate(task: u64, title: &[u8], branch_goal: u64) -> c::TaskLine {
 }
 
 #[test]
-fn bound_tags_open_and_fold_independently_across_equal_deliveries() {
-    let (mut page, roots, kids) = compact_flight();
+fn dashboard_tags_open_and_fold_independently_across_equal_deliveries() {
+    let fixture = Fixture::at_with_dismissals(Address::Home { project: f::PROJECT }, &[f::PROJECT]);
+    let (mut page, roots, kids) = compact_flight_at(fixture);
+    let mut status = f::home::status_parts();
+    status.read = Some(RECENT);
+    status.previous = None;
+    f::home::deliver_status(&mut page.root, page.status, &status);
     assert!(!has(&page.tree(&f::browser_words()).0, "C4 running"));
     page.press_tag(M, State::Collapsed);
     let (milestone_watch, milestone_read) = delegate_reads(&page, M);
@@ -1267,7 +1294,8 @@ fn bound_tags_open_and_fold_independently_across_equal_deliveries() {
     page.live(watch, &live);
     page.live(page.roots, &roots);
     assert!(page.out.is_empty());
-    assert_eq!(page.tree(&f::browser_words()).0.nodes(), tree.nodes(), "equal deliveries don't fold or displace rows");
+    let after = page.tree(&f::browser_words()).0;
+    assert!(flight_nodes(&after) == flight_nodes(&tree), "equal deliveries don't fold or displace rows");
     let terminal = page.tree(&f::words()).0;
     assert!(styled(&terminal, look::FLIGHT_DETAIL).is_empty(), "the terminal does not show web openings");
 
@@ -1289,6 +1317,16 @@ fn bound_tags_open_and_fold_independently_across_equal_deliveries() {
     let (tree, bindings) = page.tree(&f::browser_words());
     assert_eq!(toggle_tag(&tree, &bindings, M).states.as_slice(), [State::Collapsed]);
     assert!(styled(&tree, look::FLIGHT_DETAIL).is_empty());
+}
+
+fn flight_nodes(tree: &Tree) -> &[skein_ui::Node] {
+    for (at, node) in tree.nodes().iter().enumerate() {
+        if node.styles.as_slice().contains(&look::FLIGHT_ROWS) {
+            let end = at.checked_add(usize::try_from(node.size).unwrap()).unwrap();
+            return tree.nodes().get(at..end).expect("flight rows lie within the tree");
+        }
+    }
+    panic!("the Dashboard has flight rows");
 }
 
 fn queued_change(task: u64) -> w::ChangesQueued {
