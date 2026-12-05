@@ -22,8 +22,6 @@
 - **Not yet:** 1, *In flight*, *One stable list*: no focused test draws
   Work whose reads answer in turns, with nothing changed in the store, and
   checks it draws the same text each time [in flight: change 8592].
-- **Not yet:** 1, *In flight*, *A line in flight*: the third way tag still
-  uses grey in both themes [in flight: change 35275].
 - **Not yet:** 1, *Goals*, its reads: the goals' needs read answering without its value clears its `selection`, so a goal's "waiting on you" goes until the next [in flight: change 8572].
 
 
