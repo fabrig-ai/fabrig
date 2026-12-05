@@ -930,6 +930,7 @@ mod tests {
         let bounds = crate::limits();
         let machine = client::Client::prepare(input, &bounds).expect("one actual adopted Client");
         let scripts = Box::new([api::Script {
+            pace: None,
             cue: b"clocked-script".as_slice().into(),
             turns: Box::new([api::Turn { lines, finish: api::Finish::Stop, tokens: 1 }]),
         }]);

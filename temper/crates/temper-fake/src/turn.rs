@@ -127,7 +127,7 @@ fn line(d: &Document, at: u32, p: &Path, credentials: Option<u32>) -> Result<Lin
         let at = after_at.ok_or(read::why(&p.member(b"after"), b"missing"))?;
         let after = read::text(d, at, crate::ANSWER_BYTES, &p.member(b"after"))?;
         read::nonempty(&after, &p.member(b"after"))?;
-        return Ok(Line::Take { name, before, after });
+        return Ok(Line::Take { name, before, after, source: api::TakeSource::Conversation });
     }
     if let Some(at) = fail_at {
         if text_at.is_some() || call_at.is_some() || args_at.is_some() || pieces_at.is_some() {

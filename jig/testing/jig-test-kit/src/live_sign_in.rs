@@ -577,6 +577,7 @@ pub(super) fn fake_peer(peers: Peers) -> (skein_fake_peers::llm::Peer, std::net:
     script.result = br#"{"form":"report","text":"Process answer","fields":{}}"#.as_slice().into();
     support::ports::provider(
         Box::new([skein_fake_llm_domain::api::Script {
+            pace: None,
             cue: Box::default(),
             turns: jig_channel_kit::fixtures::provider_turns(&script),
         }]),

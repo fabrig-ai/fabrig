@@ -261,6 +261,7 @@ impl Drop for World {
 #[must_use]
 pub fn text_script(reply: &[u8]) -> Script {
     Script {
+        pace: None,
         // The host instructions stay in system text when an Open brief moves to user.
         cue: Box::from(&b"Complete the task within its authority."[..]),
         turns: Box::new([Turn {
@@ -297,7 +298,7 @@ pub fn report_script(host_call: bool) -> Script {
     } else {
         vec![finish]
     };
-    Script { cue: Box::from(&b"@system"[..]), turns: turns.into_boxed_slice() }
+    Script { pace: None, cue: Box::from(&b"@system"[..]), turns: turns.into_boxed_slice() }
 }
 
 /// [`report_script`] with its host write, finishing again once the person's
@@ -1694,7 +1695,7 @@ impl World {
     /// Where several lanes serve one world, a parked task continues its script in the lane the engine now
     /// places it, its process moving there; the lane's earlier process is kept for its own task.
     fn follow_parked(&mut self, at: usize, task: u64) -> bool {
-        let empty = || Script { cue: Box::default(), turns: Box::default() };
+        let empty = || Script { pace: None, cue: Box::default(), turns: Box::default() };
         let held = self.lanes.iter().position(|lane| {
             lane.assignment.as_ref().is_some_and(|previous| previous.task == task) && lane.process.answered.is_some()
         });
@@ -2377,6 +2378,7 @@ impl World {
     #[must_use]
     pub fn questioning_producer(seed: u64) -> Self {
         let goal = Script {
+            pace: None,
             cue: b"You run one goal.".as_slice().into(),
             turns: Box::new([
                 call(b"start", br#"{"batch":[{"recipe":"waiting","words":"Make two edits","questions":"up"},{"recipe":"change","words":"Advance the goal"}]}"#),
@@ -2387,6 +2389,7 @@ impl World {
         questioning_way(&mut world);
         world.work_start.entry = Some(work_start::work(b"goal", b"Run the goal and its changes.", 600));
         let moving = Script {
+            pace: None,
             cue: b"Run only what your change needs".as_slice().into(),
             turns: Box::new([
                 call(b"write", br#"{"path":"goal.txt","content":"goal moved\n"}"#),
@@ -2538,6 +2541,7 @@ impl World {
 
 fn questioning_script() -> Script {
     Script {
+        pace: None,
         cue: b"Run only what your change needs".as_slice().into(),
         turns: Box::new([
             call(b"write", br#"{"path":"first.txt","content":"first delivery\n"}"#),

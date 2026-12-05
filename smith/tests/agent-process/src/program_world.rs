@@ -206,6 +206,7 @@ fn survey_peer() -> skein_fake_peers::llm::Peer {
     crate::fake::configured(
         (0..6)
             .map(|index| api::Script {
+                pace: None,
                 cue: format!("SURVEY-{index}:").into_bytes().into(),
                 turns: Box::new([smith_agent_world::fixture::says(
                     Box::new([api::Line::Text { text: format!("survey answer {index}").into_bytes().into() }]),

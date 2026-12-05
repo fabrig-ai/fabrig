@@ -30,6 +30,7 @@ fn input(provider: skein_llm::Provider, owner: u64) -> skein_llm::Call {
 
 fn scripts() -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"caller-script".as_slice().into(),
         turns: Box::new([
             Turn {
@@ -278,6 +279,7 @@ fn awaiting_domain(world: &mut Exchange) {
 
 fn routing_scripts() -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"caller-script".as_slice().into(),
         turns: Box::new([Turn {
             lines: Box::new([Line::Text { text: b"routed exact".as_slice().into() }]),
@@ -389,6 +391,7 @@ fn actual_two_connection_routing_preserves_each_terminal_and_returns_a_closed_ro
 
 fn opaque_script(opaque: &[u8]) -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"caller-script".as_slice().into(),
         turns: Box::new([
             Turn {
@@ -571,6 +574,7 @@ fn escaped_calls_at_the_input_edge_and_one_over_complete_beside_a_normal_call() 
             let mut bounds = limits();
             bounds.input = u32::try_from(arguments.len()).expect("tiny argument cap") - u32::from(below);
             let scripts = Box::new([Script {
+                pace: None,
                 cue: b"caller-script".as_slice().into(),
                 turns: Box::new([Turn {
                     lines: Box::new([
@@ -645,6 +649,7 @@ fn oversized_arguments_charge_only_the_call_id_and_name() {
         bounds.input = 3;
         bounds.answer = 32; // 21-byte fake call ID plus 11-byte caller name.
         let scripts = Box::new([Script {
+            pace: None,
             cue: b"caller-script".as_slice().into(),
             turns: Box::new([Turn {
                 lines: Box::new([Line::Call {
@@ -1274,6 +1279,7 @@ fn a_held_reply_reaches_the_client_only_after_its_release() {
     use skein_fake_llm_domain::api::Piece;
     for provider in [skein_llm::Provider::Anthropic, skein_llm::Provider::OpenAi] {
         let scripts = Box::new([Script {
+            pace: None,
             cue: b"caller-script".as_slice().into(),
             turns: Box::new([Turn {
                 lines: Box::new([Line::Pieces {
@@ -1320,6 +1326,7 @@ fn piece_exchange(provider: skein_llm::Provider, held: bool, tail: Option<Line>)
         Finish::Stop
     };
     let scripts = Box::new([Script {
+        pace: None,
         cue: b"caller-script".as_slice().into(),
         turns: Box::new([Turn { lines: lines.into_boxed_slice(), finish, tokens: PIECE_TOKENS }]),
     }]);
@@ -1446,6 +1453,7 @@ fn scripted_peer_reports_speed_without_emitting_an_extra_block() {
         [(skein_llm::Provider::OpenAi, b"priority".as_slice()), (skein_llm::Provider::Anthropic, b"fast")]
     {
         let scripts = Box::new([Script {
+            pace: None,
             cue: b"caller-script".as_slice().into(),
             turns: Box::new([Turn {
                 lines: Box::new([

@@ -26,6 +26,7 @@ fn plan_script() -> Script {
         tokens: 20,
     };
     Script {
+        pace: None,
         cue: b"@goalplan".as_slice().into(),
         turns: Box::new([
             call(b"start", PLAN),
@@ -136,6 +137,7 @@ fn a_smith_goal_is_started_planned_and_done() {
         })
         .expect("plan assigned its first task");
     let script = Script {
+        pace: None,
         cue: b"@report".as_slice().into(),
         turns: Box::new([crate::composed::call(b"finish", br#"{"report":"First task complete."}"#)]),
     };
@@ -178,6 +180,7 @@ fn burst_parent_script() -> Script {
     let child = r#"{"words":"@burst Send one coordinator update","recipe":"report"}"#;
     let delegate = format!(r#"{{"batch":[{child},{child},{child}]}}"#).into_bytes();
     Script {
+        pace: None,
         cue: b"@burstplan".as_slice().into(),
         turns: Box::new([
             Turn {
@@ -233,6 +236,7 @@ fn burst_child_script(target: u64) -> Script {
         tokens: 20,
     };
     Script {
+        pace: None,
         cue: b"@burst".as_slice().into(),
         turns: Box::new([
             send(),

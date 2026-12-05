@@ -96,6 +96,7 @@ impl World {
     #[must_use]
     pub fn agreed_goal(seed: u64, mut script: Script) -> Self {
         let director = Script {
+            pace: None,
             cue: b"You run one goal.".as_slice().into(),
             turns: Box::new([
                 call(b"start", br#"{"words":"Add CSV export to widget. Before anything is changed, tell me its plan and wait for my go-ahead.","agree":true}"#),
@@ -198,7 +199,7 @@ impl World {
     pub(super) fn select_process(&mut self, task: u64) {
         if self.lanes[0].assignment.as_ref().is_some_and(|previous| previous.task == task) {
             if self.lanes[0].process.answered.is_some() {
-                self.lanes[0].process.resume(Script { cue: Box::default(), turns: Box::default() });
+                self.lanes[0].process.resume(Script { pace: None, cue: Box::default(), turns: Box::default() });
             }
             return;
         }
@@ -209,11 +210,12 @@ impl World {
                 } else {
                     Box::default()
                 };
-                parked.resume(Script { cue: Box::default(), turns });
+                parked.resume(Script { pace: None, cue: Box::default(), turns });
             }
             parked
         } else if self.playback.is_some() {
-            let mut process = Process::new(self.seed, Script { cue: Box::default(), turns: Box::default() });
+            let mut process =
+                Process::new(self.seed, Script { pace: None, cue: Box::default(), turns: Box::default() });
             process.wire = true;
             process
         } else if let Some(script) = self.scripts.pop_front() {
@@ -266,7 +268,11 @@ impl World {
         };
         let mut turns = vec![call(b"message", input.to_string().as_bytes()), call(b"wait", b"{}")];
         turns.extend(then);
-        process.resume(Script { cue: b"You run one goal.".as_slice().into(), turns: turns.into_boxed_slice() });
+        process.resume(Script {
+            pace: None,
+            cue: b"You run one goal.".as_slice().into(),
+            turns: turns.into_boxed_slice(),
+        });
         let key = [u8::try_from(question + 100).expect("fixture question number"); 16];
         self.act(
             super::parties::Ask::Say { task: super::parties::Task::Number(goal), words: words.into(), release: None },

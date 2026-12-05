@@ -295,6 +295,7 @@ fn a_request_body_larger_than_one_tls_read_arrives_whole() {
             &limits,
             27,
             Box::new([api::Script {
+                pace: None,
                 cue: b"body-fixture".as_slice().into(),
                 turns: Box::new([api::Turn { lines: Box::new([]), finish: api::Finish::Stop, tokens: 0 }]),
             }]),

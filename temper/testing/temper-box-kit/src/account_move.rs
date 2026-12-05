@@ -461,6 +461,7 @@ fn rotation() -> skein_fake_oauth::Plan {
 )]
 pub fn run(directory: &Path) {
     let peer = sign_in::plan_peer(Box::new([skein_fake_llm_domain::api::Script {
+        pace: None,
         cue: Box::default(),
         turns: Box::new([skein_fake_llm_domain::api::Turn {
             lines: Box::new([skein_fake_llm_domain::api::Line::Text { text: super::ANSWER.into() }]),

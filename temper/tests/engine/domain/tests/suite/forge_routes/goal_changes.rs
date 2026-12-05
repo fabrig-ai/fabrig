@@ -448,8 +448,8 @@ fn design_scripts(input: &[u8]) -> Box<[skein_fake_llm_domain::api::Script]> {
         1,
     ));
     Box::new([
-        Script { cue: b"@goal-design".as_slice().into(), turns: parent.into() },
-        Script { cue: b"@survey-design".as_slice().into(), turns: child.into() },
+        Script { pace: None, cue: b"@goal-design".as_slice().into(), turns: parent.into() },
+        Script { pace: None, cue: b"@survey-design".as_slice().into(), turns: child.into() },
     ])
 }
 
@@ -575,6 +575,7 @@ fn a_rest_goal_reads_its_unnamed_model_offers() {
     let (settings, charter) = scripted_parent_charter(&goal, CUE);
     let (disk, workspace) = super::saved_retry::inspect(&mut world, &goal);
     let scripts = Box::new([Script {
+        pace: None,
         cue: CUE.into(),
         turns: Box::new([
             read_turn(TOOL, b"{}"),

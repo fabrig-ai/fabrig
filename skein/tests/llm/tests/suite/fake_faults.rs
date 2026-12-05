@@ -20,6 +20,7 @@ fn exchange(provider: Provider, lines: Vec<Line>) -> Exchange {
         input(provider),
         limits(),
         Box::new([api::Script {
+            pace: None,
             cue: b"fault-script".as_slice().into(),
             turns: Box::new([api::Turn { lines: lines.into(), finish: api::Finish::Stop, tokens: 1 }]),
         }]),

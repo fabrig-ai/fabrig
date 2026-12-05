@@ -320,7 +320,7 @@ fn two_inline_slots_route_each_roots_requests_to_its_own_slot_under_load() {
                     }]),
                     40,
                 ));
-                Script { cue: (*cue).into(), turns: turns.into() }
+                Script { pace: None, cue: (*cue).into(), turns: turns.into() }
             })
             .collect(),
     );
@@ -418,6 +418,7 @@ fn workspace_start(seed: u64) -> smith_host_domain::Start {
 
 fn workspace_script(commands: &[(&[u8], &[u8])]) -> Box<[skein_fake_llm_domain::api::Script]> {
     Box::from([skein_fake_llm_domain::api::Script {
+        pace: None,
         cue: b"inline-workspace".as_slice().into(),
         turns: commands
             .iter()
@@ -503,6 +504,7 @@ fn child_command_world(seed: u64) -> World {
     source.charter = host::Charter::new(charter, u64::MAX).expect("bounded parent charter");
     world.scripts(Box::from([
         Script {
+            pace: None,
             cue: b"inline-parent-command".as_slice().into(),
             turns: Box::from([smith_agent_world::fixture::calls(
                 Box::from([Line::Call {
@@ -513,6 +515,7 @@ fn child_command_world(seed: u64) -> World {
             )]),
         },
         Script {
+            pace: None,
             cue: b"inline-child-command".as_slice().into(),
             turns: Box::from([smith_agent_world::fixture::calls(
                 Box::from([Line::Call {

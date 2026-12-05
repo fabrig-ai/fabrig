@@ -8,6 +8,7 @@ use smith_domain::{Transcript, run};
 
 fn scripts() -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"@hosttools".as_slice().into(),
         turns: [
             Line::Call {

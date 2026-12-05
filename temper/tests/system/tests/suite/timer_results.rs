@@ -12,7 +12,7 @@ const MERGE: &[u8] = b"0123456789abcdef0123456789abcdef";
 const REPORT: &[u8] = b"A1 reports a4 landed after the deployment repair.";
 
 fn script(turns: Vec<skein_fake_llm_domain::api::Turn>) -> Script {
-    Script { cue: Box::new([]), turns: turns.into() }
+    Script { pace: None, cue: Box::new([]), turns: turns.into() }
 }
 
 fn finish() -> skein_fake_llm_domain::api::Turn {

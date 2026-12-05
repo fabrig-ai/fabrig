@@ -57,6 +57,7 @@ pub(crate) fn provider(seed: u64) -> skein_fake_peers::llm::Peer {
                 Scripts {
                     cued: Box::new([
                         Script {
+                            pace: None,
                             cue: b"Hello".as_slice().into(),
                             turns: Box::new([
                                 call(b"delegate", delegate.as_bytes()),
@@ -65,6 +66,7 @@ pub(crate) fn provider(seed: u64) -> skein_fake_peers::llm::Peer {
                             ]),
                         },
                         Script {
+                            pace: None,
                             cue: CHILD_SPEC.into(),
                             turns: Box::new([call(b"wait", b"{}"), finish(CHILD_RESULT)]),
                         },

@@ -124,6 +124,7 @@ fn a_stock_charter_two_repair_starts_with_its_oversized_ci_cut_and_marked() {
         tokens: 20,
     };
     let script = Script {
+        pace: None,
         cue: b"@trim-repair".as_slice().into(),
         turns: Box::new([
             call(b"edit", br#"{"path":"src/lib.rs","edits":[{"old":"42","new":"43"}]}"#),
@@ -149,6 +150,7 @@ fn a_large_pull_review_reaches_smith_and_lands() {
 fn large_pull_review(seed: u64, bytes: usize) {
     use temper_system_world::composed::{World, call};
     let review = Script {
+        pace: None,
         cue: b"Review the change".as_slice().into(),
         turns: Box::new([
             call(b"read_issues", br#"{"what":"pull","repository":"org/repo","number":1}"#),

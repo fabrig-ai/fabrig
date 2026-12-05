@@ -15,6 +15,7 @@ pub fn forge_read_llm(config: &Path) -> CtlLlm {
     model(
         config,
         super::llm::requested(Box::new([Script {
+            pace: None,
             cue: b"@first-forge-read".as_slice().into(),
             turns: Box::new([
                 call(b"read_forge", &json!({"what":"branch","repository":"playground/widget","branch":"main"})),
@@ -86,6 +87,7 @@ pub fn run_spend(runs: u64) -> u64 {
 #[must_use]
 pub fn review_script() -> Script {
     Script {
+        pace: None,
         cue: b"Review this change at the named head".as_slice().into(),
         turns: Box::new([call(
             b"finish",
@@ -145,6 +147,7 @@ pub(super) fn csv_scripts() -> Vec<Script> {
     let seed = std::str::from_utf8(temper_fake::forge::FILES[1].1).expect("widget source");
     let source = seed.replace(edit["old"].as_str().expect("old main"), edit["new"].as_str().expect("CSV main"));
     let coder = Script {
+        pace: None,
         // The accepted offer's title begins the implementer's task words.
         cue: b"## Task\n\nAdd CSV export to work/hello".as_slice().into(),
         turns: Box::new([
@@ -168,6 +171,7 @@ pub(super) fn csv_scripts() -> Vec<Script> {
         ]),
     };
     let chat = Script {
+        pace: None,
         cue: format!("## Task\n\n{CSV_REQUEST}").into_bytes().into_boxed_slice(),
         turns: Box::new([
             call(

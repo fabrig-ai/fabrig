@@ -119,14 +119,17 @@ fn start(recipe: &str, words: &str) -> Turn {
 pub fn step_4_1(_forge: SocketAddr) -> Box<[Script]> {
     Box::new([
         Script {
+            pace: None,
             cue: Agent::Director.cue().into(),
             turns: Box::new([start("owner", A_SPEC), wait(SCHEDULED), report(DIRECTOR_REPORT)]),
         },
         Script {
+            pace: None,
             cue: Agent::A.cue().into(),
             turns: Box::new([start("change", DESIGN_SPEC), wait(DESIGN_DELEGATED), report(A_REPORT)]),
         },
         Script {
+            pace: None,
             cue: Agent::Design.cue().into(),
             turns: Box::new([
                 call(b"write", &json!({"path":DESIGN_DOC,"content":DESIGN_WORDS})),
@@ -134,6 +137,7 @@ pub fn step_4_1(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: Agent::Review.cue().into(),
             turns: Box::new([call(
                 b"finish",
@@ -158,6 +162,7 @@ pub fn step_4_3(_forge: SocketAddr) -> Box<[Script]> {
     arm.lines = lines.into_boxed_slice();
     Box::new([
         Script {
+            pace: None,
             cue: Agent::Check.cue().into(),
             turns: Box::new([
                 start("owner", B_SPEC),
@@ -170,6 +175,7 @@ pub fn step_4_3(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: Agent::B.cue().into(),
             turns: Box::new([
                 start("benchmark", BENCHMARK_SPEC),
@@ -180,6 +186,7 @@ pub fn step_4_3(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: Agent::Benchmark.cue().into(),
             turns: Box::new([then_wait(
                 call(b"message", &json!({"target":CHECK,"form":"words","words":BENCHMARK_RUNNING})),
@@ -203,6 +210,7 @@ pub fn step_4_6(_forge: SocketAddr) -> Box<[Script]> {
     use super::{HANG, HANG_PERSON, HANG_READ, HANG_REPORT, PHASE_QUESTION, PHASE_REPORT, PHASE_SPEC};
     Box::new([
         Script {
+            pace: None,
             cue: HANG_PERSON.as_bytes().into(),
             turns: Box::new([
                 offer("next-phase", PHASE_SPEC, "Ask for the green light before further work."),
@@ -225,6 +233,7 @@ pub fn step_4_6(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: PHASE_SPEC.as_bytes().into(),
             turns: Box::new([
                 call(b"message", &json!({"target":HANG,"form":"question","words":PHASE_QUESTION})),
@@ -242,9 +251,9 @@ pub fn step_5_1(_forge: SocketAddr) -> Box<[Script]> {
         Box::new([start("owner", super::SCOPE_SPEC), wait(super::RULES_DELEGATED), report(super::RULES_REPORT)]);
     Box::new([
         // Only the director remains live after A's report. Its next checkout reads the pushed guide.
-        Script { cue: super::NEW_RULES.as_bytes().into(), turns: director.clone() },
-        Script { cue: super::OLD_RULES.as_bytes().into(), turns: director },
-        Script { cue: super::Agent::Scope.cue().into(), turns: Box::new([report(super::SCOPE_REPORT)]) },
+        Script { pace: None, cue: super::NEW_RULES.as_bytes().into(), turns: director.clone() },
+        Script { pace: None, cue: super::OLD_RULES.as_bytes().into(), turns: director },
+        Script { pace: None, cue: super::Agent::Scope.cue().into(), turns: Box::new([report(super::SCOPE_REPORT)]) },
     ])
 }
 
@@ -266,6 +275,7 @@ pub fn step_5_3(_forge: SocketAddr) -> Box<[Script]> {
     };
     Box::new([
         Script {
+            pace: None,
             cue: Agent::Shape.cue().into(),
             turns: Box::new([
                 offer("amend", MOVER_SPEC, "Apply the new instructions after asking about them."),
@@ -280,6 +290,7 @@ pub fn step_5_3(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: Agent::Mover.cue().into(),
             turns: Box::new([
                 call(b"message", &json!({"target":SHAPE,"form":"question","words":MOVER_QUESTION})),
@@ -338,21 +349,24 @@ pub fn step_5_2(_forge: SocketAddr) -> Box<[Script]> {
     verdict.lines = lines.into();
     Box::new([
         Script {
+            pace: None,
             cue: Agent::Pause.cue().into(),
             turns: Box::new([start("owner", BOWNER_SPEC), wait("B owns h1."), report(PAUSE_REPORT)]),
         },
         Script {
+            pace: None,
             cue: Agent::Bowner.cue().into(),
             turns: Box::new([start("change", H1_SPEC), wait("h1 is delegated."), report(BOWNER_REPORT)]),
         },
         Script {
+            pace: None,
             cue: H1_SPEC.as_bytes().into(),
             turns: Box::new([
                 call(b"write", &json!({"path":H1_DOC,"content":H1_WORDS})),
                 call(b"finish", &json!({"form":"change","fields":{"title":"h1","body":H1_LINE}})),
             ]),
         },
-        Script { cue: Agent::Review.cue().into(), turns: Box::new([verdict]) },
+        Script { pace: None, cue: Agent::Review.cue().into(), turns: Box::new([verdict]) },
     ])
 }
 
@@ -377,6 +391,7 @@ pub fn step_5_4(_forge: SocketAddr) -> Box<[Script]> {
     let verdict = || call(b"finish", &json!({"form":"verdict","label":"1","text":REVIEWED,"fields":{},"items":[]}));
     Box::new([
         Script {
+            pace: None,
             cue: Agent::Direction.cue().into(),
             turns: Box::new([
                 then_wait(
@@ -391,6 +406,7 @@ pub fn step_5_4(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: Agent::StoryOwner.cue().into(),
             turns: Box::new([
                 start("change", X3_SPEC),
@@ -403,6 +419,7 @@ pub fn step_5_4(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: Agent::OverlapOwner.cue().into(),
             turns: Box::new([
                 direction_held(
@@ -418,6 +435,7 @@ pub fn step_5_4(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: task_cue(Agent::X3Writer.cue()),
             turns: Box::new([
                 call(b"write", &json!({"path":X3_FILE,"content":X3_WORDS})),
@@ -425,10 +443,12 @@ pub fn step_5_4(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: Agent::PlannedWriter.cue().into(),
             turns: Box::new([direction_held(PLANNED_CODING_HOLD, report("h1 did not produce a change."))]),
         },
         Script {
+            pace: None,
             cue: task_cue(Agent::StoryWriter.cue()),
             turns: Box::new([
                 call(b"edit", &json!({"path":B_FILE,"edits":[{"old":B_WORDS,"new":STORY_WORDS}]})),
@@ -438,10 +458,15 @@ pub fn step_5_4(_forge: SocketAddr) -> Box<[Script]> {
         // Each review starts with a fresh transcript. Select x3's by its
         // requester in the system brief; a1's review needs no hold.
         Script {
+            pace: None,
             cue: format!("[Requested by task {X3}]").into_bytes().into(),
             turns: Box::new([direction_held(X3_REVIEW_HOLD, verdict())]),
         },
-        Script { cue: format!("[Requested by task {STORY_CHANGE}]").into_bytes().into(), turns: Box::new([verdict()]) },
+        Script {
+            pace: None,
+            cue: format!("[Requested by task {STORY_CHANGE}]").into_bytes().into(),
+            turns: Box::new([verdict()]),
+        },
     ])
 }
 
@@ -492,8 +517,13 @@ pub fn step_6_4(_forge: SocketAddr) -> Box<[Script]> {
     };
     let verdict = || call(b"finish", &json!({"form":"verdict","label":"1","text":REVIEWED,"fields":{},"items":[]}));
     Box::new([
-        Script { cue: review_cue(RED_FIRST_HEAD), turns: Box::new([direction_held(RED_REVIEW_HOLD, verdict())]) },
         Script {
+            pace: None,
+            cue: review_cue(RED_FIRST_HEAD),
+            turns: Box::new([direction_held(RED_REVIEW_HOLD, verdict())]),
+        },
+        Script {
+            pace: None,
             cue: task_cue(Agent::RedRepairCoder.cue()),
             turns: Box::new([direction_held(
                 RED_REPAIR_HOLD,
@@ -504,8 +534,12 @@ pub fn step_6_4(_forge: SocketAddr) -> Box<[Script]> {
                 ),
             )]),
         },
-        Script { cue: format!("[Requested by task {RED_REPAIR}]").into_bytes().into(), turns: Box::new([verdict()]) },
-        Script { cue: review_cue(RED_UPDATED_HEAD), turns: Box::new([verdict()]) },
+        Script {
+            pace: None,
+            cue: format!("[Requested by task {RED_REPAIR}]").into_bytes().into(),
+            turns: Box::new([verdict()]),
+        },
+        Script { pace: None, cue: review_cue(RED_UPDATED_HEAD), turns: Box::new([verdict()]) },
     ])
 }
 
@@ -543,6 +577,7 @@ pub fn step_6_6(_forge: SocketAddr) -> Box<[Script]> {
     use super::waiting::{APP, E1_SPEC, FILE, FIXED, KIT, PIN, REPIN_HOLD, REPIN_SPEC, REPORT, pin_input};
     Box::new([
         Script {
+            pace: None,
             cue: Agent::WaitingStarter.cue().into(),
             turns: Box::new([
                 then_wait(
@@ -560,6 +595,7 @@ pub fn step_6_6(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: task_cue(Agent::WaitingKitCoder.cue()),
             turns: Box::new([finish_change(
                 call(b"write", &json!({"path":FILE,"content":FIXED})),
@@ -568,6 +604,7 @@ pub fn step_6_6(_forge: SocketAddr) -> Box<[Script]> {
             )]),
         },
         Script {
+            pace: None,
             cue: task_cue(Agent::WaitingAppCoder.cue()),
             turns: Box::new([direction_held(
                 REPIN_HOLD,
@@ -579,6 +616,7 @@ pub fn step_6_6(_forge: SocketAddr) -> Box<[Script]> {
             )]),
         },
         Script {
+            pace: None,
             cue: Agent::Review.cue().into(),
             turns: Box::new([call(
                 b"finish",
@@ -615,6 +653,7 @@ pub fn step_6_8(_forge: SocketAddr) -> Box<[Script]> {
     let change = json!({"recipe":"change", "words":format!("{CHANGE_SPEC}\n\n{TEST_REPORT}")});
     Box::new([
         Script {
+            pace: None,
             cue: Agent::QaDirector.cue().into(),
             turns: Box::new([
                 then_wait(start("owner", OWNER_SPEC), "A owns QA."),
@@ -623,6 +662,7 @@ pub fn step_6_8(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: Agent::QaOwner.cue().into(),
             turns: Box::new([
                 then_wait(start("subowner", SUBOWNER_SPEC), "A1 owns QA."),
@@ -631,6 +671,7 @@ pub fn step_6_8(_forge: SocketAddr) -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: Agent::QaSubowner.cue().into(),
             turns: Box::new([
                 then_wait(start("tester", TESTER_SPEC), "T tests M1."),
@@ -639,8 +680,9 @@ pub fn step_6_8(_forge: SocketAddr) -> Box<[Script]> {
                 wait("QA's change is still working."),
             ]),
         },
-        Script { cue: Agent::QaTester.cue().into(), turns: Box::new([report(TEST_REPORT)]) },
+        Script { pace: None, cue: Agent::QaTester.cue().into(), turns: Box::new([report(TEST_REPORT)]) },
         Script {
+            pace: None,
             cue: Agent::QaCoder.cue().into(),
             turns: Box::new([finish_change(
                 call(b"write", &json!({"path":QA_TEST_PATH,"content":QA_TEST})),
@@ -649,6 +691,7 @@ pub fn step_6_8(_forge: SocketAddr) -> Box<[Script]> {
             )]),
         },
         Script {
+            pace: None,
             cue: Agent::Review.cue().into(),
             turns: Box::new([call(
                 b"finish",

@@ -87,6 +87,7 @@ pub fn llm(config: &Path) -> super::boxed::CtlLlm {
     );
     write.lines = lines.into_boxed_slice();
     scripts.push(Script {
+        pace: None,
         cue: REPAIR.as_bytes().into(),
         turns: Box::new([write, call(b"finish", &json!({"form":"change", "fields":{
             "title":"Add CSV export to widget", "body":"Widget prints its table with --csv and has its release note."

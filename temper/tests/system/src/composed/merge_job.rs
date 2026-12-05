@@ -148,6 +148,7 @@ impl World {
             br#"{"batch":[{"words":"Write the first FILE"},{"words":"Advance the goal FILE"}]}"#.as_slice()
         };
         let goal = Script {
+            pace: None,
             cue: b"You run one goal.".as_slice().into(),
             turns: Box::new([call(b"start", changes), call(b"wait", b"{}")]),
         };
@@ -359,6 +360,7 @@ impl World {
         let input = format!(r#"{{"words":"Take main's changes","merge":"{text}"}}"#);
         self.scripts = VecDeque::from([
             Script {
+                pace: None,
                 cue: b"You run one goal.".as_slice().into(),
                 turns: Box::new([
                     call(b"start", br#"{"words":"Write the goal's FILE"}"#),
@@ -598,5 +600,5 @@ pub(super) fn producer(files: &[Vec<u8>], content: &str) -> Script {
         })
         .collect();
     turns.push(call(b"finish", br#"{"title":"Edit files","body":"Keep the edit."}"#));
-    Script { cue: b"Run only what your change needs".as_slice().into(), turns: turns.into_boxed_slice() }
+    Script { pace: None, cue: b"Run only what your change needs".as_slice().into(), turns: turns.into_boxed_slice() }
 }

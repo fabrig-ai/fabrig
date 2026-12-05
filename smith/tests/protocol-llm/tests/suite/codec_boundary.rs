@@ -80,6 +80,7 @@ fn scripts(calls: bool) -> Box<[api::Script]> {
         Box::new([api::Line::Text { text: b"admitted exact".as_slice().into() }])
     };
     Box::new([api::Script {
+        pace: None,
         cue: b"@adapter-boundary".as_slice().into(),
         turns: Box::new([api::Turn {
             lines,
@@ -251,6 +252,7 @@ fn child_completed(configuration: &Configuration, arguments: &[u8]) -> (Context,
     };
     let codec::Prepared { client, context } = codec::prepare(offered, &limits()).expect("observed admission");
     let script = Box::new([api::Script {
+        pace: None,
         cue: b"@adapter-boundary".as_slice().into(),
         turns: Box::new([smith_protocol_llm_world::fixture::calls(
             Box::new([api::Line::Call { name: b"sub_agent".as_slice().into(), arguments: arguments.into() }]),

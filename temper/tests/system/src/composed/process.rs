@@ -274,7 +274,7 @@ impl Process {
         let fresh = if script.turns.is_empty() { self.fresh.take() } else { Some(script.clone()) };
         let mut turns = std::mem::take(&mut self.script.turns).into_vec();
         turns.extend(script.turns);
-        let script = Script { cue: std::mem::take(&mut self.script.cue), turns: turns.into_boxed_slice() };
+        let script = Script { pace: None, cue: std::mem::take(&mut self.script.cue), turns: turns.into_boxed_slice() };
         let history_messages = self.history_messages;
         let clocked = self.clocked;
         let bounded_clock = self.bounded_clock;

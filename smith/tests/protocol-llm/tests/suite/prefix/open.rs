@@ -26,7 +26,7 @@ fn world(dialect: usize, turns: Box<[Turn]>, reserve: run::charter::Reserve, bud
         None,
         Checkout::new(),
         (client_peer::configurations().into_iter().nth(dialect).expect("native dialect"), bounds),
-        Box::new([Script { cue: CUE.as_bytes().into(), turns }]),
+        Box::new([Script { pace: None, cue: CUE.as_bytes().into(), turns }]),
         selected,
     )
 }

@@ -288,9 +288,10 @@ pub(crate) fn repository_provider(story: Story) -> skein_fake_peers::llm::Peer {
         vec![offer, call(b"wait", b"{}"), call(b"wait", b"{}")]
     };
     fixtures::scripted_provider(Box::new([
-        Script { cue: b"@plan".as_slice().into(), turns: plan.into_boxed_slice() },
-        Script { cue: b"@edit".as_slice().into(), turns: edits.into_boxed_slice() },
+        Script { pace: None, cue: b"@plan".as_slice().into(), turns: plan.into_boxed_slice() },
+        Script { pace: None, cue: b"@edit".as_slice().into(), turns: edits.into_boxed_slice() },
         Script {
+            pace: None,
             cue: b"Resolve the merge conflict".as_slice().into(),
             turns: Box::new([call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#), finish]),
         },
@@ -313,6 +314,7 @@ fn walk_provider(story: Story) -> skein_fake_peers::llm::Peer {
     };
     fixtures::scripted_provider(Box::new([
         Script {
+            pace: None,
             cue: PLAN_REQUEST.into(),
             turns: Box::new([
                 // A trial in the copy gives delivery a head to publish. The
@@ -322,7 +324,11 @@ fn walk_provider(story: Story) -> skein_fake_peers::llm::Peer {
                 call(b"wait", b"{}"),
             ]),
         },
-        Script { cue: format!("## Task\n\n{OFFER_TITLE}").into_bytes().into(), turns: turns.into_boxed_slice() },
+        Script {
+            pace: None,
+            cue: format!("## Task\n\n{OFFER_TITLE}").into_bytes().into(),
+            turns: turns.into_boxed_slice(),
+        },
     ]))
 }
 

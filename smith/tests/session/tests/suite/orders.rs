@@ -93,6 +93,7 @@ fn scripted(mut settings: Settings, lines: Vec<Line>, tokens: u64) -> World {
     settings.provider.latency_min = Duration::from_millis(1);
     settings.provider.latency_max = Duration::from_millis(1);
     let script = Script {
+        pace: None,
         cue: bytes(b"You are a coding agent."),
         turns: Box::new([smith_session_world::fixture::calls(lines.into(), tokens)]),
     };
