@@ -38,7 +38,7 @@ fn words(domain: &Domain, step: Phase) -> Box<[u8]> {
             | Kind::Calls => b"the core's records",
             Kind::Census => b"the inbox",
             Kind::Forge => b"the forge's records",
-            Kind::TaskResult | Kind::RequesterWord | Kind::Turns | Kind::Notes | Kind::History => {
+            Kind::TaskResult | Kind::RequesterWord | Kind::Turns | Kind::Notes | Kind::History | Kind::HandedPiece => {
                 unreachable!("only live pages are owed by the start")
             }
         };

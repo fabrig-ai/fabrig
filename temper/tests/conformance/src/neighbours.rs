@@ -217,7 +217,7 @@ impl Systems<Temper> for Neighbours {
         };
         let request = match *request {
             Request::Worker(WorkerRequest::Deliver(root::Delivery::Host(host))) => {
-                if let root::HostDelivery::Asked { asking, answer } = *host {
+                if let root::HostDelivery::Asked { asking, answer, .. } = *host {
                     link::push_answer(&mut self.state, asking, &answer);
                     return Ok(Vec::new());
                 }

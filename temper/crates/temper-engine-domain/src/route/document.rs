@@ -59,6 +59,7 @@ pub(crate) fn call(
                 | Read::ChangeDelegate { .. }
                 | Read::LandHolder(_)
                 | Read::History { .. }
+                | Read::HandedFile(_)
                 | Read::SettingsNote { .. }
                 | Read::Remember(_),
             )

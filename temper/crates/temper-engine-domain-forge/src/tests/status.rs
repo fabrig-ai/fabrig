@@ -36,7 +36,7 @@ fn look_row(party: u64, project: u32) -> Looked {
 }
 fn restore(d: &mut Domain, env: &Env<Limits>, row: Stored) {
     d.restore_begin(Wall::EPOCH);
-    super::restore(d, env, row);
+    super::restore(d, env, row, &mut Queue::uncapped());
 }
 fn restored() -> Domain {
     let mut d = configured_domain(&[]);

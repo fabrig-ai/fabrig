@@ -76,6 +76,7 @@ smith-domain-tools.workspace = true
 temper-protocol-ways.workspace = true
 
 [dev-dependencies]
+sha2.workspace = true
 jig-domain-core-vocabulary.workspace = true
 jig-protocol-worker-agents.workspace = true
 smith-host-protocol-fixtures.workspace = true

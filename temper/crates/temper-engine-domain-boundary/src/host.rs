@@ -91,6 +91,7 @@ pub struct TakenFile {
 pub enum HostDelivery {
     /// A push admission's answer, after its write record has committed.
     Asked {
+        refused_at_fence: bool,
         asking: crate::wire::Asking,
         answer: crate::wire::Answer,
     },

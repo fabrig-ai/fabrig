@@ -181,6 +181,8 @@ pub struct World {
     pub chats_reads: Vec<(ReplyTo, forge_top::Chats)>,
     pub view_reads: Vec<(ReplyTo, Box<engine::ways::View>)>,
     pub documents_reads: Vec<(ReplyTo, engine::ForgeReadAnswer)>,
+    pub handed_file_reads: Vec<(ReplyTo, engine::HandedFileResult)>,
+    pub held_file_reads: Option<Vec<engine::Event>>,
     oracle_watcher: u64,
     broken: bool,
     oracle_running: bool,
@@ -2111,6 +2113,8 @@ impl World {
             chats_reads: Vec::new(),
             view_reads: Vec::new(),
             documents_reads: Vec::new(),
+            handed_file_reads: Vec::new(),
+            held_file_reads: None,
             oracle_watcher: 0x4e33,
             broken: false,
             oracle_running: false,
@@ -3208,6 +3212,10 @@ impl World {
                         && let Some(held) = &mut self.held_application_notes
                     {
                         held.push(loaded);
+                    } else if matches!(range, engine::Range::HandedPiece { .. })
+                        && let Some(held) = &mut self.held_file_reads
+                    {
+                        held.push(loaded);
                     } else {
                         self.events.push_back(loaded);
                     }
@@ -3587,6 +3595,9 @@ impl World {
                     }
                     Delivery::Read { reply, answer } => self.reads.push((reply, answer)),
                     Delivery::Document { watcher, document } => self.documents.push((watcher, *document)),
+                    Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::HandedFile(result) } => {
+                        self.handed_file_reads.push((reply, result));
+                    }
                     Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::View(view) } => {
                         self.view_reads.push((reply, view));
                     }

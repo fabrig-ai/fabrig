@@ -152,7 +152,7 @@ impl Domain {
             started: Box::default(),
             attended: false,
             sent_files: Box::default(),
-            handed_files: Box::default(),
+            handed_files: super::handed_files::lines(self, row.task),
             repair_holding: match &row.repair_holding {
                 Some(holding) => holding.view(),
                 None => None,
@@ -286,6 +286,7 @@ pub(super) fn end_reads(d: &mut Domain, task: u64) {
 }
 
 pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
+    super::handed_files::closed(d, task, out);
     super::copy_holdings::closing_chat(d, task, out);
     if let Some(copy) = d.copies.remove(&task) {
         for start in &copy.milestones {
@@ -760,11 +761,11 @@ pub(super) fn answered(
             }
         }
     }
-    if !answered {
-        return;
+    if answered {
+        row.turn = None;
+        save(row, out);
     }
-    row.turn = None;
-    save(row, out);
+    super::handed_files::news(d, &env.limits, task, work.unhanded, work.unhanded_more, out);
     if let Some(words) = saved_news {
         super::copy_repair::news(d, task, crate::Class::Kept, words, out);
     }

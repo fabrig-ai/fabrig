@@ -16,8 +16,12 @@ pub(super) fn arrival(
     Asking { channel, run, attempt, number }: Asking,
     decoded: Option<Box<Ask>>,
 ) {
+    let mut hand = false;
     let decoded = match decoded {
         Some(ask) => {
+            if let Ask::Hand { .. } = ask.as_ref() {
+                hand = true;
+            }
             let owner = domain.fresh_part();
             let connector = Connector(domain.config.forge_connector);
             let workspace = if let Ask::Admit { copy, .. } = ask.as_ref() {
@@ -34,7 +38,33 @@ pub(super) fn arrival(
         host::Channel(channel),
         host::In::Ask(Box::new(host::Ask { run, attempt, number, decoded })),
     );
-    let outputs = forge_route::step_engine(domain, env, input);
+    let mut outputs = forge_route::step_engine(domain, env, input);
+    if hand {
+        // Keep Jig's fence. Only translate its terminal for this typed ask.
+        use jig_domain_core::engine::{Peer, Request};
+        if let Some(Request::Now(Peer::Host(
+            host::Channel(to),
+            host::Down::Link(
+                jig_domain_link::LinkDown::Asked {
+                    run: named_run,
+                    attempt: named_attempt,
+                    number: named_number,
+                    answer: AskAnswer::Refused,
+                },
+                None,
+            ),
+        ))) = outputs.iter().next()
+            && (*to, *named_run, *named_attempt, *named_number) == (channel, run, attempt, number)
+        {
+            drop(outputs.pop());
+            let delivery = Delivery::Host(Box::new(HostDelivery::Asked {
+                refused_at_fence: true,
+                asking: Asking { channel, run, attempt, number },
+                answer: Answer::Unadmitted { words: super::forge::HAND_ATTEMPT_WORDS.into() },
+            }));
+            let _sent = crate::domain::now(domain, crate::boundary::delivery_output(delivery));
+        }
+    }
     super::route_engine_requests(domain, env, decision, outputs);
 }
 
@@ -85,18 +115,71 @@ pub(super) fn take_up(
             context,
             super::publication::Proposed { tag, branch: &branch, base, commit },
         ),
+        Ask::Hand { name, size, sha256, offset, bytes } => {
+            hand(domain, env, decision, asking, context, super::forge::HandPiece { name, size, sha256, offset, bytes });
+            return;
+        }
         ask @ (Ask::Reds
         | Ask::Landed { .. }
         | Ask::CheckOfferWay { .. }
         | Ask::WaitingPiece { .. }
-        | Ask::Received { .. }
-        | Ask::Hand { .. }) => wire::answer(domain, context, attempt, ask),
+        | Ask::Received { .. }) => wire::answer(domain, context, attempt, ask),
     };
-    let delivery = Delivery::Host(Box::new(HostDelivery::Asked { asking, answer }));
+    immediate(domain, asking, answer);
+}
+
+fn hand(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    asking: Asking,
+    context: &RunContext,
+    piece: super::forge::HandPiece,
+) {
+    let task = asking.run.raw();
+    let attempt = asking.attempt.raw();
+    let mut out = skein_lib::Queue::uncapped();
+    let answer = if super::forge::copy_closed(&context.phase, context.in_grace) {
+        Answer::Unadmitted { words: super::forge::hand_closed_words(task) }
+    } else if !forge_route::push_admission::hand_claim(domain, task, attempt) {
+        Answer::Unadmitted { words: super::forge::HAND_ATTEMPT_WORDS.into() }
+    } else {
+        match domain.forge.hand_piece(&env.with(env.limits.forge), task, attempt, piece, &mut out) {
+            Ok(None) => Answer::Kept,
+            Ok(Some(number)) => Answer::Handed { number },
+            Err(words) => Answer::Unadmitted { words },
+        }
+    };
+    if out.is_empty() {
+        immediate(domain, asking, answer);
+    } else {
+        forge_route::outputs(domain, env, decision, &mut out);
+        super::emit(
+            decision,
+            &env.limits,
+            Delivery::Host(Box::new(HostDelivery::Asked { asking, answer, refused_at_fence: false })),
+        );
+    }
+}
+
+fn immediate(domain: &mut Domain, asking: Asking, answer: Answer) {
+    let delivery = Delivery::Host(Box::new(HostDelivery::Asked { asking, answer, refused_at_fence: false }));
     let _sent = crate::domain::now(domain, crate::boundary::delivery_output(delivery));
 }
 
-pub(super) fn answered(domain: &mut Domain, Asking { channel, run, attempt, number }: Asking, answer: AskAnswer) {
+pub(super) fn answered(
+    domain: &mut Domain,
+    Asking { channel, run, attempt, number }: Asking,
+    answer: AskAnswer,
+    refused_at_fence: bool,
+) {
+    if refused_at_fence {
+        // Jig already made this terminal: rechecking ownership would discard
+        // the refusal for the very reason it was sent.
+        let down = jig_domain_link::LinkDown::Asked { run, attempt, number, answer };
+        let _sent = crate::domain::now(domain, crate::boundary::delivery_output(Delivery::Link { channel, down }));
+        return;
+    }
     let hosting = host::Hosting::Asked { channel: host::Channel(channel), run, attempt, number, answer };
     domain.work.push(Work::Engine(jig_domain_core::Event::Hosting(hosting)));
 }

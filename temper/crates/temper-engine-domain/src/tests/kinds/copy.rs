@@ -567,7 +567,7 @@ fn handed_file_reads_refuse_as_task_show_does() {
 }
 
 #[test]
-fn a_visible_handed_file_read_answers_unknown_until_served() {
+fn a_visible_task_with_no_handed_file_answers_unknown() {
     let (mut domain, env, holder, _) = paired(Some(Role::Observer), IMMEDIATE);
     let reply =
         read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Project(PROJECT), handed_file_read(holder));

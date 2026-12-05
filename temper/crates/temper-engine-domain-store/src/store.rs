@@ -578,6 +578,11 @@ pub enum Range {
     Census(jig_domain_core::Census),
     Forge,
     History(temper_engine_domain_forge::HistoryRange),
+    HandedPiece {
+        task: u64,
+        number: u64,
+        index: u32,
+    },
 }
 
 impl Range {
@@ -593,12 +598,19 @@ impl Range {
                 return match self {
                     Range::Forge => *key < temper_engine_domain_forge::Key::HistoryEvent { project: 0, number: 0 },
                     Range::History(range) => range.contains(key),
+                    Range::HandedPiece { task, number, index } => {
+                        *key == temper_engine_domain_forge::Key::HandedPiece {
+                            task: *task,
+                            number: *number,
+                            index: *index,
+                        }
+                    }
                     Range::Core(_) | Range::Census(_) => false,
                 };
             }
         };
         match self {
-            Range::Forge | Range::History(_) => false,
+            Range::Forge | Range::History(_) | Range::HandedPiece { .. } => false,
             // The store joins result indexes to ended owners, then returns
             // each unanswered question's exact activity row.
             Range::Census(census) => match core {

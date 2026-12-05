@@ -19,6 +19,8 @@ pub(crate) mod delegate;
 pub(crate) use delegate::hearing::accepted_goal;
 #[path = "copies/exits.rs"]
 mod exits;
+#[path = "copies/handed.rs"]
+pub(crate) mod handed;
 #[path = "copies/holdings.rs"]
 mod holdings;
 #[path = "copies/land_first.rs"]
@@ -160,6 +162,8 @@ fn keep_saved(world: &mut World, run: &engine::Assignment, commit: u64) {
             from_saved: false,
             landing: wire::Landing::Landed(wire::Commit { commit: commit_id }),
         }])),
+        unhanded: skein_lib::List::with_capacity(0),
+        unhanded_more: 0,
     };
     let left = wire::Left {
         landed: skein_lib::List::from_boxed(Box::new([wire::Landed { tag, commit: commit_id, checked: false }])),

@@ -14,6 +14,7 @@ pub(crate) mod copy_read;
 mod diagnostics;
 pub(crate) mod documents_read;
 pub(crate) mod forge_route;
+pub(crate) mod handed_file;
 pub(crate) mod held;
 mod holding_notices;
 pub(crate) mod host_route;
@@ -373,8 +374,8 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         Event::Worker(crate::WorkerInput::Ask { asking, decoded }) => {
             domain.work.push(Work::WorkerAsk { asking, decoded });
         }
-        Event::Worker(crate::WorkerInput::Asked { asking, answer }) => {
-            worker_asks::answered(domain, asking, answer);
+        Event::Worker(crate::WorkerInput::Asked { asking, answer, refused_at_fence }) => {
+            worker_asks::answered(domain, asking, answer, refused_at_fence);
         }
         Event::Worker(crate::WorkerInput::Opened { worker, statement }) => {
             domain.openings.push(crate::WorkerOpening { worker, statement, at: env.wall });

@@ -451,7 +451,7 @@ pub enum WorkerInput {
     /// An application ask decoded at the protocol boundary. `None` is a decode refusal.
     Ask { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
     /// The protocol encoded the root's application answer, sent through the fleet's fence.
-    Asked { asking: crate::wire::Asking, answer: jig_domain_link::AskAnswer },
+    Asked { asking: crate::wire::Asking, answer: jig_domain_link::AskAnswer, refused_at_fence: bool },
     /// An authenticated opening, kept independently of the worker's hello (protocol/wires.md, 10.1).
     Opened { worker: Box<str>, statement: crate::WorkerStatement },
     /// A worker channel's hello, record or loss.

@@ -783,6 +783,7 @@ impl Domain {
     /// A completed attempt cannot still push. A lost one might, so only a
     /// read showing it landed or that its lease can no longer take settles it.
     pub fn finished(&mut self, task: u64, attempt: u64, lost: bool, out: &mut Queue<Request>) {
+        super::handed_files::finished(self, task, attempt);
         let sender = Sender::Attempt { task, attempt };
         let mut work = List::uncapped();
         let mut changed = List::uncapped();

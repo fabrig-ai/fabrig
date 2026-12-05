@@ -20,7 +20,8 @@ pub fn answer(domain: &Domain, run: &RunContext, attempt: u64, ask: Ask) -> Answ
         }
         Ask::Admit { .. } => Answer::Unadmitted { words: b"push admission requires a decision".as_slice().into() },
         Ask::Documents(..) => Answer::Unadmitted { words: b"no documents push awaits its end".as_slice().into() },
-        Ask::WaitingPiece { .. } | Ask::Received { .. } | Ask::Hand { .. } => {
+        Ask::Hand { .. } => Answer::Unadmitted { words: b"handing a file requires a decision".as_slice().into() },
+        Ask::WaitingPiece { .. } | Ask::Received { .. } => {
             Answer::Unadmitted { words: b"chat files aren't served yet".as_slice().into() }
         }
         Ask::Landed { head } => {

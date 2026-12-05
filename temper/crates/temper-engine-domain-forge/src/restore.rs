@@ -63,7 +63,7 @@ impl Domain {
             })));
             return RestoreRow::Refused(key);
         }
-        super::restore(self, env, record);
+        super::restore(self, env, record, out);
         if self.restore_fit_failure().is_none()
             && let Some(adoption) = adoption
         {

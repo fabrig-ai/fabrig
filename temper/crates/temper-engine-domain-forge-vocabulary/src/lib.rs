@@ -1010,6 +1010,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         Stored::DotTemperRevision(row) => temper_revision_bytes(&row.files, row.refused.as_ref()),
         Stored::RepositoryRevision(row) => temper_revision_bytes(&row.files, row.refused.as_ref()),
         Stored::PullState(row) => name(&row.name),
+        Stored::HandedFile(row) => Some(bytes(&row.name)),
+        Stored::HandedPiece { piece, .. } => Some(bytes(&piece.bytes)),
         Stored::LandedDraft(row) => bytes(&row.path).checked_add(bytes(&row.branch))?.checked_add(bytes(&row.title)),
         Stored::Copy(_)
         | Stored::HistoryChange(_)
@@ -1023,8 +1025,6 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         | Stored::PersonLink(_)
         | Stored::WaitingFile(_)
         | Stored::WaitingPiece { .. }
-        | Stored::HandedFile(_)
-        | Stored::HandedPiece { .. }
         | Stored::ForgeNumber { .. }
         | Stored::Playground(_)
         | Stored::Ci(_)

@@ -704,8 +704,8 @@ fn a_cold_restart_keeps_red_rows_and_changes() {
     let change = before.change(SECOND).expect("change").clone();
     let mut d = configured_domain(&[(TIER, None)]);
     d.restore_begin(Wall::EPOCH);
-    restore(&mut d, &env(), Stored::Verification(row.clone()));
-    restore(&mut d, &env(), Stored::Change(Box::new(change)));
+    restore(&mut d, &env(), Stored::Verification(row.clone()), &mut Queue::uncapped());
+    restore(&mut d, &env(), Stored::Change(Box::new(change)), &mut Queue::uncapped());
     assert_eq!(d.verifications.get(&(REPO, LAST)), Some(&row));
     assert_eq!(d.change_verification(SECOND), change::Verification::Red);
 }
@@ -993,7 +993,7 @@ fn resumed_cancellation_discards_a_landed_pulls_cleanup() {
     let mut row = release_row(SECOND, CHANGE, ReleaseEnding::Cancelled, Some(PULL), true, true);
     row.comment = Some(b"walk done".as_slice().into());
     d.restore_begin(Wall::EPOCH);
-    restore(&mut d, &env(), Stored::Release(row));
+    restore(&mut d, &env(), Stored::Release(row), &mut Queue::uncapped());
     let mut out = Queue::uncapped();
     step(&mut d, &env(), Event::ContinueRelease { task: SECOND, entry: CLEANUP }, &mut out);
     no_pull_cancellation(&out);
@@ -1204,7 +1204,7 @@ fn retained_tier_runs_survive_later_verdicts_restart_and_shared_change_release()
     let row = d.verifications.get(&(REPO, FIRST)).unwrap().clone();
     let mut restored = configured_domain(&[(TIER, None), (OTHER, None)]);
     restored.restore_begin(Wall::EPOCH);
-    restore(&mut restored, &env(), Stored::Verification(row));
+    restore(&mut restored, &env(), Stored::Verification(row), &mut Queue::uncapped());
     assert_eq!(restored.change_verdicts(CHANGE), expected);
     assert_eq!((restored.change_verdicts(SECOND)).len(), 0);
     add_change(&mut restored, SECOND, b"main");

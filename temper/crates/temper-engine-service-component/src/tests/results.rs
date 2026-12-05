@@ -67,7 +67,7 @@ fn a_results_ask_queues_the_report_with_run_and_attempt_and_answers_kept_at_once
     assert_eq!(
         request,
         root::Request::Worker(root::WorkerRequest::Deliver(root::Delivery::Host(Box::new(
-            root::HostDelivery::Asked { asking, answer: root::wire::Answer::Kept }
+            root::HostDelivery::Asked { asking, answer: root::wire::Answer::Kept, refused_at_fence: false }
         )),))
     );
     crate::route::request(engine, request);

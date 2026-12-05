@@ -2727,6 +2727,7 @@ fn outputs_judging(
                 let _answer = super::findings::file_verdict(domain, env, decision, task, filing, None);
             }
             forge::Request::News { task, subscription, topic, news, class } => {
+                let each = if let forge::News::UnhandedFile { .. } = news { true } else { topic.delivers_each() };
                 // A subscribed reader need not be a procedure or a resource holder.
                 // Jig checks that the subscription and its task still accept news.
                 super::forge_up(
@@ -2736,7 +2737,7 @@ fn outputs_judging(
                         subscription,
                         topic: subscription,
                         class: class.news_class(),
-                        each: topic.delivers_each(),
+                        each,
                         words: news_words(&news, env.limits.tasks.message_bytes),
                     }),
                 );

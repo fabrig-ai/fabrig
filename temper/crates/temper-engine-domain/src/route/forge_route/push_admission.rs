@@ -18,6 +18,7 @@ pub(crate) struct Claim {
     destinations: Box<[Destination]>,
     documents: Option<forge::Name>,
     documents_directory: Option<Box<[u8]>>,
+    copy: bool,
 }
 
 #[derive(Hash, Debug)]
@@ -34,7 +35,9 @@ struct Destination {
 #[expect(clippy::manual_map, reason = "step code matches the optional assignment without closures")]
 pub(crate) fn keep(domain: &mut Domain, task: u64, attempt: u64, workspace: &ForgeWorkspace, save: bool) {
     let mut destinations = List::uncapped();
+    let mut copy = false;
     for item in &workspace.repositories {
+        copy |= item.copy.is_some();
         if item.prefixes.is_empty() && item.push.is_none() {
             continue;
         }
@@ -74,7 +77,10 @@ pub(crate) fn keep(domain: &mut Domain, task: u64, attempt: u64, workspace: &For
         };
         domain
             .push_claims
-            .insert(task, Claim { attempt, destinations: destinations.into_boxed(), documents, documents_directory })
+            .insert(
+                task,
+                Claim { attempt, destinations: destinations.into_boxed(), documents, documents_directory, copy },
+            )
             .expect("one workspace per live task");
     }
 }
@@ -265,7 +271,7 @@ pub(crate) fn told_documents(
         unadmitted(b"no documents push awaits its end")
     };
     if out.is_empty() {
-        let delivery = Delivery::Host(Box::new(crate::HostDelivery::Asked { asking, answer }));
+        let delivery = Delivery::Host(Box::new(crate::HostDelivery::Asked { refused_at_fence: false, asking, answer }));
         let _sent = crate::domain::now(domain, crate::boundary::delivery_output(delivery));
     } else {
         super::outputs(domain, env, decision, &mut out);
@@ -278,7 +284,11 @@ fn unadmitted(words: &[u8]) -> Answer {
 }
 
 fn answer_ask(decision: &mut Decision, env: &Env<Limits>, asking: Asking, answer: Answer) {
-    emit(decision, &env.limits, Delivery::Host(Box::new(crate::HostDelivery::Asked { asking, answer })));
+    emit(
+        decision,
+        &env.limits,
+        Delivery::Host(Box::new(crate::HostDelivery::Asked { refused_at_fence: false, asking, answer })),
+    );
 }
 
 /// A fenced read before the worker starts the documents and copy writes.
@@ -351,6 +361,16 @@ fn offer_exit(
     match work::capture_exit(domain, env, decision, project, person, catalogue.origin(), way, goals, commit == base) {
         Ok(exit) => Ok(exit.offer),
         Err(why) => Err(tool_refusal_words(why)),
+    }
+}
+
+/// The file hand belongs to the attempt assigned the holder's own copy, not
+/// to a delegate with its own writable repository or a read-only copy.
+pub(crate) fn hand_claim(domain: &Domain, task: u64, attempt: u64) -> bool {
+    match domain.push_claims.get(&task) {
+        Some(claim) => claim.attempt == attempt && claim.copy,
+        // Reattached attempts have a live proof and the forge's durable copy turn.
+        None => domain.claimed_run(task, attempt).is_some(),
     }
 }
 
@@ -568,6 +588,7 @@ mod tests {
         assert_eq!(
             out.pop(),
             Some(Request::Worker(WorkerRequest::Deliver(Delivery::Host(Box::new(crate::HostDelivery::Asked {
+                refused_at_fence: false,
                 asking,
                 answer: Answer::Admitted
             },)))))

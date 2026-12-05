@@ -114,6 +114,10 @@ pub use dismissed::{DISMISSED_SUBJECT, DismissAnswer, PersonFact};
 mod change_ci;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod domain;
+pub use domain::handed_files::{
+    ATTEMPT_WORDS as HAND_ATTEMPT_WORDS, HandPiece, PIECE_BYTES as HANDED_PIECE_BYTES,
+    closed_words as hand_closed_words,
+};
 pub use domain::make::{BOT_EMAIL, BOT_LOGIN};
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 use temper_engine_domain_forge_vocabulary::effect_words;

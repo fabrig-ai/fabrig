@@ -195,7 +195,7 @@ pub fn news_words(news: &forge::News, limit: u32) -> Box<[u8]> {
             append_hex(&mut out, &number.to_be_bytes());
             append(&mut out, b" changed");
         }
-        forge::News::Copy { words, .. } => append(&mut out, words),
+        forge::News::Copy { words, .. } | forge::News::UnhandedFile { words } => append(&mut out, words),
         forge::News::Documents { before, after, change } => {
             append_documents_news(&mut out, before, after, change);
         }

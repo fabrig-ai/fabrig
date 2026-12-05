@@ -29,6 +29,7 @@ pub(crate) mod connection_wait;
 mod copy_attention;
 pub(crate) mod copy_branch;
 mod copy_holdings;
+pub(crate) mod handed_files;
 
 pub(crate) mod copy_repair;
 #[cfg(test)]
@@ -349,6 +350,7 @@ pub struct Domain {
     pub(crate) holds: Map<Name, Hold>,
     pub(crate) goal_bases: Map<Name, crate::GoalBase>,
     pub(crate) copies: Map<u64, crate::CopyRecord>,
+    handed_files: Map<u64, handed_files::Files>,
     pub(crate) copy_trees: skein_lib::Lru<crate::CopyTree, temper_protocol_temper_dir::Reading>,
     pub(crate) milestone_keys: Map<(u64, [u8; 16]), (u64, u32)>,
     attendance: copy_attention::Attendance,
@@ -1252,6 +1254,7 @@ impl Domain {
             holds: Map::with_capacity(l.holds),
             goal_bases: Map::with_capacity(l.holds),
             copies: Map::with_capacity(l.tasks),
+            handed_files: Map::with_capacity(l.tasks),
             milestone_keys: Map::with_capacity(crate::milestone_key_capacity(l.tasks)),
             attendance: copy_attention::Attendance::new(l.tasks),
             documents: Map::with_capacity(l.tasks),
@@ -3054,7 +3057,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::RoomUnavailable { task } => crate::room::pass(d, task),
         Event::Client(event) => child(d, env, event, out),
-        Event::Restore { record } => restore(d, env, record),
+        Event::Restore { record } => restore(d, env, record, out),
         Event::Restored { clock } => {
             restored(d, env, clock, out);
             if d.restore_fit_failure().is_none() && d.unjoined_change().is_none() {
@@ -11936,6 +11939,7 @@ pub(crate) fn classify(d: &Domain, subscription: &Subscriber, news: &News) -> Cl
             }
         }
         News::Copy { class, .. } => *class,
+        News::UnhandedFile { .. } => Class::Kept,
         News::Ci { .. } | News::Changed { .. } | News::Red(_) | News::Documents { .. } => Class::Wakes,
     }
 }
@@ -12129,7 +12133,7 @@ fn clear_merge_reviews(
 }
 
 #[expect(clippy::too_many_lines, reason = "one exhaustive durable row restoration dispatcher")]
-pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
+pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &mut Queue<Request>) {
     let started = d.restore_started.expect("restore_begin precedes every restored row");
     d.restore_now.get_or_insert(env.now);
     if d.restore_fit.is_some() {
@@ -12162,14 +12166,13 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
-        // File rows are only store forms until the forge can write and restore them.
         | Stored::WaitingFile(_)
         | Stored::WaitingPiece { .. }
-        | Stored::HandedFile(_)
         | Stored::HandedPiece { .. }
         | Stored::LimitHold(_)
         // The store keeps family 41 until its removal job; the forge keeps no state for it.
         | Stored::LandedDraft(_) => {}
+        Stored::HandedFile(row) => handed_files::restore(d, &env.limits, row, out),
         Stored::Making(mut row) => {
             row.state = match row.state {
                 crate::MakingState::Making => crate::MakingState::Waiting,

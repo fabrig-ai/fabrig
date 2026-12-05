@@ -244,6 +244,7 @@ impl Workspace {
         });
         let spec = checkout::Spec {
             documents,
+            files: None,
             rerun: None,
             key: run.workstream.to_be_bytes().into(),
             repositories: Box::new([checkout::Repository {

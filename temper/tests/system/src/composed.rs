@@ -1382,11 +1382,14 @@ impl World {
                 }
             },
             engine::Request::Worker(engine::WorkerRequest::Deliver(Delivery::Host(delivery))) => match *delivery {
-                engine::HostDelivery::Asked { asking, answer } => temper_engine_service_vocabulary::translate::asked(
-                    asking,
-                    answer,
-                    &temper_protocol_worker_wire::v1::CEILINGS,
-                ),
+                engine::HostDelivery::Asked { asking, answer, refused_at_fence } => {
+                    temper_engine_service_vocabulary::translate::asked(
+                        asking,
+                        answer,
+                        refused_at_fence,
+                        &temper_protocol_worker_wire::v1::CEILINGS,
+                    )
+                }
                 engine::HostDelivery::Render { to, answer, tool, key, read, job, page, ask, .. } => {
                     engine::WorkerInput::RenderedHostCall {
                         to,

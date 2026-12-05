@@ -229,8 +229,8 @@ pub(super) fn read(
             let admission = Admission { sign_in, scope, task, query: Query::CopyChanges(query) };
             documents_read::start(domain, env, decision, reply, admission);
         }
-        crate::ForgeRead::HandedFile { task, .. } => {
-            let admission = Admission { sign_in, scope, task, query: Query::HandedFile };
+        crate::ForgeRead::HandedFile { task, number, from } => {
+            let admission = Admission { sign_in, scope, task, query: Query::HandedFile { number, from } };
             documents_read::start(domain, env, decision, reply, admission);
         }
         other @ (crate::ForgeRead::Copy { .. }

@@ -377,6 +377,7 @@ fn restore_kind(kind: temper_engine_service::RestoreRangeKind) -> &'static str {
         Kind::Census => "census",
         Kind::Forge => "forge",
         Kind::History => "history",
+        Kind::HandedPiece => "handed file piece",
     }
 }
 fn numbered_setting(setting: jig_domain_core::settings::Setting) -> (&'static str, u32) {

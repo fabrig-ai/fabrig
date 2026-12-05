@@ -56,6 +56,7 @@ fn a_documents_end_without_a_push_answers_without_a_decision() {
     assert_eq!(
         out.pop(),
         Some(Request::Worker(WorkerRequest::Deliver(Delivery::Host(Box::new(HostDelivery::Asked {
+            refused_at_fence: false,
             asking,
             answer: Answer::Unadmitted { words: b"no documents push awaits its end".as_slice().into() },
         })))))
@@ -70,20 +71,9 @@ fn chat_file_asks_are_unadmitted_until_files_are_served() {
     let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
     jig_domain_core::test_access::core_mut(&mut domain.engine).counters =
         jig_domain_core::Counters::new(domain.deployment());
-    for (number, ask) in [
-        (1, Ask::WaitingPiece { number: 3, offset: 0 }),
-        (2, Ask::Received { numbers: Box::new([3]) }),
-        (
-            3,
-            Ask::Hand {
-                name: b"shot.png".as_slice().into(),
-                size: 2,
-                sha256: [7; 32],
-                offset: 0,
-                bytes: Box::new([1, 2]),
-            },
-        ),
-    ] {
+    for (number, ask) in
+        [(1, Ask::WaitingPiece { number: 3, offset: 0 }), (2, Ask::Received { numbers: Box::new([3]) })]
+    {
         let asking = Asking { channel: CHANNEL, run: Token::new(task), attempt: Token::new(ATTEMPT), number };
         crate::try_step(&mut domain, &env, Event::Worker(WorkerInput::Ask { asking, decoded: Some(Box::new(ask)) }))
             .expect("worker ask delivered");
@@ -93,6 +83,7 @@ fn chat_file_asks_are_unadmitted_until_files_are_served() {
         assert_eq!(
             out.pop(),
             Some(Request::Worker(WorkerRequest::Deliver(Delivery::Host(Box::new(HostDelivery::Asked {
+                refused_at_fence: false,
                 asking,
                 answer: Answer::Unadmitted { words: b"chat files aren't served yet".as_slice().into() }
             })))))

@@ -1292,6 +1292,9 @@ pub enum News {
         words: Box<[u8]>,
         class: Class,
     },
+    UnhandedFile {
+        words: Box<[u8]>,
+    },
 }
 /// A live subscription and its known paths for landing overlap.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

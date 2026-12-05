@@ -600,10 +600,11 @@ impl Protocol {
             },
             engine::Request::Worker(engine::WorkerRequest::Deliver(engine::Delivery::Host(delivery))) => {
                 match *delivery {
-                    engine::HostDelivery::Asked { asking, answer } => {
+                    engine::HostDelivery::Asked { asking, answer, refused_at_fence } => {
                         Ok(vec![engine::Event::Worker(temper_engine_service_vocabulary::translate::asked(
                             asking,
                             answer,
+                            refused_at_fence,
                             &temper_protocol_worker_wire::v1::CEILINGS,
                         ))])
                     }

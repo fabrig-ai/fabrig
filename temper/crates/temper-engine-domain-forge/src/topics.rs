@@ -197,6 +197,7 @@ pub(crate) fn classify(d: &Domain, subscriber: &Subscriber, news: &News) -> Clas
     let (after, files) = match news {
         News::Landing { after, files, .. } => (after, files),
         News::Copy { class, .. } => return *class,
+        News::UnhandedFile { .. } => return Class::Kept,
         News::Ci { .. } | News::Changed { .. } | News::Red(_) | News::Documents { .. } => return Class::Wakes,
     };
     let Some(tasks) = &subscriber.goal_tasks else { return domain::classify(d, subscriber, news) };

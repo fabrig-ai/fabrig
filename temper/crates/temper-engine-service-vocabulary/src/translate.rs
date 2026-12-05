@@ -143,12 +143,17 @@ pub fn incoming_ask(asking: engine::wire::Asking, bytes: &[u8], limits: &v1::Lim
 
 /// Return a typed application answer through the fleet's ask fence.
 #[must_use]
-pub fn asked(asking: engine::wire::Asking, value: engine::wire::Answer, limits: &v1::Limits) -> engine::WorkerInput {
+pub fn asked(
+    asking: engine::wire::Asking,
+    value: engine::wire::Answer,
+    refused_at_fence: bool,
+    limits: &v1::Limits,
+) -> engine::WorkerInput {
     let answer = match answer(value, limits) {
         Ok(bytes) => jig_domain_link::AskAnswer::Bytes(bytes),
         Err(_) => jig_domain_link::AskAnswer::Refused,
     };
-    engine::WorkerInput::Asked { asking, answer }
+    engine::WorkerInput::Asked { asking, answer, refused_at_fence }
 }
 
 /// A workspace's remotes and programs, made from each configured forge.

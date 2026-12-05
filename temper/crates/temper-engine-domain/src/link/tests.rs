@@ -453,9 +453,11 @@ fn an_unhanded_file_report_reaches_copy_answered() {
     };
     let (_, part) = ended.part.expect("staged answer part");
     assert!(left(&mut domain, &env, task, ATTEMPT, part).is_none());
-    let Some(Work::Forge(forge::Event::CopyAnswered { task: named, attempt, work: reported })) = domain.work.pop()
-    else {
-        panic!("the copy's answer reaches the forge")
+    let (named, attempt, reported) = loop {
+        let next = domain.work.pop().expect("the copy's answer reaches the forge");
+        if let Work::Forge(forge::Event::CopyAnswered { task, attempt, work }) = next {
+            break (task, attempt, work);
+        }
     };
     assert_eq!((named, attempt, *reported), (task, ATTEMPT, work));
 }

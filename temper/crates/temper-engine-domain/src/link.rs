@@ -382,6 +382,9 @@ pub(crate) fn left(
     if domain.forge.copy(task).is_some()
         && let Some(work) = copy
     {
+        if !work.unhanded.is_empty() || work.unhanded_more != 0 {
+            crate::route::forge_route::subscribe_copy(domain, env, task);
+        }
         domain.work.push(Work::Forge(forge::Event::CopyAnswered { task, attempt, work }));
     }
     if let Some(crate::Preparation::Conflicted { tag, head }) = &preparation {

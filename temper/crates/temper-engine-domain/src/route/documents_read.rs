@@ -22,7 +22,7 @@ use temper_engine_domain_views::{
 pub(crate) enum Query {
     Documents(DocumentsRead),
     CopyChanges(CopyChangesQuery),
-    HandedFile,
+    HandedFile { number: u64, from: u32 },
     CopyWays(copy_ways::Ask),
 }
 
@@ -95,8 +95,9 @@ pub(super) fn admitted(
     match admission.query {
         Query::Documents(query) => documents(domain, env, decision, reply, visible, query),
         Query::CopyChanges(query) => copy_changes(domain, env, decision, reply, visible, query),
-        Query::HandedFile => {
-            deliver(decision, env, reply, ForgeReadAnswer::HandedFile(crate::HandedFileResult::Unknown));
+        Query::HandedFile { number, from } => {
+            let read = super::handed_file::Flight { to: reply.into_token(), task: visible.task, number, from };
+            super::handed_file::start(domain, env, decision, read);
         }
         Query::CopyWays(ask) => copy_ways::read_visible(domain, env, decision, reply, ask, live),
     }
