@@ -21,6 +21,16 @@ Each job is still its own context. A lint, unit, end-to-end sequence can give
 only the end-to-end job the declaration `.ci/e2e`: absent means passed and
 `fail` in the head makes that job red, without changing lint or unit.
 
+A sequence may also choose the pace for a particular head without changing
+its verdict or adding a timing file to the tree. In declaration order, the
+first pace rule whose file differs from the head's first parent sets the
+range for all jobs of that head, overriding their inherited or individual
+ranges. An absent file differs from a present one; an unchanged file, or
+one on a root commit, matches no rule. This also applies to a staged or
+squashed head by its own tree and parent, not by the branch name. Up to 16
+rules, each with a distinct path, use the same range bound as a job's own
+pace. Rules are kept with the checks across restart.
+
 ## 2. Open questions
 
 None.
