@@ -2015,7 +2015,7 @@ fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Opti
             after: None,
             cut: false,
         }))),
-        c::Read::Activity { task: number, before } => Some(c::ReadValue::Activity(Box::new(
+        c::Read::Activity { task: number, before, .. } => Some(c::ReadValue::Activity(Box::new(
             if matches!(then, Then::Mode(_) | Then::DraftEmpty) && *number == 10 {
                 asking_activity()
             } else if goals == Some("chat-goal-linked") && *number == 1 {

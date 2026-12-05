@@ -59,6 +59,7 @@ pub fn turn(
         cut |= message.blocks.len() > 3;
         for block in message.blocks.as_slice().iter().take(3) {
             let block = match block {
+                c::Block::Thinking(_) => continue,
                 c::Block::Text(value) => c::Block::Text(received(value, &mut left, &mut cut, turn_text)),
                 c::Block::Call(call) => {
                     let mut call = call.clone();

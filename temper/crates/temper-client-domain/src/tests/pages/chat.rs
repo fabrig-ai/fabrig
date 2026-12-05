@@ -24,7 +24,7 @@ fn opening_a_chat_watches_task_and_reads_its_first_activity_page() {
         out.pop(),
         Some(Request::Client(Event::Read {
             handle: chat.activity,
-            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: None })
+            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: None, thinking: false })
         }))
     );
     assert!(out.is_empty());
@@ -64,7 +64,7 @@ fn a_chat_opens_to_its_opening_or_a_screen_and_a_half() {
         );
         let older = Some(Request::Client(Event::Read {
             handle: f.chat.activity,
-            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor) }),
+            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor), thinking: false }),
         }));
         if name == "long" {
             assert!(f.out.is_empty(), "{name}: the weight ends the opening read");
@@ -123,7 +123,7 @@ fn a_chat_opened_whole_reads_past_a_screen_and_a_half_to_its_start() {
         out.pop(),
         Some(Request::Client(Event::Read {
             handle: chat.activity,
-            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor) }),
+            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor), thinking: false }),
         })),
         "a whole opening reads on past the weight"
     );
@@ -1190,7 +1190,7 @@ fn a_newer_delegation_unwatches_the_one_past_the_bound() {
         f.out.pop(),
         Some(Request::Client(Event::Read {
             handle: f.chat.activity,
-            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: None })
+            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: None, thinking: false })
         }))
     );
     assert_eq!(f.out.pop(), Some(Request::Client(Event::Unwatch { handle: oldest })), "make watch room first");
@@ -1355,7 +1355,7 @@ fn an_empty_opening_page_keeps_an_announced_tail_read() {
         assert_eq!(out.pop(), expected, "a stale empty page still reads the announced tail");
         assert!(out.is_empty());
         if !announced {
-            assert_eq!(chat.thread.moved(3), Some(c::Read::Activity { task: f::TASK, before: None }));
+            assert_eq!(chat.thread.moved(3), Some(c::Read::Activity { task: f::TASK, before: None, thinking: false }));
         }
         let cursor = c::Cursor::new(b"opening".as_slice().into(), 7).unwrap();
         chat.told(
@@ -1371,7 +1371,7 @@ fn an_empty_opening_page_keeps_an_announced_tail_read() {
             out.pop(),
             Some(Request::Client(Event::Read {
                 handle: chat.activity,
-                read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor) }),
+                read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor), thinking: false }),
             })),
             "the first committed history still fills back to its opening"
         );
@@ -1512,7 +1512,7 @@ fn activity_end(f: &mut f::Fixture, now: Time, why: c::ReadNone) {
 fn first_activity(chat: &Chat) -> Request {
     Request::Client(Event::Read {
         handle: chat.activity,
-        read: Readable::Jig(c::Read::Activity { task: f::TASK, before: None }),
+        read: Readable::Jig(c::Read::Activity { task: f::TASK, before: None, thinking: false }),
     })
 }
 #[test]
@@ -2536,6 +2536,7 @@ fn newer_is_read_on_a_chats_page() {
                 task: f::TASK,
                 position: u64::from(WINDOW_PAGES * WINDOW_PAGE_ROWS),
                 side: c::Side::Later,
+                thinking: false,
             }),
         }))
     );
@@ -2565,7 +2566,12 @@ fn the_end_comes_back_after_enough_older() {
             out.pop(),
             Some(Request::Client(Event::Read {
                 handle: chat.activity,
-                read: Readable::Jig(c::Read::ActivityBeside { task: f::TASK, position, side: c::Side::Later }),
+                read: Readable::Jig(c::Read::ActivityBeside {
+                    task: f::TASK,
+                    position,
+                    side: c::Side::Later,
+                    thinking: false
+                }),
             }))
         );
         let mut answer = window_activity(page, WINDOW_PAGES);
@@ -2591,7 +2597,10 @@ fn latest_and_sending_go_to_the_end_and_read_it_where_it_went() {
                 match request {
                     Request::Client(Event::Read { handle, read }) => {
                         assert_eq!(handle, f.chat.activity);
-                        assert_eq!(read, Readable::Jig(c::Read::Activity { task: f::TASK, before: None }));
+                        assert_eq!(
+                            read,
+                            Readable::Jig(c::Read::Activity { task: f::TASK, before: None, thinking: false })
+                        );
                         read_count += 1;
                     }
                     Request::Client(Event::Send { .. }) => send_count += 1,
@@ -2629,7 +2638,7 @@ fn an_empty_page_with_more_reads_on() {
         out.pop(),
         Some(Request::Client(Event::Read {
             handle: chat.activity,
-            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: older }),
+            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: older, thinking: false }),
         }))
     );
     assert!(out.is_empty());

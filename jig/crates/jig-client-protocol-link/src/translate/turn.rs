@@ -79,7 +79,7 @@ pub(crate) fn inspect(
 
 pub(crate) fn archive(record: w::ArchivedTurn, limits: &Limits) -> Result<c::ArchivedTurn, Undecodable> {
     let w::TurnBytes::Carried(carried) = &record.turn else { return Err(Undecodable::TooLarge) };
-    let c::TurnRead::Decoded(turn) = decode(&carried.bytes, limits.turn_read(), true) else {
+    let c::TurnRead::Decoded(turn) = decode(&carried.bytes, limits.turn_read(), Decode::Archive) else {
         return Err(Undecodable::Malformed);
     };
     Ok(c::ArchivedTurn {
@@ -92,12 +92,18 @@ pub(crate) fn archive(record: w::ArchivedTurn, limits: &Limits) -> Result<c::Arc
     })
 }
 
-pub(crate) fn decode(value: &[u8], limits: &jig_protocol_transcript::Limits, inspect: bool) -> c::TurnRead {
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Decode {
+    Archive,
+    Conversation { thinking: bool },
+}
+
+pub(super) fn decode(value: &[u8], limits: &jig_protocol_transcript::Limits, mode: Decode) -> c::TurnRead {
     let source_bytes = len_u64(value.len());
-    let decoded = if inspect {
-        jig_protocol_transcript::decode(limits, value)
-    } else {
-        jig_protocol_transcript::conversation(limits, value)
+    let decoded = match mode {
+        Decode::Archive => jig_protocol_transcript::decode(limits, value),
+        Decode::Conversation { thinking: false } => jig_protocol_transcript::conversation(limits, value),
+        Decode::Conversation { thinking: true } => jig_protocol_transcript::conversation_with_thinking(limits, value),
     };
     let why = match decoded {
         Ok(turn) => return c::TurnRead::Decoded(turn),

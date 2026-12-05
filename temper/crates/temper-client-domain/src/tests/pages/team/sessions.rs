@@ -136,7 +136,7 @@ fn opening() -> Reads {
             more: false,
         })),
     );
-    assert_eq!(f.activity.last().unwrap().1, c::Read::Activity { task: 52, before: None });
+    assert_eq!(f.activity.last().unwrap().1, c::Read::Activity { task: 52, before: None, thinking: false });
     f
 }
 fn answer(f: &mut Reads, rows: Vec<c::DecodedActivityLine>, before: Option<c::Cursor>, cut: bool) {
@@ -176,7 +176,7 @@ fn sessions_read_back_then_merge_a_moving_tail_by_position() {
     answer(&mut f, pattern[4..].iter().rev().cloned().collect(), Some(cursor(1)), true);
     assert_eq!(
         f.activity.last().unwrap().1,
-        c::Read::Activity { task: 52, before: Some(cursor(1)) },
+        c::Read::Activity { task: 52, before: Some(cursor(1)), thinking: false },
         "cut is not continuation"
     );
     assert_eq!(rows(&f).len(), 1, "the newest session draws as soon as its older boundary is held");
@@ -185,7 +185,7 @@ fn sessions_read_back_then_merge_a_moving_tail_by_position() {
     answer(&mut f, pattern[..4].iter().rev().cloned().collect(), None, false);
     assert_eq!(rows(&f).len(), 2);
     assert_eq!(f.activity.len(), 3, "the pending move reads from the newest line afterwards");
-    assert_eq!(f.activity.last().unwrap().1, c::Read::Activity { task: 52, before: None });
+    assert_eq!(f.activity.last().unwrap().1, c::Read::Activity { task: 52, before: None, thinking: false });
     answer(&mut f, vec![activity(9, at(1560), ended(4, 3)), pattern[7].clone()], Some(cursor(2)), false);
     assert_eq!(f.activity.len(), 3, "a held position stops the reread");
     assert_eq!(rows(&f).len(), 2, "older lines survive the merged reread");
@@ -223,7 +223,7 @@ fn sessions_read_back_then_merge_a_moving_tail_by_position() {
     page(&mut f, Event::Went { address: Address::Team { project: PROJECT, role: Some(41) } });
     assert_eq!(
         f.activity.last().unwrap().1,
-        c::Read::Activity { task: 41, before: None },
+        c::Read::Activity { task: 41, before: None, thinking: false },
         "changing the card replaces its read"
     );
     page(
@@ -299,7 +299,7 @@ fn sessions_failed_reads_hide_rows_and_retry_with_activity_asking() {
         for request in &out {
             if let Request::Client(jig_client::Event::Read {
                 handle: h,
-                read: Readable::Jig(c::Read::Activity { task: 52, before: None }),
+                read: Readable::Jig(c::Read::Activity { task: 52, before: None, thinking: false }),
             }) = request
             {
                 retried |= *h == handle;

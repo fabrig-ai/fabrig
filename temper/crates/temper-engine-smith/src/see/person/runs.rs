@@ -147,7 +147,10 @@ fn activity_turn(
                     for block in &message.blocks {
                         match block {
                             c::Block::Call(_) => calls = calls.checked_add(1).expect("bounded calls"),
-                            c::Block::Text(_) | c::Block::Result { .. } | c::Block::Opaque { .. } => {}
+                            c::Block::Text(_)
+                            | c::Block::Thinking(_)
+                            | c::Block::Result { .. }
+                            | c::Block::Opaque { .. } => {}
                         }
                     }
                 }
@@ -168,7 +171,7 @@ fn activity_turn(
                             c::Block::Text(text) => lines
                                 .push(join(&[b"  ", &words::short(text.bytes(), false), b"\n"]))
                                 .expect("turn words"),
-                            c::Block::Result { .. } | c::Block::Opaque { .. } => {}
+                            c::Block::Thinking(_) | c::Block::Result { .. } | c::Block::Opaque { .. } => {}
                         }
                     }
                 }
@@ -294,6 +297,7 @@ pub(super) fn turn(task: u64, attempt: u64, turn: u32, answer: &Answer, lines: &
                         .expect("call input");
                 }
                 c::Block::Result { summary, .. } => lines.push(join(&[summary.bytes(), b"\n"])).expect("call result"),
+                c::Block::Thinking(_) => {}
                 c::Block::Opaque { dialect, size } => lines
                     .push(join(&[b"opaque ", dialect.bytes(), b": ", &words::number(*size), b" bytes\n"]))
                     .expect("opaque block"),

@@ -29,3 +29,33 @@ fn mixed_replay_keeps_one_withholding_pattern_on_both_reads() {
     )
     .expect("ordinary blocks and withholding survive varied replay");
 }
+
+#[test]
+fn display_room_never_changes_the_ordinary_projection_or_window_order() {
+    use crate::turn_read::check_display_window;
+    use ReplayFixture::{Malformed, Reasoning, Unrelated};
+    cases(this_test!("display_room_never_changes_the_ordinary_projection_or_window_order"), 8780..8804, |seed| {
+        let mut rng = Rng::new(seed);
+        let draws = usize::try_from(rng.between(0, 5)).expect("small draw");
+        let mut replay = [Malformed; 5];
+        for block in &mut replay[..draws] {
+            *block = match rng.between(0, 3) {
+                0 => Malformed,
+                1 => Unrelated,
+                _ => Reasoning,
+            };
+        }
+        let calls = u32::try_from(rng.between(0, 4)).expect("small draw");
+        let blocks = u32::try_from(rng.between(1, 12)).expect("small draw");
+        let text = if rng.chance(333) { 4096 } else { u32::try_from(rng.between(1, 174)).expect("small draw") };
+        let bytes = rng.between(1, 4096);
+        let mut position = 0;
+        let positions = std::array::from_fn(|_| {
+            position += rng.between(1, 16);
+            position
+        });
+        check_display_window(&replay[..draws], calls, blocks, text, bytes, positions);
+        Ok::<(), Infallible>(())
+    })
+    .expect("optional blocks cannot displace ordinary content");
+}

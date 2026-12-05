@@ -384,7 +384,7 @@ fn the_test_clients_sent_words_are_found_in_committed_activity() {
             })),
             changes: vec![jig_client_scripted_engine::Change::Source(jig_client_scripted_engine::Source {
                 party: 7,
-                read: Read::Activity { task: 9, before: None },
+                read: Read::Activity { task: 9, before: None, thinking: false },
                 rows: jig_client_scripted_engine::Rows::Activity(vec![DecodedActivityLine {
                     source: Box::new(ActivityLine {
                         task: 9,

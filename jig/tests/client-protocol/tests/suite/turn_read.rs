@@ -44,7 +44,7 @@ fn committed_story(mut story: Story) -> (Story, u64) {
 
 fn committed_turn(story: Story) -> (Story, c::ArchivedTurn) {
     let (mut story, task) = committed_story(story);
-    story.read(ACTIVITY, Readable::Jig(c::Read::Activity { task, before: None }));
+    story.read(ACTIVITY, Readable::Jig(c::Read::Activity { task, before: None, thinking: false }));
     assert!(story.run_until(|s| !s.pages(ACTIVITY).is_empty(), WAIT));
     let pages = story.pages(ACTIVITY);
     let [Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(page)))] = pages.as_slice() else {
@@ -199,21 +199,32 @@ fn a_page_beside_a_line_reads_both_ways_through_the_engine() {
     const LATER: Handle = Handle { asker: Asker::JIG, number: 35 };
     const NEWEST: Handle = Handle { asker: Asker::JIG, number: 36 };
     let (mut story, task) = committed_story(Story::reading_chat(fixtures::SEED));
-    let tail = activity_page(&mut story, ACTIVITY, c::Read::Activity { task, before: None });
+    let tail = activity_page(&mut story, ACTIVITY, c::Read::Activity { task, before: None, thinking: false });
     assert_eq!(tail.rows.iter().map(|row| row.source.position).collect::<Vec<_>>(), [4, 3]);
     assert!(tail.before.is_some());
     assert_eq!(tail.after, None);
-    let earlier =
-        activity_page(&mut story, EARLIER, c::Read::ActivityBeside { task, position: 3, side: c::Side::Earlier });
+    let earlier = activity_page(
+        &mut story,
+        EARLIER,
+        c::Read::ActivityBeside { task, position: 3, side: c::Side::Earlier, thinking: false },
+    );
     assert_eq!(earlier.rows.iter().map(|row| row.source.position).collect::<Vec<_>>(), [2, 1]);
     assert_eq!(earlier.before, None);
     assert_eq!(earlier.after, None);
     // Keep the oldest line, then read upward beside held lines to recover the end.
-    let later = activity_page(&mut story, LATER, c::Read::ActivityBeside { task, position: 1, side: c::Side::Later });
+    let later = activity_page(
+        &mut story,
+        LATER,
+        c::Read::ActivityBeside { task, position: 1, side: c::Side::Later, thinking: false },
+    );
     assert_eq!(later.rows.iter().map(|row| row.source.position).collect::<Vec<_>>(), [2, 3]);
     assert_eq!(later.before, None);
     assert!(later.after.is_some());
-    let newest = activity_page(&mut story, NEWEST, c::Read::ActivityBeside { task, position: 3, side: c::Side::Later });
+    let newest = activity_page(
+        &mut story,
+        NEWEST,
+        c::Read::ActivityBeside { task, position: 3, side: c::Side::Later, thinking: false },
+    );
     assert_eq!(newest.before, None);
     assert_eq!(newest.after, None);
     let mut window = vec![earlier.rows.get(1).expect("oldest line").clone()];
@@ -253,7 +264,7 @@ fn a_message_past_text_reads_back_whole_through_the_engine() {
             jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Done(_)))
         ))
     );
-    let page = activity_page(&mut story, ACTIVITY, c::Read::Activity { task, before: None });
+    let page = activity_page(&mut story, ACTIVITY, c::Read::Activity { task, before: None, thinking: false });
     let read = page
         .rows
         .iter()
@@ -321,6 +332,10 @@ fn replay_block(fixture: ReplayFixture, withheld: bool) -> smith_transcript::v8:
 }
 
 fn replay_turn(replay: &[ReplayFixture], private_call: bool, withheld: bool) -> TurnRecord {
+    replay_turn_with_calls(replay, private_call, withheld, 1)
+}
+
+fn replay_turn_with_calls(replay: &[ReplayFixture], private_call: bool, withheld: bool, calls: u32) -> TurnRecord {
     use smith_transcript::v8 as s;
     let mut turn = smith_transcript::decode_archived(&s::CEILINGS, &fixtures::callable_turn()).expect("callable turn");
     let message = turn.messages.get(0).expect("callable message");
@@ -332,21 +347,26 @@ fn replay_turn(replay: &[ReplayFixture], private_call: bool, withheld: bool) -> 
     } else if redacted_call {
         call.input = Box::from(b"{}".as_slice());
     }
-    let mut blocks = List::with_capacity(u32::try_from(replay.len()).expect("small mix") + message.blocks.len());
+    let mut blocks = List::with_capacity(u32::try_from(replay.len()).expect("small mix") + 1 + calls);
     for &fixture in replay {
         blocks.push(replay_block(fixture, withheld)).expect("one replay block per fixture");
     }
-    let id = call.id.clone();
     blocks.push(s::Block::Text(text.clone())).expect("ordinary text");
-    blocks.push(s::Block::Call(call)).expect("call");
+    let mut results = List::with_capacity(calls);
     let result = if redacted_call { jig_protocol_transcript::WITHHELD.as_bytes() } else { RESULT };
-    let returned = s::Returned::Said(s::Said { text: Box::from(result), error: false });
+    for index in 0..calls {
+        let mut call = call.clone();
+        if index > 0 {
+            call.id = format!("display_call_{index}").into_bytes().into_boxed_slice();
+        }
+        let id = call.id.clone();
+        blocks.push(s::Block::Call(call)).expect("one block per call");
+        let returned = s::Returned::Said(s::Said { text: Box::from(result), error: false });
+        results.push(s::Block::Result(s::ToolResult { id, returned })).expect("one result per call");
+    }
     turn.messages = List::from_boxed(Box::new([
         s::Message { role: s::Role::Assistant, blocks },
-        s::Message {
-            role: s::Role::User,
-            blocks: List::from_boxed(Box::new([s::Block::Result(s::ToolResult { id, returned })])),
-        },
+        s::Message { role: s::Role::User, blocks: results },
     ]));
     turn_record(&turn)
 }
@@ -416,6 +436,27 @@ pub(super) fn check_replay_archives(replay: &[ReplayFixture], private_call: bool
             assert_eq!(carried.bytes.windows(PRIVATE_MARKER.len()).any(|window| window == PRIVATE_MARKER), !withheld);
             // Whole carried bytes also pin the ordinary blocks, order, and existing tool projection.
             assert_eq!(&carried.bytes, expected);
+            let projection = jig_protocol_transcript::Limits::new(
+                limits.turn_carried_bytes,
+                c::TurnLimits { messages: 8, blocks: 16, text: 4096, outcome: 128 },
+            );
+            let mut shown = jig_protocol_transcript::conversation_with_thinking(&projection, &carried.bytes)
+                .expect("a display cannot break the ordinary projection");
+            let thinking = take_thinking(&mut shown);
+            let entries =
+                if withheld { 0 } else { replay.iter().filter(|r| matches!(r, ReplayFixture::Reasoning)).count() };
+            if entries == 0 {
+                assert_eq!(thinking.as_slice(), &[]);
+            } else {
+                assert_eq!(thinking.len(), 1);
+                assert!(
+                    thinking[0].bytes().split(|byte| *byte == b'\n').eq(std::iter::repeat_n(PRIVATE_MARKER, entries))
+                );
+            }
+            assert_eq!(
+                jig_protocol_transcript::conversation(&projection, &carried.bytes).expect("ordinary decode"),
+                shown
+            );
         }
     }
 }
@@ -528,4 +569,166 @@ fn a_turns_private_parts_reach_its_person_alone_over_the_wire() {
             assert_eq!(turn, jig_protocol_transcript::decode(&limits, &whole).expect("requester's whole turn"));
         }
     }
+}
+
+pub(super) fn take_thinking(turn: &mut c::Turn) -> Vec<c::Text> {
+    let mut thinking = Vec::new();
+    for message in turn.messages.iter_mut() {
+        let blocks = std::mem::replace(&mut message.blocks, List::with_capacity(0));
+        let kept = blocks.into_boxed().into_iter().filter_map(|block| {
+            if let c::Block::Thinking(text) = block {
+                assert_eq!(message.speaker, c::Speaker::Assistant);
+                thinking.push(text);
+                None
+            } else {
+                Some(block)
+            }
+        });
+        message.blocks = List::from_boxed(kept.collect::<Box<[_]>>());
+    }
+    thinking
+}
+
+fn activity_thinking(page: &mut c::ActivityPage) -> Vec<c::Text> {
+    let mut thinking = Vec::new();
+    for row in page.rows.iter_mut() {
+        if let Some(c::ArchivedTurn { turn: c::TurnRead::Decoded(turn), .. }) = &mut row.decoded {
+            thinking.extend(take_thinking(turn));
+        }
+    }
+    thinking
+}
+
+fn same_wire_read(ordinary: &c::Read, display: &c::Read) {
+    use jig_client_protocol_link::translate::reads::owned;
+    let encoded = |read: &c::Read| {
+        owned(Readable::Jig(read.clone()), &wire::CEILINGS)
+            .expect("owned read")
+            .encode(&wire::CEILINGS)
+            .expect("wire read")
+    };
+    assert_eq!(encoded(ordinary), encoded(display));
+}
+
+#[test]
+fn a_local_activity_selection_survives_the_tail_cursor_and_beside_reads() {
+    let record = replay_turn(&[ReplayFixture::Reasoning], false, false);
+    let mut client = fixtures::domain_limits();
+    client.rows = 8;
+    client.turn_text = 4096;
+    client.turn_bytes = 4096;
+    let story = Story::reading_chat_with(fixtures::SEED, record.transcript, client, fixtures::owner_limits());
+    let (mut story, task) = committed_story(story);
+    let handle = |number| Handle { asker: Asker::JIG, number };
+    let plain = c::Read::Activity { task, before: None, thinking: false };
+    let selected = c::Read::Activity { task, before: None, thinking: true };
+    same_wire_read(&plain, &selected);
+    let base = activity_page(&mut story, handle(61), plain);
+    let mut shown = activity_page(&mut story, handle(62), selected);
+    assert_eq!(activity_thinking(&mut shown).iter().map(c::Text::bytes).collect::<Vec<_>>(), [PRIVATE_MARKER]);
+    assert_eq!(shown, base);
+
+    // Two later words fill the new tail; its continuation now carries the reasoning turn.
+    for number in [93, 94] {
+        let words = c::Text::new(Box::from(b"Later words".as_slice()), 32).expect("bounded words");
+        story.send(
+            Key { asker: Asker::JIG, number },
+            Ask::Jig(Box::new(c::Ask::Message { project: PROJECT, task, words })),
+        );
+    }
+    assert!(story.run_until(|s| s.thread_activity(TASK_WATCH, task) == 6, WAIT));
+    let tail = activity_page(&mut story, handle(63), c::Read::Activity { task, before: None, thinking: true });
+    assert_eq!(tail.rows.iter().map(|row| row.source.position).collect::<Vec<_>>(), [6, 5]);
+    let before = tail.before;
+    assert!(before.is_some());
+    let plain = c::Read::Activity { task, before: before.clone(), thinking: false };
+    let selected = c::Read::Activity { task, before, thinking: true };
+    same_wire_read(&plain, &selected);
+    let base = activity_page(&mut story, handle(64), plain);
+    let mut shown = activity_page(&mut story, handle(65), selected);
+    assert_eq!(activity_thinking(&mut shown).iter().map(c::Text::bytes).collect::<Vec<_>>(), [PRIVATE_MARKER]);
+    assert_eq!(shown, base);
+
+    let plain = c::Read::ActivityBeside { task, position: 5, side: c::Side::Earlier, thinking: false };
+    let selected = c::Read::ActivityBeside { task, position: 5, side: c::Side::Earlier, thinking: true };
+    same_wire_read(&plain, &selected);
+    let base = activity_page(&mut story, handle(66), plain);
+    let mut shown = activity_page(&mut story, handle(67), selected);
+    assert_eq!(activity_thinking(&mut shown).iter().map(c::Text::bytes).collect::<Vec<_>>(), [PRIVATE_MARKER]);
+    assert_eq!(shown, base);
+}
+
+pub(super) fn check_display_window(
+    replay: &[ReplayFixture],
+    calls: u32,
+    blocks: u32,
+    text: u32,
+    bytes: u64,
+    positions: [u64; 4],
+) {
+    use jig_client::thread::{Limits, Thread};
+    let record = replay_turn_with_calls(replay, false, false, calls);
+    let limits = jig_protocol_transcript::Limits::new(
+        u32::try_from(record.transcript.len()).expect("short transcript"),
+        c::TurnLimits { messages: 2, blocks, text, outcome: 28 },
+    );
+    let ordinary = jig_protocol_transcript::conversation(&limits, &record.transcript).expect("ordinary turn");
+    let display =
+        jig_protocol_transcript::conversation_with_thinking(&limits, &record.transcript).expect("display turn");
+    let mut without = display.clone();
+    let thinking = take_thinking(&mut without);
+    assert_eq!(without, ordinary);
+    let summaries = replay.iter().filter(|r| matches!(r, ReplayFixture::Reasoning)).count();
+    if usize::try_from(blocks).expect("small block count")
+        > replay.len() + usize::try_from(calls).expect("small call count") + 1
+        && text >= 1024
+        && summaries > 0
+    {
+        assert_eq!(thinking.len(), 1);
+        assert_eq!(thinking[0].bytes().split(|byte| *byte == b'\n').count(), summaries);
+    }
+
+    let page = |turn: &c::Turn, positions: &[u64], older| {
+        let rows = positions
+            .iter()
+            .map(|pos| {
+                let number = u32::try_from(*pos).expect("small position");
+                c::DecodedActivityLine {
+                    source: Box::new(c::ActivityLine {
+                        task: 1,
+                        position: *pos,
+                        at: Wall::EPOCH,
+                        line: c::Activity::Turn { reply: *pos, attempt: 1, turn: number, read: None },
+                    }),
+                    decoded: Some(c::ArchivedTurn {
+                        task: 1,
+                        name: c::TurnName { attempt: 1, number },
+                        cumulative: 1,
+                        read: None,
+                        at: Wall::EPOCH,
+                        turn: c::TurnRead::Decoded(turn.clone()),
+                    }),
+                }
+            })
+            .collect::<Box<[_]>>();
+        c::ActivityPage { rows: List::from_boxed(rows), before: older, after: None, cut: false }
+    };
+    let limits = Limits { lines: 5, bytes, text, live: text };
+    let mut base = Thread::new(1, &limits);
+    let mut shown = Thread::new(1, &limits).with_thinking();
+    for (thread, turn) in [(&mut base, &ordinary), (&mut shown, &display)] {
+        let older = c::Cursor { value: c::Bytes::new(b"fixture".as_slice().into(), 16).expect("short cursor") };
+        assert!(thread.moved(positions[3]).is_some());
+        assert_eq!(thread.accept(page(turn, &positions[2..], Some(older))), None);
+        assert!(thread.older().is_some());
+        assert_eq!(thread.accept(page(turn, &positions[..2], None)), None);
+    }
+    assert_eq!(shown.lines.edges, base.lines.edges);
+    let mut shown = c::ActivityPage { rows: shown.lines.rows, before: None, after: None, cut: false };
+    let ordinary_weight = base.lines.rows.iter().map(c::DecodedActivityLine::weight).sum::<u64>();
+    let display_weight = shown.rows.iter().map(c::DecodedActivityLine::weight).sum::<u64>();
+    assert!(display_weight <= bytes.max(ordinary_weight));
+    activity_thinking(&mut shown);
+    assert_eq!(shown.rows, base.lines.rows);
+    assert!(shown.rows.as_slice().windows(2).all(|rows| rows[0].source.position > rows[1].source.position));
 }

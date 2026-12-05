@@ -207,7 +207,7 @@ pub fn incident_world(seed: u64) -> ClientWorld {
     );
     truth.sources.push(jig_client_scripted_engine::Source {
         party: 7,
-        read: Read::Activity { task: 9, before: None },
+        read: Read::Activity { task: 9, before: None, thinking: false },
         rows: jig_client_scripted_engine::Rows::Activity(vec![turn_event(
             9,
             1,
@@ -414,7 +414,7 @@ pub fn environment_world(seed: u64) -> ClientWorld {
         changes: vec![
             jig_client_scripted_engine::Change::Source(jig_client_scripted_engine::Source {
                 party: 7,
-                read: Read::Activity { task: 9, before: None },
+                read: Read::Activity { task: 9, before: None, thinking: false },
                 rows: jig_client_scripted_engine::Rows::Activity(vec![turn_event(
                     9,
                     1,

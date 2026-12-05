@@ -375,7 +375,7 @@ impl Task {
         let mut thread = jig_client::thread::Thread::new(number, &super::chat::thread_limits(limits));
         thread.reading = Some(jig_client::thread::Reading::Latest { known: 0 });
         let mut asking = Asking::new();
-        asking.ask(activity, c::Read::Activity { task: number, before: None }, out);
+        asking.ask(activity, c::Read::Activity { task: number, before: None, thinking: false }, out);
         Self {
             number,
             document,
@@ -1125,7 +1125,7 @@ impl Task {
             && super::awaits_first_read(&self.thread)
             && self.latest.is_none()
         {
-            self.asking.ask(self.activity, c::Read::Activity { task: self.number, before: None }, out);
+            self.asking.ask(self.activity, c::Read::Activity { task: self.number, before: None, thinking: false }, out);
         } else if why.transient() {
             self.asking.ended(now);
         } else {
@@ -1311,7 +1311,11 @@ impl Task {
             if let Some(through) = self.through
                 && through != task.activity
             {
-                self.asking.ask(self.activity, c::Read::Activity { task: self.number, before: None }, out);
+                self.asking.ask(
+                    self.activity,
+                    c::Read::Activity { task: self.number, before: None, thinking: false },
+                    out,
+                );
             }
             self.through = Some(task.activity);
         }

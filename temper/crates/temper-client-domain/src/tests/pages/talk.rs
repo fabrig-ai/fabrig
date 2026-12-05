@@ -146,7 +146,7 @@ fn talk_reads_chat_now_and_findings_and_refreshes_now_one_at_a_time() {
     assert_eq!((talking(&root).project, talking(&root).task), (f::PROJECT, f::chat::TASK));
     let now_token = read(&out, now_read());
     assert_eq!(nows(&out), [now_token]);
-    read(&out, c::Read::Activity { task: f::chat::TASK, before: None });
+    read(&out, c::Read::Activity { task: f::chat::TASK, before: None, thinking: false });
     assert!(
         out.iter().any(|request| {
             if let Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Open { subject, .. } } } = request {
@@ -305,7 +305,7 @@ fn talking_facts_follow_the_reader_newest_opening_runs_budget_and_lowest_now() {
     assert_eq!(talking(&root).open(), expected.as_ref());
     assert_eq!(talking(&root).spend(), Some((22, 100)));
     assert_eq!((talking(&root).from(), talking(&root).cost()), (None, None));
-    let read = read(&out, c::Read::Activity { task: f::chat::TASK, before: None });
+    let read = read(&out, c::Read::Activity { task: f::chat::TASK, before: None, thinking: false });
     answer(
         &mut root,
         read,

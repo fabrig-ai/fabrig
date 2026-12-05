@@ -149,7 +149,7 @@ impl<'a> Compact<'a> {
                         b.close();
                     }
                     // Call outcomes already belong to their call in this turn.
-                    c::Block::Text(_) | c::Block::Result { .. } | c::Block::Opaque { .. } => {}
+                    c::Block::Text(_) | c::Block::Thinking(_) | c::Block::Result { .. } | c::Block::Opaque { .. } => {}
                 }
                 slot = slot.checked_add(1).expect("blocks fit the turn");
             }
@@ -210,7 +210,7 @@ fn visible(turn: Option<&c::Turn>) -> bool {
                 c::Block::Text(words) if message.speaker == c::Speaker::Assistant && !words.bytes().is_empty() => {
                     return true;
                 }
-                c::Block::Text(_) | c::Block::Opaque { .. } | c::Block::Result { .. } => {}
+                c::Block::Text(_) | c::Block::Thinking(_) | c::Block::Opaque { .. } | c::Block::Result { .. } => {}
             }
         }
     }

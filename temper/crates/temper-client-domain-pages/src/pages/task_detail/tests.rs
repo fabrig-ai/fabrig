@@ -197,7 +197,7 @@ fn older_cursor() -> c::Cursor {
 }
 
 fn tail() -> c::Read {
-    c::Read::Activity { task: TASK, before: None }
+    c::Read::Activity { task: TASK, before: None, thinking: true }
 }
 
 fn processes() -> c::Read {
@@ -280,7 +280,7 @@ fn agent_reads_tail_then_earlier_committed_calls() {
     let (mut world, _, read) = World::reading_agent();
     world.answer(read, activity(&[TAIL], Some(older_cursor())));
     world.earlier();
-    let older = world.read(c::Read::Activity { task: TASK, before: Some(older_cursor()) });
+    let older = world.read(c::Read::Activity { task: TASK, before: Some(older_cursor()), thinking: true });
     world.answer(older, activity(&[EARLIER], None));
     assert_eq!(&*call_numbers(world.detail()), &[TAIL, EARLIER]);
     assert!(world.detail().thread().unwrap().live.is_empty());

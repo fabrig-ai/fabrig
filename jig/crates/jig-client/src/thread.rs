@@ -18,7 +18,7 @@
 //! | any read | failed | idle, failed end recorded | nothing |
 use self::window::{Edge, Edges, End, TurnWindow};
 use crate::contract::{
-    ActivityPage, ApplicationPart, ArchivedTurn, Block, CallIdentity, Cursor, DecodedActivityLine, LiveCall,
+    ActivityPage, ApplicationPart, ArchivedTurn, Block, CallIdentity, Cursor, DecodedActivityLine, LINE_ROOM, LiveCall,
     ModelEffort, ObjectKey, ProvisionalTurnName, Read, RunState, RunText, Side, Text, TurnName, TurnRead,
 };
 use skein_lib::{List, Map, Wall, bytes};
@@ -79,10 +79,18 @@ pub struct LiveTurn {
     pub cut: bool,
     pub call: Option<LiveCall>,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Thinking {
+    Hidden,
+    Shown,
+}
+
 /// Committed lines and page state for one task conversation.
 #[derive(Debug)]
+#[expect(clippy::partial_pub_fields, reason = "only the display owner opts into the thread's generated reads")]
 pub struct Thread {
     pub live: List<LiveTurn>,
+    thinking: Thinking,
     pub limits: Limits,
     pub attempt: Option<u64>,
     /// The end whose last read failed, until that end is read again.
@@ -125,6 +133,7 @@ impl Thread {
         let rows = limits.lines;
         Self {
             live: List::with_capacity(rows),
+            thinking: Thinking::Hidden,
             limits: *limits,
             attempt: None,
             read_failed: None,
@@ -146,6 +155,13 @@ impl Thread {
             chips_pending: false,
         }
     }
+    /// Request optional thinking in every activity read this thread generates.
+    #[must_use]
+    pub fn with_thinking(mut self) -> Self {
+        self.thinking = Thinking::Shown;
+        self
+    }
+
     /// Reads a newer committed tail once, leaving a ended window in place.
     pub fn moved(&mut self, committed: u64) -> Option<Read> {
         self.committed = self.committed.max(committed);
@@ -156,7 +172,7 @@ impl Thread {
         self.fresh.rows.clear();
         self.fresh.edges = Edges { before: Edge::End, after: Edge::End };
         self.reading = Some(Reading::Latest { known: self.loaded });
-        Some(Read::Activity { task: self.task, before: None })
+        Some(self.read_activity(None))
     }
     /// Reads older rows by cursor, or beside the oldest held line after a drop.
     pub fn older(&mut self) -> Option<Read> {
@@ -165,12 +181,11 @@ impl Thread {
         }
         let read = match &self.lines.edges.after {
             Edge::End => return None,
-            Edge::More(cursor) => Read::Activity { task: self.task, before: Some(cursor.clone()) },
-            Edge::Dropped => Read::ActivityBeside {
-                task: self.task,
-                position: self.lines.rows.get(self.lines.rows.len().checked_sub(1)?)?.source.position,
-                side: Side::Earlier,
-            },
+            Edge::More(cursor) => self.read_activity(Some(cursor.clone())),
+            Edge::Dropped => self.read_beside(
+                self.lines.rows.get(self.lines.rows.len().checked_sub(1)?)?.source.position,
+                Side::Earlier,
+            ),
         };
         self.clear_failed(End::After);
         self.reading = Some(Reading::Older);
@@ -188,7 +203,7 @@ impl Thread {
         let position = self.lines.rows.get(0)?.source.position;
         self.clear_failed(End::Before);
         self.reading = Some(Reading::Newer);
-        Some(Read::ActivityBeside { task: self.task, position, side: Side::Later })
+        Some(self.read_beside(position, Side::Later))
     }
     /// Reads the list's end again, replacing the held window with its page.
     pub fn latest(&mut self) -> Option<Read> {
@@ -199,7 +214,13 @@ impl Thread {
         self.fresh.rows.clear();
         self.fresh.edges = Edges { before: Edge::End, after: Edge::End };
         self.reading = Some(Reading::Latest { known: 0 });
-        Some(Read::Activity { task: self.task, before: None })
+        Some(self.read_activity(None))
+    }
+    fn read_activity(&self, before: Option<Cursor>) -> Read {
+        Read::Activity { task: self.task, before, thinking: self.thinking == Thinking::Shown }
+    }
+    fn read_beside(&self, position: u64, side: Side) -> Read {
+        Read::ActivityBeside { task: self.task, position, side, thinking: self.thinking == Thinking::Shown }
     }
     fn clear_failed(&mut self, end: End) {
         if self.read_failed == Some(end) {
@@ -227,12 +248,15 @@ impl Thread {
                     }
                 }
                 order(&mut rows);
-                let fits = rows.len() <= available
-                    && (self.fresh.rows.is_empty()
-                        || window_weight(&self.fresh.rows).saturating_add(window_weight(&rows)) <= self.limits.bytes);
+                let weight =
+                    window_weight(&self.fresh.rows, self.thinking).saturating_add(window_weight(&rows, self.thinking));
+                let fits = rows.len() <= available && (self.fresh.rows.is_empty() || weight <= self.limits.bytes);
                 if fits {
                     let dropped = self.fresh.slide(rows, edges, End::After);
                     assert!(dropped == 0, "whole refresh pages fit staging room");
+                    if self.thinking == Thinking::Shown {
+                        fit_thinking(&mut self.fresh.rows, self.limits.bytes.saturating_sub(weight));
+                    }
                 } else {
                     // Keep the previous page's cursor: a cursor after this page
                     // would skip its rows if only part of it fitted the window.
@@ -242,13 +266,13 @@ impl Thread {
                     && fits
                     && !reached
                     && self.fresh.rows.len() < self.fresh.rows.capacity()
-                    && window_weight(&self.fresh.rows) < self.limits.bytes
+                    && weight < self.limits.bytes
                 {
                     match &self.fresh.edges.after {
                         Edge::More(cursor) => {
                             let cursor = cursor.clone();
                             self.reading = Some(Reading::Latest { known });
-                            return Some(Read::Activity { task: self.task, before: Some(cursor) });
+                            return Some(self.read_activity(Some(cursor)));
                         }
                         Edge::End | Edge::Dropped => {}
                     }
@@ -262,7 +286,7 @@ impl Thread {
                     self.lines.rows.clear();
                     self.lines.edges = Edges { before: Edge::End, after: Edge::End };
                 }
-                slide(&mut self.lines, rows, edges, self.limits.bytes, End::Before);
+                slide(&mut self.lines, rows, edges, self.limits.bytes, End::Before, self.thinking);
             }
             Reading::Older | Reading::Newer => {
                 let end = match reading {
@@ -289,7 +313,7 @@ impl Thread {
                 {
                     self.loaded = self.loaded.max(row.source.position);
                 }
-                slide(&mut self.lines, rows, edges, self.limits.bytes, end);
+                slide(&mut self.lines, rows, edges, self.limits.bytes, end, self.thinking);
             }
         }
         self.take_latest_llm();
@@ -357,7 +381,7 @@ impl Thread {
                                     add_part(&mut parts, part);
                                 }
                             }
-                            Block::Text(_) | Block::Result { .. } | Block::Opaque { .. } => {}
+                            Block::Text(_) | Block::Thinking(_) | Block::Result { .. } | Block::Opaque { .. } => {}
                         }
                     }
                 }
@@ -509,7 +533,7 @@ impl Thread {
                                     add_name(&mut names, *key);
                                 }
                             }
-                            Block::Text(_) | Block::Result { .. } | Block::Opaque { .. } => {}
+                            Block::Text(_) | Block::Thinking(_) | Block::Result { .. } | Block::Opaque { .. } => {}
                         }
                     }
                 }
@@ -563,7 +587,7 @@ fn has_call(rows: &List<DecodedActivityLine>, name: CallName) -> bool {
                                 return true;
                             }
                         }
-                        Block::Text(_) | Block::Result { .. } | Block::Opaque { .. } => {}
+                        Block::Text(_) | Block::Thinking(_) | Block::Result { .. } | Block::Opaque { .. } => {}
                     }
                 }
             }
@@ -638,17 +662,24 @@ fn read_end(reading: &Reading) -> End {
         Reading::Newer | Reading::Latest { .. } => End::Before,
     }
 }
-fn window_weight(rows: &List<DecodedActivityLine>) -> u64 {
+fn window_weight(rows: &List<DecodedActivityLine>, thinking: Thinking) -> u64 {
     let mut weight = 0_u64;
     for row in rows {
-        weight = weight.saturating_add(row.weight());
+        weight = weight.saturating_add(row_weight(row, thinking));
     }
     weight
 }
-fn slide(window: &mut TurnWindow, rows: List<DecodedActivityLine>, edges: Edges, bytes: u64, end: End) {
+fn slide(
+    window: &mut TurnWindow,
+    rows: List<DecodedActivityLine>,
+    edges: Edges,
+    bytes: u64,
+    end: End,
+    thinking: Thinking,
+) {
     let keep = rows.len();
     let mut dropped = window.slide(rows, edges, end);
-    let mut weight = window_weight(&window.rows);
+    let mut weight = window_weight(&window.rows, thinking);
     let mut removed = 0_u32;
     for offset in 0..window.rows.len().saturating_sub(keep) {
         if weight <= bytes {
@@ -658,7 +689,7 @@ fn slide(window: &mut TurnWindow, rows: List<DecodedActivityLine>, edges: Edges,
             End::After => offset,
             End::Before => window.rows.len().saturating_sub(offset).saturating_sub(1),
         };
-        weight = weight.saturating_sub(window.rows.get(at).expect("bounded row exists").weight());
+        weight = weight.saturating_sub(row_weight(window.rows.get(at).expect("bounded row exists"), thinking));
         removed = removed.saturating_add(1);
     }
     if removed > 0 {
@@ -677,10 +708,54 @@ fn slide(window: &mut TurnWindow, rows: List<DecodedActivityLine>, edges: Edges,
         }
         dropped = dropped.saturating_add(removed);
     }
+    if thinking == Thinking::Shown {
+        fit_thinking(&mut window.rows, bytes.saturating_sub(weight));
+    }
     if dropped > 0 {
         match end {
             End::After => window.edges.before = Edge::Dropped,
             End::Before => window.edges.after = Edge::Dropped,
+        }
+    }
+}
+
+// One block's charge, as in DecodedActivityLine::weight.
+fn thinking_weight(text: &Text) -> u64 {
+    u64::from(LINE_ROOM).saturating_add(skein_lib::length::len_u64(text.bytes().len()))
+}
+
+fn row_weight(row: &DecodedActivityLine, thinking: Thinking) -> u64 {
+    let mut weight = row.weight();
+    if thinking == Thinking::Shown
+        && let Some((_, turn)) = row.decoded_turn()
+    {
+        for message in &turn.messages {
+            if let Some(Block::Thinking(text)) = message.blocks.get(0) {
+                weight = weight.saturating_sub(thinking_weight(text));
+            }
+        }
+    }
+    weight
+}
+
+// Choose the ordinary window first. Retained summaries spend only its spare room,
+// newest first, and never decide which rows are kept or whether the refresh continues.
+fn fit_thinking(rows: &mut List<DecodedActivityLine>, mut spare: u64) {
+    for row in rows.iter_mut() {
+        let Some(ArchivedTurn { turn: TurnRead::Decoded(turn), .. }) = &mut row.decoded else { continue };
+        for message in turn.messages.iter_mut() {
+            // The projection adds thinking only at the head of an assistant message.
+            let Some(Block::Thinking(text)) = message.blocks.get(0) else { continue };
+            let weight = thinking_weight(text);
+            if weight <= spare {
+                spare = spare.saturating_sub(weight);
+            } else {
+                let keep = message.blocks.len().saturating_sub(1);
+                let old = core::mem::replace(&mut message.blocks, List::with_capacity(keep));
+                for block in old.into_boxed().into_iter().skip(1) {
+                    message.blocks.push(block).expect("ordinary blocks fit");
+                }
+            }
         }
     }
 }

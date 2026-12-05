@@ -25,6 +25,7 @@ use smith_transcript::{Record, v8 as smith};
 mod answer;
 mod brief;
 mod summary;
+mod thinking;
 mod withhold;
 pub use withhold::{Private, WITHHELD, withhold};
 #[cfg(test)]
@@ -60,12 +61,17 @@ pub enum Undecodable {
 
 /// Decodes a whole record; receiving bounds truncate without losing usage/spend.
 pub fn decode(limits: &Limits, bytes: &[u8]) -> Result<Turn, Undecodable> {
-    Ok(translate(limits.turn, &decode_source(limits, bytes)?, true))
+    Ok(translate(limits.turn, &decode_source(limits, bytes)?, true, false))
 }
 
 /// Decode conversation blocks for an activity page, leaving system inspection to a whole-turn read.
 pub fn conversation(limits: &Limits, bytes: &[u8]) -> Result<Turn, Undecodable> {
-    Ok(translate(limits.turn, &decode_source(limits, bytes)?, false))
+    Ok(translate(limits.turn, &decode_source(limits, bytes)?, false, false))
+}
+
+/// Decode activity conversation blocks with a best-effort display summary.
+pub fn conversation_with_thinking(limits: &Limits, bytes: &[u8]) -> Result<Turn, Undecodable> {
+    Ok(translate(limits.turn, &decode_source(limits, bytes)?, false, true))
 }
 
 fn decode_source(limits: &Limits, bytes: &[u8]) -> Result<smith::Turn, Undecodable> {
@@ -106,7 +112,7 @@ fn classify(problem: smith::Problem) -> Undecodable {
     }
 }
 
-fn translate(limits: TurnLimits, source: &smith::Turn, whole: bool) -> Turn {
+fn translate(limits: TurnLimits, source: &smith::Turn, whole: bool, thinking: bool) -> Turn {
     let mut budget = Budget { left: limits.text, cut: false };
     let supplied = whole && source.system.is_some();
     let system_fits = supplied && source.messages.len() < limits.messages;
@@ -131,6 +137,9 @@ fn translate(limits: TurnLimits, source: &smith::Turn, whole: bool) -> Turn {
         }
     }
     fill_supplied(source, &mut messages, &mut budget);
+    if thinking {
+        thinking::prepend(source, &mut messages, limits.blocks, budget.left);
+    }
     let usage = &source.usage;
     Turn {
         messages,
@@ -211,6 +220,7 @@ fn fill_block(
     budget: &mut Budget,
 ) {
     match block {
+        Block::Thinking(_) => unreachable!("thinking is added after pricing the source blocks"),
         Block::Text(text) => {
             if price == Price::Texts {
                 match original {
@@ -349,7 +359,9 @@ fn fill_reply(
             if price == Price::Summaries {
                 match block {
                     Block::Result { summary, .. } => *summary = budget.text(b"accepted"),
-                    Block::Text(_) | Block::Opaque { .. } | Block::Call(_) => unreachable!("retained result block"),
+                    Block::Text(_) | Block::Thinking(_) | Block::Opaque { .. } | Block::Call(_) => {
+                        unreachable!("retained result block")
+                    }
                 }
             }
             true

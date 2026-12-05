@@ -354,7 +354,7 @@ fn changing_tasks_detail_discards_the_old_selection_reads() {
     let mut task = document(PROJECT, FIRST);
     task.requester = c::Requester::Task(REQUESTER);
     let out = w.deliver(first, c::Delivery::Task(Box::new(task)));
-    let activity = selection_read(&out, &c::Read::Activity { task: FIRST, before: None });
+    let activity = selection_read(&out, &c::Read::Activity { task: FIRST, before: None, thinking: true });
     let reference = selection_read(&out, &c::Read::Task { task: REQUESTER });
     let address = picked_task_address(Some(NEXT));
     let out = w.go(address.clone());
@@ -388,7 +388,7 @@ fn replacing_tasks_mode_keeps_the_census_and_activity_read() {
     let mut task = document(PROJECT, SELECTED);
     task.activity = 0;
     let out = w.deliver(watch, c::Delivery::Task(Box::new(task)));
-    let activity = selection_read(&out, &c::Read::Activity { task: SELECTED, before: None });
+    let activity = selection_read(&out, &c::Read::Activity { task: SELECTED, before: None, thinking: true });
     for (from, to) in [(&compact, &raw), (&raw, &compact)] {
         let out = w.step(Event::Act { action: Action::Pages(Act::TasksRaw) });
         let mut shown = None;

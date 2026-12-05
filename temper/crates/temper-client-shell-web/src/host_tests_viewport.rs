@@ -70,7 +70,7 @@ impl World {
     }
 
     fn reading(&self, before: Option<c::Cursor>) -> Token {
-        let expected = Readable::Jig(c::Read::Activity { task: TASK, before });
+        let expected = Readable::Jig(c::Read::Activity { task: TASK, before, thinking: true });
         self.host
             .out
             .iter()

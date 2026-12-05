@@ -483,7 +483,7 @@ fn scenario_run_offsets_cut_names_and_activity() {
             Wall::EPOCH,
             Change::Source(Source {
                 party: REQUESTER,
-                read: Read::Activity { task: 8, before: None },
+                read: Read::Activity { task: 8, before: None, thinking: false },
                 rows: Rows::Activity(vec![turn_event(
                     1,
                     second,
@@ -507,7 +507,9 @@ fn scenario_run_offsets_cut_names_and_activity() {
         }),
         Some(1)
     );
-    engine.read(at(2), REQUESTER_SIGN_IN, Token::new(2), Read::Activity { task: 8, before: None }).expect("activity");
+    engine
+        .read(at(2), REQUESTER_SIGN_IN, Token::new(2), Read::Activity { task: 8, before: None, thinking: false })
+        .expect("activity");
     assert_eq!(engine.poll(at(10_000_001)).len(), 0);
     let up = engine.poll(at(10_000_002));
     assert!(
@@ -521,7 +523,7 @@ fn scenario_all_read_shapes_and_reverse_activity() {
     setup.bounds.rows = 1;
     setup.truth.sources.push(Source {
         party: REQUESTER,
-        read: Read::Activity { task: 8, before: None },
+        read: Read::Activity { task: 8, before: None, thinking: false },
         rows: Rows::Activity(
             (0..3)
                 .map(|position| DecodedActivityLine {
@@ -540,7 +542,12 @@ fn scenario_all_read_shapes_and_reverse_activity() {
     let mut cursor = None;
     for position in (0..3).rev() {
         engine
-            .read(Time::ZERO, REQUESTER_SIGN_IN, Token::new(10 + position), Read::Activity { task: 8, before: cursor })
+            .read(
+                Time::ZERO,
+                REQUESTER_SIGN_IN,
+                Token::new(10 + position),
+                Read::Activity { task: 8, before: cursor, thinking: false },
+            )
             .expect("reverse page");
         let up = engine.poll(Time::ZERO);
         let Up::Read { terminal: ReadResult::Value(ReadValue::Activity(page)), .. } = &up[0] else {

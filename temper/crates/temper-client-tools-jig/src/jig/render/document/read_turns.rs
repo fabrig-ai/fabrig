@@ -2,6 +2,7 @@
 use skein_json::writer::Encoder;
 pub(super) fn encode_block(value: &jig_client::contract::Block, out: &mut Encoder, budget: &mut super::Cut) {
     match value {
+        jig_client::contract::Block::Thinking(_) => {}
         jig_client::contract::Block::Text(field_0) => {
             out.object_start();
             out.key(b"text");

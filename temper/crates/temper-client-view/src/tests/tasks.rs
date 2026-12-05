@@ -648,7 +648,7 @@ fn initial_activity_in(w: &mut World, task: c::Task, raw: bool) -> Token {
     let watch = detail_watch(&w.go(address));
     let out = w.deliver(watch, c::Delivery::Task(Box::new(task)));
     assert_eq!(out.len(), 1, "running task starts the committed reader, not a live run watch");
-    take_read(&out, &c::Read::Activity { task: 19, before: None })
+    take_read(&out, &c::Read::Activity { task: 19, before: None, thinking: true })
 }
 
 #[test]
@@ -1088,7 +1088,7 @@ fn tasks_raw_joins_earlier_input_without_displacing_the_retained_turn() {
     assert_eq!(crate::href(&mut view, open).as_deref(), Some(b"/tasks/19".as_slice()));
     let earlier = take_read(
         &w.press(&mut view, Role::Button, b"Earlier turns"),
-        &c::Read::Activity { task: 19, before: Some(earlier) },
+        &c::Read::Activity { task: 19, before: Some(earlier), thinking: true },
     );
     assert_eq!(turn_ids(w.shown(&mut view)), turns, "earlier read leaves the current turns drawn");
     let more = c::Cursor::new(b"one more".as_slice().into(), 64).unwrap();
@@ -1105,7 +1105,7 @@ fn tasks_raw_joins_earlier_input_without_displacing_the_retained_turn() {
     assert!(!contains(tree, b"An outgoing notice"));
     let earlier = take_read(
         &w.press(&mut view, Role::Button, b"Earlier turns"),
-        &c::Read::Activity { task: 19, before: Some(more) },
+        &c::Read::Activity { task: 19, before: Some(more), thinking: true },
     );
     w.answer(earlier, page(&[oldest], None));
     let tree = w.shown(&mut view);
@@ -1114,7 +1114,7 @@ fn tasks_raw_joins_earlier_input_without_displacing_the_retained_turn() {
     assert!(!has_style(tree, crate::look::TASKS_TRANSCRIPT_TAIL));
     let newer = take_read(
         &w.press(&mut view, Role::Button, b"Later turns"),
-        &c::Read::ActivityBeside { task: 19, position: 65, side: c::Side::Later },
+        &c::Read::ActivityBeside { task: 19, position: 65, side: c::Side::Later, thinking: true },
     );
     w.answer(newer, page(&[last], None));
     let tree = w.shown(&mut view);

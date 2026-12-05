@@ -126,6 +126,14 @@ pub fn spend_page(record: w::SpendPage, limits: &Limits) -> Result<c::SpendPage,
 }
 
 pub fn activity_page(record: w::ActivityPage, limits: &Limits) -> Result<c::ActivityPage, Undecodable> {
+    activity_page_selected(record, limits, false)
+}
+
+pub(crate) fn activity_page_selected(
+    record: w::ActivityPage,
+    limits: &Limits,
+    thinking: bool,
+) -> Result<c::ActivityPage, Undecodable> {
     if u64::from(match record.measure(limits.wire()) {
         Ok(size) => size,
         Err(problem) => return Err(classify(problem)),
@@ -133,15 +141,15 @@ pub fn activity_page(record: w::ActivityPage, limits: &Limits) -> Result<c::Acti
     {
         return Err(Undecodable::TooLarge);
     }
-    match activity_page_fields(&record, limits) {
+    match activity_page_fields(&record, limits, thinking) {
         Ok(value) => Ok(value),
         Err(problem) => Err(classify(problem)),
     }
 }
 
 /// An archived turn its page carries, within the archive's byte bound and the page's `turn_text`.
-pub(crate) fn carried_turn_fields(value: &[u8], limits: &Limits) -> c::TurnRead {
-    super::turn::decode(value, limits.archived_turn(), false)
+pub(crate) fn carried_turn_fields(value: &[u8], limits: &Limits, thinking: bool) -> c::TurnRead {
+    super::turn::decode(value, limits.archived_turn(), super::turn::Decode::Conversation { thinking })
 }
 
 pub(crate) fn task_page(value: w::TaskPage, limits: &Limits) -> Result<c::TaskPage, Undecodable> {

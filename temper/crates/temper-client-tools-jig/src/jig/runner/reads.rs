@@ -218,7 +218,7 @@ fn start_overview(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut r
                 watch(runner, &mut reading, 3, c::Subject::Tree { task, window: env.limits.rows }, out);
             }
             if number(&reading.called.call, 2).is_some() {
-                read(runner, &mut reading, 2, c::Read::Activity { task, before: None }, out);
+                read(runner, &mut reading, 2, c::Read::Activity { task, before: None, thinking: false }, out);
             }
             if value(&reading.called.call, 3).is_some() {
                 watch(runner, &mut reading, 4, c::Subject::Run { task, turn: None, offset: 0 }, out);
@@ -253,9 +253,10 @@ fn start_detail(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut rea
     let task = number(&reading.called.call, 0).unwrap_or(0);
     match reading.called.call.tool {
         4 | rows::ROLE_TALK_AT => thread_start(runner, env, &mut reading, task, out),
-        5 => {
+        rows::ACTIVITY_AT => {
             let before = cursor(&reading.called.call, 1);
-            read(runner, &mut reading, 1, c::Read::Activity { task, before }, out);
+            let thinking = runner.activity_thinking.is_some() && reading.called.json;
+            read(runner, &mut reading, 1, c::Read::Activity { task, before, thinking }, out);
         }
         rows::ROLE_LIST_AT => {
             let Some(me) = super::acts::me(runner, client) else { return };
