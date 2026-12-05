@@ -581,7 +581,7 @@ fn engine_output(
     match output {
         core::Request::Write(write) => return Some(write),
         core::Request::Held(Peer::Party(output)) => held::party_held(domain, env, decision, output),
-        core::Request::Now(Peer::Party(output)) => now::party_now(domain, output),
+        core::Request::Now(Peer::Party(output)) => now::party_now(domain, env, decision, output),
         core::Request::Now(Peer::Application(report)) => application::now(domain, env, decision, report),
         core::Request::Held(Peer::Application(report)) => application::held(domain, env, decision, report),
         core::Request::Held(Peer::Resume(resume)) => {
@@ -659,7 +659,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             return;
         }
         let Some(work) = domain.work.pop() else {
-            if domain.ready() && forge_route::form_landings(domain, env) {
+            if domain.ready() && (forge_route::form_landings(domain, env) || playground::advance(domain, env)) {
                 continue;
             }
             break;

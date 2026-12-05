@@ -374,6 +374,13 @@ pub fn start_failure_to_domain(record: temper_client_protocol_wire::v1::StartFai
         temper_client_protocol_wire::v1::StartFailure::Account => crate::forge::playground::StartFailure::Account,
         temper_client_protocol_wire::v1::StartFailure::Adoption => crate::forge::playground::StartFailure::Adoption,
         temper_client_protocol_wire::v1::StartFailure::NotConnected => crate::forge::playground::StartFailure::NotConnected,
+        temper_client_protocol_wire::v1::StartFailure::Prelude(held) => {
+            let temper_client_protocol_wire::v1::PreludeFailed { act: field_000000 } = held;
+            crate::forge::playground::StartFailure::Prelude {
+                act: field_000000
+            }
+        },
+        temper_client_protocol_wire::v1::StartFailure::History => crate::forge::playground::StartFailure::History,
     }
 }
 

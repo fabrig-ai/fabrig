@@ -49,7 +49,7 @@ pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             let to = skein_lib::ReplyTo::new(right);
             if domain.playground_calls.awaiting(&right) {
                 let outcome = domain.forge.application_answer(token);
-                super::playground::adopted(domain, right, outcome);
+                super::playground::applied(domain, right, outcome);
             } else if !super::publication::reply_pending(domain, env, decision, token, right) {
                 emit(
                     decision,

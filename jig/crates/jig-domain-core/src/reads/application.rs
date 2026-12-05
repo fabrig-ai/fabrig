@@ -10,7 +10,7 @@ use jig_domain_people::DEPLOYMENT;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Set};
 
-pub(crate) fn facts(core: &Core, read: Read) -> Facts {
+pub(crate) fn facts(core: &Core, tree_tasks: u32, read: Read) -> Facts {
     match read {
         Read::PersonAccount { party, account, charter } => Facts::PersonAccount(choice(core, party, account, charter)),
         Read::ProjectlessTasks { charter } => {
@@ -43,6 +43,15 @@ pub(crate) fn facts(core: &Core, read: Read) -> Facts {
                 }
             }
             Facts::DeploymentAccount(held)
+        }
+        Read::CreatingAuthority { project, party } => {
+            let mut authority = None;
+            if let Some(role) = core.people.role(party, project)
+                && core.authority.role(project, role.number()).is_some()
+            {
+                authority = Some(Box::new(core.creating_authority(project, party, role, tree_tasks)));
+            }
+            Facts::CreatingAuthority(authority)
         }
         Read::TaskContext { task } => {
             let context = if core.start_opened() { core.tasks.task_context(task) } else { None };

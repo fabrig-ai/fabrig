@@ -16,10 +16,17 @@ pub struct Context {
     pub key: [u8; 16],
     pub carried: Option<core::Carried>,
 }
+#[derive(Clone, Copy, Hash, Debug)]
+pub struct Signer {
+    pub sign_in: u64,
+    pub party: u64,
+    pub key: [u8; 16],
+}
 #[derive(Hash, Debug)]
 pub struct Start {
     pub request: Token,
     pub forge: u16,
+    pub signer: Signer,
     pub account: Option<u32>,
     pub project: Option<u32>,
 }
@@ -29,12 +36,13 @@ pub enum Reply {
     Project,
     Uses,
     Adoption,
+    Prelude,
     Reset { key: [u8; 16], act: forge::ResetAct },
 }
 
 #[derive(Hash, Debug)]
 pub struct Calls {
-    contexts: Map<Token, Context>,
+    contexts: Map<Token, (Context, u64)>,
     start: Option<Start>,
     replies: Map<Token, (Option<Token>, Reply)>,
     next_reply: u64,
@@ -49,11 +57,7 @@ impl Calls {
             next_reply: u64::MAX,
         }
     }
-    #[must_use]
-    pub fn context(&self, request: &Token) -> Option<&Context> {
-        self.contexts.get(request)
-    }
-    pub fn context_mut(&mut self, request: &Token) -> Option<&mut Context> {
+    pub fn context_mut(&mut self, request: &Token) -> Option<&mut (Context, u64)> {
         self.contexts.get_mut(request)
     }
     #[must_use]
@@ -73,10 +77,11 @@ impl Calls {
         self.start.take()
     }
     pub fn take_context(&mut self, request: &Token) -> Option<Context> {
-        self.contexts.remove(request)
+        let (context, _) = self.contexts.remove(request)?;
+        Some(context)
     }
-    pub fn stage(&mut self, request: Token, context: Context) {
-        self.contexts.insert(request, context).expect("bounded playground starts");
+    pub fn stage(&mut self, request: Token, context: Context, party: u64) {
+        self.contexts.insert(request, (context, party)).expect("bounded playground starts");
     }
     #[must_use]
     pub fn full(&self) -> bool {
@@ -97,85 +102,13 @@ impl Calls {
     pub fn reply_to(&mut self, phase: Reply) -> ReplyTo {
         let token = self.next_reply("playground reply sequence");
         let request = match phase {
-            Reply::Account | Reply::Project | Reply::Uses | Reply::Adoption => {
+            Reply::Account | Reply::Project | Reply::Uses | Reply::Adoption | Reply::Prelude => {
                 Some(self.start.as_ref().expect("active start").request)
             }
             Reply::Reset { .. } => None,
         };
         self.replies.insert(token, (request, phase)).expect("bounded playground replies");
         ReplyTo::new(token)
-    }
-}
-
-pub fn fail(calls: &mut Calls, work: &mut Queue<Work>, why: forge::StartFailure) {
-    calls.start = None;
-    work.push(Work::Forge(forge::Event::PlaygroundFailed { why }));
-}
-
-pub fn adopted(calls: &mut Calls, work: &mut Queue<Work>, token: Token, outcome: Option<forge::Answered>) {
-    let (request, phase) = calls.replies.remove(&token).expect("adoption reply");
-    let Some(start) = &calls.start else { return };
-    if request != Some(start.request) {
-        return;
-    }
-    match phase {
-        Reply::Adoption => {}
-        Reply::Account | Reply::Project | Reply::Uses | Reply::Reset { .. } => unreachable!("adoption reply"),
-    }
-    let success = match outcome {
-        Some(forge::Answered::Adopt(forge::ApplicationOutcome::Adopted(_))) => true,
-        Some(
-            forge::Answered::Adopt(
-                forge::ApplicationOutcome::Work(_)
-                | forge::ApplicationOutcome::Opened { .. }
-                | forge::ApplicationOutcome::OpenRefused(_)
-                | forge::ApplicationOutcome::WaysPushed(_)
-                | forge::ApplicationOutcome::WaysWriting(_)
-                | forge::ApplicationOutcome::WaysWriteFailed(_)
-                | forge::ApplicationOutcome::OfferLanding { .. }
-                | forge::ApplicationOutcome::OfferStarted { .. }
-                | forge::ApplicationOutcome::LandRefused { .. }
-                | forge::ApplicationOutcome::Follow(_)
-                | forge::ApplicationOutcome::CoreRefused(_)
-                | forge::ApplicationOutcome::ForgeRefused(_)
-                | forge::ApplicationOutcome::MakeKept
-                | forge::ApplicationOutcome::MakeRefused(_),
-            )
-            | forge::Answered::Tier(_)
-            | forge::Answered::Follow(_)
-            | forge::Answered::Make(_)
-            | forge::Answered::SetUp(_)
-            | forge::Answered::Device(_)
-            | forge::Answered::SetDial(_)
-            | forge::Answered::Overturn(_)
-            | forge::Answered::FileFinding(_)
-            | forge::Answered::HandFinding(_)
-            | forge::Answered::TriageFinding(_)
-            | forge::Answered::Looked(_)
-            | forge::Answered::Dismiss(_)
-            | forge::Answered::Attend(_)
-            | forge::Answered::RemoveForge(_)
-            | forge::Answered::StartPlayground(_)
-            | forge::Answered::EndPlayground(_)
-            | forge::Answered::Connect(_)
-            | forge::Answered::Install(_)
-            | forge::Answered::LinkAccount(_)
-            | forge::Answered::Accept(_)
-            | forge::Answered::Reachable(_)
-            | forge::Answered::Work(_)
-            | forge::Answered::WaysRefused { .. },
-        )
-        | None => false,
-    };
-    if success {
-        if let Some(start) = calls.start.take() {
-            work.push(Work::Forge(forge::Event::PlaygroundMade {
-                project: start.project.expect("project"),
-                account: start.account.expect("account"),
-            }));
-        }
-    } else {
-        fail(calls, work, forge::StartFailure::Adoption);
     }
 }
 
@@ -212,7 +145,9 @@ pub fn acted(
     let (_, phase) = calls.replies.remove(&token).expect("reset reply");
     let (key, act) = match phase {
         Reply::Reset { key, act } => (key, act),
-        Reply::Account | Reply::Project | Reply::Uses | Reply::Adoption => unreachable!("reset act reply"),
+        Reply::Account | Reply::Project | Reply::Uses | Reply::Adoption | Reply::Prelude => {
+            unreachable!("reset act reply")
+        }
     };
     let (keep, why) = match outcome {
         people::Outcome::Again(_) => (true, None),

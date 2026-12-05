@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x72, 0x79, 0x8a, 0x9b, 0x1d, 0x13, 0xca, 0xb6, 0x90, 0xe7, 0xb6, 0x2f, 0x21, 0x02, 0xac, 0x2d, 0x93, 0xdb, 0x71,
-    0x4c, 0x75, 0x05, 0x73, 0xea, 0x1c, 0x3d, 0x2f, 0x40, 0xe6, 0x59, 0xa8, 0xd2,
+    0x1e, 0x27, 0x12, 0xbc, 0x17, 0x3b, 0x92, 0xe3, 0x59, 0x92, 0xda, 0xe7, 0x7e, 0x99, 0xe3, 0x8d, 0x73, 0x5a, 0xe9,
+    0x0e, 0x7f, 0xdf, 0x2b, 0xf7, 0x54, 0x55, 0x27, 0x7a, 0x15, 0x51, 0x13, 0x7a,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -153,6 +153,7 @@ pub struct Limits {
     pub ways_batch_read_default_some: u32,
     pub ways_batch_read_files: u32,
     pub group_failed_why: u32,
+    pub prelude_failed_act: u32,
     pub set_up_failed_why: u32,
     pub connected_login: u32,
     pub stopped_reason: u32,
@@ -639,6 +640,7 @@ pub const CEILINGS: Limits = Limits {
     ways_batch_read_default_some: 32,
     ways_batch_read_files: 62,
     group_failed_why: 256,
+    prelude_failed_act: 256,
     set_up_failed_why: 256,
     connected_login: 1_024,
     stopped_reason: 1_024,
@@ -1125,6 +1127,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "ways_batch_read_default_some",
     "ways_batch_read_files",
     "group_failed_why",
+    "prelude_failed_act",
     "set_up_failed_why",
     "connected_login",
     "stopped_reason",
@@ -1615,6 +1618,7 @@ impl Limits {
             self.ways_batch_read_default_some,
             self.ways_batch_read_files,
             self.group_failed_why,
+            self.prelude_failed_act,
             self.set_up_failed_why,
             self.connected_login,
             self.stopped_reason,
@@ -2106,6 +2110,7 @@ impl Limits {
             ways_batch_read_default_some: self.ways_batch_read_default_some.min(most),
             ways_batch_read_files: self.ways_batch_read_files.min(most),
             group_failed_why: self.group_failed_why.min(most),
+            prelude_failed_act: self.prelude_failed_act.min(most),
             set_up_failed_why: self.set_up_failed_why.min(most),
             connected_login: self.connected_login.min(most),
             stopped_reason: self.stopped_reason.min(most),
@@ -2605,6 +2610,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WAYS_BATCH_READ_DEFAULT,
     paths::WAYS_BATCH_READ_FILES,
     paths::GROUP_FAILED_WHY,
+    paths::PRELUDE_FAILED_ACT,
     paths::SET_UP_FAILED_WHY,
     paths::CONNECTED_LOGIN,
     paths::STOPPED_REASON,
@@ -3565,6 +3571,8 @@ pub mod paths {
     pub const START_REFUSED_TAIL: Path = Path::new("StartRefused (tail)");
     pub const GROUP_FAILED_WHY: Path = Path::new("GroupFailed.why");
     pub const GROUP_FAILED_TAIL: Path = Path::new("GroupFailed (tail)");
+    pub const PRELUDE_FAILED_ACT: Path = Path::new("PreludeFailed.act");
+    pub const PRELUDE_FAILED_TAIL: Path = Path::new("PreludeFailed (tail)");
     pub const START_FAILURE_TAG: Path = Path::new("StartFailure (tag)");
     pub const START_FAILED_WHY: Path = Path::new("StartFailed.why");
     pub const START_FAILED_TAIL: Path = Path::new("StartFailed (tail)");
@@ -17009,6 +17017,56 @@ impl Record for GroupFailed {
     }
 }
 
+// Type: PreludeFailed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PreludeFailed {
+    pub act: Box<[u8]>,
+}
+
+// Record: PreludeFailed.
+impl PreludeFailed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, prelude_failed_act) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for PreludeFailed {
+    type Limits = Limits;
+    const TAIL: Path = paths::PRELUDE_FAILED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PreludeFailed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PreludeFailed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.prelude_failed_act.min(CEILINGS.prelude_failed_act) }, &self.act, limits, out, paths::PRELUDE_FAILED_ACT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            act: field::read(field::Bytes { limit: limits.prelude_failed_act.min(CEILINGS.prelude_failed_act) }, limits, reader, paths::PRELUDE_FAILED_ACT)?,
+        })
+    }
+}
+
 // Type: StartFailure.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum StartFailure {
@@ -17016,6 +17074,8 @@ pub enum StartFailure {
     Account,
     Adoption,
     NotConnected,
+    Prelude(PreludeFailed),
+    History,
 }
 
 // Record: StartFailure.
@@ -17025,7 +17085,9 @@ impl StartFailure {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Named("PreludeFailed"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -17059,6 +17121,8 @@ impl Record for StartFailure {
             Self::Account => field::put(out, &[1], paths::START_FAILURE_TAG),
             Self::Adoption => field::put(out, &[2], paths::START_FAILURE_TAG),
             Self::NotConnected => field::put(out, &[3], paths::START_FAILURE_TAG),
+            Self::Prelude(value) => { field::put(out, &[4], paths::START_FAILURE_TAG)?; value.write(limits, out) },
+            Self::History => field::put(out, &[5], paths::START_FAILURE_TAG),
         }
     }
 
@@ -17069,7 +17133,9 @@ impl Record for StartFailure {
             1 => Ok(Self::Account),
             2 => Ok(Self::Adoption),
             3 => Ok(Self::NotConnected),
-            4..=u8::MAX => Err(Problem { path: paths::START_FAILURE_TAG, reason: skein_codec::Reason::Tag }),
+            4 => Ok(Self::Prelude(PreludeFailed::read(limits, reader)?)),
+            5 => Ok(Self::History),
+            6..=u8::MAX => Err(Problem { path: paths::START_FAILURE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -45938,6 +46004,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "PlaygroundState", nodes: PlaygroundState::SHAPE },
     skein_codec::bounds::Declaration { name: "PrefixGate", nodes: PrefixGate::SHAPE },
     skein_codec::bounds::Declaration { name: "PrefixJudgement", nodes: PrefixJudgement::SHAPE },
+    skein_codec::bounds::Declaration { name: "PreludeFailed", nodes: PreludeFailed::SHAPE },
     skein_codec::bounds::Declaration { name: "ProgramEnvironmentAnswer", nodes: ProgramEnvironmentAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "ProjectAreas", nodes: ProjectAreas::SHAPE },
     skein_codec::bounds::Declaration { name: "ProjectClasses", nodes: ProjectClasses::SHAPE },
@@ -46263,6 +46330,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.ways_batch_read_default_some,
     CEILINGS.ways_batch_read_files,
     CEILINGS.group_failed_why,
+    CEILINGS.prelude_failed_act,
     CEILINGS.set_up_failed_why,
     CEILINGS.connected_login,
     CEILINGS.stopped_reason,

@@ -1,4 +1,5 @@
 //! Playground acts and restart reset (temper/docs/design/protocol/setup/playground.md).
+pub(crate) mod history;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_people as people;
@@ -118,7 +119,7 @@ fn application(d: &mut Driver, sign_in: u64, number: u8, ask: forge::Ask, carry:
         carried: carry.then_some(core::Carried { number: u64::from(number), digest: [7; 32] }),
     }));
 }
-fn start(d: &mut Driver, sign_in: u64) {
+pub(super) fn start(d: &mut Driver, sign_in: u64) {
     application(d, sign_in, 81, forge::Ask::StartPlayground, true);
     d.settle();
     d.send(engine::Event::Forge(Box::new(forge::Event::Connection {
@@ -127,7 +128,7 @@ fn start(d: &mut Driver, sign_in: u64) {
     })));
     d.settle();
 }
-fn row(d: &Driver) -> Option<forge::Playground> {
+pub(super) fn row(d: &Driver) -> Option<forge::Playground> {
     d.store.rows.values().find_map(|record| {
         if let engine::Record::Forge { row } = record
             && let forge::Stored::Playground(row) = row.as_ref()
@@ -165,7 +166,7 @@ fn finish_forge_removal(d: &mut Driver) {
 }
 // A running playground resets on restart (temper/docs/design/protocol/setup/playground.md); settle its removal
 // before the retained-row oracle takes the story's final snapshot.
-fn end(d: &mut Driver, sign_in: u64) {
+pub(super) fn end(d: &mut Driver, sign_in: u64) {
     application(d, sign_in, 82, forge::Ask::EndPlayground, false);
     d.settle();
     finish_forge_removal(d);

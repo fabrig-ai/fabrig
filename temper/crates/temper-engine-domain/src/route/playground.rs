@@ -1,18 +1,24 @@
 //! The person's playground acts and the deployment's reset (temper/docs/design/protocol/setup/playground.md).
 use super::{Decision, Delivery, Domain, Env, Limits, Work, applications, core, emit, forge, people};
 use alloc::boxed::Box;
+
+mod prelude;
 use jig_domain_contract::{
     ops::{Act, Actor, Op},
     requests::ApplicationScope,
 };
 use jig_domain_core::engine::application;
+#[expect(unused_imports, reason = "the arrival observer uses this seam after the prelude")]
+pub(crate) use prelude::ArrivalAttempt;
+pub(crate) use prelude::History;
+pub(crate) use prelude::{arrived, arriving};
 use skein_lib::{ReplyTo, Token};
 
 /// Temper's chat template (temper/docs/design/protocol/configuration/README.md, 2).
 const CHAT_TEMPLATE: u32 = 1;
 
 use temper_engine_domain_settings::playground;
-pub(crate) use temper_engine_domain_settings::playground::{Context, Reply, Start};
+pub(crate) use temper_engine_domain_settings::playground::{Context, Reply, Signer, Start};
 
 fn reply_to(domain: &mut Domain, phase: Reply) -> ReplyTo {
     domain.playground_calls.reply_to(phase)
@@ -48,10 +54,11 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     if domain.playground_calls.start().is_some() {
         return;
     }
-    let Some(context) = domain.playground_calls.context_mut(&request) else { return };
+    let Some((context, party)) = domain.playground_calls.context_mut(&request) else { return };
+    let signer = Signer { sign_in: context.sign_in, key: context.key, party: *party };
     let carried = context.carried.take();
     let account = held_account(domain, env);
-    domain.playground_calls.begin(Start { request, forge, account, project: None });
+    domain.playground_calls.begin(Start { request, forge, signer, account, project: None });
     if account.is_some() {
         if let Some(carried) = carried {
             emit(decision, &env.limits, Delivery::CarriedUnused { number: carried.number });
@@ -92,9 +99,8 @@ fn act(
     carrying: Option<core::Carrying>,
 ) {
     let start = domain.playground_calls.start().expect("active start");
-    let context = domain.playground_calls.context(&start.request).expect("start envelope");
-    let sign_in = context.sign_in;
-    let key = key(context.key, purpose);
+    let sign_in = start.signer.sign_in;
+    let key = key(start.signer.key, purpose);
     let reply_to = reply_to(domain, phase);
     domain.work.push(Work::Engine(jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
         act: Box::new(Act::one(Actor::Party { reply: reply_to, sign_in, key }, scope, op)),
@@ -125,7 +131,10 @@ fn project(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     );
 }
 fn fail(domain: &mut Domain, why: forge::StartFailure) {
-    playground::fail(&mut domain.playground_calls, &mut domain.work, why);
+    if let Some(start) = domain.playground_calls.take_start() {
+        domain.playground_history = None;
+        domain.work.push(Work::Forge(forge::Event::PlaygroundFailed { request: start.request, why }));
+    }
 }
 pub(crate) fn reply(
     domain: &mut Domain,
@@ -135,8 +144,7 @@ pub(crate) fn reply(
     reply: people::Reply,
 ) {
     let (request, phase) = domain.playground_calls.take_reply(&token).expect("playground reply");
-    let Some(start) = domain.playground_calls.start() else { return };
-    if request != Some(start.request) {
+    if !live(domain, request) {
         return;
     }
     let outcome = match reply {
@@ -189,7 +197,9 @@ pub(crate) fn reply(
                 fail(domain, forge::StartFailure::Account);
             }
         }
-        Reply::Adoption | Reply::Reset { .. } => unreachable!("people start reply"),
+        Reply::Adoption => fail(domain, forge::StartFailure::Adoption),
+        Reply::Prelude => prelude::person(domain, outcome),
+        Reply::Reset { .. } => unreachable!("people start reply"),
     }
 }
 fn adopt(domain: &mut Domain) {
@@ -197,9 +207,8 @@ fn adopt(domain: &mut Domain) {
     let project = start.project.expect("playground project");
     let forge = start.forge;
     let host = domain.forge.record(forge).expect("playground forge").place.api.host.clone();
-    let context = domain.playground_calls.context(&start.request).expect("start envelope");
-    let sign_in = context.sign_in;
-    let key = key(context.key, b"adoption");
+    let sign_in = start.signer.sign_in;
+    let key = key(start.signer.key, b"adoption");
     let story = &domain.forge.playground_config().expect("configured playground").story;
     let adoption = forge::Adoption {
         project,
@@ -228,20 +237,48 @@ fn adopt(domain: &mut Domain) {
         crate::Application::Forge(forge::Ask::Adopt(adoption)),
     );
 }
-pub(crate) fn adopted(domain: &mut Domain, token: Token, outcome: Option<forge::Answered>) {
-    playground::adopted(&mut domain.playground_calls, &mut domain.work, token, outcome);
+fn live(domain: &Domain, request: Option<Token>) -> bool {
+    let Some(start) = domain.playground_calls.start() else { return false };
+    request == Some(start.request) && domain.forge.playground_request() == request
 }
+
+pub(crate) fn applied(domain: &mut Domain, token: Token, answer: Option<forge::Answered>) {
+    let (request, phase) = domain.playground_calls.take_reply(&token).expect("playground application reply");
+    if !live(domain, request) {
+        return;
+    }
+    match phase {
+        Reply::Adoption => {
+            if let Some(forge::Answered::Adopt(forge::ApplicationOutcome::Adopted(_))) = answer {
+                prelude::adopted(domain);
+            } else {
+                fail(domain, forge::StartFailure::Adoption);
+            }
+        }
+        Reply::Prelude => prelude::application(domain, answer),
+        Reply::Account | Reply::Project | Reply::Uses | Reply::Reset { .. } => {
+            unreachable!("playground application reply")
+        }
+    }
+}
+
+pub(crate) fn advance(domain: &mut Domain, env: &Env<Limits>) -> bool {
+    if let Some(start) = domain.playground_calls.start()
+        && Some(start.request) != domain.forge.playground_request()
+    {
+        domain.playground_calls.finish();
+        domain.playground_history = None;
+        return false;
+    }
+    !domain.stopping && !domain.settling.active() && prelude::advance(domain, env)
+}
+
 pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, request: Token, success: bool) {
     if let Some(context) = domain.playground_calls.take_context(&request)
         && success
         && let Some(carried) = context.carried
     {
         emit(decision, &env.limits, Delivery::CarriedUnused { number: carried.number });
-    }
-    if let Some(start) = domain.playground_calls.start()
-        && start.request == request
-    {
-        domain.playground_calls.finish();
     }
 }
 pub(crate) fn reset(domain: &mut Domain, key: [u8; 16], act: forge::ResetAct) {
@@ -273,10 +310,12 @@ mod tests {
 
     #[test]
     fn late_start_answers_do_not_advance_a_later_start() {
-        for phase in [Reply::Account, Reply::Project, Reply::Uses, Reply::Adoption] {
+        for phase in [Reply::Account, Reply::Project, Reply::Uses, Reply::Adoption, Reply::Prelude] {
             let limits = fixture::limits();
             let mut domain = Domain::new(fixture::config(71), &limits).expect("root fixture");
+            let signer = Signer { sign_in: 3, party: 4, key: [1; 16] };
             domain.playground_calls.begin(Start {
+                signer,
                 request: Token::new(1),
                 forge: 1,
                 account: Some(1),
@@ -284,10 +323,20 @@ mod tests {
             });
             let token = domain.playground_calls.reply_to(phase).into_token();
             let request = Token::new(2);
-            domain.playground_calls.begin(Start { request, forge: 1, account: Some(1), project: Some(2) });
+            domain.playground_calls.begin(Start { request, signer, forge: 1, account: Some(1), project: Some(2) });
             let before = domain.work.len();
             match phase {
-                Reply::Adoption => adopted(&mut domain, token, None),
+                Reply::Adoption => applied(&mut domain, token, None),
+                Reply::Prelude => applied(
+                    &mut domain,
+                    token,
+                    Some(forge::Answered::Work(forge::WorkOutcome::Started {
+                        task: 3,
+                        way: b"goal".as_slice().into(),
+                        source: b"stock".as_slice().into(),
+                        ignored: Box::new([]),
+                    })),
+                ),
                 Reply::Account | Reply::Project | Reply::Uses => {
                     let env = Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits };
                     let mut decision = Decision::decide(&mut domain.journal, &limits.journal);

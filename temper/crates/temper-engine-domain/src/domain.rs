@@ -152,6 +152,7 @@ pub struct Domain {
     pub(crate) milestone_replies: skein_lib::Set<Token>,
     pub(crate) application_carried: Option<jig_domain_core::Carried>,
     pub(crate) application_playground: Option<crate::route::playground::Context>,
+    pub(crate) playground_history: Option<crate::route::playground::History>,
     pub(crate) playground_calls: temper_engine_domain_settings::playground::Calls,
     pub(crate) history_reads: Map<u64, (ReplyTo, u64, forge::history::Query)>,
     pub(crate) next_history_read: u64,
@@ -409,6 +410,19 @@ impl Domain {
     #[must_use]
     pub const fn test_engine(&self) -> &Engine {
         &self.engine
+    }
+
+    /// The arrival observer's ready-to-observe bindings, exposed to the domain world's assertions.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn test_playground_receipt(&self, name: &[u8]) -> Option<u64> {
+        crate::route::playground::arriving(self)?.task(name)
+    }
+
+    /// Deliver the observer's ready receipt in a domain world without an observer.
+    #[doc(hidden)]
+    pub fn test_playground_arrived(&mut self, request: Token) {
+        crate::route::playground::arrived(self, request);
     }
 
     /// The batch's composed tree for the worlds' checks, without starting a write.
@@ -891,6 +905,7 @@ impl Domain {
             milestone_replies: skein_lib::Set::with_capacity(limits.forge.adoptions),
             application_carried: None,
             application_playground: None,
+            playground_history: None,
             playground_calls: temper_engine_domain_settings::playground::Calls::new(limits.forge.applications),
             history_reads: Map::with_capacity(limits.fleet.calls),
             next_history_read: 0,
