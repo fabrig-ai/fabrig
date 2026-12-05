@@ -1,4 +1,4 @@
-//! Coverage-guided checks of the issuer (skein/docs/design/draft/fuzz-targets.md, 5).
+//! Coverage-guided checks of the issuer (skein/docs/design/oauth/issuer.md, 9).
 
 use std::sync::LazyLock;
 

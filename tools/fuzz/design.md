@@ -1,6 +1,6 @@
 # Fuzz runs
 
-Provisional, 2026-12-05. `tools/fuzz/run` builds the fuzz targets the worlds hold, seeds each corpus, replays the seeds, runs each target for a time, replays and minimises each failure, measures what the corpus reached, and writes a report for the user to route. Written from `skein/docs/design/draft/fuzz-targets.md`, 6. The targets and their checks are the worlds' (`skein/docs/foundation/testing-strategy.md`, 6; `skein/docs/design/net/http/testing.md`, 8; `skein/docs/design/oauth/issuer.md`, 9).
+Provisional, 2026-12-05. `tools/fuzz/run` builds the fuzz targets the worlds hold, seeds each corpus, replays the seeds, runs each target for a time, replays and minimises each failure, measures what the corpus reached, and writes a report for the user to route. Written from `skein/docs/design/draft/archive/fuzz-targets.md`, 6. The targets and their checks are the worlds' (`skein/docs/foundation/testing-strategy.md`, 6; `skein/docs/design/net/http/testing.md`, 8; `skein/docs/design/oauth/issuer.md`, 9).
 
 ## 1. In one page
 
