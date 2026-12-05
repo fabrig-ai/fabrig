@@ -50,3 +50,10 @@ looks for.
     because the referee's parts that watch the terminal client's person
     or keep the links have no place in a visit, and the log's digests
     prove the visitor's answers.
+  - 9: the two tour orders' native walks, Pair on a change then Run a
+    milestone and the reverse, run outside the gate: the default
+    profile's filter in `.config/nextest.toml` leaves them out, because
+    the walk with both orders took the focused run past its wall in
+    `.config/gate/walls.toml` (the user, 2026-12-05). Whiteboard's walk
+    to arrival stays in the gate; a later pass makes the tour walks
+    cheaper and brings them back.
