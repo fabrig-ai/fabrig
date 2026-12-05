@@ -2,11 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [family.md](family.md).
 
-- **Not yet:** 7 and 7.1: the keyed StartTour, script-backed tour read and first chat binding. [in flight: change 35043]
-- **Not yet:** 7.1: advancing from the bound chat's offer, accepted work and milestone records. [in flight: change 35053]
-- **Not yet:** 7.1: the CI steps judged on a goal's own change as well as its closer's landing. [in flight: change 35121]
-- **Not yet:** 7 and 7.1: Home arrival, the browser tour act and draft, refreshing from the shared revision, and sequenced Start over on deployments with a box. [in flight: change 35059]
-- **Not yet:** 7: the self-contained browser playground's fresh Start over and boxless Set up temper. [in flight: change 35061]
 - **Not yet:** 6: the form draws no read-only line on an adopted repository (`temper-client-view/src/forge/page.rs`).
 - **Not yet:** 
   the Board address and reordering remains `../engine.status.md` (Not yet).

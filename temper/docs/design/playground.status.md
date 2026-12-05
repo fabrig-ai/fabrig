@@ -16,9 +16,6 @@ looks for.
  it again. The walk keeps its own checks and writes the log when asked;
  the replays run by hand after recording.
 
-- **Not yet:** 4 and 6: boxless reset to Forge and the embedded guide's fresh-world replay. [in flight: change 35061]
-- **Not yet:** 5.2 and 9: both native tour orders through the guide, including the milestone's completed brief. [in flight: change 35067]
-- **Not yet:** 9 and 10: the browser's pair tour walk through landing with replay and setup. [in flight: change 35068]
 - **Not yet:** 9 and 10: a passing run of the pair walk in Chromium, measured and reported after landing as the browser tier runs.
 - **Not yet:**
   - 6: the playground forge's links shown as text.

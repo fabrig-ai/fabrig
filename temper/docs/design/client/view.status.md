@@ -7,7 +7,6 @@
 
 
 - **Not yet:** 6: the *dated* form, `TimeForm::Dated` [in flight: change 784].
-- **Not yet:** 1: the guide and tag instead of the playground banner. [in flight: change 35060]
 - **Departs:** 1: at 760 px and under, `temper.css` hides the accounts'
   banner on every chat's page and `NewChat`
   (`#app:has(> .temper-session) > .temper-accounts`), where the section draws
