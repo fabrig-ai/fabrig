@@ -20,11 +20,17 @@ pub const ATTEND: skein_lib::Duration = skein_lib::Duration::from_secs(30);
 pub const NOTICE: skein_lib::Duration = skein_lib::Duration::from_secs(6);
 
 #[must_use]
+pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<skein_ui::Limits> {
+    for_columns(domain, view, field, u16::MAX)
+}
+
+/// The tree's bound when the host never reports more than `columns` to the TUI.
+#[must_use]
 #[expect(
     clippy::too_many_lines,
     reason = "the frame limits account for the signing, launchpad and conversation screens together"
 )]
-pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<skein_ui::Limits> {
+pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns: u16) -> Option<skein_ui::Limits> {
     // SignInFull is the longest borrowed line: its literals, ten count digits
     // and two thirteen-byte moments fit in 256 bytes. The other borrowed
     // phrases are shorter. Own phrases derive their capacities from the table.
@@ -129,7 +135,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .checked_add(offer_text)?
         .checked_add(project_text)?
         .checked_add(path)?;
-    let copy = copy_room(domain, &forge)?;
+    let copy = copy_room(domain, &forge, u32::from(columns))?;
     let screens = skein_ui::Limits {
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
         // the field, ContentInfo and its paragraph and status text pairs.
@@ -165,7 +171,11 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     if skein_ui::valid(&limits) { Some(limits) } else { None }
 }
 
-fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -> Option<skein_ui::Limits> {
+fn copy_room(
+    domain: &Domain,
+    forge: &temper_client_protocol_wire::v1::Limits,
+    columns: u32,
+) -> Option<skein_ui::Limits> {
     // The copy's opening paragraph holds each headline and separator in one node.
     let copy_intro = domain
         .client
@@ -178,7 +188,7 @@ fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -
         .checked_add(forge.copy_answer_exits.checked_mul(forge.chat_exit_headline.checked_add(4)?)?)?;
     // One unbound line per live delegate, plus two nodes each for the opening paragraph and the quiet line part.
     let delegates = domain.client.domain.delegates;
-    let pane = copy_pane_room(forge)?;
+    let pane = copy_pane_room(forge, columns)?;
     let copy_nodes = delegates.checked_add(4)?.checked_add(ACCEPTS)?.checked_add(pane.nodes)?;
     let close_line = domain.client.domain.long_text.checked_add(64)?;
     // The delegate lines, the longer confirmation's head, its numbered choices, and the change hint.
@@ -199,17 +209,18 @@ fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -
 
 // Only one span supplies diff text. Count each possible row including its paint runs, and size the
 // path notes separately: each can hold a list of paths joined into one run (copy.md, 10).
-fn copy_pane_room(forge: &temper_client_protocol_wire::v1::Limits) -> Option<skein_ui::Limits> {
+fn copy_pane_room(forge: &temper_client_protocol_wire::v1::Limits, columns: u32) -> Option<skein_ui::Limits> {
     let wire = temper_client_protocol_wire::v1::CEILINGS;
-    let columns = u32::from(u16::MAX);
     let diff = forge.copy_changes_diff;
     let lines = diff.checked_div(2)?; // A mark and line feed is the shortest diff line.
     let hunks = diff.checked_div(16)?; // "@@ -0,0 +0,0 @@\n".
     let path = wire.copy_changed_file_path;
     let former = forge.copy_renamed_from;
     let files = forge.copy_changes_files;
-    // Decoding invalid UTF-8 may triple the bytes. A hunk may repeat its path and fill the row with rules.
-    let rule = columns.checked_mul(3)?.checked_add(path.checked_mul(3)?)?.checked_add(32)?;
+    // Charge the path's source bytes (even zero-width glyphs survive clipping) and the
+    // fixed label. Each visible cell adds at most three bytes: a rule or cut glyph,
+    // padding, or the extra bytes of a replacement for invalid UTF-8.
+    let rule = columns.checked_mul(3)?.checked_add(path)?.checked_add(32)?;
     let diff_text = diff.checked_mul(3)?.checked_add(lines.checked_mul(24)?)?.checked_add(hunks.checked_mul(rule)?)?;
     let file_row = columns.checked_mul(2)?.checked_add(path.checked_add(former)?.checked_mul(3)?)?.checked_add(64)?;
     let omitted = files.checked_mul(path.checked_mul(3)?.checked_add(5)?)?;
