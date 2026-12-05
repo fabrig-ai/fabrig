@@ -715,8 +715,16 @@ fn long_interrupted_output_renders_in_the_transcript_and_brief() {
     }));
     let line = b"interrupted by a worker restart after 1 s";
     let tail = b"\n... 10 bytes dropped ...\ndone\\x0d\n\nThis call may be run again.";
-    let expected = [line.as_slice(), b"\n", &head, tail].concat();
-    assert_result(returned.clone(), &expected, true);
+    let parts = [line.as_slice(), b"\n", &head, tail];
+    let mut length = 0_usize;
+    for part in parts {
+        length = length.checked_add(part.len()).unwrap();
+    }
+    let mut expected = skein_lib::Writer::new(length);
+    for part in parts {
+        expected.put(part).unwrap();
+    }
+    assert_result(returned.clone(), &expected.finish(), true);
 
     let bytes = encode(&source(&[
         message(smith::Role::Assistant, &[call(b"id")]),
