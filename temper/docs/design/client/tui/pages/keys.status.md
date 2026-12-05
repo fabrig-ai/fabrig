@@ -2,8 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [keys.md](keys.md).
 
-- **Not yet:** 5: the row's keys stand in place of the count and
-  "/needs", not "Tab" [in flight: change 35299].
 
 - **Design departs:** 1 and 3: `/` in the list and `n` on a chat's row
   keep the box's words, where the request has `/` open the commands'

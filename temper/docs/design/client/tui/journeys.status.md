@@ -21,6 +21,3 @@
 - **Not yet:** 9: `role-talk` has no directory, walk or scripts for its
   standing-role conversation and rule proposal. Its starting state
   and acts need client lines; the walk grammar refuses `ctl`.
-- **Not yet:** 9: `launchpad-drawn`'s walk types `/needs`, and
-  `launchpad-chat`'s sees "Start a new chat" on the launchpad [in
-  flight: change 35299].

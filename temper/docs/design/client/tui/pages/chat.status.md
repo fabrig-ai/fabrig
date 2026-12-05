@@ -2,8 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [chat.md](chat.md).
 
-- **Not yet:** 1, *Its commands*: `/chats` and `/tell` still offered,
-  the TUI's own commands after `/chats` [in flight: change 35299].
 
 - **Design departs:** 1, *The working row*, *Where it stands*: the
   user's request of 2026-12-04 has the row sit, once the conversation

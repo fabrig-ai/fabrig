@@ -2,8 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [copy.md](copy.md).
 
-- **Not yet:** 1, *`/new`*: offered on the launchpad, where sent it
-  changes nothing visible [in flight: change 35299].
 
 - **Departs:** 8: on an immediate quit, the terminal clears its attend
   deadline and sends no `Act::Attend { chat, leave: true }`, because
