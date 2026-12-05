@@ -552,6 +552,11 @@ impl Domain {
     pub fn playground(&self) -> Option<&forge::Playground> {
         self.forge.playground()
     }
+    /// The composition's typed playground settings (protocol/setup/playground.md, 2).
+    #[must_use]
+    pub fn playground_config(&self) -> Option<&forge::PlaygroundConfig> {
+        self.forge.playground_config()
+    }
     /// Whether the connector has ended the forge at removal's decision.
     #[must_use]
     pub fn forge_ended(&self, forge: u16) -> bool {

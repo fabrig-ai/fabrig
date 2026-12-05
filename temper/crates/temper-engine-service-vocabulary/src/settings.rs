@@ -3,7 +3,7 @@ use alloc::boxed::Box;
 use skein_lib::{List, Secret};
 
 /// The composed playground story and its scripted provider (temper/docs/design/protocol/setup/playground.md).
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Demo {
     pub provider: u32,
     pub key_file: Box<[u8]>,

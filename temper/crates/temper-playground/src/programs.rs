@@ -331,7 +331,8 @@ pub fn service<H: Harness>(inherited: &Inherited) -> Process<H> {
     let bytes = serde_json::to_vec(&document).expect("deployment JSON");
     let seeds = H::seeds(parameters.seed);
     let files = H::files();
-    let mut agent = H::agent_settings();
+    let mut agent =
+        typed_document.agent.map_or_else(H::agent_settings, documents::configuration::HostedAgent::settings);
     if typed_document["world_settings"]["issuer"].is_string() {
         agent.endpoints = issuer::endpoints();
         // The box's provider offer includes its Claude program choice as well
@@ -404,8 +405,10 @@ pub fn service<H: Harness>(inherited: &Inherited) -> Process<H> {
 #[must_use]
 pub fn agent<H: Harness>(spawn: &Spawn, inherited: &Inherited) -> Process<H> {
     H::spawned(Role::Agent, inherited, b"worker/agent");
-    let profile = H::agent_profile();
-    let mut service = H::agent_llm_address().map_or_else(
+    let hosted = parameters().deployment.agent;
+    let profile = hosted.map_or_else(H::agent_profile, |agent| agent.profile);
+    let address = hosted.map(|agent| agent.address).or_else(H::agent_llm_address);
+    let mut service = address.map_or_else(
         || documents::agent_configuration_for(&profile),
         |address| documents::agent_configuration_at(&profile, address),
     );
