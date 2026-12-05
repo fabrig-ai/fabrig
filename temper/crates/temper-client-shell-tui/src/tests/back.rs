@@ -1,4 +1,5 @@
-//! Returning to the launchpad (temper/docs/design/client/tui/pages/launchpad.md, 7).
+//! Returning to the launchpad (temper/docs/design/client/tui/pages/launchpad.md, 7)
+//! and paging a conversation (temper/docs/design/client/tui/pages/chat.md, 1, Reading back).
 use super::*;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 
@@ -459,6 +460,36 @@ fn page_keys_move_by_the_seated_window_and_stop_at_either_end() {
         assert_eq!(host.view.picked(), Some((row, true)));
         assert!(host.frame().cursor().is_none());
     }
+}
+
+#[test]
+fn paging_a_chat_pins_the_prompt_of_the_turn_being_read() {
+    const REQUEST: &str = "What landed overnight?\nRemember the report.";
+    const PROMPT: &str = "What changed about exports?";
+    const FIRST: &str = "❯ What landed overnight?";
+    const SECOND: &str = "❯ What changed about exports?";
+    let mut host = follow::two_turn_chat(REQUEST, PROMPT);
+    let end = text(&mut host);
+    assert_eq!(end.lines().next(), Some(SECOND), "following the end:\n{end}");
+    let end_scroll = host.focus.scroll;
+    assert!(host.focus.follow);
+
+    for (key, top, at_start) in [
+        (Key::PageUp, SECOND, false),
+        (Key::PageUp, FIRST, false),
+        (Key::PageUp, FIRST, true),
+        (Key::PageDown, FIRST, false),
+        (Key::PageDown, SECOND, false),
+        (Key::PageDown, SECOND, false),
+    ] {
+        empty(&host.report(Report::Key(key.clone())));
+        let frame = text(&mut host);
+        assert_eq!(frame.lines().next(), Some(top), "{key:?}:\n{frame}");
+        assert_eq!(host.focus.scroll == 0, at_start, "{key:?}:\n{frame}");
+        assert_eq!(frame.lines().nth(1) == Some("  Remember the report."), at_start, "{key:?}:\n{frame}");
+    }
+    assert_eq!(host.focus.scroll, end_scroll);
+    assert!(host.focus.follow);
 }
 
 #[test]

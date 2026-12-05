@@ -1,4 +1,4 @@
-    the report page.
+❯ What landed overnight?
   3. fix-login: a session no longer ends
     when the forge restarts.
 
@@ -11,23 +11,25 @@
 ────────────────────────────────────────
  ● Live · Hello             1 needs you
 --
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 ........................................
 ........................................
 ........................................
 ........................................
 ........................................
+..........................c.............
 ........................................
-..........................a.............
-........................................
-bbbbccccccccccccdddddddddddddddddddddbbb
-eebbbbbbbbbbbbbbbbbbbbb.................
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-.ffffffbbbddddd.............eeeeeeeeeee.
+ddddeeeeeeeeeeeefffffffffffffffffffffddd
+ggddddddddddddddddddddd.................
+dddddddddddddddddddddddddddddddddddddddd
+.hhhhhhdddfffff.............ggggggggggg.
 --
-a: reverse
-b: fore #6A655C
-c: bold
-d: fore #9A9388
-e: fore #B1B9F9
-f: fore #8FC28F
+a: fore #B1B9F9 back #2D2C2A bold
+b: back #2D2C2A
+c: reverse
+d: fore #6A655C
+e: bold
+f: fore #9A9388
+g: fore #B1B9F9
+h: fore #8FC28F
 cursor 9 2

@@ -257,6 +257,7 @@ fn common_styles(palette: &[(&str, Rgb); 11], band_paint: Paint) -> [StyleLook; 
         style(look::SIGNAL, fore(accent)),
         StyleLook {
             band: true,
+            pinned: true,
             mark: Some(Mark { glyph: '❯', paint: Paint { bold: true, ..fore(accent) }, gap: 1 }),
             ..style(look::SAID, band_paint)
         },

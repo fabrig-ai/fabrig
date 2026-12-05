@@ -467,7 +467,7 @@ fn the_themes_are_valid_and_name_every_look() {
                     active_name,
                     focused_value: if style == look::FIELD { Some(Paint::NONE) } else { None },
                     spaced,
-                    pinned: false,
+                    pinned: style == look::SAID,
                 };
                 let mut found = None;
                 for row in &theme.styles {
@@ -486,6 +486,7 @@ fn the_themes_are_valid_and_name_every_look() {
             assert!(theme.styles.iter().all(|row| {
                 let expected_back = if [look::SAID, look::PICKED].contains(&row.style) { back } else { None };
                 row.paint.back == expected_back
+                    && (!row.pinned || row.style == look::SAID)
                     && row.mark.is_none_or(|mark| mark.paint.back.is_none())
                     && row.described.is_none_or(|paint| paint.back.is_none())
                     && row.active_name.is_none_or(|paint| paint.back.is_none())

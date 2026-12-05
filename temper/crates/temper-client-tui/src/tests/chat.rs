@@ -1503,6 +1503,65 @@ fn pane_goldens() {
     goldens::check(checks.as_slice());
 }
 
+pub(super) fn prompt_pin_views(columns: u16) -> (crate::View, crate::View) {
+    const FIRST_ANSWER: &[u8] = b"The report has three new columns.\n\n\
+        The first is the order number.\n\n\
+        The second is the customer name.\n\n\
+        The third is the date the order shipped.\n\n\
+        An order can have no ship date yet.\n\n\
+        Those orders still appear in the report.\n\n\
+        The report lists them as pending.\n\n\
+        You can sort the new columns.\n\n\
+        The filters remain where they were.\n\n\
+        The date filter now includes today.\n\n\
+        The report still opens on the same tab.\n\n\
+        Look for Export above the results.\n\n\
+        It saves the report as a CSV.\n\n\
+        The file uses the report's headings.\n\n\
+        It can be opened in a spreadsheet.\n\n\
+        That is what landed overnight.";
+    const PROMPT: &[u8] = b"Can you show how those changes affect the report, including what happens when I export a long list of results from the report page?\nPlease use an example.";
+    const SECOND_ANSWER: &[u8] = b"Here is how an export works.\n\n\
+        Open the report and choose this week.\n\n\
+        Suppose there are 150 results.\n\n\
+        The page only shows the first 25.\n\n\
+        Sort by order number.\n\n\
+        Select Export without changing pages.\n\n\
+        The CSV uses the same filter.\n\n\
+        The export keeps the report's sort order.\n\n\
+        It starts with the column names.\n\n\
+        Then it writes one line for each order.\n\n\
+        A pending order has an empty ship date.\n\n\
+        A comma in a customer name is quoted.\n\n\
+        Results beyond the first page still count.\n\n\
+        There are 150 data lines in the file.\n\n\
+        The highest order number is last.\n\n\
+        The final row is still included in the exported file.";
+    let mut root = root(&Input {
+        asking: true,
+        draft: true,
+        body: Some(b"# Report export\n\nKeep all rows in the order shown on the report.\n"),
+        draft_title: Some(b"Report export"),
+        rows: Box::new([
+            turn(&[c::Block::Text(text(FIRST_ANSWER))]),
+            timed_words(2, 0, PROMPT),
+            timed_reply(3, 0, 2, &[c::Block::Text(text(SECOND_ANSWER))]),
+        ]),
+        ..Input::empty()
+    });
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns });
+    let mut folded = view();
+    crate::build(&mut folded, &tui, &root, f::NOW, &mut Queue::uncapped());
+    chat_event(
+        &mut root,
+        Event::Act { action: d::Action::Pages(d::pages::Act::Mode { mode: d::pages::chat::document::Mode::Split }) },
+    );
+    let mut half = view();
+    crate::build(&mut half, &tui, &root, f::NOW, &mut Queue::uncapped());
+    (folded, half)
+}
+
 // The current call comes after the two committed checks, and begins at an even period.
 const RUN_BEGAN: Wall = Wall::from_nanos(Duration::from_secs(12).as_nanos());
 const LIVE_TASK: &[u8] = br#"{"address":"task 19177 activity"}"#;
