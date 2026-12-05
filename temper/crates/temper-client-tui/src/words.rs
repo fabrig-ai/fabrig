@@ -368,8 +368,11 @@ pub enum Word {
     RunRefusalPassed,
     RunRefusalStopped,
     RunRefusalEnded,
+    WaitingOnCommand,
+    WaitingOnUnnamedCommand,
+    WaitingOnCommands,
 }
-pub(crate) const ALL: [Word; 358] = [
+pub(crate) const ALL: [Word; 361] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -728,6 +731,9 @@ pub(crate) const ALL: [Word; 358] = [
     Word::RunRefusalPassed,
     Word::RunRefusalStopped,
     Word::RunRefusalEnded,
+    Word::WaitingOnCommand,
+    Word::WaitingOnUnnamedCommand,
+    Word::WaitingOnCommands,
 ];
 
 // HTTPS, a 253-byte name and port, then /terminal?code=CODE.
@@ -749,6 +755,7 @@ enum Slot {
     Label,
     DelegateTag,
     Title,
+    CommandDescription,
     CopyName,
     CopyPath,
     LogLine,
@@ -771,6 +778,7 @@ impl Slot {
             | Self::Label
             | Self::DelegateTag
             | Self::Title
+            | Self::CommandDescription
             | Self::CopyName
             | Self::CopyPath
             | Self::LogLine
@@ -783,6 +791,7 @@ impl Slot {
             Self::LogLine => crate::limits::LOG_LINE.saturating_mul(3),
             Self::End => 40,
             Self::Title => domain.client.domain.text,
+            Self::CommandDescription => 256, // The jig client wire's Background.description.
             // The article and the 32-byte WorkRecipes name (jig client wire).
             Self::DelegateTag => 3 + 32,
             Self::CopyName => {
@@ -1173,6 +1182,9 @@ impl Word {
             Self::RunRefusalPassed => 493,
             Self::RunRefusalStopped => 494,
             Self::RunRefusalEnded => 495,
+            Self::WaitingOnCommand => 496,
+            Self::WaitingOnUnnamedCommand => 497,
+            Self::WaitingOnCommands => 498,
         }
     }
     const fn id(self) -> PhraseId {
@@ -1372,6 +1384,9 @@ impl Word {
             Self::WorkedFor => (&[b"Worked for ", b""], &[Slot::Span]),
             Self::EscStops => (&[b"Esc stops it"], &[]),
             Self::EscFoldsPane => (&[b"Esc folds the pane"], &[]),
+            Self::WaitingOnCommand => (&[b"Waiting on: ", b""], &[Slot::CommandDescription]),
+            Self::WaitingOnUnnamedCommand => (&[b"Waiting on a command it started"], &[]),
+            Self::WaitingOnCommands => (&[b"Waiting on ", b" commands it started"], &[Slot::Number]),
             Self::OfferOne => (&[b"An offer \xc2\xb7 Enter accepts it"], &[]),
             Self::OfferMany => (&[b"", b" offers \xc2\xb7 Enter accepts the one picked"], &[Slot::Label]),
             Self::OfferTen => (&[b"Ten"], &[]),

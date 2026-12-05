@@ -160,6 +160,15 @@ impl Chat {
         self.current_call.as_deref()
     }
 
+    /// The run state's commands, unchanged by provisional text deliveries.
+    #[must_use]
+    pub fn background_commands(&self) -> &[c::Background] {
+        match &self.current_run {
+            Some(run) => run.background.as_slice(),
+            None => &[],
+        }
+    }
+
     pub fn new(task: u64, first: u64, limits: &Limits, out: &mut Queue<Request>) -> Self {
         Self::conversation(task, first, limits, false, out)
     }

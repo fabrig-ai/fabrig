@@ -114,7 +114,7 @@ fn draw_into(
     foot.composer.as_mut().unwrap().placeholder = view.words().say(crate::words::Word::ChatReply, &[]);
     foot.composer.as_mut().unwrap().focus = 1;
     if list.is_none() {
-        foot.working = view::working::Row::Active { since: Wall::EPOCH, wall: wall_ms(23_000), heading: None };
+        foot.working = view::working::Row::Active { since: Wall::EPOCH, wall: wall_ms(23_000), label: None };
         foot.pause = true;
     }
     foot.list = list;

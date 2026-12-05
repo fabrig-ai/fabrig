@@ -325,6 +325,17 @@ fn text(b: &mut Builder, role: Role, bytes: &[u8], style: Option<Style>) {
     b.text(Run::Plain, bytes);
     b.close();
 }
+// Inline labels occupy one display line, even with embedded breaks.
+fn one_line(bytes: &[u8]) -> Box<[u8]> {
+    let mut line = copy_of(bytes);
+    for byte in &mut line {
+        if *byte == b'\n' || *byte == b'\r' || *byte == b'\t' {
+            *byte = b' ';
+        }
+    }
+    line
+}
+
 pub(crate) fn too_large(b: &mut Builder, words: &Words, subject: &[u8], refused: jig_client::TooLarge) {
     temper_client_view_parts::common::too_large::part(b, words.view(), subject, refused);
 }
