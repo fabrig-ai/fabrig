@@ -85,18 +85,16 @@ navigation named by the open project, in this order:
 
 **While To begin shows** (`pages/home-to-begin.md`, 1), on `Home` and on `Ask { project }`
 alone: the rail's navigation holds "Home", "Ask temper", while `me` offers
-template 5, the hairline and "How work runs", and no other entry
-(`../draft/surfaces.md`, section 2; `web/whole-story/pair/first-run.html`);
-`div.temper-rail-new` is not drawn; the foot is as above, "Deployment" among
-it, so that today's Settings is "How work runs" and "Deployment" there too.
+template 5, the hairline and "How work runs", then "+ New chat" in the
+new box, opening To begin's sheet. The foot is as above, including
+"Deployment".
 The tab bar holds "Home", "Ask" and "Deployment", three equal tabs, How work
 runs reached by the switcher's menu as on any phone page (*On a phone,*
 below). Both shells draw the
 rail so, the terminal reading its entries as the browser does. The view asks
 `temper_client_domain::pages::home::beginning(root, project, wall)`, true on
 those two addresses while `facts(..).to_begin()` holds; every other page draws
-every row (the look request `to-begin-two-steps`, the user's word of
-2026-11-07).
+every row.
 
 **The rail's parts** (`../draft/surfaces.md`, section 12): what the rail and
 the tab bar show is one pure function of the domain's,

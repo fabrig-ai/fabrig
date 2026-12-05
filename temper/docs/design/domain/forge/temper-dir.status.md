@@ -1,6 +1,9 @@
 # temper-dir: status
 
-2026-12-01. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
+2026-12-05. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
+
+- **Not yet:** 3: retain the delivery-hook hint with the last good
+  revision. [in flight: change 34427]
 
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.

@@ -37,7 +37,13 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   (`../web/look.md`, *How work runs' look*). It draws what the engine
   holds (`../../draft/whole-story.execution.md`, section 2). Under the frame's kicker, in
   order, its sections 44 apart, each a section title and its rows:
-  - *Its heading and lede,* once `ways` answers: "A way of its own" and
+  - *Its heading and lede,* while To begin's ways step is left
+    (`home-to-begin.md`, 1), the kicker is "PROJECT · how work runs" with
+    "Optional", the heading "Talk first, then pick how it runs", and
+    the lede "Once a chat's work takes shape, it offers one of these
+    ways; you accept, and code runs it. They're plain files you can
+    keep, change or add to, now or any time." Otherwise, once `ways`
+    answers: "A way of its own" and
     "PROJECT runs settings of its own, drawn below." Until the read answers,
     and once its watch ends, "How work runs in PROJECT." and no lede but
     "Ask temper to change any of it, in words; an owner accepts its
