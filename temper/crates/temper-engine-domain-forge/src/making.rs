@@ -76,6 +76,8 @@ pub(crate) fn admit(
         | Ask::SetUp { .. }
         | Ask::RemoveForge { .. }
         | Ask::StartPlayground
+        | Ask::SendFile(_)
+        | Ask::FilePiece(_)
         | Ask::EndPlayground
         | Ask::Connect { .. }
         | Ask::Install { .. }

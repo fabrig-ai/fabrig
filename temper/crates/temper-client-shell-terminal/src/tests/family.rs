@@ -39,6 +39,8 @@ fn an_adoption_round_trips_through_the_family_record() {
             | w::Request::AcceptOffer(_)
             | w::Request::StartWork(_)
             | w::Request::StartChat(_)
+            | w::Request::SendFile(_)
+            | w::Request::FilePiece(_)
             | w::Request::StartTour(_)
             | w::Request::MoveWork(_)
             | w::Request::TierAct(_)

@@ -82,6 +82,8 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 | w::Request::AcceptOffer(_)
                 | w::Request::StartWork(_)
                 | w::Request::StartChat(_)
+                | w::Request::SendFile(_)
+                | w::Request::FilePiece(_)
                 | w::Request::StartTour(_)
                 | w::Request::MoveWork(_)
                 | w::Request::TierAct(_)
@@ -302,6 +304,8 @@ fn answer_words(answer: w::Outcome, end: bool) -> Option<AnswerWords> {
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
         | w::Outcome::TourStarted
+        | w::Outcome::FileSent(_)
+        | w::Outcome::FileRefused(_)
         | w::Outcome::TourRefused
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended

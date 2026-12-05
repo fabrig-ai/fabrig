@@ -1,5 +1,6 @@
-//! Task visibility and pinned forge reads of documents and copy changes
-//! (temper/docs/design/domain/documents/README.md, 8; temper/docs/design/domain/copies/changes.md, 6).
+//! Task visibility for documents, copy changes and handed files
+//! (temper/docs/design/domain/documents/README.md, 8; temper/docs/design/domain/copies/changes.md, 6;
+//! temper/docs/design/domain/copies/files.md, 5.1).
 use super::ways::copy_ways;
 use super::{Decision, Domain, Env, Limits, Work, emit, forge, people};
 use crate::{CopyChangesQuery, CopySince, Delivery, DocumentsRead, ForgeReadAnswer, TaskDetails};
@@ -21,6 +22,7 @@ use temper_engine_domain_views::{
 pub(crate) enum Query {
     Documents(DocumentsRead),
     CopyChanges(CopyChangesQuery),
+    HandedFile,
     CopyWays(copy_ways::Ask),
 }
 
@@ -93,6 +95,9 @@ pub(super) fn admitted(
     match admission.query {
         Query::Documents(query) => documents(domain, env, decision, reply, visible, query),
         Query::CopyChanges(query) => copy_changes(domain, env, decision, reply, visible, query),
+        Query::HandedFile => {
+            deliver(decision, env, reply, ForgeReadAnswer::HandedFile(crate::HandedFileResult::Unknown));
+        }
         Query::CopyWays(ask) => copy_ways::read_visible(domain, env, decision, reply, ask, live),
     }
 }

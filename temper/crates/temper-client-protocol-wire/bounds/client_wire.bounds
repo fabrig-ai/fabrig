@@ -89,7 +89,7 @@ ConnectStopped: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 Connected: ceilings encoded=1036 decoded=1024; at_most(3) encoded=15 decoded=3
 Connection: ceilings encoded=1037 decoded=1024; at_most(3) encoded=22 decoded=3
 CopyAddresses: ceilings encoded=8260 decoded=8448; at_most(3) encoded=25 decoded=57
-CopyAnswer: ceilings encoded=95463783 decoded=99710120; at_most(3) encoded=2009 decoded=4084
+CopyAnswer: ceilings encoded=95491519 decoded=99740712; at_most(3) encoded=2422 decoded=4606
 CopyAsk: ceilings encoded=1044 decoded=1024; at_most(3) encoded=23 decoded=3
 CopyBusy: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyChange: ceilings encoded=28 decoded=16; at_most(3) encoded=15 decoded=3
@@ -160,8 +160,11 @@ Fact: ceilings encoded=224 decoded=216; at_most(3) encoded=14 decoded=6
 FailedGate: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 FailedStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FileFinding: ceilings encoded=4347 decoded=4328; at_most(3) encoded=28 decoded=9
+FilePiece: ceilings encoded=65560 decoded=65536; at_most(3) encoded=27 decoded=3
 FileRefusal: ceilings encoded=1097 decoded=1088; at_most(3) encoded=15 decoded=6
+FileRefused: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 FileRevision: ceilings encoded=76 decoded=64; at_most(3) encoded=15 decoded=3
+FileSent: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
 FileState: ceilings encoded=77 decoded=64; at_most(3) encoded=16 decoded=3
 Filed: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Filer: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -260,6 +263,11 @@ GoalPart: ceilings encoded=21362 decoded=22312; at_most(3) encoded=74 decoded=10
 GoalReport: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
 GroupFailed: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 HandFinding: ceilings encoded=248 decoded=232; at_most(3) encoded=22 decoded=6
+HandedFileAnswer: ceilings encoded=65715 decoded=65664; at_most(3) encoded=57 decoded=6
+HandedFileLine: ceilings encoded=192 decoded=128; at_most(3) encoded=67 decoded=3
+HandedFilePiece: ceilings encoded=65712 decoded=65664; at_most(3) encoded=54 decoded=6
+HandedFileRead: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
+HandedFileResult: ceilings encoded=65713 decoded=65664; at_most(3) encoded=55 decoded=6
 HeldAreas: ceilings encoded=916 decoded=1088; at_most(3) encoded=47 decoded=63
 HeldCombine: ceilings encoded=338 decoded=320; at_most(3) encoded=24 decoded=6
 HeldFaults: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
@@ -537,6 +545,11 @@ SearchByTest: ceilings encoded=103896 decoded=105536; at_most(3) encoded=275 dec
 SearchPass: ceilings encoded=80 decoded=32; at_most(3) encoded=51 decoded=3
 SearchSelection: ceilings encoded=12346 decoded=12368; at_most(3) encoded=38 decoded=60
 SearchTests: ceilings encoded=103897 decoded=105536; at_most(3) encoded=276 decoded=549
+SendFile: ceilings encoded=176 decoded=128; at_most(3) encoded=51 decoded=3
+SentFileLine: ceilings encoded=193 decoded=128; at_most(3) encoded=68 decoded=3
+SentFileState: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+SentIncoming: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
+SentReached: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 SetDial: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 SetUp: ceilings encoded=16990 decoded=17150; at_most(3) encoded=68 decoded=72
 SetUpBinary: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -586,7 +599,7 @@ Stop: ceilings encoded=1417 decoded=1480; at_most(3) encoded=98 decoded=132
 Stopped: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 Suggestion: ceilings encoded=1153 decoded=1216; at_most(3) encoded=33 decoded=60
 SupersededOffer: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-TaskDetailsAnswer: ceilings encoded=95465098 decoded=99711344; at_most(3) encoded=2106 decoded=4090
+TaskDetailsAnswer: ceilings encoded=95492834 decoded=99741936; at_most(3) encoded=2519 decoded=4612
 TaskDetailsRead: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 TemplateGoal: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 TierAct: ceilings encoded=1029 decoded=1024; at_most(3) encoded=8 decoded=3

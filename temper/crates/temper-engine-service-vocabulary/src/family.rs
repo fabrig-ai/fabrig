@@ -102,6 +102,28 @@ pub fn to_root(
                 w::Request::Reserved24 => {
                     return Err(Box::new(kit::Event::Application(kit::FromApplication::Undecodable { to: reply_to })));
                 }
+                w::Request::SendFile(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::Forge(forge::Ask::SendFile(maps::send_file_to_domain(value))),
+                    }));
+                }
+                w::Request::FilePiece(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::Forge(forge::Ask::FilePiece(maps::file_piece_to_domain(value))),
+                    }));
+                }
                 w::Request::StartWork(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -310,6 +332,8 @@ pub fn to_root(
                         | w::Request::StartWork(_)
                         | w::Request::StartChat(_)
                         | w::Request::StartTour(_)
+                        | w::Request::SendFile(_)
+                        | w::Request::FilePiece(_)
                         | w::Request::MoveWork(_)
                         | w::Request::TierAct(_)
                         | w::Request::Adopt(_)
@@ -678,6 +702,7 @@ pub fn to_root(
                     | w::Read::DocumentsShow(_)
                     | w::Read::DocumentsVersions(_)
                     | w::Read::CopyChanges(_)
+                    | w::Read::HandedFile(_)
                     | w::Read::Limits(_)
                     | w::Read::LimitHolds(_)
                     | w::Read::Setting(_)
@@ -1157,6 +1182,12 @@ pub fn answer(
         ) => w::Outcome::ConnectRefused(w::ConnectRefused { why: maps::forge_refusal_to_record(&why) }),
         Some(root::ApplicationAnswer::LinkAccount(answer)) => link_answer(answer),
         Some(root::ApplicationAnswer::StartPlayground(answer)) => start_answer(answer, limits)?,
+        Some(root::ApplicationAnswer::File(answer)) => match answer {
+            forge::FileAnswer::Sent { task, number, received, admitted } => {
+                w::Outcome::FileSent(w::FileSent { task, number, received, admitted })
+            }
+            forge::FileAnswer::Refused(words) => w::Outcome::FileRefused(w::FileRefused { words }),
+        },
         Some(root::ApplicationAnswer::StartTour(answer)) => match answer {
             forge::playground_story::TourStart::Started => w::Outcome::TourStarted,
             forge::playground_story::TourStart::Refused => w::Outcome::TourRefused,
@@ -1785,6 +1816,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             w::DocumentsVersionsAnswer { result }.encode(limits).ok()
         }
         root::ForgeReadAnswer::CopyChanges(value) => copy_changes_answer(value, limits),
+        root::ForgeReadAnswer::HandedFile(value) => handed_file_answer(value, limits),
         root::ForgeReadAnswer::History(value) => history::answer(value, limits),
         root::ForgeReadAnswer::Ways(value) => work::ways(*value, limits),
         root::ForgeReadAnswer::WaysBatch(value) => maps::ways_batch_answer_to_record(&value).ok()?.encode(limits).ok(),
@@ -1837,6 +1869,17 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
     }
 }
 
+fn handed_file_answer(value: root::HandedFileResult, limits: &w::Limits) -> Option<Box<[u8]>> {
+    let result = match value {
+        root::HandedFileResult::Piece(root::HandedFilePiece { name, size, sha256, from, bytes }) => {
+            w::HandedFileResult::Piece(w::HandedFilePiece { name, size, sha256, from, bytes })
+        }
+        root::HandedFileResult::Dropped => w::HandedFileResult::Dropped,
+        root::HandedFileResult::Unknown => w::HandedFileResult::Unknown,
+    };
+    w::HandedFileAnswer { result }.encode(limits).ok()
+}
+
 fn copy_changes_answer(value: Result<Box<root::CopyChanges>, Box<[u8]>>, limits: &w::Limits) -> Option<Box<[u8]>> {
     let result = match value {
         Ok(changes) => w::CopyChangesShown::Changes(maps::copy_changes_to_record(&changes).ok()?),
@@ -1856,6 +1899,9 @@ const fn chat_scope(project: Option<u32>) -> jig_domain_core::people::Applicatio
 fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
     match read {
         w::Read::Copy(value) => Some(root::ForgeRead::Copy { task: value.task }),
+        w::Read::HandedFile(value) => {
+            Some(root::ForgeRead::HandedFile { task: value.task, number: value.number, from: value.from })
+        }
         w::Read::TaskDetails(value) => {
             Some(root::ForgeRead::Documents { task: value.task, query: root::DocumentsRead::TaskDetails })
         }

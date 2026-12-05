@@ -288,6 +288,8 @@ pub enum Ask {
     },
     StartPlayground,
     EndPlayground,
+    SendFile(crate::SendFile),
+    FilePiece(crate::FilePiece),
     Connect {
         forge: Making,
         how: How,
@@ -357,6 +359,7 @@ pub enum Answered {
     StartPlayground(StartAnswer),
     EndPlayground(EndAnswer),
     StartTour(crate::playground_story::TourStart),
+    File(crate::FileAnswer),
     Connect(ConnectAnswer),
     Install(InstallAnswer),
     LinkAccount(LinkAccountAnswer),

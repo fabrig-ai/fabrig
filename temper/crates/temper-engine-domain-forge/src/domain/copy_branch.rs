@@ -151,6 +151,8 @@ impl Domain {
             exits: Box::default(),
             started: Box::default(),
             attended: false,
+            sent_files: Box::default(),
+            handed_files: Box::default(),
             repair_holding: match &row.repair_holding {
                 Some(holding) => holding.view(),
                 None => None,

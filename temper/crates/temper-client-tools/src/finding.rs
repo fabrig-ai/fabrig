@@ -728,6 +728,8 @@ fn answered(
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
         | w::Outcome::TourStarted
+        | w::Outcome::FileSent(_)
+        | w::Outcome::FileRefused(_)
         | w::Outcome::TourRefused
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended
@@ -805,6 +807,8 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
         | w::Request::Checkpoint
         | w::Request::StartWork(_)
         | w::Request::StartChat(_)
+        | w::Request::SendFile(_)
+        | w::Request::FilePiece(_)
         | w::Request::StartTour(_)
         | w::Request::MoveWork(_)
         | w::Request::TryAccount(_) => return None,

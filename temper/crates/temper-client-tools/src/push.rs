@@ -253,6 +253,8 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 | w::Request::Checkpoint
                 | w::Request::StartWork(_)
                 | w::Request::StartChat(_)
+                | w::Request::SendFile(_)
+                | w::Request::FilePiece(_)
                 | w::Request::StartTour(_)
                 | w::Request::MoveWork(_)
                 | w::Request::Overturn(_) => return,
@@ -413,6 +415,8 @@ fn answer(request: &Ask, outcome: &Outcome, number: u32, json: bool, limits: &Li
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
         | w::Outcome::TourStarted
+        | w::Outcome::FileSent(_)
+        | w::Outcome::FileRefused(_)
         | w::Outcome::TourRefused
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended

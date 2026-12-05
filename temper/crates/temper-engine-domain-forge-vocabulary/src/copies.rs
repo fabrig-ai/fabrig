@@ -102,6 +102,60 @@ pub const fn copy_task(subject: u64) -> Option<u64> {
     if subject > COPY_SUBJECT_BIT { Some(subject & !COPY_SUBJECT_BIT) } else { None }
 }
 
+/// Start sending a file to a chat (temper/docs/design/domain/copies/files.md, 3.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct SendFile {
+    pub task: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+}
+
+/// The next piece of a file being sent (temper/docs/design/domain/copies/files.md, 3.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FilePiece {
+    pub task: u64,
+    pub number: u64,
+    pub offset: u32,
+    pub bytes: Box<[u8]>,
+}
+
+/// The terminal answer to a start or a piece (temper/docs/design/domain/copies/files.md, 3.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum FileAnswer {
+    Sent { task: u64, number: u64, received: u32, admitted: bool },
+    Refused(Box<[u8]>),
+}
+
+/// A sent file as listed in task show (temper/docs/design/domain/copies/files.md, 5.4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct SentFileLine {
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub at: Wall,
+    pub state: SentFileState,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SentFileState {
+    Incoming { received: u32 },
+    Waiting,
+    Sent { run: u64 },
+}
+
+/// A handed file as listed in task show (temper/docs/design/domain/copies/files.md, 5.4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HandedFileLine {
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub run: u64,
+    pub at: Wall,
+}
+
 /// The copy's readable facts, joined to the holder and change at the root.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyView {
@@ -119,6 +173,8 @@ pub struct CopyView {
     pub started: Box<[CopyStartedView]>,
     pub attended: bool,
     pub repair_holding: Option<HoldingView>,
+    pub sent_files: Box<[SentFileLine]>,
+    pub handed_files: Box<[HandedFileLine]>,
 }
 
 impl CopyView {
@@ -130,7 +186,15 @@ impl CopyView {
             .saturating_add(size_of_val(self.asks.as_ref()))
             .saturating_add(size_of_val(self.exits.as_ref()))
             .saturating_add(size_of_val(self.offers.as_ref()))
-            .saturating_add(size_of_val(self.started.as_ref()));
+            .saturating_add(size_of_val(self.started.as_ref()))
+            .saturating_add(size_of_val(self.sent_files.as_ref()))
+            .saturating_add(size_of_val(self.handed_files.as_ref()));
+        for file in &self.sent_files {
+            size = size.saturating_add(file.name.len());
+        }
+        for file in &self.handed_files {
+            size = size.saturating_add(file.name.len());
+        }
         for work in &self.started {
             size =
                 size.saturating_add(work.way.len()).saturating_add(work.state.len()).saturating_add(work.title.len());

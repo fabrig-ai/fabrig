@@ -97,6 +97,8 @@ pub(crate) fn setup(
         | Ask::Replace { .. }
         | Ask::RemoveForge { .. }
         | Ask::StartPlayground
+        | Ask::SendFile(_)
+        | Ask::FilePiece(_)
         | Ask::EndPlayground
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }

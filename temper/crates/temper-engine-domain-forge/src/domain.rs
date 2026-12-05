@@ -2534,6 +2534,13 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             }
             crate::Ask::StartPlayground => crate::playground::start(d, env.now, request, token, out),
             crate::Ask::EndPlayground => crate::playground::end(d, request, token, out),
+            crate::Ask::SendFile(_) | crate::Ask::FilePiece(_) => {
+                if let Some(value) = carried {
+                    out.push(Request::CarriedUnused { number: value.number });
+                }
+                let answer = crate::FileAnswer::Refused(b"chat files aren't served yet".as_slice().into());
+                d.connect.answer(request, token, crate::Answered::File(answer), out);
+            }
             crate::Ask::DismissMaking { forge, org, name, into } => {
                 if let Some(value) = carried {
                     out.push(Request::CarriedUnused { number: value.number });

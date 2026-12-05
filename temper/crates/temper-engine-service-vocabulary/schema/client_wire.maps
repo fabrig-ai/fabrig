@@ -170,6 +170,8 @@ record OfferRefusalWords
 enum LandRefusal = f::LandRefusal
 record BatchFile = f::DotTemperFile to domain { text = bytes }
 record WaysBatchRead = d::WaysBatchRead to domain { offer slice, files slice }
+record SendFile = f::SendFile to domain
+record FilePiece = f::FilePiece to domain
 enum Request by hand
 record Requesting by hand
 
@@ -340,7 +342,12 @@ record CopyStarted = f::CopyStartedView { reds slice, questions slice }
 record ChatRow = f::ChatRow { last_activity via s::wall, started slice }
 record Chats = f::Chats { rows slice }
 record CopyAsk = f::CopyAsk
-record CopyAnswer = f::CopyView { conflicts slice, asks slice, exits slice, offers slice, started slice }
+record SentIncoming
+record SentReached
+enum SentFileState = f::SentFileState
+record SentFileLine = f::SentFileLine { at via s::wall }
+record HandedFileLine = f::HandedFileLine { at via s::wall }
+record CopyAnswer = f::CopyView { conflicts slice, asks slice, exits slice, offers slice, started slice, sent_files slice, handed_files slice }
 record DocumentsSummary = d::DocumentsSummary
 record LinkedDocument = d::LinkedDocument
 record DocumentsVersion = d::DocumentsVersion { files slice }

@@ -226,6 +226,8 @@ fn decode(family: &Family, pending: &Pending, limits: &Limits) -> Option<Answer>
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
         | w::Outcome::TourStarted
+        | w::Outcome::FileSent(_)
+        | w::Outcome::FileRefused(_)
         | w::Outcome::TourRefused
         | w::Outcome::Checkpointed(_)
         | w::Outcome::CheckpointRefused(_)

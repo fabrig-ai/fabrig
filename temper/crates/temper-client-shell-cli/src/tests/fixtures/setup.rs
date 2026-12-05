@@ -76,6 +76,8 @@ impl Frame {
             | f::Request::Checkpoint
             | f::Request::StartWork(_)
             | f::Request::StartChat(_)
+            | f::Request::SendFile(_)
+            | f::Request::FilePiece(_)
             | f::Request::StartTour(_)
             | f::Request::MoveWork(_)
             | f::Request::DismissMaking(_) => return false,

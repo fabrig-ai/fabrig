@@ -229,6 +229,10 @@ pub(super) fn read(
             let admission = Admission { sign_in, scope, task, query: Query::CopyChanges(query) };
             documents_read::start(domain, env, decision, reply, admission);
         }
+        crate::ForgeRead::HandedFile { task, .. } => {
+            let admission = Admission { sign_in, scope, task, query: Query::HandedFile };
+            documents_read::start(domain, env, decision, reply, admission);
+        }
         other @ (crate::ForgeRead::Copy { .. }
         | crate::ForgeRead::Chats { .. }
         | crate::ForgeRead::Limits { .. }
@@ -302,6 +306,7 @@ fn read_visible(
         | crate::ForgeRead::Copy { .. }
         | crate::ForgeRead::Documents { .. }
         | crate::ForgeRead::CopyChanges { .. }
+        | crate::ForgeRead::HandedFile { .. }
         | crate::ForgeRead::Chats { .. } => {
             unreachable!("task visibility reads")
         }
@@ -434,6 +439,7 @@ fn read_allowed(
             | crate::ForgeRead::Copy { .. }
             | crate::ForgeRead::Documents { .. }
             | crate::ForgeRead::CopyChanges { .. }
+            | crate::ForgeRead::HandedFile { .. }
             | crate::ForgeRead::Chats { .. } => unreachable!("task visibility reads"),
             crate::ForgeRead::History(query) => member(domain, env, decision, frame, query.project),
             crate::ForgeRead::WaysBatch(_) => false,
@@ -458,6 +464,7 @@ fn read_allowed(
                 | crate::ForgeRead::Copy { .. }
                 | crate::ForgeRead::Documents { .. }
                 | crate::ForgeRead::CopyChanges { .. }
+                | crate::ForgeRead::HandedFile { .. }
                 | crate::ForgeRead::Chats { .. } => {
                     unreachable!("task visibility reads")
                 }

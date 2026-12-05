@@ -179,6 +179,8 @@ fn restored(request: &Ask) -> bool {
         | w::Request::Checkpoint
         | w::Request::StartWork(_)
         | w::Request::StartChat(_)
+        | w::Request::SendFile(_)
+        | w::Request::FilePiece(_)
         | w::Request::StartTour(_)
         | w::Request::MoveWork(_)
         | w::Request::TryAccount(_) => false,

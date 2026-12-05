@@ -20,6 +20,8 @@ fn task_show_names_live_copy_and_documents_holdings() {
         offers: List::uncapped(),
         started: List::uncapped(),
         attended: true,
+        sent_files: List::with_capacity(0),
+        handed_files: List::with_capacity(0),
         repair_holding: Some(w::FindingHeld {
             task: 12,
             generation: 1,

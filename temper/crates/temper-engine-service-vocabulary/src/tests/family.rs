@@ -17,9 +17,13 @@ fn forge_request(record: &w::Requesting) -> root::Event {
 }
 
 fn forge_request_bytes(record: Box<[u8]>) -> Result<root::Event, Box<kit::Event>> {
+    forge_exchange(exchange(wire::FORGE, wire::CLIENT_VERSION, record))
+}
+
+fn forge_exchange(input: kit::ToApplication) -> Result<root::Event, Box<kit::Event>> {
     family::to_root(
         &jig_protocol_config::Directories::working(),
-        exchange(wire::FORGE, wire::CLIENT_VERSION, record),
+        input,
         &fixtures::forge_table(&[]),
         None,
         &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
@@ -6102,16 +6106,7 @@ fn copy_changes_read_and_answer_cross_the_engine_boundary() {
         scope,
         window: jig_domain_core::documents::Window { rows: 1, after: None },
     };
-    let event = family::to_root(
-        &jig_protocol_config::Directories::working(),
-        input,
-        &fixtures::forge_table(&[]),
-        None,
-        &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
-        None,
-        &w::CEILINGS,
-    )
-    .unwrap();
+    let event = forge_exchange(input).unwrap();
     let root::Event::Party(root::PartyInput::ForgeRead { reply, sign_in, scope: seen, query }) = event else {
         panic!("copy changes read")
     };
@@ -6166,4 +6161,144 @@ fn copy_changes_read_and_answer_cross_the_engine_boundary() {
         w::CopyChangesAnswer::decode(&w::CEILINGS, &mut Reader::new(&record)).unwrap().result,
         w::CopyChangesShown::Refused(w::CopyChangesRefusal { words })
     );
+}
+
+#[test]
+fn chat_file_requests_reach_the_forge_and_answer_not_served() {
+    const CHAT: u64 = 41;
+    const FILE: u64 = 3;
+    const NAME: &[u8] = b"shot.png";
+    const SIZE: u32 = 70_000;
+    const SHA256: [u8; 32] = [7; 32];
+    const OFFSET: u32 = 65_536;
+    const REFUSAL: &[u8] = b"chat files aren't served yet";
+    let (limits, _, _) = fixtures::store_limits();
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: limits.forge };
+    let mut domain = forge::Domain::new(
+        &env.limits,
+        4,
+        forge::Config { push: None, namespace: b"test".as_slice().into(), writers: Box::new([]) },
+        &[],
+        &[],
+        false,
+    )
+    .unwrap();
+    let client_limits = jig_protocol_config_fixtures::small().clients.wire;
+    let bytes = skein_lib::bytes::zeroed(usize::try_from(SIZE - OFFSET).unwrap());
+    for (number, wire_request, expected) in [
+        (
+            1,
+            w::Request::SendFile(w::SendFile { task: CHAT, name: NAME.into(), size: SIZE, sha256: SHA256 }),
+            forge::Ask::SendFile(forge::SendFile { task: CHAT, name: NAME.into(), size: SIZE, sha256: SHA256 }),
+        ),
+        (
+            2,
+            w::Request::FilePiece(w::FilePiece { task: CHAT, number: FILE, offset: OFFSET, bytes: bytes.clone() }),
+            forge::Ask::FilePiece(forge::FilePiece { task: CHAT, number: FILE, offset: OFFSET, bytes }),
+        ),
+    ] {
+        let event = forge_request(&w::Requesting { request: wire_request });
+        let root::Event::Party(root::PartyInput::Application {
+            reply_to,
+            sign_in,
+            key,
+            digest,
+            scope,
+            carried,
+            request: root::Application::Forge(ask),
+        }) = event
+        else {
+            panic!("the keyed file request")
+        };
+        assert_eq!(
+            (reply_to, sign_in, key, digest, scope),
+            (REPLY, 3, REQUEST_KEY, [7; 32], people::ApplicationScope::Project(7))
+        );
+        assert_eq!(ask, expected);
+        let request = Token::new(number);
+        let token = Token::new(number);
+        let mut out = skein_lib::Queue::uncapped();
+        forge::step(
+            &mut domain,
+            &env,
+            forge::Event::Application {
+                request,
+                token,
+                retention: skein_lib::Duration::from_secs(60),
+                ask,
+                role: None,
+                carried,
+            },
+            &mut out,
+        );
+        assert_eq!(out.pop(), Some(forge::Request::ApplicationDone { request, token }));
+        assert!(out.is_empty());
+        let Some(forge::Answered::File(answer)) = domain.application_answer(token) else { panic!("the file answer") };
+        let reply = family::answer(Some(root::ApplicationAnswer::File(answer)), &w::CEILINGS, &client_limits).unwrap();
+        assert_eq!(
+            w::Answer::decode(&w::CEILINGS, &mut Reader::new(&reply)).unwrap().outcome,
+            w::Outcome::FileRefused(w::FileRefused { words: REFUSAL.into() })
+        );
+    }
+}
+
+#[test]
+fn a_handed_file_read_crosses_the_boundary_in_scope() {
+    const CHAT: u64 = 41;
+    const FILE: u64 = 3;
+    const FROM: u32 = 65_539;
+    let scope = people::ApplicationScope::Project(7);
+    let event = forge_exchange(kit::ToApplication::Read {
+        reply: REPLY,
+        sign_in: 3,
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        record: wire::reading(&w::Reading {
+            read: w::Read::HandedFile(w::HandedFileRead { task: CHAT, number: FILE, from: FROM }),
+        }),
+        scope,
+        window: jig_domain_core::documents::Window { rows: 1, after: None },
+    })
+    .unwrap();
+    let root::Event::Party(root::PartyInput::ForgeRead { reply, sign_in, scope: seen, query }) = event else {
+        panic!("handed file read")
+    };
+    assert_eq!(
+        (reply, sign_in, seen, query),
+        (REPLY, 3, scope, root::ForgeRead::HandedFile { task: CHAT, number: FILE, from: FROM })
+    );
+}
+
+#[test]
+fn handed_file_results_translate_to_the_client_wire() {
+    const NAME: &[u8] = b"notes.md";
+    const BYTES: &[u8] = b"notes\n";
+    const SHA256: [u8; 32] = [7; 32];
+    const FROM: u32 = 65_540;
+    let size = FROM + u32::try_from(BYTES.len()).unwrap();
+    for (value, result) in [
+        (
+            root::HandedFileResult::Piece(root::HandedFilePiece {
+                name: NAME.into(),
+                size,
+                sha256: SHA256,
+                from: FROM,
+                bytes: BYTES.into(),
+            }),
+            w::HandedFileResult::Piece(w::HandedFilePiece {
+                name: NAME.into(),
+                size,
+                sha256: SHA256,
+                from: FROM,
+                bytes: BYTES.into(),
+            }),
+        ),
+        (root::HandedFileResult::Dropped, w::HandedFileResult::Dropped),
+        (root::HandedFileResult::Unknown, w::HandedFileResult::Unknown),
+    ] {
+        let record = family::forge_read(root::ForgeReadAnswer::HandedFile(value), b"", &w::CEILINGS).unwrap();
+        let mut reader = Reader::new(&record);
+        assert_eq!(w::HandedFileAnswer::decode(&w::CEILINGS, &mut reader), Ok(w::HandedFileAnswer { result }));
+        assert!(reader.is_empty());
+    }
 }
