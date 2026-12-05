@@ -1,10 +1,13 @@
 # attention: status
 
-2026-12-04. Where the tree's code lags or departs from [attention.md](attention.md).
+2026-12-05. Where the tree's code lags or departs from [attention.md](attention.md).
 
 
 
 
+
+- **Not yet:** 2, `recent_main`: Home still uses the local calendar day,
+  not the rolling clock-hour window [in flight: change 34178].
 
 - **Not yet:** 2: a landing is marked the main one by the forge's
   default branch rather than the repository's landing branch [in flight:
