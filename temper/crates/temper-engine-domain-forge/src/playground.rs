@@ -11,6 +11,11 @@ impl Domain {
         self.playground_config = config;
     }
 
+    #[must_use]
+    pub fn playground_config(&self) -> Option<&PlaygroundConfig> {
+        self.playground_config.as_ref()
+    }
+
     /// Keep completed start acts in the row that a restart resets (8.4).
     pub fn playground_progress(&mut self, project: Option<u32>, account: Option<u32>) -> Option<Stored> {
         let mut row = self.playground?;

@@ -29,7 +29,8 @@ fn fake_forge_reads_its_kind_from_the_group_file() {
     temper_forge_setup_shell::setup_file::write(&dirs, 7, &file).unwrap();
     let group = directory.join("box/groups/7");
     fs::write(&group, b"fake\n").expect("fake group");
-    let entry = forge_entry(&directories, 7).expect("fake entry");
+    let story = Story::widget();
+    let entry = forge_entry(&directories, 7, &story).expect("fake entry");
     assert_eq!(entry.forge, 7);
     assert_eq!(crate::path(&entry.directory), directory.join("playground-7"));
     let temper_forge_setup::setup::Mode::Fake(fake) = entry.mode else { panic!("fake kind") };
@@ -41,12 +42,14 @@ fn fake_forge_reads_its_kind_from_the_group_file() {
     assert_eq!(fake.repositories[0].landing.as_ref(), b"main");
     for word in [b"unknown\n".as_slice(), b"fake", b"fake\nextra\n"] {
         fs::write(&group, word).expect("invalid group");
-        assert!(forge_entry(&directories, 7).expect_err("invalid group refused").contains("invalid group kind"));
+        assert!(
+            forge_entry(&directories, 7, &story).expect_err("invalid group refused").contains("invalid group kind")
+        );
     }
     fs::write(&group, b"owned\n").expect("owned group");
-    assert!(forge_entry(&directories, 7).expect_err("absent setup kind").contains("forge-7/setup"));
+    assert!(forge_entry(&directories, 7, &story).expect_err("absent setup kind").contains("forge-7/setup"));
     fs::remove_file(&group).expect("remove group");
-    assert!(forge_entry(&directories, 7).expect_err("missing group refused").contains("forge-7/setup"));
+    assert!(forge_entry(&directories, 7, &story).expect_err("missing group refused").contains("forge-7/setup"));
     fs::remove_dir_all(directory).expect("remove fixture");
 }
 
@@ -54,7 +57,7 @@ fn fake_forge_reads_its_kind_from_the_group_file() {
 fn fake_forge_requires_a_setup_file() {
     let scratch = skein_scratch::Scratch::new("fake-no-setup");
     let directories = crate::tests::configuration::directories(scratch.path());
-    assert!(forge_entry(&directories, 1).expect_err("no setup").contains("forge-1/setup"));
+    assert!(forge_entry(&directories, 1, &Story::widget()).expect_err("no setup").contains("forge-1/setup"));
 }
 
 fn configured(arguments: &[&str], environment: &[(&str, &str)]) -> Result<Command, String> {

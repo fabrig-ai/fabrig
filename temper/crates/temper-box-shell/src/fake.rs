@@ -22,6 +22,7 @@ use std::{
     path::{Path, PathBuf},
     rc::Rc,
 };
+use temper_engine_domain_forge::playground_story::Story;
 use temper_fake::{
     credential::{self, credential},
     demo, forge, limits, llm, oauth,
@@ -336,6 +337,7 @@ pub trait Inputs: Disk {
         &mut self,
         directories: &super::Directories,
         forge: u16,
+        story: &Story,
     ) -> Result<temper_forge_setup::setup::Entry, String>;
 }
 impl Inputs for Native {
@@ -349,8 +351,9 @@ impl Inputs for Native {
         &mut self,
         directories: &super::Directories,
         forge: u16,
+        story: &Story,
     ) -> Result<temper_forge_setup::setup::Entry, String> {
-        forge_entry(directories, forge)
+        forge_entry(directories, forge, story)
     }
 }
 
@@ -358,8 +361,12 @@ fn read_document(inputs: &mut impl Inputs, path: &Path, bound: u32) -> Result<Bo
     inputs.document(path, bound).map_err(|why| format!("{}: {}", path.display(), super::unread(why)))
 }
 /// The box's group selects its machine kind (temper/docs/design/protocol/setup/box.md, 1).
-fn forge_entry(directories: &super::Directories, forge: u16) -> Result<temper_forge_setup::setup::Entry, String> {
-    super::forge::entry(directories, forge)
+fn forge_entry(
+    directories: &super::Directories,
+    forge: u16,
+    story: &Story,
+) -> Result<temper_forge_setup::setup::Entry, String> {
+    super::forge::entry(directories, forge, Some(story))
 }
 fn forge_document(
     inputs: &mut impl Inputs,
@@ -381,7 +388,7 @@ fn forge_document(
             Ok((document, token))
         }
         Source::Setup { directories, forge } => {
-            let entry = inputs.forge_entry(directories, *forge)?;
+            let entry = inputs.forge_entry(directories, *forge, &Story::widget())?;
             let fake = match &entry.mode {
                 temper_forge_setup::setup::Mode::Fake(fake) => fake,
                 temper_forge_setup::setup::Mode::Owned(_) => return Err("it is owned, not fake".into()),

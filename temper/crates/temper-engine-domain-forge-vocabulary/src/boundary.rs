@@ -527,11 +527,14 @@ pub enum StartFailure {
     Adoption,
     NotConnected,
 }
-/// The playground's scripted provider and start deadline (temper/docs/design/protocol/setup/playground.md).
+/// The playground's scripted provider, story and start deadline (temper/docs/design/protocol/setup/playground.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PlaygroundConfig {
     pub provider: u32,
     pub deadline: skein_lib::Duration,
+    pub story: crate::playground_story::Story,
+    /// Whether the start answer waits for the story's arrival marks.
+    pub wait_for_arrival: bool,
 }
 /// The reset's acts (temper/docs/design/protocol/setup/playground.md).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

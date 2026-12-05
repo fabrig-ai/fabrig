@@ -72,7 +72,8 @@ pub fn prepare(disk: &mut skein_fake_machine::Machine, deployment: &documents::C
         let setup =
             temper_forge_setup::setup_file::chosen(BoxKind::Fake, deployment.forge.port(), b"ada", false, &directories)
                 .expect("world fake setup");
-        let entry = setup.entry(number, &directories).expect("fake setup entry");
+        let story = temper_engine_domain_forge::playground_story::Story::widget();
+        let entry = setup.entry(number, &directories, Some(story.repository())).expect("fake setup entry");
         let path = Place { directory: entry.directory, user: Box::new([]) }.path(File::AdminToken);
         machine::lay_handover(disk, &path, &crate::stories::admin_token(seed));
     }

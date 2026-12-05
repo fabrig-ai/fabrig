@@ -8,7 +8,12 @@ pub fn playground_config(
     deadline: skein_lib::Duration,
 ) -> Option<temper_engine_domain_forge::PlaygroundConfig> {
     match demo {
-        Some(demo) => Some(temper_engine_domain_forge::PlaygroundConfig { provider: demo.provider, deadline }),
+        Some(demo) => Some(temper_engine_domain_forge::PlaygroundConfig {
+            provider: demo.provider,
+            deadline,
+            story: demo.story.clone(),
+            wait_for_arrival: demo.wait_for_arrival,
+        }),
         None => None,
     }
 }

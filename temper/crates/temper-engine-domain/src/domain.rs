@@ -165,7 +165,6 @@ pub struct Domain {
     pub(crate) approval_signers: Map<u32, List<u64>>,
     pub(crate) ways_drawn: skein_lib::Set<u32>,
     pub(crate) view_reads: temper_engine_domain_reporting::way_pages::Views,
-    pub(crate) playground_provider: Option<u32>,
     pub(crate) playground_chat_grace: Option<Duration>,
     pub(crate) playground_policy: Option<u32>,
     pub(crate) next_application_owner: u64,
@@ -685,10 +684,6 @@ impl Domain {
         if let Some(machine) = config.machine.take() {
             forge.set_machine(machine);
         }
-        let playground_provider = match &config.playground {
-            Some(config) => Some(config.provider),
-            None => None,
-        };
         let playground_policy = match config.core.defaults.policies.first() {
             Some((number, _)) => Some(*number),
             None => None,
@@ -904,7 +899,6 @@ impl Domain {
             approval_signers: Map::with_capacity(limits.people.projects),
             ways_drawn: skein_lib::Set::with_capacity(limits.people.projects),
             view_reads: temper_engine_domain_reporting::way_pages::Views::new(limits.loads.loads),
-            playground_provider,
             playground_chat_grace: None,
             playground_policy,
             next_application_owner: 1,

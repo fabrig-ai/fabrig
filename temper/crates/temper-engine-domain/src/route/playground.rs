@@ -25,7 +25,7 @@ fn key(original: [u8; 16], purpose: &[u8]) -> [u8; 16] {
     hash.finish().get(..16).expect("digest prefix").try_into().expect("16-byte key")
 }
 fn held_account(domain: &mut Domain, env: &Env<Limits>) -> Option<u32> {
-    let provider = domain.playground_provider?;
+    let provider = domain.forge.playground_config()?.provider;
     let application::Facts::DeploymentAccount(account) =
         super::application::facts(domain, env, application::Read::DeploymentAccount { provider })
     else {
@@ -66,7 +66,7 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
             Op::AccountChange {
                 holder: people::AccountHolder::Deployment,
                 change: people::AccountChange::AddKey {
-                    provider: domain.playground_provider.expect("configured playground"),
+                    provider: domain.forge.playground_config().expect("configured playground").provider,
                     join: None,
                     digest: carried.digest,
                 },
@@ -102,18 +102,25 @@ fn act(
         models: Box::new([]),
     })));
 }
+#[expect(clippy::disallowed_methods, reason = "the composition supplies story bytes; MakeProject takes a string")]
 fn project(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     progress(domain, env, decision);
     let Some(policy) = domain.playground_policy else {
         fail(domain, forge::StartFailure::Adoption);
         return;
     };
+    let story = &domain.forge.playground_config().expect("configured playground").story;
+    let Ok(name) = ::core::str::from_utf8(&story.project) else {
+        fail(domain, forge::StartFailure::Adoption);
+        return;
+    };
+    let name = Box::from(name);
     act(
         domain,
         Reply::Project,
         b"project",
         ApplicationScope::Deployment,
-        Op::MakeProject { name: "Demo".into(), policy, maker: None },
+        Op::MakeProject { name, policy, maker: None },
         None,
     );
 }
@@ -193,6 +200,20 @@ fn adopt(domain: &mut Domain) {
     let context = domain.playground_calls.context(&start.request).expect("start envelope");
     let sign_in = context.sign_in;
     let key = key(context.key, b"adoption");
+    let story = &domain.forge.playground_config().expect("configured playground").story;
+    let adoption = forge::Adoption {
+        project,
+        home: true,
+        forge,
+        host,
+        owner: story.owner.clone(),
+        name: story.name.clone(),
+        prefix: b"temper/".as_slice().into(),
+        role: forge::Role::Owned,
+        landing: story.landing.clone(),
+        ci: true,
+        checks: Box::new([]),
+    };
     let reply_to = reply_to(domain, Reply::Adoption);
     applications::start(
         domain,
@@ -204,19 +225,7 @@ fn adopt(domain: &mut Domain) {
             scope: ApplicationScope::Project(project),
             carried: None,
         },
-        crate::Application::Forge(forge::Ask::Adopt(forge::Adoption {
-            project,
-            home: true,
-            forge,
-            host,
-            owner: b"playground".as_slice().into(),
-            name: b"widget".as_slice().into(),
-            prefix: b"temper/".as_slice().into(),
-            role: forge::Role::Owned,
-            landing: b"main".as_slice().into(),
-            ci: true,
-            checks: Box::new([]),
-        })),
+        crate::Application::Forge(forge::Ask::Adopt(adoption)),
     );
 }
 pub(crate) fn adopted(domain: &mut Domain, token: Token, outcome: Option<forge::Answered>) {

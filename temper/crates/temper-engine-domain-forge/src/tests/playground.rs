@@ -29,7 +29,12 @@ fn configured() -> Domain {
         number: 1,
         value: settings::SizedValue { size: 1, value: settings::Value::Welcome(settings::Welcome { shown: true }) },
     }]));
-    d.configure_playground(Some(PlaygroundConfig { provider: 1, deadline: Duration::from_secs(10) }));
+    d.configure_playground(Some(PlaygroundConfig {
+        provider: 1,
+        deadline: Duration::from_secs(10),
+        story: playground_story::Story::widget(),
+        wait_for_arrival: false,
+    }));
     d
 }
 

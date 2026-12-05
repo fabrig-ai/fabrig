@@ -512,9 +512,8 @@ pub fn playground(document: &serde_json::Value) -> Option<temper_service::settin
     Some(temper_service::settings::Demo {
         provider: 1,
         key_file: b"/setup/demo/llm.key".as_slice().into(),
-        owner: b"playground".as_slice().into(),
-        name: b"widget".as_slice().into(),
-        landing: b"main".as_slice().into(),
+        story: temper_engine_domain_forge::playground_story::Story::widget(),
+        wait_for_arrival: false,
         cues: scripts.asked.into_vec().into_iter().map(|script| script.cue).collect(),
     })
 }

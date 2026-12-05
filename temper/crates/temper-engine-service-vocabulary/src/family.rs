@@ -1673,8 +1673,8 @@ fn playground_answer(row: &forge::Playground, demo: &crate::settings::Demo, limi
         forge: row.forge,
         project: row.project,
         provider: demo.provider,
-        owner: demo.owner.clone(),
-        name: demo.name.clone(),
+        owner: demo.story.owner.clone(),
+        name: demo.story.name.clone(),
         cues,
     };
     answer.encode(limits).expect("playground checked at startup")

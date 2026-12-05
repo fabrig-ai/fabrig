@@ -187,7 +187,7 @@ impl Inputs for Facts {
         }
         bytes(node, bound).map(Secret::new)
     }
-    fn forge_entry(&mut self, directories: &Directories, forge: u16) -> Result<Entry, String> {
+    fn forge_entry(&mut self, directories: &Directories, forge: u16, story: &super::Story) -> Result<Entry, String> {
         assert_eq!(directories.data.as_ref(), ROOT.as_bytes());
         assert_eq!(forge, 1);
         let dirs = crate::directories::jig_directories(directories);
@@ -195,7 +195,7 @@ impl Inputs for Facts {
             br#"{"version":1,"kind":"fake","listen":{"socket":"127.0.0.1:9"},"remote":"http://127.0.0.1:9","git":"demo/bin/git"}"#,
             &dirs,
         ).expect("fixture setup");
-        Ok(setup.entry(forge, &dirs).expect("setup entry"))
+        Ok(setup.entry(forge, &dirs, Some(story.repository())).expect("setup entry"))
     }
 }
 fn bytes(node: &Node, bound: u32) -> Result<Box<[u8]>, Unread> {

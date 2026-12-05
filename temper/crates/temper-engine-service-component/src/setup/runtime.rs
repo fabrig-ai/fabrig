@@ -3,7 +3,7 @@ use super::{lifecycle, settings};
 use alloc::boxed::Box;
 use skein_forge_setup::host;
 use skein_lib::{List, Map, Secret};
-use temper_engine_domain_forge::{self as domain, ForgeRecord};
+use temper_engine_domain_forge::{self as domain, ForgeRecord, playground_story::Story};
 use temper_forge_setup::setup;
 
 pub(super) struct Runtime {
@@ -121,10 +121,20 @@ impl Runtime {
             }
         }
     }
-    fn entry(&self, record: &ForgeRecord) -> Option<setup::Entry> {
+    pub(super) fn entry(&self, record: &ForgeRecord, demo: Option<&crate::settings::Demo>) -> Option<setup::Entry> {
         let mut entry = match record.mode {
-            domain::Mode::Owned | domain::Mode::Fake => {
-                self.files.get(&record.number)?.entry(record.number, &self.directories)?
+            domain::Mode::Owned => self.files.get(&record.number)?.entry(record.number, &self.directories, None)?,
+            domain::Mode::Fake => {
+                let file = self.files.get(&record.number)?;
+                let widget;
+                let story = match demo {
+                    Some(demo) => &demo.story,
+                    None => {
+                        widget = Story::widget();
+                        &widget
+                    }
+                };
+                file.entry(record.number, &self.directories, Some(story.repository()))?
             }
             domain::Mode::Managed => setup::Entry {
                 forge: record.number,
@@ -301,15 +311,20 @@ pub(crate) fn keep(engine: &mut crate::engine::Engine, record: &ForgeRecord) {
         return;
     }
     let Some(source) = engine.workers.forges.get(record.number) else { return };
-    keep_layer(&mut engine.setup, source, record);
+    keep_layer(&mut engine.setup, source, record, engine.demo.as_ref());
 }
-pub(super) fn keep_layer(layer: &mut super::Layer, source: &crate::settings::Forge, record: &ForgeRecord) {
+pub(super) fn keep_layer(
+    layer: &mut super::Layer,
+    source: &crate::settings::Forge,
+    record: &ForgeRecord,
+    demo: Option<&crate::settings::Demo>,
+) {
     if layer.closing || layer.closed {
         return;
     }
     let Some(runtime) = &layer.runtime else { return };
     let document = runtime.endpoints.contains_key(&record.number);
-    let entry = runtime.entry(record);
+    let entry = runtime.entry(record, demo);
     let Some(forge) = runtime.forge(record, source, entry.as_ref()) else { return };
     match &forge.kind {
         host::Kind::GitHub(given) => layer.listener.clone_from(&given.url),

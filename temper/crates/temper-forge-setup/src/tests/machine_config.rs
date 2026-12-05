@@ -91,5 +91,9 @@ pub fn entry(
         BoxKind::Owned => crate::setup_file::SetupFile::Owned(machine.owned.clone()?),
         BoxKind::Fake => crate::setup_file::SetupFile::Fake(machine.fake.clone()?),
     };
-    file.entry(forge, directories)
+    let fake_repository = match kind {
+        BoxKind::Owned => None,
+        BoxKind::Fake => Some((b"team".as_slice(), b"ledger".as_slice(), b"stable".as_slice())),
+    };
+    file.entry(forge, directories, fake_repository)
 }
