@@ -71,6 +71,13 @@ its own types, close to ../../forge/vocabulary.md, section 1; the layers above t
   bound it: counts of each kind, bytes of a name, title, body and file, the
   page size, and the calls, hooks and observations held. Over one, a call is
   refused as too large (bytes) or full (counts).
+- **A scenario may seed a fresh repository's issues** at a positive
+  starting number. Each is an open issue with the seed's author, title
+  and body, on the ordinary item index. The numbers are consecutive;
+  the next issue or pull request follows the last, with no placeholder
+  rows for the earlier numbers. Seed rows count against the same item
+  limit and make no write observation, webhook or permission grant.
+  The ordinary image keeps them and their shared sequence.
 - **It refuses what Forgejo refuses:** too little permission, an undefined
   label, an empty title, a stale head on merge, a merge its base's
   protection does not allow. It keeps what Forgejo keeps and no more.
