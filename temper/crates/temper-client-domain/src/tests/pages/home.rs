@@ -116,11 +116,14 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
     for request in &out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
             if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } = down
+                && query.requester.is_some()
                 && query.phase.is_none()
             {
                 live = Some(*watch);
             }
-            if let Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } = down {
+            if let Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) } = down
+                && query.requester.is_some()
+            {
                 closed = Some(*read);
             }
         }
@@ -1266,11 +1269,15 @@ fn enter_skipped() -> Fixture {
 }
 fn enter_skipped_with_look() -> (Fixture, Queue<Request>) {
     let mut f = fixture();
-    dismissal_rows(&mut f, &[f::PROJECT]);
+    let out = settle_skipped(&mut f);
+    (f, out)
+}
+fn settle_skipped(f: &mut Fixture) -> Queue<Request> {
+    dismissal_rows(f, &[f::PROJECT]);
     rows(&mut f.root, f.forges, Box::default());
-    ways(&mut f, false);
-    chat_page(&mut f, List::with_capacity(EMPTY), false, None);
-    let out = deliver(
+    ways(f, false);
+    chat_page(f, List::with_capacity(EMPTY), false, None);
+    deliver(
         &mut f.root,
         f.live,
         c::Delivery::Tasks(Box::new(c::Tasks {
@@ -1279,8 +1286,7 @@ fn enter_skipped_with_look() -> (Fixture, Queue<Request>) {
             rows: List::with_capacity(EMPTY),
             more: false,
         })),
-    );
-    (f, out)
+    )
 }
 fn minute(minutes: u64) -> Time {
     Time::ZERO.saturating_add(Duration::from_secs(minutes.checked_mul(60).unwrap()))
@@ -1511,18 +1517,21 @@ fn a_last_step_sends_the_look() {
 }
 #[test]
 fn a_second_entry_looks_again() {
-    let mut f = enter_skipped();
+    let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+    admit_watches(&mut f, &opening);
+    settle_skipped(&mut f);
     let first = look_key(&f);
     assert!(f.root.client().pending(first).is_some());
     let document = crate::tests::fixtures::status::document(3, 1, None);
     status_document(&mut f, &document);
     assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).landed_since(), 2);
-    event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
+    let leaving = event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
     let out = looked(&mut f, first, family_answer(w::Outcome::Looked));
     assert_eq!(look_sends(&out), 0, "an answer after leaving sends nothing");
-    for watch in [f.status, f.live, f.inbox, f.summary, f.ways] {
-        up(&mut f.root, Up::WatchEnded { watch, end: c::WatchEnd::Closed });
-    }
+    finish_closes(&mut f, &leaving);
+    admit_watches(&mut f, &leaving);
+    let ways_subject = project_ways::watch(f::PROJECT, &f::limits().forge).unwrap();
+    f.ways = opened(&leaving, &ways_subject).expect("Settings opens the project's ways");
     let out = go(&mut f.root, f::PROJECT);
     assert!(opened(&out, &Watchable::Jig(c::Subject::Settings)).is_none(), "settings stays with the session");
     assert_eq!(look_sends(&out), 0, "the new facts must settle");
@@ -1532,11 +1541,15 @@ fn a_second_entry_looks_again() {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
             match down {
                 Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
-                    if query.phase.is_none() =>
+                    if query.requester.is_some() && query.phase.is_none() =>
                 {
                     f.live = *watch;
                 }
-                Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } => f.closed = *read,
+                Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) }
+                    if query.requester.is_some() =>
+                {
+                    f.closed = *read;
+                }
                 Down::Open { .. }
                 | Down::Read { .. }
                 | Down::Save { .. }
@@ -1547,7 +1560,7 @@ fn a_second_entry_looks_again() {
             }
         }
     }
-    f.ways = opened(&out, &project_ways::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
+    assert!(opened(&out, &ways_subject).is_none(), "Home keeps Settings' ways watch");
     ways(&mut f, false);
     chat_page(&mut f, List::with_capacity(EMPTY), false, None);
     let out = deliver(
@@ -4099,7 +4112,8 @@ fn dashboard_running_zeros_yield_to_live_names_and_recover() {
 
 #[test]
 fn dashboard_summary_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
-    let mut f = fixture();
+    let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+    admit_watches(&mut f, &opening);
     let name = [("agent", 6, 3)];
     summary_at(&mut f, Time::ZERO, running_summary(&name, 4, 0));
     let refused = jig_client::TooLarge { field: "Summary.names", bound: 16 };
@@ -4115,7 +4129,12 @@ fn dashboard_summary_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
     assert_eq!(running.queued, Some(0));
     assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(3)));
     let home = Place::Address(Address::Home { project: f::PROJECT });
-    event_at(&mut f.root, minute(2), Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
+    let left = event_at(
+        &mut f.root,
+        minute(2),
+        Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) },
+    );
+    finish_closes(&mut f, &left);
     let returned = event_at(&mut f.root, minute(2), Event::Went { place: home });
     let watch = opened(&returned, &Watchable::Jig(c::Subject::Summary { project: f::PROJECT })).unwrap();
     assert_ne!(watch, f.summary);

@@ -2674,10 +2674,9 @@ fn went(
             && match &pages.project_ways {
                 Some(ways) => {
                     let project = ways.project();
-                    let entering_ways =
-                        address == (Address::Ask { project }) || address == (Address::Settings { project });
+                    let entering_settings = address == (Address::Settings { project });
                     ways_project(&address, launchpad) == Some(project)
-                        && (!entering_ways || pages.address != (Address::Home { project }))
+                        && (!entering_settings || pages.address != (Address::Home { project }))
                 }
                 None => false,
             };
