@@ -1006,7 +1006,6 @@ impl Host {
     }
 
     fn choose_address(&mut self, address: Address) {
-        self.clear_pick();
         if let Address::Home { .. } = address
             && self.words().starts_with(tui::PROJECT_INPUT)
         {
@@ -1018,7 +1017,7 @@ impl Host {
     }
 
     fn own(&mut self, command: tui::Own, duties: &mut Duties) {
-        if !matches!(command, tui::Own::Rename | tui::Own::Close) {
+        if !matches!(command, tui::Own::Ask | tui::Own::Tell | tui::Own::Rename | tui::Own::Close) {
             self.clear_pick();
         }
         match command {
@@ -1124,6 +1123,7 @@ impl Host {
         self.pressed(TuiCommand::New.name());
         if let Some(project) = self.root.pages().project() {
             self.went(Address::Home { project });
+            self.clear_pick();
             if wanted.is_some() {
                 self.tell(Told::WantChat { task: wanted });
             }
@@ -1219,6 +1219,10 @@ impl Host {
     }
 
     fn change_place(&mut self, command: Option<tui::Own>) {
+        if command.is_some() {
+            self.keep_launchpad_pick();
+            self.step(Event::Visibility { shown: false });
+        }
         if command.is_some()
             && self.state().closing().is_some_and(|close| matches!(close.from, tui::CloseFrom::Row { .. }))
         {
@@ -1227,6 +1231,10 @@ impl Host {
         let left = self.leaving_box();
         self.tell(Told::Cleared);
         self.tell(Told::Place { command });
+        if command.is_none() {
+            self.show_launchpad_pick();
+            self.step(Event::Visibility { shown: true });
+        }
         self.enter_box(left);
     }
 
@@ -1507,8 +1515,7 @@ impl Host {
             {
                 let address = Address::Talk { project, task: role.task };
                 self.composer_words(Box::default());
-                self.act(Act::Go { address });
-                self.tell(Told::Cleared);
+                self.choose_address(address);
             } else {
                 let project = self
                     .root
@@ -1588,7 +1595,7 @@ impl Host {
             }
         } else if was_renaming && !self.closed {
             self.tell(Told::ReplacedBox);
-            // Went clears the pick; do not restore a row on a different screen.
+            // Only a pick on the shown launchpad belongs to this editor.
             if let Some((row, _)) = self.state().picked() {
                 self.tell(Told::Picked { row: Some(row), in_list: true });
             }
@@ -1722,15 +1729,49 @@ impl Host {
     }
 
     fn went_from(&mut self, address: Address, left: Option<(BoxKey, Box<[u8]>)>) {
-        self.tell(Told::Place { command: None });
+        let from_place = self.state().place().is_some();
         self.start_at(address);
+        if from_place {
+            self.tell(Told::Place { command: None });
+            self.show_launchpad_pick();
+            self.step(Event::Visibility { shown: true });
+        }
         self.enter_box(left);
     }
 
     /// A start may pass through `NewChat` or `Home` without ending the TUI place.
     fn start_at(&mut self, address: Address) {
+        self.keep_launchpad_pick();
+        let start = address == (Address::Inbox { filter: Filter::ALL });
         self.step(Event::Went { place: Place::Address(address) });
         self.tell(Told::Went);
+        if start {
+            self.tell(Told::LaunchpadShown { project: None });
+        } else {
+            self.show_launchpad_pick();
+        }
+    }
+
+    fn shown_launchpad(&self) -> Option<u32> {
+        if self.state().place().is_none()
+            && let Address::Home { project } = *self.root.pages().address()
+        {
+            Some(project)
+        } else {
+            None
+        }
+    }
+
+    fn keep_launchpad_pick(&mut self) {
+        if let Some(project) = self.shown_launchpad() {
+            self.tell(Told::LaunchpadHidden { project });
+        }
+    }
+
+    fn show_launchpad_pick(&mut self) {
+        if let Some(project) = self.shown_launchpad() {
+            self.tell(Told::LaunchpadShown { project: Some(project) });
+        }
     }
 
     fn project_drawn(&self) -> Option<u32> {

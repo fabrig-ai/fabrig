@@ -52,6 +52,7 @@ pub struct Tui {
     focus: u64,
     box_written: u64,
     picked: Option<(Row, bool)>,
+    kept_pick: Option<(u32, Row, bool)>,
     wanted_chat: Option<u64>,
     place: Option<Own>,
     boxed: bool,
@@ -219,6 +220,12 @@ pub enum Told {
         columns: u16,
     },
     Went,
+    LaunchpadHidden {
+        project: u32,
+    },
+    LaunchpadShown {
+        project: Option<u32>,
+    },
     Closing {
         chat: Option<Closing>,
     },
@@ -395,6 +402,7 @@ impl Tui {
             brief_shown: false,
             not_opened: None,
             picked: None,
+            kept_pick: None,
             wanted_chat: None,
             place: None,
             boxed: false,
@@ -1115,6 +1123,17 @@ impl Tui {
                 self.box_written = self.box_written.saturating_add(1);
                 true
             }
+            Told::LaunchpadHidden { project } => {
+                self.kept_pick = None;
+                if let Some((row, in_list)) = self.picked {
+                    self.kept_pick = Some((project, row, in_list));
+                }
+                self.set_pick(None, false)
+            }
+            Told::LaunchpadShown { project } => match self.kept_pick.take() {
+                Some((held, row, in_list)) if project == Some(held) => self.set_pick(Some(row), in_list),
+                Some(_) | None => false,
+            },
             Told::Picked { row, in_list } => self.set_pick(row, in_list),
             Told::WantChat { task } => {
                 let changed = self.wanted_chat != task;
