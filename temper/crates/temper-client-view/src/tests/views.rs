@@ -102,7 +102,7 @@ fn activity(text: &[u8]) -> c::ActivityPage {
     clippy::too_many_lines,
     reason = "the fixture answers activity, document and view reads through their public events"
 )]
-fn root(text: &[u8], shown: &Shown, document: bool) -> d::Domain {
+fn root(text: &[u8], address: &[u8], shown: &Shown, document: bool) -> d::Domain {
     let mut limits = f::domain_limits();
     limits.client.domain.long_text = 2048;
     limits.client.domain.turn_text = 2048;
@@ -178,7 +178,7 @@ fn root(text: &[u8], shown: &Shown, document: bool) -> d::Domain {
             jig_client::Readable::Family { record, .. } => {
                 let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();
                 if let w::Read::View(view) = &reading.read {
-                    assert_eq!(view.address.as_ref(), ADDRESS);
+                    assert_eq!(view.address.as_ref(), address);
                     match shown {
                         Shown::Asking => None,
                         Shown::Failed => Some(jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Refused))),
@@ -206,7 +206,7 @@ fn root(text: &[u8], shown: &Shown, document: bool) -> d::Domain {
         }
     }
     if text != FENCED && text != INDENTED {
-        assert_eq!(root.pages().chat().unwrap().view(ADDRESS), Some(shown));
+        assert_eq!(root.pages().chat().unwrap().view(address), Some(shown));
     }
     if document {
         assert!(root.pages().chat().unwrap().draft.is_some());
@@ -355,7 +355,7 @@ fn view_states_draw_in_both_shells_and_committed_text_keeps_its_order() {
         for shell in [Shell::Browser, Shell::Terminal] {
             let words = if shell == Shell::Browser { f::browser_words() } else { f::words() };
             for text in [BLOCK, MIXED, HEADED, FENCED, INDENTED] {
-                let root = root(text, &row.shown, document);
+                let root = root(text, ADDRESS, &row.shown, document);
                 let limits = crate::Limits::of(&f::domain_limits(), &words).unwrap();
                 let mut view = crate::View::new(&limits, &f::domain_limits(), words.clone(), f::FORGE);
                 crate::build(&mut view, &root, Wall::EPOCH, &mut Queue::uncapped());
@@ -378,6 +378,75 @@ fn view_states_draw_in_both_shells_and_committed_text_keeps_its_order() {
                         assert!(drawing < text.find("After the picture.").unwrap());
                     }
                 }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_way_in_a_reply_or_document_draws_the_settings_rail() {
+    const LINE: &[u8] = b"A person decides what reaches main.";
+    for (current, address, text, heading) in [
+        (true, b"way land".as_slice(), b"```view\nway land\n```".as_slice(), "land · as it runs now"),
+        (false, b"way land t9", b"```view\nway land t9\n```", "land · not landed yet"),
+    ] {
+        let mut path = path(true);
+        let produce = path.stops.get_mut(1).unwrap();
+        produce.needed = true;
+        produce.over = b"on request".as_slice().into();
+        produce.card.line = Some(b"Make the requested change.".as_slice().into());
+        let shown = Shown::Drawn(Box::new(w::View::Way(w::WayView {
+            name: b"land".as_slice().into(),
+            line: LINE.into(),
+            path: path.clone(),
+            current,
+        })));
+        for words in [f::browser_words(), f::words()] {
+            let domain = f::domain_limits();
+            let limits = crate::Limits::of(&domain, &words).unwrap();
+            let mut expected = skein_ui::Builder::new(&limits.tree);
+            temper_client_view_parts::common::ways::rail(&mut expected, &path, &words);
+            let expected = expected.finish();
+            for document in [false, true] {
+                let root = root(text, address, &shown, document);
+                let mut view = crate::View::new(&limits, &domain, words.clone(), f::FORGE);
+                crate::build(&mut view, &root, Wall::EPOCH, &mut Queue::uncapped());
+                let tree = view.tree();
+                let nodes = tree.nodes();
+                let head = nodes
+                    .iter()
+                    .position(|node| {
+                        node.role == (Role::Heading { level: 3 }) && node.name.as_deref() == Some(heading.as_bytes())
+                    })
+                    .unwrap_or_else(|| {
+                        panic!(
+                            "missing {heading} ({:?}, document {document}) in {}",
+                            words.shell,
+                            String::from_utf8_lossy(&f::text(tree))
+                        )
+                    });
+                let line = nodes
+                    .iter()
+                    .position(|node| node.role == Role::Paragraph && node.name.as_deref() == Some(LINE))
+                    .expect("way view line");
+                let rail = nodes
+                    .iter()
+                    .position(|node| node.styles.as_slice().contains(&look::WAY_RAIL))
+                    .expect("way view rail");
+                assert!(head < line && line < rail);
+                for (at, text) in [(head, heading.as_bytes()), (line, LINE)] {
+                    let end = at + usize::try_from(nodes[at].size).unwrap();
+                    assert_eq!(f::nodes_text(&nodes[at..end]).as_ref(), text);
+                }
+                assert_eq!(nodes[rail].role, Role::Group);
+                let actual = &nodes[rail..rail + usize::try_from(nodes[rail].size).unwrap()];
+                assert_eq!(actual.len(), expected.nodes().len());
+                for (actual, expected) in actual.iter().zip(expected.nodes()) {
+                    let mut expected = expected.clone();
+                    expected.id = actual.id;
+                    assert_eq!(*actual, expected);
+                }
+                assert_eq!(skein_ui::outline::check(tree), None);
             }
         }
     }

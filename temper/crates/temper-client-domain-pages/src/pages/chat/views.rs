@@ -1,4 +1,4 @@
-//! Views read when shown and at a newer revision (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! Views read when shown, at a newer revision and on a copy's head move (temper/docs/design/client/pages/chat/conversation.md, 3).
 use super::{Chat, Request, handle, unwatch};
 use crate::{
     Limits, forge,
@@ -6,7 +6,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Latest, Readable, Readout, contract as c};
-use skein_lib::{Duration, List, Map, Queue, Time};
+use skein_lib::{Decimal, Duration, List, Map, Queue, Time, bytes};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
@@ -35,6 +35,7 @@ pub(super) struct Views {
     reads: List<Reading>,
     limits: forge::Limits,
     revision: Option<u32>,
+    copy_head: Option<[u8; 32]>,
 }
 impl Views {
     pub(super) fn new(limits: forge::Limits) -> Self {
@@ -43,6 +44,7 @@ impl Views {
             reads: List::with_capacity(Limits::chat_views()),
             limits,
             revision: None,
+            copy_head: None,
         }
     }
     fn sync(
@@ -99,6 +101,19 @@ impl Views {
                         wait: Duration::from_secs(1),
                     })
                     .expect("one read per view");
+            }
+        }
+        self.fire(Time::ZERO, out);
+    }
+    pub(super) fn copy_head(&mut self, task: u64, head: [u8; 32], out: &mut Queue<Request>) {
+        if self.copy_head == Some(head) {
+            return;
+        }
+        self.copy_head = Some(head);
+        let number = Decimal::of(task);
+        for read in self.reads.iter_mut() {
+            if own_way(&read.address, number.as_bytes()) {
+                read.again = true;
             }
         }
         self.fire(Time::ZERO, out);
@@ -202,6 +217,18 @@ fn gather(text: &[u8], wanted: &mut Map<Box<[u8]>, ()>) {
             Part::View(_) | Part::Text(_) => {}
         }
     }
+}
+fn own_way(address: &[u8], number: &[u8]) -> bool {
+    let Some(rest) = address.strip_prefix(b"way ") else { return false };
+    for byte in rest {
+        if byte.is_ascii_whitespace() && *byte != b' ' {
+            return false;
+        }
+    }
+    let rest = rest.trim_ascii_start();
+    let Some(separator) = bytes::find(rest, b" ") else { return false };
+    let Some((_, copy)) = rest.split_at_checked(separator) else { return false };
+    copy.trim_ascii_start().strip_prefix(b"t") == Some(number)
 }
 fn reading(read: &Reading, limits: forge::Limits) -> Option<Readable> {
     let project = read.project?;

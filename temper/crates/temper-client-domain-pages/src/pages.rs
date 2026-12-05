@@ -130,7 +130,7 @@ pub struct Pages {
     row_close: Option<launchpad::RowClose>,
     needs_decided: Option<all_home::AllHome>,
     ask_line: Box<[u8]>,
-    ask_with: Option<(u32, Box<[u8]>)>,
+    chat_prefill: Option<ChatPrefill>,
     changes: Option<changes::Changes>,
     waits: Option<waits::Waits>,
     tasks: Option<tasks::Tasks>,
@@ -492,7 +492,7 @@ impl Pages {
             row_close: None,
             needs_decided: None,
             ask_line: Box::default(),
-            ask_with: None,
+            chat_prefill: None,
             changes: None,
             waits: None,
             tasks: None,
@@ -835,7 +835,7 @@ pub fn acted(pages: &mut Pages) {
     }
 }
 pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event, out: &mut Queue<Request>) {
-    step_with_approvals(pages, env, client, &crate::forge::approvals::Approvals::default(), event, out);
+    step_inner(pages, env, client, &crate::forge::approvals::Approvals::default(), false, event, out);
 }
 /// Route page acts with the project facts they need.
 pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
@@ -856,31 +856,43 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
     {
         return;
     }
-    if let Event::Act {
-        act: Act::WaysEdit { project, act: act @ (project_ways::Act::Keep | project_ways::Act::Later) },
-    } = &event
-    {
-        if root.pages().address() != &(Address::Settings { project: *project })
-            || home::project_ways_step(root, *project) != Some(false)
-        {
-            return;
-        }
-        let parts = root.parts();
-        if let project_ways::Act::Later = act {
-            if let Some(ways) = &mut parts.pages.project_ways {
-                ways.leave_settings(out);
+    let mut chat_repository = false;
+    if let Event::Act { act: Act::WaysEdit { project, act } } = &event {
+        use project_ways::Act as WaysAct;
+        match act {
+            WaysAct::Keep | WaysAct::Later => {
+                if root.pages().address() != &(Address::Settings { project: *project })
+                    || home::project_ways_step(root, *project) != Some(false)
+                {
+                    return;
+                }
+                let parts = root.parts();
+                if *act == WaysAct::Later {
+                    if let Some(ways) = &mut parts.pages.project_ways {
+                        ways.leave_settings(out);
+                    }
+                    out.push(Request::Show { address: Address::Home { project: *project } });
+                    return;
+                }
+                if let Some(ways) = &mut parts.pages.project_ways {
+                    ways.keep(parts.client, &mut parts.pages.serial, env.limits.forge, out);
+                }
+                parts.pages.shown = parts.pages.shown.checked_add(1).expect("pages shown count fits");
+                return;
             }
-            out.push(Request::Show { address: Address::Home { project: *project } });
-            return;
+            WaysAct::Describe { .. } | WaysAct::Change { .. } => {
+                chat_repository = home::chat_repository(root, *project).is_some();
+            }
+            WaysAct::Select { .. }
+            | WaysAct::Add { .. }
+            | WaysAct::Remove { .. }
+            | WaysAct::Restore { .. }
+            | WaysAct::MoveEarlier { .. }
+            | WaysAct::Save { .. } => {}
         }
-        if let Some(ways) = &mut parts.pages.project_ways {
-            ways.keep(parts.client, &mut parts.pages.serial, env.limits.forge, out);
-        }
-        parts.pages.shown = parts.pages.shown.checked_add(1).expect("pages shown count fits");
-        return;
     }
     let parts = root.parts();
-    step_with_approvals(parts.pages, env, parts.client, parts.forge.approvals(), event, out);
+    step_inner(parts.pages, env, parts.client, parts.forge.approvals(), chat_repository, event, out);
     chats::refresh(root, out);
     let parts = root.parts();
     if let Some(chat) = &mut parts.pages.chat {
@@ -889,11 +901,12 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
 }
 
 #[expect(clippy::too_many_lines, reason = "one ordered dispatch routes page events and refreshes shared facts")]
-fn step_with_approvals(
+fn step_inner(
     pages: &mut Pages,
     env: &Env<Limits>,
     client: &Client,
     approvals: &crate::forge::approvals::Approvals,
+    chat_repository: bool,
     event: Event,
     out: &mut Queue<Request>,
 ) {
@@ -1060,7 +1073,7 @@ fn step_with_approvals(
             }
             leave_across(pages, out);
             pages.ask_line = Box::default();
-            pages.ask_with = None;
+            pages.chat_prefill = None;
             if let Some(mut chats) = pages.chats.take() {
                 pages.next = pages.next.max(chats.leave(out));
             }
@@ -1150,8 +1163,7 @@ fn step_with_approvals(
                     | Address::Adopt { .. } => None,
                 };
                 if let Some(project) = project {
-                    pages.ask_with = Some((project, composer::held(words, env.limits.client.domain.long_text).0));
-                    out.push(Request::Show { address: Address::Ask { project } });
+                    hold_chat_words(pages, &env.limits, Address::Ask { project }, project, words, out);
                 }
             }
         }
@@ -1185,18 +1197,31 @@ fn step_with_approvals(
         }
         Event::Act { act: Act::WaysEdit { project, act } } => {
             if pages.address == (Address::Settings { project }) {
-                if let project_ways::Act::Change { name, words } = act {
-                    if let Some(page) = &pages.project_ways
-                        && page.change_allowed(client, &name)
-                        && !words.is_empty()
-                        && let Some(me) = pages.me(client)
-                        && jig_client::shapes::template(me, project, chats::ASKING_TEMPLATE).is_some()
-                    {
-                        pages.ask_with = Some((project, composer::held(words, env.limits.client.domain.long_text).0));
-                        out.push(Request::Show { address: Address::Ask { project } });
+                use project_ways::Act as WaysAct;
+                match act {
+                    WaysAct::Describe { words } if chat_repository => {
+                        hold_chat_words(pages, &env.limits, Address::NewChat, project, words, out);
                     }
-                } else if let Some(page) = &mut pages.project_ways {
-                    page.act(act, client, &mut pages.next, &mut pages.serial, env.limits.forge, out);
+                    WaysAct::Change { name, words } if chat_repository => {
+                        if let Some(page) = &pages.project_ways
+                            && page.change_allowed(client, &name)
+                        {
+                            hold_chat_words(pages, &env.limits, Address::NewChat, project, words, out);
+                        }
+                    }
+                    WaysAct::Describe { .. } | WaysAct::Change { .. } => {}
+                    act @ (WaysAct::Select { .. }
+                    | WaysAct::Add { .. }
+                    | WaysAct::Remove { .. }
+                    | WaysAct::Restore { .. }
+                    | WaysAct::Keep
+                    | WaysAct::Later
+                    | WaysAct::MoveEarlier { .. }
+                    | WaysAct::Save { .. }) => {
+                        if let Some(page) = &mut pages.project_ways {
+                            page.act(act, client, &mut pages.next, &mut pages.serial, env.limits.forge, out);
+                        }
+                    }
                 }
             }
         }
@@ -1723,12 +1748,12 @@ fn step_with_approvals(
     }
     configure_across(pages, env, client, out);
     prepare_rail_chats(pages, client);
-    if let Some((project, _)) = &pages.ask_with
-        && pages.address == (Address::Ask { project: *project })
+    if let Some(held) = &pages.chat_prefill
+        && held.matches(&pages.address, pages.project)
         && let Some(chats) = &mut pages.chats
     {
-        let (_, words) = pages.ask_with.take().expect("held Ask words");
-        chats.write(words, &env.limits);
+        let held = pages.chat_prefill.take().expect("held composer words");
+        chats.write(held.words, &env.limits);
     }
     let me = pages.me(client);
     let work_me = match link {
@@ -2389,6 +2414,34 @@ fn chat_filter(pages: &Pages, filter: ChatsFilter, out: &mut Queue<Request>) {
     }
 }
 
+#[derive(Debug)]
+struct ChatPrefill {
+    address: Address,
+    project: u32,
+    words: Box<[u8]>,
+}
+
+impl ChatPrefill {
+    fn matches(&self, address: &Address, project: Option<u32>) -> bool {
+        &self.address == address && address.project().or(project) == Some(self.project)
+    }
+}
+
+fn hold_chat_words(
+    pages: &mut Pages,
+    limits: &Limits,
+    address: Address,
+    project: u32,
+    words: Box<[u8]>,
+    out: &mut Queue<Request>,
+) {
+    if !words.is_empty() {
+        let words = composer::held(words, limits.client.domain.long_text).0;
+        pages.chat_prefill = Some(ChatPrefill { address: address.clone(), project, words });
+        out.push(Request::Show { address });
+    }
+}
+
 fn conversation_project(pages: &Pages) -> Option<u32> {
     address_project(&pages.address).or(pages.project)
 }
@@ -2600,6 +2653,12 @@ fn went(
     let was_launchpad = pages.on_launchpad();
     let launchpad = if !returned && address == pages.address { was_launchpad } else { pages.launchpad };
     let changing = returned || pages.address != address;
+    if changing
+        && let Some(held) = &pages.chat_prefill
+        && (returned || !held.matches(&address, pages.project))
+    {
+        pages.chat_prefill = None;
+    }
     if let Some(project) = pages.reaches_focus_for
         && (returned || address != (Address::Settings { project }))
     {
@@ -2665,11 +2724,6 @@ fn went(
     if changing {
         pages.notes.clear();
         pages.listing = None;
-        if let Some((project, _)) = &pages.ask_with
-            && (returned || address != (Address::Ask { project: *project }))
-        {
-            pages.ask_with = None;
-        }
     }
     if address == Address::Members {
         if returned || pages.members.is_none() {

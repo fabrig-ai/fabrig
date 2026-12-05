@@ -157,7 +157,12 @@ impl Edit {
                 self.removal(panel, &name) == Removal::Allowed && set_removed(&mut picks, &name, true)
             }
             Act::Restore { name } => room && set_removed(&mut picks, &name, false),
-            Act::Select { .. } | Act::Change { .. } | Act::Keep | Act::Later | Act::Save { .. } => return,
+            Act::Select { .. }
+            | Act::Describe { .. }
+            | Act::Change { .. }
+            | Act::Keep
+            | Act::Later
+            | Act::Save { .. } => return,
         };
         if !changed {
             return;

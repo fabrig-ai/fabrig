@@ -908,6 +908,26 @@ pub fn ways_step(project: u32, state: &super::project_ways::State, kept: Option<
     }
 }
 
+/// Owner and name of the home named by the new chat's repository line
+/// (temper/docs/design/client/pages/chat/README.md, 2).
+pub type ChatRepository = (Box<[u8]>, Box<[u8]>);
+
+#[must_use]
+pub fn chat_repository(root: &dyn Root, project: u32) -> Option<ChatRepository> {
+    match repository(root, project) {
+        Repository::In { owner, name } => Some((owner, name)),
+        Repository::Unknown
+        | Repository::Copying { .. }
+        | Repository::CopiesIn { .. }
+        | Repository::CopyOffer { .. }
+        | Repository::Adopting(_)
+        | Repository::Offer { .. }
+        | Repository::GitHub { .. }
+        | Repository::Add { .. }
+        | Repository::None => None,
+    }
+}
+
 #[must_use]
 pub fn repository(root: &dyn Root, project: u32) -> Repository {
     use forge::listed::Held;

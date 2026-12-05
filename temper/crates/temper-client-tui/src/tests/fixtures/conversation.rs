@@ -226,6 +226,7 @@ pub(in crate::tests) struct Input {
     pub(in crate::tests) older: bool,
     pub(in crate::tests) hold_activity: bool,
     pub(in crate::tests) shown: Option<Shown>,
+    pub(in crate::tests) view_address: &'static [u8],
     pub(in crate::tests) question: bool,
     pub(in crate::tests) count_question: bool,
     pub(in crate::tests) session: bool,
@@ -258,6 +259,7 @@ impl Input {
             older: false,
             hold_activity: false,
             shown: None,
+            view_address: p::ADDRESS,
             question: false,
             count_question: false,
             session: false,
@@ -844,7 +846,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
             } => {
                 let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();
                 if let w::Read::View(view) = &reading.read {
-                    assert_eq!(view.address.as_ref(), p::ADDRESS);
+                    assert_eq!(view.address.as_ref(), input.view_address);
                     let result = match &input.shown {
                         None | Some(Shown::Asking) => None,
                         Some(Shown::Failed) => {

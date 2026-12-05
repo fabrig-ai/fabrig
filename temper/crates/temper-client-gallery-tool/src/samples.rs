@@ -133,7 +133,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 425;
+pub const N: usize = 426;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -716,6 +716,7 @@ pub fn samples() -> [Sample; N] {
         },
         Sample { name: "chat-view-proposal", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "chat-view-charter", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
+        Sample { name: "chat-view-way", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "ask-chat", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "ask-chat-proposal-deployment", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample {

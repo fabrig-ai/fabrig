@@ -14,6 +14,13 @@ use temper_client_protocol_wire::v1 as w;
 
 pub(super) const ADDRESS: &[u8] = b"path acme/shop";
 pub(super) const MIXED: &[u8] = b"On the main branch:\n\n```view\npath acme/shop\n```\n\nThe path ends at main.";
+pub(super) const WAY_ADDRESS: &[u8] = b"way land t2";
+pub(super) const WAY_REPLY: &[u8] = b"Here is the way in this copy.\n\n```view\nway land t2\n```";
+pub(super) const WAY_LINE: &[u8] = b"A person decides what reaches main.";
+
+pub(super) fn way(path: w::BranchPath, current: bool) -> w::View {
+    w::View::Way(w::WayView { name: b"land".as_slice().into(), line: WAY_LINE.into(), path, current })
+}
 pub(super) fn card() -> w::Card {
     w::Card {
         line: None,
@@ -47,7 +54,11 @@ pub(super) fn path(stops: &[(w::Actor, w::PathStep, &[u8])]) -> w::BranchPath {
     }
 }
 pub(super) fn checked_path() -> w::View {
-    w::View::Path(path(&[
+    w::View::Path(checked_stops())
+}
+
+pub(super) fn checked_stops() -> w::BranchPath {
+    path(&[
         (w::Actor::Person, w::PathStep::Ask, b"you ask"),
         (w::Actor::Agent, w::PathStep::Produce, b"produce"),
         (w::Actor::Code, w::PathStep::Check, b"check"),
@@ -57,7 +68,7 @@ pub(super) fn checked_path() -> w::View {
         (w::Actor::Agent, w::PathStep::Resolve, b"resolve"),
         (w::Actor::Code, w::PathStep::Merge, b"merge"),
         (w::Actor::Bar, w::PathStep::Branch, b"main"),
-    ]))
+    ])
 }
 // A span's own styles, plus Description columns above it; parent paint stays inherited.
 type Span = (&'static str, Option<Style>, u32);
@@ -128,6 +139,32 @@ fn each_view_prints_its_lines() {
         ),
         ("path", Some(Shown::Drawn(Box::new(w::View::Path(short())))), PATH.to_vec()),
         (
+            "current way",
+            Some(Shown::Drawn(Box::new(way(short(), true)))),
+            [
+                &[
+                    ("land", Some(look::NAME), 0),
+                    (" · as it runs now", Some(look::HINT), 0),
+                    ("A person decides what reaches main.", Some(look::HINT), 0),
+                ][..],
+                PATH,
+            ]
+            .concat(),
+        ),
+        (
+            "unlanded way",
+            Some(Shown::Drawn(Box::new(way(short(), false)))),
+            [
+                &[
+                    ("land", Some(look::NAME), 0),
+                    (" · not landed yet", Some(look::HINT), 0),
+                    ("A person decides what reaches main.", Some(look::HINT), 0),
+                ][..],
+                PATH,
+            ]
+            .concat(),
+        ),
+        (
             "proposal",
             Some(Shown::Drawn(Box::new(w::View::Proposal(w::ProposalView { before: short(), after: short() })))),
             proposal,
@@ -169,6 +206,11 @@ fn each_view_prints_its_lines() {
         let mut b = Builder::new(&limits);
         printed::draw(&mut b, &printed::read(ADDRESS, shown.as_ref()), &words);
         let tree = b.finish();
+        match name {
+            "current way" => assert_way_rows(&tree, "land · as it runs now"),
+            "unlanded way" => assert_way_rows(&tree, "land · not landed yet"),
+            _ => {}
+        }
         let spans: Vec<_> = tree
             .nodes()
             .iter()
@@ -206,4 +248,18 @@ fn each_view_prints_its_lines() {
         assert!(tree.nodes().iter().all(|n| n.binding.is_none() && n.drawing.is_none()));
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn assert_way_rows(tree: &skein_ui::Tree, heading: &str) {
+    use skein_ui_screen::{Focus, Frame, Size, render};
+
+    let size = Size { columns: 80, rows: 8 };
+    let mut frame = Frame::new(size);
+    render(tree, &crate::theme(crate::Scheme::Dark, None), size, &mut Focus::default(), &mut frame);
+    let text = frame.text();
+    let mut lines = core::str::from_utf8(&text).unwrap().lines();
+    assert_eq!(lines.next(), Some(heading));
+    assert_eq!(lines.next(), Some("A person decides what reaches main."));
+    assert_eq!(lines.next(), Some(""));
+    assert_eq!(lines.next(), Some("✦ derive these words"));
 }
