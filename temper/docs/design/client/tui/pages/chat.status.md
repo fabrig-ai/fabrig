@@ -16,3 +16,4 @@
   scrollback takes it away too. The goal's designer's choice,
   2026-12-04.
 
+- **Not yet:** 1, *a view*, *a way*: a `way` view prints nothing. [in flight: change 35571]

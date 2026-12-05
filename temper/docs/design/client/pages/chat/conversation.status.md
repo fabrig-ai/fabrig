@@ -26,3 +26,6 @@ landing; its later failures are `../../web/testing.status.md`'s, 3 and 6.
 
 - **Departs:** 2, *While a read is out*: the failed-head retry gap remains `skein/docs/design/ui/web/README.status.md`, 7.
 
+- **Not yet:** 3, *Drawn* and *The ways rail*: a `way` view draws nothing in a reply or the chat's document. [in flight: change 35571]
+
+- **Not yet:** 3, *Read when shown*: a `way NAME tN` naming the page's own chat is read again only when the `settings` watch names a newer revision, not when its copy's head moves. [in flight: change 35572]

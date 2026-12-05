@@ -30,4 +30,4 @@
   (`../../draft/usage-windows.md`). Stylesheet and view tests check the rules
   and tree; they establish no rendered equality.
 
-
+- **Not yet:** 1, *The ways rail*: no chat view draws the rail, so neither its column's scale nor its phone stop list holds there. [in flight: change 35571]
