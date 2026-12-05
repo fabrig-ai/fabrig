@@ -15,8 +15,9 @@ schemas, decodes what the LLM calls, and renders what the tools return.
 
 - **Translation.** A completion the domain asks for becomes one call of
   skein's client. Its blocks, usage and stop come back as one completion,
-  or as one failure with its class and evidence. Retrying is the session's
-  (domain/session.md, section 4); nothing retries here.
+  or as one failure with its class and evidence. Retrying after a terminal
+  is the session's (domain/session.md, section 4). The summary-option
+  fallback is part of the same call (section 6).
 - **Schemas are the protocol layer's:**
   - smith's own tools' are written here, stating the limits they meet;
   - `finish`'s is generated from the result contract;
@@ -56,7 +57,8 @@ A completion's prompt is built from what the domain gives:
 
 - **the system text,** which the domain wrote (../domain/run-start.md, 1.3);
 - **the messages,** in order. Each block is translated, and a provider's
-  replay goes back verbatim, only to its own dialect;
+  replay goes back only to its own dialect, with Responses display lists
+  empty (skein's `llm/wire.md`, 1.8);
 - **the tools offered,** with their schemas (section 3), and the
   completion's tool choice;
 - **the model, and the prompt's output cap,** the charter's `output` for
