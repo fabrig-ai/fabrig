@@ -7,7 +7,7 @@ tui see "No open chats"
 tui mark
 tui key char "/"
 tui see "Ask temper"
-tui see "Start a new chat"
+tui see "Auto, light or dark"
 tui mark
 tui key escape
 tui key paste "/ask What can you tell me about Hello?"

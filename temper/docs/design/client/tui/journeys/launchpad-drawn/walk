@@ -17,8 +17,9 @@ tui see "Add a CSV export to the report"
 tui see "Needs you 1"
 tui key tab
 tui see "Add a CSV export to the report: csv-export"
+tui see "1 needs you \xc2\xb7 Tab"
 tui mark
-tui key paste "/needs"
+tui key down
 tui key enter
 tui see "Next"
 tui mark

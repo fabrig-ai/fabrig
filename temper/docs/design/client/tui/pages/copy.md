@@ -42,7 +42,11 @@ below is illustrative: its words and look are refined on the recording
   terminal's phrase (`README.md`, 1, *The box*). The box is named "New
   chat" there, its name the tree's and not laid.
 - **`/new`** goes to the launchpad as before, so that its box's first
-  words start the next chat (`../../../draft/one-door.md`, 3.2).
+  words start the next chat (`../../../draft/one-door.md`, 3.2); on the
+  launchpad itself, where its box already does, it is not offered, and
+  sent whole it opens Chats with the focus in the box and the notice
+  "Type here to start a new chat." (`README.md`, 2, *`/new` on the
+  launchpad*).
 - **With no project** the box takes commands alone, as before
   (`launchpad.md`, 7, *No project yet*).
 - **The other starts:** `/ask` and `/ask WORDS` ask Ask temper; `/talk`

@@ -692,7 +692,7 @@ fn starting_groups_yield_to_box_states_in_order() {
 }
 
 // Walk (by key, taken, shown object, shown other), brief, opener, revision.
-type WalkFacts<'a> = (Option<(Option<jig_client::contract::ObjectKey>, bool, bool)>, bool, Option<&'a [u8]>, u64);
+type WalkFacts<'a> = (Option<(jig_client::contract::ObjectKey, bool, bool)>, bool, Option<&'a [u8]>, u64);
 
 fn walk_rows() {
     use jig_client::contract::ObjectKey;
@@ -700,26 +700,17 @@ fn walk_rows() {
     const HELD: u32 = 64;
     let object = ObjectKey::Question { task: 9, message: 1 };
     let other = ObjectKey::Question { task: 9, message: 2 };
-    let walk = Told::Walk { first: Some(other) };
+    let walk = Told::Walk { first: other };
     let walked = Told::Walked { object };
     let note = Told::NotOpened { address: Some(Box::from(*b"http://example.test/tasks/9")) };
     let rows: &[(&str, &[Told], WalkFacts<'_>)] = &[
         ("initial walk", &[], (None, false, None, 0)),
-        ("from a need", core::slice::from_ref(&walk), (Some((Some(other), false, false)), false, None, 1)),
-        ("same walk", &[walk.clone(), walk.clone()], (Some((Some(other), false, false)), false, None, 1)),
-        ("/needs", &[Told::Walk { first: None }], (Some((None, false, false)), false, None, 1)),
-        ("walked", &[walk.clone(), walked.clone()], (Some((Some(other), true, false)), false, None, 2)),
-        (
-            "same walked",
-            &[walk.clone(), walked.clone(), walked.clone()],
-            (Some((Some(other), true, false)), false, None, 2),
-        ),
+        ("from a need", core::slice::from_ref(&walk), (Some((other, false, false)), false, None, 1)),
+        ("same walk", &[walk.clone(), walk.clone()], (Some((other, false, false)), false, None, 1)),
+        ("walked", &[walk.clone(), walked.clone()], (Some((other, true, false)), false, None, 2)),
+        ("same walked", &[walk.clone(), walked.clone(), walked.clone()], (Some((other, true, false)), false, None, 2)),
         ("walked outside walk", core::slice::from_ref(&walked), (None, false, None, 0)),
-        (
-            "restart walk",
-            &[walk.clone(), walked.clone(), walk.clone()],
-            (Some((Some(other), false, false)), false, None, 3),
-        ),
+        ("restart walk", &[walk.clone(), walked.clone(), walk.clone()], (Some((other, false, false)), false, None, 3)),
         ("end walk", &[walk.clone(), Told::EndWalk], (None, false, None, 2)),
         ("no walk to end", &[Told::EndWalk], (None, false, None, 0)),
         ("went ends walk", &[walk.clone(), Told::Went], (None, false, None, 2)),
@@ -728,7 +719,7 @@ fn walk_rows() {
         (
             "empty typing keeps walk",
             &[walk.clone(), Told::Typed { value: Box::default() }],
-            (Some((Some(other), false, false)), false, None, 1),
+            (Some((other, false, false)), false, None, 1),
         ),
         ("brief", &[Told::Tab { tab: crate::Tab::Brief }], (None, true, None, 1)),
         (
@@ -778,7 +769,7 @@ fn walk_rows() {
     assert_eq!(crate::limits::WALK, HELD);
     for count in [HELD, HELD + 1] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Walk { first: None });
+        tui.step(Told::Walk { first: object });
         for task in 0..count {
             tui.step(Told::Walked { object: ObjectKey::Task(u64::from(task)) });
         }

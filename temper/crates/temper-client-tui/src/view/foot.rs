@@ -89,7 +89,7 @@ pub(crate) struct Rule {
 }
 #[derive(Debug)]
 pub(crate) enum RuleKind {
-    // Only /ask and /tell before their first words name a project here.
+    // /ask before its first words names a project here.
     Start { project: Box<[u8]> },
     Chat { task: Option<u64> },
     Talk,
@@ -359,8 +359,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                 focus: tui.focus(),
                 refusal: if rename.is_some() {
                     None
-                } else if let Some(refusal) = tui.tell_refusal() {
-                    Some(refusal.into())
                 } else {
                     match shared::refusal(root, words.view()) {
                         Some(refusal) => Some(refusal),
@@ -613,8 +611,8 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
         Some(closed) => width(closed).saturating_add(width(&separator)),
         None => 0,
     };
-    let walk = words.say(Word::ToWalk, &[]);
-    let walk_width = width(&walk).saturating_add(width(&separator));
+    let tab = words.say(Word::NeedsTab, &[]);
+    let tab_width = width(&tab).saturating_add(width(&separator));
     let room = if part.columns == 0 { u32::MAX } else { u32::from(part.columns) };
     let occupied = left_width.saturating_add(closed_width).saturating_add(4);
     let separator_width = width(&separator);
@@ -628,11 +626,11 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
         total = occupied.saturating_add(right_width(&right, separator_width, keep_from));
     }
     let narrow_notice = notice.is_some() && total > room;
-    let walking = notice.is_none()
+    let tab_shown = notice.is_none()
         && row_keys.is_none()
         && part.launchpad
         && part.needs.count > 0
-        && total.saturating_add(walk_width) <= room;
+        && total.saturating_add(tab_width) <= room;
     let closed = part.closed.is_some() && (total <= room || narrow_notice);
     b.open(Role::ContentInfo);
     b.region(look::BOTTOM);
@@ -673,9 +671,9 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
             drawn = true;
         }
     }
-    if walking {
+    if tab_shown {
         text(b, Role::Text, &separator, Some(look::FAINT));
-        text(b, Role::Text, &walk, Some(look::HINT));
+        text(b, Role::Text, &tab, Some(look::HINT));
     }
     b.close();
     b.close();
