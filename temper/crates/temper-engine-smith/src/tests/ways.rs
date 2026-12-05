@@ -8,6 +8,9 @@ const COPY_CHAT: u64 = 27;
 const HEAD: skein_forge::api::Commit = [0x53; 32];
 const JUDGED: &[u8] = b"Judged at 5353535353535353535353535353535353535353, chat 27's copy.\n\n";
 const COPY_ROOM: u32 = 4096; // Holds each copy fixture's whole answer and footer.
+const SHOW_WAY: &[u8] = b"\nShow your person each way you add or change in a `view` block, \
+    `way NAME t27`, beside `way NAME` for how it runs now.\n";
+const EMPTY_COPY_PARTS: &[u8] = b"Ways offered\n- none\n\nOther faults\n- none\n\nExits of a chat\n- none\n";
 
 fn judged_copy() -> CopyWays {
     CopyWays {
@@ -40,7 +43,7 @@ fn exit(name: &[u8], kind: CopyExitKind) -> CopyExitView {
 
 fn assert_copy(copy: CopyWays, parts: &[u8]) {
     let answer = ways_answer(&WaysAnswer::Copy { task: COPY_CHAT, judged: Box::new(copy) }, 0, COPY_ROOM);
-    let expected = skein_lib::bytes::concat(&[JUDGED, parts]);
+    let expected = skein_lib::bytes::concat(&[JUDGED, parts, SHOW_WAY, b"end\n"]);
     assert_eq!((answer.text(), answer.error()), (expected.as_ref(), false));
 }
 
@@ -94,7 +97,7 @@ fn a_judged_copy_prints_its_rows_faults_exits_and_composition() {
         Other faults\n- .temper/charters/build.md:1: bad front matter\n- and 3 more\n\n\
         Exits of a chat\n- `ship`, a landing exit\n- `send`, a delegate exit\n\n\
         Composed from the stock\n- .temper/charters/build.md\n- .temper/ways/ship.toml\n\
-        The copy must hold these before it lands; take gives each.\nend\n",
+        The copy must hold these before it lands; take gives each.\n",
     );
 }
 
@@ -110,13 +113,13 @@ fn a_copy_prints_an_unread_catalogue_with_its_fault_below() {
         b"\
         Ways offered\n- none: .temper/ways.toml doesn't read\n\n\
         Other faults\n- .temper/ways.toml:1: unknown key `extra`\n\n\
-        Exits of a chat\n- none\nend\n",
+        Exits of a chat\n- none\n",
     );
 }
 
 #[test]
 fn a_copy_without_faults_or_composed_paths_prints_no_composition() {
-    assert_copy(judged_copy(), b"Ways offered\n- none\n\nOther faults\n- none\n\nExits of a chat\n- none\nend\n");
+    assert_copy(judged_copy(), EMPTY_COPY_PARTS);
 }
 
 #[test]
@@ -158,14 +161,22 @@ fn ways_offsets_reassemble_the_original_utf8_text() {
     reassemble(TEXT.as_bytes(), None, ROOM);
 }
 
+#[test]
+fn copy_pages_rebuild_the_answer_with_its_closing_line() {
+    const PAGE_ROOM: u32 = 96; // Fits the judgement heading and a footer, but cuts the closing line.
+    let answer = WaysAnswer::Copy { task: COPY_CHAT, judged: Box::new(judged_copy()) };
+    let expected = skein_lib::bytes::concat(&[JUDGED, EMPTY_COPY_PARTS, SHOW_WAY]);
+    reassemble(&expected, Some(&answer), PAGE_ROOM);
+}
+
 #[expect(clippy::disallowed_methods, reason = "the tests parse emitted UTF-8 and offsets independently")]
-fn reassemble(expected: &[u8], stock: Option<&WaysAnswer>, room: u32) {
+fn reassemble(expected: &[u8], ways: Option<&WaysAnswer>, room: u32) {
     let mut rebuilt = skein_lib::Writer::new(expected.len());
     let mut from = 0;
     let mut reached_end = false;
     for _ in 0..expected.len() {
-        let answer = match stock {
-            Some(stock) => ways_answer(stock, from, room),
+        let answer = match ways {
+            Some(ways) => ways_answer(ways, from, room),
             None => page(expected, from, skein_lib::usize_of(room)),
         };
         assert!(!answer.error());
