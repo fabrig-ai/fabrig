@@ -152,24 +152,11 @@ fn at_with(
         })
         .collect();
     let entries = List::from_boxed(entries.into_boxed_slice());
-    event(
-        &mut root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: Up::Watched {
-                    watch: standing.unwrap(),
-                    event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(documents::inbox(
-                        entries.clone(),
-                        u32::try_from(words.len()).unwrap(),
-                        c::Count { value: 0, limited: false },
-                        0,
-                        cut,
-                    )))),
-                },
-            },
-        },
-        &mut out,
-    );
+    let inbox = documents::inbox(entries.clone(), entries.len(), c::Count { value: 0, limited: false }, 0, cut);
+    if let Some(watch) = f::needs::cards_watch(&out) {
+        f::needs::deliver_inbox(&mut root, watch, inbox.clone(), &mut out);
+    }
+    f::needs::deliver_inbox(&mut root, standing.unwrap(), inbox, &mut out);
     while let Some(request) = out.pop() {
         match request {
             d::Request::Unlinked {

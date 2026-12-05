@@ -65,6 +65,7 @@ fn need_record() -> w::NeedPart {
         requester: Some(w::ChangeFrom { task: chat::TASK, title: b"Read the report".as_slice().into() }),
         milestone: None,
         goal: None,
+        path: List::with_capacity(0),
     }
 }
 

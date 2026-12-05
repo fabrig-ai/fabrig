@@ -950,14 +950,17 @@ fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
         words: None,
     };
     f::needs::deliver_asked(&mut cross, watch, Some(reach));
-    let question_cards = cross.pages().inbox().unwrap().cards.as_slice().to_vec();
-    // Leave the inbox's decision watches, then deliver both projects' reasons to All projects Home.
+    let inbox = cross.pages().inbox().unwrap();
+    let question_cards = inbox.cards.as_slice().to_vec();
+    let Some(jig_client::Latest::Jig(c::Delivery::Inbox(document))) =
+        cross.client().document(inbox.entries).unwrap().latest
+    else {
+        panic!("the fixture delivers the inbox");
+    };
+    let document = document.as_ref().clone();
+    // Accounts leaves the inbox's decision watches without opening more project watches.
     let mut leaving = skein_lib::Queue::uncapped();
-    f::needs::event(
-        &mut cross,
-        d::Event::Went { place: d::Place::Address(d::Address::Settings { project: f::PROJECT }) },
-        &mut leaving,
-    );
+    f::needs::event(&mut cross, d::Event::Went { place: d::Place::Address(d::Address::Accounts) }, &mut leaving);
     for request in &leaving {
         if let d::Request::Unlinked {
             request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Close { watch } },
@@ -975,6 +978,8 @@ fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
     }
     let mut opening = skein_lib::Queue::uncapped();
     f::needs::event(&mut cross, d::Event::Went { place: d::Place::Address(d::Address::AllHome) }, &mut opening);
+    let cards = f::needs::cards_watch(&opening).expect("All projects Home opens its card watch");
+    f::needs::deliver_inbox(&mut cross, cards, document, &mut opening);
     for request in &opening {
         if let d::Request::Unlinked {
             request:

@@ -874,8 +874,16 @@ pub fn decode_milestone_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Mi
 #[must_use]
 pub fn decode_need_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::NeedPart> {
     let mut reader = Reader::new(bytes);
-    let part = v1::NeedPart::decode(limits, &mut reader).ok()?;
-    if reader.is_empty() { Some(part) } else { None }
+    match v1::NeedPart::decode(limits, &mut reader) {
+        Ok(part) if reader.is_empty() => Some(part),
+        Err(problem)
+            if reader.is_empty() && problem == v1::paths::NEED_PART_PATH.problem(skein_codec::Reason::Short) =>
+        {
+            let bytes = with_part_defaults(bytes, &0_u32.to_be_bytes())?;
+            v1::NeedPart::decode(limits, &mut Reader::new(&bytes)).ok()
+        }
+        Ok(_) | Err(_) => None,
+    }
 }
 
 // Opaque parts carry the owner's version only. Default only a tail ending

@@ -59,15 +59,16 @@ pub const RUN_OFF: Style = Style { owner: OWNER, token: 37 };
 pub const OFFER: Style = Style { owner: OWNER, token: 38 };
 pub const STRONG: Style = Style { owner: OWNER, token: 39 };
 pub const EMPHASIS: Style = Style { owner: OWNER, token: 40 };
-pub const CODE: Style = Style { owner: OWNER, token: 41 };
-pub const CODE_BLOCK: Style = Style { owner: OWNER, token: 42 };
-pub const KEYWORD: Style = Style { owner: OWNER, token: 43 };
-pub const STRING: Style = Style { owner: OWNER, token: 44 };
-pub const COMMENT: Style = Style { owner: OWNER, token: 45 };
-pub const ADDED: Style = Style { owner: OWNER, token: 46 };
-pub const REMOVED: Style = Style { owner: OWNER, token: 47 };
-pub const LINK_LABEL: Style = Style { owner: OWNER, token: 48 };
-pub const QUOTE: Style = Style { owner: OWNER, token: 49 };
+pub const NEED_PATH: Style = Style { owner: OWNER, token: 41 };
+pub const CODE: Style = Style { owner: OWNER, token: 42 };
+pub const CODE_BLOCK: Style = Style { owner: OWNER, token: 43 };
+pub const KEYWORD: Style = Style { owner: OWNER, token: 44 };
+pub const STRING: Style = Style { owner: OWNER, token: 45 };
+pub const COMMENT: Style = Style { owner: OWNER, token: 46 };
+pub const ADDED: Style = Style { owner: OWNER, token: 47 };
+pub const REMOVED: Style = Style { owner: OWNER, token: 48 };
+pub const LINK_LABEL: Style = Style { owner: OWNER, token: 49 };
+pub const QUOTE: Style = Style { owner: OWNER, token: 50 };
 pub const NAMES: Names<'static> = Names {
     owner: OWNER,
     prefix: b"tui",
@@ -113,6 +114,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-offer",
         b"tui-strong",
         b"tui-emphasis",
+        b"tui-path",
         b"tui-code",
         b"tui-code-block",
         b"tui-keyword",

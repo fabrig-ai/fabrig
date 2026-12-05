@@ -267,7 +267,12 @@ Nothing the core decides depends on a view arriving.
   read would load from the store. A need row's parts are asked of their
   connectors as a query's rows' are, the lines handed being the live lines
   of the rows' tasks, a need with no live task answered `Nothing` without
-  asking.
+  asking. A question's need stands under the task asked, a conversation's
+  under the conversation, so its row's facts also carry the question it
+  is and, where its sender is a live task of the project, that sender and
+  its requester chain, nearest first: the part made for the row is that
+  question's, two questions of one task asking two rows. An in-process
+  fact of the parts ask, it moves no layout.
 - **Marked by a part's inputs** (`../../client/domain/contract/parts.md`,
   5): besides the marks above, a task is touched for an input, and marks
   the watches whose query names a kind with that input and which it

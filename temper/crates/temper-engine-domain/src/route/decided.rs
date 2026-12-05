@@ -45,7 +45,7 @@ pub(crate) fn call(
             }
         }
     } else {
-        person(domain.config.forge_connector, context)
+        caller_person(domain.config.forge_connector, context, Some(&domain.forge))
     };
     let Some(party) = party else {
         decide_call(domain, env, decision, to, key, CallAnswer::Decided { took: None, reach: None, feedback: None });
@@ -117,7 +117,12 @@ pub(super) fn judged(
             super::route_engine_requests(domain, env, decision, routed);
             return;
         }
-        Some(QuestionDecision::Suggest { question, choice }) => Some(Feedback::Suggested { question, choice }),
+        Some(QuestionDecision::Suggest { question, choice }) => {
+            domain.work.push(Work::Engine(super::core::Event::Application(
+                super::core::engine::application::In::ReleaseQuestion { conversation: key.task, question },
+            )));
+            if let Some(choice) = choice { Some(Feedback::Suggested { question, choice }) } else { None }
+        }
         None => None,
     };
     decide_call(domain, env, decision, to, key, CallAnswer::Decided { took, reach, feedback });
@@ -151,7 +156,12 @@ fn work_classes(row: &tasks::RunContext) -> Result<Option<Classes>, crate::WorkC
     Err(crate::WorkClassesDiagnostic { work, way: recipes.name.clone(), why })
 }
 
-pub(crate) fn person(forge: u16, row: &tasks::RunContext) -> Option<u64> {
+pub(crate) fn person(connector: u16, row: &tasks::RunContext) -> Option<u64> {
+    caller_person(connector, row, None)
+}
+
+/// The copy route belongs to `decided`, not the other tools using the caller's person.
+fn caller_person(connector: u16, row: &tasks::RunContext, copies: Option<&forge::Domain>) -> Option<u64> {
     match row.requester {
         tasks::Party::Person(person) => Some(person),
         tasks::Party::Deployment { .. } => None,
@@ -171,9 +181,9 @@ pub(crate) fn person(forge: u16, row: &tasks::RunContext) -> Option<u64> {
                     tasks::Party::Deployment { .. } => None,
                 };
             }
-            let change = tasks::Executor::Procedure { connector: forge, code: super::forge_route::CHANGE_CODE };
+            let change = tasks::Executor::Procedure { connector, code: super::forge_route::CHANGE_CODE };
             if parent.executor == change {
-                return change_person(row, parent);
+                return change_person(row, parent, copies);
             }
             requesting_person(row.served_chat?.requester)
         }
@@ -188,14 +198,28 @@ fn requesting_person(requester: tasks::Party) -> Option<u64> {
 }
 
 /// Producers, repairs and resolutions deliver a change; reviews deliver a verdict.
-fn change_person(builder: &tasks::RunContext, parent: &jig_domain_contract::ops::AncestorContext) -> Option<u64> {
+fn change_person(
+    builder: &tasks::RunContext,
+    parent: &jig_domain_contract::ops::AncestorContext,
+    copies: Option<&forge::Domain>,
+) -> Option<u64> {
     let tasks::Contract::Change { connector, kind: 2, .. } = builder.contract else { return None };
-    if parent.executor == (tasks::Executor::Procedure { connector, code: super::forge_route::CHANGE_CODE })
-        && parent.work.as_ref()?.revision != 0
+    if parent.executor != (tasks::Executor::Procedure { connector, code: super::forge_route::CHANGE_CODE })
+        || parent.work.as_ref()?.revision == 0
     {
-        requesting_person(parent.requester)
-    } else {
-        None
+        return None;
+    }
+    match parent.requester {
+        tasks::Party::Person(person) => Some(person),
+        tasks::Party::Task(task) => {
+            let chat = builder.served_chat?;
+            if chat.task != task {
+                return None;
+            }
+            copies?.copy(task)?;
+            requesting_person(chat.requester)
+        }
+        tasks::Party::Deployment { .. } => None,
     }
 }
 

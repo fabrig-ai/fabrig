@@ -94,7 +94,7 @@ fn procedure_with_delegation(
     (world, task)
 }
 
-fn decide(world: &mut World, task: u64, decision: core::ProcedureStep) {
+pub(super) fn decide(world: &mut World, task: u64, decision: core::ProcedureStep) {
     let (step, number, code, _) = world.procedure_inputs.last().expect("procedure input");
     world.send(root::Event::connector_up(
         *number,

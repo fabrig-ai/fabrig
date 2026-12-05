@@ -146,10 +146,11 @@ fn emit(core: &Core, name: Token, making: &mut Making) -> Queue<Output> {
             })),
         )));
     }
-    // Only the asks carry these lines. A held application reply uses the
-    // same facts without them, and the making need not keep another copy.
+    // Only the asks carry these lines and inbox facts. The making need
+    // not keep another copy after handing them to the connectors.
     for facts in making.facts.iter_mut() {
         facts.delegate_lines = List::with_capacity(0);
+        facts.question = None;
     }
     out
 }
@@ -178,14 +179,20 @@ fn start(core: &mut Core, env: &Env<Limits>, name: Token, mut retained: Map<u64,
     }
     let page = pending.tasks.as_ref().expect("part rows");
     let mut rows = List::uncapped();
-    for line in &page.live {
+    for (at, line) in page.live.iter().enumerate() {
         let task = core.tasks.task(line.chip.number);
         // A loaded page's live group was made in an earlier decision. If that
         // row ended while loading, keep its line rather than looking through it.
-        let facts = match task {
+        let mut facts = match task {
             Some(task) if task.project == line.project => facts::task(core, &env.limits, task),
             Some(_) | None => facts::from_line(core, &env.limits, line),
         };
+        if let Some(inbox) = &making.inbox {
+            let at = u32::try_from(at).expect("bounded live rows");
+            let slot = *inbox.live_slots.get(at).expect("one need slot per live row");
+            let need = inbox.document.needs.get(slot).expect("live need slot");
+            facts.question = facts::question(core, &env.limits, line, need.object);
+        }
         rows.push(facts).expect("bounded live rows");
     }
     if let EndedGroup::Rows { rows: lines, .. } = &page.ended {

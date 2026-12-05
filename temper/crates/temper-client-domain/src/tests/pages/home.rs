@@ -2304,11 +2304,10 @@ fn home_watches_decided_while_open() {
                 &Watchable::Jig(c::Subject::Inbox {
                     window: f.root.pages().inbox().unwrap().window,
                     project: None,
-                    parts: List::with_capacity(0),
+                    parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(wire::NEED_PART)])),
                 }),
             )
-            .or(f.rail)
-            .expect("party-wide inbox watch");
+            .expect("party-wide card watch with need parts");
             let mut rows = List::with_capacity(1);
             rows.push(f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, project, 0)).unwrap();
             let out = f::inbox_entries(&mut f.root, watch, rows);

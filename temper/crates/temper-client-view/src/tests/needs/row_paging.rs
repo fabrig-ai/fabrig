@@ -224,24 +224,16 @@ fn paged() -> d::Domain {
         Event::Went { place: d::Place::Address(Address::Inbox { filter: d::address::Filter::ALL }) },
         &mut out,
     );
-    event(
-        &mut root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: Up::Watched {
-                    watch: standing.unwrap(),
-                    event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(documents::inbox(
-                        entries(1, 9),
-                        u32::try_from(TOTAL).unwrap(),
-                        c::Count { value: 0, limited: false },
-                        0,
-                        true,
-                    )))),
-                },
-            },
-        },
-        &mut out,
-    );
+    let cards = f::needs::cards_watch(&out).expect("the page opens its card watch");
+    let inbox =
+        documents::inbox(entries(1, 9), u32::try_from(TOTAL).unwrap(), c::Count { value: 0, limited: false }, 0, true);
+    for watch in [standing.unwrap(), cards] {
+        event(
+            &mut root,
+            Event::Client { event: jig_client::Event::Up { up: documents::inbox_delivery(watch, inbox.clone()) } },
+            &mut out,
+        );
+    }
     assert_eq!(settle(&mut root, &mut out), 4);
     let inbox = root.pages().inbox().unwrap();
     assert_eq!(inbox.cards.len(), 8);

@@ -11,7 +11,13 @@ use temper_client_domain::{
     address::Filter,
     pages::{Act, needs},
 };
+use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_fixtures::client_documents as documents;
+const PATH_CHAT: u64 = 1;
+const PATH_CHANGE: u64 = 2;
+const PATH_BUILD: u64 = 3;
+const PATH_QUESTION: u64 = 1;
+const PATH_HEAD: &str = "Which checksum should it use?";
 const FIRST: &str = "Fix the dropped watch in jig’s store, or keep it alive in temper serve?\n\nMakeProject answers after the client’s watch drops. jig’s fix changes a stored record; serve’s fix is local but leaves jig’s behaviour as it is.\n\nSaw: The box test reproduces it every time: the store’s write lands, then the watch closes before the answer comes. The test and its log are on the goal.\nChoice: In jig’s store (recommended)\nChoice: In temper serve";
 const SECOND: &str = "The “connect your deployment” help page isn’t written. Link the server help on GitHub for now, or hide the link until the page exists?\n\nThe welcome’s design names the link a placeholder.\nChoice: Link the GitHub page (recommended)\nChoice: Hide the link";
 const THIRD: &str = "The repository has no license. Name one in the README?\n\nThe README is written apart from this line.\nChoice: MIT (recommended)\nChoice: Apache-2.0\nChoice: No license line";
@@ -38,7 +44,7 @@ fn entries(name: &str) -> List<c::InboxEntry> {
     if name == "needs-only-you-done" || name.starts_with("needs-finding") {
         return List::with_capacity(0);
     }
-    if name == "needs-only-you" {
+    if matches!(name, "needs-only-you" | "needs-path") {
         return List::from_boxed(Box::new([documents::entry(object(1), 1, 1, Wall::EPOCH, None)]));
     }
     if list(name) {
@@ -80,7 +86,7 @@ pub fn domain(name: &str) -> Domain {
         second.name = text("vsr-rs");
         me.projects = List::from_boxed(Box::new([me.projects.get(0).expect("first project").clone(), second]));
     }
-    me.needs_total = if name == "needs-only-you" {
+    me.needs_total = if matches!(name, "needs-only-you" | "needs-path") {
         1
     } else if name == "needs-only-you-done" {
         0
@@ -92,7 +98,7 @@ pub fn domain(name: &str) -> Domain {
         3
     };
     me.needs = c::Needs {
-        questions: if name.starts_with("needs-only-you") {
+        questions: if name.starts_with("needs-only-you") || name == "needs-path" {
             me.needs_total
         } else if list(name) {
             1
@@ -262,13 +268,30 @@ pub fn domain(name: &str) -> Domain {
                     &mut out,
                 );
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Inbox { parts, .. }),
+                ..
+            } => {
+                let mut entries = entries(name);
+                if name == "needs-path" && !parts.is_empty() {
+                    let row = entries.get_mut(0).expect("the chat's question");
+                    let mut chat = prototype.task.clone();
+                    chat.task = PATH_CHAT;
+                    chat.title = text("Export checksums");
+                    row.task = c::TaskLink::Live(chat);
+                    row.parts = List::from_boxed(Box::new([documents::need_path(&documents::dependency_path(
+                        PATH_BUILD,
+                        PATH_CHANGE,
+                        PATH_CHAT,
+                    ))]));
+                }
                 driver::deliver(
                     &mut root,
                     watch,
                     c::Delivery::Inbox(Box::new(documents::inbox(
-                        entries(name),
-                        if name.starts_with("needs-only-you") {
+                        entries,
+                        if name.starts_with("needs-only-you") || name == "needs-path" {
                             me.needs_total
                         } else if list(name) {
                             2
@@ -315,33 +338,9 @@ pub fn domain(name: &str) -> Domain {
                 if Some(&subject)
                     == temper_client_domain::forge::decided::watch(1, &driver::limits().forge).as_ref() =>
             {
-                use temper_client_protocol_wire::{self as wire, v1 as w};
                 let mut asked = List::with_capacity(1);
-                if name == "needs-why" {
-                    let reach = temper_protocol_reaches::Reach {
-                        kind: temper_protocol_reaches::Kind::Implementation,
-                        class: temper_protocol_reaches::Class::Ask,
-                        reason: temper_protocol_reaches::Reason::Kind,
-                        under: 2,
-                        sets: 0,
-                        matched: 0,
-                        dial: temper_protocol_reaches::Dial::AsSet,
-                        words: skein_lib::Name::from_checked(b"fixes that keep the wire format"),
-                    };
-                    let task = match prototype.from {
-                        Some(c::Requester::Task(task)) => task,
-                        Some(c::Requester::Person(_) | c::Requester::Deployment { .. }) | None => 1,
-                    };
-                    asked
-                        .push(w::Asked {
-                            number: 1,
-                            task,
-                            at: 0,
-                            reach: temper_protocol_reaches::reach_record(&reach),
-                            answered: None,
-                            suggestion: None,
-                        })
-                        .expect("one asked row");
+                if let Some(row) = asked_row(name, &prototype) {
+                    asked.push(row).expect("one asked row");
                 }
                 let document = w::Decisions { project: 1, rows: List::with_capacity(0), asked, cut: false };
                 driver::step(
@@ -387,7 +386,12 @@ pub fn domain(name: &str) -> Domain {
                 q.task.task = task;
                 q.task.title = text(title);
                 q.message = 1;
-                q.words = text(if name == "needs-plain-words" && task == 1 {
+                q.words = text(if name == "needs-path" {
+                    q.task.title = text("Export checksums");
+                    q.from = Some(c::Requester::Task(PATH_CHANGE));
+                    q.message = PATH_QUESTION;
+                    PATH_HEAD
+                } else if name == "needs-plain-words" && task == 1 {
                     "Fix the dropped watch in jig’s store, or keep it alive in temper serve?\n\nMakeProject answers after the client’s watch drops."
                 } else {
                     words
@@ -427,6 +431,39 @@ pub fn domain(name: &str) -> Domain {
         finding_actions(&mut root, name, &mut out);
     }
     root
+}
+
+fn asked_row(name: &str, prototype: &c::Question) -> Option<w::Asked> {
+    use temper_protocol_reaches::{Class, Dial, Kind, Reach, Reason, reach_record};
+    let mut reach = Reach {
+        kind: Kind::Dependency,
+        class: Class::Ask,
+        reason: Reason::Kind,
+        under: 0,
+        sets: 0,
+        matched: 0,
+        dial: Dial::AsSet,
+        words: None,
+    };
+    let (task, answered, suggestion) = match name {
+        "needs-path" => (
+            PATH_CHAT,
+            Some(w::Answered { asker: PATH_CHANGE, question: PATH_QUESTION, head: None }),
+            Some(documents::dependency_suggestion()),
+        ),
+        "needs-why" => {
+            reach.kind = Kind::Implementation;
+            reach.under = 2;
+            reach.words = skein_lib::Name::from_checked(b"fixes that keep the wire format");
+            let task = match prototype.from {
+                Some(c::Requester::Task(task)) => task,
+                Some(c::Requester::Person(_) | c::Requester::Deployment { .. }) | None => 1,
+            };
+            (task, None, None)
+        }
+        _ => return None,
+    };
+    Some(w::Asked { number: 1, task, at: 0, reach: reach_record(&reach), answered, suggestion })
 }
 
 fn actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
@@ -469,7 +506,7 @@ fn actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
             driver::step(root, Event::Act { action }, out);
         }
         "needs-approval-first" => act(root, needs::Act::Open { object: c::ObjectKey::Task(81) }, out),
-        "needs-plain-words" | "needs-proposal" | "needs-saw-open" | "needs-why" => {
+        "needs-plain-words" | "needs-proposal" | "needs-saw-open" | "needs-why" | "needs-path" => {
             act(root, needs::Act::Open { object: first_object(name) }, out);
         }
         "needs-reply-open" => act(root, needs::Act::OpenReply { object: object(2) }, out),

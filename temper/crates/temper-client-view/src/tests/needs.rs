@@ -2354,6 +2354,7 @@ fn needs_keeps_its_count_and_cards_through_a_busy_refresh_in_both_shells() {
     let mut page = f::ReadPage {
         root,
         inbox: Some(watch),
+        standing_inbox: None,
         me: None,
         chats: None,
         approvals: None,

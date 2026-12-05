@@ -12,6 +12,7 @@ use jig_client::{
     contract::{self as c, ObjectKey},
 };
 use skein_lib::{Duration, List, Queue, Time, Wall};
+use temper_client_protocol_wire::{self as wire, v1 as w};
 const FIRST: ObjectKey = f::QUESTION;
 const REPORT: ObjectKey = ObjectKey::PersonTask(f::TASK);
 const SECOND: ObjectKey = ObjectKey::Question { task: f::TASK, message: 4 };
@@ -1592,23 +1593,37 @@ fn a_paste_past_the_bound_stays_and_sends_nothing() {
     }
 }
 
+fn asked_row(number: u32, task: u64, at: u64, reach: &temper_protocol_reaches::Reach) -> w::Asked {
+    w::Asked { number, task, at, reach: temper_protocol_reaches::reach_record(reach), answered: None, suggestion: None }
+}
+
 fn why_root(state: &str, rows: &[(u64, u64, temper_protocol_reaches::Reach)]) -> crate::Domain {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
+    let mut asked = List::with_capacity(16);
+    for (index, (task, at, reach)) in rows.iter().enumerate() {
+        asked.push(asked_row(u32::try_from(index.checked_add(1).unwrap()).unwrap(), *task, *at, reach)).unwrap();
+    }
+    why_at(state, Address::Home { project: fixtures::PROJECT }, asked).0
+}
+
+fn why_at(state: &str, address: Address, asked: List<w::Asked>) -> (crate::Domain, Queue<crate::Request>) {
     let limits = fixtures::limits();
-    let env = fixtures::env(&limits);
     let mut root = crate::unlinked(&limits, fixtures::SEED);
     let me = fixtures::start(&mut root, List::with_capacity(0));
-    fixtures::confirm(&mut root, me, fixtures::PARTY, &mut Queue::uncapped());
-    if state == "unwatched" {
-        return root;
-    }
-    let mut out = Queue::uncapped();
-    crate::step(
+    let mut out = root_event(
         &mut root,
-        &env,
-        crate::Event::Went { place: crate::Place::Address(Address::Home { project: fixtures::PROJECT }) },
-        &mut out,
+        crate::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch: me,
+                    event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(fixtures::chats::me()))),
+                },
+            },
+        },
     );
+    if state == "unwatched" {
+        return (root, out);
+    }
+    out = root_event(&mut root, crate::Event::Went { place: crate::Place::Address(address) });
     let subject = crate::forge::decided::watch(fixtures::PROJECT, &limits.forge).unwrap();
     let mut watch = None;
     for request in &out {
@@ -1619,42 +1634,29 @@ fn why_root(state: &str, rows: &[(u64, u64, temper_protocol_reaches::Reach)]) ->
             && *opened == subject
         {
             watch = Some(*found);
+            break;
         }
     }
-    let watch = watch.unwrap();
-    if state == "unknown" {
-        return root;
+    let watch = watch.expect("the project's decided document opens");
+    if state != "unknown" {
+        let up = if state == "ended" {
+            jig_client::Up::WatchEnded { watch, end: c::WatchEnd::NotAllowed }
+        } else {
+            let document =
+                w::Decisions { project: fixtures::PROJECT, rows: List::with_capacity(0), asked, cut: state == "cut" };
+            jig_client::Up::FamilyDelivered {
+                watch,
+                record: jig_client::Family {
+                    family: wire::FORGE,
+                    version: wire::CLIENT_VERSION,
+                    bytes: wire::decisions(&document),
+                },
+                digest: [0; 32],
+            }
+        };
+        root_event(&mut root, crate::Event::Client { event: jig_client::Event::Up { up } });
     }
-    let up = if state == "ended" {
-        jig_client::Up::WatchEnded { watch, end: c::WatchEnd::NotAllowed }
-    } else {
-        let mut asked = List::with_capacity(16);
-        for (index, (task, at, reach)) in rows.iter().enumerate() {
-            asked
-                .push(w::Asked {
-                    number: u32::try_from(index.checked_add(1).unwrap()).unwrap(),
-                    task: *task,
-                    at: *at,
-                    reach: temper_protocol_reaches::reach_record(reach),
-                    answered: None,
-                    suggestion: None,
-                })
-                .unwrap();
-        }
-        let document =
-            w::Decisions { project: fixtures::PROJECT, rows: List::with_capacity(0), asked, cut: state == "cut" };
-        jig_client::Up::FamilyDelivered {
-            watch,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::decisions(&document),
-            },
-            digest: [0; 32],
-        }
-    };
-    crate::step(&mut root, &env, crate::Event::Client { event: jig_client::Event::Up { up } }, &mut Queue::uncapped());
-    root
+    (root, out)
 }
 #[test]
 #[expect(clippy::too_many_lines, reason = "each row names one question matching or document readiness rule")]
@@ -1858,6 +1860,135 @@ fn why_matches_the_asking_task_and_time_and_waits_for_its_document() {
     };
     assert_eq!(needs::why(&root, needs::Need::Approval(&approval)), None, "approval");
     assert!(needs::ready(&root, needs::Need::Approval(&approval)), "approval");
+}
+
+const PATH_CHAT: u64 = 1;
+const PATH_CHANGE: u64 = 2;
+const PATH_BUILD: u64 = 3;
+const PATH_ASK: u64 = f::MESSAGE;
+const PATH_CARD: ObjectKey = ObjectKey::Question { task: PATH_CHAT, message: PATH_ASK };
+const PATH_SINCE: u64 = 20;
+const CHAT_JUDGED_AT: u64 = PATH_SINCE + 1;
+
+fn path_root(state: &str, nodes: &[w::NeedNode], asked: List<w::Asked>) -> crate::Domain {
+    let (mut root, out) = why_at(state, Address::AllHome, asked);
+    let watch = opens(&out).as_slice().last().copied().expect("the Home inbox watch");
+    let mut row = fixtures::inbox_entry(PATH_CARD, c::InboxGroup::Questions, fixtures::PROJECT, 1);
+    let c::ReadValue::Question(mut question) = f::question() else { panic!("question fixture") };
+    question.task.task = PATH_CHAT;
+    question.from = Some(c::Requester::Task(PATH_CHANGE));
+    question.message = PATH_ASK;
+    question.since = Wall::from_nanos(PATH_SINCE);
+    row.task = c::TaskLink::Live(question.task.clone());
+    row.parts = List::from_boxed(Box::new([crate::tests::documents::need_path(nodes)]));
+    fixtures::inbox_entries(&mut root, watch, List::from_boxed(Box::new([row])));
+    let handle = path_card(&root).handle;
+    refresh_page(&mut root, handle, c::ReadValue::Question(question));
+    root
+}
+
+fn path_card(root: &crate::Domain) -> &pages::inbox::Card {
+    root.pages().inbox().unwrap().cards.get(0).expect("chat's question card")
+}
+
+fn path_reach(kind: temper_protocol_reaches::Kind) -> temper_protocol_reaches::Reach {
+    use temper_protocol_reaches::{Class, Dial, Reach, Reason};
+    Reach {
+        kind,
+        class: Class::Ask,
+        reason: Reason::Kind,
+        under: 0,
+        sets: 0,
+        matched: 0,
+        dial: Dial::AsSet,
+        words: None,
+    }
+}
+
+fn chat_row(answered: Option<w::Answered>, reach: &temper_protocol_reaches::Reach) -> w::Asked {
+    w::Asked {
+        answered,
+        suggestion: Some(crate::tests::documents::dependency_suggestion()),
+        ..asked_row(1, PATH_CHAT, CHAT_JUDGED_AT, reach)
+    }
+}
+
+#[test]
+fn a_matching_chat_judgement_supplies_the_suggestion_and_why() {
+    use temper_protocol_reaches::{Kind, Reason};
+    let nodes = crate::tests::documents::dependency_path(PATH_BUILD, PATH_CHANGE, PATH_CHAT);
+    let builder = asked_row(2, PATH_BUILD, PATH_SINCE, &path_reach(Kind::Implementation));
+    for (reason, state) in [
+        (Reason::Kind, "delivered"),
+        (Reason::Set { number: 1, name: skein_lib::Name::from_checked(b"schemas") }, "delivered"),
+        (Reason::Always, "cut"),
+    ] {
+        let reach = temper_protocol_reaches::Reach { reason, ..path_reach(Kind::Dependency) };
+        let answered = Some(w::Answered { asker: PATH_CHANGE, question: PATH_ASK, head: None });
+        let asked = List::from_boxed(Box::new([chat_row(answered, &reach), builder.clone()]));
+        let root = path_root(state, &nodes, asked);
+        let need = needs::Need::Card(path_card(&root));
+        let path = needs::path(&root, need).expect("path on the card");
+        assert_eq!(path.nodes.as_slice(), nodes);
+        assert_eq!(path.judgement, needs::Judgement::Asked { reach, suggestion: Some(b"crc32fast") });
+        assert_eq!(needs::why(&root, need), Some(needs::Why::Reach { project: fixtures::PROJECT, reach }));
+    }
+}
+
+#[test]
+fn another_questions_judgement_leaves_the_builders_why() {
+    use temper_protocol_reaches::Kind;
+    let nodes = crate::tests::documents::dependency_path(PATH_BUILD, PATH_CHANGE, PATH_CHAT);
+    let implementation = path_reach(Kind::Implementation);
+    let wording = path_reach(Kind::Wording);
+    let dependency = path_reach(Kind::Dependency);
+    for row in [
+        asked_row(1, PATH_CHANGE, PATH_SINCE, &dependency), // no chat row
+        chat_row(Some(w::Answered { asker: PATH_CHAT, question: PATH_ASK, head: None }), &dependency),
+        chat_row(Some(w::Answered { asker: PATH_CHANGE, question: PATH_ASK + 1, head: None }), &dependency),
+        w::Asked {
+            task: PATH_CHANGE,
+            ..chat_row(Some(w::Answered { asker: PATH_CHANGE, question: PATH_ASK, head: None }), &dependency)
+        },
+    ] {
+        let asked = List::from_boxed(Box::new([
+            row,
+            asked_row(2, PATH_BUILD, PATH_SINCE - 1, &wording),
+            asked_row(3, PATH_BUILD, PATH_SINCE, &implementation),
+            asked_row(4, PATH_BUILD, PATH_SINCE + 1, &wording),
+        ]));
+        let root = path_root("delivered", &nodes, asked);
+        let need = needs::Need::Card(path_card(&root));
+        assert_eq!(needs::path(&root, need).unwrap().judgement, needs::Judgement::Unjudged);
+        assert_eq!(
+            needs::why(&root, need),
+            Some(needs::Why::Reach { project: fixtures::PROJECT, reach: implementation })
+        );
+    }
+}
+
+#[test]
+fn an_incomplete_document_leaves_only_the_path_nodes() {
+    let nodes = crate::tests::documents::dependency_path(PATH_BUILD, PATH_CHANGE, PATH_CHAT);
+    for (state, ready) in [("cut", true), ("ended", true), ("unknown", false)] {
+        let root = path_root(state, &nodes, List::with_capacity(0));
+        let need = needs::Need::Card(path_card(&root));
+        let path = needs::path(&root, need).unwrap();
+        assert_eq!(path.nodes.as_slice(), nodes, "{state}");
+        assert_eq!(path.judgement, needs::Judgement::Unknown, "{state}");
+        assert_eq!(needs::ready(&root, need), ready, "{state}");
+    }
+}
+
+#[test]
+fn an_empty_path_keeps_the_senders_reason() {
+    use temper_protocol_reaches::Kind;
+    let reach = path_reach(Kind::Implementation);
+    let asked = List::from_boxed(Box::new([asked_row(1, PATH_CHANGE, PATH_SINCE, &reach)]));
+    let root = path_root("delivered", &[], asked);
+    let need = needs::Need::Card(path_card(&root));
+    assert!(needs::path(&root, need).is_none());
+    assert_eq!(needs::why(&root, need), Some(needs::Why::Reach { project: fixtures::PROJECT, reach }));
 }
 
 #[test]

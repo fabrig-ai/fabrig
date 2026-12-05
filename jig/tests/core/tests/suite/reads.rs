@@ -587,18 +587,37 @@ fn question_world_with_switch(
     question_world_with_obligation(seed, bound, text, enabled, false, None, Box::new([]))
 }
 
+pub(super) fn question_conversation(
+    seed: u64,
+    mut configuration: root::Config,
+    mut limits: root::Limits,
+    enabled: bool,
+    question_holds: Box<[core::QuestionHold]>,
+) -> (World, u64) {
+    configuration.core.person_answers = enabled;
+    configuration.core.question_holds = question_holds;
+    jig_core_world::peers::journal(&mut limits);
+    let mut world = jig_core_world::world::World::new(Setup {
+        seed,
+        configuration: Some(configuration),
+        limits,
+        ..Setup::default()
+    });
+    world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
+    let parent = chat_task(&world);
+    (world, parent)
+}
+
 pub(super) fn question_world_with_obligation(
     seed: u64,
     bound: Option<u32>,
     text: Option<u32>,
     enabled: bool,
     asks: bool,
-    party_wait: Option<skein_lib::Duration>,
+    party_wait: Option<Duration>,
     question_holds: Box<[core::QuestionHold]>,
-) -> (jig_core_world::world::World, u64) {
-    let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
-    configuration.core.person_answers = enabled;
-    configuration.core.question_holds = question_holds;
+) -> (World, u64) {
+    let (configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
     if let Some(party_wait) = party_wait {
         limits.engine.waits.party = party_wait;
         limits.engine.waits.question = party_wait;
@@ -610,15 +629,7 @@ pub(super) fn question_world_with_obligation(
         limits.engine.tasks.inbox_messages = bound;
         limits.engine.tasks.run_inbox = bound;
     }
-    jig_core_world::peers::journal(&mut limits);
-    let mut world = jig_core_world::world::World::new(Setup {
-        seed,
-        configuration: Some(configuration),
-        limits,
-        ..Setup::default()
-    });
-    world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
-    let parent = chat_task(&world);
+    let (mut world, parent) = question_conversation(seed, configuration, limits, enabled, question_holds);
     let mut authority = world.assigned.as_ref().expect("parent").run.authority.clone();
     authority.budget.spend = 20;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };

@@ -139,6 +139,7 @@ pub(super) fn list(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
         .expect("else fits after the offers");
     Some(Options {
         style: look::OFFER,
+        path: None,
         why: None,
         name: head.clone(),
         head: Some(head),
