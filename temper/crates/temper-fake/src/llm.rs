@@ -324,7 +324,7 @@ pub(crate) fn check_models(models: &[Model], p: &Path, indexed: bool) -> Result<
 }
 const IMMEDIATE: api::Pace = api::Pace { min: Duration::ZERO, max: Duration::ZERO };
 /// The bound on a cue group, and on both groups together in the embedded file.
-const SCRIPT_COUNT: u32 = 40;
+pub const SCRIPT_COUNT: u32 = 40;
 
 fn pace(o: &mut jig_protocol_config::read::Object, d: &Json, p: &Path) -> Result<Option<api::Pace>, Refusal> {
     match read::pace_range(o, d, b"reply_ms", p)? {
