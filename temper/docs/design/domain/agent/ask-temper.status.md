@@ -27,7 +27,8 @@
   whole with no "more wait" line (`see/person.rs`).
 - **Not yet:** 1, `ways`: smith's `ways_text` prints the project's path
   on one line, its rules by path and the reader's permission, and no
-  offered way, headline, exit or gallery entry (`tools-ways.md`, 2).
+  offered way, headline, exit or gallery entry (`tools-ways.md`, 2)
+  [in flight: change 35680].
 
 - **Not yet:** 4, *Seen by the person alone*: a run that starts
   fresh carries its transcript's tail in its brief, and the tail renders
