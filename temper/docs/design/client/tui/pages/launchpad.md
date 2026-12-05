@@ -68,7 +68,7 @@ its Chats tab open, the box holding the focus:
 - **The open tab:** Chats, when a project's launchpad is first drawn,
   at the start and on `/project` (`projects.md`, 1); after that,
   the one the person opened, kept for the run (7, *Coming back*). Tab
-  and Shift-Tab change it (7, *The list*). Only the open tab's body is
+  and Shift-Tab change it (`keys.md`, 2). Only the open tab's body is
   drawn, in `tui-sections`, its parts `tui-spaced`, with no blank row
   between the rule and its first line.
 - **The window** (the request: "as many rows as the body holds, the
@@ -98,7 +98,8 @@ its Chats tab open, the box holding the focus:
   or words first, cut at a word with "…" where they would pass their
   column; two spaces at least between two columns. No row draws its
   place among the tab's rows, and no command takes one (the user's
-  word of 2026-11-27): Up from the box reaches them and Enter opens one.
+  word of 2026-11-27): the list's keys reach them and Enter opens one
+  (`keys.md`).
 - **Before a project:** before `me`, "Connecting to PLACE", PLACE as
   the header's second line names it (`README.md`, 3), the state
   "Connecting"; *out of date,* in front of a box: the view's "This
@@ -446,8 +447,8 @@ between two of one time, in the window (1).
   alone where none lie below: "↓ 4 more  ·  c shows closed".
 - *No open chat:* once the list has answered with none, the line "No
   open chats" in the rows' place, then the key after "  ·  ".
-- *The closed chats,* shown and hidden again by `c` in the list (7,
-  *The list*): after the open ones, a blank row, the head "Closed"
+- *The closed chats,* shown and hidden again by `c` in the list
+  (`keys.md`, 3): after the open ones, a blank row, the head "Closed"
   (`tui-head`), then the closed chats Home's chats read
   (`Chats::closed_rows`, the closed read's first page, newest ended
   first), each a row as an open one's but with no state, its whole row
@@ -520,7 +521,7 @@ starts.
 
 ## 6. Walking what needs you
 
-`/needs`, or Enter on a need's row of Needs you (5; 7, *The list*),
+`/needs`, or Enter on a need's row of Needs you (5; `keys.md`, 3),
 which shows that need first: a prompt a need, under the box in the quiet line's
 place (`tui-list`, an options menu after the box, its head a line of
 its own, `tui-list-head`), one after another in Needs you's order
@@ -551,8 +552,9 @@ with none left the walk ends and the TUI notes "Nothing else needs you."
 something else" sets the question aside: the box's next words answer it,
 as a chat's question's words do, and the walk goes on after the send.
 Words typed while a prompt stands end the walk, the box keeping them.
-`n` types on every screen, the user's word of 2026-11-27: no bare
-letter starts the walk. On a chat a chat's question is its own.
+`n` types in the box on every screen, the user's word of 2026-11-27,
+and starts a new chat from a chat's row of the list (`keys.md`, 3):
+no bare letter starts the walk. On a chat a chat's question is its own.
 
 ## 7. Its other parts
 
@@ -590,129 +592,34 @@ letter starts the walk. On a chat a chat's question is its own.
   The row's words are cut at a word with "…" at the row's end. With no
   row, once the roles' watch has answered, the line "No role works in
   PROJECT yet." in the rows' place. Enter on a role's row talks with
-  it (*The list*).
+  it (`keys.md`, 3).
 - **The list** (the user's word of 2026-11-27: the launchpad's rows are
   a list above the box): the open tab's rows, Chats' (its open chats,
   then its closed ones while shown), Needs you's, Team's (a role's row:
   the person's "You" acts on nothing and is none of it) or Brief's
   goals; the headline, the brief, the lines "↑ N more" and "↓ N more",
-  the other projects' line and the notes are none of it. The box is
-  the only node of the launchpad a person acts on (`README.md`, *The
-  box*); the list's keys are the host's, read before skein's key
-  reader (`../host.md`, 1, *A key*), Ctrl-p and Ctrl-n as Up and Down
-  (skein's `ui/screen.md`, 6.2, *Emacs's keys*). `/chats` still opens
+  the other projects' line and the notes are none of it. It and the box
+  are the focus's two places, and the keys that move the focus between
+  them, the list's single keys and a row's, renaming a chat on its row,
+  the quiet line's keys and the keys screen are `keys.md`'s (the user's
+  request of 2026-12-04, agreed on 2026-12-05). `/chats` still opens
   any live chat of the project; what needs the person is walked,
   answered in its chat or on the web.
-  - *Into it:* Up on the box with its caret on the box's first line,
-    or Down with its caret on its last (the user's word of 2026-12-02),
-    the box empty or not, while no list stands under the box, moves the
-    focus to the open tab's first row, so that Up then Enter reopens
-    the newest chat. Skein moves no caret between a text area's
-    rows (skein's `ui/screen.md`, 10, *A text area's rows*), so until it
-    does, the caret anywhere in the box is on its first line and on its
-    last. With no row, Up and Down are as they were.
   - *Drawn:* the row with the focus carries `tui-picked`: the focus's
     mark `❯` in its list mark's place, a need's own mark kept after it,
     its title and time in the accent, across the band where the theme
     has one (`../theme.md`), its state and a need's mark in their own
     paints. The box keeps its words, never cleared, drawn
     without the focus: no caret, its words dim (`tui-hint`). The quiet
-    line's right half says "Enter opens · Esc back to the box"
-    (`README.md`, 1, *The quiet line*), the tab row saying Tab's; on an
-    open chat's row, "Enter opens · /rename · /close · Esc back to the
-    box", the commands that act on it (*On a chat's row*, below),
-    "/close · " left out where `/close` isn't offered for it.
-  - *Moving:* Up and Down move a row at a time within the open tab, the
-    window following (1); Up at the first row and Down past the last
-    go back to the box, so that the list goes round through the box
-    (the user's word of 2026-12-02). Tab opens the next tab, and Brief's
-    next is Chats; Shift-Tab the one before, and Chats' is Brief; the
-    focus goes to the tab opened's first row, or to the box where it
-    has none. In the box, while no list stands under it, Tab and
-    Shift-Tab open the next and the one before the same way, the focus
-    staying in the box: the tab row says "Tab switches" whichever holds
-    the focus, as the user's mocks draw it, and a list under the box,
-    the commands', `/project`'s or a confirmation, keeps Tab for its
-    own (skein's `ui/screen.md`, 6.2). PgUp and PgDn page the body, as
-    anywhere.
-  - *Enter, or Right,* acts on the row, and the focus goes back to the
-    box: a chat's opens it, open or closed (4, *Opening one*); a goal's
-    opens its page on the web, as `/open` does (3); a need's starts the
-    walk from it (6); a role's opens a talk with it, `Act::Go` to its
-    `Talk { project, task }`, as `/talk`'s choice does (`README.md`,
-    section 2, *`/talk`*).
-  - *`c`* on Chats, while the list holds the focus, shows the closed
-    chats, or hides them (4, *The closed chats*); the row picked stays
-    picked, but a closed one hidden, whose pick goes to the last open
-    row, or to the box with none. It is the one plain key the list
-    takes; on another tab, and in the box, `c` types.
-  - *Out of it:* Esc goes back to the box and its words; so does a key
-    that types (a character but `c` on Chats, a paste, Backspace,
-    Delete but on a chat's row (*On a chat's row*), or a shell's
-    key that deletes or puts back: Alt-Backspace, Alt-d, Ctrl-w, Ctrl-k,
-    Ctrl-u, Ctrl-d or Ctrl-y, `README.md`, 1, *The focus*), which then
-    acts in the box, the caret at its words' end first.
-    Words that begin with "/", typed so, keep the row picked as the
-    object in focus, `tui-picked` still drawn, so that `/open` opens its
-    page (`README.md`, section 2, *`/open`*), and `/rename` and `/close`
-    act on an open chat's; other words and Esc on a
-    command's list clear it, and leaving the launchpad keeps it for the
-    return (*Coming back*, below). A row no longer
-    drawn, a chat ended or a need answered, returns the focus to the
-    box. Left and any other key do nothing in the list, the keys that
-    move the caret by a character or a word among them.
-  - *On a chat's row* (the user's request of 2026-12-02, "basic editing
-    in the launchpad, e.g. renaming a chat and deleting it (closing)",
-    after `d`, a space and Backspace on a chat's row each went back to
-    the box): an open chat's row of Chats (4), picked, in the list or
-    kept by words that begin with "/", is the object `/rename` and
-    `/close` act on, the TUI's own, each
-    offered only then, after `/open` (`README.md`, 2, *Offered*), their
-    words "Rename this chat" and the chat's own close's, "Close this
-    chat; it stays in Chats" (`shared::description`). `/close` is
-    offered while the chat has no delegate, as a chat offers it, read
-    from its row's line: no live task below it; one with work under it
-    is closed from the chat, whose close asks what that work needs
-    (`copy.md`, 9). A closed chat's row is offered neither.
-    - *`/close`,* pressed or sent whole, and Delete on the row while
-      the list holds the focus, ask the chat's own confirmation: the
-      root prepares the chat's close as a chat's `/close` does
-      (`jig_client::shapes::close_chat`, the chat alone, no delegate
-      named, the reason "Chat closed"), and its confirmation stands
-      under the box as on a chat (`README.md`, 2, *A command's list*):
-      "Close this chat? It stays in Chats.", then "Close", active, so
-      that Enter confirms, and "Keep it open". The row stays picked
-      under it. Delete on a chat's row where `/close` isn't offered does
-      nothing; Backspace and every other key that types go back to the
-      box on every row, a chat's too.
-    - *"Close"* sends the close, and the TUI keeps the chat as closed
-      by the person until the root's answer, as on a chat (`chat.md`, 1,
-      *Closing*). Answered done, the notice "Closed TN · TITLE" (TITLE
-      as `/chats` lists the chat), Chats leaves it out of its open rows
-      from that frame, and the pick moves on: to the row that followed
-      it in the list, else the one before it, the list holding the
-      focus, so that Delete again closes the next; with no row left,
-      the focus is in the box. Answered otherwise, refused or lost, the
-      row stays picked and the notice says why, the refusal in the
-      view's words (`chats::outcome_text`). Leaving the launchpad
-      before the answer clears it, and the answer then gives no
-      notice, as on a chat.
-    - *"Keep it open",* or Esc on the confirmation, closes it and sends
-      nothing; the row stays picked and the focus where it was.
-    - *`/rename`,* pressed or sent whole, renames the chat as a chat's
-      `/rename` does (`chat.md`, 1, *Renaming*): the box holds the
-      chat's name to edit, the caret at its end, and its placeholder
-      says "New name for TN · Enter renames · Esc keeps it", the row
-      still picked; Enter renames it and Esc keeps the name. Either
-      way, and once a rename is answered, the list holds the focus
-      again on the row, its new name drawn once it comes, and the box
-      has its words back.
+    line's right half says the row's keys (`keys.md`, 5), the tab row
+    saying Tab's.
   - *Back from a chat* (the user's word of 2026-12-02): Left at a
     chat's box's start (`README.md`, 1, *← at its
     start*) comes to the launchpad wanting that chat's row in Chats
     (4), which opens. The first frame that draws Chats picks it, the
     first frame back, its reads being kept (2, *Read once, then
-    kept by watches*), the list holding the focus as when Up enters it,
+    kept by watches*), the list holding the focus as when a key puts it
+    there (`keys.md`, 1),
     so that Enter goes straight back; the box keeps its words, dim. With
     no row for it there, the focus is in the box, as from `/new`. A key
     given before that frame, or leaving the launchpad, drops the want,
@@ -740,9 +647,11 @@ letter starts the walk. On a chat a chat's question is its own.
     window's first row; the row picked, by what it is (a chat's, a
     goal's or a role's task, a need's object), and whether the list
     holds the focus; the chat whose row is wanted; the chat being
-    closed from its row, until its answer; the view's events `Picked {
-    row }`, `Tab { tab }` and `ClosedChats { shown }` (`../host.md`, 1). The close's confirmation and the rename
-    are the root's (`chat.md`, 1, *Renaming*).
+    closed from its row, until its answer; whether the keys stand
+    (`keys.md`, 7); the view's events `Picked { row }`, `Tab { tab }`,
+    `ClosedChats { shown }` and `Keys { shown }` (`../host.md`, 1). The
+    close's confirmation and the rename are the root's (`chat.md`, 1,
+    *Renaming*; `keys.md`, 4).
 - **Another project:** `/project` and its list are `projects.md`'s.
 - **The terminal's notes** (`../../pages/chat/terminal.md`, 1, *The terminal's
   notes*) follow the open tab, each in `tui-note`.
@@ -756,9 +665,9 @@ letter starts the walk. On a chat a chat's question is its own.
 - **A chat's question's reason** (`chat.md`, 2, *The chat's question*): a
   chat's page watches no decided document, so its question says no
   reason. Default: none until a chat's page reads its project's.
-- **Closing a chat with work from its row** (7, *On a chat's row*): a
-  chat with a live delegate is offered no `/close` on its row, and Delete
-  there does nothing, since the TUI asks no delegate's fate and a chat in
+- **Closing a chat with work from its row** (`keys.md`, 3): a
+  chat with a live delegate is offered no `/close` on its row, and `d`,
+  Delete and Backspace there close nothing, since the TUI asks no delegate's fate and a chat in
   a copy asks what its work needs on the chat (`copy.md`, 9). Default:
   close it from the chat, or on the web, until the launchpad can ask
   what the chat's own close asks.

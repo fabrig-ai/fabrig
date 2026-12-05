@@ -1,6 +1,6 @@
 # pages: status
 
-2026-12-04. Where the tree's code lags or departs from [README.md](README.md).
+2026-12-05. Where the tree's code lags or departs from [README.md](README.md).
 
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
@@ -20,6 +20,13 @@
   a space in the box, the caret after it, where it goes to its place
   not yet started; no such place is drawn or kept [in flight: change
   4200].
+- **Not yet:** 1, *The focus*, *← at its start*, *Esc* and *The quiet
+  line*, and 2, *`/open`*: on the launchpad Esc, Ctrl-g and Left on an
+  empty box don't reach the list, the quiet line says "Enter opens ·
+  Esc back to the box", and `/open` opens Home on a need's or a role's
+  row.
+- **Not yet:** 2, *`/help`'s note*: it says "↑ reaches the list" where
+  it says "? shows the keys".
 
 The document's shared words and lists, Home's template-5 composer,
 launchpad and chat, question choices and command handling have no known
@@ -38,4 +45,3 @@ Latest, cards at their calls and the remaining TUI controls stay in
 `../../README.md`, section 5, owned by temper/tui.
 The read-once gap remains `../../../draft/chat-reading.status.md`, 3; parsed-block work is `../../README.md`, section 5's. Request differences remain explicit
 in `../../../draft/tui.status.md`; no rendered-equality result is supplied.
-

@@ -18,3 +18,9 @@
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
+- **Not yet:** 2, *Its tokens*: `tui-hint` is drawn on "Enter opens ·
+  Esc back to the box", not on a row's keys.
+- **Not yet:** 2, *Its tokens*: `tui-field` is not drawn on a chat's
+  name renamed on its launchpad row.
+- **Not yet:** 2, *Its tokens*: `tui-head` and `tui-hint` are not drawn
+  on the keys screen.

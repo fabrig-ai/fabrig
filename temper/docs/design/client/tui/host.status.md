@@ -8,3 +8,7 @@
 - **Not yet:** 1: the events table's `Own { command }` row: no `Web`,
   and `Duties.open` never carries the printed link [in flight: change
   8716].
+- **Not yet:** 1, *A key* and the events table's `Picked { row }`,
+  `Tab { tab }`, `Open { address }` and `Own { command }` rows: the
+  launchpad's keys into its list but Up and Down, and its single keys.
+- **Not yet:** 1: the events table's `Keys { shown }` row.
