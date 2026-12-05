@@ -133,7 +133,8 @@ fn a_tui_signed_in_by_its_pasted_link_draws_me() {
 #[test]
 fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     const QUESTION: &str = "Which checks should we run?";
-    const PARTS: &[&[u8]] = &[b"Run the focused checks", b" before the fuzzy suite."];
+    const FIRST: &str = "Run the focused checks";
+    const PARTS: &[&[u8]] = &[FIRST.as_bytes(), b" before the fuzzy suite."];
     const ANSWER: &str = "Run the focused checks before the fuzzy suite.";
     let mut world = fixtures::tui_asking_world(fixtures::SEED);
     world.front().reply_in_pieces(PARTS);
@@ -142,7 +143,7 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     // Sign-in time precedes the launchpad's own wait for its reads.
     tui.run(&mut world, fixtures::WITHIN.saturating_add(LAUNCHPAD_WAIT));
     let text = tui.text();
-    for words in [" · Project-1", "Ask temper", PROJECTS, "● Live"] {
+    for words in [" · Project-1", "No open chats", PROJECTS, "● Live"] {
         assert!(text.contains(words), "missing {words:?}: {text}");
     }
 
@@ -152,6 +153,7 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     for command in ["/model", "/new", "/chats", "/theme", "/help", "/quit"] {
         assert!(text.contains(command), "missing {command}: {text}");
     }
+    assert!(text.lines().any(|row| row.contains("/ask ") && row.ends_with("Ask temper")), "{text}");
     assert!(!text.contains("/font"), "{text}");
     tui.press(&mut world, vec![Key::Escape]);
     tui.run(&mut world, STEP);
@@ -168,25 +170,23 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     assert_eq!(assignment.charter, 11);
     let task = front.engine.task(assignment.task).expect("Ask temper task");
     assert_eq!(task.spec.words.as_ref(), QUESTION.as_bytes());
-    let heading =
-        format!("Project-1 / Which checks should… T{} on {}", assignment.task, core::str::from_utf8(ADDRESS).unwrap());
+    let heading = format!("Which checks should… T{} on {}", assignment.task, core::str::from_utf8(ADDRESS).unwrap());
     let text = tui.text();
-    assert!(text.contains(&heading), "{text}");
+    assert!(text.lines().any(|row| row.starts_with('─') && row.ends_with(&format!(" {heading} ──"))), "{text}");
     assert!(text.contains(&format!("❯ {QUESTION}")), "{text}");
-    assert!(text.contains("✦ Run the focused checks"), "{text}");
-    assert!(text.contains("✦ Working"), "{text}");
+    assert_provisional_reply(&mut tui, &text, FIRST);
     assert!(!text.contains(ANSWER), "only the first piece is released: {text}");
 
     assert!(world.front().release_reply(), "release the second piece without committing");
     tui.run(&mut world, STEP);
     let text = tui.text();
-    assert!(text.contains(ANSWER), "{text}");
-    assert!(text.contains("✦ Working"), "the whole reply is still provisional: {text}");
+    assert_provisional_reply(&mut tui, &text, ANSWER);
     assert!(world.front().release_reply(), "commit the whole answer");
     tui.run(&mut world, fixtures::WITHIN);
     let text = tui.text();
     assert_said_before_answer(&mut tui, QUESTION, ANSWER);
-    assert!(!text.contains("✦ Working"), "the run has ended: {text}");
+    assert!(!text.contains(" Working"), "the run has ended: {text}");
+    assert!(text.lines().any(|row| row.starts_with("Worked for ")), "the run's elapsed time is recorded: {text}");
     assert!(tui.status().starts_with("● Live · Project-1 · "), "{text}");
     assert!(text.contains("● Live"), "{text}");
     assert!(!world.front().release_reply(), "no reply remains held after commit");
@@ -390,11 +390,27 @@ fn a_person_talks_with_a_standing_role_in_the_tui_and_leaves() {
     assert!(!shown.contains("talking with Owns the tests"), "back to the launchpad: {shown}");
 }
 
+fn assert_provisional_reply(tui: &mut Tui, text: &str, reply: &str) {
+    // chat.md §1: the growing end mark is shown in place of the Working row.
+    let line = format!("✦ {reply}");
+    let row = text
+        .lines()
+        .position(|row| row == line)
+        .unwrap_or_else(|| panic!("the provisional reply has its own row: {line:?}\n{text}"));
+    let frame = tui.host.frame();
+    let cells = frame.row(u16::try_from(row).expect("frame row fits u16")).expect("the reply's frame row");
+    assert!(
+        cells.get(line.chars().count()).is_some_and(|cell| cell.paint.reverse),
+        "the growing end mark follows the provisional text: {text}"
+    );
+    assert!(!text.contains(" Working"), "the Working row steps aside while the reply grows: {text}");
+}
+
 fn assert_said_before_answer(tui: &mut Tui, question: &str, answer: &str) {
     let text = tui.text();
     let said = text.lines().position(|line| line.trim() == format!("❯ {question}"));
     let reply = text.lines().position(|line| line.trim() == format!("✦ {answer}"));
-    assert!(said.is_some(), "the Said row is separate from the title: {text}");
+    assert!(said.is_some(), "the Said row for {question:?} is separate from the title: {text}");
     assert!(reply.is_some(), "the completed reply is visible: {text}");
     assert!(said < reply, "the opening question precedes the reply: {text}");
 }
@@ -432,12 +448,13 @@ fn complete_fast_chat(world: &mut World<Temper, Joint>, tui: &mut Tui, question:
 
 #[test]
 fn a_tuis_fast_completed_chats_keep_the_opening_said_row() {
+    const REOPENED: &str = "What is next?";
     let mut world = fixtures::tui_asking_world(fixtures::SEED);
     let mut tui = Tui::start(&mut world, TUI, None);
     tui.press(&mut world, vec![Key::Paste(front::printed_link()), Key::Enter]);
     tui.run(&mut world, fixtures::WITHIN);
     resize_tui(&mut tui, 120, 40);
-    let questions = ["What can you tell me about Hello?", "Which checks?", "What landed?", "What is next?"];
+    let questions = ["What can you tell me about Hello?", "Which checks?", "What landed?", REOPENED];
     for question in questions {
         complete_fast_chat(&mut world, &mut tui, question);
         tui.type_words(&mut world, "/new");
@@ -452,14 +469,26 @@ fn a_tuis_fast_completed_chats_keep_the_opening_said_row() {
     tui.type_words(&mut world, "/chats");
     tui.press(&mut world, vec![Key::Enter]);
     tui.run(&mut world, STEP);
+    let text = tui.text();
+    let (_, choices) = text.split_once("\nChats\n").unwrap_or_else(|| panic!("the /chats picker is open: {text}"));
+    let title = format!(" {REOPENED}");
+    let active = choices.lines().position(|row| row.starts_with("❯ ")).expect("the picker has an active row");
+    let target = choices.lines().position(|row| row.ends_with(&title)).expect("the fourth chat is in the picker");
+    let direction = if active > target { Key::Up } else { Key::Down };
+    tui.press(&mut world, vec![direction; active.abs_diff(target)]);
+    let text = tui.text();
+    assert!(
+        text.lines().any(|row| row.starts_with("❯ T") && row.ends_with(&title)),
+        "the fourth chat is picked: {text}"
+    );
     tui.press(&mut world, vec![Key::Enter]);
     tui.run(&mut world, fixtures::WITHIN);
-    assert_said_before_answer(&mut tui, "What is next?", FAST_ANSWER);
+    assert_said_before_answer(&mut tui, REOPENED, FAST_ANSWER);
     tui.press(&mut world, vec![Key::PageUp]);
     tui.run(&mut world, STEP);
-    assert_said_before_answer(&mut tui, "What is next?", FAST_ANSWER);
+    assert_said_before_answer(&mut tui, REOPENED, FAST_ANSWER);
     resize_tui(&mut tui, 80, 24);
-    assert_said_before_answer(&mut tui, "What is next?", FAST_ANSWER);
+    assert_said_before_answer(&mut tui, REOPENED, FAST_ANSWER);
 }
 
 // Lending's joint stories (temper/docs/design/client/tui/box.md, Lending's tests).
