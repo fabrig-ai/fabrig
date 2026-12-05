@@ -14,6 +14,7 @@ tui mark
 tui key enter
 tui see "Tab switches"
 tui see "Add a CSV export to the report"
+tui see "Needs you 1"
 tui key tab
 tui see "Add a CSV export to the report: csv-export"
 tui mark
