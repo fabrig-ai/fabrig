@@ -2,7 +2,7 @@
 use skein_lib::{List, Rng};
 use temper_client_domain::{
     Address,
-    address::{ChatsFilter, Filter, GoalsFilter, Step, WorkFilter},
+    address::{ChatsFilter, Filter, GoalsFilter, Step, WaitsFilter},
     pages::{
         team::Holder,
         tell::{self, About, Goes},
@@ -136,7 +136,7 @@ fn about(rng: &mut Rng) -> (Option<About>, Option<u64>) {
         23 => (Address::Rule { project: 1, kind: 14, number }, None),
         24 => (Address::Ask { project: number }, None),
         25 => (Address::Adopt { project: number }, None),
-        26 => (Address::Work { project: number, filter: WorkFilter::All }, None),
+        26 => (Address::Waits { project: number, filter: WaitsFilter::ALL }, None),
         27 => (Address::Members, None),
         28 => (Address::Remembered, None),
         29 => (Address::Told, None),

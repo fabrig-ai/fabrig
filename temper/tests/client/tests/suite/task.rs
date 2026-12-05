@@ -466,17 +466,13 @@ fn a_chats_goal_shows_its_report_from_its_goals_row() {
         .clone();
     report_goal(world.front(), &goal);
 
+    goal_route_steps(&mut world, person, vec![Step::Go { address: Address::Home { project: 1 } }]);
+    super::work::open_dashboard(&mut world, person, 1);
     goal_route_steps(
         &mut world,
         person,
         vec![
-            Step::Go { address: Address::Home { project: 1 } },
-            Step::See { find: Find::exactly_named(Role::Link, b"Work"), within: fixtures::WITHIN },
-            Step::Press { find: Find::exactly_named(Role::Link, b"Work") },
-            Step::See {
-                find: Find::exactly_named(Role::Heading { level: 1 }, b"Nothing in flight yet."),
-                within: fixtures::WITHIN,
-            },
+            Step::See { find: Find::text(b"Work 0"), within: fixtures::WITHIN },
             Step::Go { address: Address::Goals { project: 1, filter: GoalsFilter::All } },
         ],
     );

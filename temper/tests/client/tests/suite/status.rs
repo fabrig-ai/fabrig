@@ -1047,10 +1047,7 @@ fn an_unpaid_status_run_leaves_home_saying_when_the_last_change_landed_and_why_n
 
 #[test]
 fn a_small_client_shares_all_43_pieces_from_the_engines_changes_document() {
-    use temper_client_domain::{
-        WorkFilter,
-        pages::{changes::State, work::recent},
-    };
+    use temper_client_domain::pages::{changes::State, work::recent};
     use temper_client_view::look;
 
     const GOAL_TITLE: &[u8] = b"Land one piece of work";
@@ -1075,7 +1072,11 @@ fn a_small_client_shares_all_43_pieces_from_the_engines_changes_document() {
     let previous = recent::dashboard_window(root, PROJECT, &previous_clock).unwrap();
     let [landed] = previous.rows.as_slice() else { panic!("one piece at its real landing") };
     assert_eq!((recent::subject(landed), Wall::from_nanos(landed.at)), ((goal, GOAL_TITLE), goal_at));
-    story.choose_home(home::Mode::Dashboard);
+    let looks = story.probes[CLIENT.0].looks.len();
+    let read = story.shown().read;
+    story.event(CLIENT, Event::Act { action: Action::Pages(Act::OpenDashboard { project: PROJECT }) }.into());
+    assert_eq!(story.probes[CLIENT.0].looks.len(), looks, "the in-place entry does not look again");
+    assert_eq!(story.shown().read, read, "the entry does not mark the brief read");
     let home_view = landing_view(&story);
     let home_bars = landing_bars(home_view.tree(), look::HOME_TILE_HOUR);
     assert_eq!(home_bars.len(), 24);
@@ -1083,12 +1084,8 @@ fn a_small_client_shares_all_43_pieces_from_the_engines_changes_document() {
     assert_eq!(home_bars[23].done, u64::from(INDEPENDENT));
     assert_eq!(home_bars[23].total, u64::from(INDEPENDENT));
     assert_eq!(landing_bars(home_view.tree(), look::WORK_DAY_HOUR), []);
-    let looks = story.probes[CLIENT.0].looks.len();
-
-    story.go(CLIENT, Address::Work { project: PROJECT, filter: WorkFilter::All });
-    assert_eq!(story.probes[CLIENT.0].looks.len(), looks, "Work does not look");
     let root = story.probes[CLIENT.0].root.person();
-    let changes = root.pages().changes().expect("Work watches changes");
+    let changes = root.pages().changes().expect("Dashboard watches changes");
     let State::Shown(panel) = changes.state() else { panic!("the engine's document decoded: {changes:?}") };
     assert_eq!(usize::try_from(panel.landed_default.len()).unwrap(), DOCUMENT_ROWS);
     assert!(panel.landed.iter().any(|row| row.task == child && !row.default_branch));
@@ -1098,12 +1095,7 @@ fn a_small_client_shares_all_43_pieces_from_the_engines_changes_document() {
     let work = goal_row.work.as_ref().expect("the real goal's work provenance arrived over the wire");
     assert_eq!((work.piece.task, work.piece.title.as_ref(), &work.inside), (goal, GOAL_TITLE, &None));
     assert_eq!(panel.landed_default.iter().filter(|row| row.work.is_none()).count(), usize::from(INDEPENDENT));
-    let work_view = landing_view(&story);
-    let work_tree = work_view.tree();
-    assert_eq!(landing_bars(work_tree, look::WORK_DAY_HOUR), home_bars);
-    for tree in [home_view.tree(), work_tree] {
-        assert_recent_rows(tree, GOAL_TITLE);
-    }
+    assert_recent_rows(home_view.tree(), GOAL_TITLE);
 }
 
 fn assert_recent_rows(tree: &skein_ui::Tree, goal_title: &[u8]) {
