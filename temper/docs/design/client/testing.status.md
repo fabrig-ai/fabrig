@@ -2,7 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [testing.md](testing.md).
 
-- **Not yet:** 5: Ready offering the first repository's name as it is, or "my-project" [in flight: change 34723].
 - **Not yet:** the whole document: a walk through planning, a live report and
   delegate tasks, Pause, Resume, a message and Close, which the request
   `ui-goal-page` of 2026-11-05 asks of the browser tier and of a box. The

@@ -2,8 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
 
-- **Not yet:** 1: a name refused by its shape or as reserved says its rule's words under the rename's, the new project's and Ready's field [in flight: change 34723].
-- **Not yet:** 1: a rename reaching the open page's address [in flight: change 34724].
 - **Not yet:** 1: the rename's form asks the focus, and so does an open reply:
   `temper-client-view`'s `pages/ask.rs`, `reply_form`, calls `b.focus(0)` with no
   guard, where `pages/chat.rs`, `document.rs`, `settings.rs`, `new_chat.rs` and

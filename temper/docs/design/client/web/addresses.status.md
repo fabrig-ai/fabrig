@@ -2,7 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [addresses.md](addresses.md).
 
-- **Not yet:** 1, *A project's address is its name*: a project's pages at `/<name>/…`, read as `Place::Named` and resolved from `me`, printed from `me`'s names, a rename replacing the address, and `/projects/<n>/…` a path that is no page [in flight: change 34724].
 - **Departs:** 1: `?forge=elsewhere` still reads, as A Forgejo
   elsewhere's Details (`temper-client-domain`'s `address.rs`
   `forge_choice`), words for a forge added to the configuration by hand,

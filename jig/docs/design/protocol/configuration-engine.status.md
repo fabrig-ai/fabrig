@@ -4,7 +4,6 @@
 
 
 
-- **Not yet:** 1: a seed's given name "project-N", its names refused when reserved, and the application's reserved names [in flight: change 34714].
 - **Not yet:** 1: a provider's `direct` endpoint, its checks, and a list read on it [in flight: change 927].
 - **Not yet:** 1: a template's `ended_by` `standing` and a model's `cache_life_ms` (`../domain/tasks/standing.md`, section 7).
 - **Not yet:** 1: parts under a resuming charter (`../domain/tasks/standing.md`, 5.4).
