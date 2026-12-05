@@ -167,8 +167,8 @@ Illustrative (the request's 03, with the look request
     ```
 
     The mock shows a link's label alone; its address stays after it,
-    faint, since the terminal makes no link a person can open, and the
-    address is otherwise lost to them;
+    faint (the user's word of 2026-12-05), since the terminal makes no
+    link a person can open, and the address is otherwise lost to them;
     - *Its blocks stand apart* (the user's request of 2026-12-01: "the
       spacing is often a bit tight"): the group carries `tui-spaced`
       too, as the conversation's list does, so that one blank row stands
