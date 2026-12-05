@@ -212,8 +212,8 @@
   - **Opening a line:** its tag button has `aria-expanded` false while
     folded, true while open; a second act folds it. Open, a 1 px inset
     outline in the tag's foreground. Multiple may be open, each by its
-    own task. A delivery does not fold them; leaving or changing project
-    or credential drops them.
+    own task. A delivery does not fold them; leaving the list (including
+    switching to Brief), changing project or changing credential drops them.
     Direct tasks in task order sit below the name, no cancelled ones.
     Give the mark (✓ in `--gf-good` for landed or done, ▸ running,
     · waiting, – closed), then the recipe's name, muted 12 px mono in a
@@ -230,19 +230,16 @@
     piece at its newest such landing, by the work root of the landed
     task. Keep a landing with no piece under its own change task. Sort
     newest first, then lower change task; keep the chosen row's commit,
-    names and wall together. Share the selection with Home's Landed
-    tile and Latest; redraw at the next local hour even without news.
+    names and wall together. Home's Landed tile and its Work sections
+    use the same selection; redraw at the next local hour even without news.
     `ChangesLanded` appends `work: option WorkLanding = none`, with
     `WorkLanding { piece: ChangeFrom, inside: option ChangeFrom }`, the
     log's provenance (`../../domain/after-landing-storage.md`, 1).
     Older rows can use the existing bounded lineage lookups when these
     establish actual way-root facts; `goal`, `chat` and `milestone` remain
     separate facts for other views. This does not move the wire version.
-    - Under the section head, its 24 buckets oldest first across the
-      column, 36 px tall, 3 px apart; scale to the busiest bucket,
-      minimum 2 px, rounded tops of 2 px, in `--gf-line-2`. Under
-      bars 1, 7, 13 and 19 their local hours in two digits and "now" at
-      the right, 11 px mono `--gf-faint`.
+    - The hour chart is in Home's Landed tile (`home.md`, 1.1,
+      *Its tiles*), not below the section head.
     - A row 14 px on 20 px, 8 px padding above and below and a rule.
       Time and a `--gf-good` check in a 96 px mono 12 px column, by
       `../view.md`, 6's clock; the linked piece's own title, or the change's
@@ -255,7 +252,7 @@
   - **On a phone** under 760 px, In flight has a tag, a name with its
     mark, a 44 px bar and the state, no count, and 11 px padding above
     and below. An opened line's rows start at the tag's edge. Landed
-    retains the chart, times and titles; no containing piece or commit.
+    retains the times and titles; no containing piece or commit.
   - **Who signed** (`../../domain/forge/change/gates.md`, 2, *Sign-offs
     kept at landing*), the shared wording for pages that show sign-offs: a
     landed row's `signed`, from the changes' `landed` or `landed_default`

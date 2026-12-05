@@ -51,7 +51,7 @@
     among them; the goals', milestones' and chats' lists, from
     which Progress finds its pieces and Chats is chosen, no narrower twin
     beside them (`milestone.md`, 1, *`Domain::has_goals`*); the changes'
-    watch, which Progress, Latest, Work and Landing queue read
+    watch, which Progress, the Dashboard's Work sections and its tiles read
     (`work.md`, 1, *Its reads*); cursor reads for cut live lists follow the
     batch, as on Work;
     and the project's `summary` (jig's `client/domain/contract/watches.md`,
@@ -83,19 +83,18 @@
   change the top line, the area and the list alone. The page watches the
   subject `status` (`../forge/records.md`, 11) while open, and the reads
   its parts name below.
-  - *Nothing moves:* the top line, the area and the list each keep the
-    room of their largest state, every state drawn in one grid cell and
-    those not shown `visibility: hidden`, so that switching mode, a read,
-    a refresh or a delivery never shifts what is below them. The area is
-    as tall as the headline, four one-line points and the byline: 205 px
-    at 1366 x 745, the list's top at 357 px in every state; at a phone's
-    485 px the area is 302 px and the list starts at 588. A part keeps
-    that room whatever it holds: four points' lines with one point, four
-    of Progress's rows with none, five events' rows with two, each missing
-    one an empty line of its height, and the area's room before `status`
-    is delivered. An empty row, `temper-home-empty-row`, keeps a row's
-    room and draws nothing, no rule among it, so the rows' room under
-    two rows is blank. The terminal draws the shown state alone.
+  - *Nothing moves:* the top line and the area each keep the room of
+    their largest state, each state in one grid cell and those not shown
+    `visibility: hidden`. The area is as tall as the headline, four
+    one-line points and the byline: 205 px at 1366 x 745, the list's top
+    at 357 px in every state; at a phone's 485 px the area is 302 px and
+    the list starts at 588. It keeps that room before `status` and leaves
+    an empty line for each missing point. Below the area, only the shown
+    mode's list takes room. Progress keeps its four rows' room as before:
+    an empty row, `temper-home-empty-row`, draws nothing, not even a rule.
+    The list's height may change when switching modes, moving what
+    follows it, including the foot and Ask temper. The terminal draws
+    the shown state alone.
   - *The look:* `Looked { project, act: look }` (`../forge/records.md`,
     11), sent on entering the page, not while To begin shows; once To
     begin goes, by a skip or a last step, that entry's look is sent.
@@ -225,7 +224,8 @@
   - *Its tiles,* Dashboard's area, `temper-home-tiles`: Work, Tasks,
     Landing queue and Landed, last 24 h, in that order. Blocked is no longer a
     tile: the pieces that need a decision are in Work, the held worker
-    tasks in Tasks. Each tile is a link on `--gf-surface`, with a 10 px
+    tasks in Tasks. The Work tile is a readout, not a link; the other
+    tiles are links. Each is on `--gf-surface`, with a 10 px
     radius, 1 px `--gf-line` border and 13 px 14 px 12 px padding
     (14 px at the top on a phone). No tile's place gives it a colour.
     At 1366 x 745 they remain 181 x 205 px and 12 px apart; under
@@ -240,10 +240,9 @@
     run, label, number and lines in the wide cut's order with the same
     words and timing, no colour. Tasks' foot pairs are joined as
     below. No tile opens another read.
-    - *Work,* to `Work { project, filter: All }`: count the same live
-      way roots, once per In flight row (`work.md`, 1, *What goes where*),
-      waiting for the same complete list. Home and Work use the same
-      classification of the piece's own facts, whatever its way's start.
+    - *Work:* count live way roots, once per In flight row just below
+      (`work.md`, 1, *What goes where*), waiting for the same complete
+      list and using the same classification of each piece's own facts.
       A piece takes the first state that holds, without making reds owed
       a state:
       1. *needs you:* an open need of the reader's names it (*What needs
@@ -523,24 +522,10 @@
     In the terminal each row is one line: its name, figure and opened
     line, joined by " · "; the note's line and "N more in flight · Work"
     a line each, "Work" a link.
-  - *Latest,* Dashboard's list, `temper-home-latest`: its head, as
-    Progress's, "Latest", and at its right "Work", a link to `Work {
-    project, filter: All }`; then the five newest events, newest first, a
-    row each, ruled as Progress's rows, in three columns: its mark; its
-    name, one line ending in "…"; and its time, mono and muted, on one
-    line, in a column at least as wide as "started 18:07", 13ch, so that
-    "landed Wed 19:03" widens it rather than wrapping.
-    - *A landing into main:* "✓" in `--gf-good`, the piece of work landed,
-      a row in Work's current landing window (`work.md`, 1, *The landing
-      window*) by its piece's title, or the change's where there is no piece;
-      "landed
-      18:19", its `at` by *clock*.
-    - *A start by a role:* "▸", the goal it started, a `decided` row
-      showing (`home-decisions.md`, 1, *A row shows*) whose `goal_title`
-      holds; "started 18:07", its `at`.
-
-    A tie the landing first, then the lower task. Fewer than five leave
-    the rows' room empty, unruled (*Nothing moves*).
+  - *Work sections,* Dashboard's list: In flight, then Landed, last 24 h
+    (`work.md`, 1, *Work*). They keep their own headings and rows, not
+    the former Work page's intro. The Landed tile holds the only hour
+    chart; the section holds the landing rows.
   - *Chats,* a region named "Chats", after the list, while the project
     has no goal or milestone (`Domain::has_goals`, `milestone.md`, 1), as
     before: its head the level-2 heading
@@ -584,8 +569,8 @@
   each line one readable run of words; the top line is a paragraph, the
   switch its two buttons, the points a list, the foot a paragraph. The
   terminal shell's layout keeps the browser's order and limits, and draws
-  the shown mode alone: four points, four tiles, four of Progress's rows
-  and five events.
+  the shown mode alone: Brief's points and Progress or Dashboard's tiles
+  and Work sections.
 
   **In the TUI** (`../tui/pages/launchpad.md`), Home is the root's page under
   the launchpad, its look the terminal's (`../tui/host.md`, 1, *The look*), and its
