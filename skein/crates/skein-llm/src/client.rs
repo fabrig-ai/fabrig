@@ -595,6 +595,18 @@ impl Client {
             body: http::Body::Length(u64::try_from(end).expect("a body length fits u64")),
             close: false,
         };
+        let mut collector = collector::Collector::new(
+            dialect::event_filter(provider),
+            &dialect::collector_limits(provider, limits),
+            &filter::caps(limits),
+        )
+        .expect("the dialect's static filter is unambiguous");
+        if provider == Provider::OpenAi
+            && let Some(credential) = input.credential.as_ref()
+        {
+            let room = openai::response::summary::match_room(&limits.native());
+            collector.exclude_supplement(&credential.value, room);
+        }
         Ok(Client {
             owner: input.owner,
             provider: input.endpoint.provider,
@@ -620,12 +632,7 @@ impl Client {
             outputs: Queue::uncapped(),
             requests: Queue::uncapped(),
             sse_below: Queue::uncapped(),
-            collector: collector::Collector::new(
-                dialect::event_filter(provider),
-                &dialect::collector_limits(provider, limits),
-                &filter::caps(limits),
-            )
-            .expect("the dialect's static filter is unambiguous"),
+            collector,
             collector_events: Queue::uncapped(),
             collector_below: Queue::uncapped(),
             event_data: EventData::Idle,
@@ -1420,7 +1427,11 @@ fn output(
         dialect::Output::Completed { stop, usage, served } => {
             let content = mem::replace(&mut receiving.content, List::with_capacity(0));
             let mut content = content.into_boxed();
-            receiving.decoder.complete_summaries(&mut content, receiving.content_bytes, &env.limits.native());
+            // Give the terminal its optional patch scratch back before it
+            // augments the mandatory replay.
+            if client.collector.disable_supplement() {
+                receiving.decoder.complete_summaries(&mut content, receiving.content_bytes, &env.limits.native());
+            }
             client.outcome = Outcome::Terminal;
             above.push(Event::Completed {
                 owner: client.owner,

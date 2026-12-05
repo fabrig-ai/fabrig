@@ -293,6 +293,16 @@ impl CompactCopy {
     }
 }
 
+fn patch_room(limits: &Limits) -> Option<u64> {
+    List::<Patch>::price(candidates(limits))
+}
+
+/// The in-call matcher can use the terminal patch list's scratch, within
+/// the receiving reservation. It is dropped before patching replay.
+pub(crate) fn match_room(limits: &Limits) -> u64 {
+    patch_room(limits).unwrap_or(0).min(u64::from(limits.receiving))
+}
+
 /// Optional state, including one simultaneous replacement replay at the
 /// terminal. The selected event, tokenizer and mandatory completion have
 /// their own prices; no encoded replay copy is built by augmentation.
@@ -302,7 +312,7 @@ pub(crate) fn bound(limits: &Limits) -> Option<u64> {
     Map::<u32, Box<[u8]>>::price(items)?
         .checked_add(Map::<u32, u32>::price(limits.output_items)?)?
         .checked_add(text)?
-        .checked_add(List::<Patch>::price(items)?)?
+        .checked_add(patch_room(limits)?)?
         .checked_add(u64::from(limits.receiving))?
         .checked_add(crate::document::document_bound(&DocumentLimits { bytes: 0, tokens: 0, ..limits.document() })?)
 }

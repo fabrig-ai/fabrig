@@ -276,6 +276,76 @@ fn summary_room_is_independent_of_mandatory_event_admission() {
 }
 
 #[test]
+fn clipped_credential_echo_leaves_the_tight_mandatory_trace_intact() {
+    use super::summaries as s;
+    use skein_llm::Credential;
+    // The collector can hold 170 decoded bytes. The event then leaves only
+    // 58 bytes (170 - 92 base - 20 entry). Both cuts cross the second entry.
+    const RETAINED: u32 = 170;
+    const TOKENS: u32 = 26; // Fits the message and the augmented reasoning item.
+    const TOOL_PAYLOAD: &str = r#"{"p":1}"#;
+    const SAFE_PAD: usize = 34; // Leaves 21 bytes of the echo visible at the event cut.
+    const ECHO_PAD: usize = 116; // Alone fits, but following the first entry crosses the collector's cut.
+    let mut bounds = tiny();
+    bounds.tokens = TOKENS;
+    bounds.retained = RETAINED;
+    bounds.input = u32::try_from(TOOL_PAYLOAD.len()).unwrap();
+    bounds.reasoning = 320; // Raises the collector's string cap without limiting optional replay encoding.
+    bounds.output_items = 3; // Reasoning, words and call, with no spare block slot.
+    let first = format!("{}é", "x".repeat(SAFE_PAD));
+    let value = format!("synthetic-private-prefix-{}", "y".repeat(ECHO_PAD));
+    let entries = [s::entry(&first), s::entry(&value)].join(",");
+    let response_with = |entries| {
+        let mut documents = vec![s::opened(0, "reasoning", "r"), s::reasoning(0, "r", "cipher", entries)];
+        documents.extend(s::words(1));
+        documents.extend(s::tool(2));
+        let mut frames: Vec<_> = documents.iter().map(String::as_str).collect();
+        frames.push(TERMINAL);
+        response(200, "Content-Type: text/event-stream\r\n", &events(&frames), true)
+    };
+    let run = |entries, credential: &str| {
+        let mut input = call(1);
+        input.credential = Some(Credential::bearer(credential.as_bytes().into()));
+        s::run_input(input, bounds, response_with(entries), 22, 1)
+    };
+    let quiet = run("", &value);
+    let echoed = run(&entries, &value);
+    assert_eq!(echoed.seen, quiet.seen);
+    let completion = s::completed(&echoed);
+    assert_eq!(completion.usage.input, Some(8)); // Input excludes the four cached tokens.
+    assert_eq!(completion.usage.output, Some(3));
+    assert_eq!(completion.usage.cache_read, Some(4));
+    let [
+        Block::Reasoning { replay },
+        Block::Text { text, replay: Some(message) },
+        Block::ToolCall { id, name, arguments, replay: Some(tool) },
+    ] = completion.content.as_ref()
+    else {
+        panic!("reasoning, ordinary words, and the tool call in order")
+    };
+    assert_eq!(
+        (text.as_ref(), id.as_ref(), name.as_ref(), arguments.as_ref()),
+        (b"hello".as_slice(), b"call|id".as_slice(), b"read".as_slice(), TOOL_PAYLOAD.as_bytes())
+    );
+    let document = bounds.native().document();
+    assert_eq!(message.value.to_bytes(&document).unwrap().as_ref(), br#"{"id":"m","phase":"final_answer"}"#);
+    assert_eq!(tool.value.to_bytes(&document).unwrap().as_ref(), br#"{"item_id":"item|id"}"#);
+    let envelope = replay.to_bytes(&document).unwrap();
+    let replay = skein_llm::Replay::from_bytes(&envelope, &document).unwrap();
+    assert!(replay.reasoning_summary(skein_llm::REASONING_SUMMARY_BYTES).is_empty());
+    assert_eq!(
+        replay.value.to_bytes(&document).unwrap().as_ref(),
+        br#"{"summary":[],"encrypted_content":"cipher","id":"r","type":"reasoning"}"#
+    );
+
+    let other_call = run(&entries, "another-synthetic-value");
+    assert_eq!(
+        s::display(&s::completed(&other_call).content[0]).as_ref(),
+        format!("{first}\nsynthetic-private-pre").as_bytes()
+    );
+}
+
+#[test]
 fn a_shared_utf8_prefix_respects_item_and_run_order() {
     use super::summaries as s;
     use skein_llm::{REASONING_SUMMARY_BYTES, Stop};

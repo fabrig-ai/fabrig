@@ -503,26 +503,26 @@ fn a_late_dispatch_tag_releases_the_ordinary_projection() {
     }
 }
 
+const OPTIONAL_FILTER: Filter = Filter {
+    root: Keep::Into(&[
+        Node {
+            key: Key::Field(b"summary"),
+            keep: Keep::Supplement(&collector::Supplement {
+                tag: b"type",
+                value: b"typed",
+                text: b"text",
+                bytes: 5, // Two ASCII bytes, one separator and one two-byte character.
+            }),
+        },
+        Node { key: Key::Field(b"keep"), keep: Keep::Value },
+    ]),
+};
+
 #[test]
 fn optional_entry_text_cannot_use_mandatory_records_or_text() {
-    const SIDE_BYTES: u32 = 5; // Two ASCII bytes, one separator and one two-byte character.
-    const FILTER: Filter = Filter {
-        root: Keep::Into(&[
-            Node {
-                key: Key::Field(b"summary"),
-                keep: Keep::Supplement(&collector::Supplement {
-                    tag: b"type",
-                    value: b"typed",
-                    text: b"text",
-                    bytes: SIDE_BYTES,
-                }),
-            },
-            Node { key: Key::Field(b"keep"), keep: Keep::Value },
-        ]),
-    };
     const BASE_RECORDS: u32 = 7; // Object, empty-list field and string field.
     const BASE_TEXT: u32 = 12; // "summary", "keep" and "v".
-    let mut machine = Machine::new(FILTER, Limits { tokens: BASE_RECORDS, text: BASE_TEXT, ..LIMITS });
+    let mut machine = Machine::new(OPTIONAL_FILTER, Limits { tokens: BASE_RECORDS, text: BASE_TEXT, ..LIMITS });
     let wire = r#"{"summary":[{"text":"ab","type":"typed"},[false],{"type":"other","text":"wrong"},{"type":"typed","text":"é猫"},{"type":"typed","text":"z"}],"keep":"v"}"#;
     let outcome = machine.read(wire.as_bytes());
     assert_eq!(
@@ -541,4 +541,17 @@ fn optional_entry_text_cannot_use_mandatory_records_or_text() {
     machine.collector.restart();
     assert_eq!(machine.read(br#"{"summary":[],"keep":"v"}"#), outcome);
     assert!(machine.collector.take_supplement().is_empty());
+}
+
+#[test]
+fn guarded_optional_entries_are_checked_before_the_joined_utf8_cut() {
+    const GUARD_ROOM: u64 = 64;
+    let input = br#"{"summary":[{"text":"ab","type":"typed"},{"text":"\u00e9\u732b","type":"typed"}],"keep":"v"}"#;
+    let mandatory = collect(br#"{"summary":[],"keep":"v"}"#, OPTIONAL_FILTER, LIMITS).0;
+    for (needle, room, expected) in [("é猫", GUARD_ROOM, ""), ("é狗", GUARD_ROOM, "ab\né"), ("é狗", 0, "")] {
+        let mut machine = Machine::new(OPTIONAL_FILTER, LIMITS);
+        machine.collector.exclude_supplement(needle.as_bytes(), room);
+        assert_eq!(machine.read(input), mandatory);
+        assert_eq!(machine.collector.take_supplement().as_ref(), expected.as_bytes());
+    }
 }

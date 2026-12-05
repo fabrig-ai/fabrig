@@ -486,6 +486,60 @@ fn summary_noise_preserves_the_mandatory_trace_and_settlement() {
     .unwrap_or_else(|case| panic!("{case}"));
 }
 
+#[test]
+fn credential_echoes_do_not_survive_seeded_summary_cuts() {
+    use super::super::summaries as s;
+    use skein_llm::{Block, Credential};
+    const SEEDS: u64 = 64;
+    const VALUE: &str = "faux-key\"\\tail";
+    const ALTERNATE: &str = "faux-key\"\\else";
+    const EVENT_TEXT: u32 = 92; // The empty-list reasoning event's decoded text.
+    const ENTRY_TEXT: u32 = 20; // Key and tag bytes of the admitted entry.
+    const SPELLINGS: &[&str] = &[r#"faux-key\"\\tail"#, r"faux\u002dkey\u0022\u005ctail", r"faux-key\u0022\\\u0074ail"];
+    let test = this_test!("credential_echoes_do_not_survive_seeded_summary_cuts");
+    cases(test, 1..=SEEDS, |seed| {
+        let mut rng = skein_lib::Rng::new(seed);
+        let mut bounds = limits();
+        bounds.tokens = 26;
+        bounds.retained = u32::try_from(rng.between(132, 168)).unwrap();
+        bounds.strings = u32::try_from(rng.between(26, 64)).unwrap();
+        bounds.reasoning = 320;
+        let fragment = u32::try_from(rng.between(1, 57)).unwrap();
+        let prefix = "é".repeat(usize::try_from(rng.between(7, 17)).unwrap());
+        let decoded = format!("{prefix}{VALUE} end");
+        let spelling = SPELLINGS[usize::try_from(rng.below(SPELLINGS.len() as u64)).unwrap()];
+        let entries = s::entry(&format!("{prefix}{spelling} end"));
+        let own_echo = rng.chance(500);
+        let order = (usize::try_from(rng.below(3)).unwrap(), usize::try_from(rng.below(4)).unwrap());
+        let run = |entries| {
+            let mut input = skein_llm_world::call(seed);
+            let value = if own_echo { VALUE } else { ALTERNATE };
+            input.credential = Some(Credential::bearer(value.as_bytes().into()));
+            let mut frames = vec![
+                s::opened(0, "reasoning", "r"),
+                ordered_summary_event(0, "r", "cipher", entries, order.0, order.1),
+            ];
+            frames.extend(s::words(1));
+            frames.extend(s::tool(2));
+            s::run_input(input, bounds, s::wire(&frames, seed % 2 == 0), seed, fragment)
+        };
+        let quiet = run("");
+        let mut loud = run(&entries);
+        let room = usize::try_from((bounds.retained - EVENT_TEXT - ENTRY_TEXT).min(bounds.strings)).unwrap();
+        let expected = if own_echo { "" } else { &decoded[..decoded.floor_char_boundary(room)] };
+        assert_eq!(s::display(&s::completed(&loud).content[0]).as_ref(), expected.as_bytes(), "seed {seed}");
+        for event in &mut loud.seen {
+            if let client::Event::Completed { completion, .. } = event {
+                let Block::Reasoning { replay } = &mut completion.content[0] else { panic!("ordered reasoning") };
+                *replay = replay.clone().without_reasoning_summary(&bounds.native().document()).unwrap();
+            }
+        }
+        assert_eq!(loud.seen, quiet.seen, "mandatory completion and settlement: seed {seed}");
+        Ok::<(), Infallible>(())
+    })
+    .unwrap_or_else(|case| panic!("{case}"));
+}
+
 fn summary_noise(rng: &mut skein_lib::Rng, maximum: u64) -> String {
     const ENTRIES: &[&str] = &[
         r#"{"type":"summary_text","text":"x"}"#,

@@ -1,5 +1,5 @@
 //! Synthetic completed reasoning, message and tool frames shared by the receive tests.
-use skein_llm::{Block, Completion, client};
+use skein_llm::{Block, Call, Completion, client};
 use skein_llm_world::{World, call, events, response};
 
 const TERMINAL: &str = r#"{"type":"response.completed","response":{"status":"completed"}}"#;
@@ -44,7 +44,11 @@ pub(super) fn wire(documents: &[String], chunked: bool) -> Vec<u8> {
 }
 
 pub(super) fn run(documents: &[String], limits: client::Limits, seed: u64, fragment: u32) -> World {
-    let mut world = World::new(call(seed), limits, wire(documents, seed % 2 == 0), seed);
+    run_input(call(seed), limits, wire(documents, seed % 2 == 0), seed, fragment)
+}
+
+pub(super) fn run_input(input: Call, limits: client::Limits, wire: Vec<u8>, seed: u64, fragment: u32) -> World {
+    let mut world = World::new(input, limits, wire, seed);
     world.fragmentation(fragment, 3);
     world.request(client::Request::Start);
     world.run();

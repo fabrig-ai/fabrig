@@ -313,6 +313,22 @@ impl Collector {
         Counts { tokens: self.document.len(), text: self.document.text_len(), skipped }
     }
 
+    /// Excludes an optional list if an accepted, decoded entry contains `value`,
+    /// before the entry can be clipped. The guard survives `restart`. It spends
+    /// at most `room` bytes of the caller's scratch; without room, or if the
+    /// check runs out of work, it omits optional text, not the document.
+    pub fn exclude_supplement(&mut self, value: &[u8], room: u64) {
+        assert!(self.state == State::Idle, "the supplement policy precedes collection");
+        self.supplement.exclude(value, room);
+    }
+
+    /// Releases the optional guard and discards any outstanding optional text.
+    /// False means the guard could not check under its bounds: discard even
+    /// earlier supplemental values from this stream's owner.
+    pub fn disable_supplement(&mut self) -> bool {
+        self.supplement.disable()
+    }
+
     /// Takes the optional text once, after a successful collection. The
     /// caller interprets it only if the selected document names its form.
     pub fn take_supplement(&mut self) -> Box<[u8]> {
@@ -444,6 +460,7 @@ pub fn down(
             stop_tokenizer(collector, env, below);
             collector.document.clear();
             collector.walk.clear();
+            collector.supplement.disable();
             collector.supplement.reset();
             collector.state = State::Closed;
             above.push(Event::Closed);
