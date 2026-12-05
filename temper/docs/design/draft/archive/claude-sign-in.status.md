@@ -4,7 +4,7 @@
 
 The design carries the draft in full: the ask, its offer, cancel and
 ends in jig's `domain/terminal-login.md`; the terminal lent in skein's
-`ui/screen.md`, 8, `skein/docs/design/runtime/shell-startup.md`, 1.3 and `skein/docs/design/runtime/io/processes.md`,
+`ui/terminal.md`, 1, `skein/docs/design/runtime/shell-startup.md`, 1.3 and `skein/docs/design/runtime/io/processes.md`,
 1; the TUI's side in `../../client/tui/box.md`, *Lending its terminal*; the
 browser's in `../../client/pages/welcome.md`, 1, *Claude Code's sign-in*,
 and `../../client/pages/accounts.md`, 1; `claude-sign-in.md`, section 8's findings in jig's

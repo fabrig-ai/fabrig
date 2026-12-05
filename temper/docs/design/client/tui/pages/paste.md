@@ -7,7 +7,7 @@ How the TUI's box (`README.md`, 1, *The box*) takes a paste. It takes the whole 
 - **Whole, up to a message:** the TUI's terminal takes a paste of up to
   the client's `long_text`, 131,072 bytes, the most a composer's words
   hold (`../README.md`, 4; `../../view.md`, 4). A longer one is skein's
-  `PasteTooLong` (skein's `ui/screen.md`, 6.1), never a cut paste. The
+  `PasteTooLong` (skein's `ui/keys.md`, 1), never a cut paste. The
   sign-in's link field keeps its own 512 bytes (`sign-in.md`, 1, *The
   paste*).
 - **Its line breaks:** CR LF, CR and LF are each one LF in what the box

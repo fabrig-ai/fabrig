@@ -1,5 +1,5 @@
 //! Options attached to the nearest field in their innermost form
-//! (skein/docs/design/ui/tree.md, 1.2; skein/docs/design/ui/screen.md, 5.3, 5.4 and 6.2).
+//! (skein/docs/design/ui/tree.md, 1.2; skein/docs/design/ui/screen.md, 5.3 and 5.4, and skein/docs/design/ui/keys.md, 2).
 
 use skein_ui::{Node, NodeId, Role, State, Tree};
 

@@ -8,7 +8,7 @@
 - **Design departs:**
   - *What it builds*, its 2 and 6, and *Tests and journeys*: Ctrl-o
     cycles the pane, where the draft has Ctrl-P, since Ctrl-p is Up as in Emacs (skein's
-    `ui/screen.md`, 6.2): the user's word of 2026-11-27
+    `ui/keys.md`, 2): the user's word of 2026-11-27
     (`../client/tui/pages/design-session.md`, 1, *Ctrl-o*).
   - *What it builds*, the side pane: the terminal had no way to lay two
     columns, so skein's full-screen shell gains a side region beside the

@@ -440,7 +440,7 @@ which a frame's text doesn't show.
     (`../../pages/chat/conversation.md`, 1, *opened*): the request asked the TUI for every
     call whole, and the browser stays as it is.
 - **Reading back:** PgUp and PgDn page the body by its rows while the
-  box keeps the focus (skein's `ui/screen.md`, 6.2); the body follows the
+  box keeps the focus (skein's `ui/keys.md`, 2); the body follows the
   conversation's end as it grows, until the person pages up, and again
   once they page down to it (`../../view.md`, 2 there). The window is the one the
   chat's page reads as it opens: earlier pages are not read as the head

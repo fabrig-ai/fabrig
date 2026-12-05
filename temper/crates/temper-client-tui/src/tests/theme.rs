@@ -467,6 +467,7 @@ fn the_themes_are_valid_and_name_every_look() {
                     active_name,
                     focused_value: if style == look::FIELD { Some(Paint::NONE) } else { None },
                     spaced,
+                    pinned: false,
                 };
                 let mut found = None;
                 for row in &theme.styles {

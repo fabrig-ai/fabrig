@@ -275,7 +275,7 @@
   last field, the background the
   terminal declares, is a number, light for 7 or 15 and dark for any
   other, read by the binary; else from the terminal's own background,
-  asked at start (skein's `ui/screen.md`, section 8) and waited for at
+  asked at start (skein's `ui/terminal.md`, section 1) and waited for at
   most 200 ms, `limits::BACKGROUND` (`README.md`, 4): light where
   `Scheme::of_background` finds the answer light, its luma `2126 R +
   7152 G + 722 B` above 1,275,000, half of white's, else dark; with no

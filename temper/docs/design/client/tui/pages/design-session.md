@@ -45,7 +45,7 @@ no "drafter", as the web reads it.
     the next state after the one shown: folded to half, or to all where
     too narrow; half to all; all to folded. With no pane to show, Ctrl-o
     does nothing. It is Ctrl-o, the user's word of 2026-11-27, since
-    Ctrl-p is Up as in Emacs (skein's `ui/screen.md`, 6.2).
+    Ctrl-p is Up as in Emacs (skein's `ui/keys.md`, 2).
   - *Esc* folds the pane straight to folded, from half or from all, on
     a chat whose pane shows, a document's or a copy's changes alike (the
     user's request of 2026-12-05: from half, going back to the whole

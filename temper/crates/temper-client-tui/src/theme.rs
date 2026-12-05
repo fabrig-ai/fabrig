@@ -155,6 +155,7 @@ fn style(style: skein_ui::Style, paint: Paint) -> StyleLook {
         active_name: None,
         focused_value: None,
         spaced: false,
+        pinned: false,
     }
 }
 fn region(region: skein_ui::Region, place: Place, arrange: Arrange, pad: u16, border: Option<Border>) -> RegionLook {

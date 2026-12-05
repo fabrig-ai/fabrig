@@ -1,6 +1,7 @@
 //! Bands, bounded row buffers and the preorder walk (skein/docs/design/ui/screen.md, section 5).
 
 mod canvas;
+mod pin;
 mod roles;
 mod table;
 mod words;
@@ -26,6 +27,7 @@ struct Info {
     option_description_indent: Option<u16>,
     region_paint: Paint,
     spaced: bool,
+    pin: Option<u32>,
 }
 
 impl Info {
@@ -60,6 +62,7 @@ fn information(tree: &Tree, theme: &crate::Theme) -> List<Info> {
         let node = tree.get(at).expect("preorder node exists");
         let placed = look(node, theme);
         let mut region = theme.base;
+        let mut in_region = placed.is_some();
         let mut tokens = Paint::NONE;
         let mut heading = false;
         if let Role::Heading { .. } = node.role {
@@ -72,6 +75,7 @@ fn information(tree: &Tree, theme: &crate::Theme) -> List<Info> {
             let data = out.get(*ancestor).expect("ancestor information exists");
             if let Some(look) = data.look {
                 region = look.paint.over(region);
+                in_region = true;
             }
             tokens = styles(n, theme).over(tokens);
             if let Role::Heading { .. } = n.role {
@@ -95,6 +99,7 @@ fn information(tree: &Tree, theme: &crate::Theme) -> List<Info> {
             None => (Align::Start, None, true, None, None),
         };
         let mut spaced = false;
+        let mut pinned = false;
         let mut option_description_indent = None;
         for token in &node.styles {
             for look in &theme.styles {
@@ -104,6 +109,7 @@ fn information(tree: &Tree, theme: &crate::Theme) -> List<Info> {
                     described = look.described.or(described);
                     option_description_indent = look.option_description_indent.or(option_description_indent);
                     spaced = spaced || look.spaced;
+                    pinned = pinned || look.pinned;
                     if look.align == Align::End {
                         align = Align::End;
                     }
@@ -130,6 +136,7 @@ fn information(tree: &Tree, theme: &crate::Theme) -> List<Info> {
             option_description_indent,
             region_paint: region,
             spaced,
+            pin: if pinned && !in_region { Some(at) } else { None },
         })
         .expect("one entry per node");
         parents.push(at).expect("ancestors fit nodes");
@@ -304,27 +311,8 @@ pub fn render(tree: &Tree, theme: &crate::Theme, size: Size, focus: &mut Focus, 
         None => 0,
     };
     let body_columns = size.columns.saturating_sub(side_columns);
-    let mut measured = Canvas::new(body_columns, theme.base, Viewport::measure(), tree.len());
-    walk(tree, &info, None, theme, focus, &mut measured, frame);
-    let last = measured.rows().saturating_sub(u32::from(body_rows.max(1)));
-    let continues = body_logs(tree, &info, focus);
-    focus.scroll = if focus.follow { last } else { focus.scroll.min(last) };
-    if body_rows != 0
-        && let Some((first, end)) = measured.focus_rows()
-    {
-        if first < focus.scroll {
-            focus.scroll = first;
-        } else if end > focus.scroll.saturating_add(u32::from(body_rows)) {
-            focus.scroll = end.saturating_sub(u32::from(body_rows)).min(first);
-        }
-    }
-    if !continues && measured.rows() > u32::from(body_rows) && focus.scroll == last {
-        focus.follow = true;
-    }
-    frame.set_scroll(focus.scroll);
-    let viewport = Viewport { first: focus.scroll, origin: top, left: 0, height: body_rows, draw: true };
-    let mut canvas = Canvas::new(body_columns, theme.base, viewport, tree.len());
-    walk(tree, &info, None, theme, focus, &mut canvas, frame);
+    let body = Viewport { first: 0, origin: top, left: 0, height: body_rows, draw: true };
+    lay_body(tree, &info, theme, focus, body, body_columns, frame);
     if body_rows != 0
         && side_columns != 0
         && let Some((at, _percent)) = beside
@@ -332,6 +320,60 @@ pub fn render(tree: &Tree, theme: &crate::Theme, size: Size, focus: &mut Focus, 
         let viewport = Viewport { first: 0, origin: top, left: body_columns, height: body_rows, draw: true };
         lay_side(tree, &info, at, theme, focus, viewport, side_columns, frame);
     }
+}
+
+fn lay_body(
+    tree: &Tree,
+    info: &List<Info>,
+    theme: &crate::Theme,
+    focus: &mut Focus,
+    mut view: Viewport,
+    columns: u16,
+    frame: &mut Frame,
+) {
+    let mut measured = Canvas::new(columns, theme.base, Viewport::measure(), tree.len());
+    if view.height != 0 && pin::has_candidate(info) {
+        measured.measure_pins(tree.len());
+    }
+    walk(tree, info, None, theme, focus, &mut measured, frame);
+    let last = measured.rows().saturating_sub(u32::from(view.height.max(1)));
+    let continues = body_logs(tree, info, focus);
+    let start = if focus.follow { last } else { focus.scroll.min(last) };
+    view.first = keep_focus(start, view.height, measured.focus_rows());
+    let following_end = view.first == last && !continues && measured.rows() > u32::from(view.height);
+    if following_end {
+        focus.follow = true;
+    }
+    // Decide against the full body. Reserving the pinned row does not select another pin.
+    if let Some(at) = measured.pin_above(view.first) {
+        pin::draw(tree, info, at, view.origin, columns, theme.base, frame);
+        view.origin = view.origin.saturating_add(1);
+        view.height = view.height.saturating_sub(1);
+        if view.height != 0 {
+            if following_end {
+                view.first = measured.rows().saturating_sub(u32::from(view.height));
+            }
+            view.first = keep_focus(view.first, view.height, measured.focus_rows());
+        }
+    }
+    focus.scroll = view.first;
+    frame.set_scroll(focus.scroll);
+    let mut canvas = Canvas::new(columns, theme.base, view, tree.len());
+    walk(tree, info, None, theme, focus, &mut canvas, frame);
+}
+
+fn keep_focus(start: u32, height: u16, focused: Option<(u32, u32)>) -> u32 {
+    if height != 0
+        && let Some((first, end)) = focused
+    {
+        if first < start {
+            return first;
+        }
+        if end > start.saturating_add(u32::from(height)) {
+            return end.saturating_sub(u32::from(height)).min(first);
+        }
+    }
+    start
 }
 
 fn percent_columns(percent: u8, columns: u16) -> u16 {
@@ -416,6 +458,7 @@ fn reserve(band: &mut Band, left: &mut u16) {
 
 #[derive(Debug)]
 struct Parent {
+    pin: Option<u32>,
     end: u32,
     indent: u16,
     next: Option<u64>,
@@ -453,6 +496,7 @@ fn walk(
             }
             let parent = parents.pop().expect("ancestor exists");
             out.finish_annotated(tree, info, frame);
+            out.forget_empty_pin(parent.pin);
             out.cancel_gap(parent.end);
             if let Some(region) = parent.region {
                 out.leave_region(region, frame);
@@ -545,6 +589,7 @@ fn walk(
             }
         }
         let table = open_table(tree, at, info, theme, out, frame);
+        out.note_pin(data.pin);
         let within_item = out.within_item();
         let description_indent = out.description_indent();
         let child_indent = node(tree, at, info, theme, focus, number, out, frame);
@@ -561,6 +606,7 @@ fn walk(
                 let next = ordered(n);
                 parents
                     .push(Parent {
+                        pin: data.pin,
                         end: until,
                         indent,
                         next,
@@ -580,6 +626,7 @@ fn walk(
                     description_indent
                 };
                 descriptions(tree, at, until, indent, info, theme, focus, out, frame);
+                out.forget_empty_pin(data.pin);
                 if let Some(look) = region.take() {
                     out.leave_region(look, frame);
                 }
@@ -590,6 +637,7 @@ fn walk(
     for _ancestor in 0..parents.len() {
         let parent = parents.pop().expect("ancestor exists");
         out.finish_annotated(tree, info, frame);
+        out.forget_empty_pin(parent.pin);
         out.cancel_gap(parent.end);
         if let Some(region) = parent.region {
             out.leave_region(region, frame);
@@ -828,6 +876,9 @@ fn content_part(
             continue;
         }
         let node = tree.get(index).expect("content descendant exists");
+        if !node.text.is_empty() || index == at && node.name.is_some() {
+            out.note_pin(data.pin);
+        }
         if node.external.is_some() {
             external.push(index).expect("links fit nodes");
         }
@@ -962,8 +1013,12 @@ fn descriptions(
         if let Some(bytes) = &n.description {
             out.finish(frame);
             out.start(description_indent);
+            let data = info.get(at).expect("node information exists");
+            if !bytes.is_empty() {
+                out.note_pin(data.pin);
+            }
             let focused = focus.node == Some(n.id);
-            let mut paint = info.get(at).expect("node information exists").description_paint();
+            let mut paint = data.description_paint();
             if focused {
                 paint = theme.focus.over(paint);
             }
@@ -1074,6 +1129,9 @@ fn option_side(tree: &Tree, item: u32, info: &List<Info>, indent: u16, out: &mut
                 for _space in used..start {
                     out.safe(b" ", data.paint, false, frame);
                 }
+                if !line.is_empty() {
+                    out.note_pin(data.pin);
+                }
                 out.safe(line, data.paint, false, frame);
             }
             break;
@@ -1112,6 +1170,7 @@ fn options_menu(
             out.gap(end, info.get(at).expect("menu information exists").region_paint);
         }
         out.start(indent);
+        out.note_pin(data.pin);
         out.looks(Align::Start, band);
         out.tag_focus(false);
         out.clip_line(true);
@@ -1257,6 +1316,7 @@ fn first_child_line(
                 let next = ordered(n);
                 parents
                     .push(Parent {
+                        pin: None,
                         end: child.saturating_add(n.size),
                         indent,
                         next,

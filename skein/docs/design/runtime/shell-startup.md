@@ -211,7 +211,7 @@ the ring adapter's:
   kept modes make a restoration of their own: `Kept::on_abort(output,
   leave)` gives a function that writes `leave`, the bytes that undo what
   the service wrote to its terminal (for the full-screen shell, its
-  `LEAVE`: ../ui/screen.md, section 8), to `output` with blocking writes,
+  `LEAVE`: ../ui/terminal.md, section 1), to `output` with blocking writes,
   then sets the kept modes back on the kept descriptor. `main` hands it
   to skein-fail-stop (`before_report`), whose hook runs it once, before
   its report (../../foundation/programming-model.md, section 2), and takes it back
@@ -247,8 +247,8 @@ the ring adapter's:
   can open none, and a terminal that is not the caller's controlling one
   refuses the foreground: each is the call's error. Linux and macOS alike.
 - **The terminal lent to a child.** A front end that hands the person's
-  terminal to a program of its own for a while (../ui/screen.md, section
-  8, *Lent to a child*) gives the child its own descriptors 0, 1 and 2
+  terminal to a program of its own for a while (../ui/terminal.md, section
+  1, *Lent to a child*) gives the child its own descriptors 0, 1 and 2
   (`Way::Inherit`, io/processes.md, section 1), and the modes it found
   rather than its raw ones: `Kept::set_kept(&self)` sets the kept modes
   back on the kept descriptor without giving them up, and, once the

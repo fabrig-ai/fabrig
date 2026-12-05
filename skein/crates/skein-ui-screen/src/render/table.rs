@@ -76,6 +76,7 @@ impl Columns {
         out.tag_focus(false);
         let empty_header = roles::empty_header_row(tree, row);
         if !empty_header {
+            out.note_pin(data.pin);
             out.looks(Align::Start, data.band);
             self.grid(tree, row, info, theme, out, frame);
         }
@@ -93,7 +94,9 @@ impl Columns {
         for (column, at) in (0..cells.len()).zip(&cells) {
             let mut measure = Canvas::new(self.width(column), Paint::NONE, Viewport::measure(), 0);
             let annotation = if column.saturating_add(1) == cells.len() { Some(row) } else { None };
+            out.measure_inside(&mut measure);
             cell(tree, *at, annotation, info, theme, &mut measure, frame);
+            out.keep_measurements(&mut measure);
             rows = rows.max(measure.rows());
         }
         let view = out.table_view(rows);
@@ -197,7 +200,9 @@ fn cell(
     frame: &mut Frame,
 ) {
     let node = tree.get(at).expect("cell exists");
-    let paint = info.get(at).expect("cell paint exists").paint;
+    let data = info.get(at).expect("cell information exists");
+    let paint = data.paint;
+    out.note_pin(data.pin);
     if node.role == Role::ColumnHeader {
         out.overlay(Some(HEAD));
     }

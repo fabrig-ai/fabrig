@@ -24,7 +24,7 @@ Illustrative:
   `ui/screen.md`, 5.4), that submits on Enter, its placeholder the
   link's shape at the TUI's address, in the form temper prints it,
   `http://HOST:PORT/sign-in?secret=…` (`../../sign-in.md`, section 1),
-  and the focus asked for it as the screen opens. A paste fills it whole (skein's `ui/screen.md`, 6.2),
+  and the focus asked for it as the screen opens. A paste fills it whole (skein's `ui/keys.md`, 2),
   up to its first 512 bytes, `limits::LINK`, at a character's boundary,
   the rest dropped, since no link temper prints is longer; skein's `PasteTooLong`
   does nothing here (`paste.md`, 1). A

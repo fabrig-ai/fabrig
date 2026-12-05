@@ -1,4 +1,4 @@
-//! The full-screen terminal on tagged io (skein/docs/design/ui/screen.md, 8).
+//! The full-screen terminal on tagged io (skein/docs/design/ui/terminal.md, 1).
 use crate::{ASK_BACKGROUND, Decoder, Depth, ENTER, Key, LEAVE, draw, draw_bound};
 use skein_io::{
     Event, Io, Request, Window,

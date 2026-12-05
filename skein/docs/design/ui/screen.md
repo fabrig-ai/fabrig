@@ -36,7 +36,7 @@ is in `screen.md`, section 10, what is open in `screen.md`, section 11.
 - **The terminal left as it was found.** The terminal enters the
   alternate screen, hides the cursor and takes pastes whole; on every
   way out it writes the same bytes that undo it, a panic's included,
-  and the startup's modes are set back (section 8).
+  and the startup's modes are set back (`terminal.md`, section 1).
 - **Pure where it can be.** The renderer, the key reader, the key
   decoder and the drawing of a frame as bytes are step code, bounded by
   the most cells a frame holds; the terminal is ordinary Rust on skein's
@@ -50,7 +50,7 @@ is in `screen.md`, section 10, what is open in `screen.md`, section 11.
 | Crate | Kind | Holds | Depends on |
 |---|---|---|---|
 | `skein-ui-screen`, `crates/skein-ui-screen` | step code under the subset, `no_std` with `alloc` | the theme (section 3), the frame and its print (section 4), the focus, the renderer (section 5) | `skein-ui`, `skein-lib` |
-| `skein-ui-screen-terminal`, `crates/skein-ui-screen-terminal` | the key decoder, the key reader and the drawing: step code; the terminal: ordinary Rust, as shells are (../../foundation/programming-model.md, 10.2) | the keys (section 6), the drawing (section 7), the terminal (section 8) | `skein-ui-screen`, `skein-ui`, `skein-lib`, `skein-io` |
+| `skein-ui-screen-terminal`, `crates/skein-ui-screen-terminal` | the key decoder, the key reader and the drawing: step code; the terminal: ordinary Rust, as shells are (../../foundation/programming-model.md, 10.2) | the keys (`keys.md`), the drawing (`screen.md`, section 7), the terminal (`terminal.md`, section 1) | `skein-ui-screen`, `skein-ui`, `skein-lib`, `skein-io` |
 | `tests/ui-screen`, `skein-ui-screen-tests` | test crate | the terminal on the simulated machine (section 9) | |
 
 Both forbid `unsafe`. The startup that sets the terminal's input raw and
@@ -138,7 +138,11 @@ host chose (its own design says how).
     as on any focused node; the last of the node's tokens naming one
     wins (5.4);
   - *spaced* (`spaced`): one blank row between each two children of the
-    node that carries it, and of no node under it (5.3).
+    node that carries it, and of no node under it (5.3);
+  - *pinned* (`pinned`): a node carrying it, laid in the body, may hold
+    the body's first row while its own first row has scrolled above the
+    window (5.2, *A pinned node*). A token with no look, or `false`, pins
+    nothing.
   The nearest token whose look aligns `End`, or bands, decides it for
   the nodes under it.
 - **The focus's paint,** laid last over the focused node's cells; the
@@ -238,7 +242,7 @@ the tree's nodes and the frame's cells.
   moving the scroll the least it must, and never past the body's last
   row; the frame says the scroll it used, which the shell keeps, and
   `Focus::rows` the body's rows it laid, which the key reader pages by
-  (6.2).
+  (`keys.md`, 2).
 - **The body follows a log's end** (tree.md, 1.2, *an end request*): a log
   in the body whose end request is newer than `Focus::ended` sets
   `Focus::follow` and `Focus::ended` to it; while `follow` is set, the
@@ -247,8 +251,29 @@ the tree's nodes and the frame's cells.
   node is in the body and out of the rows that shows, which wins as
   above. A frame whose scroll is the body's last row, its body taller
   than its room, sets it too, so that paging down to the end follows it
-  again; paging up clears it (6.2). With no log, `follow` set by the
+  again; paging up clears it (`keys.md`, 2). With no log, `follow` set by the
   application does the same.
+- **A pinned node:** of the body's nodes whose token's look is
+  `pinned`, take the last in preorder whose first row lies at or above
+  the row the body would show first without one. Where its first row
+  is that row, it is in view and nothing pins, whatever lies above it;
+  where its first row lies above, it holds the body's first row: its
+  mark and the mark's gap, where its look has a mark, then its first
+  line, the text before its first line break laid unwrapped and cut at
+  the body's width with "…" (U+2026) in its last cell where longer, in
+  the node's paint, banded across the body's width where its look
+  bands. The body's other rows show its lines from the row under it,
+  one fewer: while the body follows its end, its last rows; otherwise
+  from `Focus::scroll`. A pinned node whose first row is in view pins
+  nothing, and neither does one in a placed region or a side region.
+  `Focus::scroll` stays the body's first row shown under the pinned
+  row, and `Focus::rows` the body's rows from the bands alone, the
+  pinned row among them, so that the bands alone still determine them.
+  With a side region, the pinned row lies in the body's columns alone,
+  and the side region keeps every one of its rows.
+
+  Decided where the body would start without it, the pinned row never
+  makes itself go: a frame lays it or not once, with no second pass.
 - **A side region,** a region placed `Side { percent }`, is laid beside
   the body, at its end, on the body's rows: its width is `percent` of
   the frame's columns, rounded down, and the body is laid at the columns
@@ -308,7 +333,7 @@ the tree's nodes and the frame's cells.
     own nodes' paints. Its name says no `(selected)`: the active item is
     shown, not said; nor `(disabled)`: a disabled item keeps its row and
     its place, in its own nodes' paints, and is never active (5.4) nor
-    reached by the keys (6.2), so that a menu keeps its rows still while
+    reached by the keys (`keys.md`, 2), so that a menu keeps its rows still while
     its consumer puts items out of reach, showing them by their paint.
     The active item (5.4) has the focus mark in its
     focus columns, the focus's paint over its cells, and the theme's
@@ -459,137 +484,7 @@ it.
 
 ## 6. Keys
 
-### 6.1 Decoding
-
-`skein_ui_screen_terminal::Decoder` turns the input's bytes into keys,
-`Key`, step code bounded by the longest sequence it reads (16 bytes) and
-the most bytes of a paste:
-
-| Bytes | Key |
-|---|---|
-| a UTF-8 character but the controls below | `Char` |
-| `\r`, or `\n` | `Enter` |
-| `\t`; `ESC [ Z` | `Tab`; `BackTab` |
-| `0x7f`, or `0x08` | `Backspace` |
-| `ESC 0x7f`, or `ESC 0x08` | `AltBackspace` |
-| `ESC [ 3 ~` | `Delete` |
-| `ESC [ A` to `D`, or `ESC O A` to `D` | `Up`, `Down`, `Right`, `Left` |
-| `ESC [ 1 ; 5 D`; `ESC [ 1 ; 5 C` | `ControlLeft`; `ControlRight` |
-| `ESC [ 1 ; 3 D`; `ESC [ 1 ; 3 C` | `AltLeft`; `AltRight` |
-| `ESC [ H`, `ESC [ 1 ~`, `ESC O H`; `ESC [ F`, `ESC [ 4 ~`, `ESC O F` | `Home`; `End` |
-| `ESC [ 5 ~`; `ESC [ 6 ~` | `PageUp`; `PageDown` |
-| `0x01` to `0x1a` but the above | `Control` and its letter |
-| `ESC` and a printable character | `Alt` and the character |
-| `ESC` alone at the end of a read | `Escape` |
-| `ESC [ 200 ~` ... `ESC [ 201 ~` | `Paste` and the bytes between, as one key; past the most, `PasteTooLong` |
-
-- **Split across reads:** a sequence or a character begun in one read
-  ends in the next; only `ESC` at a read's end with nothing after it is
-  `Escape`.
-- **Bounded:** a sequence that is none of these, or longer than 16 bytes,
-  is dropped whole; a paste past the settings' most bytes is dropped
-  whole through its end and is `PasteTooLong`, which no field takes, so
-  that an application says so and never takes a paste cut.
-- **The terminal's answers,** once the terminal has asked its background
-  (section 8), which sets its decoder so (`Decoder::answers`): from then
-  on `ESC ]` begins an answer, read through BEL or `ESC \`, never a key,
-  whenever it comes, a late one included. One of the form `ESC ] 11 ;
-  rgb:R/G/B`, each component 1 to 4 hex digits of either case, is the
-  background's answer (`Decoder::background`), each component scaled to
-  8 bits: its first two digits, or its one digit doubled. Another `11`
-  answer is the background's too, unreadable; any other answer is
-  dropped; one past 64 bytes is dropped whole, through its end. Before
-  `answers`, `ESC ]` is `Alt` and `]`, as the table has it.
-- **`Escape` while the background is awaited:** from `answers` until the
-  terminal's background is no longer `Waiting` (section 8), an `ESC` at a
-  read's end with nothing after it is held, since it may begin the
-  answer; the wait's end, by an answer, an unreadable one or the wait
-  passing, gives a held `ESC` as `Escape`. From then on an `ESC` alone at
-  a read's end is `Escape`, as the table has it, so a late answer split
-  right after its `ESC` reads as `Escape` and its characters; one read
-  whole is never a key.
-
-### 6.2 The key reader
-
-`skein_ui_screen_terminal::command(key, tree, focus, deleted, limits)`:
-from one key, the view's last tree, the shell's focus, the last deletion
-(*The last deletion*) and skein-ui's limits, one command: an act on a
-node (skein-ui's `Act`), the focus or the scroll moved, closing, or
-nothing. Pure, step code under the subset.
-
-| Key | With the focus | Does |
-|---|---|---|
-| `Control` `c` | anywhere | closes (section 8) |
-| `Tab`, `Down` | anywhere | the focus to the next node a person acts on, bound and enabled, in preorder, from the first after the last |
-| `BackTab`, `Up` | anywhere | the focus to the one before, from the last after the first |
-| `PageUp`, `PageDown` | anywhere | the body's scroll by its rows less one (`Focus::rows`), at least one; `PageUp` clears `Focus::follow`; the frame that shows the body's last row sets it again (5.2) |
-| `Up`, `Down` | a text field or area an options menu follows | the active item to the one before or after, among the menu's enabled items, staying at the first and the last |
-| `Enter` | a text field or area an options menu follows | `Press` of the active item, in place of the field's `Submit` |
-| `Tab` | a text field or area an options menu follows | `Input` of the field's value as the active item's name, the caret at its end, where the value is a beginning of that name; else as any `Tab` |
-| `Enter` | a button, a link, a tab, a menu item, an option | `Press` |
-| `Enter`, `Char` space | a check, a choice | `Toggle` |
-| `Enter` | a text field or area that submits on enter | `Submit` |
-| `Char` space | a button, a link, a tab, a menu item, an option | `Press` |
-| `Char`, `Paste` | a text field or area | `Input` of its value with the text put in at the caret, the caret after it; in a text field a paste's line breaks are spaces, and its last ones are dropped |
-| `Backspace`, `Delete` | a text field or area | `Input` of its value without the character before or after the caret |
-| `Left`, `Right`, `Home`, `End` | a text field or area | the caret moved, by a character or to an end |
-| `Control` `a`; `Control` `e` | a text field or area | as `Home`; as `End` |
-| `Control` `b`; `f`; `d` | a text field or area | as `Left`; `Right`; `Delete` |
-| `Alt` `b`, `AltLeft`; `Alt` `f`, `AltRight` | a text field or area | as `ControlLeft`; as `ControlRight` |
-| `ControlLeft`; `ControlRight` | a text field or area | the caret moved back to the start of the word before it; forward past the end of the word after it; to the value's start or end where there is none (*Words*) |
-| `AltBackspace`; `Alt` `d` | a text field or area | `Input` of its value without what `ControlLeft`; `ControlRight` would move the caret across |
-| `Control` `w` | a text field or area | `Input` of its value without the blanks just before the caret and the run of non-blanks before them (*Words*) |
-| `Control` `k` | a text field or area | `Input` of its value without the text from the caret to its end; in a text area to its line's end, or the line break the caret is at |
-| `Control` `u` | a text field or area | `Input` of its value without the text from its start, in a text area its line's start, to the caret |
-| `Control` `y` | a text field or area | as `Paste` of the last deletion; nothing while it is empty |
-| `Control` `p`; `Control` `n` | anywhere | as `Up`; as `Down`, in each row above that takes those keys |
-| `Char` a letter or a digit | none, or not a field | `Press` of the first enabled node naming it as a shortcut with no modifier (README.md, 6.1) |
-| `Control`, `Alt` and a letter or a digit | anywhere | `Press` of the first enabled node naming it with the primary modifier or with Alt (README.md, 6.1) |
-| `Escape` | anywhere | `Press` as README.md, 6.1 says of Escape |
-| any other | | nothing |
-
-- **A field an options menu follows:** its rows above win over those
-  for anywhere, while the menu has an enabled item; Escape there is as
-  anywhere, so that the application closes the menu by a node it names
-  Escape for (README.md, 6.1).
-- **An act only where its role takes it** (README.md, section 6), on a
-  bound, enabled node, so the view never refuses a key's act for its
-  role.
-- **A value within its bound:** an `Input` whose value would pass the
-  limits' text of a node is not made: the key does nothing.
-- **The primary modifier** is Control: the terminal reads keys as
-  Control and Alt on every platform (section 11).
-- **Emacs's keys,** Control and `a`, `e`, `p` or `n`, which Claude Code
-  and Codex take as a terminal sends them, Emacs's vterm among them (the
-  user's word of 2026-11-27), and a shell's editing keys, as readline
-  and Emacs take them (the user's word of 2026-12-02): each is read
-  before any other row, so that it never reaches a node's shortcut; all
-  but `Control` `p` and `n` are so only while a text field or area has
-  the focus, and shortcuts' letters, or nothing, elsewhere.
-  `skein_ui_screen_terminal::alias(key: &Key, tree: &Tree, focus:
-  &Focus) -> Option<Key>`, pure, gives the key one stands for in the
-  rows above, and `None` for any other key, those with no key of their
-  own among them (`Control` `w`, `k`, `u`, `y`, `Alt` `d`), so that an
-  application that reads some keys before the key reader reads them
-  alike.
-- **Words** are runs of letters and digits, Unicode's
-  (`char::is_alphanumeric`), as Emacs's are: any other character, a
-  line break among them, and a byte not of UTF-8 lie between them, so
-  a word move crosses lines. `Control` `w`'s word is a shell's: it runs
-  back to the previous blank, a space, a tab or a line break. In a field
-  whose entry is `Secret` (tree.md, 1.4) the whole value is one word,
-  and `Control` `w` deletes to its start, so that the mask shows no
-  word's edge.
-- **The last deletion,** `deleted: &mut Box<[u8]>`, is the key reader's
-  alone: the shell keeps it beside its focus, empty at its start, and
-  the renderer never reads it. Each `Input` that `AltBackspace`, `Alt`
-  `d`, `Control` `w`, `k` or `u` makes puts the text it takes out in
-  its place; one that would take out nothing is not made and leaves it.
-  `Backspace`, `Delete` and `Control` `d`, a character at a time, never
-  change it, and `Control` `y` puts it back as often as it is pressed.
-  Only the last is kept, never a ring, and two deletions in a row are
-  not joined (the user's word of 2026-12-02). It is not in `Focus`,
-  which the renderer reads and copies.
+Moved to [`keys.md`](keys.md).
 
 ## 7. Drawing
 
@@ -614,94 +509,7 @@ Step code, writing into the list it is given.
 
 ## 8. The terminal
 
-`skein_ui_screen_terminal::Terminal`: ordinary Rust on skein's io, its
-input adopted as a read pipe and its output as a write pipe (../runtime/io/sockets.md
-), its operations under a tag of its own so its host routes their
-completions to it, as the text shell's terminal (text.md, section 3).
-
-- **Its settings,** `Settings`, given whole: the least time between two
-  frames drawn; the colours' depth; the most cells of a frame; the most
-  bytes of a paste; and the wait for the terminal's background
-  (`background`), or none to ask nothing.
-- **Its operations,** `Terminal::operations`, the most in flight at
-  once, which the host's ring holds beside its own; none for settings it
-  refuses.
-- **Entering,** at adoption, before anything else: `ENTER`, the
-  alternate screen (`ESC [ ? 1049 h`), the cursor hidden (`ESC [ ? 25
-  l`), pastes bracketed (`ESC [ ? 2004 h`), no wrap at the last column
-  (`ESC [ ? 7 l`), and the screen cleared. Then, where the settings give
-  a wait, the background asked, `ASK_BACKGROUND`, OSC 11's query
-  (`ESC ] 11 ; ? ESC \`), and the decoder set to read answers (6.1).
-- **The terminal's background,** `Terminal::background`, a `Background`:
-  `Waiting` from adoption until the decoder reads the background's
-  answer, `Answered(Rgb)`, or an unreadable one, `Unanswered`; or until
-  the wait has passed since the first iteration after adoption, or the
-  input ended, both `Unanswered`. With no wait it is `Unanswered` from
-  the start, and nothing is asked. While it waits, `next_deadline` holds
-  the wait's end. Keys read before the answer wait in `keys` as any do.
-  What the colour means, dark or light, is the application's.
-- **Keys** are decoded as they are read and wait for the host
-  (`Terminal::keys`); the terminal asks to read only once the host has
-  taken every key it gave, a read's worth at once.
-- **Frames:** the host gives each frame it lays (`Terminal::draw`). At
-  most one is drawn per interval, the newest, as the bytes `draw` makes
-  from the last drawn; one write at a time, each at most the output's
-  room, so a frame larger than it goes in pieces before the next.
-- **The window resized:** the host gives io's `Resized` to the terminal
-  (`Terminal::resized`), which asks its input's window size (../runtime/io/README.md,
-  section 4) and gives the size to the host (`Terminal::size`); the next
-  frame is drawn whole.
-- **Closing** (`Terminal::close`): the key reader's Ctrl+C, the input's
-  end, a termination signal the host hears, or the application's own
-  close. The terminal starts no new frame, finishes the write it began,
-  then writes `LEAVE`: pastes no longer bracketed (`ESC [ ? 2004 l`),
-  the paints reset (`ESC [ 0 m`), wrap at the last column (`ESC [ ? 7
-  h`), the cursor shown (`ESC [ ? 25 h`) and the alternate screen left
-  (`ESC [ ? 1049 l`); then it is closed (`Terminal::closed`) and writes
-  nothing more.
-- **Lent to a child** (`Terminal::lend`, `Terminal::lent`,
-  `Terminal::resume`): an application hands the person's terminal to a
-  program of its own for a while, as a shell runs a job or git an
-  editor, and takes it back once the program ends.
-  - *`lend`* starts no new frame, finishes the write it began, and
-    takes back its read in flight, so that no read of the input is
-    outstanding: a read that completes meanwhile is decoded, its keys
-    the host's as any. It then writes `LEAVE`. Lending while closing,
-    closed or lent does nothing.
-  - *`lent`* is true once all of that is done: from then the terminal
-    neither reads nor writes, and keeps only the newest frame the host
-    gives. The input's and the output's descriptors are as the terminal
-    found them at adoption, blocking where it made them non-blocking, so
-    that a child given them (../runtime/io/processes.md, section 1,
-    `Inherit`) reads and writes them as any program does. The host
-    starts its child only once `lent` is true, after setting the kept
-    modes back (`Kept::set_kept`, ../runtime/shell-startup.md, 1.3).
-  - *`resume`,* once the child has ended and the host has taken the
-    foreground back and set its modes raw again (`Kept::set_raw`),
-    makes the descriptors as adoption made them, writes `ENTER` again,
-    without asking the background again, asks the input's window size
-    as at a resize, since the window's signal went to the child's group
-    meanwhile, draws the next frame whole and reads again. Resuming a
-    terminal not lent does nothing.
-  - *Closing while lent* writes nothing more, `LEAVE` being written, and
-    closes at once.
-- **Its startup** is the host's binary's, with skein-shell's parts
-  (../runtime/shell-startup.md, 1.3): the input set raw with the interrupt keys passed
-  through as bytes (`Keys::Pass`), so that Ctrl+C is a key and Ctrl+Z
-  and Ctrl+\\ stop nothing; the window's signal watched with the
-  termination signals (`Watch::TerminationAndWindow`); and the full-screen
-  shell run only when the input and the output are both terminals.
-- **Every way out leaves the terminal as it was found.** Each closing
-  above writes `LEAVE`, and once `drive` returns the binary's `main`
-  sets the kept modes back (`Kept::restore`). A panic aborts (fail-stop),
-  so it has a way of its own: once the input is raw, `main` gives
-  skein-fail-stop the restoration skein-shell makes from the kept modes
-  (`Kept::on_abort(output, LEAVE)`), which the hook runs before its
-  report: `LEAVE` written to the output, then the modes set back, so the
-  report reaches the person's own screen. `main` takes it back
-  (`skein_fail_stop::before_report(None)`) before `Kept::restore`. Only a
-  process killed outright leaves the terminal as it was set, as any
-  program that sets it does.
+Moved to [`terminal.md`](terminal.md), section 1.
 
 ## 9. Its tests
 

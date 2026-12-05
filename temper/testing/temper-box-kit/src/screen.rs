@@ -1,6 +1,6 @@
 //! The displayed cells of skein's terminal output, not its changed byte runs.
 //! Only skein-ui-screen-terminal's output vocabulary is interpreted here
-//! (skein/docs/design/ui/screen.md, 7 and 8).
+//! (skein/docs/design/ui/screen.md, 7, and skein/docs/design/ui/terminal.md, 1).
 use skein_ui_screen::width;
 
 pub struct Screen {

@@ -148,7 +148,7 @@ it (`pages/README.md`). `temper-box open` stays the tests' line client
   `temper-client-shell-tui`'s `run::Run`: the host (`host.md`, 1);
   `jig-client-shell-native`'s `Shell`, its transport and its files, as
   `temper-box open`'s; skein's full-screen terminal on stdin and stdout
-  (skein's `ui/screen.md`, section 8); and SIGINT, SIGTERM and SIGWINCH
+  (skein's `ui/terminal.md`, section 1); and SIGINT, SIGTERM and SIGWINCH
   from skein-shell's `open_signals` with `Watch::TerminationAndWindow`,
   adopted by an io of its own, which in front of a box reads the box's
   lines too (`box.md`). A completion goes by its tag: the
@@ -193,7 +193,7 @@ it (`pages/README.md`). `temper-box open` stays the tests' line client
   read (`directory.md`, 1).
 - **Each iteration:** the native shell iterates; once it has loaded the
   token and the small store, and the terminal's background is no longer
-  awaited (`Terminal::background`, skein's `ui/screen.md`, section 8),
+  awaited (`Terminal::background`, skein's `ui/terminal.md`, section 1),
   `Start`, at the terminal's size, in the scheme chosen, with the
   terminal's background where it answered (`theme.md`) and whether the TUI is
   on a box (`directory.md`, 1); then the
@@ -230,7 +230,7 @@ it (`pages/README.md`). `temper-box open` stays the tests' line client
   and files; the binary sets the terminal's modes back, writes the
   address (`directory.md`, 1) and exits 0. What is pending stays in the small store,
   as `temper-box open`'s does (`../line.md`, 6).
-- **Its startup** is the binary's (skein's `ui/screen.md`, section 8):
+- **Its startup** is the binary's (skein's `ui/terminal.md`, section 1):
   the input set raw with the interrupt keys passed as bytes
   (`Keys::Pass`), so that Ctrl+C is a key; then the restoration
   skein-shell's kept modes make, `Kept::on_abort(stdout, LEAVE)`, given

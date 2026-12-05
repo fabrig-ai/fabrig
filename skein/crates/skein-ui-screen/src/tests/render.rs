@@ -1463,6 +1463,88 @@ fn body_scroll_follows_end_requests_growth_and_visible_focus() {
     assert!(failures.is_empty(), "{failures}");
 }
 
+// A said item has ten text cells after its mark and gap: each prompt wraps to two rows.
+const PIN_BODY: Size = Size { columns: 12, rows: 3 };
+
+fn pin_frame(tree: &Tree, size: Size, mut focus: Focus, pinned: bool) -> (Frame, Focus) {
+    let mut theme = fixtures::theme();
+    for look in &mut theme.styles {
+        if look.style == fixtures::SAID {
+            look.pinned = pinned;
+        }
+    }
+    let mut frame = Frame::new(size);
+    render(tree, &theme, size, &mut focus, &mut frame);
+    (frame, focus)
+}
+
+#[test]
+fn body_pins_the_last_scrolled_away_prompt() {
+    let tree = fixtures::pinned_log(fixtures::PROMPTS, None, false);
+    // Before is row 0, the prompts start on 1 and 5, and the replies follow each.
+    for (name, scroll, want) in [
+        ("in view", 0, "Before\n❯ one two\n  three four\n"),
+        ("scrolled into a turn", 3, "❯ one two t…\n- a\n- b\n"),
+        ("later prompt below the top", 4, "❯ one two t…\n- b\n❯ five six\n"),
+        ("back to the next prompt", 5, "❯ five six\n  seven\n- c\n"),
+        ("later prompt wins", 7, "❯ five six …\n- c\n- d\n"),
+    ] {
+        let (frame, focus) = pin_frame(&tree, PIN_BODY, Focus { scroll, ..Focus::default() }, true);
+        assert_eq!(frame.text().as_ref(), want.as_bytes(), "{name}");
+        assert_eq!((focus.scroll, frame.scroll(), focus.rows), (scroll, scroll, PIN_BODY.rows), "{name}");
+    }
+}
+
+#[test]
+fn pinned_body_keeps_following_the_last_content_rows() {
+    // Seven rows start at the reply before the second prompt. Reserving one row
+    // starts the content at the second prompt without changing which pin was selected.
+    const WINDOW: Size = Size { rows: 7, ..PIN_BODY };
+    const REQUEST: u64 = 9;
+    let tree = fixtures::pinned_log(fixtures::PROMPTS, Some(REQUEST), false);
+    let (plain, plain_focus) = pin_frame(&tree, WINDOW, Focus::default(), false);
+    let (pinned, focus) = pin_frame(&tree, WINDOW, Focus::default(), true);
+    let (plain, pinned_text) = (plain.text(), pinned.text());
+    assert_eq!(plain.strip_prefix(b"- b\n"), Some("❯ five six\n  seven\n- c\n- d\n- e\n- f\n".as_bytes()));
+    assert_eq!(pinned_text.strip_prefix("❯ one two t…\n".as_bytes()), plain.strip_prefix(b"- b\n"));
+    assert_eq!((focus.rows, focus.follow, focus.ended), (plain_focus.rows, true, REQUEST));
+    assert_eq!((focus.scroll, pinned.scroll()), (5, 5));
+}
+
+#[test]
+fn pinned_line_cuts_to_cells_and_stops_at_first_break() {
+    let [first_prompt, second_prompt] = fixtures::PROMPTS;
+    for (name, first, want) in [
+        ("one row, not wrapped", first_prompt, "❯ one two t…"),
+        ("split paragraph", b"short\nsecond paragraph", "❯ short"),
+        ("exactly full", b"abcdefghij", "❯ abcdefghij"),
+        ("ellipsis replaces a wide glyph's continuation", "abcdefgh中x".as_bytes(), "❯ abcdefgh …"),
+        ("wide glyph past the last cell", "abcdefghi中".as_bytes(), "❯ abcdefghi…"),
+    ] {
+        let tree = fixtures::pinned_log([first, second_prompt], None, false);
+        // Row 2 is below the first prompt's start, whether its own lines wrap or not.
+        let (frame, _) = pin_frame(&tree, PIN_BODY, Focus { scroll: 2, ..Focus::default() }, true);
+        assert_eq!(first_line(&frame.text()), want.as_bytes(), "{name}");
+        let (mark, rest) = frame.row(0).expect("pinned row").split_first().expect("mark and text");
+        assert_eq!(*mark, Cell { glyph: '❯', paint: fixtures::DIM.over(fixtures::BAND_PAINT) }, "{name}");
+        for cell in rest {
+            assert_eq!(cell.paint, fixtures::BAND_PAINT, "{name}: band and mark gap");
+        }
+    }
+}
+
+#[test]
+fn pinned_body_leaves_all_side_region_rows_untouched() {
+    const HALF: Size = Size { columns: 24, ..PIN_BODY };
+    let tree = fixtures::pinned_log(fixtures::PROMPTS, None, true);
+    let (frame, focus) = pin_frame(&tree, HALF, Focus { scroll: 3, ..Focus::default() }, true);
+    assert_eq!(
+        frame.text().as_ref(),
+        "❯ one two t…│ Side one\n- a         │ Side two\n- b         │ Side end\n".as_bytes()
+    );
+    assert_eq!((focus.scroll, focus.rows), (3, HALF.rows));
+}
+
 #[test]
 #[expect(clippy::disallowed_types, reason = "the diagnostic reports every active item contract row")]
 #[expect(clippy::use_debug, reason = "failed rows report the active item")]
