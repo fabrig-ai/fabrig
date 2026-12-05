@@ -197,7 +197,7 @@ member for member:
 | `up_to_date` | boolean | the change's head must contain its base's tip |
 | `gates` | list of `{"number": u32, "blocking": boolean, "freshness": "exact" or "clean"}` | the gates every change it covers asks for (`../../domain/forge/change/gates.md`, 1): an agent's review, or one of a repository's checks when it has no CI; at most the forge's `change_policy.gates` |
 | `approvals` | list of `{"role": u32, "people": u32, "freshness": "exact" or "clean"}` | `people` distinct people holding `role` in the project approve the change, each by a review on the forge (`../../domain/forge/change/gates.md`, 2) |
-| `sets` | list of u8, at most 6 | the path sets of the project's classes (`../../domain/forge/attention.md`, 6) the rule covers a change by: each a set's number, 1 to 6, at most once. Empty covers every change into the branches its pattern covers; a rule of kind 1, the deployment's, names none |
+| `sets` | list of u8, at most 6 | path sets the rule covers a change by, each a number, 1 to 6, at most once: empty in every rule written now, since a write naming one is refused (`settings-kinds.md`, 1). Empty covers every change into the branches its pattern covers |
 
 - **`freshness`,** a gate's or an approval's, says at which later heads
   a verdict still counts: `exact`, the head it was given at; `clean`,
@@ -210,9 +210,9 @@ member for member:
   section 7): a rule naming sets covers a change into a branch its pattern
   covers only where the change touches one of them at the head judged,
   for its CI, up to date, gates and approvals alike
-  (`../../domain/forge/change/gates.md`, 2). A number at which the
-  project's classes hold no set counts as touched, so a set removed from
-  the classes leaves its rule covering every change, never none. An
+  (`../../domain/forge/change/gates.md`, 2). A number at which no table
+  holds a set counts as touched, and no table holds one for a setting's
+  rule, so a rule stored with sets covers every change, never none. An
   `exact` approval asks again at each new head, a clean update's among
   them, so a rule by path on a busy branch wants `clean`
   (`../../domain/forge/queues.md`).

@@ -1220,6 +1220,8 @@ pub fn task_budget(front: &mut Joint, task: u64) -> jig_domain_core::documents::
                 | reads::Answer::TaskText(_)
                 | reads::Answer::Tasks(_)
                 | reads::Answer::Waits(_)
+                | reads::Answer::Processes(_)
+                | reads::Answer::Output(_)
                 | reads::Answer::Page(_)
                 | reads::Answer::RunText(_)
                 | reads::Answer::RelatedTaskText(_)
@@ -2337,7 +2339,7 @@ wording = 'decide'
 retry = 'decide'
 implementation = 'ask'
 tests = 'decide'
-dependency = 'ask-away'
+dependency = 'must-ask'
 ";
     let goal = [work_ways::REPORT_WAY, REACHES].concat();
     adopt_client_ways(
@@ -2443,7 +2445,8 @@ contract = 'change'
     );
 }
 
-fn adopt_client_ways(front: &mut Joint, checks: &[&[u8]], files: &[(u32, &[u8], &[u8])]) {
+/// Install a repository's ways on the stand and adopt them before opening work.
+pub fn adopt_client_ways(front: &mut Joint, checks: &[&[u8]], files: &[(u32, &[u8], &[u8])]) {
     front.engine.forge = Some(work_ways::work_forge(checks, files));
     adopt_current_home(front);
     let key = engine::Key::Forge(temper_engine_domain_forge::Key::DotTemperRevision { project: GOAL_PROJECT });

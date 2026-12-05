@@ -17,7 +17,7 @@ use temper_client_domain::{
         findings::Need as MergedNeed,
         inbox::Inbox,
         needs::{self, ANSWERED_ON_NEEDS},
-        parts, stop_asking,
+        parts,
     },
 };
 
@@ -451,18 +451,24 @@ fn card_main(
     }
     context(b, root, &asked, w, rows);
     ask::whole_parts(b, &asked, w, bindings);
-    why_line(b, root, w, bindings, needs::Need::Card(card), WhyForm::Rule);
+    why_line(b, root, w, needs::Need::Card(card));
     limit_hold(b, root, w, bindings, card);
     if let Some(outcome) = session.refused(card.object) {
         crate::confirm::answer_refusal(b, w, outcome);
     }
     if card.key.is_some() || card.outcome.is_some() {
         crate::confirm::card_controls(b, root, card, w, bindings);
-        b.close();
-        return;
+    } else {
+        card_acts(b, root, &asked, w, bindings);
     }
+    ask::held_output(b, card, w, bindings);
+    b.close();
+}
+
+fn card_acts(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, bindings: &mut Bindings) {
+    let card = asked.card;
     match asked.kind {
-        ask::Kind::Question => question_reply(b, root, &asked, w, bindings),
+        ask::Kind::Question => question_reply(b, root, asked, w, bindings),
         ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {
             b.open(Role::Slot);
             b.style(look::ASK_CHOICES);
@@ -479,7 +485,6 @@ fn card_main(
             }
         }
     }
-    b.close();
 }
 
 pub(super) fn limit_hold(
@@ -886,188 +891,10 @@ fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, ro
     b.close();
 }
 
-/// Needs you names the narrower rule; Home and the terminal inbox keep the short act.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum WhyForm {
-    Rule,
-    Short,
-}
-
-pub fn why_line(
-    b: &mut Builder,
-    root: &Domain,
-    w: &Words,
-    bindings: &mut Bindings,
-    need: needs::Need<'_>,
-    form: WhyForm,
-) {
-    let Some(why) = crate::shared::why(root, w, need) else { return };
-    reason_line(b, root, w, bindings, need, form, &why);
-}
-
-#[expect(clippy::too_many_lines, reason = "the reason line keeps its two forms and opened offers together")]
-pub(crate) fn reason_line(
-    b: &mut Builder,
-    root: &Domain,
-    w: &Words,
-    bindings: &mut Bindings,
-    need: needs::Need<'_>,
-    form: WhyForm,
-    why: &[u8],
-) {
-    let budgets = crate::shared::budgets(root);
-    let offers = stop_asking::offered(root, need, bindings.model_times.now);
-    let label = match &offers {
-        Some(offers) => stop_asking_label(root, w, need, form, offers, budgets),
-        None => None,
-    };
-    let open = match root.pages().stop_asking() {
-        Some(open) if open.object() == need.object() => Some(open),
-        Some(_) | None => None,
-    };
-    let numbered = w.shell == crate::words::Shell::Terminal && label.is_some();
-    b.open(if numbered { Role::Slot } else { Role::Paragraph });
-    b.style(look::WHY);
-    if numbered {
-        ask::text(b, Role::Paragraph, why, look::WHY);
-    } else {
-        b.name(why);
-        b.text(Run::Plain, why);
+pub(crate) fn why_line(b: &mut Builder, root: &Domain, w: &Words, need: needs::Need<'_>) {
+    if let Some(why) = crate::shared::why(root, w, need) {
+        ask::text(b, Role::Paragraph, &why, look::WHY);
     }
-    if let Some(label) = &label {
-        if form == WhyForm::Rule {
-            keep_button(
-                b,
-                w,
-                bindings,
-                need.object(),
-                match open {
-                    Some(open) => open.busy(),
-                    None => false,
-                },
-                false,
-            );
-            b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
-        }
-        b.open(Role::Button);
-        b.name(label);
-        b.bind(bindings.insert(Act::StopAsking(stop_asking::Act::Open { object: need.object() })));
-        if let Some(open) = open {
-            b.state(State::Expanded);
-            if open.busy() {
-                b.state(State::Disabled);
-            }
-        }
-        b.close();
-    }
-    b.close();
-    let (Some(open), Some(offers), Some(_label)) = (open, offers, label) else { return };
-    let (project, reach) = match needs::why(root, need) {
-        Some(needs::Why::Reach { project, reach }) => (project, reach),
-        Some(
-            needs::Why::Direct
-            | needs::Why::Proposal
-            | needs::Why::Held
-            | needs::Why::Funds
-            | needs::Why::Finding { .. },
-        )
-        | None => return,
-    };
-    if let Some(classes) = root.forge().classes(project) {
-        b.open(Role::Slot);
-        b.style(look::WHY_OFFERS);
-        for offer in &offers {
-            let Some(label) = crate::shared::offer(w, classes, &reach, *offer, budgets) else { continue };
-            b.open(Role::Slot);
-            b.open(Role::Slot);
-            ask::text(b, Role::Paragraph, &label, look::WHY);
-            match offer {
-                temper_protocol_reaches::Offer::Words(_) => {
-                    b.open(Role::TextField);
-                    b.name(&w.say(Word::StopAskingWhich, &[]));
-                    b.placeholder(&w.say(Word::StopAskingPlaceholder, &[]));
-                    b.value(open.words(), temper_client_domain::pages::shown(root.pages()));
-                    b.bind(bindings.insert(Act::StopAsking(stop_asking::Act::Words { words: Box::default() })));
-                    if open.busy() {
-                        b.state(State::Disabled);
-                    }
-                    b.close();
-                }
-                temper_protocol_reaches::Offer::Decide(_) | temper_protocol_reaches::Offer::Split(_) => {}
-            }
-            b.close();
-            let owner = stop_asking::owner(root, project);
-            b.open(Role::Button);
-            b.name(&w.say(if owner { Word::StopAskingApply } else { Word::StopAskingPropose }, &[]));
-            b.bind(bindings.insert(Act::StopAsking(if owner {
-                stop_asking::Act::Apply { offer: *offer }
-            } else {
-                stop_asking::Act::Propose { offer: *offer }
-            })));
-            let words_ready = match offer {
-                temper_protocol_reaches::Offer::Words(_) => {
-                    !open.words().is_empty() && open.words().len() <= temper_protocol_reaches::WORDS_BYTES
-                }
-                temper_protocol_reaches::Offer::Decide(_) | temper_protocol_reaches::Offer::Split(_) => true,
-            };
-            if open.busy()
-                || !words_ready
-                || root.forge().settings_newest().is_none()
-                || root.forge().classes_busy(project)
-            {
-                b.state(State::Disabled);
-            }
-            b.close();
-            b.close();
-        }
-        if form == WhyForm::Short {
-            keep_button(b, w, bindings, need.object(), open.busy(), true);
-        }
-        if let Some(refused) = open.refused() {
-            b.open(Role::Alert);
-            crate::cards::refusal(b, w, refused);
-            b.close();
-        }
-        b.close();
-    }
-}
-
-fn stop_asking_label(
-    root: &Domain,
-    w: &Words,
-    need: needs::Need<'_>,
-    form: WhyForm,
-    offers: &[temper_protocol_reaches::Offer],
-    budgets: jig_client::contract::Budgets,
-) -> Option<Box<[u8]>> {
-    let first = *offers.first()?;
-    match form {
-        WhyForm::Rule => {
-            let needs::Why::Reach { project, reach } = needs::why(root, need)? else { return None };
-            crate::shared::rule(w, root.forge().classes(project)?, &reach, first, budgets)
-        }
-        WhyForm::Short => Some(w.say(Word::StopAsking, &[])),
-    }
-}
-
-fn keep_button(
-    b: &mut Builder,
-    w: &Words,
-    bindings: &mut Bindings,
-    object: jig_client::contract::ObjectKey,
-    busy: bool,
-    quiet: bool,
-) {
-    b.open(Role::Button);
-    if quiet {
-        b.style(look::ASK_QUIET);
-    }
-    b.name(&w.say(Word::KeepAsking, &[]));
-    b.bind(bindings.insert(Act::StopAsking(stop_asking::Act::Keep { object })));
-    if busy {
-        b.state(State::Disabled);
-    }
-    b.close();
 }
 
 fn from_all(

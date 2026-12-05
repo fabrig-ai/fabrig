@@ -220,7 +220,7 @@ fn foot(b: &mut Builder, open: &Open, w: &Words, bindings: &mut Bindings) {
     let send = if open.give.is_none() && open.role.is_none() && open.stock.is_none() {
         Word::HandAsk
     } else if !open.apply {
-        Word::StopAskingPropose
+        Word::HandAreaPropose
     } else if open.give.is_some() {
         if plural { Word::GiveSendMany } else { Word::GiveSend }
     } else {

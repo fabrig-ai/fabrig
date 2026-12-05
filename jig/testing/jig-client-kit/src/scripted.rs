@@ -469,33 +469,9 @@ impl Front<Test> for Scripted {
                 }
             }
             Down::Read { read, what: Readable::Jig(what) } => {
-                self.last_object = match &what {
-                    Read::Task { task } => Some(ObjectKey::Task(*task)),
-                    Read::Proposal { proposal } => Some(ObjectKey::Proposal(*proposal)),
-                    Read::Escalation { task } => Some(ObjectKey::Escalation(*task)),
-                    Read::Words { task, message } => Some(ObjectKey::Words { task: *task, message: *message }),
-                    Read::Question { task, message } => Some(ObjectKey::Question { task: *task, message: *message }),
-                    Read::PersonTask { task } => Some(ObjectKey::PersonTask(*task)),
-                    Read::Result { task } => Some(ObjectKey::Result(*task)),
-                    Read::Tasks { .. }
-                    | Read::Waits { .. }
-                    | Read::Me
-                    | Read::Ended { .. }
-                    | Read::History { .. }
-                    | Read::Activity { .. }
-                    | Read::ActivityBeside { .. }
-                    | Read::Turn { .. }
-                    | Read::Inbox { .. }
-                    | Read::Spend { .. }
-                    | Read::Project { .. }
-                    | Read::Notes { .. }
-                    | Read::Settings
-                    | Read::Setting(_)
-                    | Read::Revision(_)
-                    | Read::TaskText { .. }
-                    | Read::Revisions(_)
-                    | Read::Deployment => self.last_object,
-                };
+                if let Some(object) = read_object(&what) {
+                    self.last_object = Some(object);
+                }
                 self.engine.read(now, party, read, what).expect("read fits");
             }
             Down::Open { watch, subject: Watchable::Jig(subject), .. } => {
@@ -740,6 +716,8 @@ fn observe_change(change: &engine::Change, commit: u64, seen: &mut Vec<Observed>
                 | ReadValue::Escalation(_)
                 | ReadValue::Tasks(_)
                 | ReadValue::Waits(_)
+                | ReadValue::Processes(_)
+                | ReadValue::Output(_)
                 | ReadValue::Me(_)
                 | ReadValue::History(_)
                 | ReadValue::Activity(_)
@@ -765,6 +743,8 @@ fn observe_change(change: &engine::Change, commit: u64, seen: &mut Vec<Observed>
                 ReadValue::Task(_)
                 | ReadValue::Tasks(_)
                 | ReadValue::Waits(_)
+                | ReadValue::Processes(_)
+                | ReadValue::Output(_)
                 | ReadValue::Me(_)
                 | ReadValue::EndedPage(_)
                 | ReadValue::Proposal(_)
@@ -955,5 +935,37 @@ impl Scripted {
             },
         };
         Some((client, event))
+    }
+}
+
+fn read_object(read: &Read) -> Option<ObjectKey> {
+    match read {
+        Read::Task { task } => Some(ObjectKey::Task(*task)),
+        Read::Proposal { proposal } => Some(ObjectKey::Proposal(*proposal)),
+        Read::Escalation { task } => Some(ObjectKey::Escalation(*task)),
+        Read::Words { task, message } => Some(ObjectKey::Words { task: *task, message: *message }),
+        Read::Question { task, message } => Some(ObjectKey::Question { task: *task, message: *message }),
+        Read::PersonTask { task } => Some(ObjectKey::PersonTask(*task)),
+        Read::Result { task } => Some(ObjectKey::Result(*task)),
+        Read::Tasks { .. }
+        | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
+        | Read::Me
+        | Read::Ended { .. }
+        | Read::History { .. }
+        | Read::Activity { .. }
+        | Read::ActivityBeside { .. }
+        | Read::Turn { .. }
+        | Read::Inbox { .. }
+        | Read::Spend { .. }
+        | Read::Project { .. }
+        | Read::Notes { .. }
+        | Read::Settings
+        | Read::Setting(_)
+        | Read::Revision(_)
+        | Read::TaskText { .. }
+        | Read::Revisions(_)
+        | Read::Deployment => None,
     }
 }

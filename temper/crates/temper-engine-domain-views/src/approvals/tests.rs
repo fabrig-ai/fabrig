@@ -194,7 +194,7 @@ fn a_watcher_sees_the_waits_of_their_role_and_whether_their_review_counts() {
 }
 
 #[test]
-fn approval_sets_take_the_projects_names_in_number_order() {
+fn approval_sets_keep_the_numbers_but_no_project_names() {
     use temper_protocol_reaches::{Classes, PathSet};
     let (mut domain, env) = fixture(Some(Role::Maintainer), true);
     let classes = Classes {
@@ -220,11 +220,9 @@ fn approval_sets_take_the_projects_names_in_number_order() {
         }],
         &mut Queue::uncapped(),
     );
-    for (sets, expected) in [
-        (1, [(1, "vsr's protocol core")].as_slice()),
-        (0, [].as_slice()),
-        (0b1101, [(1, "vsr's protocol core"), (3, "C"), (4, "")].as_slice()),
-    ] {
+    for (sets, expected) in
+        [(1, [(1, "")].as_slice()), (0, [].as_slice()), (0b1101, [(1, ""), (3, ""), (4, "")].as_slice())]
+    {
         let mut approval = approval(1, 1, false);
         approval.sets = sets;
         let row = row_for(&domain, &wait(Box::new([approval])), 1).unwrap();
@@ -400,7 +398,7 @@ pub(crate) fn row_for(domain: &Fixture, wait: &forge::ApprovalWait, watcher: u64
             humans.insert(member.party).unwrap();
         }
     }
-    let mut row = row(&domain.forge, wait, watcher, &members, &humans, &[])?;
+    let mut row = row(wait, watcher, &members, &humans, &[])?;
     row.goal = domain.core.tasks.task_context(wait.task).and_then(|context| context.goal.map(|goal| goal.task));
     Some(row)
 }

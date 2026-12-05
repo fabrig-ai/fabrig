@@ -64,6 +64,8 @@ record WaitAt { at via s::wall }
 enum WaitPlace = r::WaitPlace
 record WaitPosition = r::WaitPosition
 record WaitCursor { now via s::wall }
+record ProcessesCursor
+record OutputCursor
 enum Cursor = r::Cursor
 record Tree by hand
 record Owner by hand

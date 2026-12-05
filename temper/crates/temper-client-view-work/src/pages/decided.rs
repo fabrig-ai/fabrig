@@ -39,8 +39,8 @@ pub(crate) fn main(
     text(b, Role::Heading { level: 2 }, &heading, None);
     if let Some(project) = project {
         b.open(Role::Button);
-        b.name(&w.say(Word::AwayLimits, &[]));
-        b.bind(bindings.insert(Act::Away(temper_client_domain::pages::away::Act::Limits { project })));
+        b.name(&w.say(Word::DecidedLimits, &[]));
+        b.bind(bindings.insert(Act::Decided(temper_client_domain::pages::decided::Act::Limits { project })));
         b.close();
     } else {
         text(b, Role::Text, &w.say(Word::NeedsDecidedLifetime, &[]), None);
@@ -57,21 +57,30 @@ pub(crate) fn main(
         } else {
             None
         };
-        decision(b, Some(root), w, bindings, row, times, name.as_deref(), root.pages().overturn_busy());
+        decision(
+            b,
+            w,
+            bindings,
+            row,
+            times,
+            name.as_deref(),
+            root.pages().overturn_busy(),
+            crate::shared::budgets(root),
+        );
     }
     b.close();
     b.close();
 }
-#[expect(clippy::too_many_arguments, reason = "shared rows carry optional live facts and a project label")]
+#[expect(clippy::too_many_arguments, reason = "a decision row keeps its view context and budget visibility")]
 pub(crate) fn decision(
     b: &mut Builder,
-    root: Option<&Domain>,
     w: &Words,
     bindings: &mut Bindings,
     row: &DecisionLine,
     times: &mut Times,
     name: Option<&[u8]>,
     busy: bool,
+    budgets: jig_client::contract::Budgets,
 ) {
     b.open(Role::Slot);
     b.style(look::DECISION);
@@ -112,9 +121,7 @@ pub(crate) fn decision(
         text(b, Role::Text, &label, None);
     }
     if let Some(reach) = &row.reach
-        && let Some(root) = root
-        && let Some(allowed) =
-            crate::shared::allowed(w, reach, root.forge().classes(row.project), crate::shared::budgets(root))
+        && let Some(allowed) = crate::shared::allowed(w, reach, budgets)
     {
         if w.shell == Shell::Terminal {
             b.text(Run::Plain, b" ");
@@ -176,7 +183,10 @@ fn overturn(
             b,
             bindings,
             &w.say(Word::Overturn, &[]),
-            Act::Away(temper_client_domain::pages::away::Act::Overturn { project: row.project, number: row.number }),
+            Act::Decided(temper_client_domain::pages::decided::Act::Overturn {
+                project: row.project,
+                number: row.number,
+            }),
             style,
             busy,
         );

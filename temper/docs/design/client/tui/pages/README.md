@@ -103,15 +103,15 @@ the foot and the commands (`../box.md`).
 
 The launchpad's and a chat's, from the bottom up: the
 quiet line, or a list in its place; the box between two rules; on a
-chat and a talk, the working row above them.
+chat and a talk, the working row over them.
 
-- **The working row,** the region `tui-working`: a blank row, then the
-  row saying, from the browser terminal's running line
-  (`../../pages/chat/terminal.md`, 1, *The running line*;
-  `shared::running`), that the agent works and for how long, why the
-  chat waits, or how long the last reply took, standing whatever it
-  says so that the conversation never moves for it (`chat.md`, 1, *The
-  working row*).
+- **The working row:** a blank row, then the row saying, from the
+  browser terminal's running line (`../../pages/chat/terminal.md`, 1,
+  *The running line*; `shared::running`), that the agent works and for
+  how long, or why the chat waits. It follows the conversation, under
+  its last line, and stands just above the box once the conversation
+  fills the body, or in the region `tui-working` where no conversation
+  is drawn (`chat.md`, 1, *The working row*).
 - **The box,** the region `tui-box`, framed by two rules across the
   window and no sides (skein's `ui/screen.md`, 5.2): one text area
   (`tui-field`) that submits on Enter, named "Ask temper" on the launchpad

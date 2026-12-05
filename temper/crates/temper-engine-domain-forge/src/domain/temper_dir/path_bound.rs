@@ -175,7 +175,7 @@ fn floor(d: &Domain, repository: &Repository) -> Inputs {
         branch: repository.landing.clone(),
         repository: Some(d.path_repository(repository, false)),
         rules: d.landing_rules(project),
-        sets: d.project_classes(project).sets,
+        sets: Box::default(),
         start: Start::Chat,
         producer: charters.change,
         reviewer: charters.review,

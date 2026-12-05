@@ -349,6 +349,7 @@ fn task() -> d::Task {
             later: None,
         }),
         kept_account: None,
+        output: None,
         run_wait: None,
         resources: List::uncapped(),
         inputs: List::uncapped(),

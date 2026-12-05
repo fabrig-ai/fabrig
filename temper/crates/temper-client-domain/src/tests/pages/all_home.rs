@@ -2,7 +2,7 @@ mod launchpad;
 
 use crate::pages::findings::Counted;
 use crate::pages::{
-    all_home::{self, Brief, BriefLine, Facts, Intro, Landed, Project, Spell},
+    all_home::{self, Brief, BriefLine, Facts, Intro, Landed, Project},
     home::{Needs, Status},
     parts,
 };
@@ -48,7 +48,6 @@ fn facts(projects: Box<[Project]>) -> Facts {
         follows_too_large: Box::default(),
         decided: Box::default(),
         showing: 3,
-        away: Some(Spell { since: Wall::from_nanos(10), off: Wall::from_nanos(20) }),
     }
 }
 fn expected_intro(landed: Landed, previous: Option<u64>) -> Intro {
@@ -57,7 +56,6 @@ fn expected_intro(landed: Landed, previous: Option<u64>) -> Intro {
             Some(at) => Some(Wall::from_nanos(at)),
             None => None,
         },
-        away: Some(Spell { since: Wall::from_nanos(10), off: Wall::from_nanos(20) }),
         landed,
         needs: Needs::Count { count: 2, cut: true, findings: Counted::default() },
         brief: None,
@@ -603,7 +601,7 @@ fn overturn_uses_the_displayed_rows_project_on_wide_pages() {
     ] {
         let mut fixture = Across::new(&[FIRST, SECOND], address.clone());
         fixture.decisions(SECOND, &[crate::tests::decided::decision(FIRST, 0)]);
-        let out = fixture.act(Act::Away(pages::away::Act::Overturn { project: SECOND, number: FIRST }));
+        let out = fixture.act(Act::Decided(pages::decided::Act::Overturn { project: SECOND, number: FIRST }));
         assert_eq!(
             sends(&out).as_ref(),
             [forge::decided::overturn(SECOND, FIRST, &fixture.limits.forge).unwrap()],
@@ -642,7 +640,7 @@ fn overturn_sends_to_the_asker_even_if_the_answering_chat_ended() {
     row.answered = Some(w::Answered { asker: 39, question: 41, head: None });
     row.facts.as_mut().expect("task facts").ended = Some(w::DecidedEnd { at: 1, done: true });
     fixture.decisions(SECOND, &[row]);
-    let out = fixture.act(Act::Away(pages::away::Act::Overturn { project: SECOND, number: FIRST }));
+    let out = fixture.act(Act::Decided(pages::decided::Act::Overturn { project: SECOND, number: FIRST }));
     assert_eq!(sends(&out).as_ref(), [forge::decided::overturn(SECOND, FIRST, &fixture.limits.forge).unwrap()]);
     let key = last_key(&fixture);
     let out = fixture.told(key, family_answer(w::Outcome::Overturned));
@@ -704,43 +702,6 @@ fn ask_words_are_bounded_and_handed_to_the_unsent_composer() {
     }
 }
 
-#[test]
-fn away_uses_the_newest_finished_spell_after_the_latest_look() {
-    type AwayCase = (&'static str, [u64; 2], &'static [(u32, u64, Option<u64>, Option<u64>)], Option<(u64, u64)>);
-    let rows: [AwayCase; 5] = [
-        ("none", [10, 20], &[], None),
-        ("latest", [10, 20], &[(FIRST, 15, Some(25), None), (SECOND, 30, Some(40), None)], Some((30, 40))),
-        ("at latest look", [10, 40], &[(FIRST, 15, Some(25), None), (SECOND, 30, Some(40), None)], None),
-        ("still away", [10, 20], &[(FIRST, 30, None, None)], None),
-        ("until passed", [10, 20], &[(FIRST, 30, None, Some(40))], Some((30, 40))),
-    ];
-    for (case, previous, rows, expected) in rows {
-        let mut fixture = Across::new(&[FIRST, SECOND], Address::AllHome);
-        fixture.settle();
-        let last = last_key(&fixture);
-        for (index, project) in [FIRST, SECOND].into_iter().enumerate() {
-            fixture.status(project, previous[index]);
-            fixture.told(
-                Key { number: last.number - 1 + u64::try_from(index).unwrap(), ..last },
-                family_answer(w::Outcome::Looked),
-            );
-        }
-        let mut values = List::with_capacity(w::CEILINGS.aways_rows);
-        for &(project, since, off, until) in rows {
-            values.push(w::AwayRow { project, since, off, until, landed: 0, main: 0 }).unwrap();
-        }
-        let away = fixture.watch(forge::away::watch(&fixture.limits.forge).unwrap());
-        fixture.family(away, wire::aways(&w::Aways { rows: values }));
-        assert_eq!(
-            all_home::facts(&fixture.root, Wall::from_nanos(100)).away,
-            match expected {
-                Some((since, off)) => Some(Spell { since: Wall::from_nanos(since), off: Wall::from_nanos(off) }),
-                None => None,
-            },
-            "{case}"
-        );
-    }
-}
 #[test]
 fn all_home_counts_unfiltered_cards_and_every_approval() {
     for (case, inbox_cut, more) in [("whole", false, 0), ("inbox cut", true, 0), ("approvals cut", false, 1)] {

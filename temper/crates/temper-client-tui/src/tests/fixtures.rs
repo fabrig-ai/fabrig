@@ -50,12 +50,13 @@ pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c:
     }
     let mut rows = List::uncapped();
     rows.push(words(c::Requester::Person(73), b"Earlier activity is private to an earlier talk")).unwrap();
+    rows.push(line(2, c::Activity::RunEnded { attempt: ATTEMPT, spent: 0, end: c::RunEnd::Parked })).unwrap();
     if case != "unknown cost" {
-        rows.push(line(2, c::Activity::TalkOpened { party: 73 })).unwrap();
+        rows.push(line(3, c::Activity::TalkOpened { party: 73 })).unwrap();
     }
     let mut said =
         words(c::Requester::Person(73), b"Fine. From now on, port likely() and unlikely() as plain conditions.");
-    said.source.position = 3;
+    said.source.position = 4;
     rows.push(said).unwrap();
     let working = case == "working before a reply";
     if !working {
@@ -66,11 +67,12 @@ pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c:
         }
         reply_blocks.push(c::Block::Text(text(ROLE_CHOICES))).unwrap();
         let mut reply = turn(reply_blocks.as_slice());
-        reply.source.position = 4;
+        reply.source.position = 5;
         rows.push(reply).unwrap();
-        for (position, spent) in [(5, 30), (6, 12)] {
-            rows.push(line(position, c::Activity::RunEnded { attempt: ATTEMPT, spent, end: c::RunEnd::Parked }))
-                .unwrap();
+        for (position, spent, seconds) in [(6, 30, 18), (7, 12, 24)] {
+            let mut end = line(position, c::Activity::RunEnded { attempt: ATTEMPT, spent, end: c::RunEnd::Parked });
+            end.source.at = Wall::from_nanos(Duration::from_secs(seconds).as_nanos());
+            rows.push(end).unwrap();
         }
     }
     root(&Input {
@@ -360,26 +362,6 @@ pub fn build(view: &mut crate::View, tui: &crate::Tui, root: &Domain) -> Queue<s
     out
 }
 
-pub fn classes_setting() -> Box<[u8]> {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    wire::setting_answer(&w::SettingAnswer {
-        areas_from: None,
-        combine_from: None,
-        files: List::with_capacity(0),
-        revision: None,
-        value: None,
-    })
-}
-
-pub fn classes_read(record: &[u8]) -> bool {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    if let w::Read::Setting(setting) = &wire::decode_reading(record, &w::CEILINGS).unwrap().read {
-        setting.kind == 8
-    } else {
-        false
-    }
-}
-
 #[derive(Clone, Copy)]
 #[expect(clippy::struct_excessive_bools, reason = "independent gates of the goal command and sheet")]
 pub struct GoalCase {
@@ -527,7 +509,7 @@ impl GoalCase {
                         | w::Watch::Landings(_)
                         | w::Watch::Changes(_)
                         | w::Watch::Status(_)
-                        | w::Watch::Away
+                        | w::Watch::Dial
                         | w::Watch::Decided(_)
                         | w::Watch::Trials
                         | w::Watch::Approvals
@@ -542,12 +524,6 @@ impl GoalCase {
                         watch,
                         record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
                         digest: [0; 32],
-                    }
-                }
-                Down::Read { read, what: Readable::Family { record, .. } } if classes_read(&record.bytes) => {
-                    Up::ReadDone {
-                        read,
-                        result: jig_client::Readout::Family { family: wire::FORGE, record: Some(classes_setting()) },
                     }
                 }
                 Down::Read { read, what: Readable::Jig(c::Read::Notes { scope, .. }) } => {

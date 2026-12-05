@@ -105,6 +105,8 @@ fn proposal_answer(to: ReplyTo, key: crate::CallKey, value: Answer) -> Queue<Out
         | Answer::Recalled { .. }
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::Processes(_)
+        | Answer::Output(_)
         | Answer::Page(_) => unreachable!("proposal read answer"),
     };
     run_answer(to, key, RunReadKind::Proposal, value)
@@ -140,6 +142,7 @@ pub(super) fn proposal_loaded(
             engine_store::Rows::Records { .. } | engine_store::Rows::Turns { .. } | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }
+        | engine_store::Answer::Output(_)
         | engine_store::Answer::Failed(
             engine_store::Failure::Busy
             | engine_store::Failure::Failed
@@ -192,6 +195,8 @@ pub(super) fn run(
         | Read::Recall { .. }
         | Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Application { .. }
         | Read::Frame
         | Read::TaskText { .. }
@@ -324,7 +329,8 @@ pub(super) fn answer(core: &Core, destination: super::Destination, value: Answer
             super::Destination::Read(reply)
             | super::Destination::RevisionMetadata { reply, .. }
             | super::Destination::ProjectProposal { reply, .. } => reply,
-            super::Destination::Watch(_)
+            super::Destination::Output { .. }
+            | super::Destination::Watch(_)
             | super::Destination::Erase
             | super::Destination::Restore
             | super::Destination::Proposal { .. }
@@ -346,6 +352,8 @@ pub(super) fn answer(core: &Core, destination: super::Destination, value: Answer
         | Answer::Recalled { .. }
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::Processes(_)
+        | Answer::Output(_)
         | Answer::Ended(_)
         | Answer::Page(_) => unreachable!("settings reads answer settings documents"),
     };
@@ -367,6 +375,7 @@ pub(super) fn run_loaded(
             engine_store::Rows::Records { .. } | engine_store::Rows::Turns { .. } | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }
+        | engine_store::Answer::Output(_)
         | engine_store::Answer::Failed(
             engine_store::Failure::TooLinked { .. }
             | engine_store::Failure::Busy
@@ -830,6 +839,7 @@ pub(super) fn project_proposal_loaded(
                 | engine_store::Rows::Start { .. },
             )
             | engine_store::Answer::Cut { .. }
+            | engine_store::Answer::Output(_)
             | engine_store::Answer::Failed(
                 engine_store::Failure::Busy
                 | engine_store::Failure::Failed
@@ -875,6 +885,7 @@ pub(super) fn metadata_loaded(
                 | engine_store::Rows::Start { .. },
             )
             | engine_store::Answer::Cut { .. }
+            | engine_store::Answer::Output(_)
             | engine_store::Answer::Failed(
                 engine_store::Failure::TooLinked { .. }
                 | engine_store::Failure::Busy
@@ -1504,6 +1515,8 @@ mod tests {
                 | Answer::TaskText(_)
                 | Answer::Tasks(_)
                 | Answer::Waits(_)
+                | Answer::Processes(_)
+                | Answer::Output(_)
                 | Answer::Ended(_)
                 | Answer::Page(_)
                 | Answer::None(_)) => panic!("project-scoped proposal answer: {other:?}"),

@@ -12,6 +12,7 @@ use crate::{
 };
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
+use temper_client_protocol_wire::v1 as w;
 
 fn ended(key: c::ObjectKey, value: c::EndedValue) -> c::ReadResult {
     c::ReadResult::Value(c::ReadValue::Ended(Box::new(c::Ended { key, value, at: None, by: None })))
@@ -260,7 +261,7 @@ fn a_mismatched_ended_subject_cannot_route_an_act() {
 }
 
 // Verbs without a retiring subject still send the same key and request, and
-// print its first refusal in both formats. This also guards future table rows.
+// print its first outcome in both formats. This also guards future table rows.
 const DIRECT_CALLS: &[&[&str]] = &[
     f::WORKER_ADD,
     f::WORKER_PLACES,
@@ -280,6 +281,7 @@ const DIRECT_CALLS: &[&[&str]] = &[
     f::FINDING_BLAME_LANDING_CALL,
     f::FINDING_BLAME_NONE_CALL,
     f::FINDING_ESCALATE_CALL,
+    &["dial", "set", "--project", "shop", "hands-off", "--key", "set-dial"],
     &[
         "need",
         "ask",
@@ -412,6 +414,9 @@ fn direct(argv: &[&str]) {
                 0
             } else if parsed.tool == rows::SET_BUDGETS_AT {
                 root.done(number, c::Outcome::BudgetsSet(c::OutcomeBudgetsSet { budgets: c::Budgets::Off }));
+                0
+            } else if crate::table::TOOLS[usize::from(parsed.tool)].name == crate::dial::SET.name {
+                root.adoption_answer(number, w::Outcome::Dial);
                 0
             } else {
                 root.answered(number, c::Answer::Refused { refusal: c::Refusal::NotOffered, at: None });

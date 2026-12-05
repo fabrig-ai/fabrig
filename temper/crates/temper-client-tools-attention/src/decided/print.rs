@@ -230,8 +230,12 @@ fn reach_json(reach: &w::Reach, out: &mut Encoder) {
     out.unsigned(u64::from(reach.sets));
     out.key(b"matched");
     out.unsigned(u64::from(reach.matched));
-    out.key(b"away");
-    out.boolean(reach.away);
+    out.key(b"dial");
+    out.string(match &reach.dial {
+        w::ReachDial::HandsOn => b"hands-on",
+        w::ReachDial::AsSet => b"as-set",
+        w::ReachDial::HandsOff => b"hands-off",
+    });
     out.object_end();
 }
 
@@ -255,7 +259,7 @@ fn class_word(class: &w::ReachClass) -> &'static [u8] {
     match class {
         w::ReachClass::Decide => b"decide",
         w::ReachClass::Ask => b"ask",
-        w::ReachClass::AskAway => b"ask-away",
+        w::ReachClass::MustAsk => b"must-ask",
         w::ReachClass::Wait => b"wait",
     }
 }

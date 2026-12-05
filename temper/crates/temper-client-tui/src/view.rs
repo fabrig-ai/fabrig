@@ -712,11 +712,9 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
         Body::Launchpad(part) => launchpad::draw(&mut b, part, &view.words, &mut view.binds),
         Body::Chat(part) => {
             b.open(Role::Main);
-            chat::draw(&mut b, part, &view.words);
-            // The working region belongs to Main; its look pins it to the foot.
-            working::draw(&mut b, &signed.foot.working, signed.foot.columns, escape_pauses, &view.words);
+            let tick = chat::draw(&mut b, part, &signed.foot.working, signed.foot.columns, escape_pauses, &view.words);
             b.close();
-            if let Some(tick) = signed.foot.working.tick() {
+            if let Some(tick) = tick {
                 view.tick = Some(view.tick.unwrap_or(tick).min(tick));
             }
         }

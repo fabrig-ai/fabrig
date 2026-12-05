@@ -106,11 +106,11 @@ pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> R
     }
 }
 
-/// The first offered way taking a diff, for an unnamed source start or a Save.
-pub fn first_diff(catalog: &Catalog<'_>) -> Result<Option<Way>, Refusal> {
+/// The project's landing exit, the first landing exit in `offer` order.
+pub fn landing_exit(catalog: &Catalog<'_>) -> Result<Option<Way>, Refusal> {
     for name in names(catalog) {
         let way = read_way(catalog, &name)?;
-        if takes_diff(&way) {
+        if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
             return Ok(Some(way));
         }
     }
@@ -119,7 +119,7 @@ pub fn first_diff(catalog: &Catalog<'_>) -> Result<Option<Way>, Refusal> {
 
 pub fn select_direct(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>, from: bool) -> Result<Way, Refusal> {
     if wanted.is_none() && from {
-        return match first_diff(catalog)? {
+        return match landing_exit(catalog)? {
             Some(way) => Ok(way),
             None => Err(Refusal::Words(bytes::concat(&[project, b" offers no way that lands code you hand in"]))),
         };

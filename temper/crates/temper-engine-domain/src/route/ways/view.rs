@@ -123,6 +123,8 @@ pub(crate) fn answered(
         | reads::Answer::TaskText(_)
         | reads::Answer::Tasks(_)
         | reads::Answer::Waits(_)
+        | reads::Answer::Processes(_)
+        | reads::Answer::Output(_)
         | reads::Answer::RunText(_)
         | reads::Answer::RelatedTaskText(_)
         | reads::Answer::Models(_)

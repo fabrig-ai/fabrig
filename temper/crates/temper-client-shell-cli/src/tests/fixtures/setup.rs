@@ -57,7 +57,7 @@ impl Frame {
             | f::Request::FollowAct(_)
             | f::Request::TryAccount(_)
             | f::Request::Dismiss(_)
-            | f::Request::SetAway(_)
+            | f::Request::SetDial(_)
             | f::Request::Overturn(_)
             | f::Request::Looked(_)
             | f::Request::RemoveForge(_)

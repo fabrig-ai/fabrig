@@ -52,7 +52,7 @@ fn world() -> (World, engine::Assignment) {
     world_with(true, false, 4)
 }
 pub(super) fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, engine::Assignment) {
-    configured(closer_kind, prior, seeded_findings, false, Vec::new())
+    configured(closer_kind, prior, seeded_findings, false, Vec::new(), None)
 }
 
 pub(super) fn with_questions() -> (World, engine::Assignment) {
@@ -60,7 +60,7 @@ pub(super) fn with_questions() -> (World, engine::Assignment) {
 }
 
 pub(super) fn with_question_findings(extra: Vec<forge::Finding>) -> (World, engine::Assignment) {
-    configured(true, true, 5, true, extra)
+    configured(true, true, 5, true, extra, None)
 }
 
 fn configured(
@@ -69,8 +69,12 @@ fn configured(
     seeded_findings: u32,
     questions: bool,
     extra: Vec<forge::Finding>,
+    reaches: Option<&[u8]>,
 ) -> (World, engine::Assignment) {
     let mut world = repair_world(1, questions, None, None);
+    if let Some(reaches) = reaches {
+        super::super::decided::write_project_reaches(&mut world, None, reaches, true);
+    }
     // The passing baseline would clear the extra reds attributed to the configured tier.
     let tier_baseline = extra.is_empty();
     seed_findings_with(&mut world, prior, seeded_findings, questions, extra);
@@ -503,8 +507,8 @@ fn assert_routed(world: &World, goal: u64) {
 
 #[test]
 fn an_owner_repairs_as_the_triagers_delegate_and_keeps_prior_failing_ids_until_judged() {
-    let (mut world, triager) = world_with(true, true, 4);
-    super::judging::table(&mut world, 1, temper_protocol_reaches::Class::AskAway, true, 31);
+    let (mut world, triager) =
+        configured(true, true, 4, false, Vec::new(), Some(b"[defaults.reaches]\nfindings = 'must-ask'\n"));
     let before = row(&world, 1).repair.as_ref().expect("repair story fixture").failing.clone();
     let project = 1;
     world.send(engine::Event::Party(engine::PartyInput::Application {
@@ -583,7 +587,9 @@ fn repair_refuses_no_standing_triager_permission_and_jigs_making_without_finding
 
 #[test]
 fn two_live_repair_goals_refuse_a_third_until_one_ends() {
-    let (mut world, triager) = world();
+    let (mut world, triager) =
+        configured(true, false, 4, false, Vec::new(), Some(b"[defaults.reaches]\nfindings = 'ask'\n"));
+    super::super::decided::set_dial(&mut world, forge_top::DialPosition::HandsOff);
     let first =
         world.scripted_call(&triager, 180, call(&triager, r#"{"act":"repair","numbers":[1],"words":"fix one"}"#).tool);
     let first = made(&first);
@@ -603,10 +609,10 @@ fn two_live_repair_goals_refuse_a_third_until_one_ends() {
     assert_eq!(row(&world, 3), &before);
     assert_eq!(task(&world, triager.task).delegates.as_ref(), &[first, second]);
     assert_eq!(super::super::decided::rows(&world).len(), 2, "cap refusal wrote no row");
-    super::judging::table(&mut world, 1, temper_protocol_reaches::Class::Ask, false, 31);
+    super::super::decided::set_dial(&mut world, forge_top::DialPosition::AsSet);
     let answer = repair(&mut world, &triager, 184, 3);
     assert_eq!(temper_engine_smith::answer(&answer).text(), b"routine repairs ask in project 1: escalate findings 1/3");
-    super::judging::table(&mut world, 1, temper_protocol_reaches::Class::Decide, true, 32);
+    super::super::decided::set_dial(&mut world, forge_top::DialPosition::HandsOff);
 
     let goal = assignment(&mut world, first);
     finish_repair_goal(&mut world, &goal);

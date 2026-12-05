@@ -101,7 +101,7 @@ credential.
 - **What names no party waits for no `me`.** The party's own and the
   deployment's watches and reads (jig's
   `client/domain/contract/watches.md`, 1.5): the forge side's
-  `dismissed`, `away`, `trials`, `approvals`, `devices` and `forges`,
+  `dismissed`, `trials`, `approvals`, `devices` and `forges`,
   jig's `settings`, and the `deployment`, `playground` and program
   environment's reads, are asked once the link is live, never after a
   value of `me`'s, so they leave in the step that hears the hello,

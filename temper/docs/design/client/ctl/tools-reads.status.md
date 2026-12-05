@@ -3,6 +3,7 @@
 2026-12-04. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
 
+
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the
   charter's text with its number and name, but does not say whether the text
   is the stock's or was set whole, when no project charter binds it, its number

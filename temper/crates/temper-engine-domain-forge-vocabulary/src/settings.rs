@@ -273,7 +273,7 @@ pub struct SizedValue {
     pub size: u32,
 }
 
-/// The value of a project's kind 6 or 8 with none stored
+/// The value of a project's kind 6 with none stored
 /// (temper/docs/design/protocol/configuration/stock.md).
 #[must_use]
 pub fn project_stock(kind: u32) -> Option<SizedValue> {
@@ -284,14 +284,6 @@ pub fn project_stock(kind: u32) -> Option<SizedValue> {
             let record = v1::ProjectQuestions { route: questions_route_to_record(&route) };
             Some(SizedValue {
                 value: Value::Questions(route),
-                size: record.measure(&v1::CEILINGS).expect("stock value within ceilings"),
-            })
-        }
-        8 => {
-            let classes = temper_protocol_reaches::Classes::stock();
-            let record = temper_protocol_reaches::classes_record(&classes).expect("stock table fits the record");
-            Some(SizedValue {
-                value: Value::Classes(classes),
                 size: record.measure(&v1::CEILINGS).expect("stock value within ceilings"),
             })
         }
@@ -408,17 +400,14 @@ pub enum Refusal {
     Pattern,
     Gates,
     Approvals,
-    Sets,
-    SetNumber,
-    SetTwice,
-    DeploymentSets,
+    RuleSets,
     Charter,
     Value,
     Replaced,
     Retired,
     RetiredWays,
     RetiredProjectWords,
-    Classes(temper_protocol_reaches::Refusal),
+    RetiredClasses,
     /// Invalid setting words (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
     Words,
     Overrides(OverrideFault),
@@ -504,10 +493,7 @@ impl Refusal {
             Self::Pattern => b"a pattern that is not a landing branch's, or past the pattern bounds",
             Self::Gates => b"more gates than forge.change_policy.gates, or a gate twice",
             Self::Approvals => b"an approval of no people, a role twice, or one past authority.roles",
-            Self::Sets => b"more than 6 path sets",
-            Self::SetNumber => b"a set outside 1 to 6",
-            Self::SetTwice => b"a set named twice",
-            Self::DeploymentSets => b"a deployment's rule names no path set",
+            Self::RuleSets => b"a landing rule names no path set: rules by path are written in .temper/ways.toml",
             Self::Charter => b"a charter outside 1 to 64, or the forge's charter removed",
             Self::Value => b"a value of another kind",
             Self::Retired => b"retired stored setting",
@@ -528,23 +514,9 @@ impl Refusal {
             | Self::Owner { .. } => {
                 unreachable!("area refusal rendered above")
             }
-            Self::Classes(refusal) => match refusal {
-                temper_protocol_reaches::Refusal::Items => b"more than 20 items in a classes table",
-                temper_protocol_reaches::Refusal::Sets => b"more than 6 path sets in a classes table",
-                temper_protocol_reaches::Refusal::Fixed { .. } => b"an item of a kind that always waits",
-                temper_protocol_reaches::Refusal::Wait { .. } => b"an item whose class always waits",
-                temper_protocol_reaches::Refusal::Words { .. } => b"an item's words past 120 bytes",
-                temper_protocol_reaches::Refusal::NoSet { .. } => b"an item naming a path set the table lacks",
-                temper_protocol_reaches::Refusal::Twice { .. } => b"a second item without words of its subject",
-                temper_protocol_reaches::Refusal::ActSubject { .. } => b"an act on an item of another subject",
-                temper_protocol_reaches::Refusal::ActTwice { .. } => b"a second item of one act",
-                temper_protocol_reaches::Refusal::Number { .. } => b"a path set numbered twice or outside 1 to 6",
-                temper_protocol_reaches::Refusal::Name { .. } => b"a path set's name empty or past 40 bytes",
-                temper_protocol_reaches::Refusal::Patterns { .. } => b"a path set with no pattern or more than 6",
-                temper_protocol_reaches::Refusal::Pattern { .. } => {
-                    b"a path set's pattern that is not well formed, empty or past 80 bytes"
-                }
-            },
+            Self::RetiredClasses => {
+                b"kind 8, a project's classes, is retired: what reaches a person is written in .temper/ways.toml"
+            }
         };
         words.into()
     }
@@ -776,33 +748,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 ) => Err(Refusal::Value),
             };
         }
-        Kind::ProjectClasses => {
-            return match &item.value {
-                Some(Value::Classes(classes)) => match classes.check() {
-                    Ok(()) => Ok(()),
-                    Err(refusal) => Err(Refusal::Classes(refusal)),
-                },
-                None => Ok(()),
-                Some(
-                    Value::Dependency(_)
-                    | Value::Follow(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Questions(_)
-                    | Value::Ways
-                    | Value::Goal(_)
-                    | Value::Limits(_)
-                    | Value::CharterWords(_)
-                    | Value::ProjectAreas(_)
-                    | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_)
-                    | Value::ProjectWords,
-                ) => Err(Refusal::Value),
-            };
-        }
+        Kind::ProjectClasses => return if item.value.is_some() { Err(Refusal::RetiredClasses) } else { Ok(()) },
         Kind::ProjectWays => return if item.value.is_some() { Err(Refusal::RetiredWays) } else { Ok(()) },
         Kind::ProjectWords => return if item.value.is_some() { Err(Refusal::RetiredProjectWords) } else { Ok(()) },
         Kind::CharterWords => {
@@ -1043,21 +989,8 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
             }
         }
     }
-    if kind == Kind::DeploymentRules && !rule.sets.is_empty() {
-        return Err(Refusal::DeploymentSets);
-    }
-    if !within(rule.sets.len(), 6) {
-        return Err(Refusal::Sets);
-    }
-    for (at, set) in rule.sets.iter().enumerate() {
-        if *set == 0 || *set > 6 {
-            return Err(Refusal::SetNumber);
-        }
-        for prior in rule.sets.iter().take(at) {
-            if set == prior {
-                return Err(Refusal::SetTwice);
-            }
-        }
+    if !rule.sets.is_empty() {
+        return Err(Refusal::RuleSets);
     }
     Ok(())
 }

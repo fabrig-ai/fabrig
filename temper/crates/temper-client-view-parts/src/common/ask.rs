@@ -254,7 +254,12 @@ fn title_for(card: &Card, w: &Words, numbered: Word) -> Box<[u8]> {
             Requester::Person(_) | Requester::Deployment { .. } => {}
         }
     }
-    if let Some(page) = &card.page
+    if let Some(ReadValue::Escalation(held)) = &card.page {
+        let title = super::chat::task_row_title(&held.task.chip, w);
+        if !title.is_empty() {
+            return title;
+        }
+    } else if let Some(page) = &card.page
         && let Some(title) = super::inbox::task_title(page)
         && !title.is_empty()
     {
@@ -301,6 +306,8 @@ pub fn person_in_words(card: &Card) -> Option<&jig_client::contract::PersonTask>
         | ReadValue::Revisions(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Project(_)
         | ReadValue::Ended(_)
         | ReadValue::Me(_)

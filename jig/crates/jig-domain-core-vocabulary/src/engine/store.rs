@@ -1,7 +1,7 @@
 //! The engine's store port (`jig/docs/design/domain/engine/vocabulary.md`, 2.4 and 2.6).
 
 use crate::{
-    Key, OutputRecord, Record, TranscriptRow, TurnRecord, documents::deployment::StoreCensus, reads,
+    Key, OutputProcess, OutputRecord, Record, TranscriptRow, TurnRecord, documents::deployment::StoreCensus, reads,
     start::RestoreRange,
 };
 use alloc::boxed::Box;
@@ -52,6 +52,11 @@ pub enum Range {
     },
     Notes(notes::Range),
     Read(Box<reads::Range>),
+    Output {
+        read: OutputRead,
+        rows: u32,
+        bytes: u64,
+    },
     /// A page of the start's ordered walk, at the store's place.
     Start {
         ranges: Box<[RestoreRange]>,
@@ -62,8 +67,50 @@ pub enum Range {
 #[derive(Hash, Debug)]
 pub enum Answer {
     Rows(Rows),
+    Output(Box<OutputAnswer>),
     Cut { turn: TurnRecord, bytes: u64, more: bool },
     Failed(Failure),
+}
+
+/// A task's output log (jig/docs/design/protocol/store/output.md, 4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum OutputRead {
+    /// A task's processes, by attempt then process, past `after`.
+    Processes { task: u64, after: Option<(u64, u32)> },
+    /// One process's records, from its begin, end, or a cursor the component gave.
+    Page { task: u64, attempt: u64, process: u32, backwards: bool, after: Option<u64> },
+}
+
+impl OutputRead {
+    #[must_use]
+    pub const fn task(self) -> u64 {
+        match self {
+            Self::Processes { task, .. } | Self::Page { task, .. } => task,
+        }
+    }
+}
+
+/// The terminal of an output read (jig/docs/design/protocol/store/output.md, 4).
+#[derive(Hash, Debug)]
+pub enum OutputAnswer {
+    /// `gone`: the task's output log was dropped, its places kept.
+    Processes {
+        processes: Box<[OutputProcess]>,
+        next: Option<(u64, u32)>,
+        gone: bool,
+    },
+    Records {
+        records: Box<[OutputRecord]>,
+        next: Option<u64>,
+        span: (u64, u64),
+        process: OutputProcess,
+    },
+    /// The task has no output log: none was written, or it was dropped.
+    Gone,
+    /// The task has an output log, and no such process.
+    Missing,
+    /// The read could not give a whole, current record.
+    Unread,
 }
 
 #[derive(Hash, Debug)]

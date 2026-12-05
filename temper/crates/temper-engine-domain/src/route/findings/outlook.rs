@@ -63,20 +63,22 @@ fn repair(
 
 fn class_words(text: &mut List<u8>, judged: Option<class::Judgement>) {
     let Some(judged) = judged else {
-        append(text, b"asks you, even when away (no person to decide for)");
+        append(text, b"asks you, whatever your dial (no person to decide for)");
         return;
     };
     if judged.reach.decided() && !judged.room {
-        append(text, b"asks you, even when away (no room for a Decided-for-you row)");
+        append(text, b"asks you, whatever your dial (no room for a Decided-for-you row)");
         return;
     }
     let reach = judged.reach;
     let reply: &[u8] = if judged.decides() {
         b"agents decide, then tell you"
     } else if reach.class == Class::Ask {
-        b"asks you, unless you're away"
+        b"asks you, unless your dial is hands-off"
+    } else if reach.moved() {
+        b"asks you, as your dial is hands-on"
     } else {
-        b"asks you, even when away"
+        b"asks you, whatever your dial"
     };
     let because: &[u8] = if reach.reason == Reason::Always {
         b" (Asks: always)"

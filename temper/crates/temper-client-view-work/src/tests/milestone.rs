@@ -251,6 +251,8 @@ impl Harness {
                         | c::Read::Project { .. }
                         | c::Read::Notes { .. }
                         | c::Read::Waits { .. }
+                        | c::Read::Processes { .. }
+                        | c::Read::Output { .. }
                         | c::Read::Deployment => None,
                     };
                     value.map(|value| Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(value)) })

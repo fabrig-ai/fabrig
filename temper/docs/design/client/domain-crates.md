@@ -87,7 +87,7 @@ From the crate's history, `../draft/archive/crate-graph.md`, 5.2's first rule, a
   the root in 4, which section 3.1 moves.
 - **One graph today.** The pages take the root's `Domain` in 38 places and call its routes in 19:
   the readers' facts (`pages::home::facts` and its kin) take `&Domain`, and the acts that answer at
-  once (`pages::stop_asking`, `pages::team::hand`, the reconciliations) take `&mut Domain` and route
+  once (`pages::team::hand`, the reconciliations) take `&mut Domain` and route
   through the root. So the cut needs an interface (3.2).
 - **The vocabulary is not a crate of its own.** Addresses, limits, owners, keys, words, questions,
   drafts, views, sign-in lines and the public reader are about 2,400 lines; a crate of their own
@@ -156,8 +156,6 @@ pub trait Root {
     fn forge(&self) -> &forge::Side;
     fn forges(&self) -> &forge::forges::State;
     fn zone_minutes(&self) -> i32;
-    fn away_on(&self, project: u32, wall: skein_lib::Wall) -> bool;
-    fn away_shown(&self, project: u32, wall: skein_lib::Wall) -> bool;
 }
 /// What a page's act asks of the root's routes, at the point it asks
 /// (temper/docs/design/client/domain-crates.md, 3.2).
@@ -213,7 +211,7 @@ pub struct Parts<'a> {
   after its unwatch is routed).
 - **Turned down:** the fields the pages read moved into a struct of the pages' that `Domain` derefs
   to, which the routes can't borrow apart and which leaves the acts still needing the routes; the
-  functions that take the root moved up to it, which are most of `stop_asking` and `team::hand` and
+  functions that take the root moved up to it, which are most of `team::hand` and
   the facts the view calls at `pages::` paths; and requests queued for the root, which reorder.
 - **What the forge's side has of the root moves with it:** `forge::listed::playground` takes
   `&forge::Side` and its callers pass `root.forge()`; `forge::listed::setup` and `Setup` go to

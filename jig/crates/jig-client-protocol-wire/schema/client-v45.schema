@@ -782,7 +782,8 @@ record TaskSettings { task: u32 run: option u32 newest: u32 }
 record Talk { party: u64 opened: u64 last: u64 }
 record Session { first: u64 last: u64 }
 record UnreadWords { message: u64 by: Requester at: u64 seen: bool head: text 256 bytes: u32 }
-record Task { concluded: option Concluded talk: option Talk session: option Session  settings: option TaskSettings label: u32 flags: TaskFlags last_activity: u64 made: u64 waits_on: WaitsOn wait: option Wait nearest: option Nearest waits: list 32 Wait wait_count: u32 chip: Chip goal: option u64 priority: option u32 lineage_chips: bytes 16777216 inputs: bytes 16777216 project: u32 requester: Requester lineage: list 32 u64 spec: SpecificationDocument spec_revision: Revision person_revision: option Revision taken_by: option u64 instructions: option DocumentText wake: WakePolicy subscriptions: Subscriptions result_contract: TaskContractDocument dependencies: bytes 16777216 references: bytes 16777216 cut: bool resources: bytes 16777216 budget: Budget authority: AuthorityDocument tasks_left: u32 hold: option ChipHold proposals: list 32 ProposalKey activity: u64 changed: u64 acts: bytes 16777216 result: option TaskResult delegates: bytes 16777216 context: option TaskContext llm: option LlmChoice kept_account: option u32 run_wait: option TaskRunWait dependency_facts: list 32 Dependency unread: list 128 UnreadWords work: u64 = 0 recipe: option text 32 = none recipes: option WorkRecipes = none received: list 32 Wait = [] received_count: u32 = 0 }
+record OutputFrontier { attempt: u64 process: u32 length: u64 ended: bool }
+record Task { concluded: option Concluded talk: option Talk session: option Session  settings: option TaskSettings label: u32 flags: TaskFlags last_activity: u64 made: u64 waits_on: WaitsOn wait: option Wait nearest: option Nearest waits: list 32 Wait wait_count: u32 chip: Chip goal: option u64 priority: option u32 lineage_chips: bytes 16777216 inputs: bytes 16777216 project: u32 requester: Requester lineage: list 32 u64 spec: SpecificationDocument spec_revision: Revision person_revision: option Revision taken_by: option u64 instructions: option DocumentText wake: WakePolicy subscriptions: Subscriptions result_contract: TaskContractDocument dependencies: bytes 16777216 references: bytes 16777216 cut: bool resources: bytes 16777216 budget: Budget authority: AuthorityDocument tasks_left: u32 hold: option ChipHold proposals: list 32 ProposalKey activity: u64 changed: u64 acts: bytes 16777216 result: option TaskResult delegates: bytes 16777216 context: option TaskContext llm: option LlmChoice kept_account: option u32 run_wait: option TaskRunWait dependency_facts: list 32 Dependency unread: list 128 UnreadWords work: u64 = 0 recipe: option text 32 = none recipes: option WorkRecipes = none received: list 32 Wait = [] received_count: u32 = 0 output: option OutputFrontier = none }
 record ReadPosition { task: u64 through: u64 }
 record Tasks { rows: bytes 16777216 more: bool ended_mark: u64 live_tail: option fixed 32 = none }
 record EndedRows { rows: bytes 16777216 after: option Cursor cut: bool }
@@ -1167,7 +1168,26 @@ enum TaskTextField { specification, instructions, result }
 record ReadTaskText { task: u64 field: TaskTextField from: u64 }
 record TaskText { task: u64 field: TaskTextField from: u64 total: u64 next: option u64 words: text 65536 }
 record ReadWaits { project: u32 kind: option WaitKind party: option u64 due: option u64 after: option Cursor }
-enum Read { tasks: ReadTasks, me, task: ReadTask, proposal: ReadProposal, escalation: ReadEscalation, question: ReadQuestion, person_task: ReadPersonTask, result: ReadResult, ended: ReadEnded, history: ReadHistory, activity: ReadActivity, inbox: ReadInbox, spend: ReadSpend, project: ReadProject, notes: ReadNotes, deployment, turn: ReadTurn, settings, setting: ReadSetting, revision: ReadRevision, revisions: ReadRevisions, task_text: ReadTaskText, activity_beside: ReadActivityBeside, waits: ReadWaits, words: ReadWords }
+# A task's process output (client/domain/contract/output.md, 6).
+record ReadProcesses { task: u64 after: option Cursor }
+enum OutputFrom { start, end, after: Cursor, before: Cursor }
+record ReadOutput { task: u64 attempt: u64 process: u32 from: OutputFrom }
+record OutputExited { code: u8 }
+record OutputSignalled { signal: u8 }
+enum OutputEnding { exited: OutputExited, signalled: OutputSignalled, deadline, cancelled }
+record OutputEnd { ending: OutputEnding ended: u64 read: u64 dropped: u64 }
+record OutputProcess { attempt: u64 process: u32 label: text 256 started: u64 length: u64 gaps: u64 end: option OutputEnd }
+record ProcessPage { processes: list 32 OutputProcess after: option Cursor gone: bool }
+enum OutputPipe { stdout, stderr }
+record OutputRun { pipe: OutputPipe length: u32 }
+record OutputBegin { label: text 256 started: u64 }
+record OutputChunk { bytes: bytes 1048576 runs: list 65536 OutputRun }
+record OutputGap { bytes: u64 }
+enum OutputPart { begin: OutputBegin, chunk: OutputChunk, gap: OutputGap, end: OutputEnd }
+record OutputRecord { at: u64 part: OutputPart }
+record OutputPage { process: OutputProcess records: list 32 OutputRecord before: option Cursor after: Cursor }
+
+enum Read { tasks: ReadTasks, me, task: ReadTask, proposal: ReadProposal, escalation: ReadEscalation, question: ReadQuestion, person_task: ReadPersonTask, result: ReadResult, ended: ReadEnded, history: ReadHistory, activity: ReadActivity, inbox: ReadInbox, spend: ReadSpend, project: ReadProject, notes: ReadNotes, deployment, turn: ReadTurn, settings, setting: ReadSetting, revision: ReadRevision, revisions: ReadRevisions, task_text: ReadTaskText, activity_beside: ReadActivityBeside, waits: ReadWaits, words: ReadWords, processes: ReadProcesses, output: ReadOutput }
 record BeyondRefused { value: Refusal }
 enum Beyond { proposed: BeyondProposed, refused: BeyondRefused }
 record AdmissionBounded { within: Bounds beyond: Beyond }
@@ -1184,7 +1204,7 @@ record Restore { revision: u32 reason: text 65536 }
 record ReadLists { provider: u32 }
 record ReissueService { party: u64 }
 enum Ask { message: Message, answer: Answer, take: Take, hand_back: HandBack, decide: Decide, release: Release, amend: boxed Amend, stop: Stop, cancel: Cancel, move_task: Move, seen: Seen, edit_note: EditNote, delete_note: DeleteNote, change_policy: ChangePolicy, set_roles: SetRoles, make_service: MakeService, set_pool: SetPool, compound: Compound, create: Create, propose: Propose, withdraw: Withdraw, sign_in: AskSignIn, sign_out: AskSignOut, account_change: AskAccountChange, rename: Rename, make_project: MakeProject, change_settings: ChangeSettings, move_to_newest: MoveToNewest, lift: Lift, remove_project: RemoveProject, restore: Restore, set_visibility: SetVisibility, change_model: ChangeModel, read_lists: ReadLists, talk: Message, leave: Leave, conclude: Conclude, delegate: Delegate, pause_worker: PauseWorker, reissue_service: ReissueService, measure: Measure, set_budgets: SetBudgets }
-enum ReadValue { tasks: TaskPage, project: Project, ended: boxed Ended, me: Me, task: Task, proposal: Proposal, escalation: Escalation, question: Question, person_task: PersonTask, result: ResultDocument, ended_page: EndedPage, history: HistoryPage, activity: ActivityPage, inbox: InboxPage, spend: SpendPage, notes: NotePage, deployment: Deployment, turn: ArchivedTurn, settings: SettingsDocument, setting: SettingDocument, revision: ReadRevisionAnswer, revisions: RevisionsPage, task_text: TaskText, waits: WaitPage, words: Words }
+enum ReadValue { tasks: TaskPage, project: Project, ended: boxed Ended, me: Me, task: Task, proposal: Proposal, escalation: Escalation, question: Question, person_task: PersonTask, result: ResultDocument, ended_page: EndedPage, history: HistoryPage, activity: ActivityPage, inbox: InboxPage, spend: SpendPage, notes: NotePage, deployment: Deployment, turn: ArchivedTurn, settings: SettingsDocument, setting: SettingDocument, revision: ReadRevisionAnswer, revisions: RevisionsPage, task_text: TaskText, waits: WaitPage, words: Words, processes: ProcessPage, output: OutputPage }
 record SummaryName { name: bytes 32 count: u32 mark: u8 = 0 }
 record SummaryWhom { value: Whom }
 enum SummaryOn { whom: SummaryWhom, sign_off, other }

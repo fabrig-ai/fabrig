@@ -942,11 +942,7 @@ fn large_ci_trees(base_ci: bool, head_ci: bool, path: &[u8]) -> Trees {
 fn the_rule_budget_does_not_spend_temper_completeness() {
     for (reads, temper_whole) in [(6, true), (5, false)] {
         let mut d = fixture(first(), Way::Queue, b"main");
-        standing::set_path_class(&mut d, b"docs/**");
-        let mut rule = standing::rule();
-        rule.sets = Box::new([1]);
-        rule.enforce = false;
-        standing::keep(&mut d, 5, 2, rule);
+        standing::hold_way_path_rule(&mut d, b"docs/**");
         let mut trees = Trees::new();
         for (tip, mode_change) in [(BASE, 1_u8), (HEAD, 2_u8)] {
             let hooks = trees.intern(Box::new([blob(b"finish", mode_change, 0o100_644)]));

@@ -132,7 +132,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 434;
+pub const N: usize = 424;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -404,18 +404,6 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "changes-one", world: Reference, address: Address::Changes { project: 1 }, then: Shown },
         Sample { name: "changes-landed-only", world: Reference, address: Address::Changes { project: 1 }, then: Shown },
         Sample {
-            name: "rail-away-off",
-            world: FirstRun { step: 7 },
-            address: Address::Home { project: 1 },
-            then: Shown,
-        },
-        Sample {
-            name: "rail-away-on",
-            world: FirstRun { step: 7 },
-            address: Address::Home { project: 1 },
-            then: Shown,
-        },
-        Sample {
             name: "home-decided",
             world: FirstRun { step: 7 },
             address: Address::Home { project: 1 },
@@ -445,30 +433,9 @@ pub fn samples() -> [Sample; N] {
             address: Address::Inbox { filter: Filter::ALL },
             then: Shown,
         },
-        Sample { name: "home-away", world: FirstRun { step: 7 }, address: Address::Home { project: 1 }, then: Shown },
-        Sample {
-            name: "home-away-quiet",
-            world: FirstRun { step: 7 },
-            address: Address::Home { project: 1 },
-            then: Shown,
-        },
-        Sample {
-            name: "home-away-overturned",
-            world: FirstRun { step: 7 },
-            address: Address::Home { project: 1 },
-            then: Shown,
-        },
-        Sample {
-            name: "home-away-one",
-            world: FirstRun { step: 7 },
-            address: Address::Home { project: 1 },
-            then: Shown,
-        },
         Sample { name: "all-home", world: World::WholeStory, address: Address::AllHome, then: Shown },
         Sample { name: "all-home-nothing-new", world: World::WholeStory, address: Address::AllHome, then: Shown },
         Sample { name: "all-home-one-project", world: World::WholeStory, address: Address::AllHome, then: Shown },
-        Sample { name: "all-home-away", world: World::WholeStory, address: Address::AllHome, then: Shown },
-        Sample { name: "all-home-away-on", world: World::WholeStory, address: Address::AllHome, then: Shown },
         Sample { name: "night-all-home", world: World::WholeStory, address: Address::AllHome, then: Shown },
         Sample { name: "home-step-pair", world: Solo, address: Address::Home { project: 1 }, then: Shown },
         Sample { name: "home-step-team", world: Solo, address: Address::Home { project: 1 }, then: Shown },
@@ -939,18 +906,6 @@ pub fn samples() -> [Sample; N] {
         },
         Sample { name: "needs-proposal", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
         Sample {
-            name: "needs-stop-asking",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-stop-asking-set",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample {
             name: "needs-why",
             world: Solo,
             address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
@@ -1366,8 +1321,6 @@ fn special_mockup(name: &str) -> Option<String> {
         "team-hand" | "team-role" | "night-team-role" => return Some("../whole-story/team.html".to_owned()),
         "all-home"
         | "all-home-nothing-new"
-        | "all-home-away"
-        | "all-home-away-on"
         | "all-home-one-project"
         | "night-all-home"
         | "home-step-stock"
@@ -1381,7 +1334,7 @@ fn special_mockup(name: &str) -> Option<String> {
             return Some("../web/whole-story/how.html".to_owned());
         }
         "accounts-added" | "accounts-renewed" => return Some("accounts.html?world=reference&bare".to_owned()),
-        "home-decided" | "home-away" | "home-away-one" | "home-away-overturned" | "home-away-quiet" => {
+        "home-decided" => {
             return Some("../greenfield/home.html".to_owned());
         }
         "changes" | "changes-one" | "changes-empty" => return Some("changes.html".to_owned()),
@@ -1894,7 +1847,7 @@ pub fn domain(sample: &Sample) -> Domain {
     if sample.world == World::WholeStory || sample.name.starts_with("home-step-") {
         return crate::worlds::whole_story_world(sample.name, sample.address.clone());
     }
-    if sample.name.starts_with("home-") || matches!(sample.name, "rail-away-on" | "rail-away-off") {
+    if sample.name.starts_with("home-") {
         return home_domain(sample.name);
     }
     if sample.name.starts_with("goals-") || sample.name.starts_with("goal-") {
@@ -2660,28 +2613,13 @@ fn home_domain(name: &str) -> Domain {
     use jig_client::{Down, Latest, Up, Watchable};
     use skein_lib::List;
     use temper_client_protocol_wire::{self as wire, v1 as w};
-    let away_sample = matches!(name, "rail-away-on" | "rail-away-off");
-    let home_away = matches!(
-        name,
-        "home-decided"
-            | "needs-decided"
-            | "needs-decided-project"
-            | "home-away"
-            | "home-away-one"
-            | "home-away-overturned"
-            | "home-away-quiet"
-    );
+    let with_decisions = matches!(name, "home-decided" | "needs-decided" | "needs-decided-project");
     let needs_decided = matches!(name, "needs-decided" | "needs-decided-project");
     let needs_project = name == "needs-decided-project";
-    let away_name = name;
-    let status_name = if away_sample { "home-morning" } else { name };
+    let status_name = name;
     let name = match name {
-        "rail-away-on" | "rail-away-off" => "home-morning",
-        "home-decided" | "needs-decided" | "needs-decided-project" | "home-away-quiet" => "home-one-need",
-        "home-away"
-        | "home-away-one"
-        | "home-away-overturned"
-        | "home-last-landed"
+        "home-decided" | "needs-decided" | "needs-decided-project" => "home-one-need",
+        "home-last-landed"
         | "home-computed"
         | "home-last-looked-none"
         | "home-landing-none"
@@ -2704,8 +2642,8 @@ fn home_domain(name: &str) -> Domain {
     let mut projects = List::with_capacity(1);
     projects.push(me.projects.get(0).expect("Hello project").clone()).expect("one project");
     me.projects = projects;
-    if home_away {
-        me.projects.get_mut(0).expect("Away project").name = home_text("fabrig");
+    if with_decisions {
+        me.projects.get_mut(0).expect("Decided project").name = home_text("fabrig");
     }
     if needs_decided && !needs_project {
         let mut other = me.projects.get(0).expect("first project").clone();
@@ -2765,7 +2703,6 @@ fn home_domain(name: &str) -> Domain {
     ] {
         step(&mut root, Event::Client { event }, &mut out);
     }
-    let mut away_watch = None;
     let mut decided_watches = List::with_capacity(2);
     let everyday = matches!(
         name,
@@ -2874,8 +2811,8 @@ fn home_domain(name: &str) -> Domain {
                         panel.project = subject.project;
                         wire::changes_panel(&panel)
                     }
-                    w::Watch::Status(_) => match if home_away {
-                        Some(crate::worlds::home_away_status())
+                    w::Watch::Status(_) => match if with_decisions {
+                        Some(crate::worlds::decided_status())
                     } else if status_name == "home-morning" {
                         Some(morning_status())
                     } else {
@@ -2905,8 +2842,7 @@ fn home_domain(name: &str) -> Domain {
                             .expect("measured trial bytes");
                         writer.finish()
                     }
-                    w::Watch::Away if home_away => crate::worlds::home_away_record(away_name),
-                    w::Watch::Decided(subject) if home_away => {
+                    w::Watch::Decided(subject) if with_decisions => {
                         decided_watches.push((watch, subject.project)).expect("two decided projects");
                         continue;
                     }
@@ -2916,12 +2852,8 @@ fn home_domain(name: &str) -> Domain {
                         asked: List::with_capacity(0),
                         cut: false,
                     }),
-                    w::Watch::Away if away_sample => {
-                        away_watch = Some(watch);
-                        crate::worlds::away_record(away_name == "rail-away-off")
-                    }
                     w::Watch::Devices
-                    | w::Watch::Away
+                    | w::Watch::Dial
                     | w::Watch::Change(_)
                     | w::Watch::Landing(_)
                     | w::Watch::Landings(_)
@@ -3074,10 +3006,6 @@ fn home_domain(name: &str) -> Domain {
             }
             Down::Read { read, what: jig_client::Readable::Family { record, .. } } => {
                 let value = match &wire::decode_reading(&record.bytes, &w::CEILINGS).expect("Home read").read {
-                    w::Read::Setting(setting) if setting.kind == 8 => {
-                        crate::worlds::project_classes(&mut root, read, &mut out);
-                        continue;
-                    }
                     w::Read::Deployment => Some(wire::deployment_answer(&w::DeploymentAnswer {
                         push: None,
                         welcome: true,
@@ -3167,14 +3095,11 @@ fn home_domain(name: &str) -> Domain {
     if matches!(name, "home-add-repository-sheet" | "home-add-repository-copies") {
         crate::worlds::home_add_sheet(&mut root, name == "home-add-repository-copies");
     }
-    if home_away {
+    if with_decisions {
         assert!(!decided_watches.is_empty(), "Decided watch");
         for (watch, project) in decided_watches.into_boxed() {
-            crate::worlds::home_away_deliveries(&mut root, watch, away_name, project);
+            crate::worlds::decided_deliveries(&mut root, watch, status_name, project);
         }
-    }
-    if away_sample {
-        crate::worlds::rail_away_toggle(&mut root, away_watch.expect("Away watch"), away_name == "rail-away-on");
     }
     root
 }

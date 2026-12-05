@@ -67,7 +67,6 @@ contract = "verdict"
 struct Room {
     shapes: [Template; 3],
     deployment: [(Name, u32); 4],
-    classes: Classes,
 }
 
 impl Room {
@@ -114,7 +113,6 @@ impl Room {
                 (name(b"goal"), GOAL),
                 (name(b"chat"), CHAT),
             ],
-            classes: Classes::stock(),
         }
     }
 
@@ -126,7 +124,6 @@ impl Room {
             source: name(b"stock at temper-engine VERSION"),
             revision: 0,
             questions: Questions::Up,
-            classes: &self.classes,
             values,
             charters: &[],
             composed: &[],
@@ -252,7 +249,7 @@ contract = 'change'";
     ] {
         let way = read_way(b"fast", file).unwrap();
         let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
-        let offer = capture_delegate_exit(&way, &work, Box::default()).unwrap();
+        let offer = capture_delegate_exit(&way, &work, Box::default(), None).unwrap();
         assert_eq!((offer.spend, offer.prompt.as_ref()), (budget, prompt));
         assert!(offer.recipe.is_empty() && offer.recipe_digest.is_some());
     }
@@ -280,7 +277,7 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
     .unwrap();
     let hand = stock(b"change");
     let hand_work = resolve(&room.input(&hand.name, &WorkValues::EMPTY), &hand).unwrap();
-    let hand = capture_delegate_exit(&hand, &hand_work, Box::default()).unwrap();
+    let hand = capture_delegate_exit(&hand, &hand_work, Box::default(), None).unwrap();
     let milestone = stock(b"milestone");
     let milestone_work = resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).unwrap();
     let goals = Box::new([OfferGoal {
@@ -291,7 +288,7 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
         budget_line: Some(4),
         words: name(b"Reshape the store."),
     }]);
-    let milestone = capture_delegate_exit(&milestone, &milestone_work, goals).unwrap();
+    let milestone = capture_delegate_exit(&milestone, &milestone_work, goals, None).unwrap();
 
     for (offer, expected) in [
         (land, "It lands after CI, once up to date."),
@@ -307,13 +304,66 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
 }
 
 #[test]
+fn a_milestone_prompt_names_what_lands_first() {
+    use temper_engine_domain_forge_vocabulary::{OfferGoal, OfferLanding};
+    use temper_engine_domain_ways::{ChangeResolving, CharterNames, capture_delegate_exit, capture_landing_exit};
+
+    let room = Room::new();
+    let input = room.input(b"land", &WorkValues::EMPTY);
+    let land = capture_landing_exit(
+        &ChangeResolving {
+            ways: input.ways,
+            stock: input.stock,
+            questions: input.questions,
+            values: input.values,
+            charters: CharterNames { project: input.charters, composed: input.composed, deployment: input.deployment },
+        },
+        &stock(b"land"),
+        input.revision,
+        input.text_bytes,
+    )
+    .unwrap();
+    let stock_landing = OfferLanding { way: land.way, recipe: land.recipe, spend: land.spend };
+    let mut at_once = read_change(&stock_landing.recipe).unwrap();
+    at_once.landing.ci = false;
+    at_once.landing.up_to_date = false;
+    let at_once = OfferLanding { recipe: temper_protocol_temper_dir::write_change(&at_once), ..stock_landing.clone() };
+
+    let milestone = stock(b"milestone");
+    let work = resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).unwrap();
+    let order: [(&[u8], &[&[u8]]); 3] = [(b"shape", &[]), (b"reads", &[b"shape"]), (b"pages", &[b"shape", b"reads"])];
+    let goals: Box<[OfferGoal]> = order
+        .into_iter()
+        .map(|(goal, after)| OfferGoal {
+            name: name(goal),
+            title: name(goal),
+            after: after.iter().copied().map(name).collect(),
+            budget: 2_000,
+            budget_line: None,
+            words: name(goal),
+        })
+        .collect();
+    let work_prompt = "Its goals: shape; reads, after shape; pages, after shape and reads. Each goal lands after CI, once up to date. It may spend up to 60.";
+    for (landing, opening) in [
+        (Some(stock_landing), "First this lands after CI, once up to date; then the work starts. "),
+        (Some(at_once), "First this lands at once; then the work starts. "),
+        (None, ""),
+    ] {
+        let offer = capture_delegate_exit(&milestone, &work, goals.clone(), landing.clone()).unwrap();
+        assert_eq!(offer.prompt.as_ref(), format!("{opening}{work_prompt}").as_bytes());
+        assert_eq!(offer.landing, landing);
+    }
+}
+
+#[test]
 fn a_delegate_digest_pins_resolved_recipe_changes_not_the_catalogue_location() {
     use temper_engine_domain_ways::capture_delegate_exit;
     let room = Room::new();
     let way = stock(b"change");
     let mut inputs = room.input(&way.name, &WorkValues::EMPTY);
-    let captured =
-        |inputs: &Resolving<'_>| capture_delegate_exit(&way, &resolve(inputs, &way).unwrap(), Box::default()).unwrap();
+    let captured = |inputs: &Resolving<'_>| {
+        capture_delegate_exit(&way, &resolve(inputs, &way).unwrap(), Box::default(), None).unwrap()
+    };
     let before = captured(&inputs);
     assert!(before.recipe_digest.is_some());
     inputs.revision = 14;
@@ -395,7 +445,7 @@ freshness = "clean"
         assert_eq!(recipe(&work, agent).template.executor, RecipeExecutor::Agent(RecipeCharter::Deployment(number)));
         assert!(recipe(&work, agent).parameters.is_empty());
     }
-    assert_eq!(text(&work.recipes.parameters, WORK_CLASSES), write_classes(&room.classes).as_ref());
+    assert_eq!(text(&work.recipes.parameters, WORK_CLASSES), write_classes(&Classes::stock()).as_ref());
     assert_eq!(text(&work.recipes.parameters, WORK_LANDING), b"[landing]\nci = true\napprovals = []\n");
 
     let milestone = stock(b"milestone");
@@ -579,7 +629,7 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
     let empty = Classes { items: Box::default(), sets: Box::default() };
     assert_eq!(classes, write_classes(&empty).as_ref());
     assert!(
-        read_classes(classes).unwrap().items.iter().all(|item| item.class == Class::AskAway && item.words.is_empty())
+        read_classes(classes).unwrap().items.iter().all(|item| item.class == Class::MustAsk && item.words.is_empty())
     );
     let copy = recipe(&work, b"chat");
     assert_eq!(copy.template.executor, RecipeExecutor::Agent(RecipeCharter::Deployment(CHAT)));
@@ -738,23 +788,25 @@ fn change_text_keeps_the_producer_and_gate_recipes_models_by_name() {
 }
 
 #[test]
-fn classes_follow_way_then_defaults_then_kind_eight_without_the_floor() {
-    use temper_protocol_reaches::{Item, PathSet};
+fn classes_follow_way_then_defaults_then_stock_without_the_floor() {
     let room = Room::new();
-    let input_classes = Classes {
-        items: Box::new([
-            Item { subject: Subject::Kind(Kind::Wording), words: name(b""), class: Class::Decide, act: None },
-            Item { subject: Subject::Set(1), words: name(b"docs / conventions"), class: Class::Ask, act: None },
-        ]),
-        sets: Box::new([PathSet { number: 1, name: name(b"docs"), patterns: Box::new([name(b"docs/**")]) }]),
-    };
-    let defaults = read_ways_toml(b"offer = [\"release\"]\n[defaults.reaches]\nwording = \"ask\"\n").unwrap();
+    let defaults = read_ways_toml(
+        b"offer = ['release']
+[defaults.reaches]
+wording = 'ask'
+[[defaults.sets]]
+name = 'docs'
+patterns = ['docs/**']
+reaches = 'must-ask'
+",
+    )
+    .unwrap();
     let charter_names = project_charters();
     let composed_keys = composed();
     for (way_classes, use_defaults, expected) in [
         ("", false, Class::Decide),
         ("", true, Class::Ask),
-        ("[reaches]\n", true, Class::AskAway),
+        ("[reaches]\n", true, Class::MustAsk),
         ("[reaches]\nwording = \"decide\"\n", true, Class::Decide),
     ] {
         let way = read_way(b"release", [PROJECT, way_classes].concat().as_bytes()).unwrap();
@@ -762,7 +814,6 @@ fn classes_follow_way_then_defaults_then_kind_eight_without_the_floor() {
             &Resolving {
                 ways: use_defaults.then_some(&defaults),
                 stock: false,
-                classes: &input_classes,
                 charters: &charter_names,
                 composed: &composed_keys,
                 ..room.input(&way.name, &WorkValues::EMPTY)
@@ -773,17 +824,13 @@ fn classes_follow_way_then_defaults_then_kind_eight_without_the_floor() {
         let classes = read_classes(text(&work.recipes.parameters, WORK_CLASSES)).unwrap();
         assert_eq!(classes.class_of(Subject::Kind(Kind::Wording)), expected, "{way_classes:?}, {use_defaults}");
         assert!(classes.sets.is_empty());
-        assert_eq!(classes.items.len(), 7);
+        assert_eq!(classes.items.len(), if use_defaults { 7 } else { Classes::stock().items.len() });
     }
 }
 
 #[test]
-fn sparse_kind_eight_preserves_twenty_narrows_only_in_work_records() {
+fn work_records_keep_twenty_narrows_from_older_starts() {
     use temper_protocol_reaches::{ITEMS, Item};
-    let room = Room::new();
-    let way = read_way(b"release", PROJECT.as_bytes()).unwrap();
-    let charters = project_charters();
-    let keys = composed();
     let classes = Classes {
         items: (0..ITEMS)
             .map(|index| Item {
@@ -795,21 +842,11 @@ fn sparse_kind_eight_preserves_twenty_narrows_only_in_work_records() {
             .collect(),
         sets: Box::default(),
     };
-    let work = resolve(
-        &Resolving {
-            stock: false,
-            classes: &classes,
-            charters: &charters,
-            composed: &keys,
-            ..room.input(&way.name, &WorkValues::EMPTY)
-        },
-        &way,
-    )
-    .unwrap();
-    let text = text(&work.recipes.parameters, WORK_CLASSES);
+    let bytes = write_classes(&classes);
+    let text = bytes.as_ref();
     let resolved = read_classes(text).unwrap();
     let (kinds, narrows) = resolved.items.split_at(7);
-    assert!(kinds.iter().all(|kind| kind.words.is_empty() && kind.class == Class::AskAway));
+    assert!(kinds.iter().all(|kind| kind.words.is_empty() && kind.class == Class::MustAsk));
     assert_eq!(narrows, classes.items.as_ref());
     assert_eq!(write_classes(&resolved).as_ref(), text);
 

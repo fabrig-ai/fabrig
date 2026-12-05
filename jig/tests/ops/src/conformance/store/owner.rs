@@ -16,6 +16,7 @@ pub(super) fn point(store: &Store, range: &engine::Range) -> engine::Answer {
         }
         engine::Range::Start { .. }
         | engine::Range::Read(_)
+        | engine::Range::Output { .. }
         | engine::Range::Window { .. }
         | engine::Range::Notes(_) => {
             unreachable!("not a point load")

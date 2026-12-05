@@ -7,7 +7,7 @@ pub use super::api::{summary_to_domain, summary_to_record};
 pub use super::api::{write_to_domain, write_to_record};
 pub use super::application::{core_refused_to_domain, core_refused_to_record};
 pub use super::application::{several_repositories_to_domain, several_repositories_to_record};
-pub use super::away::{reach_to_domain, reach_to_record};
+pub use super::away::{class_subject_to_domain, class_subject_to_record, reach_to_domain, reach_to_record};
 pub use super::change::{
     authority_hold_to_domain, authority_hold_to_record, delegate_ref_to_domain, delegate_ref_to_record,
     landing_below_to_domain, landing_below_to_record, llm_choice_to_domain, llm_choice_to_record, route_to_domain,

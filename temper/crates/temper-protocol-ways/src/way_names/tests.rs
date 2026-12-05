@@ -354,7 +354,7 @@ fn samples(place: Place) -> &'static [Sample] {
             const {
                 &[sample(
                     "offer = ['example']\n[[defaults.sets]]\n",
-                    &["!name = 'docs'\n!patterns = ['docs/**']\n"],
+                    &["!name = 'docs'\n!patterns = ['docs/**']\nreaches = 'must-ask'\n"],
                     "",
                 )]
             }

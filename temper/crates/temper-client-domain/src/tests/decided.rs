@@ -23,7 +23,8 @@ pub(super) fn decision(number: u32, at: u64) -> w::Decision {
             under: 0,
             sets: 0,
             matched: 0,
-            away: false,
+            dial: w::ReachDial::AsSet,
+            words: Box::default(),
         },
         facts: Some(w::DecidedTask { title: b"A useful task title".as_slice().into(), milestone: None, ended: None }),
         answered: None,
@@ -131,5 +132,25 @@ fn a_refused_or_ended_watch_is_no_rows() {
             crate::pages::home::facts(&root, f::PROJECT, Wall::EPOCH).decided.is_none(),
             "late delivery stays ended"
         );
+    }
+}
+
+#[test]
+fn limits_requests_settings_and_raises_the_focus_count() {
+    use crate::{Action, Address, Event, Request, pages};
+    let limits = super::fixtures::limits();
+    let mut root = crate::new(&limits, 1);
+    let mut out = skein_lib::Queue::uncapped();
+    assert_eq!(root.pages().limits_focus(), 0);
+    for count in 1..=2 {
+        crate::step(
+            &mut root,
+            &super::fixtures::env(&limits),
+            Event::Act { action: Action::Pages(pages::Act::Decided(pages::decided::Act::Limits { project: 17 })) },
+            &mut out,
+        );
+        assert_eq!(out.pop(), Some(Request::Show { address: Address::Settings { project: 17 }, replace: false }));
+        assert!(out.is_empty());
+        assert_eq!(root.pages().limits_focus(), count);
     }
 }

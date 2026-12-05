@@ -3,8 +3,9 @@ use skein_ui::{Act, Role};
 use temper_client_domain::{self as d, Address, ChatsFilter};
 
 pub(super) use super::fixtures::home::{
-    ChatFixture, NeedsFixture, STATUS_MINUTE, STATUS_NOW, StatusFixture, away_fixture, away_home, default_away,
-    deliver, drive, forge_rows, home_documents_with_status, home_limits, overturn_answer, settle_home, status_parts,
+    ChatFixture, NeedsFixture, STATUS_MINUTE, STATUS_NOW, StatusFixture, decided_home, decisions_fixture,
+    default_decided, deliver, drive, forge_rows, home_documents_with_status, home_limits, overturn_answer, settle_home,
+    status_parts,
 };
 
 const UNKNOWN: u32 = 99;
@@ -1396,7 +1397,7 @@ fn status_home(parts: w::ProjectStatus, answered: bool, beginning: bool, goals: 
         goals,
         shown: goals,
         goal_rows: None,
-        away: None,
+        decisions: None,
     };
     home_documents_with_status(
         forge_rows(true),
@@ -1676,7 +1677,7 @@ fn beginning_with_goals() -> d::Domain {
         goals: true,
         shown: false,
         goal_rows: None,
-        away: None,
+        decisions: None,
     };
     home_documents_with_status(
         forge_rows(true),
@@ -2135,99 +2136,13 @@ fn home_add_waits_for_kept_and_reports_forge_refusals_in_both_shells() {
     }
 }
 
-#[test]
-fn the_kicker_reads_since_to_now() {
-    let root = default_away(away_fixture(4));
-    for browser in [false, true] {
-        assert_eq!(kicker(&root, browser).as_ref(), "While you were away · Sun 23:10 to now".as_bytes());
-    }
-}
-#[test]
-fn the_kicker_reads_since_to_its_end_once_off() {
-    for until in [false, true] {
-        let mut away = away_fixture(1);
-        let mut spell = away.spell.take().unwrap();
-        let end = STATUS_NOW - 10 * STATUS_MINUTE;
-        if until {
-            spell.until = Some(end);
-        } else {
-            spell.off = Some(end);
-        }
-        away.spell = Some(spell);
-        let root = default_away(away);
-        for browser in [false, true] {
-            assert_eq!(kicker(&root, browser).as_ref(), "While you were away · Sun 23:10 to Sun 23:50".as_bytes());
-        }
-    }
-}
-#[test]
-fn the_everyday_kicker_with_rows_and_no_spell() {
-    let mut away = away_fixture(1);
-    away.spell = None;
-    let root = default_away(away);
-    for browser in [false, true] {
-        assert_eq!(kicker(&root, browser).as_ref(), "Monday, 00:00 · your last sitting ended 9 hours ago".as_bytes());
-    }
-}
-#[test]
-fn the_headline_says_landed_then_decided() {
-    for (count, landed, headline) in [
-        (4, 58, "57 pieces of work landed. Four things were decided for you."),
-        (10, 2, "One piece of work landed. 10 things were decided for you."),
-    ] {
-        let mut parts = status_parts();
-        parts.main = landed;
-        parts.landed = landed.saturating_add(12);
-        let root = away_home(away_fixture(count), false, &[], parts);
-        for browser in [false, true] {
-            main_find(status_view(&root, browser).tree(), Role::Heading { level: 1 }, headline.as_bytes());
-        }
-    }
-}
-#[test]
-fn none_for_no_changes() {
-    for delivered in [false, true] {
-        let mut away = away_fixture(4);
-        if !delivered {
-            away.spell = None;
-        }
-        let mut parts = status_parts();
-        parts.landed = 5;
-        parts.main = 1;
-        let root = away_home(away, false, &[], parts);
-        main_find(
-            status_view(&root, true).tree(),
-            Role::Heading { level: 1 },
-            if delivered {
-                b"Four things were decided for you."
-            } else {
-                b"The last piece of work landed 6 minutes ago."
-            },
-        );
-    }
-}
-#[test]
-fn one_thing_was_decided() {
-    let root = default_away(away_fixture(1));
-    for browser in [false, true] {
-        main_find(
-            status_view(&root, browser).tree(),
-            Role::Heading { level: 1 },
-            b"2 pieces of work landed. One thing was decided for you.",
-        );
-    }
-}
 #[expect(clippy::too_many_lines, reason = "the fixture delivers the related findings and needs watches together")]
-fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool, away: bool) -> d::Domain {
+fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool) -> d::Domain {
     use jig_client::{Down, Up, Watchable};
     use temper_client_protocol_wire as wire;
     let objects = if question { &QUESTIONS[..1] } else { &QUESTIONS[..0] };
-    let mut spell = away_fixture(0);
-    if !away {
-        spell.spell = None;
-    }
     let (mut root, standing) = if let Address::Home { .. } = address {
-        let mut root = away_home(spell, false, objects, status_parts());
+        let mut root = decided_home(List::with_capacity(0), false, objects, status_parts());
         let mut leaving =
             drive(&mut root, d::Event::Went { place: d::Place::Address(Address::Settings { project: f::PROJECT }) });
         settle_home(&mut root, &mut leaving, None, None, None);
@@ -2350,7 +2265,7 @@ fn finding_sentences_follow_the_open_cards_on_all_home_and_needs() {
         ([2, 4, 5], true, false, "11+ things need you."),
     ] {
         for address in [Address::AllHome, Address::Inbox { filter: d::address::Filter::ALL }] {
-            let root = finding_home(address.clone(), counts, cut, question, false);
+            let root = finding_home(address.clone(), counts, cut, question);
             for browser in [false, true] {
                 if !browser && address == (Address::Inbox { filter: d::address::Filter::ALL }) {
                     continue; // The terminal's inbox keeps its own heading, not Needs you's intro.
@@ -2377,7 +2292,7 @@ fn all_home_needs_heads_count_findings_by_severity_in_both_shells() {
     ] {
         {
             let address = Address::AllHome;
-            let root = finding_home(address.clone(), counts, false, true, false);
+            let root = finding_home(address.clone(), counts, false, true);
             for browser in [false, true] {
                 let view = status_view(&root, browser);
                 assert!(
@@ -2583,7 +2498,7 @@ fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
         for name in [b"Needs you".as_slice(), b"Decided for you", b"Where things stand"] {
             assert!(f::find(tree, Role::Region, name).is_none());
         }
-        assert_action(&mut view, Role::Link, b"Tasks", PageAct::Go { address: TASKS_ADDRESS });
+        assert_action(&mut view, Role::Link, b"Tasks", PageAct::Go { address: tasks_address() });
         let terminal = home_view_at(&root, false, wall);
         let printed = printed(&terminal);
         contains(&printed, "Brief");
@@ -2662,7 +2577,7 @@ fn progress_home(status: Option<w::ProjectStatus>, goals: &[c::TaskLine], change
                 },
             },
         }),
-        away: None,
+        decisions: None,
     };
     let (mut root, _) = home_documents_with_status(
         forge_rows(true),
@@ -3082,9 +2997,8 @@ fn latest_home() -> d::Domain {
     };
     let changes =
         w::ChangesPanel { landed_default: List::from_boxed(Box::new([save, form, foot])), ..f::home::empty_changes() };
-    let mut decided = away_fixture(ONE_START);
-    decided.spell = None;
-    let start = decided.rows.get_mut(0).expect("one start");
+    let mut decided = decisions_fixture(ONE_START);
+    let start = decided.get_mut(0).expect("one start");
     start.goal = Some(LINK_GOAL);
     start.goal_title = Some(b"Sign-in by link".as_slice().into());
     start.at = AT_1807;
@@ -3095,7 +3009,7 @@ fn latest_home() -> d::Domain {
         goals: false,
         shown: false,
         goal_rows: None,
-        away: Some(decided),
+        decisions: Some(decided),
     };
     let (mut root, _) =
         home_documents_with_status(forge_rows(true), true, true, None, None, Some(&[]), true, Some(&fixture));
@@ -3614,7 +3528,9 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
 }
 
 const WORK_ADDRESS: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
-const TASKS_ADDRESS: Address = Address::Tasks { project: f::PROJECT, task: None };
+fn tasks_address() -> Address {
+    Address::Tasks { project: f::PROJECT, task: None, view: d::address::TasksView::all() }
+}
 
 fn work_tile_root(goals: &[c::TaskLine], objects: &[c::ObjectKey]) -> d::Domain {
     let fixture = StatusFixture {
@@ -3632,7 +3548,7 @@ fn work_tile_root(goals: &[c::TaskLine], objects: &[c::ObjectKey]) -> d::Domain 
                 ended: c::EndedGroup::None,
             },
         }),
-        away: None,
+        decisions: None,
     };
     home_documents_with_status(
         forge_rows(true),
@@ -3939,7 +3855,7 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
         "Tasks",
         "17",
         &["agent 2", "goal 3", "implementer 5", "job 7", "other 5"],
-        TASKS_ADDRESS,
+        tasks_address(),
         true,
     );
     check_tasks_details(&browser, true, &[], None);
@@ -3963,7 +3879,7 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
             "stuck 1",
             "not running 10",
         ],
-        TASKS_ADDRESS,
+        tasks_address(),
         true,
     );
     check_running_styles(
@@ -3996,7 +3912,7 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
 
 fn check_tasks_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
     let mut terminal = status_view(root, false);
-    check_tile(&mut terminal, "Tasks", count, lines, TASKS_ADDRESS, false);
+    check_tile(&mut terminal, "Tasks", count, lines, tasks_address(), false);
     let tree = terminal.tree();
     for node in subtree(tree, main_find(tree, Role::Link, b"Tasks")) {
         assert!(node.styles.is_empty());
@@ -4023,7 +3939,7 @@ fn dashboard_fades_a_retained_name_without_changing_its_mark() {
         "Tasks",
         "7",
         &["review 0", "job 7", "idle 3", "queued 1", "not running 4"],
-        TASKS_ADDRESS,
+        tasks_address(),
         true,
     );
     check_running_styles(&browser, &[("review 0", &[KIND, MARKS[2], FADED]), ("job 7", &[KIND])]);
@@ -4099,7 +4015,7 @@ fn dashboard_fades_only_the_falling_phase_and_omits_a_zero_narrow_sum() {
 
     d::fire(&mut page.root, &env, &mut Queue::uncapped());
     let mut browser = status_view(&page.root, true);
-    check_tile(&mut browser, "Tasks", "0", &[], TASKS_ADDRESS, true);
+    check_tile(&mut browser, "Tasks", "0", &[], tasks_address(), true);
     check_tasks_details(&browser, true, &[], None);
     check_tasks_terminal(&page.root, "0 running", &[]);
 }
@@ -4125,7 +4041,7 @@ fn dashboard_tasks_stuck_title_leaves_out_a_spent_budget() {
 fn dashboard_pending_tasks_has_no_running_or_phase_facts() {
     let page = tasks_dashboard();
     let mut browser = status_view(&page.root, true);
-    check_tile(&mut browser, "Tasks", "", &[], TASKS_ADDRESS, true);
+    check_tile(&mut browser, "Tasks", "", &[], tasks_address(), true);
     check_tasks_details(&browser, false, &[], None);
     check_tasks_terminal(&page.root, "", &[]);
 }
@@ -4601,7 +4517,7 @@ fn dashboard_summary_refusal_leaves_the_other_tiles_drawn_and_linked() {
         absent(&words, " running");
         absent(&words, "queued 2");
         absent(&words, "stuck 1");
-        assert_action(&mut view, Role::Link, b"Tasks", d::pages::Act::Go { address: TASKS_ADDRESS });
+        assert_action(&mut view, Role::Link, b"Tasks", d::pages::Act::Go { address: tasks_address() });
         check_tile(&mut view, QUEUE_LABEL, "4", &["4 waiting", "main moved 1 h ago"], QUEUE_ADDRESS, browser);
         check_tile(&mut view, "Landed today", "0", &[], QUEUE_ADDRESS, browser);
     }
@@ -4636,7 +4552,7 @@ fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     assert!(f::find(view.tree(), Role::Link, b"Needs you 1").is_none());
     let foot = home_foot(view.tree());
     assert_eq!(f::nodes_text(subtree(view.tree(), foot.id)), landing);
-    check_tile(&mut view, "Tasks", "1", &["job 1"], TASKS_ADDRESS, true);
+    check_tile(&mut view, "Tasks", "1", &["job 1"], tasks_address(), true);
 
     watch_event(
         &mut page.root,
@@ -4736,5 +4652,60 @@ fn home_draws_close_repair_with_a_ring_but_no_signal() {
         check_tile(&mut view, "Work", "1", &["repairing 1"], WORK_ADDRESS, true);
         check_work_styles(&view, &[(REPAIR_TITLE, &[STATE, REPAIR])], false);
         check_work_terminal(&root, "1", &["repairing 1"]);
+    }
+}
+
+#[test]
+fn project_home_keeps_its_everyday_intro_with_the_dial_hands_off() {
+    let mut root = default_decided(decisions_fixture(1));
+    // A test-owned subscription puts the engine document in the client
+    // without depending on any page or forge-side dial code.
+    let handle = jig_client::Handle { asker: d::owner::Owner::Forge.asker(), number: u64::MAX };
+    let opened = drive(
+        &mut root,
+        d::Event::Client {
+            event: jig_client::Event::Watch {
+                handle,
+                subject: jig_client::Watchable::Family {
+                    scope: c::Scope::Own,
+                    window: c::Window { rows: 0, after: None },
+                    record: jig_client::Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: wire::watching(&w::Watching { watch: w::Watch::Dial }),
+                    },
+                },
+            },
+        },
+    );
+    let mut watch = None;
+    for request in &opened {
+        if let d::Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch: opened, .. } },
+        } = request
+        {
+            watch = Some(*opened);
+        }
+    }
+    let watch = watch.expect("test watch opened");
+    let row = w::DialRow { project: f::PROJECT, position: w::ReachDial::HandsOff };
+    let record = jig_client::Family {
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        bytes: wire::dials(&w::Dials { rows: List::from_boxed(Box::new([row])) }),
+    };
+    drive(
+        &mut root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::FamilyDelivered { watch, record: record.clone(), digest: [0; 32] },
+            },
+        },
+    );
+    assert_eq!(root.client().document(handle).unwrap().latest, Some(&jig_client::Latest::Family(record)));
+    for browser in [false, true] {
+        let view = status_view(&root, browser);
+        assert_eq!(kicker(&root, browser).as_ref(), b"Monday, 00:00 \xc2\xb7 your last sitting ended 9 hours ago");
+        main_find(view.tree(), Role::Heading { level: 1 }, b"Two pieces of work landed since your last sitting.");
     }
 }

@@ -33,6 +33,7 @@ pub struct Root {
     devices: crate::push::Devices,
     attention: crate::attention::Attention,
     decisions: crate::decided::Decisions,
+    dials: crate::dial::Dials,
     findings: crate::finding::Findings,
     follows: crate::follow::Follows,
     tiers: crate::tier::Tiers,
@@ -108,6 +109,7 @@ impl Root {
             devices: crate::push::Devices::new(),
             attention: crate::attention::Attention::new(rows),
             decisions: crate::decided::Decisions::new(rows, seed),
+            dials: crate::dial::Dials::new(rows),
             findings: crate::finding::Findings::new(),
             follows: crate::follow::Follows::new(),
             tiers: crate::tier::Tiers::new(),
@@ -231,6 +233,7 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 .saturating_add(root.devices.calls())
                 .saturating_add(root.attention.calls())
                 .saturating_add(root.decisions.calls())
+                .saturating_add(root.dials.calls())
                 .saturating_add(root.tiers.calls())
                 .saturating_add(root.accepts.calls())
                 .saturating_add(root.ways.calls())
@@ -265,6 +268,15 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                         &mut root.decisions,
                         crate::forge::me(&root.client),
                         env.limits.domain.forge,
+                        &env.limits.tools,
+                        table,
+                        called,
+                        &mut child,
+                    );
+                } else if crate::dial::owns(name) {
+                    crate::dial::call(
+                        &mut root.dials,
+                        crate::forge::me(&root.client),
                         &env.limits.tools,
                         table,
                         called,
@@ -572,6 +584,15 @@ fn route_owner(
                 &told,
                 child,
             );
+            crate::dial::told(
+                &mut root.dials,
+                &root.client,
+                env.limits.domain.forge,
+                &env.limits.tools,
+                DIAGNOSTIC_PREFIX,
+                &told,
+                child,
+            );
             crate::finding::told(&mut root.findings, &root.client, env, &told, child);
             crate::making::told(&mut root.maker, &root.client, env, &told, child);
             crate::tier::told(&mut root.tiers, env, &told, child);
@@ -588,22 +609,27 @@ fn route_owner(
         }
     }
     if me_changed {
-        crate::way::ready(&mut root.ways, &mut root.runner, &root.client, env, child);
-        crate::push::ready(&mut root.devices, &root.client, env, child);
-        let me = crate::forge::me(&root.client);
-        let table = crate::table::TOOLS;
-        crate::attention::ready(&mut root.attention, me, env.limits.domain.forge, table, child);
-        crate::decided::ready(&mut root.decisions, me, env.limits.domain.forge, table, child);
-        crate::finding::ready(&mut root.findings, &root.client, env, child);
-        crate::change::accept::ready(&mut root.accepts, &root.client, env, child);
-        crate::making::ready(&mut root.maker, &root.client, env, child);
-        crate::tier::ready(&mut root.tiers, &root.client, env, child);
-        crate::follow::ready(&mut root.follows, &root.client, env, child);
-        crate::landing::ready(&mut root.landings, &root.client, env, child);
-        crate::change::ready(&mut root.changes, &root.client, env, child);
-        crate::forge::ready(&mut root.adopter, &root.client, &env.limits, child);
-        crate::forges::ready(&mut root.forges, &root.client, env, child);
+        me_ready(root, env, child);
     }
+}
+
+fn me_ready(root: &mut Root, env: &Env<Limits>, child: &mut Queue<runner::Out>) {
+    crate::way::ready(&mut root.ways, &mut root.runner, &root.client, env, child);
+    crate::push::ready(&mut root.devices, &root.client, env, child);
+    let me = crate::forge::me(&root.client);
+    let table = crate::table::TOOLS;
+    crate::attention::ready(&mut root.attention, me, env.limits.domain.forge, table, child);
+    crate::decided::ready(&mut root.decisions, me, env.limits.domain.forge, table, child);
+    crate::dial::ready(&mut root.dials, me, child);
+    crate::finding::ready(&mut root.findings, &root.client, env, child);
+    crate::change::accept::ready(&mut root.accepts, &root.client, env, child);
+    crate::making::ready(&mut root.maker, &root.client, env, child);
+    crate::tier::ready(&mut root.tiers, &root.client, env, child);
+    crate::follow::ready(&mut root.follows, &root.client, env, child);
+    crate::landing::ready(&mut root.landings, &root.client, env, child);
+    crate::change::ready(&mut root.changes, &root.client, env, child);
+    crate::forge::ready(&mut root.adopter, &root.client, &env.limits, child);
+    crate::forges::ready(&mut root.forges, &root.client, env, child);
 }
 pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut client = Queue::uncapped();

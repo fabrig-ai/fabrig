@@ -717,7 +717,7 @@ fn ask_reason(text: &mut Text, reach: Option<temper_protocol_reaches::Reach>) ->
     }
     match reach.reason {
         Reason::Always => text.add(b"your words say Asks: always"),
-        Reason::Kind | Reason::Set(_) => {
+        Reason::Kind | Reason::Set { .. } => {
             if reach.class == Class::Wait {
                 text.add(reach.kind.name())?;
                 return text.add(b" always waits for your person");
@@ -727,17 +727,23 @@ fn ask_reason(text: &mut Text, reach: Option<temper_protocol_reaches::Reach>) ->
                     text.add(reach.kind.name())?;
                     text.add(b" asks your person")?;
                 }
-                Reason::Set(number) => {
-                    text.add(b"changes to path set ")?;
-                    text.number(u64::from(number))?;
+                Reason::Set { number, name } => {
+                    text.add(b"changes to ")?;
+                    if let Some(name) = name {
+                        text.add(name.as_bytes())?;
+                    } else {
+                        text.add(b"path set ")?;
+                        text.number(u64::from(number))?;
+                    }
                     text.add(b" ask your person")?;
                 }
                 Reason::Always => unreachable!("handled above"),
             }
             match reach.class {
-                Class::AskAway => text.add(b", even when away"),
-                Class::Ask => text.add(b" while they are here"),
-                Class::Decide | Class::Wait => unreachable!("handled above"),
+                Class::MustAsk => text.add(b", whatever their dial"),
+                Class::Ask => text.add(b" unless their dial is hands-off"),
+                Class::Decide => text.add(b": their dial is hands-on"),
+                Class::Wait => unreachable!("handled above"),
             }
         }
     }

@@ -591,7 +591,7 @@ fn way_landing_and_reaches_faults_pin_bounds_and_types() {
     }
     for (text, line, why) in [
         ("[reaches]\nother = 'decide'\n".to_owned(), 6, "unknown key `other`"),
-        ("[reaches]\nfindings = 'wait'\n".to_owned(), 6, "`findings`: `decide`, `ask` or `ask-away`"),
+        ("[reaches]\nfindings = 'wait'\n".to_owned(), 6, "`findings`: `decide`, `ask` or `must-ask`"),
         (
             "[reaches]\n[[reaches.narrow]]\nkind = 'money'\nwords = 'something'\nclass = 'ask'\n".to_owned(),
             7,
@@ -599,7 +599,7 @@ fn way_landing_and_reaches_faults_pin_bounds_and_types() {
         ),
         (
             format!(
-                "[reaches]\n[[reaches.narrow]]\nkind = 'wording'\nwords = '{}'\nclass = 'ask-away'\n",
+                "[reaches]\n[[reaches.narrow]]\nkind = 'wording'\nwords = '{}'\nclass = 'must-ask'\n",
                 "x".repeat(121)
             ),
             8,
@@ -608,7 +608,7 @@ fn way_landing_and_reaches_faults_pin_bounds_and_types() {
         (
             "[reaches]\n[[reaches.narrow]]\nkind = 'wording'\nwords = 'one'\nclass = 'wait'\n".to_owned(),
             9,
-            "`class`: `decide`, `ask` or `ask-away`",
+            "`class`: `decide`, `ask` or `must-ask`",
         ),
         (
             format!("[reaches]\n{}", "[[reaches.narrow]]\nkind = 'findings'\nwords = 'a'\nclass = 'ask'\n".repeat(14)),
@@ -623,6 +623,15 @@ fn way_landing_and_reaches_faults_pin_bounds_and_types() {
 
 const OFFER: &str = "offer = ['fast']\n";
 const SET: &str = "[[defaults.sets]]\nname = 'docs'\npatterns = ['docs/**']\n";
+
+#[test]
+fn a_sets_class_fault_names_its_member_and_allowed_words() {
+    for value in ["\"wait\"", "3"] {
+        let mut tree = project(BASE.as_bytes());
+        tree.file(OFFERS, format!("{OFFER}{SET}reaches = {value}\n").as_bytes());
+        only_fault(&tree, (OFFERS, 5, "`reaches`: `decide`, `ask` or `must-ask`"));
+    }
+}
 
 #[test]
 fn project_defaults_faults_pin_the_member_or_reference() {
@@ -773,12 +782,50 @@ fn a_project_can_offer_several_ways_that_take_diff() {
     judge_ways(&reading);
 }
 
+const MILESTONE_PATH: &str = ".temper/ways/milestone.toml";
+const LAND_FIRST_MILESTONE: &[u8] = br"format = 1
+headline = 'Milestone'
+start = 'milestone'
+takes = ['diff', 'words', 'documents']
+[tasks.milestone]
+executor = 'gathering'
+gathers = 'goal'
+[tasks.goal]
+executor = { agent = 'implementer' }
+";
+
+#[test]
+fn a_way_that_lands_first_needs_an_offered_landing_exit() {
+    let mut tree = project(BASE.as_bytes());
+    tree.file(".temper/ways/goal.toml", BASE.as_bytes());
+    tree.file(MILESTONE_PATH, LAND_FIRST_MILESTONE);
+    // Without a project catalogue, the stock's `land` is offered.
+    judge_ways(&tree.read(FILE_BYTES).0);
+
+    tree.file(".temper/ways/land.toml", STOCK_LAND.text);
+    tree.file(OFFERS, b"offer = ['goal', 'milestone']\n");
+    let wanted = ".temper/ways/milestone.toml:4: `takes`: `diff` on a delegate exit lands through the project's landing exit, and `ways.toml` offers none";
+    for offer in [b"offer = ['goal', 'milestone']\n".as_slice(), b"offer = ['goal']\n"] {
+        tree.replace_file(OFFERS, offer);
+        let (reading, _) = tree.read(FILE_BYTES);
+        let verdict = reading.judge(Home::Here, &deployment(), Some(&reading));
+        let [fault] = verdict.faults.as_ref() else { panic!("expected one fault: {verdict:?}") };
+        assert_eq!(shown(fault), wanted);
+        assert_eq!(verdict.more, 0);
+    }
+
+    tree.replace_file(OFFERS, b"offer = ['goal', 'milestone', 'land']\n");
+    judge_ways(&tree.read(FILE_BYTES).0);
+}
+
 #[test]
 fn a_way_taking_diff_is_not_a_default() {
-    for name in ["land", "ship"] {
-        let source = format!("offer = ['land', 'ship', 'fast']\ndefault = '{name}'\n");
+    for name in ["land", "ship", "milestone"] {
+        let source = format!("offer = ['land', 'ship', 'fast', 'milestone']\ndefault = '{name}'\n");
         let why = format!("`default` names `{name}`, which needs code handed in");
-        only_fault(&handed_ways(source.as_bytes()), (OFFERS, 2, &why));
+        let mut tree = handed_ways(source.as_bytes());
+        tree.file(MILESTONE_PATH, LAND_FIRST_MILESTONE);
+        only_fault(&tree, (OFFERS, 2, &why));
     }
 }
 

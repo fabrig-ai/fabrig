@@ -1206,6 +1206,55 @@ fn a_previous_hold_keeps_its_waiting_head_and_rereading_writer() {
 }
 
 #[test]
+fn a_decided_row_written_with_away_reads_as_set() {
+    use super::{dev_layouts::Dev, fixtures};
+    use skein_lib::{Name, Wall};
+    use temper_engine_domain_forge_vocabulary as d;
+    use temper_protocol_reaches::{Class, Dial, Kind, Reach, Reason};
+
+    const WORDS: &[u8] = b"choices that keep the wire format";
+    let binary = fixtures::layouts::BINARY;
+    let reach = binary.lines().find(|line| line.starts_with("record Reach {")).expect("the Reach record");
+    let before = binary.replace(
+        reach,
+        "record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool words: bytes 120 = 0x }",
+    );
+    let row = d::Stored::Decided(d::Decided {
+        project: 1,
+        number: 2,
+        party: 7,
+        task: 3,
+        at: Wall::from_nanos(123),
+        question: b"Which implementation?".as_slice().into(),
+        options: Box::new([b"Small".as_slice().into(), b"Broad".as_slice().into()]),
+        took: Some(0),
+        why: b"The smaller choice fits".as_slice().into(),
+        overturned: false,
+        reach: Reach {
+            kind: Kind::Implementation,
+            class: Class::Ask,
+            reason: Reason::Kind,
+            under: 1,
+            sets: 0,
+            matched: 0,
+            dial: Dial::AsSet,
+            words: Name::from_checked(WORDS),
+        },
+        goal: Some(5),
+        answered: None,
+        suggestion: None,
+    });
+    let mut previous = Dev::with_layout(&before);
+    let mut stored = previous.row(&row, "decided");
+    // In the old layout the Away bit comes before the length-prefixed words.
+    let words = stored.value.windows(WORDS.len()).position(|field| field == WORDS).expect("inline reach words");
+    let at = words - 1 - size_of::<u32>();
+    assert_eq!(&stored.value[at..words], &[0, 0, 0, 0, u8::try_from(WORDS.len()).unwrap()]);
+    stored.value[at] = 1;
+    assert_eq!(previous.read(&stored, "decided"), row);
+}
+
+#[test]
 fn rows_written_before_main_counts_default_them_to_zero() {
     use super::{dev_layouts::Dev, fixtures};
     use skein_lib::Wall;
@@ -1250,8 +1299,6 @@ fn rows_written_before_main_counts_default_them_to_zero() {
         running: Some(running.clone()),
         unpaid: None,
     };
-    let away = d::Away { party: 7, project: 1, since: at, until: None, landed: 9, off: None, main: 3 };
-
     for (variant, row, expected) in [
         (
             "project_facts",
@@ -1272,7 +1319,6 @@ fn rows_written_before_main_counts_default_them_to_zero() {
                 ..person
             }),
         ),
-        ("away", d::Stored::Away(away), d::Stored::Away(d::Away { main: 0, ..away })),
     ] {
         let stored = previous.row(&row, variant);
         assert_eq!(previous.read(&stored, variant), expected, "{variant}");
@@ -1348,6 +1394,7 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_hook_and_documents() {
     let new = schema::parse(family.current.as_bytes()).unwrap();
     let new_root = new.root(b"Row", Some(b"copy")).unwrap();
     let mut old_offer = CopyOffer {
+        landing: None,
         kept_at: skein_lib::Wall::EPOCH,
         goals: Box::default(),
         documents: Some([6; 32]),
@@ -1398,6 +1445,47 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_hook_and_documents() {
         }
         assert_eq!(records::decode(current.as_slice(), &bounds), Ok(Stored::Copy(Box::new(copy.clone()))));
     }
+}
+
+#[test]
+fn a_copy_offer_written_before_preliminary_landing_defaults_to_none() {
+    use temper_engine_domain_forge_vocabulary as d;
+    let layout = store_layout()
+        .replace("record OfferLandingRecipe { way: bytes 32 recipe: bytes 232000 spend: option u64 }\n", "")
+        .replace(" landing: option OfferLandingRecipe = none", "");
+    let mut offer = d::CopyOffer {
+        landing: Some(d::OfferLanding {
+            way: b"land".as_slice().into(),
+            recipe: b"handed = true".as_slice().into(),
+            spend: Some(105),
+        }),
+        kept_at: skein_lib::Wall::EPOCH,
+        goals: Box::default(),
+        documents: None,
+        number: 1,
+        commit: [4; 32],
+        base: [2; 32],
+        finish: d::FinishHook::Same,
+        title: b"Checked title".as_slice().into(),
+        body: b"Checked body".as_slice().into(),
+        repairs: None,
+        state: d::CopyOfferState::Standing,
+        way: Some(b"goal".as_slice().into()),
+        revision: 12,
+        recipe: Box::default(),
+        spend: None,
+        prompt: Box::default(),
+        hook: None,
+        recipe_digest: Some([6; 32]),
+    };
+    let mut copy = d::CopyRecord::new(7, 15, offer.base);
+    copy.offer_head = offer.commit;
+    copy.next_offer = 2;
+    copy.offers = Box::new([d::CopyExitOffer { offer: offer.clone(), saves_after: 0 }]);
+    let read = read_earlier_change_layout(&layout, b"copy", &d::Stored::Copy(Box::new(copy.clone())));
+    offer.landing = None;
+    copy.offers = Box::new([d::CopyExitOffer { offer, saves_after: 0 }]);
+    assert_eq!(read, d::Stored::Copy(Box::new(copy)));
 }
 
 #[test]

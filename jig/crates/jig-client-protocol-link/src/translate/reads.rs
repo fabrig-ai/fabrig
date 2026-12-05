@@ -1,5 +1,5 @@
 //! One read per exchange with opaque cursor bytes (protocol/client/README.md, 4).
-use super::{Undecodable, documents, objects, pages};
+use super::{Undecodable, documents, objects, output, pages};
 use crate::Limits;
 use crate::generated::client;
 use alloc::boxed::Box;
@@ -86,6 +86,14 @@ pub fn value(bytes: &[u8], limits: &Limits) -> Result<c::ReadValue, Undecodable>
         w::ReadValue::Result(record) => c::ReadValue::Result(Box::new(objects::result(record, limits)?)),
         w::ReadValue::EndedPage(record) => c::ReadValue::EndedPage(Box::new(pages::ended_page(record, limits)?)),
         w::ReadValue::History(record) => c::ReadValue::History(Box::new(pages::history_page(record, limits)?)),
+        w::ReadValue::Processes(record) => match output::processes(record, limits) {
+            Ok(page) => c::ReadValue::Processes(Box::new(page)),
+            Err(problem) => return Err(super::classify(problem)),
+        },
+        w::ReadValue::Output(record) => match output::page(record, limits) {
+            Ok(page) => c::ReadValue::Output(Box::new(page)),
+            Err(problem) => return Err(super::classify(problem)),
+        },
         w::ReadValue::Activity(record) => c::ReadValue::Activity(Box::new(pages::activity_page(record, limits)?)),
         w::ReadValue::Inbox(record) => c::ReadValue::Inbox(Box::new(pages::inbox_page(record, limits)?)),
         w::ReadValue::Spend(record) => c::ReadValue::Spend(Box::new(pages::spend_page(record, limits)?)),

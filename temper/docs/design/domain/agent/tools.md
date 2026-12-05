@@ -223,8 +223,8 @@
   `findings`, the schema's enumeration in that order;
   `paths`, optional, at most 16 repository-relative paths of at most 256
   bytes that the choice would change; `under`, optional, the number of an
-  item with words of the project's classes the choice falls under, in a
-  way's work of the work's for its kind (`../ways/README.md`, 8);
+  item with words of its kind the choice falls under, in the work's
+  classes, or the project's for work of no way (`../ways/README.md`, 8);
   `answers`, optional, a chat's alone, the number of a question its
   work asked it, judged for its person and answered or suggested as
   `../copies/following.md`, 4 and 5 say;
@@ -235,10 +235,11 @@
   nothing checks it. The forge judges it (`../forge/attention.md`,
   5 and 6): "Decided: carry on with TOOK." with a `Decided` row
   saved, or "Ask: REASON. HOW", REASON from its reach: "money always waits for your
-  person", "implementation asks your person, even when away",
-  "implementation asks your person while they are here", "changes to
-  path set N ask your person, even when away", whose name `settings
-  project-classes` reads (`ask-temper.md`, 1), "your words say Asks: always", "your person's decided list is full for today" where the
+  person", "implementation asks your person, whatever their dial",
+  "implementation asks your person unless their dial is hands-off",
+  "wording asks your person: their dial is hands-on", "changes to
+  NAME ask your person, whatever their dial", NAME the set's name in
+  `.temper/ways.toml`, "your words say Asks: always", "your person's decided list is full for today" where the
   class decided and no row had room, and, for a caller with no person,
   "no person is asked through you". Named and decided
   once, as `change`.
@@ -282,8 +283,8 @@
   amend's amendment") names no call, nor does a tool's effect on other
   tasks (`introduce`'s). So `decided` reads "Ask whether you may decide
   this for your person. Carry on only if decided; otherwise its answer
-  says how you can ask.", its `under` "The item with words of the
-  project's classes that covers this choice.", and `read_task`, offered
+  says how you can ask.", its `under` "The item with words, of your
+  work's classes or else the project's, that covers this choice.", and `read_task`, offered
   with the read family alone, "Specs/results, from=next. Durable
   question numbers and answerers, for an answer."
 - **A proposed `amend` takes `amend`'s amendment** (jig's

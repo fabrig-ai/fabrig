@@ -211,7 +211,6 @@ pub(super) fn shown(root: &Domain, words: &Words) -> Tree {
             &mut bindings,
             &mut crate::forge::bindings::Bindings::new(128, 16, wire::FORGE, 512),
             PROJECT,
-            f::NOW,
         ),
         Address::Accounts => {
             pages::accounts::main(&mut b, root, words, &mut accounts_bindings(), &mut bindings, None, 512, &mut times);
@@ -608,6 +607,7 @@ fn how_refused_path_follows_and_budgets_leave_each_other_intact() {
         writing: None,
         own_ways: false,
         written_default: None,
+        classes: None,
         may_change: false,
     });
     let follows = wire::follows_panel(&follows());

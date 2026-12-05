@@ -458,7 +458,7 @@ pub(crate) fn decode(outcome: &Outcome, linking: bool, limits: Limits) -> Option
                 | w::Outcome::DeviceAdded(_)
                 | w::Outcome::DeviceRemoved
                 | w::Outcome::DeviceRefused(_)
-                | w::Outcome::Away
+                | w::Outcome::Dial
                 | w::Outcome::Tried
                 | w::Outcome::Filed(_)
                 | w::Outcome::Handed

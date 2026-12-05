@@ -77,8 +77,8 @@ comparison's paths, which the forge lists only up to a bound.
   any folder a rule needs.
 - **Then only where a rule can match:** a folder is walked only where a
   path below it could match some pattern of the path sets its readers
-  match (`change/gates.md`, 2: the project's classes, and each reading
-  change's way rules), `*` matching one segment and `**` zero or more;
+  match (`change/gates.md`, 2: each reading change's way rules), `*`
+  matching one segment and `**` zero or more;
   a pattern starting with `**` enters every folder. With no such
   pattern, only `.temper/` is walked.
 - **What it gives:** the changed paths it found, and two answers of its

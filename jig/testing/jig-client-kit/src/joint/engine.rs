@@ -32,20 +32,25 @@ pub struct Driver {
 impl Driver {
     #[must_use]
     pub fn new(configuration: root::Config, limits: root::Limits, peers: Peers, now: Time, wall: Wall) -> Self {
-        let key_bytes = configuration.core.settings.key_bytes;
-        let redirect_bytes = configuration.core.settings.redirect_bytes;
-        let models = configuration.core.settings.models.clone();
-        let providers = configuration.core.settings.llm_providers.clone();
-        let mut transport = Transport::new(true);
-        transport.models = models;
-        transport.providers = providers;
-        let mut world = World::new(Setup {
+        Self::with_world(World::new(Setup {
             configuration: Some(configuration),
             limits,
             peers: Some(peers),
             clock: Some((now, wall)),
             ..Setup::default()
-        });
+        }))
+    }
+
+    /// Put a client transport over a prepared core world and its store.
+    #[must_use]
+    pub fn with_world(mut world: World) -> Self {
+        let limits = world.env().limits;
+        let settings = &world.configuration().core.settings;
+        let key_bytes = settings.key_bytes;
+        let redirect_bytes = settings.redirect_bytes;
+        let mut transport = Transport::new(true);
+        transport.models.clone_from(&settings.models);
+        transport.providers.clone_from(&settings.llm_providers);
         world.client_peer = Some(ClientPeer::routed());
         world.store_peer = Some(jig_core_kit::store_peer::StorePeer::after(world.store.applied));
         Self {

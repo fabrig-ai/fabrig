@@ -7,8 +7,8 @@ Provisional, 2026-11-28, revised 2026-11-29, from
 `../draft/one-door.md`, sections 4.2 and 7 (`../draft/one-door.execution.md`,
 C1), and revised 2026-11-30 from `../draft/archive/temper-dir-settings.md`, 4.3
 (`../draft/archive/temper-dir-settings.execution.md`, S2), for `[defaults]
-combine`, 2026-12-01 for `line`'s bound, and 2026-12-02 for `takes`
-on a person's start. What a way's file
+combine`, 2026-12-01 for `line`'s bound, 2026-12-02 for `takes`
+on a person's start, and 2026-12-04 for `../draft/land-first.md`, 3. What a way's file
 `.temper/ways/NAME.toml` says, what it takes from a chat's offer, what
 `ways.toml` adds for the project's defaults across its ways and for the
 chat's own recipe, the stock ways' own files, the checks they
@@ -288,16 +288,24 @@ with nonempty `takes`, in `offer` order (`temper-dir.md`, 3.1).
   no documents. Save hands in the files its batch writes as `diff`. A
   run gives words alone. Outside an accept, words are the request's,
   whether or not `takes` names `words`.
-- **What combines:** `diff` alone; `branch` with `words` or `documents`,
-  never with `diff`; `words` and `documents` with each other. A fault
-  names both: ``.temper/ways/land.toml:6: `takes`: `diff` takes nothing
-  beside it, so `words` can't join it``.
-- **Where each may stand:** `diff` only on a way whose `start` is a
-  change with `producer = "handed"`; `branch` only on one whose start
+- **What combines:** `diff` alone on a handed change's way, elsewhere
+  with `words`, `documents` or both: a delegate exit that lands first;
+  `branch` with `words` or `documents`, never with `diff`; `words` and
+  `documents` with each other. A fault names both:
+  ``.temper/ways/land.toml:6: `takes`: `diff` on a handed change takes
+  nothing beside it, so `words` can't join it``,
+  ``.temper/ways/goal.toml:4: `takes`: `diff` lands before the work
+  starts, so `branch` can't join it``.
+- **Where each may stand:** `diff` alone only on a way whose `start` is
+  a change with `producer = "handed"`, beside others where `offer`
+  names a landing exit; `branch` only on one whose start
   holds a branch; `documents` only on one whose start is an agent, a
   gathering, or a change whose producer is an agent:
-  ``.temper/ways/fast.toml:5: `takes`: `diff` needs a start that is a
-  handed change; `build` is an agent``, ``.temper/ways/fast.toml:5:
+  ``.temper/ways/fast.toml:5: `takes`: `diff` alone needs a start that
+  is a handed change; `build` is an agent``,
+  ``.temper/ways/milestone.toml:4: `takes`: `diff` on a delegate exit
+  lands through the project's landing exit, and `ways.toml` offers
+  none``, ``.temper/ways/fast.toml:5:
   `takes`: `documents` needs a start that is an agent, a gathering or a
   change an agent produces; `land` is a handed change``. A handed change
   whose way doesn't take `diff` is refused (3.2).
@@ -312,9 +320,12 @@ with nonempty `takes`, in `offer` order (`temper-dir.md`, 3.1).
   only a change that writes the file is refused for it; anywhere else
   the way reads with no `takes`, the value every reader gives (7), so it
   is no exit, and a file that landed with it keeps reading (11).
-- **Several ways may take `diff`.** Each needs code to start. Save and
-  `work start --from` with no named way take the first in `offer` order;
-  no-code defaults, and the ways a standing role's brief lists for its
+- **Several ways may take `diff`.** Each needs code to start. The first
+  landing exit in `offer` order is the project's: Save and `work start
+  --from` naming no way take it, and a delegate exit taking `diff` lands
+  an offer's commit or `--from`'s head through it
+  (`../domain/copies/offers.md`, 3.4).
+  No-code defaults, and the ways a standing role's brief lists for its
   `start`, skip all of them. Neither delivery nor accept guesses a name.
 
 ### 4.5 `share`
@@ -347,13 +358,14 @@ What reaches the work's requester, written out
 
 - **Its kinds:** `wording`, `retry`, `implementation`, `tests`,
   `dependency`, `departure` and `findings`, each `"decide"`, `"ask"` or
-  `"ask-away"`.
+  `"must-ask"`. Wherever a file writes a class (here and 6), the reader
+  takes `"ask-away"`, the class's former word, as `"must-ask"`, silently
+  (`../draft/autonomy-dial.md`, 3.2); the format stays 1.
 - **`[[reaches.narrow]]`:** each `{ kind, words, class }`, words UTF-8 of
   1 to 120 bytes, no control character, as a classes table's worded
-  item; within kind 8's bound of items (`configuration/settings-kinds.md`,
-  1).
-- **Present, it is whole:** a kind it leaves out is `"ask-away"`, so a
-  table present and empty asks everything, even when away. Absent, the
+  item; at most 13.
+- **Present, it is whole:** a kind it leaves out is `"must-ask"`, so a
+  table present and empty asks everything. Absent, the
   way takes the defaults' (6). Money, irreversible acts, rules and other
   always wait, and the path sets' classes stay the floor's: a way's file
   names neither.
@@ -371,9 +383,12 @@ What reaches the work's requester, written out
     recipe of `ways.toml`'s `[tasks]`;
   - `[defaults.reaches]`, a classes table as 5;
   - `questions`, as 4.1;
-  - `[[defaults.sets]]`, at most 6, each `{ name, patterns }`, a name
-    (`temper-dir.md`, 4), unique, and 1 to 6 patterns of at most 80
-    bytes, as kind 8's path sets' patterns;
+  - `[[defaults.sets]]`, at most 6, each `{ name, patterns, reaches }`:
+    a name (`temper-dir.md`, 4), unique; 1 to 6 patterns of at most 80
+    bytes, well formed (`../domain/forge/attention.md`, 6); and
+    `reaches`, a class as 5's, which a choice touching the set takes at
+    least, whatever its kind and its way, left out for a set that
+    serves `[[defaults.rules]]` alone;
   - `[[defaults.rules]]`, at most 8, each `{ sets, unless_only, ci,
     up_to_date, gates, approvals }`: `sets` 1 to 6 names of
     `[[defaults.sets]]`; `unless_only` a boolean, left out `false`; and
@@ -465,10 +480,9 @@ back by the same reader to the same values:
 
 - **A classes table:** a `[reaches]` table (5) written whole, each of
   the seven kinds at its class, then each narrow item in order. Its
-  narrow items run to kind 8's bound of items, 20, not a way's 13: a
-  work whose classes are kind 8's takes its narrow items whole, and the
-  seven kinds' rows sit beside them. The table is the work's alone,
-  never sent or stored as a project's classes.
+  narrow items run to a table's bound of items, 20, not a way's 13, so
+  that a record written from a table of 20 reads back whole. The table
+  is the work's alone, never sent or stored as a project's classes.
 - **A recipe's models,** for an agent recipe whose executor names any of
   3.1's model keys, and for no other: TOML holding `model`, `effort` and
   `speed`, each `[[sub_agents]]` in order, then `[later]` with its own,
@@ -595,7 +609,7 @@ each a whole line from its first byte:
   `start = "land"` and `takes = ["diff"]`; its one recipe, `land`, a
   change `into = "base"`, `producer = "handed"`, `gates = []` and
   `landing = { ci = true, up_to_date = true }`; its `[reaches]` present
-  and empty, so that every decision asks, even when away. `change`,
+  and empty, so that every decision asks, whatever the dial. `change`,
   `goal` and `milestone` take `["words", "documents"]`
   (`../draft/one-door.md`, 4.2), so all three are a chat's delegate
   exits, offered in that order after `land`, and started directly too;
@@ -727,34 +741,28 @@ Focused, with fuzzy where it says, in the reader's crate.
   `ways.toml` as unknown keys (`temper-dir.md`, 3.1), so the last good
   revision holds there; it judged nothing of a way's file but its
   `format`, and no project's work read one.
-- **Models, the same:** 3.1's model keys are format 1's, read first by
-  the build of W6 (`../draft/ways.execution.md`); a build before it
-  refuses each by name, so its last good revision holds. A recipe's
-  models text and a change text's models are written only by that build;
-  a record written before it holds neither, and reads as choosing none.
+- **Later keys, the same:** each key a bullet below names with a build
+  is format 1's, read first by that build; a build before refuses it by
+  name (3.2, 6), so a project landing it keeps its last good revision.
+- **3.1's models,** from W6's build (`../draft/ways.execution.md`): a
+  record written before holds no models text, and reads as choosing none.
 - **A gate's `lens`, `advisory` and `freshness`, and a rule's
-  `unless_only`,** are format 1's too: the build before the one reading
-  them refuses each by name (3.2, 6), so a project landing one keeps its
-  last good revision on that build. A change text the build before
-  wrote, holding none of them, reads as that build judged it (7.1).
-- **`share` and a change's `priority`** are format 1's too, read first by
-  the build of W12; the build before refused each by name as a later
-  build's, so its last good revision holds. A change text written before holds neither,
-  and reads as no share and no priority of its own.
-- **A gathering's `holds` and `catch_up`** are format 1's too, read
-  first by the build of W13; the build before refused each by name as a
-  later build's, so its last good revision holds. A change text written
-  before holds no `catch_up`, and reads as `"when-needed"`. A branch
+  `unless_only`,** from the build reading them: a change text written
+  before holds none, and reads as the build before judged it (7.1).
+- **`share` and a change's `priority`,** from W12's build: a change text
+  written before holds neither, and reads as no share and no priority.
+- **A gathering's `holds` and `catch_up`,** from W13's build: a change
+  text written before holds no `catch_up`, and reads as
+  `"when-needed"`. A branch
   with `into = "parent"` that a recipe holding no branch starts or
   gathers, which the build before took and whose landing its closer
   then held for want of a parent's branch, is a fault from this build:
   a project's revision holding one stays its last good revision.
 - **dev.fabrig.ai** needs no step: fabrig's `.temper/` holds no
   `ways.toml`.
-- **`[defaults] combine`** is format 1's too, read first by the build of
-  `../draft/archive/temper-dir-settings.execution.md`'s S2; a build before it
-  refuses it by name as a later build's, so a project landing it keeps
-  its last good revision there. fabrig's `ways.toml` gains it only once
+- **`[defaults] combine`,** from the build of
+  `../draft/archive/temper-dir-settings.execution.md`'s S2. fabrig's
+  `ways.toml` gains it only once
   dev.fabrig.ai runs a build that reads it
   (`../draft/archive/temper-dir-settings.md`, 8). No stored value moves: the
   train's combine is read from the revision's bytes, and a prepare
@@ -775,12 +783,11 @@ Focused, with fuzzy where it says, in the reader's crate.
   stored when the new build is deployed (`../draft/ways-only.md`, 9);
   a Pair record never supplies a way missing from a delivery or offer
   (`../domain/copies/offers.md`, 8).
-- **`takes`' `words`, `documents` and `branch`** are format 1's too, read
-  first by the build of C3 (`../draft/one-door.execution.md`); the build
-  before refused each by name as a later build's, so a project landing
-  one keeps its last good revision there. The stock Hand it over and
+- **`takes`' `words`, `documents` and `branch`,** from the build of C3
+  (`../draft/one-door.execution.md`). The stock Hand it over and
   Milestone take them from this build, in temper's own files, which no
   project's revision holds. fabrig's `.temper/` ways take `diff` alone.
+  `diff` beside them comes with `../draft/land-first.md`, 7's build.
 - **`line` at most 160 bytes,** from 480, format 1's still: a file a
   project landed with a longer line keeps reading. A landing branch's
   tree is judged laid on itself (`temper-dir.md`, 8), so its revision

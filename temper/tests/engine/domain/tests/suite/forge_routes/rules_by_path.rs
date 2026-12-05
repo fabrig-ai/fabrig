@@ -4,13 +4,12 @@ use super::approval_identity::{approvals_of, forge_with_only_temper, post_approv
 use super::light_rules::change_row;
 use super::update_first::{finish, status};
 use super::*;
-use temper_engine_domain_forge::settings;
 use temper_engine_domain_forge_change::State;
-use temper_engine_domain_world::kinds;
-use temper_protocol_reaches::{Classes, PathSet};
+use temper_engine_domain_world::forge_routes::{
+    ChangeOwner, change_method_with, host_change_owner, start_change_owner,
+};
 
 const WATCHER: Token = Token::new(990);
-const SET_NAME: &[u8] = b"vsr's protocol core";
 
 fn story() -> (World, engine::Assignment) {
     story_with_people(false)
@@ -40,16 +39,35 @@ fn story_options(part: bool, turn: bool) -> (World, engine::Assignment) {
     if part {
         seed_signers(&mut world);
     }
-    let (mut world, _, producer, _) = change_world_in(world, Change::default());
+    if turn {
+        return turn_with_legacy_rule(world);
+    }
+    let (role, people) = if part { (people::Role::Member.number(), 2) } else { (people::Role::Owner.number(), 1) };
+    let ways = format!(
+        r"offer = ['coordinate']
+[[defaults.sets]]
+name = 'protocol'
+patterns = ['include/vsr.h', 'src/protocol.*']
+[[defaults.rules]]
+sets = ['protocol']
+ci = true
+up_to_date = true
+approvals = [{{ role = {role}, people = {people}, freshness = 'clean' }}]
+"
+    );
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world =
+        change_method_with(world, ChangeOwner::Untracked, false, bound, &[(b".temper/ways.toml", ways.as_bytes())]);
+    host_change_owner(&mut world);
+    let requester = start_change_owner(&mut world, 92, b"Make the fix", tasks::TemplateBudget::AsAllowed { cap: None });
+    let change = super::questions::make_change(&mut world, &requester, 93, engine::ChangeQuestions::Up);
+    let producer = super::questions::next_producer(&mut world, change);
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
-    let classes = settings::Value::Classes(Classes {
-        items: Box::new([]),
-        sets: Box::new([PathSet {
-            number: 1,
-            name: SET_NAME.into(),
-            patterns: [b"include/vsr.h".as_slice(), b"src/protocol.*"].map(Box::from).into(),
-        }]),
-    });
+    (world, producer)
+}
+
+fn turn_with_legacy_rule(mut world: World) -> (World, engine::Assignment) {
+    use temper_engine_domain_forge::settings;
     let rule = settings::Value::Rule(settings::LandingRule {
         sets: Box::new([1]),
         pattern: forge_top::GatePattern {
@@ -59,22 +77,22 @@ fn story_options(part: bool, turn: bool) -> (World, engine::Assignment) {
         enforce: true,
         ci: true,
         up_to_date: true,
-        gates: Box::new([]),
+        gates: Box::default(),
         approvals: Box::new([settings::RuleApproval {
-            role: if part { people::Role::Member.number() } else { people::Role::Owner.number() },
-            people: if part { 2 } else { 1 },
+            role: people::Role::Owner.number(),
+            people: 1,
             freshness: forge_top::JudgeFreshness::Clean,
         }]),
     });
-    let revision = kinds::revision(&world.store.rows);
-    world.send(kinds::change(
-        world.signed_in.expect("owner session"),
-        revision,
-        96,
-        Box::new([kinds::item(8, 1, 1, &classes), kinds::item(2, 1, 1, &rule)]),
-    ));
-    settle(&mut world);
-    assert_eq!(kinds::revision(&world.store.rows), revision + 1, "{:?}", world.web_replies);
+    // This was written by a build that offered rule sets. New settings cannot write it.
+    let key = settings::SettingKey { kind: 2, scope: 1, number: 1, slot: settings::SettingSlot::Change };
+    let size = temper_engine_smith::kinds::size(&rule);
+    let edit = settings::Edit::Set(settings::SizedValue { size, value: rule });
+    world.store.seed(
+        Box::new([Record::Forge { row: Box::new(forge_top::Stored::Setting(settings::SettingRow { key, edit })) }]),
+        Box::new([]),
+    );
+    let (world, _, producer, _) = change_world_in(world, Change::default());
     (world, producer)
 }
 
@@ -162,9 +180,7 @@ fn assert_wait(world: &mut World, change: u64, head: u64) {
         (approval.required, approval.counted, approval.yours, approval.whole),
         (1, 0, engine::YourReview::Counts, true)
     );
-    assert_eq!(approval.sets.len(), 1);
-    assert_eq!(approval.sets[0].number, 1);
-    assert_eq!(approval.sets[0].name.as_ref(), SET_NAME);
+    assert!(approval.sets.is_empty(), "the way rule keeps its patterns, not legacy set numbers");
     assert!(pull_of(world, change).merged.is_none(), "the fake forge has not merged the waiting change");
 }
 

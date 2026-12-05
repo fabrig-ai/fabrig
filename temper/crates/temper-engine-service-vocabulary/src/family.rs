@@ -11,6 +11,7 @@ use temper_engine_domain as root;
 use temper_engine_domain_forge as forge;
 pub use temper_engine_domain_forge::parts;
 use temper_engine_domain_forge_change as change;
+pub(crate) use temper_protocol_reaches::{class_subject_to_domain, class_subject_to_record};
 mod checkpoints;
 mod findings;
 mod history;
@@ -309,7 +310,7 @@ pub fn to_root(
                         | w::Request::AddDevice(_)
                         | w::Request::LinkAccount(_)
                         | w::Request::RemoveDevice(_)
-                        | w::Request::SetAway(_)
+                        | w::Request::SetDial(_)
                         | w::Request::Overturn(_)
                         | w::Request::Looked(_)
                         | w::Request::RemoveForge(_)
@@ -505,7 +506,7 @@ pub fn to_root(
                         request: root::Application::RemoveDevice { number: value.number },
                     }));
                 }
-                w::Request::SetAway(value) => {
+                w::Request::SetDial(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
                         reply_to,
@@ -513,13 +514,9 @@ pub fn to_root(
                         key,
                         digest,
                         carried,
-                        request: root::Application::SetAway {
+                        request: root::Application::SetDial {
                             project: value.project,
-                            on: value.on,
-                            until: match value.until {
-                                Some(until) => Some(convert::wall_to_domain(until)),
-                                None => None,
-                            },
+                            position: maps::reach_dial_to_domain(value.position),
                         },
                     }));
                 }
@@ -758,10 +755,10 @@ pub fn to_root(
                         connector: wire::FORGE,
                         subject: Token::new(forge::DEVICES_SUBJECT),
                     },
-                    w::Watch::Away => jig_domain_core::documents::Watched::Application {
+                    w::Watch::Dial => jig_domain_core::documents::Watched::Application {
                         scope: jig_domain_core::people::ApplicationScope::Own,
                         connector: wire::FORGE,
-                        subject: Token::new(forge::AWAY_SUBJECT),
+                        subject: Token::new(forge::DIAL_SUBJECT),
                     },
                     w::Watch::Findings(subject) => jig_domain_core::documents::Watched::Application {
                         scope: jig_domain_core::people::ApplicationScope::Project(subject.project),
@@ -1026,6 +1023,9 @@ pub fn answer(
         Some(root::ApplicationAnswer::Try(root::TryAnswer::Tried)) => w::Outcome::Tried,
         Some(root::ApplicationAnswer::Try(root::TryAnswer::NotTheirs)) => w::Outcome::NotTheirs,
         Some(root::ApplicationAnswer::Dismiss(forge::DismissAnswer::Dismissed)) => w::Outcome::Dismissed,
+        Some(root::ApplicationAnswer::Dismiss(forge::DismissAnswer::Refused)) => {
+            w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::Refused })
+        }
         Some(root::ApplicationAnswer::Attend(forge::AttendAnswer::Attended)) => w::Outcome::Attended,
         Some(root::ApplicationAnswer::Looked(forge::LookedAnswer::Looked)) => w::Outcome::Looked,
         Some(root::ApplicationAnswer::Device(answer)) => match answer {
@@ -1035,7 +1035,7 @@ pub fn answer(
                 w::Outcome::DeviceRefused(w::DeviceRefused { reason: maps::device_refusal_to_record(&why) })
             }
         },
-        Some(root::ApplicationAnswer::SetAway(forge::SetAwayAnswer::Away)) => w::Outcome::Away,
+        Some(root::ApplicationAnswer::SetDial(forge::SetDialAnswer::Dial)) => w::Outcome::Dial,
         Some(root::ApplicationAnswer::Overturn(answer)) => match answer {
             forge::OverturnAnswer::Overturned => w::Outcome::Overturned,
             forge::OverturnAnswer::Already => {
@@ -1048,7 +1048,7 @@ pub fn answer(
         Some(
             root::ApplicationAnswer::Dismiss(forge::DismissAnswer::TooLarge)
             | root::ApplicationAnswer::Looked(forge::LookedAnswer::TooLarge)
-            | root::ApplicationAnswer::SetAway(forge::SetAwayAnswer::TooLarge),
+            | root::ApplicationAnswer::SetDial(forge::SetDialAnswer::TooLarge),
         ) => w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::TooLarge }),
         Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::OfferLanding { task })) => {
             w::Outcome::OfferLanding(w::OfferLanding { task })
@@ -1506,7 +1506,7 @@ pub fn document(value: forge::Document, forges: &crate::forges::Forges, limits: 
         forge::Document::Chats(value) => chats(&value, limits),
         forge::Document::Offers(value) => maps::offers_to_record(&value).ok()?.encode(limits).ok(),
         forge::Document::Findings(value) => findings::document(&value, limits),
-        forge::Document::Aways(value) => aways(value, limits),
+        forge::Document::Dials(value) => dials(value, limits),
         forge::Document::Decisions(value) => decisions(value, limits),
         forge::Document::Status(value) => project_status(value, limits),
         forge::Document::Changes(value) => changes_panel(value, limits),
@@ -1525,25 +1525,12 @@ fn copy_answer(value: &forge::CopyView, limits: &w::Limits) -> Option<Box<[u8]>>
     maps::copy_answer_to_record(value).ok()?.encode(limits).ok()
 }
 
-fn aways(value: forge::AwaysView, limits: &w::Limits) -> Option<Box<[u8]>> {
-    maps::aways_to_record(&value).ok()?.encode(limits).ok()
+fn dials(value: forge::DialsView, limits: &w::Limits) -> Option<Box<[u8]>> {
+    maps::dials_to_record(&value).ok()?.encode(limits).ok()
 }
 
-pub(crate) fn away_row_to_record(row: &forge::Away) -> w::AwayRow {
-    w::AwayRow {
-        project: row.project,
-        since: convert::wall_to_record(&row.since),
-        until: match &row.until {
-            Some(value) => Some(convert::wall_to_record(value)),
-            None => None,
-        },
-        landed: row.landed,
-        main: row.main,
-        off: match &row.off {
-            Some(value) => Some(convert::wall_to_record(value)),
-            None => None,
-        },
-    }
+pub(crate) fn dial_row_to_record(row: &forge::Dial) -> w::DialRow {
+    w::DialRow { project: row.project, position: maps::reach_dial_to_record(&row.position) }
 }
 
 fn decisions(value: forge::DecisionsView, limits: &w::Limits) -> Option<Box<[u8]>> {

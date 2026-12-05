@@ -32,6 +32,7 @@ fn revise(world: &mut World, ci: bool) -> top::OfferExit {
             );
             let prompt = if ci { b"Land this? It lands after CI.".as_slice() } else { b"Land this? It lands at once." };
             return top::OfferExit {
+                landing: None,
                 goals: Box::default(),
                 way: b"land".as_slice().into(),
                 revision: row.number,

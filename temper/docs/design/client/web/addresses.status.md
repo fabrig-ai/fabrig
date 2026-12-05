@@ -40,6 +40,7 @@ every page (`public.md`, 4), with no passing run supplied here. No focused test
 reads the rules, whose effect is rendered; that comparison is `README.md`, section 3
 's, after landing.
 
+
 - **Not yet:** `addresses.md`, 1, *A heading drawn after its page*: that a focus placed while a heading
   waits keeps its place, which the answer of 2026-11-06 to the `ui-composer-focus` task
   `composer-focus` asks, is seen by reading `temper-client-shell-web`'s `focus.rs`. No test moves the focus meanwhile:

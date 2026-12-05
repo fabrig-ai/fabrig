@@ -71,7 +71,7 @@ fn wire_fact(fact: PersonFact) -> w::PersonFact {
                     assert_eq!(kind, Kind::Implementation, "fixture's kind");
                     w::ClassSubject::Kind(w::ReachKindOf { kind: w::ReachKind::Implementation })
                 }
-                Subject::Set(number) => w::ClassSubject::Set(w::ReachSet { number }),
+                Subject::Set(number) => w::ClassSubject::Set(w::ReachSet { number, name: Box::default() }),
             };
             w::PersonFact::KeepAsking(w::KeepAsking { project, subject, at: at.as_nanos() })
         }
@@ -127,38 +127,28 @@ fn the_watch_opens_once_the_link_is_live_without_me() {
 
 #[test]
 fn the_document_is_the_sides_facts() {
-    let subject = Subject::Kind(Kind::Implementation);
-    for fact in [
-        WHAT,
-        PersonFact::GoalFrom { project: f::PROJECT, chat: 7, goal: 11, at: 90 },
-        PersonFact::KeepAsking { project: f::PROJECT, subject, at: Wall::from_nanos(90) },
-        PersonFact::KeepAsking { project: f::PROJECT, subject: Subject::Set(2), at: Wall::from_nanos(90) },
-    ] {
+    for fact in [WHAT, PersonFact::GoalFrom { project: f::PROJECT, chat: 7, goal: 11, at: 90 }] {
         let (mut root, watch, _) = opened();
         assert_eq!(root.forge().dismissed(fact), None);
-        assert!(!root.forge().dismissals_delivered());
         let shown = forge::shown(root.forge());
         up(&mut root, Up::FamilyDelivered { watch, record: fact_record(&[fact]), digest: [0; 32] });
         assert_eq!(root.forge().dismissed(fact), Some(true), "{fact:?}");
         assert_eq!(root.forge().dismissed(OTHER), Some(false));
-        assert!(root.forge().dismissals_delivered());
         assert_ne!(forge::shown(root.forge()), shown);
     }
+}
+
+#[test]
+fn the_client_ignores_a_legacy_dismissal_row() {
+    let fact = PersonFact::KeepAsking {
+        project: f::PROJECT,
+        subject: Subject::Kind(Kind::Implementation),
+        at: Wall::from_nanos(90),
+    };
     let (mut root, watch, _) = opened();
-    assert_eq!(root.forge().keep_asking(f::PROJECT, subject), None);
-    let facts = [
-        PersonFact::KeepAsking { project: f::PROJECT, subject, at: Wall::from_nanos(90) },
-        PersonFact::KeepAsking { project: f::PROJECT, subject, at: Wall::from_nanos(10) },
-        PersonFact::KeepAsking { project: f::PROJECT, subject: Subject::Set(2), at: Wall::from_nanos(100) },
-        PersonFact::KeepAsking { project: f::PROJECT + 1, subject, at: Wall::from_nanos(100) },
-    ];
-    up(&mut root, Up::FamilyDelivered { watch, record: fact_record(&facts), digest: [0; 32] });
-    assert_eq!(root.forge().keep_asking(f::PROJECT, subject), Some(Wall::from_nanos(90)));
-    assert_eq!(root.forge().keep_asking(f::PROJECT, Subject::Set(2)), Some(Wall::from_nanos(100)));
-    assert_eq!(root.forge().keep_asking(f::PROJECT, Subject::Set(3)), None);
-    up(&mut root, Up::WatchEnded { watch, end: c::WatchEnd::SubjectEnded });
-    assert_eq!(root.forge().keep_asking(f::PROJECT, subject), None);
-    assert!(!root.forge().dismissals_delivered());
+    up(&mut root, Up::FamilyDelivered { watch, record: fact_record(&[WHAT, fact]), digest: [0; 32] });
+    assert_eq!(root.forge().dismissed(WHAT), Some(true));
+    assert_eq!(root.forge().dismissed(fact), Some(false));
 }
 
 #[test]
@@ -254,8 +244,6 @@ fn ask_is_of_the_projects_scope() {
         for fact in [
             PersonFact::ToBegin { project },
             PersonFact::GoalFrom { project, chat: 7, goal: 11, at: 90 },
-            PersonFact::KeepAsking { project, subject: Subject::Kind(Kind::Implementation), at: Wall::from_nanos(90) },
-            PersonFact::KeepAsking { project, subject: Subject::Set(2), at: Wall::from_nanos(u64::MAX) },
             PersonFact::Ways { project },
         ] {
             let Ask::Family { scope, record } = dismissed::ask(fact, &f::limits().forge).unwrap() else {

@@ -25,6 +25,8 @@ fn batch(page: &c::ReadValue) -> Option<&skein_lib::List<c::ProposedTask>> {
         | c::ReadValue::Revisions(_)
         | c::ReadValue::Tasks(_)
         | c::ReadValue::Waits(_)
+        | c::ReadValue::Processes(_)
+        | c::ReadValue::Output(_)
         | c::ReadValue::Project(_)
         | c::ReadValue::Ended(_)
         | c::ReadValue::Me(_)
@@ -84,6 +86,8 @@ fn why(b: &mut Builder, page: &c::ReadValue) {
         | c::ReadValue::Revisions(_)
         | c::ReadValue::Tasks(_)
         | c::ReadValue::Waits(_)
+        | c::ReadValue::Processes(_)
+        | c::ReadValue::Output(_)
         | c::ReadValue::Project(_)
         | c::ReadValue::Ended(_)
         | c::ReadValue::Me(_)
@@ -151,6 +155,8 @@ pub(super) fn facts(
         | c::ReadValue::Revisions(_)
         | c::ReadValue::Tasks(_)
         | c::ReadValue::Waits(_)
+        | c::ReadValue::Processes(_)
+        | c::ReadValue::Output(_)
         | c::ReadValue::Project(_)
         | c::ReadValue::Ended(_)
         | c::ReadValue::Me(_)
@@ -994,7 +1000,7 @@ pub(crate) fn class_objects(
         }
         let subject = Subject::Kind(kind);
         if classes.class_of(subject) == class
-            && let Some(object) = crate::shared::object(words, subject, 0, Some(classes), budgets)
+            && let Some(object) = crate::shared::object(words, subject, 0, classes, budgets)
         {
             objects.push(object).expect("bounded subjects");
         }
@@ -1006,7 +1012,7 @@ pub(crate) fn class_objects(
         };
         if !own_kind && item.class == class {
             let under = u8::try_from(index).expect("bounded classes").checked_add(1).expect("bounded classes");
-            if let Some(object) = crate::shared::object(words, item.subject, under, Some(classes), budgets) {
+            if let Some(object) = crate::shared::object(words, item.subject, under, classes, budgets) {
                 objects.push(object).expect("bounded subjects");
             }
         }
@@ -1022,7 +1028,7 @@ pub(crate) fn class_objects(
         }
         if !own
             && classes.class_of(subject) == class
-            && let Some(object) = crate::shared::object(words, subject, 0, Some(classes), budgets)
+            && let Some(object) = crate::shared::object(words, subject, 0, classes, budgets)
         {
             objects.push(object).expect("bounded subjects");
         }
@@ -1051,7 +1057,7 @@ fn proposed_classes(b: &mut Builder, classes: &temper_protocol_reaches::Classes,
     use temper_protocol_reaches::Class;
     setting_line(b, &words.say(Word::ClassesTitle, &[]));
     for (class, word) in
-        [(Class::Decide, Word::ClassesDecide), (Class::Ask, Word::ClassesAsk), (Class::AskAway, Word::ClassesAskAway)]
+        [(Class::Decide, Word::ClassesDecide), (Class::Ask, Word::ClassesAsk), (Class::MustAsk, Word::ClassesAskAway)]
     {
         let objects = class_objects(words, classes, class, budgets);
         if !objects.is_empty() {

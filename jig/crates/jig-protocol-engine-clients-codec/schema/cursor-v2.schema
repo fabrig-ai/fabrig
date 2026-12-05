@@ -42,7 +42,9 @@ record WaitAt { at: u64 }
 enum WaitPlace { overdue: WaitAt, bounded: WaitAt, unbounded }
 record WaitPosition { place: WaitPlace, task: u64, order: u32 }
 record WaitCursor { query: WaitQuery, now: u64, after: WaitPosition }
-enum Cursor { live: LiveCursor, store: StoreCursor, waits: WaitCursor }
+record ProcessesCursor { task: u64 attempt: u64 process: u32 }
+record OutputCursor { task: u64 attempt: u64 process: u32 at: u64 }
+enum Cursor { live: LiveCursor, store: StoreCursor, waits: WaitCursor, processes: ProcessesCursor, output: OutputCursor }
 record Tree { task: u64, window: u32, after: DocumentCursor }
 record Owner { cursor: Cursor }
 record Window { after: DocumentCursor }

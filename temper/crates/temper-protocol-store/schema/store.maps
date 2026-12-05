@@ -106,6 +106,7 @@ record FindingHolding = d::FindingHolding { since via s::wall, due via s::wall }
 record CopyHolding = d::CopyHolding
 record DocumentsEnding = d::DocumentsEnding
 record Documents = d::Documents
+record OfferLandingRecipe = d::OfferLanding
 record OfferGoal = d::OfferGoal { after slice }
 record CopyOffer = d::CopyOffer { goals slice, kept_at via s::wall }
 record CopyExitOffer = d::CopyExitOffer
@@ -205,8 +206,9 @@ record CallRead stands for result
 record CallEffect { deadline via s::wall }
 enum ReachKind = temper_protocol_reaches::Kind
 enum ReachClass = temper_protocol_reaches::Class
-record ReachSet stands for number
-enum ReachReason = temper_protocol_reaches::Reason { set tuple }
+enum ReachDial = temper_protocol_reaches::Dial
+record ReachSet { name via temper_protocol_reaches::set_name }
+enum ReachReason = temper_protocol_reaches::Reason
 record Reach by hand
 record DecidedQuestionNumber stands for question
 record DecidedDestination
@@ -508,8 +510,7 @@ enum SettingsFollows = d::Follows { branch tuple }
 record SettingsTier by hand
 record RepositoryGates by hand
 record ProjectGates by hand
-record ReachKindOf stands for kind
-enum ClassSubject = temper_protocol_reaches::Subject { kind tuple, set tuple }
+enum ClassSubject by hand
 enum ClassAct = temper_protocol_reaches::Act
 record ClassItem = temper_protocol_reaches::Item
 record PathSet = temper_protocol_reaches::PathSet { patterns slice }
@@ -551,7 +552,7 @@ record StatusRunning = d::StatusRunning { since via s::wall }
 record ProjectFacts = d::ProjectFacts { last_landed via s::wall, last_main via s::wall, recent_main via s::wall slice }
 record PersonBrief = d::PersonBrief { unpaid via s::wall }
 record Looked = d::Looked { previous via s::wall, latest via s::wall, read via s::wall }
-record Away = d::Away { since via s::wall, until via s::wall, off via s::wall }
+record Dial = d::Dial
 record DecidedAnswer = d::DecisionAnswer
 record Suggestion = d::Suggestion { options slice }
 record Decided by hand

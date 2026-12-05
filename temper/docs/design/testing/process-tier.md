@@ -652,12 +652,12 @@
   - **Home's landing count across restarts,** `suite::status::a_restart_keeps_the_rows`:
     a real landing counted, Skip pressed before it, and after the
     engine's restart a fresh client reads the count and the skip kept.
-  - **Away,** `suite::away::a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off`,
-    in this order: Away on from Home, with its manual end; a goal decides
-    a question; Decided carries on, the goal's next call its note; Home's
-    Overturn asks the goal again, which shows "Still needs you"; Away off
-    and the goal's next question waits for the person, answered from
-    Home.
+  - **The dial,** `suite::dial::a_goal_decides_on_hands_off_then_waits_after_overturn_and_as_set`,
+    in this order: the dial set hands-off in Settings' *What reaches
+    you*; a goal decides a question; Decided carries on, the goal's next
+    call its note; Overturn asks the goal again, which shows "Still needs
+    you"; the dial set as set and the goal's next question waits for the
+    person, answered from Home.
   - **A chat's goal and its report,** `suite::task::a_chats_goal_shows_its_report_from_its_goals_row`:
     the chat's run starts a goal, the goal's run writes its report and
     finishes, and the person goes from Home's Goals link to the Goals

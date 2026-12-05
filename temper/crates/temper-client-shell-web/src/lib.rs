@@ -85,6 +85,7 @@ pub struct Shell<P: ShellPlatform> {
     title: title::web::Title,
     heading_focus: focus::HeadingFocus,
     viewport: Option<host::Viewport>,
+    tasks_viewport: viewport::Tasks,
 }
 #[cfg(target_arch = "wasm32")]
 pub trait ShellPlatform: platform::Platform {
@@ -220,23 +221,8 @@ fn start_signed_in(settings: internal::Internal) {
     let dom = Dom::new(mount, &page, &inbox, Report::Act, &[]);
     let history = Rc::new(history::web::History::new(Rc::clone(&inbox), Report::Place, Report::Returned));
     let timer = timer::web::Timer::new(Rc::clone(&inbox), || Report::Due);
-    let mut shell = Shell {
-        host,
-        push_inbox: Rc::clone(&inbox),
-        recorder,
-        page,
-        dom,
-        platform,
-        store,
-        kept,
-        screen: screen::web::Screen::new(Rc::clone(&inbox), Report::Screen),
-        clipboard: clipboard::web::Clipboard::new(Rc::clone(&inbox), Report::Copied),
-        history,
-        timer,
-        title: title::web::Title::default(),
-        heading_focus: focus::HeadingFocus::new(),
-        viewport: None,
-    };
+    let mut shell = Shell::new(host, page, dom, platform, store, history, timer, &inbox);
+    shell.recorder = recorder;
     push::state(Rc::clone(&inbox));
     inbox.start(Box::new(move |inbox| shell.turn(inbox)));
     inbox.raise(Report::Start);
@@ -288,6 +274,7 @@ impl<P: ShellPlatform> Shell<P> {
             title: title::web::Title::default(),
             heading_focus: focus::HeadingFocus::new(),
             viewport: None,
+            tasks_viewport: viewport::Tasks::default(),
         }
     }
     /// The page's platform, for its frame's controls and figures.
@@ -345,6 +332,8 @@ impl<P: ShellPlatform> Shell<P> {
             )
         );
         let Some(report) = self.host_report(report) else { return };
+        let returning = report.returning();
+        let before = self.host.task_frame();
         let duties = if let Some(recorder) = &mut self.recorder {
             recorder.report(&mut self.host, &self.page.borrow(), report)
         } else {
@@ -354,6 +343,7 @@ impl<P: ShellPlatform> Shell<P> {
             let document = web_sys::window().expect("window").document().expect("document");
             night(&document, self.host.night());
         }
+        self.tasks_viewport.reported(before, self.host.task_frame(), returning, duties.viewport);
         self.carry(inbox, duties, read_on, read_exchange);
     }
     /// The worker page draws only when this view or its time words need a build.
@@ -384,14 +374,16 @@ impl<P: ShellPlatform> Shell<P> {
         self.finish(Some((&ops, viewport)), now);
     }
 
-    fn patch(&mut self, ops: &[skein_ui_web::page::Op]) -> host::Viewport {
+    fn patch(&mut self, ops: &[skein_ui_web::page::Op]) -> viewport::web::Patched {
         let viewport = self.viewport.take().unwrap_or(host::Viewport::Restore);
+        let plan = self.tasks_viewport.paint(self.host.task_frame());
+        let correction = viewport::web::Correction::sample(plan.motion);
         if viewport == host::Viewport::Keep {
             self.dom.apply_keeping_scroll(ops);
         } else {
             self.dom.apply(ops);
         }
-        viewport
+        viewport::web::Patched { viewport, ready: plan.ready, correction }
     }
     /// The host's report, or none for the shell's recording marks and saves; the timer told it fired.
     fn host_report(&mut self, report: Report) -> Option<host::Report> {
@@ -509,7 +501,7 @@ impl<P: ShellPlatform> Shell<P> {
             self.viewport = Some(viewport);
         }
     }
-    fn finish(&mut self, drawn: Option<(&[skein_ui_web::page::Op], host::Viewport)>, now: skein_lib::Time) {
+    fn finish(&mut self, drawn: Option<(&[skein_ui_web::page::Op], viewport::web::Patched)>, now: skein_lib::Time) {
         let window = web_sys::window().expect("window");
         let document = window.document().expect("document");
         let mut heading = document.query_selector("main h1").expect("heading selector");
@@ -523,7 +515,7 @@ impl<P: ShellPlatform> Shell<P> {
         // Session storage survives reload, but closing the tab loses its requests.
         let closing_loses = records::closing_loses(&self.store.read_all(&self.platform));
         self.title.set(words.as_bytes(), b"temper", b"en", closing_loses);
-        if let Some((ops, viewport)) = drawn {
+        if let Some((ops, patched)) = drawn {
             let requested = ops.iter().any(|op| match op {
                 skein_ui_web::page::Op::Focus { node } => {
                     self.host.tree().nodes().iter().any(|made| made.id == *node && made.focus.is_some())
@@ -546,15 +538,19 @@ impl<P: ShellPlatform> Shell<P> {
                 | skein_ui_web::page::Op::ScrollScreen { .. }
                 | skein_ui_web::page::Op::Component { .. } => false,
             });
-            for effect in viewport.after_patches() {
+            let mut restored = false;
+            for effect in patched.viewport.after_patches() {
                 match *effect {
                     viewport::Effect::Top => window.scroll_to_with_x_and_y(0.0, 0.0),
                     viewport::Effect::Heading { new_page } => {
                         self.heading_focus.finish(&document, heading.take(), new_page, requested);
                     }
                     viewport::Effect::CancelHeading => self.heading_focus.cancel(),
-                    viewport::Effect::Restore => self.history.restore(),
+                    viewport::Effect::Restore => restored = self.history.restore_when(patched.ready),
                 }
+            }
+            if !restored {
+                patched.correction.apply(&window, &document);
             }
         }
         let deadline = self.host.deadline();

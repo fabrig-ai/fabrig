@@ -220,6 +220,23 @@ fn a_saved_catalogue_uses_the_retained_first_diff_way_and_writer() {
     assert_save_order(false, true, 114, true);
 }
 
+#[test]
+fn a_saved_catalogue_skips_a_delegate_exit_that_takes_diff() {
+    const GOAL_PATH: &[u8] = b".temper/ways/goal.toml";
+    let mut world = produce_world(&[
+        (WAYS_PATH, b"offer = ['goal', 'land']\n"),
+        (LAND_PATH, ways::stock_way(b"land")),
+        (GOAL_PATH, work::LAND_FIRST_GOAL),
+        (work::CHARTER, work::CHARTER_WORDS),
+    ]);
+    let revision = world.root.project_temper_revision(PROJECT).expect("home read").number;
+    let mut edited = work::LAND_FIRST_GOAL.to_vec();
+    edited.extend_from_slice(b"\n# Change the catalogue\n");
+    let answer = apply(&mut world, 115, &request(&[b"goal", b"land"], None, &[(GOAL_PATH, &edited)]));
+    assert_policy(&mut world, open(&answer), b"land", revision);
+    world.close();
+}
+
 const PUBLISH_REPO: &[u8] = b"org/repo";
 
 fn no_diff_home() -> World {

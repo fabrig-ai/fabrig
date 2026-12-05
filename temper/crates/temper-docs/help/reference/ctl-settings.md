@@ -32,8 +32,8 @@ settings show forge-charter NUMBER [--revision REVISION]
   forge-charter (kind): one of forge-charter; required. One of the forge's charters
   NUMBER (number): a number from 1 to 2; required. 1 the change's charter, 2 its reviews'
   --revision REVISION: a number from 1 to 4294967295; optional. The value set by this retained revision; the current value when absent
-settings show project-questions|project-classes|project-areas|project-triager|project-landing|project-gates PROJECT [--revision REVISION]
-  project-questions|project-classes|project-areas|project-triager|project-landing|project-gates (kind): one of project-questions, project-classes, project-areas, project-triager, project-landing or project-gates; required. A project's questions, classes, areas, triager, landing or gates
+settings show project-questions|project-areas|project-triager|project-landing|project-gates PROJECT [--revision REVISION]
+  project-questions|project-areas|project-triager|project-landing|project-gates (kind): one of project-questions, project-areas, project-triager, project-landing or project-gates; required. A project's questions, areas, triager, landing or gates
   PROJECT (project): a project's name or number; required. The project by number or name
   --revision REVISION: a number from 1 to 4294967295; optional. The value set by this retained revision; the current value when absent
 settings show charter-words NUMBER [--revision REVISION]
@@ -75,7 +75,7 @@ settings show charter NUMBER [--reason REASON] --project PROJECT
   --reason REASON: one of first, question, question_answered, question_ended, question_owed, escalation, proposal, person_stalled, result, notice, nothing_awaited, news, timer or words; optional. Only parts read on this reason; every part when absent
   --project PROJECT: a project's name or number; required. Preview for this project, at the newest revision
 Read one setting's value whole
-Prints: `KIND N, revision R`, or `rules, revision R`, then the whole value; project classes in words; temper's settings also show their state
+Prints: `KIND N, revision R`, or `rules, revision R`, then the whole value; temper's settings also show their state
 --json: the record setting.
 Key: none.
 The JSON value is what a settings file's `set` takes.

@@ -4,12 +4,12 @@
 #![expect(clippy::disallowed_macros, reason = "ordinary random fixtures use bounded vectors")]
 use skein_lib::Rng;
 use temper_protocol_reaches::{
-    Ask, Class, Classes, ITEMS, Item, Kind, NAME_BYTES, Offer, PATHS, PATTERNS, PathSet, Reach, Reason, Refusal, SETS,
-    Subject, WORDS_BYTES, judge, narrowed, offers,
+    Ask, Class, Classes, Dial, ITEMS, Item, Kind, NAME_BYTES, PATHS, PATTERNS, PathSet, Reach, Reason, Refusal, SETS,
+    Subject, WORDS_BYTES, judge,
 };
 
 fn pick_class(rng: &mut Rng) -> Class {
-    [Class::Decide, Class::Ask, Class::AskAway]
+    [Class::Decide, Class::Ask, Class::MustAsk]
         .get(usize::try_from(rng.below(3)).expect("small draw"))
         .copied()
         .expect("class draw")
@@ -137,13 +137,10 @@ fn subject_class(classes: &Classes, subject: Subject, under: u8) -> Class {
         .items
         .iter()
         .find(|item| item.subject == subject && item.words.is_empty())
-        .map_or(Class::AskAway, |item| item.class)
+        .map_or(Class::MustAsk, |item| item.class)
 }
-fn decides(class: Class, away: bool) -> bool {
-    class == Class::Decide || (class == Class::Ask && away)
-}
-#[expect(clippy::too_many_lines, reason = "one reach checks the independent judgement and narrowing rules")]
 fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
+    assert_eq!(reach.dial, ask.dial, "seed {seed}: dial retained");
     let mut subjects = vec![(Subject::Kind(ask.kind), subject_class(classes, Subject::Kind(ask.kind), ask.under))];
     let mut touched = 0;
     let mut used_under = 0;
@@ -162,16 +159,14 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
         used_under = ask.under;
     }
     assert_eq!(reach.under, used_under, "seed {seed}: used under");
-    assert_eq!(reach.away, ask.away, "seed {seed}: away retained");
     for (subject, class) in &subjects {
         assert!(reach.class.strictness() >= class.strictness(), "seed {seed}: {subject:?} strictness");
     }
     let mut strictest = subjects.iter().map(|(_, class)| class.strictness()).max().expect("kind subject");
     if ask.always {
-        strictest = strictest.max(Class::AskAway.strictness());
+        strictest = strictest.max(Class::MustAsk.strictness());
     }
     assert_eq!(reach.class.strictness(), strictest, "seed {seed}: no spurious lift");
-    assert_eq!(reach.decided(), decides(reach.class, ask.away), "seed {seed}: decision");
     if ask.always {
         assert!(!reach.decided(), "seed {seed}: always asks");
     }
@@ -193,7 +188,7 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
             assert_eq!(reach.matched, 0, "seed {seed}: kind matched");
             Some(Subject::Kind(ask.kind))
         }
-        Reason::Set(number) => {
+        Reason::Set { number, .. } => {
             assert_ne!(reach.sets & (1 << number.saturating_sub(1)), 0, "seed {seed}: reason touched");
             assert_eq!(
                 reach.matched,
@@ -204,7 +199,7 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
         }
         Reason::Always => {
             assert!(
-                ask.always && subjects.iter().all(|(_, class)| class.strictness() < Class::AskAway.strictness()),
+                ask.always && subjects.iter().all(|(_, class)| class.strictness() < Class::MustAsk.strictness()),
                 "seed {seed}: only lift"
             );
             assert_eq!(reach.matched, 0, "seed {seed}: always matched");
@@ -227,32 +222,31 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
         };
         assert_eq!(subject, expected, "seed {seed}: tie order");
     }
-    if !classes.away_may_decide() {
-        assert_eq!(
-            judge(classes, &Ask { away: true, ..*ask }).decided(),
-            judge(classes, &Ask { away: false, ..*ask }).decided(),
-            "seed {seed}: away without Ask"
-        );
-    }
+    dial_invariants(classes, ask, reach, seed);
     assert!(!judge(&Classes::default(), ask).decided(), "seed {seed}: no rule decides");
-    for offer in offers(classes, &reach) {
-        let next = narrowed(classes, &reach, offer, b"safe fixes").expect("offered table");
-        assert_eq!(next.check(), Ok(()), "seed {seed}: offer checks");
-        let under =
-            if let Offer::Words(_) = offer { u8::try_from(next.items.len()).expect("new item") } else { ask.under };
-        // Narrowing decides when all other subjects permit it under the next
-        // call's override, and the caller has not chosen Asks: always.
-        let others_decide = subjects
-            .iter()
-            .all(|(subject, _)| Some(*subject) == reason || decides(subject_class(&next, *subject, under), ask.away));
-        if !ask.always && others_decide {
-            assert!(
-                judge(&next, &Ask { under, ..*ask }).decided(),
-                "seed {seed}: sole blocking subject narrowed ({offer:?})"
-            );
+}
+
+fn dial_invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
+    for dial in [Dial::HandsOn, Dial::AsSet, Dial::HandsOff] {
+        let at = if dial == ask.dial { reach } else { judge(classes, &Ask { dial, ..*ask }) };
+        assert_eq!(at, Reach { dial, ..reach }, "seed {seed}: dial alone changes the reach");
+        let decided = match dial {
+            Dial::HandsOn => false,
+            Dial::AsSet => reach.class == Class::Decide,
+            Dial::HandsOff => [Class::Decide, Class::Ask].contains(&reach.class),
+        };
+        let baseline = reach.class == Class::Decide;
+        assert_eq!(at.decided(), decided, "seed {seed}: decision at {dial:?}");
+        assert_eq!(at.moved(), decided != baseline, "seed {seed}: movement at {dial:?}");
+        if ask.always || ask.kind.fixed() {
+            assert!(!at.decided(), "seed {seed}: protected at {dial:?}");
+        }
+        if dial == Dial::HandsOff && !classes.items.iter().any(|item| item.class == Class::Ask) {
+            assert_eq!(at.decided(), baseline, "seed {seed}: hands-off without Ask");
         }
     }
 }
+
 #[test]
 fn the_judgement_keeps_its_rules() {
     for seed in 0..64 {
@@ -272,7 +266,11 @@ fn the_judgement_keeps_its_rules() {
                 u8::try_from(rng.below(u64::try_from(classes.items.len() + 1).expect("item count")))
                     .expect("under item")
             };
-            let ask = Ask { kind, paths: &paths, under, away: rng.chance(500), always: rng.chance(500) };
+            let dial = [Dial::HandsOn, Dial::AsSet, Dial::HandsOff]
+                .get(usize::try_from(rng.below(3)).expect("small draw"))
+                .copied()
+                .expect("dial draw");
+            let ask = Ask { kind, paths: &paths, under, dial, always: rng.chance(500) };
             invariants(&classes, &ask, judge(&classes, &ask), seed);
         }
         // Unchecked tables cannot make a fixed kind movable.
@@ -286,7 +284,7 @@ fn the_judgement_keeps_its_rules() {
             sets: Box::default(),
         };
         assert_eq!(unchecked.check(), Err(Refusal::Fixed { item: 1 }), "seed {seed}: fixed item refused");
-        let ask = Ask { kind: Kind::Money, paths: &[], under: 0, away: true, always: false };
+        let ask = Ask { kind: Kind::Money, paths: &[], under: 0, dial: Dial::HandsOff, always: false };
         assert_eq!(judge(&unchecked, &ask).class, Class::Wait, "seed {seed}: unchecked money waits");
     }
 }

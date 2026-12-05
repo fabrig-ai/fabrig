@@ -430,7 +430,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::PendingDocumentsChange { .. }
         | forge::Key::Escalation { .. }
         | forge::Key::Looked { .. }
-        | forge::Key::Away { .. }
+        | forge::Key::Dial { .. }
         | forge::Key::Decided { .. }
         | forge::Key::Closer(_)
         | forge::Key::Device { .. }
@@ -584,7 +584,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::KeptDocuments(_)
         | forge::Stored::PendingDocumentsChange(_)
         | forge::Stored::Looked(_)
-        | forge::Stored::Away(_)
+        | forge::Stored::Dial(_)
         | forge::Stored::Decided(_)
         | forge::Stored::Device(_)
         | forge::Stored::Red(_)

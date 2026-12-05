@@ -49,6 +49,20 @@ fn cursors_of_another_version_or_layout_are_refused() {
 }
 
 #[test]
+fn processes_cursor_round_trips() {
+    let cursor = reads::Cursor::Processes { task: 7, attempt: 2, process: 3 };
+    let bytes = encode(&cursor, CEILINGS.cursor_value).expect("processes cursor");
+    assert_eq!(decode(&bytes), Some(cursor));
+}
+
+#[test]
+fn output_cursor_round_trips() {
+    let cursor = reads::Cursor::Output { task: 7, attempt: 2, process: 3, at: 4096 };
+    let bytes = encode(&cursor, CEILINGS.cursor_value).expect("output cursor");
+    assert_eq!(decode(&bytes), Some(cursor));
+}
+
+#[test]
 fn window_cursors_round_trip_at_their_exact_bound() {
     let inbox = documents::Cursor::Inbox {
         task: TASK,

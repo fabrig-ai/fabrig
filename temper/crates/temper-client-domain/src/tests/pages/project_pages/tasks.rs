@@ -2,7 +2,12 @@
 use super::{OTHER, fixtures, two_projects};
 use crate::{
     Action, Address, Domain, Event, Place, Request, WorkFilter,
-    pages::{Act, tasks::RowsState},
+    address::{TasksOrder, TasksView},
+    pages::{
+        Act,
+        task_detail::State as DetailState,
+        tasks::{Phase, RowsState},
+    },
 };
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{Duration, List, Queue, Time, Token, Wall};
@@ -11,6 +16,15 @@ const PROJECT: u32 = fixtures::PROJECT;
 const PACE: u64 = 2_000_000_000;
 // The watch can be cut earlier by the peer than this receiving bound.
 const ROWS: u32 = 16;
+
+fn picked_task_address(task: Option<u64>) -> Address {
+    let view = TasksView {
+        kinds: Box::new([b"job".as_slice().into()]),
+        states: Box::new([Phase::Queued, Phase::Closing]),
+        order: TasksOrder::Recent,
+    };
+    Address::Tasks { project: PROJECT, task, view }
+}
 
 struct World {
     root: Domain,
@@ -60,7 +74,12 @@ impl World {
     }
 
     fn open(&mut self, project: u32) -> (Token, Token) {
-        let out = self.go(Address::Tasks { project, task: None });
+        self.open_at(project, Address::Tasks { project, task: None, view: TasksView::all() })
+    }
+
+    fn open_at(&mut self, project: u32, address: Address) -> (Token, Token) {
+        let out = self.go(address.clone());
+        assert_eq!(self.root.pages().address(), &address);
         let mut summary = None;
         let mut list = None;
         for request in &out {
@@ -226,14 +245,14 @@ fn cut_tasks_census_follows_each_cursor_and_folds_updates_into_the_next_start() 
 }
 
 #[test]
-fn whole_tasks_window_keeps_phase_clock_filter_and_watches_across_sheet_addresses() {
+fn whole_tasks_window_keeps_phase_clock_and_watches_across_view_and_detail_addresses() {
     let mut f = World::new();
     for address in [Address::Home { project: PROJECT }, Address::Work { project: PROJECT, filter: WorkFilter::All }] {
         let out = f.go(address);
         assert!(reads(&out).is_empty(), "Home and Work have no live-phase census reads");
         assert!(f.root.pages().tasks().is_none());
     }
-    let (counts, watch) = f.open(PROJECT);
+    let (counts, watch) = f.open_at(PROJECT, picked_task_address(None));
     let mut all = rows(PROJECT, 1..3);
     let mut procedure = line(PROJECT, 3);
     procedure.chip.executor = c::ChipExecutor::Procedure { connector: 1, kind: 2 };
@@ -249,25 +268,125 @@ fn whole_tasks_window_keeps_phase_clock_filter_and_watches_across_sheet_addresse
         clock.age(first.chip.details.details.phase_since, Time::from_nanos(60_000_000_000)),
         Duration::from_secs(100)
     );
-    let kind = Some(b"job".as_slice().into());
-    f.step(Event::Act { action: Action::Pages(Act::TasksKind { kind }) });
-    for event in [
-        Event::Went { place: Place::Address(Address::Tasks { project: PROJECT, task: Some(19) }) },
-        Event::Returned { place: Place::Address(Address::Tasks { project: PROJECT, task: None }) },
-    ] {
-        let out = f.step(event);
+    let picked = picked_task_address(None);
+    let unpicked = Address::Tasks { project: PROJECT, task: None, view: TasksView::all() };
+    let out = f.step(Event::Act { action: Action::Pages(Act::Go { address: unpicked.clone() }) });
+    let mut shown = None;
+    for request in &out {
+        if let Request::Show { address, replace } = request {
+            assert_eq!(shown.replace((address, *replace)), None);
+        }
+        assert!(down(request).is_none());
+    }
+    assert_eq!(shown, Some((&unpicked, false)));
+    assert_eq!(f.root.pages().address(), &picked);
+    for (address, returned) in [(unpicked, false), (picked_task_address(Some(19)), false), (picked, true)] {
+        let place = Place::Address(address.clone());
+        let out = f.step(if returned { Event::Returned { place } } else { Event::Went { place } });
+        assert_eq!(f.root.pages().address(), &address);
         assert!(reads(&out).is_empty());
         for request in &out {
-            if let Some(Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }) = down(request) {
-                assert!(query.label.is_some(), "do not reopen the census watch on the same page");
+            if let Some(Down::Open { subject: Watchable::Jig(subject), .. }) = down(request) {
+                assert_ne!(subject, &c::Subject::Summary { project: PROJECT }, "do not reopen the summary watch");
+                if let c::Subject::Tasks { query, .. } = subject {
+                    assert!(query.label.is_some(), "do not reopen the census watch on the same page");
+                }
             }
             if let Some(Down::Close { watch: closed }) = down(request) {
                 assert!(*closed != watch && *closed != counts, "the same page keeps its watches");
             }
         }
-        assert_eq!(f.list().filter(), Some(b"job".as_slice()));
         assert_rows(&f, 1..3);
     }
+}
+
+fn document_watch(out: &Queue<Request>, number: u64) -> Token {
+    for request in out {
+        if let Some(Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task }), .. }) = down(request)
+            && *task == number
+        {
+            return *watch;
+        }
+    }
+    panic!("selected document watch");
+}
+
+fn selection_read(out: &Queue<Request>, wanted: &c::Read) -> Token {
+    for request in out {
+        if let Some(Down::Read { read, what: Readable::Jig(what) }) = down(request)
+            && what == wanted
+        {
+            return *read;
+        }
+    }
+    panic!("selected read in flight");
+}
+
+fn document(project: u32, number: u64) -> c::Task {
+    let mut task = fixtures::chat::task();
+    let row = line(project, number);
+    task.project = project;
+    task.chip = row.chip;
+    task.requester = c::Requester::Person(7);
+    task.result = None;
+    task
+}
+
+#[test]
+fn changing_tasks_detail_discards_the_old_selection_reads() {
+    const FIRST: u64 = 19;
+    const NEXT: u64 = 20;
+    const REQUESTER: u64 = 21;
+    let mut w = World::new();
+    let first = document_watch(&w.go(picked_task_address(Some(FIRST))), FIRST);
+    let mut task = document(PROJECT, FIRST);
+    task.requester = c::Requester::Task(REQUESTER);
+    let out = w.deliver(first, c::Delivery::Task(Box::new(task)));
+    let activity = selection_read(&out, &c::Read::Activity { task: FIRST, before: None });
+    let reference = selection_read(&out, &c::Read::Task { task: REQUESTER });
+    let address = picked_task_address(Some(NEXT));
+    let out = w.go(address.clone());
+    let next = document_watch(&out, NEXT);
+    assert_ne!(next, first);
+    let mut closed = false;
+    for request in &out {
+        if let Some(Down::Close { watch }) = down(request) {
+            closed |= *watch == first;
+        }
+    }
+    assert!(closed, "cancel the old document watch");
+    w.answer(
+        activity,
+        c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
+            rows: List::uncapped(),
+            before: None,
+            after: None,
+            cut: false,
+        }))),
+    );
+    w.answer(reference, c::ReadResult::Value(c::ReadValue::Task(Box::new(document(PROJECT, REQUESTER)))));
+    assert!(w.list().related_task(REQUESTER).is_none());
+    assert_eq!(w.root.pages().address(), &address);
+    let detail = w.root.pages().task_detail().unwrap();
+    assert_eq!(detail.state(), DetailState::Pending);
+    assert!(detail.thread().is_none());
+}
+
+#[test]
+fn tasks_detail_refuses_another_projects_document() {
+    const SELECTED: u64 = 19;
+    let mut w = World::new();
+    let watch = document_watch(&w.go(picked_task_address(Some(SELECTED))), SELECTED);
+    let out = w.deliver(watch, c::Delivery::Task(Box::new(document(OTHER, SELECTED))));
+    for request in &out {
+        if let Some(Down::Read { .. }) = down(request) {
+            panic!("a foreign document starts no reads");
+        }
+    }
+    let detail = w.root.pages().task_detail().unwrap();
+    assert_eq!(detail.state(), DetailState::Unavailable(crate::pages::task::ReadEnd::NotAllowed));
+    assert!(detail.task().is_none());
+    assert!(detail.thread().is_none());
 }
 
 #[test]
@@ -295,8 +414,7 @@ fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
     let (counts, watch) = f.open(PROJECT);
     f.deliver(counts, summary(2));
     let old = one_read(&f.window(watch, rows(PROJECT, 1..3), true), PROJECT, c::PhaseClass::Working, None);
-    f.go(Address::Tasks { project: PROJECT, task: Some(19) });
-    f.step(Event::Act { action: Action::Pages(Act::TasksKind { kind: Some(b"job".as_slice().into()) }) });
+    f.go(picked_task_address(Some(19)));
     let out = f.step(Event::Act { action: Action::Pages(Act::Project { project: OTHER }) });
     let mut shown = None;
     for request in &out {
@@ -304,8 +422,10 @@ fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
             shown = Some(address);
         }
     }
-    assert_eq!(shown, Some(&Address::Tasks { project: OTHER, task: None }));
-    let out = f.go(Address::Tasks { project: OTHER, task: None });
+    let address = Address::Tasks { project: OTHER, task: None, view: TasksView::all() };
+    assert_eq!(shown, Some(&address));
+    let out = f.go(address.clone());
+    assert_eq!(f.root.pages().address(), &address);
     let mut released = 0_u32;
     let mut next = None;
     for request in &out {
@@ -323,7 +443,6 @@ fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
     assert_eq!(released, 2);
     let next = next.unwrap();
     assert_ne!(next, watch);
-    assert_eq!(f.list().filter(), None);
     let out = f.page(old, rows(PROJECT, 1..9), Some(cursor(b"old")));
     assert!(reads(&out).is_empty(), "no continuation for a departed handle");
     assert!(f.list().rows().is_none());

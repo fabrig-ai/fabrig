@@ -415,6 +415,8 @@ pub fn read_value(
         | c::Read::Spend { .. }
         | c::Read::Project { .. }
         | c::Read::Waits { .. }
+        | c::Read::Processes { .. }
+        | c::Read::Output { .. }
         | c::Read::Deployment => None,
     }
 }

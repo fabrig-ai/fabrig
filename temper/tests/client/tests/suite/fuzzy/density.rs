@@ -1,7 +1,7 @@
 //! Density over client deliveries and acts (temper/docs/design/client/pages/README.md,
 //! A page's parts; temper/docs/design/draft/surfaces.md, 12 and 14).
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
-use skein_lib::{Duration, Env, List, Queue, RequestEnvelope, Rng, Time, Token, Wall, Writer};
+use skein_lib::{Duration, Env, List, Queue, RequestEnvelope, Rng, Time, Token, Wall};
 use std::collections::BTreeSet;
 use temper_client_domain::{
     self as client, Action, Address, Domain, Event, Limits, Place, Request,
@@ -9,7 +9,6 @@ use temper_client_domain::{
     forge,
     pages::{self, all_home, home, needs, parts},
 };
-use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_client_world::fixtures;
 
@@ -312,7 +311,7 @@ impl World {
     }
 
     fn read(&self, what: &Readable) -> Option<Readout> {
-        let Readable::Jig(read) = what else { return self.setting_read(what) };
+        let Readable::Jig(read) = what else { return None };
         let value = match read {
             c::Read::Inbox { group, project, kind, .. } => {
                 let rows = self
@@ -401,48 +400,6 @@ impl World {
         Some(Readout::Jig(c::ReadResult::Value(value)))
     }
 
-    fn classes(selected: u32) -> w::ProjectClasses {
-        use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
-        let words = skein_lib::Decimal::of(u64::from(selected));
-        temper_protocol_reaches::classes_record(&Classes {
-            items: Box::new([Item {
-                subject: Subject::Kind(Kind::Implementation),
-                words: words.as_bytes().into(),
-                class: Class::Ask,
-                act: None,
-            }]),
-            sets: Box::new([]),
-        })
-        .expect("bounded classes")
-    }
-
-    fn setting_read(&self, what: &Readable) -> Option<Readout> {
-        if let Readable::Family { scope: c::Scope::Project(project), record, .. } = what
-            && let w::Read::Setting(setting) =
-                wire::decode_reading(&record.bytes, &w::CEILINGS).expect("bounded density fixture").read
-            && setting.kind == 8
-        {
-            let selected = self.ways[usize::try_from(project - 1).expect("bounded density fixture")];
-            let value = Self::classes(selected);
-            let mut writer = Writer::new(
-                usize::try_from(value.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                    .expect("bounded density fixture"),
-            );
-            value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("bounded density fixture");
-            return Some(Readout::Family {
-                family: wire::FORGE,
-                record: Some(wire::setting_answer(&w::SettingAnswer {
-                    areas_from: None,
-                    combine_from: None,
-                    files: List::with_capacity(0),
-                    revision: None,
-                    value: Some(writer.finish()),
-                })),
-            });
-        }
-        None
-    }
-
     fn project_of(&self, task: u64) -> u32 {
         1 + u32::try_from(task % u64::from(self.projects)).expect("bounded density fixture")
     }
@@ -497,7 +454,8 @@ impl World {
                     under: 0,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: w::ReachDial::AsSet,
+                    words: Box::default(),
                 },
                 number: u32::try_from(number).expect("bounded density fixture"),
                 task: 100 + number,
@@ -578,22 +536,6 @@ impl World {
                     application: None,
                 })
                 .expect("uncapped setting lines");
-            settings
-                .push(c::SettingLine {
-                    name: None,
-                    setting: c::Setting::Application { kind: 8, scope: project, number: 1 },
-                    shown: Some(text(
-                        if self.ways[usize::try_from(project - 1).expect("bounded density fixture")] == 0 {
-                            b"Owner sign-off"
-                        } else {
-                            b"Agent review gate"
-                        },
-                    )),
-                    follows: c::SettingFollows::Change,
-                    last: Some(self.revision),
-                    application: None,
-                })
-                .expect("bounded density fixture");
         }
         assert!(self.watch(&Watchable::Jig(c::Subject::Settings)).is_some(), "the settings revision is delivered");
         self.deliver(
@@ -606,15 +548,11 @@ impl World {
             })),
         );
         self.drain();
-        if let Some(project) = self.root.pages().project() {
-            assert_eq!(
-                self.root.forge().classes(project).expect("the revised project classes were read"),
-                &temper_protocol_reaches::classes_from(&Self::classes(
-                    self.ways[usize::try_from(project - 1).expect("generated project")]
-                )),
-                "the client consumed the settings revision"
-            );
-        }
+        assert_eq!(
+            self.root.forge().settings_newest(),
+            Some(self.revision),
+            "the client consumed the settings revision"
+        );
         if let Some((project, count)) = home {
             assert_eq!(self.project_count(project), count, "a settings revision keeps the project needs count");
         } else {
@@ -1394,6 +1332,7 @@ fn task_document(task: u64, project: u32) -> c::Task {
         wait_count: 0,
         received: List::with_capacity(0),
         received_count: 0,
+        output: None,
         chip: chip(task, project),
         goal: None,
         priority: None,

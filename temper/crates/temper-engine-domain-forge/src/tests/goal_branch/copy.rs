@@ -23,7 +23,7 @@ fn copy_subjects_are_disjoint_from_other_forge_subjects() {
             for other in [
                 CHATS_SUBJECT,
                 OFFERS_SUBJECT,
-                AWAY_SUBJECT,
+                DIAL_SUBJECT,
                 DEVICES_SUBJECT,
                 DISMISSED_SUBJECT,
                 APPROVALS_SUBJECT,
@@ -376,6 +376,7 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     assert_eq!(
         row.offer,
         Some(CopyOffer {
+            landing: None,
             kept_at: env().wall,
             goals: Box::default(),
             documents: None,
@@ -405,6 +406,7 @@ fn named_offer() -> CopyPush {
 
 fn land_exit(revision: u64) -> OfferExit {
     OfferExit {
+        landing: None,
         goals: Box::default(),
         way: b"land".as_slice().into(),
         revision,
@@ -785,6 +787,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
         let mut d = ready_copy(None);
         let row = d.copies.get_mut(&HOLDER).unwrap();
         row.offer = Some(CopyOffer {
+            landing: None,
             kept_at: env().wall,
             goals: Box::default(),
             documents: None,

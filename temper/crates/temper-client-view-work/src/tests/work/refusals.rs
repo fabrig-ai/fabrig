@@ -192,6 +192,7 @@ fn show_way(page: &mut Fixture, watch: Token, _line: &'static str) {
         writing: None,
         own_ways: false,
         written_default: None,
+        classes: None,
     };
     page.up(Up::FamilyDelivered {
         watch,

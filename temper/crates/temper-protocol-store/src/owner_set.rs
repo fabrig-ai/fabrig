@@ -74,6 +74,12 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
             converts: None,
             counts: &["dropped"],
         },
+        Job {
+            name: "away-dial",
+            keys: &[KeyRange { from: &[38], to: &[39] }],
+            converts: Some(Converts { family: "temper-store", value_type: 33, from: Layouts::Unplanned }),
+            counts: &["hands-off"],
+        },
     ],
     owner: Owner::Application,
     name: "temper",
@@ -263,7 +269,7 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                 ValueType {
                     number: 33,
                     root: "Row",
-                    variant: Some("away"),
+                    variant: Some("dial"),
                     keys: &[KeyRange { from: &[38], to: &[39] }],
                 },
                 ValueType {

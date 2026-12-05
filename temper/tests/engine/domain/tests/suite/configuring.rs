@@ -718,7 +718,6 @@ fn project_questions_and_classes_read_at_their_stock() {
     for (completion, address, answer) in [
         (2, "project-questions", format!("project-questions {PROJECT}, revision 1\n\"none\"\nthe stock\n")),
         (3, "charter-words 4", "charter-words 4, revision 1\n\"reviews each change at its head, and holds it until it approves\"\ndefault, 67 bytes\n".to_owned()),
-        (5, "project-classes", format!("project-classes {PROJECT}, revision 1\n{}\nthe stock\n", r#"{"items":[{"kind":"wording","words":"","class":"decide"},{"kind":"retry","words":"","class":"decide"},{"kind":"tests","words":"","class":"decide"},{"kind":"implementation","words":"","class":"ask"},{"kind":"dependency","words":"","class":"ask"},{"kind":"departure","words":"","class":"ask"},{"kind":"findings","words":"","class":"ask"},{"kind":"findings","words":"routine repairs after landing","class":"decide","act":"repair"}],"sets":[]}"#)),
         (4, "charter-words 7", "charter-words 7, revision 1\ncharter-words 7: none kept; Roles says the charter by its instructions' first sentence.\n".to_owned()),
     ] {
         let (text, _) = see_whole(&mut world.driver, &run, completion, &format!("settings {address}"));
@@ -755,47 +754,22 @@ fn owner_template_goal() -> s::Item {
 #[test]
 fn a_projects_stored_settings_read_as_stored() {
     use serde_json::json;
-    for (kind, value) in [
-        ("template-goal", json!({"design":true,"close_out":true})),
-        ("project-classes", json!({"items":[{"kind":"implementation","words":"","class":"decide"}],"sets":[]})),
-    ] {
+    {
         let mut world = World::new(without_template_goal(member_config()));
         let member = world.member();
         let run = world.chat(ASK_TEMPLATE, member, 20);
-        let goal = kind == "template-goal";
-        let address = if goal { "settings template-goal 4".to_owned() } else { format!("settings {kind}") };
-        let (before, _) = see_whole(&mut world.driver, &run, 1, &address);
-        if goal {
-            assert_eq!(before, "template-goal 4: none kept; its coordinator plans and makes no close-out.\n");
-            world.change(1, 21, Box::new([owner_template_goal()]));
-        } else {
-            use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
-            let classes = Classes {
-                items: Box::new([Item {
-                    subject: Subject::Kind(Kind::Implementation),
-                    words: Box::default(),
-                    class: Class::Decide,
-                    act: None,
-                }]),
-                sets: Box::default(),
-            };
-            let bytes =
-                temper_engine_smith::kinds::encode(&temper_engine_domain_forge::settings::Value::Classes(classes));
-            world.change(
-                1,
-                21,
-                Box::new([s::Item {
-                    setting: s::Setting::Application { kind: 8, scope: PROJECT, number: 1 },
-                    edit: s::Edit::Set(s::Value::Application(bytes)),
-                }]),
-            );
-        }
+        let address = "settings template-goal 4";
+        let (before, _) = see_whole(&mut world.driver, &run, 1, address);
+        assert_eq!(before, "template-goal 4: none kept; its coordinator plans and makes no close-out.\n");
+        world.change(1, 21, Box::new([owner_template_goal()]));
         assert_eq!(world.head().number, 2);
-        let (text, _) = see_whole(&mut world.driver, &run, 3, &address);
-        let heading = format!("{kind} {}, revision 2\n", if goal { 4 } else { PROJECT });
-        let body = text.strip_prefix(&heading).expect("newest setting heading");
+        let (text, _) = see_whole(&mut world.driver, &run, 3, address);
+        let body = text.strip_prefix("template-goal 4, revision 2\n").expect("newest setting heading");
         let (body, state) = body.split_once('\n').expect("value and application state");
-        assert_eq!(serde_json::from_str::<serde_json::Value>(body).expect("project JSON"), value);
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(body).expect("goal JSON"),
+            json!({"design":true,"close_out":true})
+        );
         assert!(state.starts_with("changed at revision 2, "), "{text}");
         assert!(!text.contains("the stock"), "{text}");
     }
@@ -826,7 +800,7 @@ fn a_read_that_finds_nothing_says_it_was_not_read() {
     let run = world.chat(SETTINGS_TEMPLATE, world.owner, 20);
     let asking = world.chat(ASK_TEMPLATE, world.owner, 22);
     world.change(1, 21, Box::new([owner_charter(b"Keep commits small.")]));
-    let settings_refusal = "not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-questions, project-classes: project, no number; charter-words, template-goal: number, no project.\nend\n";
+    let settings_refusal = "not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-questions: project, no number; charter-words, template-goal: number, no project.\nend\n";
     let see_refusal = "see settings charter 999: not read: no such setting. This says nothing about the settings: see settings lists them.";
     for (run, completion, tool, input, expected) in [
         (
@@ -1245,7 +1219,6 @@ fn the_asking_chat_reads_each_kind() {
         ("settings landing-rule 1 project", "landing-rule 1 --project 1, revision 2\n", "\"enforce\":true"),
         ("settings forge-charter 1", "forge-charter 1, revision 2\n", "default, "),
         ("settings project-questions", "project-questions 1, revision 2\n", "the stock"),
-        ("settings project-classes", "project-classes 1, revision 2\n", "\"class\":\"ask\""),
         ("settings template-goal 4", "template-goal 4: none kept;", "its coordinator plans and makes no close-out."),
         ("revision 2", "revision 2, against revision 1,", "The newest chat instructions."),
         ("revisions", "revision 2, against revision 1,", "revision 1, against revision 0,"),
@@ -1336,7 +1309,6 @@ fn an_asking_chat_reads_each_address() {
             false,
         ),
         ("settings project-questions", "project-questions 1, revision 2", "the stock", false),
-        ("settings project-classes", "project-classes 1, revision 2", "the stock", false),
         ("revisions", "revision 2, against revision 1,", "revision 1, against revision 0,", false),
         ("revision 2", "revision 2, against revision 1,", "The newest chat instructions.", false),
         ("help", "index: temper", "What temper is", false),
@@ -1385,12 +1357,7 @@ fn an_asking_chat_reads_each_address() {
         if address == "settings" {
             assert!(text.contains("charter-words 4: changed in revision 2"), "{text}");
             assert!(text.contains("settings landing-rule N · settings landing-rule N project"), "{text}");
-            assert!(
-                text.ends_with(
-                    "settings project-classes · settings limits · settings temper-limits · revisions · help settings\n"
-                ),
-                "{text}"
-            );
+            assert!(text.ends_with("settings limits · settings temper-limits · revisions · help settings\n"), "{text}");
             eprintln!("see settings first part: {} bytes", body.len());
         }
         completion += 1;

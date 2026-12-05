@@ -9,6 +9,7 @@ use skein_ui::Role;
 use temper_client_browser_world::{ABSENT, FIRST_CHAT, FIRST_CHAT_ADDRESS, Stories, Tier, WITHIN, first_chat, reading};
 
 mod serve;
+mod tasks;
 use serve::ReadingSteps;
 
 /// Sending keeps the focus in the composer, by a press or a key (client/pages/README.md).

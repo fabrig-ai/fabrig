@@ -13,8 +13,6 @@ mod root;
 pub use root::{Parts, Root, Routing};
 pub mod accounts;
 mod activity;
-pub mod away;
-pub mod away_all;
 pub mod builders;
 pub mod calls;
 pub mod changes;
@@ -64,10 +62,10 @@ pub mod project_ways;
 pub mod rail;
 pub mod report;
 mod signing;
-pub mod stop_asking;
 pub mod switcher;
 pub mod task;
-pub mod task_sheet;
+pub mod task_detail;
+pub mod task_output;
 pub mod tasks;
 pub mod team;
 pub mod tell;
@@ -102,15 +100,12 @@ pub struct Pages {
     listing: Option<terminal::Listing>,
     notes: skein_lib::List<terminal::Note>,
     needs: needs::Session,
-    stop_asking: Option<stop_asking::Open>,
     limit_settings: Box<limit_settings::State>,
     hand_area: Option<team::hand::Open>,
-    keep_asking: skein_lib::List<stop_asking::Keeping>,
     decided: decided::Store,
-    away: Option<away::Pending>,
-    away_all: Option<away_all::Pending>,
-    overturns: away::Overturns,
-    away_focus: u64,
+    overturns: decided::Overturns,
+    dial_writes: how::DialWrites,
+    limits_focus: u64,
     address: Address,
     root_pending: bool,
     project: Option<u32>,
@@ -133,7 +128,7 @@ pub struct Pages {
     changes: Option<changes::Changes>,
     waits: Option<waits::Waits>,
     tasks: Option<tasks::Tasks>,
-    task_sheet: Option<Box<task_sheet::TaskSheet>>,
+    task_detail: Option<Box<task_detail::TaskDetail>>,
     project_ways: Option<project_ways::ProjectWays>,
     how: Option<how::Open>,
     chats: Option<chats::Chats>,
@@ -240,10 +235,13 @@ pub enum Act {
         words: Box<[u8]>,
         about: Option<tell::About>,
     },
-    StopAsking(stop_asking::Act),
     LimitSettings(limit_settings::Act),
     HandArea(team::hand::Act),
-    Away(away::Act),
+    Decided(decided::Act),
+    SetDial {
+        project: u32,
+        position: how::ReachDial,
+    },
     Models(models::Act),
     Builders(builders::Act),
     Remembered(remembered::Act),
@@ -333,15 +331,16 @@ pub enum Act {
     Older,
     Newer,
     Latest,
+    /// Choose a job's process (temper/docs/design/client/pages/task-output.md, 3).
+    ShowProcess {
+        attempt: u64,
+        process: u32,
+    },
     ClosedChats,
     MoreGoals,
     MoreWaits,
     RefreshWaits,
     TasksEarlier,
-    TasksStuck,
-    TasksKind {
-        kind: Option<Box<[u8]>>,
-    },
     GoalsFilter {
         filter: crate::GoalsFilter,
     },
@@ -430,14 +429,11 @@ impl Pages {
             listing: None,
             notes: skein_lib::List::with_capacity(8),
             needs: needs::Session::default(),
-            stop_asking: None,
             limit_settings: Box::new(limit_settings::State::new()),
             hand_area: None,
-            keep_asking: skein_lib::List::uncapped(),
-            away: None,
-            away_all: None,
-            overturns: away::Overturns::new(),
-            away_focus: 0,
+            overturns: decided::Overturns::new(),
+            dial_writes: how::DialWrites::new(),
+            limits_focus: 0,
             address: Address::Inbox { filter: crate::address::Filter::ALL },
             root_pending: false,
             project: None,
@@ -461,7 +457,7 @@ impl Pages {
             changes: None,
             waits: None,
             tasks: None,
-            task_sheet: None,
+            task_detail: None,
             project_ways: None,
             how: None,
             chats: None,
@@ -663,9 +659,10 @@ impl Pages {
     pub const fn waits(&self) -> Option<&waits::Waits> {
         self.waits.as_ref()
     }
+    /// The authorized reader for `/projects/P/tasks/N`, separate from `task()` at `/tasks/N`.
     #[must_use]
-    pub fn task_sheet(&self) -> Option<&task_sheet::TaskSheet> {
-        self.task_sheet.as_deref()
+    pub fn task_detail(&self) -> Option<&task_detail::TaskDetail> {
+        self.task_detail.as_deref()
     }
 
     #[must_use]
@@ -837,7 +834,8 @@ fn step_with_approvals(
         | Event::Link { .. } => false,
     };
     match event {
-        Event::Act { act: Act::Away(_) } => {}
+        Event::Act { act: Act::Decided(_) } => {}
+        Event::Act { act: Act::SetDial { project, position } } => how::set_dial(pages, client, project, position, out),
         Event::Push(report) => pages.told.report(report, &mut pages.serial, env.limits.forge, out),
         Event::Started => started(pages, out),
         Event::Root => {
@@ -896,7 +894,7 @@ fn step_with_approvals(
                 page.act(client, &pages.address, chosen, pages.playground_provider, act, &mut pages.serial, out);
             }
         }
-        Event::Act { act: Act::StopAsking(_) | Act::HandArea(_) } => {
+        Event::Act { act: Act::HandArea(_) } => {
             unreachable!("these sheet acts resolve at the root")
         }
         Event::Act { act: Act::Terminal(_) } => unreachable!("terminal acts resolved before page dispatch"),
@@ -1094,19 +1092,8 @@ fn step_with_approvals(
             unreachable!("suggestions are resolved by the root")
         }
         Event::Act { act: Act::TasksEarlier } => {
-            if let Some(page) = &mut pages.task_sheet {
+            if let Some(page) = &mut pages.task_detail {
                 page.earlier(out);
-            }
-        }
-        Event::Act { act: Act::TasksStuck } => {
-            let me = pages.me(client);
-            if let Some(page) = &mut pages.tasks {
-                page.show_stuck(me, pages.shown);
-            }
-        }
-        Event::Act { act: Act::TasksKind { kind } } => {
-            if let Some(page) = &mut pages.tasks {
-                page.set_filter(kind);
             }
         }
         Event::Act { act: Act::RefreshWaits } => {
@@ -1144,9 +1131,16 @@ fn step_with_approvals(
                 chat.act(env, client, act, &mut pages.serial, out);
             }
         }
-        Event::Act { act: Act::Newer } if pages.task_sheet.is_some() => {
-            if let Some(page) = &mut pages.task_sheet {
-                page.newer(out);
+        Event::Act { act: act @ (Act::Older | Act::Newer | Act::Latest | Act::ShowProcess { .. }) }
+            if pages.task_detail.is_some() =>
+        {
+            if let Some(page) = &mut pages.task_detail {
+                page.navigate(&act, out);
+            }
+        }
+        Event::Act { act: act @ Act::ShowProcess { .. } } => {
+            if let Some(task) = &mut pages.task {
+                task.act(env, client, act, &mut pages.serial, out);
             }
         }
         Event::Act {
@@ -1333,9 +1327,13 @@ fn step_with_approvals(
                 Address::Waits { filter, .. } => {
                     out.push(Request::Show { address: Address::Waits { project, filter: *filter } });
                 }
-                Address::Tasks { project: current, task } => {
-                    let task = if *current == project { *task } else { None };
-                    out.push(Request::Show { address: Address::Tasks { project, task } });
+                Address::Tasks { project: current, .. } => {
+                    let address = if *current == project {
+                        pages.address.clone()
+                    } else {
+                        Address::Tasks { project, task: None, view: crate::address::TasksView::all() }
+                    };
+                    out.push(Request::Show { address });
                 }
                 Address::Goals { .. } => {
                     out.push(Request::Show { address: Address::Goals { project, filter: crate::GoalsFilter::All } });
@@ -1509,8 +1507,8 @@ fn step_with_approvals(
         page.configure(env, client, &mut pages.next, out);
     }
     if link == Link::Live
-        && pages.task_sheet.is_none()
-        && let Address::Tasks { project, task: Some(number) } = pages.address
+        && pages.task_detail.is_none()
+        && let Address::Tasks { project, task: Some(number), .. } = pages.address
     {
         select_task(pages, env, project, number, out);
     }
@@ -1778,7 +1776,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if pages.decided.told(&told, client, env.limits.forge, out) {
         return true;
     }
-    if away::told(pages, env, client, &told, out) {
+    if how::dial_told(pages, client, &told, env) || decided::overturn_told(pages, env, client, &told, out) {
         return true;
     }
     if let Some(members) = &mut pages.members
@@ -1895,10 +1893,19 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         return true;
     }
     if let Told::Changed { handle } | Told::Ended { handle, .. } | Told::Page { handle, .. } = &told
-        && let Some(page) = &mut pages.task_sheet
+        && let Some(page) = &mut pages.task_detail
         && page.owns(*handle)
     {
-        return page.told(env.now, client, told, out);
+        let document = page.is_document(*handle);
+        let had_task = page.task().is_some();
+        let changed = page.told(env.now, client, told, out);
+        if changed
+            && (document || (had_task && page.task().is_none()))
+            && let Some(census) = &mut pages.tasks
+        {
+            census.select(page.task(), &mut pages.next, out);
+        }
+        return changed;
     }
     page_told(pages, env, client, told, out)
 }
@@ -1920,20 +1927,18 @@ fn unwatch(handle: Handle, out: &mut Queue<Request>) {
 }
 
 fn select_task(pages: &mut Pages, env: &Env<Limits>, project: u32, number: u64, out: &mut Queue<Request>) {
-    let document = handle(&mut pages.next);
-    let activity = handle(&mut pages.next);
-    pages.task_sheet =
-        Some(Box::new(task_sheet::TaskSheet::open(project, number, document, activity, &env.limits, out)));
+    pages.task_detail =
+        Some(Box::new(task_detail::TaskDetail::open(project, number, &mut pages.next, &env.limits, out)));
 }
 
-fn leave_task_sheet(pages: &mut Pages, out: &mut Queue<Request>) {
-    if let Some(page) = pages.task_sheet.take() {
+fn leave_task_detail(pages: &mut Pages, out: &mut Queue<Request>) {
+    if let Some(page) = pages.task_detail.take() {
         page.leave(out);
     }
 }
 
 fn leave_tasks(pages: &mut Pages, out: &mut Queue<Request>) {
-    leave_task_sheet(pages, out);
+    leave_task_detail(pages, out);
     if let Some(mut page) = pages.tasks.take() {
         page.leave(out);
     }
@@ -2018,7 +2023,7 @@ pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Que
             pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         }
     }
-    if let Some(page) = &mut pages.task_sheet {
+    if let Some(page) = &mut pages.task_detail {
         page.fire(env.now, out);
     }
     if let Some(inbox) = &mut pages.inbox {
@@ -2057,7 +2062,7 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
         Some(page) => page.next_deadline(),
         None => None,
     };
-    let sheet = match pages.task_sheet() {
+    let detail = match pages.task_detail() {
         Some(page) => page.next_deadline(),
         None => None,
     };
@@ -2081,7 +2086,7 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
     activity::earliest(
         activity::earliest(
             activity::earliest(
-                activity::earliest(activity::earliest(activity::earliest(remembered, inbox), sheet), live_lists),
+                activity::earliest(activity::earliest(activity::earliest(remembered, inbox), detail), live_lists),
                 pages.team.next_deadline(),
             ),
             pages.limit_settings.next_deadline(),
@@ -2222,12 +2227,17 @@ fn went(
     {
         reads.leave(out);
     }
-    if let Address::Tasks { project, .. } = address {
+    if let Address::Tasks { project, task, .. } = address {
         if let Some(page) = &pages.tasks
             && page.project() == project
         {
-            if pages.address != address {
-                leave_task_sheet(pages, out);
+            if let Address::Tasks { task: selected, .. } = pages.address
+                && selected != task
+            {
+                leave_task_detail(pages, out);
+                if let Some(census) = &mut pages.tasks {
+                    census.select(None, &mut pages.next, out);
+                }
             }
             pages.needs.went(&pages.address, &address, returned);
             pages.switcher.went(&address);
@@ -2293,9 +2303,6 @@ fn went(
     }
     if changing {
         pages.forges_opened = None;
-    }
-    if changing {
-        pages.stop_asking = None;
     }
     pages.needs.went(&pages.address, &address, returned);
     pages.switcher.went(&address);
@@ -2990,13 +2997,8 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
                 chat.restarting = false;
             }
         }
-        act @ Act::Decide { object, .. } => {
+        act @ Act::Decide { .. } => {
             pages.deleting = None;
-            if let Some(open) = &pages.stop_asking
-                && open.object() == object
-            {
-                pages.stop_asking = None;
-            }
             crate::acts::step(pages, env, act, out);
         }
         act @ (Act::CardWords { .. } | Act::Again { .. } | Act::Confirm) => {
@@ -3015,14 +3017,14 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::AmendAgain
         | Act::Switcher(_)
         | Act::ChatName(_)
-        | Act::Away(_)
+        | Act::Decided(_)
+        | Act::SetDial { .. }
         | Act::Terminal(_)
         | Act::Told(_)
         | Act::Remembered(_)
         | Act::Builders(_)
         | Act::Models(_)
         | Act::HandArea(_)
-        | Act::StopAsking(_)
         | Act::LimitSettings(_)
         | Act::Needs(_)
         | Act::Finding(_)
@@ -3068,13 +3070,12 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::Older
         | Act::Newer
         | Act::Latest
+        | Act::ShowProcess { .. }
         | Act::GoalsFilter { .. }
         | Act::MoreGoals
         | Act::MoreWaits
         | Act::RefreshWaits
         | Act::TasksEarlier
-        | Act::TasksStuck
-        | Act::TasksKind { .. }
         | Act::ChatFilter { .. }
         | Act::ClosedChats
         | Act::Filter { .. }
@@ -3288,12 +3289,12 @@ fn awaits_first_read(thread: &jig_client::thread::Thread) -> bool {
 }
 
 fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<Request>) {
-    if let Some(page) = &mut pages.task_sheet {
+    if let Some(page) = &mut pages.task_detail {
         page.link(link, out);
     }
     match link {
         Link::SignedOut | Link::OutOfDate => {
-            leave_task_sheet(pages, out);
+            leave_task_detail(pages, out);
             if let Some(home) = &mut pages.home {
                 home.pause_looks();
             }
@@ -3340,10 +3341,9 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             pages.tell_words = Box::default();
             pages.tell = tell::Store::new();
             pages.tell_said = 0;
-            pages.stop_asking = None;
             team::hand::leave(pages, out);
-            pages.keep_asking.clear();
-            pages.overturns = away::Overturns::new();
+            pages.overturns = decided::Overturns::new();
+            pages.dial_writes = how::DialWrites::new();
             pages.choice = choice::Draft::default();
             pages.switcher = switcher::Switcher::default();
             pages.chat_name = None;

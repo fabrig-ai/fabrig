@@ -1034,7 +1034,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             &crate::translate::environment_forge(&env),
             u64::from(revision),
             None,
-            &[settings::Asked { kind: 8, scope: PROJECT, number: 1, edit: settings::Edit::Set(classes()) }],
+            &[settings::Asked { kind: 6, scope: PROJECT, number: 1, edit: settings::Edit::Set(questions_stock()) }],
             &mut Queue::uncapped(),
         );
         let record = s::Revision {
@@ -1042,10 +1042,10 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             items: Box::new([]),
             applications: if has_value {
                 Box::from([a::RevisionRecorded {
-                    kind: 8,
+                    kind: 6,
                     scope: PROJECT,
                     number: 1,
-                    edit: a::SizedEdit::Set { size: 7 },
+                    edit: a::SizedEdit::Set { size: 1 },
                     replaced: a::Replaced::NotOffered,
                 }])
             } else {
@@ -1058,7 +1058,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
                 &env,
                 READ_SIGN_IN,
                 ApplicationScope::Project(PROJECT),
-                crate::ForgeRead::RevisionSetting { kind: 8, scope: PROJECT, number: 1, revision },
+                crate::ForgeRead::RevisionSetting { kind: 6, scope: PROJECT, number: 1, revision },
                 Some(&record),
             ),
             Delivery::ForgeRead {
@@ -1067,7 +1067,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
                     areas_from: None,
                     combine_from: None,
                     files: Box::default(),
-                    value: if has_value { Some(Box::new(classes())) } else { None },
+                    value: if has_value { Some(Box::new(questions_stock())) } else { None },
                     revision: Some(revision),
                 },
             }
@@ -1085,10 +1085,10 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     use jig_domain_people::{self as people, ApplicationScope};
     let mut config = resume_fixture::config(7);
     config.core.kinds = Box::new([
-        Kind { number: 8, scope: KindScope::Project, connector: 0, value_bytes: 4096, per_scope: 1, charters: 0 },
+        Kind { number: 2, scope: KindScope::Project, connector: 0, value_bytes: 4096, per_scope: 1, charters: 0 },
         Kind { number: 6, scope: KindScope::Project, connector: 0, value_bytes: 1, per_scope: 1, charters: 0 },
     ]);
-    config.kinds_stock = Box::new([settings::Stock { kind: 8, scope: PROJECT, number: 1, value: classes() }]);
+    config.kinds_stock = Box::new([settings::Stock { kind: 2, scope: PROJECT, number: 1, value: rule(true) }]);
     let identity = config.core.owners[0].identity.clone();
     let limits = resume_fixture::limits();
     let mut domain = Domain::new(config, &limits).unwrap();
@@ -1107,8 +1107,8 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     ) else {
         panic!("the configured owner signs in")
     };
-    let setting = s::Setting::Application { kind: 8, scope: PROJECT, number: 1 };
-    let query = crate::ForgeRead::Setting { kind: 8, scope: PROJECT, number: 1 };
+    let setting = s::Setting::Application { kind: 2, scope: PROJECT, number: 1 };
+    let query = crate::ForgeRead::Setting { kind: 2, scope: PROJECT, number: 1 };
     let read = |domain: &mut Domain, expected, revision| {
         let inventory = jig_domain_core::documents::settings_inventory(test_access::core(&domain.engine));
         let mut found = None;
@@ -1117,7 +1117,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
                 found = Some(line);
             }
         }
-        assert_eq!(found.expect("kind 7 inventory line").last, revision);
+        assert_eq!(found.expect("project rule inventory line").last, revision);
         assert_eq!(
             read_forge(domain, &env, sign_in, ApplicationScope::Project(PROJECT), query.clone()),
             Delivery::ForgeRead {
@@ -1133,11 +1133,10 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
         );
         domain.reclaim();
     };
-    read(&mut domain, Some(Box::new(classes())), None);
-    let changed =
-        settings::SizedValue { value: settings::Value::Classes(temper_protocol_reaches::Classes::default()), size: 8 };
+    read(&mut domain, Some(Box::new(rule(true))), None);
+    let changed = rule(false);
     for (key, kind, edit, expected, revision) in [
-        (1, 8, settings::Edit::Set(changed.clone()), Some(Box::new(changed.clone())), Some(2)),
+        (1, 2, settings::Edit::Set(changed.clone()), Some(Box::new(changed.clone())), Some(2)),
         (
             2,
             6,
@@ -1148,8 +1147,8 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
             Some(Box::new(changed)),
             Some(2),
         ),
-        (3, 8, settings::Edit::Remove, None, Some(4)),
-        (4, 8, settings::Edit::Reset, Some(Box::new(classes())), None),
+        (3, 2, settings::Edit::Remove, None, Some(4)),
+        (4, 2, settings::Edit::Reset, Some(Box::new(rule(true))), None),
     ] {
         let core_edit = match &edit {
             settings::Edit::Set(_) => s::Edit::Set(s::Value::Application(Box::new([]))),
@@ -1377,8 +1376,8 @@ fn forge_reads_wait_for_the_preceding_settings_commit() {
     assert!(out.is_empty());
 }
 
-fn classes() -> settings::SizedValue {
-    settings::project_stock(8).expect("stock classes")
+fn questions_stock() -> settings::SizedValue {
+    settings::project_stock(6).expect("stock questions")
 }
 
 fn keep_then_remove(
@@ -1396,31 +1395,43 @@ fn keep_then_remove(
 
 #[test]
 fn a_restore_refuses_a_retired_project_setting() {
-    let (mut domain, env) =
-        resume_fixture::root_with_config_and_limits(resume_fixture::config(7), &resume_fixture::limits());
-    let mut out = Queue::uncapped();
-    keep_then_remove(&mut domain, &env, 7, settings::SizedValue { value: settings::Value::Ways, size: 7 }, &mut out);
-    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    restore_proposal(
-        &mut domain,
-        &env,
-        &mut decision,
-        RESTORE_OWNER,
-        Box::new([restored(7, PROJECT, 1, application::RestoredEdit::Set { revision: 3 })]),
-    );
-    assert_eq!(
-        restored_answer(&mut domain, RESTORE_OWNER).as_ref(),
-        &[connector::Judged::Refuse { why: settings::Refusal::RetiredWays.words() }]
-    );
-    assert!(domain.forge.proposal_settings(PROPOSAL).is_empty());
-    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+    for (kind, value, why) in [
+        (7, settings::SizedValue { value: settings::Value::Ways, size: 7 }, settings::Refusal::RetiredWays),
+        (
+            8,
+            settings::SizedValue {
+                value: settings::Value::Classes(temper_protocol_reaches::Classes::stock()),
+                size: 128,
+            },
+            settings::Refusal::RetiredClasses,
+        ),
+    ] {
+        let (mut domain, env) =
+            resume_fixture::root_with_config_and_limits(resume_fixture::config(7), &resume_fixture::limits());
+        let mut out = Queue::uncapped();
+        keep_then_remove(&mut domain, &env, kind, value, &mut out);
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        restore_proposal(
+            &mut domain,
+            &env,
+            &mut decision,
+            RESTORE_OWNER,
+            Box::new([restored(kind, PROJECT, 1, application::RestoredEdit::Set { revision: 3 })]),
+        );
+        assert_eq!(
+            restored_answer(&mut domain, RESTORE_OWNER).as_ref(),
+            &[connector::Judged::Refuse { why: why.words() }]
+        );
+        assert!(domain.forge.proposal_settings(PROPOSAL).is_empty());
+        crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+    }
 }
 
 #[test]
 fn a_project_reads_its_own_kinds_with_a_role_there() {
     use jig_domain_core::reads::{Answer, Why};
     use jig_domain_people::{ApplicationScope, DEPLOYMENT, Role};
-    for kind in [2, 6, 8, 12, 13, 14, 15] {
+    for kind in [2, 6, 12, 13, 14, 15] {
         for (role, membership, scope, query_scope, good) in [
             (Some(Role::Member), PROJECT, ApplicationScope::Project(PROJECT), PROJECT, true),
             (None, PROJECT, ApplicationScope::Project(PROJECT), PROJECT, false),
@@ -1441,7 +1452,6 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
                     size: 4,
                 },
                 12 => settings::SizedValue { value: settings::Value::Follow(follow_value()), size: 128 },
-                8 => settings::project_stock(8).expect("project classes stock"),
                 14 => settings::SizedValue {
                     value: settings::Value::ProjectAreas(settings::ProjectAreas { areas: Box::new([]) }),
                     size: 4,

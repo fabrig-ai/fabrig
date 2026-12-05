@@ -1,4 +1,4 @@
-//! Away and decision families (temper/docs/design/protocol/store.md, 2).
+//! Dial and decision families (temper/docs/design/protocol/store.md, 2).
 use super::w;
 use crate::Undecodable;
 use alloc::boxed::Box;
@@ -6,11 +6,11 @@ use skein_codec::Record;
 use skein_lib::{List, Reader, Wall, Writer};
 use temper_engine_domain_forge_vocabulary as d;
 
-pub(super) fn encode_away(row: &d::Away) -> w::Away {
-    crate::generated::store::away_to_record(row)
+pub(super) fn encode_dial(row: &d::Dial) -> w::Dial {
+    crate::generated::store::dial_to_record(row)
 }
-pub(super) fn decode_away(row: w::Away) -> d::Away {
-    crate::generated::store::away_to_domain(row)
+pub(super) fn decode_dial(row: w::Dial) -> d::Dial {
+    crate::generated::store::dial_to_domain(row)
 }
 pub(super) fn encode_decided(row: &d::Decided) -> w::Decided {
     let mut options = List::with_capacity(u32::try_from(row.options.len()).expect("bounded options"));
@@ -157,4 +157,25 @@ pub fn reach_to_record(value: &temper_protocol_reaches::Reach) -> w::Reach {
 }
 pub fn reach_to_domain(value: w::Reach) -> Result<temper_protocol_reaches::Reach, w::Problem> {
     decode_reach(value).or(Err(w::paths::REACH_KIND.problem(skein_codec::Reason::Malformed)))
+}
+
+/// A subject has no name; only a reach names its set.
+#[must_use]
+pub fn class_subject_to_record(subject: &temper_protocol_reaches::Subject) -> w::ClassSubject {
+    use crate::generated::store as maps;
+    use temper_protocol_reaches::Subject;
+    match subject {
+        Subject::Kind(kind) => w::ClassSubject::Kind(w::ReachKindOf { kind: maps::reach_kind_to_record(kind) }),
+        Subject::Set(number) => w::ClassSubject::Set(w::ReachSet { number: *number, name: Box::default() }),
+    }
+}
+
+#[must_use]
+pub fn class_subject_to_domain(record: w::ClassSubject) -> temper_protocol_reaches::Subject {
+    use crate::generated::store as maps;
+    use temper_protocol_reaches::Subject;
+    match record {
+        w::ClassSubject::Kind(held) => Subject::Kind(maps::reach_kind_to_domain(held.kind)),
+        w::ClassSubject::Set(held) => Subject::Set(held.number),
+    }
 }

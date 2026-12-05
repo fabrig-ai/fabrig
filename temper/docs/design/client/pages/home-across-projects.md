@@ -43,9 +43,7 @@ This document holds home on All projects, split from [`home.md`](home.md).
     later part joins there:
     - *the kicker:* the day and time, as Home's; then, with the newest
       `previous` of the projects shown over a minute old, " · you last
-      looked SPAN ago", SPAN Home's own word; then, with an Away spell of
-      the person's on a project read whose `off` is after that look, " ·
-      away SINCE to OFF", both by `../view.md`, 6's *clock*, the newest such spell;
+      looked SPAN ago", SPAN Home's own word;
     - *the headline:* the landed sentence across projects, then a space
       and the needs sentence, Home's words over every open card across
       projects, each open need once (`needs-you.md`, 1, *What the client
@@ -97,8 +95,7 @@ This document holds home on All projects, split from [`home.md`](home.md).
     has the same reason line, it is said once, under the cards and the
     *More* line, in its plural form (`needs-you.md`, 1, *Why it reached
     you*, *In the plural*),
-    with its Stop asking by the first card's object, and no card draws its
-    own; otherwise each card says its own.
+    and no card draws its own; otherwise each card says its own.
   - *Its cards,* each drawn whole, as Needs you draws its card, a
     `temper-need-card` (the whole story's `home.html`, `.card.need`), in
     Needs you's order (`needs-you.md`, 1, *What the client keeps*: a card
@@ -126,8 +123,7 @@ This document holds home on All projects, split from [`home.md`](home.md).
       *Needs you* (`../forge/README.md`, 4.1, *Its size*), as
       `pair/home.html` draws it; none without one;
     - *its reason line,* under the question, as *Needs you*'s on the
-      signal ground, ending in "Stop asking" alone (`needs-you.md`, 1,
-      *Why it reached you* and *Stop asking*), but where it is said
+      signal ground (`needs-you.md`, 1, *Why it reached you*), but where it is said
       once for every card drawn (*Needs you, across projects*, above);
     - *its acts* in a row, min-height 40, the recommended one first and
       primary, the others quiet: a question's choices, the recommended
@@ -151,16 +147,16 @@ This document holds home on All projects, split from [`home.md`](home.md).
       alone.
     - *In the terminal* a card prints as its card.
   - *Decided for you,* a region named "Decided for you", drawn while a
-    row shows (`shared-behaviour.md`, 1, *Away*: a row shows for 24 hours from its `at`): its
+    row shows (`home-decisions.md`, 1, *A row shows*: for 24 hours from its `at`): its
     head the level-2 heading "Decided for you · N", N every row showing
     across the projects read, and at its right "What reaches you", to the
     open project's `Settings { project }`, whose How work runs tab holds
     what reaches the person; then at most seven rows, the newest kept,
     oldest first, each a `temper-decision` as Needs you draws it
-    (`shared-behaviour.md`, 1, *Away*, *Home, while a decision shows*): mono "PROJECT · TITLE ·
+    (`home-decisions.md`, 1, *The region*): mono "PROJECT · TITLE ·
     01:05", then the question, what it took and why, and at its right what
     Needs you has there, "Overturn" on a live task. Overturn is
-    *Away*'s act under the row's project.
+    `home-decisions.md`, 1's *Overturn* under the row's project.
   - *Projects,* a region named "Projects", while the person is in two
     projects or more: its head the level-2 heading "Projects"; then
     `temper-projects`, a row a project read, in `me`'s order: its name, a

@@ -368,7 +368,7 @@ its own launchpad (5, *Other projects' needs*):
 
 - *its reason,* under the head, a line of its own (`tui-why`): the
   prompt's `why`, "Reached you because it is an implementation choice,
-  which asks you unless you’re away." (`../../pages/needs-you.md`, 1, *Why it
+  which asks you unless your dial is hands-off." (`../../pages/needs-you.md`, 1, *Why it
   reached you*); left out where it has none, and drawn once its
   project's decided document answers;
 - *a question* the person may answer: as the chat's question
@@ -607,12 +607,6 @@ letter starts the walk. On a chat a chat's question is its own.
 
 ## 8. Open questions
 
-- **Stop asking in the TUI** (6; `../../../draft/what-reaches-you.md`,
-  section 5): the walk's reason line offers neither Stop asking nor Keep
-  asking, whose offers, words and Apply or Propose are Needs you's on the
-  web. Default: the web's; "Open it on the web" reaches it for a kind
-  the walk can't answer, and a question's reason says why alone. Owner:
-  temper/tui.
 - **A need's asker on its row** (5): "asked by the change" or "asked by
   Kit", as the Pair and Team mockups draw it, once a read names who asked
   (`../../pages/needs-you.md`, 1, *The card*: the goal, role or asker joins

@@ -367,6 +367,8 @@ pub const fn query_filter(query: Option<&Read>) -> Option<Filter> {
         Some(
             Read::Tasks { .. }
             | Read::Waits { .. }
+            | Read::Processes { .. }
+            | Read::Output { .. }
             | Read::Me
             | Read::TaskText { .. }
             | Read::Task { .. }

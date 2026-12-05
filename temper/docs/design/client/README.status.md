@@ -28,5 +28,4 @@
 T1's repair, goal 761, carries the launchpad's brief, Where you left off
 and Needs you across the person's projects, a walked need's reason,
 need ages, dated left-off rows and the blank row under the header
-(`tui/pages/launchpad.md`). Its walk follows landing (`README.md`, 5);
-Stop asking stays on the web (`../draft/surfaces.status.md`, 11).
+(`tui/pages/launchpad.md`). Its walk follows landing (`README.md`, 5).

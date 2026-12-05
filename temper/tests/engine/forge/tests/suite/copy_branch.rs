@@ -148,6 +148,7 @@ pub(super) fn offer_admit(
 
 fn land_exit() -> top::OfferExit {
     top::OfferExit {
+        landing: None,
         goals: Box::default(),
         way: b"land".as_slice().into(),
         revision: 1,
@@ -209,6 +210,7 @@ fn settled_deliveries_keep_the_other_exits_at_their_commits() {
             attempt,
             commit,
             top::OfferExit {
+                landing: None,
                 goals: if way == b"milestone" { Box::new([goal.clone()]) } else { Box::default() },
                 way: way.into(),
                 revision: 3,

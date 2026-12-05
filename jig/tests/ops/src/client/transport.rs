@@ -548,6 +548,8 @@ fn change_facts(change: &engine::Change, commit: u64, out: &mut Vec<Observed>) {
                 ReadValue::Question(row) => row.ending.is_some(),
                 ReadValue::Tasks(_)
                 | ReadValue::Waits(_)
+                | ReadValue::Processes(_)
+                | ReadValue::Output(_)
                 | ReadValue::Me(_)
                 | ReadValue::EndedPage(_)
                 | ReadValue::History(_)
@@ -579,6 +581,8 @@ fn change_facts(change: &engine::Change, commit: u64, out: &mut Vec<Observed>) {
                 ReadValue::Task(_)
                 | ReadValue::Tasks(_)
                 | ReadValue::Waits(_)
+                | ReadValue::Processes(_)
+                | ReadValue::Output(_)
                 | ReadValue::Me(_)
                 | ReadValue::EndedPage(_)
                 | ReadValue::Words(_)
@@ -632,6 +636,8 @@ impl Scripted {
             Read::Result { task } => Some(ObjectKey::Result(*task)),
             Read::Tasks { .. }
             | Read::Waits { .. }
+            | Read::Processes { .. }
+            | Read::Output { .. }
             | Read::Me
             | Read::Ended { .. }
             | Read::History { .. }

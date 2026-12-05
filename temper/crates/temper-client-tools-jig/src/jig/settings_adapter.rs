@@ -1490,6 +1490,8 @@ pub fn form_read_value(v: &c::ReadValue) -> n::ReadValue {
         c::ReadValue::TaskText(_)
         | c::ReadValue::Tasks(_)
         | c::ReadValue::Waits(_)
+        | c::ReadValue::Processes(_)
+        | c::ReadValue::Output(_)
         | c::ReadValue::Project(_)
         | c::ReadValue::Ended(_)
         | c::ReadValue::Me(_)

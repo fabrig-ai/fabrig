@@ -16,11 +16,13 @@ LiveCursor: ceilings encoded=1055843 decoded=1068032; at_most(3) encoded=171 dec
 NoteScope: ceilings encoded=1053712 decoded=1065984; at_most(3) encoded=40 decoded=60
 NoteScopeParty: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Number: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+OutputCursor: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 Owner: ceilings encoded=1055844 decoded=1068032; at_most(3) encoded=172 decoded=66
 OwnerKey: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 PartAsk: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 Pattern: ceilings encoded=1053705 decoded=1065984; at_most(3) encoded=33 decoded=60
 Position: ceilings encoded=1064 decoded=1024; at_most(3) encoded=43 decoded=3
+ProcessesCursor: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 Project: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Proposal: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 Proposer: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0

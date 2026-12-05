@@ -1,7 +1,7 @@
 //! The values of way files and resolved work texts (temper/docs/design/protocol/way-file.md, 2–7).
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Reasons;
-use temper_protocol_reaches::Classes;
+use temper_protocol_reaches::{Class, Classes};
 
 pub type Name = Box<[u8]>;
 
@@ -31,6 +31,7 @@ pub struct Defaults {
 pub struct DefaultSet {
     pub name: Name,
     pub patterns: Box<[Box<[u8]>]>,
+    pub reaches: Option<Class>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

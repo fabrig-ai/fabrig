@@ -177,7 +177,6 @@ pub struct Project {
     pub full_rail: bool,
     pub ended_mark: u64,
     pub beginning: bool,
-    pub away: bool,
     pub decisions: u32,
     pub status: f::ProjectStatus,
 }
@@ -267,7 +266,6 @@ impl Project {
             full_rail: false,
             ended_mark: 0,
             beginning: false,
-            away: false,
             decisions: 0,
         };
         for n in 0..rows {
@@ -589,21 +587,7 @@ impl Project {
             f::Watch::Forges => {
                 wire::forges(&f::Forges { forges: List::with_capacity(0), full: List::with_capacity(0), linked: true })
             }
-            f::Watch::Away => {
-                let mut rows = List::with_capacity(1);
-                if self.away {
-                    rows.push(f::AwayRow {
-                        project: PROJECT,
-                        since: RECENT,
-                        until: None,
-                        off: None,
-                        landed: 4,
-                        main: 4,
-                    })
-                    .unwrap();
-                }
-                wire::aways(&f::Aways { rows })
-            }
+            f::Watch::Dial => panic!("the client no longer watches Away"),
             f::Watch::Status(subject) => {
                 assert_eq!(subject.project, PROJECT);
                 wire::project_status(&self.status)
@@ -691,7 +675,8 @@ impl Project {
                     under: 0,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: f::ReachDial::AsSet,
+                    words: Box::default(),
                 },
                 facts: Some(f::DecidedTask {
                     title: format!("Decided task {number}").into_bytes().into(),

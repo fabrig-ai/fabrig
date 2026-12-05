@@ -37,10 +37,9 @@ impl Domain {
         requires
     }
 
-    /// The patterns needed to compute both sets of bits. An `unless_only`
-    /// rule also needs paths outside its patterns, so it prunes nothing.
-    pub(crate) fn path_patterns(&self, row: &ChangeRow, patterns: &mut Set<Box<[u8]>>) -> bool {
-        let Some(repository) = self.repositories.get(&row.repository) else { return false };
+    /// Only way rules need a path walk. An `unless_only` rule also needs paths
+    /// outside its patterns, so it prunes nothing.
+    pub(crate) fn path_patterns(row: &ChangeRow, patterns: &mut Set<Box<[u8]>>) -> bool {
         let mut needed = false;
         if let Some(way) = &row.way_policy {
             for rule in &way.rules {
@@ -53,38 +52,27 @@ impl Domain {
                 }
             }
         }
-        for held in self.landing_rules(repository.project) {
-            needed |= !held.rule.sets.is_empty() && crate::covers_branch(&held.rule.pattern, repository, &row.base);
-        }
-        if needed {
-            for set in self.project_classes(repository.project).sets {
-                for pattern in set.patterns {
-                    patterns.insert(pattern).expect("class patterns are bounded");
-                }
-            }
-        }
         needed
     }
 
     pub(crate) fn walked_touched(&self, row: &ChangeRow, walked: Option<Token>) -> Touched {
         let Some(walked) = walked else { return Touched::UNKNOWN };
         let mut patterns = Set::with_capacity(u32::MAX);
-        let needed = self.path_patterns(row, &mut patterns);
+        let needed = Self::path_patterns(row, &mut patterns);
         let Some(walked) = self.tree_walks.for_patterns(walked, &crate::tree_reads::patterns(patterns)) else {
             return Touched::UNKNOWN;
         };
         if !needed || !walked.whole {
             return Touched::UNKNOWN;
         }
-        self.touched_paths(row, &walked.paths(), true)
+        Self::touched_paths(row, &walked.paths(), true)
     }
 
-    pub(crate) fn touched_paths(&self, row: &ChangeRow, paths: &[Box<[u8]>], whole: bool) -> Touched {
+    pub(crate) fn touched_paths(row: &ChangeRow, paths: &[Box<[u8]>], whole: bool) -> Touched {
         if !whole {
             return Touched::UNKNOWN;
         }
-        let Some(repository) = self.repositories.get(&row.repository) else { return Touched::UNKNOWN };
-        let mut touched = gates::touched(&self.project_classes(repository.project), paths, whole);
+        let mut touched = gates::touched(whole);
         if let Some(way) = &row.way_policy {
             way.touch(paths, &mut touched);
         }

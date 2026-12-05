@@ -188,7 +188,6 @@ pub(crate) fn reaches(
     bindings: &mut Bindings,
     forge: &mut crate::forge::bindings::Bindings,
     project: u32,
-    wall: skein_lib::Wall,
 ) {
     let parts = how::parts(&how::facts(root, project));
     b.open(Role::Slot);
@@ -200,7 +199,7 @@ pub(crate) fn reaches(
     let title = w.say(Word::HowReaches, &[]);
     b.name(&title);
     b.text(Run::Plain, &title);
-    let count = root.pages().away_focus();
+    let count = root.pages().limits_focus();
     if count > 0 && root.pages().switcher().renaming().is_none() {
         b.focus(count);
     }
@@ -209,28 +208,24 @@ pub(crate) fn reaches(
     text(b, Role::Text, &w.say(on, &[Hole::Name(project_name(root, w, project))]), look::HOW_WAY);
     b.close();
     if parts.reaches {
-        let classes = root.forge().classes(project).expect("parts names read classes");
-        let budgets = match root.pages().me(root.client()) {
-            Some(me) => me.budgets,
-            None => Budgets::Off,
-        };
+        let classes = root
+            .pages()
+            .project_ways()
+            .expect("parts names the shown read")
+            .classes()
+            .expect("parts names its classes");
+        let budgets = crate::shared::budgets(root);
         let columns = how::reaches(classes, budgets);
         b.open(Role::Slot);
         b.style(look::HOW_REACHES);
         column(b, w, classes, &columns.decide, Word::HowReachDecide, &w.say(Word::HowReachDecideNote, &[]));
-        column(
-            b,
-            w,
-            classes,
-            &columns.ask,
-            Word::HowReachAsk,
-            &ask_note(w, classes, &columns.ask, crate::shared::budgets(root)),
-        );
+        column(b, w, classes, &columns.ask, Word::HowReachAsk, &ask_note(w, classes, &columns.ask, budgets));
         column(b, w, classes, &columns.wait, Word::HowReachWait, &w.say(Word::HowReachWaitNote, &[]));
         b.close();
+        text(b, Role::Paragraph, &w.say(Word::HowReachWritten, &[]), look::HOW_REACH_NOTE);
     }
     super::settings::questions(b, root, w, forge, project);
-    super::settings::away_until(b, root, w, bindings, project, wall);
+    super::settings::dial(b, root, w, bindings, project);
     b.close();
 }
 
@@ -300,8 +295,8 @@ fn ask_note(w: &Words, classes: &temper_protocol_reaches::Classes, lines: &[how:
     let mut away = false;
     for line in lines {
         match line.class {
-            Class::AskAway => {
-                if let Some(object) = crate::shared::object(w, line.subject, line.item, Some(classes), budgets) {
+            Class::MustAsk => {
+                if let Some(object) = crate::shared::object(w, line.subject, line.item, classes, budgets) {
                     objects.push(object).expect("subjects grow");
                 }
             }

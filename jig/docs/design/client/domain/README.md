@@ -27,6 +27,7 @@ client's protocol's (`../../protocol/client/README.md`,
    - **contract/answers.md:** outcomes and refusals.
    - **contract/reads.md:** reads, task queries and windows.
    - **contract/watches.md:** subjects, watches and streams.
+   - **contract/output.md:** a task's output, read a page at a time and followed.
 3. **root.md:** what an application's client root does: the one shape,
    routing by asker, parts, the application's families as bytes, a
    service's root, and owners.

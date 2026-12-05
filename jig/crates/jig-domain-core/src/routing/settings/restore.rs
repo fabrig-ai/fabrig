@@ -117,7 +117,10 @@ fn page(
         {
             rows
         }
-        engine_store::Answer::Rows(_) | engine_store::Answer::Cut { .. } | engine_store::Answer::Failed(_) => {
+        engine_store::Answer::Rows(_)
+        | engine_store::Answer::Cut { .. }
+        | engine_store::Answer::Output(_)
+        | engine_store::Answer::Failed(_) => {
             return Err(people::Refusal::Unknown);
         }
     };

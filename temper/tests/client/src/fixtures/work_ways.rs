@@ -181,7 +181,7 @@ pub(super) fn work_session(driver: &mut Driver) -> u64 {
     }
 }
 
-pub(super) fn send_application(
+pub(crate) fn send_application(
     driver: &mut Driver,
     project: u32,
     sign_in: u64,
@@ -201,7 +201,7 @@ pub(super) fn send_application(
     }));
 }
 
-pub(super) fn application_answer(driver: &Driver, reply: Token) -> Option<&engine::ApplicationAnswer> {
+pub(crate) fn application_answer(driver: &Driver, reply: Token) -> Option<&engine::ApplicationAnswer> {
     driver.delivered.iter().rev().find_map(|delivery| {
         if let engine::Delivery::Application { to, outcome } = delivery
             && *to == ReplyTo::new(reply)

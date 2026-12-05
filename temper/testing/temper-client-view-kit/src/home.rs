@@ -50,7 +50,7 @@ pub struct StatusFixture {
     pub goals: bool,
     pub shown: bool,
     pub goal_rows: Option<ChatFixture>,
-    pub away: Option<AwayFixture>,
+    pub decisions: Option<List<w::Decision>>,
 }
 
 #[expect(clippy::too_many_arguments, reason = "one fixture delivers Home documents and their public replies together")]
@@ -160,26 +160,7 @@ fn home_documents(
     status: Option<&StatusFixture>,
     empty_changes_delivery: EmptyChanges,
 ) -> (d::Domain, Token, StatusTraffic) {
-    let (mut root, me_watch, accounts, settings, needs_watch, away_watch) =
-        f::home_root(&home_limits(), rows, dismissed);
-    if let Some(spell) = status.and_then(|s| s.away.as_ref()).and_then(|a| a.spell.clone()) {
-        drive(
-            &mut root,
-            d::Event::Client {
-                event: jig_client::Event::Up {
-                    up: jig_client::Up::FamilyDelivered {
-                        watch: away_watch,
-                        record: jig_client::Family {
-                            family: wire::FORGE,
-                            version: wire::CLIENT_VERSION,
-                            bytes: wire::aways(&w::Aways { rows: List::from_boxed(Box::new([spell])) }),
-                        },
-                        digest: [0; 32],
-                    },
-                },
-            },
-        );
-    }
+    let (mut root, me_watch, accounts, settings, needs_watch) = f::home_root(&home_limits(), rows, dismissed);
     let template_root = f::chat::messaging_root();
     let template_me = template_root.pages().me(template_root.client()).unwrap();
     let mut me = root.pages().me(root.client()).unwrap().clone();
@@ -548,7 +529,7 @@ fn settle_home_traffic(
         let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let mut more = match down {
             jig_client::Down::Open { watch, subject, .. }
-                if status.and_then(|s| s.away.as_ref()).is_none()
+                if status.and_then(|s| s.decisions.as_ref()).is_none()
                     && needs.is_some_and(|n| n.decided)
                     && Some(&subject) == d::forge::decided::watch(f::PROJECT, &home_limits().forge).as_ref() =>
             {
@@ -575,24 +556,15 @@ fn settle_home_traffic(
                 )
             }
             jig_client::Down::Open { watch, subject, .. }
-                if status.and_then(|s| s.away.as_ref()).is_some()
-                    && (Some(&subject) == d::forge::away::watch(&home_limits().forge).as_ref()
-                        || Some(&subject) == d::forge::decided::watch(f::PROJECT, &home_limits().forge).as_ref()) =>
+                if let Some(rows) = status.and_then(|s| s.decisions.as_ref())
+                    && Some(&subject) == d::forge::decided::watch(f::PROJECT, &home_limits().forge).as_ref() =>
             {
-                let fixture = status.unwrap().away.as_ref().unwrap();
-                let bytes = if Some(&subject) == d::forge::away::watch(&home_limits().forge).as_ref() {
-                    let Some(spell) = fixture.spell.clone() else { continue };
-                    wire::aways(&w::Aways { rows: List::from_boxed(Box::new([spell])) })
-                } else if Some(&subject) == d::forge::decided::watch(f::PROJECT, &home_limits().forge).as_ref() {
-                    wire::decisions(&w::Decisions {
-                        project: f::PROJECT,
-                        rows: fixture.rows.clone(),
-                        asked: List::with_capacity(0),
-                        cut: false,
-                    })
-                } else {
-                    unreachable!("away fixture watch")
-                };
+                let bytes = wire::decisions(&w::Decisions {
+                    project: f::PROJECT,
+                    rows: rows.clone(),
+                    asked: List::with_capacity(0),
+                    cut: false,
+                });
                 drive(
                     root,
                     d::Event::Client {
@@ -887,13 +859,8 @@ pub fn status_parts() -> w::ProjectStatus {
 
 pub const HOME_QUESTION: &[u8] = b"Which license?\n\nThe README needs a license.\n\nSaw: No license file.\nChoice: MIT (recommended)\nChoice: Apache";
 
-pub struct AwayFixture {
-    pub spell: Option<w::AwayRow>,
-    pub rows: List<w::Decision>,
-}
-
 #[must_use]
-pub fn away_fixture(count: u32) -> AwayFixture {
+pub fn decisions_fixture(count: u32) -> List<w::Decision> {
     let mut rows = List::with_capacity(count);
     for number in 1..=count {
         rows.push(w::Decision {
@@ -913,34 +880,30 @@ pub fn away_fixture(count: u32) -> AwayFixture {
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: false,
+                dial: w::ReachDial::AsSet,
+                words: Box::default(),
             },
             facts: Some(w::DecidedTask { title: b"welcome-stall".as_slice().into(), milestone: None, ended: None }),
             answered: None,
         })
         .unwrap();
     }
-    AwayFixture {
-        spell: Some(w::AwayRow {
-            project: f::PROJECT,
-            since: STATUS_NOW - 50 * STATUS_MINUTE,
-            until: None,
-            landed: 1,
-            main: 1,
-            off: None,
-        }),
-        rows,
-    }
+    rows
 }
 
 #[must_use]
-pub fn away_home(away: AwayFixture, beginning: bool, objects: &[c::ObjectKey], parts: w::ProjectStatus) -> d::Domain {
-    away_home_with_needs(away, beginning, NeedsFixture { objects, delivered: true, decided: true }, parts)
+pub fn decided_home(
+    rows: List<w::Decision>,
+    beginning: bool,
+    objects: &[c::ObjectKey],
+    parts: w::ProjectStatus,
+) -> d::Domain {
+    decided_home_with_needs(rows, beginning, NeedsFixture { objects, delivered: true, decided: true }, parts)
 }
 
 #[must_use]
-pub fn away_home_with_needs(
-    away: AwayFixture,
+pub fn decided_home_with_needs(
+    rows: List<w::Decision>,
     beginning: bool,
     needs: NeedsFixture<'_>,
     parts: w::ProjectStatus,
@@ -952,7 +915,7 @@ pub fn away_home_with_needs(
         goals: false,
         shown: false,
         goal_rows: None,
-        away: Some(away),
+        decisions: Some(rows),
     };
     home_documents_with_status(
         forge_rows(true),
@@ -968,8 +931,8 @@ pub fn away_home_with_needs(
 }
 
 #[must_use]
-pub fn default_away(away: AwayFixture) -> d::Domain {
-    away_home(away, false, &[], status_parts())
+pub fn default_decided(rows: List<w::Decision>) -> d::Domain {
+    decided_home(rows, false, &[], status_parts())
 }
 
 pub fn overturn_drive(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
@@ -1000,7 +963,7 @@ pub fn overturn_attempt(out: &Queue<d::Request>) -> Token {
 
 #[must_use]
 pub fn overturn_answer(outcome: w::Outcome, message: Option<c::Answer>) -> d::Domain {
-    let mut root = default_away(away_fixture(2));
+    let mut root = default_decided(decisions_fixture(2));
     overturn_drive(
         &mut root,
         d::Event::Client {
@@ -1010,7 +973,7 @@ pub fn overturn_answer(outcome: w::Outcome, message: Option<c::Answer>) -> d::Do
     let out = overturn_drive(
         &mut root,
         d::Event::Act {
-            action: d::Action::Pages(d::pages::Act::Away(d::pages::away::Act::Overturn {
+            action: d::Action::Pages(d::pages::Act::Decided(d::pages::decided::Act::Overturn {
                 project: f::PROJECT,
                 number: 1,
             })),

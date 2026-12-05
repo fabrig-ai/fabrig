@@ -313,7 +313,8 @@ impl Parties {
                     | Watched::Jig(_) => false,
                 },
 
-                root::Write::Save(_) | root::Write::Wires | root::Write::Erase(_) | root::Write::CopySettingsRevision(_) | root::Write::DropHistory { .. } | root::Write::DropTranscript { .. } | root::Write::Output { .. } => false,
+                root::Write::Output { task, .. } => matches!(&consumer.subject, Watched::Jig(Subject::Task { task: watched }) if watched == task),
+                root::Write::Save(_) | root::Write::Wires | root::Write::Erase(_) | root::Write::CopySettingsRevision(_) | root::Write::DropHistory { .. } | root::Write::DropTranscript { .. } => false,
             });
             if touched {
                 consumer.fence.changed(number);

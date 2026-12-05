@@ -101,6 +101,13 @@ impl Domain {
         tasks.into_boxed()
     }
 
+    /// The base a delivery checked against, including a rewind awaiting readback.
+    #[must_use]
+    pub fn copy_offer_base(&self, task: u64, attempt: u64) -> Option<Commit> {
+        let row = self.copy(task)?;
+        Some(checked_base(self, row, Sender::Attempt { task, attempt }))
+    }
+
     /// Whether this destination is a copy's offer ref, rather than its saved tree.
     #[must_use]
     pub fn is_copy_offer(&self, name: &Name) -> bool {
@@ -433,6 +440,7 @@ pub(crate) fn reoffer(
     offer.recipe = exit.recipe;
     offer.recipe_digest = exit.recipe_digest;
     offer.spend = exit.spend;
+    offer.landing = exit.landing;
     offer.prompt = exit.prompt;
     keep_offer(row, offer, saves_after, Some(previous), &exit.offered_ways)?;
     save(row, out);
@@ -525,11 +533,14 @@ fn remember(older: &mut List<OlderOffer>, offer: CopyOffer, keep_from: u32) {
 }
 
 impl Domain {
-    /// Once made, the gathering and the next act are durable in the same decision.
+    /// Keep a committed landing, gathering or goal with the next act in the same decision.
     pub fn save_milestone_start(&mut self, holder: u64, start: crate::MilestoneStart, out: &mut Queue<Request>) {
         let row = self.copies.get_mut(&holder).expect("the accepting chat keeps its copy");
         if let Some(offer) = row.mutable_offer(start.offer) {
-            offer.state = CopyOfferState::Starting { task: start.milestone };
+            if start.landing.is_some() && offer.state == CopyOfferState::Standing {
+                mark_offers(out);
+            }
+            offer.state = CopyOfferState::Starting { task: start.starting_task() };
         }
         for kept in &mut row.milestones {
             if kept.offer == start.offer {
@@ -553,7 +564,7 @@ impl Domain {
         save(row, out);
     }
 
-    pub fn finish_milestone_start(&mut self, holder: u64, number: u32, success: bool, out: &mut Queue<Request>) {
+    pub fn finish_milestone_start(&mut self, holder: u64, number: u32, task: Option<u64>, out: &mut Queue<Request>) {
         let Some(row) = self.copies.get_mut(&holder) else { return };
         let mut starts = List::with_capacity(crate::COPY_MILESTONE_LIMIT);
         for kept in core::mem::replace(&mut row.milestones, Box::new([])) {
@@ -567,19 +578,26 @@ impl Domain {
                 "the terminal releases this accept key"
             );
             free_milestone_key(&kept, out);
-            let base = row.base;
+            let base = if kept.landing.is_some() {
+                if let Some(CopyDue::Replay { onto, .. }) = row.due { onto } else { row.base }
+            } else {
+                row.base
+            };
             if let Some(offer) = row.mutable_offer(number) {
-                offer.state = if success {
-                    CopyOfferState::Started { task: kept.milestone }
+                offer.state = if let Some(task) = task {
+                    CopyOfferState::Started { task }
                 } else if offer.base == base {
+                    if kept.landing.is_some() {
+                        mark_offers(out);
+                    }
                     CopyOfferState::Standing
                 } else {
                     CopyOfferState::Retired
                 };
-            } else if success {
+            } else if let Some(task) = task {
                 for old in &mut row.older_offers {
                     if old.number == number {
-                        old.started = Some(kept.milestone);
+                        old.started = Some(task);
                         break;
                     }
                 }
@@ -614,7 +632,7 @@ pub(crate) fn started(d: &mut Domain, holder: u64, number: u32, task: u64, out: 
     mark_offers(out);
 }
 
-pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
+pub(crate) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
     let Some(row) = d.copies.get_mut(&offer.holder) else { return };
     row.change = Some(crate::CopyChange {
         task,
@@ -623,7 +641,9 @@ pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &
         onto: None,
         commit: Some(offer.offer.commit),
     });
-    if let Some(current) = row.mutable_offer(offer.offer.number) {
+    if offer.offer.landing.is_none()
+        && let Some(current) = row.mutable_offer(offer.offer.number)
+    {
         if current.state == CopyOfferState::Standing {
             mark_offers(out);
         }
@@ -943,8 +963,10 @@ pub(super) fn settled(
             CopyWrite::Offer { base, facts, repairs, exit, number } => {
                 // The old layout can still settle its lease, but cannot create an unnamed offer.
                 let Some(exit) = exit else { continue };
-                let OfferExit { goals, way, revision, recipe, recipe_digest, spend, prompt, offered_ways } = *exit;
+                let OfferExit { goals, way, revision, recipe, recipe_digest, spend, landing, prompt, offered_ways } =
+                    *exit;
                 let offer = CopyOffer {
+                    landing,
                     kept_at: wall,
                     goals,
                     documents,
@@ -1003,7 +1025,9 @@ pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, ou
     change.commit = Some(update.commit);
     change.offer = update.number;
     row.due = None;
-    if let Some(offer) = row.mutable_offer(update.number) {
+    if let Some(offer) = row.mutable_offer(update.number)
+        && offer.landing.is_none()
+    {
         if offer.state == CopyOfferState::Standing {
             mark_offers(out);
         }
@@ -1036,6 +1060,7 @@ mod tests {
         let mut out = Queue::uncapped();
         let mut row = CopyRecord::new(HOLDER, 1, BASE);
         let offer = CopyOffer {
+            landing: None,
             kept_at: Wall::EPOCH,
             goals: Box::default(),
             documents: None,

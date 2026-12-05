@@ -14,6 +14,8 @@ pub const KEPT: u32 = 32;
 pub const PASTES: u32 = 16;
 /// The wall-clock period of one phase of a live call's mark.
 pub const BLINK: skein_lib::Duration = skein_lib::Duration::from_millis(600);
+/// The wall-clock period of one frame of the working row's mark.
+pub const TWINKLE: skein_lib::Duration = skein_lib::Duration::from_millis(150);
 pub const ATTEND: skein_lib::Duration = skein_lib::Duration::from_secs(30);
 pub const NOTICE: skein_lib::Duration = skein_lib::Duration::from_secs(6);
 

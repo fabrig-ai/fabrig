@@ -265,20 +265,20 @@ pub fn recipe_member(
 }
 
 /// One caller's task room is divided across the batch. A change needs room for a producer.
-pub fn rooms(context: &tasks::DelegationContext, changes: &[bool], cap: u32) -> Result<Box<[u32]>, ChangeRefused> {
+pub fn rooms(tasks_left: u32, changes: &[bool], cap: u32) -> Result<Box<[u32]>, ChangeRefused> {
     let count = u32::try_from(changes.len()).or(Err(BAD_BATCH))?;
     if count == 0 {
         return Err(BAD_BATCH);
     }
     let mut room = List::with_capacity(count);
-    if context.tasks_left == 0 {
+    if tasks_left == 0 {
         for _ in changes {
             room.push(0).expect("one share per start");
         }
         return Ok(room.into_boxed());
     }
     let tree = ChangeRefused::Refusal(tasks::Refusal::Tree);
-    let mut left = context.tasks_left.checked_sub(count).ok_or(tree)?;
+    let mut left = tasks_left.checked_sub(count).ok_or(tree)?;
     for &change in changes {
         let need = u32::from(change);
         left = left.checked_sub(need).ok_or(ChangeRefused::Refusal(tasks::Refusal::Tree))?;

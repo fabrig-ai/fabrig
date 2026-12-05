@@ -73,6 +73,7 @@ pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &
                     store::Rows::Records { .. } | store::Rows::Read { .. } | store::Rows::Turns { .. },
                 )
                 | store::Answer::Cut { .. }
+                | store::Answer::Output(_)
                 | store::Answer::Failed(_) => halt(core),
             }
         }

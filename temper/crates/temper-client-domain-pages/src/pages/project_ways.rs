@@ -6,6 +6,7 @@ use jig_client::{Client, Family, Handle, Latest, Told, Watchable, contract as c}
 use skein_lib::Queue;
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_protocol_reaches::{Classes, classes_from};
 
 mod edit;
 pub use edit::{Draft, Edit, Preview};
@@ -28,6 +29,7 @@ pub struct ProjectWays {
     project: u32,
     handle: Option<Handle>,
     state: State,
+    classes: Option<Classes>,
     open: Option<u32>,
     edit: Edit,
     editable_watch: bool,
@@ -46,8 +48,15 @@ pub fn watch(project: u32, limits: &Limits) -> Option<Watchable> {
 }
 impl ProjectWays {
     pub(crate) fn new(project: u32, next: &mut u64, limits: Limits, out: &mut Queue<Request>) -> Self {
-        let mut page =
-            Self { project, handle: None, state: State::Ended, open: None, edit: Edit::Clean, editable_watch: false };
+        let mut page = Self {
+            project,
+            handle: None,
+            state: State::Ended,
+            classes: None,
+            open: None,
+            edit: Edit::Clean,
+            editable_watch: false,
+        };
         if let Some(subject) = watch(project, &limits) {
             let handle = Handle { asker: Owner::Pages.asker(), number: *next };
             *next = next.checked_add(1).expect("page handles fit");
@@ -126,11 +135,16 @@ impl ProjectWays {
         {
             self.open = None;
         }
+        self.classes = checked_classes(panel.classes.as_ref());
         self.state = State::Shown(Box::new(panel));
     }
     #[must_use]
     pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
         client.document(self.handle?)?.too_large
+    }
+    #[must_use]
+    pub fn classes(&self) -> Option<&Classes> {
+        self.classes.as_ref()
     }
     #[must_use]
     pub fn rules(&self) -> Option<&w::PathRules> {
@@ -155,6 +169,7 @@ impl ProjectWays {
                 let panel = match client.document(*handle) {
                     Some(document) if document.too_large.is_some() => {
                         self.editable_watch = false;
+                        self.classes = None;
                         self.edit.discard_draft(out);
                         return true;
                     }
@@ -198,6 +213,7 @@ impl ProjectWays {
         if let Some(handle) = self.handle.take() {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
+        self.classes = None;
         self.state = State::Ended;
         self.open = None;
     }
@@ -208,6 +224,12 @@ fn panel(record: &Family, limits: Limits) -> Option<w::WaysPanel> {
         return None;
     }
     wire::decode_ways_panel(&record.bytes, &wire_limits(&limits)?)
+}
+
+fn checked_classes(record: Option<&w::ProjectClasses>) -> Option<Classes> {
+    let classes = classes_from(record?);
+    classes.check().ok()?;
+    Some(classes)
 }
 
 fn same_stops(old: &w::BranchPath, shown: &w::BranchPath) -> bool {

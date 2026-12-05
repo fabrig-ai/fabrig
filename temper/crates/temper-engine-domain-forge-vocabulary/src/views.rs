@@ -36,7 +36,7 @@ pub enum Document {
     Follows(FollowsView),
     Changes(ChangesView),
     Status(crate::StatusView),
-    Aways(crate::AwaysView),
+    Dials(crate::DialsView),
     Decisions(crate::DecisionsView),
     Dismissals(Box<[PersonFact]>),
     Devices(crate::DevicesView),
@@ -282,7 +282,7 @@ impl Document {
                     size = size.saturating_add(row.label.len()).saturating_add(row.endpoint.len());
                 }
             }
-            Self::Aways(view) => {
+            Self::Dials(view) => {
                 size = size.saturating_add(size_of_val(view.rows.as_ref()));
             }
             Self::Decisions(view) => {

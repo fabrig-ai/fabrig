@@ -1,4 +1,5 @@
-//! Resume a chat's milestone accept across durable acts (temper/docs/design/domain/copies/offers.md, 3.3).
+//! Resume a chat's multi-act accept (temper/docs/design/domain/copies/offers.md, 3.3–3.4).
+mod preliminary;
 use super::{Admission, Decision, Domain, Env, Limits, forge, forge_route, people, refused, tasks, work};
 use alloc::boxed::Box;
 use jig_domain_contract::{
@@ -6,6 +7,7 @@ use jig_domain_contract::{
     ops::Op,
     requests::{self, ApplicationScope, PartyIntent},
 };
+pub(super) use preliminary::land_first;
 use skein_lib::{Decimal, List, Queue, ReplyTo, Token, bytes};
 use temper_engine_domain_translate::offered_goals::{amount, short_budget};
 use temper_engine_domain_ways::work::accept::{
@@ -42,72 +44,85 @@ pub(super) fn start(
 ) {
     let judge = crate::translate::environment_forge(env);
     let Admission { request, token, retention } = admission;
-    let budget = match call.budget {
-        forge::OpenBudget::Amount(amount) => Some(amount),
-        forge::OpenBudget::AsAllowed => None,
+    if !admit(domain, env, admission, call, &offer, true, out) {
+        return;
+    }
+    let (words, documents) = offer_inputs(&offer.offer, &exit.takes);
+    let input = super::delegate::Inputs {
+        call,
+        after,
+        words,
+        documents,
+        repository: offer.repository,
+        commit: offer.offer.commit,
+        exit,
     };
-    if domain.deployment().budgets == jig_domain_contract::settings::Budgets::On
+    let member = match super::delegate::member(domain, env, person, creating, input) {
+        Ok((member, _)) => member,
+        Err(why) => {
+            domain.forge.opening(&judge, request, token, retention, Some(why), out);
+            return;
+        }
+    };
+    let mut plan = plan(person, caller, call, &offer.offer, after, documents);
+    plan.goals = offer.offer.goals;
+    let opening = forge::MilestoneOpening {
+        holder: call.task,
+        offer: call.offer,
+        plan: Some(Box::new(plan)),
+        landing: None,
+        work: None,
+    };
+    if domain.forge.milestone_opening(&judge, request, token, retention, opening, out) {
+        part(domain, request, call.project, Op::Delegate { task: call.task, batch: Box::new([member]) });
+    }
+}
+
+fn admit(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    admission: Admission,
+    call: forge::AcceptOffer,
+    offer: &forge::HandedOffer,
+    gathering: bool,
+    out: &mut Queue<forge::Request>,
+) -> bool {
+    let Admission { request, token, retention } = admission;
+    if gathering
+        && domain.deployment().budgets == jig_domain_contract::settings::Budgets::On
         && let Some(words) = short_budget(call, &offer.offer.goals)
     {
         domain.forge.opening(
-            &judge,
+            &crate::translate::environment_forge(env),
             request,
             token,
             retention,
             Some(refused(call, forge::LandRefusal::Words { words })),
             out,
         );
-        return;
+        return false;
     }
     let copy = domain.forge.copy(call.task).expect("selected copy");
     if copy.milestones.len() >= skein_lib::usize_of(forge::COPY_MILESTONE_LIMIT) {
         super::super::applications::finished(domain, request, Err(people::Again::Busy));
-        return;
+        return false;
     }
-    let Some(repository) = domain.forge.repository_tag(call.project, offer.repository) else {
-        domain.forge.opening(
-            &judge,
-            request,
-            token,
-            retention,
-            Some(forge::ApplicationOutcome::CoreRefused(people::Refusal::Unknown)),
-            out,
-        );
-        return;
+    true
+}
+
+fn plan(
+    person: u64,
+    caller: Caller,
+    call: forge::AcceptOffer,
+    offer: &forge::CopyOffer,
+    after: Option<u64>,
+    documents: Option<skein_forge::api::Commit>,
+) -> forge::MilestoneStart {
+    let budget = match call.budget {
+        forge::OpenBudget::Amount(amount) => Some(amount),
+        forge::OpenBudget::AsAllowed => None,
     };
-    let (words, documents) = offer_inputs(&offer.offer, &exit.takes);
-    let call_start = temper_engine_domain_ways::work::creation(call.project, words);
-    let member = work::delegate_exit_member(
-        domain,
-        env.wall,
-        person,
-        creating,
-        &call_start,
-        &repository,
-        exit,
-        offer.offer.commit,
-    );
-    let member = match member {
-        Ok(work::Member { mut delegate, symbols, .. }) => {
-            // The offer's acceptance, not the recipe's default, supplies the gathering's funding.
-            delegate.budget = if let Some(amount) = budget {
-                delegate.authority.budget.spend = amount;
-                people::Budget::Named
-            } else {
-                people::Budget::AsAllowed { cap: None }
-            };
-            party(delegate, symbols)
-        }
-        Err(why) => Err(why),
-    };
-    let member = match member {
-        Ok(member) => member,
-        Err(why) => {
-            domain.forge.opening(&judge, request, token, retention, Some(super::delegate::refusal(why)), out);
-            return;
-        }
-    };
-    let plan = forge::MilestoneStart {
+    forge::MilestoneStart {
         offer: call.offer,
         project: call.project,
         person,
@@ -116,16 +131,13 @@ pub(super) fn start(
         digest: caller.digest,
         budget,
         milestone: 0,
-        way: offer.offer.way.expect("a gathering's exit names its way"),
+        way: offer.way.clone().expect("a delegate exit names its way"),
         after,
         documents,
-        goals: offer.offer.goals,
+        goals: Box::default(),
         made: Box::default(),
         refusal: None,
-    };
-    let opening = forge::MilestoneOpening { holder: call.task, offer: call.offer, plan: Some(Box::new(plan)) };
-    if domain.forge.milestone_opening(&judge, request, token, retention, opening, out) {
-        part(domain, request, call.project, Op::Delegate { task: call.task, batch: Box::new([member]) });
+        landing: None,
     }
 }
 
@@ -155,7 +167,7 @@ pub(super) fn resume_admitted(
     let mut out = Queue::uncapped();
     assert!(same_request(holder, start, caller.digest, call), "a pending key conflicted before admission");
     let mut start = start.clone();
-    let opening = forge::MilestoneOpening { holder, offer: start.offer, plan: None };
+    let opening = forge::MilestoneOpening { holder, offer: start.offer, plan: None, landing: None, work: None };
     let ready = domain.forge.milestone_opening(&judge, request, token, retention, opening, &mut out);
     forge_route::outputs(domain, env, decision, &mut out);
     if ready {
@@ -197,7 +209,7 @@ pub(crate) fn next(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
     let (holder, offer) = (opening.holder, opening.offer);
     let Some(start) = checkpoint(domain, holder, offer) else {
         let answer = forge::ApplicationOutcome::LandRefused { task: holder, offer, reason: forge::LandRefusal::Ended };
-        finish(domain, env, decision, request, (holder, offer), answer, false);
+        finish(domain, env, decision, request, (holder, offer), answer, None);
         return;
     };
     if place(&start) != expected {
@@ -207,10 +219,8 @@ pub(crate) fn next(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         again(domain, env, decision, request, people::Again::Busy);
         return;
     }
-    super::super::forge_up(
-        domain,
-        Up::Requests(requests::Up::Continue { request, named: Box::new([start.milestone]) }),
-    );
+    let named: Box<[u64]> = if start.awaiting_work() { Box::default() } else { Box::new([start.milestone]) };
+    super::super::forge_up(domain, Up::Requests(requests::Up::Continue { request, named }));
 }
 
 pub(crate) fn continued(
@@ -223,11 +233,19 @@ pub(crate) fn continued(
 ) {
     let Some(opening) = domain.forge.opening_milestone(request) else { return };
     let (holder, offer) = (opening.holder, opening.offer);
-    let start = checkpoint(domain, holder, offer).expect("continued a milestone checkpoint");
+    let Some(start) = checkpoint(domain, holder, offer) else {
+        let answer = forge::ApplicationOutcome::LandRefused { task: holder, offer, reason: forge::LandRefusal::Ended };
+        finish(domain, env, decision, request, (holder, offer), answer, None);
+        return;
+    };
     let Some(facts) = facts else {
         again(domain, env, decision, request, people::Again::Busy);
         return;
     };
+    if start.awaiting_work() {
+        preliminary::start_work(domain, env, decision, request, holder, start, facts.creating_offer.as_deref());
+        return;
+    }
     let task = start.milestone;
     let op = if let Some(words) = &start.refusal {
         let text = bytes::utf8_replaced(words);
@@ -311,9 +329,18 @@ pub(crate) fn answered(
 ) -> bool {
     let Some(opening) = domain.forge.opening_milestone(request) else { return false };
     let (holder, offer) = (opening.holder, opening.offer);
+    let work = opening.work.take();
     if let Some(mut start) = opening.plan.take() {
+        let landing = opening.landing.take();
         if let people::Outcome::Created { first, .. } = outcome {
-            start.milestone = *first;
+            if let Some(link) = landing {
+                let mut out = Queue::uncapped();
+                domain.forge.link_preliminary(&link, *first, &mut out);
+                forge_route::outputs(domain, env, decision, &mut out);
+                start.landing = Some(*first);
+            } else {
+                start.milestone = *first;
+            }
             advance(domain, env, decision, request, holder, *start);
         } else if let Some(why) = outcome.party_refusal() {
             finish(
@@ -323,17 +350,23 @@ pub(crate) fn answered(
                 request,
                 (holder, offer),
                 forge::ApplicationOutcome::CoreRefused(why.clone()),
-                false,
+                None,
             );
         } else if let people::Outcome::Again(why) = outcome {
             again(domain, env, decision, request, *why);
         } else {
-            unreachable!("a gathering's start answers with a creation or refusal");
+            unreachable!("a first act answers with a creation or refusal");
         }
         return true;
     }
-    let start = checkpoint(domain, holder, offer).expect("the part's live checkpoint");
-    if start.refusal.is_some() {
+    let Some(start) = checkpoint(domain, holder, offer) else {
+        let answer = forge::ApplicationOutcome::LandRefused { task: holder, offer, reason: forge::LandRefusal::Ended };
+        finish(domain, env, decision, request, (holder, offer), answer, None);
+        return true;
+    };
+    if start.awaiting_work() {
+        preliminary::work_answered(domain, env, decision, request, holder, start, work, outcome);
+    } else if start.refusal.is_some() {
         let cancelled = if let people::Outcome::Cancelled { .. } = outcome { true } else { closed };
         if cancelled {
             complete_refusal(domain, env, decision, request, holder, start);
@@ -358,8 +391,9 @@ pub(crate) fn answered(
         }
         advance(domain, env, decision, request, holder, start);
     } else if let people::Outcome::Concluded { task } = outcome {
-        let answer = forge::ApplicationOutcome::OfferStarted { task: *task, after: start.after, goals: start.made };
-        finish(domain, env, decision, request, (holder, offer), answer, true);
+        let answer =
+            forge::ApplicationOutcome::OfferStarted { task: *task, after: start.dependency(), goals: start.made };
+        finish(domain, env, decision, request, (holder, offer), answer, Some(*task));
     } else if let Some(why) = outcome.party_refusal() {
         failed(domain, env, decision, request, holder, start, refusal_words(why));
     } else if let people::Outcome::Again(why) = outcome {
@@ -409,7 +443,7 @@ fn complete_refusal(
         offer: start.offer,
         reason: forge::LandRefusal::Words { words: start.refusal.expect("kept refusal") },
     };
-    finish(domain, env, decision, request, (holder, start.offer), answer, false);
+    finish(domain, env, decision, request, (holder, start.offer), answer, None);
 }
 
 fn finish(
@@ -419,11 +453,11 @@ fn finish(
     request: Token,
     (holder, offer): (u64, u32),
     answer: forge::ApplicationOutcome,
-    success: bool,
+    task: Option<u64>,
 ) {
     let mut out = Queue::uncapped();
     if checkpoint_ref(domain, holder, offer).is_some() {
-        domain.forge.finish_milestone_start(holder, offer, success, &mut out);
+        domain.forge.finish_milestone_start(holder, offer, task, &mut out);
     }
     domain.forge.milestone_answered(&crate::translate::environment_forge(env), request, Ok(answer), &mut out);
     forge_route::outputs(domain, env, decision, &mut out);

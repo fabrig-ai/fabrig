@@ -77,7 +77,11 @@ pub(super) fn yes(d: &mut Domain, since: Wall, row: &ChangeRow, out: &mut Queue<
 
 pub(crate) fn validate(d: &Domain, offer: &HandedOffer, task: u64) -> Result<CopyUpdate, LandRefusal> {
     let busy = LandRefusal::Busy { change: task };
-    let way = offer.offer.way.as_deref().ok_or(busy.clone())?;
+    let way = if let Some(landing) = &offer.offer.landing {
+        landing.way.as_ref()
+    } else {
+        offer.offer.way.as_deref().ok_or(busy.clone())?
+    };
     let row = d.change(task).ok_or(busy.clone())?;
     if row.opening_way() != Some(way) {
         return Err(busy);

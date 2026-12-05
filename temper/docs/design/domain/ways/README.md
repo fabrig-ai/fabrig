@@ -74,7 +74,7 @@ are `../../client/ctl/ways.md`.
   stock's is `change`, its first such way. None is refused, naming the
   ways offered, ``no default way in acme; it offers land``. A standing
   role's default is its grant's (10). With `from` and no way, take the
-  first offered way taking `diff` (`../forge/change/opened.md`, 2).
+  first offered landing exit (`../forge/change/opened.md`, 2).
 - **`into`** (`../../draft/ways-only.md`, 4.3) names the root task of a
   piece of work whose start recipe gathers: the task is made beneath it
   from its `gathers` recipe, with the start's words and values as a
@@ -140,7 +140,7 @@ as well, every time.
 | CI, up to date, approvals | the covering rules (`../forge/change/gates.md`, 2) | `[defaults].landing` for `base` or `held`, else the stock's (`../../protocol/way-file.md`, 6) | a change's or branch's `landing` | a start's `--ci`, `--up-to-date` and `--approval`, for its landings into `base` |
 | gates | the covering rules' gates | `[defaults].gates` for `base` or `held` | a change's or branch's `gates` | — |
 | rules by path | the covering rules' sets | `[[defaults.rules]]`, which no layer lifts | — | — |
-| what reaches the requester | the path sets' classes, the fixed waits | `[defaults.reaches]`, else kind 8's classes, else the stock classes | `[reaches]` | Always ask, a goal's |
+| what reaches the requester | `.temper/`'s path sets' classes, the fixed waits | `[defaults.reaches]`, else the stock classes | `[reaches]` | Always ask, a goal's |
 | how questions travel | — | `[defaults].questions`, else kind 6's | a change's `questions` | the `change` tool's `questions` |
 | the charter an agent runs by | a floor's review: kind 3's reviewer | — | a recipe's `executor` | the `change` tool's `producer` |
 | models, efforts, speeds | the catalogue and the policy's models | the charter's | a recipe's executor (`../../protocol/way-file.md`, 3.1) | a start's `--model`, `--effort` and `--speed`; the `change` tool's `llm` |
@@ -464,7 +464,8 @@ as well, every time.
   its own freshness. A gate with a lens or its own model choice is a
   review of its own, since it differs from the floor review.
 - **The defaults' rules** add to a change touching one of their sets,
-  its paths matched against the sets' patterns as kind 8's sets are;
+  its paths matched against the sets' patterns
+  (`../forge/attention.md`, 6);
   one with `unless_only`, to every change but one whose every path
   matches its sets' patterns. A comparison not known covers every rule,
   `unless_only` or not (`../forge/change/gates.md`, 2); a change touching
@@ -480,22 +481,18 @@ as well, every time.
 ## 8. What reaches the requester
 
 - **A decision in a piece of work** is judged by the work's classes, in
-  place of the project's (`../forge/attention.md`, 5 and 6): the
-  path sets' classes, the fixed waits and Always ask still apply, the
-  strictest winning.
+  place of the project's items (`../forge/attention.md`, 5 and
+  6): the project's path sets, the fixed waits and Always ask still apply,
+  the strictest winning.
 - **A change's builder** is judged for the change's person requester
   where the change is work of a way of the project's own `ways.toml`
   (`../forge/attention.md`, 5): a stock way's change, and a project
   without the file, ask as before (the requester, 2026-11-29).
 - **The classes alone:** who holds a work's escalations, its progress
   cadence and its push stay later (`../../draft/ways.md`, 14).
-- **`decided`'s `under`** keeps each table's numbering: it names a path
-  set's item by its number in the project's classes, as `settings
-  project-classes` shows it, and a kind's item by its number in the
-  work's. Where one number names an item with words of a set in the
-  project's and one of the kind in the work's, the set's is used and the
-  kind falls to its own item: one `under` narrows one subject.
-- **Work of no way** is judged by the project's classes, as today.
+- **`decided`'s `under`** names an item with words of the call's kind
+  by its number in the work's classes: a set has no item with words.
+- **Work of no way** is judged by the project's classes alone.
 
 ## 9. Running work keeps its way
 

@@ -239,7 +239,11 @@ impl Loads {
 }
 
 pub(crate) fn read(load: Token, range: reads::Range) -> Output {
-    Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Read(Box::new(range)) })))
+    held(load, store::Range::Read(Box::new(range)))
+}
+
+pub(crate) fn held(load: Token, range: store::Range) -> Output {
+    Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range })))
 }
 
 pub(crate) fn awaited(core: &Core, load: Token) -> bool {
@@ -257,7 +261,10 @@ pub(crate) fn loaded(
     load: Token,
     result: store::Answer,
 ) -> Queue<Output> {
-    if core.loads.read(load).is_some() {
+    if let Some(pending) = core.loads.read(load) {
+        if pending.reading_output() {
+            return reads::loaded(core, env, work, load, result);
+        }
         let result = match result {
             store::Answer::Rows(store::Rows::Read { .. })
             | store::Answer::Failed(
@@ -271,6 +278,7 @@ pub(crate) fn loaded(
                 store::Rows::Records { .. } | store::Rows::Turns { .. } | store::Rows::Start { .. },
             )
             | store::Answer::Cut { .. }
+            | store::Answer::Output(_)
             | store::Answer::Failed(store::Failure::Unread) => store::Answer::Failed(store::Failure::Failed),
         };
         return reads::loaded(core, env, work, load, result);
@@ -287,6 +295,7 @@ pub(crate) fn loaded(
                 store::Answer::Rows(
                     store::Rows::Read { .. } | store::Rows::Records { .. } | store::Rows::Start { .. },
                 )
+                | store::Answer::Output(_)
                 | store::Answer::Failed(_) => false,
             };
             if !more || core.stopping() || core.settling() {
