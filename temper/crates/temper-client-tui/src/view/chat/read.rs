@@ -1,7 +1,12 @@
 //! The terminal's conversation walk (temper/docs/design/client/tui/pages/chat.md, 1).
 use super::{Entry, Piece, Words, printed, run_end, shared};
-use crate::view::waiting::{Form, tag_words};
-use crate::words::Word as TuiWord;
+use crate::{
+    view::{
+        thinking,
+        waiting::{Form, tag_words},
+    },
+    words::Word as TuiWord,
+};
 use alloc::boxed::Box;
 use jig_client::{
     contract as c,
@@ -23,6 +28,7 @@ struct Reading<'a> {
     run: shared::Run<'a>,
     entries: List<Entry>,
     whole: bool,
+    show_thinking: bool,
     words: &'a Words,
     started: Option<Wall>,
     began: Option<(u64, Wall)>,
@@ -219,6 +225,12 @@ fn committed<'a>(
     mut since: Option<Wall>,
     reading: &mut Reading<'a>,
 ) {
+    if reading.show_thinking
+        && let Some(summary) = thinking::summary(turn)
+    {
+        reading.end_run();
+        reading.push(Entry::Thinking { summary: summary.into(), whole: reading.whole });
+    }
     let document = if let Some(task) = chat.task(root.client()) {
         temper_client_domain::pages::chat_offers_draft(root, task)
     } else {
@@ -509,6 +521,7 @@ pub(super) fn entries(
     root: &Domain,
     chat: &Chat,
     whole: bool,
+    show_thinking: bool,
     words: &Words,
     active: bool,
     status: run_end::Status,
@@ -518,6 +531,7 @@ pub(super) fn entries(
         run: shared::Run::with_capacity(rows.saturating_mul(rows).saturating_mul(chat.thread.limits.lines)),
         entries: List::uncapped(),
         whole,
+        show_thinking: show_thinking || whole,
         words,
         started: None,
         began: None,

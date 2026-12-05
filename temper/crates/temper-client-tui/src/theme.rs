@@ -225,7 +225,8 @@ fn styles(scheme: Scheme, palette: &[(&str, Rgb); 11], band_paint: Paint) -> Box
     let launchpad = launchpad_styles(palette);
     let ways = way_styles(scheme);
     let output = output_styles(palette);
-    let groups = [common.as_slice(), &markdown, &copy, &launchpad, &ways, &output];
+    let thinking = thinking_styles(palette);
+    let groups = [common.as_slice(), &markdown, &copy, &launchpad, &ways, &output, &thinking];
     let mut count = 0_usize;
     for group in groups {
         count = count.saturating_add(group.len());
@@ -384,6 +385,17 @@ fn way_styles(scheme: Scheme) -> [StyleLook; 6] {
         style(look::WAY_4, fore(four)),
         style(look::WAY_5, fore(five)),
         style(look::WAY_6, fore(six)),
+    ]
+}
+
+fn thinking_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 2] {
+    let &[_, _, (_, dim), (_, faint), ..] = palette;
+    [
+        style(look::THINKING, Paint { italic: true, ..fore(faint) }),
+        StyleLook {
+            mark: Some(Mark { glyph: '∴', paint: fore(dim), gap: 1 }),
+            ..style(look::THINKING_MARK, Paint::NONE)
+        },
     ]
 }
 

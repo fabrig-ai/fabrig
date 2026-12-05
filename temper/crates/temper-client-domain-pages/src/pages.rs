@@ -126,6 +126,7 @@ pub struct Pages {
     quiet_looks: skein_lib::Set<jig_client::Key>,
     all_home: Option<all_home::AllHome>,
     launchpad: bool,
+    chat_thinking: bool,
     kept_launchpad: Option<Box<launchpad::Kept>>,
     projects: launchpad::Projects,
     row_close: Option<launchpad::RowClose>,
@@ -434,6 +435,11 @@ impl Default for Pages {
     }
 }
 impl Pages {
+    /// Select display summaries for future chat and talk reads.
+    pub fn enable_chat_thinking(&mut self) {
+        self.chat_thinking = true;
+    }
+
     pub fn enable_launchpad(&mut self, out: &mut Queue<Request>) {
         self.launchpad = true;
         if let Some(reads) = &mut self.all_home {
@@ -485,6 +491,7 @@ impl Pages {
             decided: decided::Store::new(),
             all_home: None,
             launchpad: false,
+            chat_thinking: false,
             kept_launchpad: None,
             projects: launchpad::Projects::new(),
             row_close: None,
@@ -2901,7 +2908,7 @@ fn went(
             pages.task = Some(task::Task::new(task, pages.next, &env.limits, out));
         }
         if let Address::Chat { task } | Address::Talk { task, .. } = address {
-            let mut chat = chat::Chat::new(task, pages.next, &env.limits, out);
+            let mut chat = chat::Chat::conversation(task, pages.next, &env.limits, pages.chat_thinking, out);
             if let Address::Talk { project, .. } = address {
                 chat.in_talk(project, client, out);
             } else {

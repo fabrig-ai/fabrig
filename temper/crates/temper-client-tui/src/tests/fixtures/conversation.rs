@@ -332,6 +332,7 @@ pub(in crate::tests) struct Watches {
 pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Domain, Watches) {
     let env = Env { now: Time::ZERO, wall: f::NOW, limits };
     let mut root = d::unlinked(&limits, f::SEED);
+    root.enable_chat_thinking();
     let step = |root: &mut Domain, event| {
         let mut out = Queue::uncapped();
         d::step(root, &env, event, &mut out);

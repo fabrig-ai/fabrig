@@ -369,7 +369,7 @@ pub enum Word {
     RunRefusalStopped,
     RunRefusalEnded,
 }
-pub(crate) const ALL: [Word; 346] = [
+pub(crate) const ALL: [Word; 358] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -1161,18 +1161,18 @@ impl Word {
             Self::PaneEscFolds => 333,
             Self::PaneEitherFolds => 334,
             Self::KeyEscPane => 335,
-            Self::CarryOnReply => 472,
-            Self::ParkedWithoutReply => 473,
-            Self::RunStopped => 474,
-            Self::RunSuspended => 475,
-            Self::RunLost => 476,
-            Self::RunFailed => 477,
-            Self::RunTryingAgain => 478,
-            Self::RunCarryOn => 479,
-            Self::RunRefusalRetrying => 480,
-            Self::RunRefusalPassed => 481,
-            Self::RunRefusalStopped => 482,
-            Self::RunRefusalEnded => 483,
+            Self::CarryOnReply => 484,
+            Self::ParkedWithoutReply => 485,
+            Self::RunStopped => 486,
+            Self::RunSuspended => 487,
+            Self::RunLost => 488,
+            Self::RunFailed => 489,
+            Self::RunTryingAgain => 490,
+            Self::RunCarryOn => 491,
+            Self::RunRefusalRetrying => 492,
+            Self::RunRefusalPassed => 493,
+            Self::RunRefusalStopped => 494,
+            Self::RunRefusalEnded => 495,
         }
     }
     const fn id(self) -> PhraseId {

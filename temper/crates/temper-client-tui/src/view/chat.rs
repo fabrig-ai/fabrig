@@ -2,7 +2,7 @@
 use super::{
     copy, foot, pane,
     printed::{self, Printed},
-    text, too_large, working,
+    text, thinking, too_large, working,
 };
 use crate::{
     Tui,
@@ -44,6 +44,7 @@ impl Chat {
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
+                | Entry::Thinking { .. }
                 | Entry::Worked { .. }
                 | Entry::RunEnd(_)
                 | Entry::Call(_)
@@ -85,6 +86,7 @@ impl Chat {
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
+                | Entry::Thinking { .. }
                 | Entry::Worked { .. }
                 | Entry::RunEnd(_)
                 | Entry::DelegateStarted { .. }
@@ -107,6 +109,7 @@ pub(crate) enum Entry {
     Delegate { task: u64, words: Box<[u8]> },
     Agent { words: Box<[u8]>, growing: bool },
     Viewed(Box<[Piece]>),
+    Thinking { summary: Box<str>, whole: bool },
     Run(RunLine),
     Call(RunCall),
     Worked { since: Wall, at: Wall },
@@ -138,7 +141,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
         part.pane = pane::read(chat, tui.columns());
         let active = shared::active(root, words.view());
         let status = run_end::Status::read(root, chat, active);
-        part.entries = read::entries(root, chat, tui.calls_shown(), words, active, status);
+        part.entries = read::entries(root, chat, tui.calls_shown(), tui.thinking_shown(), words, active, status);
         let mut lines = List::uncapped();
         for accept in chat.accepts() {
             if let Some(line) = copy::accepted(accept, words) {
@@ -318,7 +321,7 @@ fn delegate_line(b: &mut Builder, lead: &[u8], title: &[u8], state: Option<&[u8]
     b.close();
 }
 /// Draw an entry and say whether its last block has the growing end mark.
-fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
+fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall, columns: u32) -> bool {
     let mut growing_end = false;
     // A paragraph shares the list's spacing without taking an item's mark.
     b.open(match entry {
@@ -327,6 +330,7 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
         | Entry::Delegate { .. }
         | Entry::Agent { .. }
         | Entry::Viewed(_)
+        | Entry::Thinking { .. }
         | Entry::Run(_)
         | Entry::Call(_)
         | Entry::DelegateStarted { .. }
@@ -372,6 +376,7 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
             }
             b.close();
         }
+        Entry::Thinking { summary, whole } => thinking::draw(b, summary, *whole, columns),
         Entry::Run(line) => run_line(b, line, words, wall),
         Entry::Call(call) => shown_call(b, call, words, wall),
         Entry::Worked { since, at } => {
@@ -443,7 +448,7 @@ pub(super) fn draw(
     }
     let mut growing_end = false;
     for item in &part.entries {
-        growing_end = entry(b, item, words, part.wall);
+        growing_end = entry(b, item, words, part.wall, body_columns);
     }
     b.close();
     for line in &part.accepted {

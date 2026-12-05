@@ -26,6 +26,7 @@ pub(crate) mod starting;
 pub(crate) mod welcome;
 pub(crate) mod work;
 pub use work::work_runs;
+mod thinking;
 pub(crate) mod waiting;
 pub(crate) mod working;
 
@@ -737,7 +738,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 }
             }
             Body::Chat(part) => {
-                foot.working = working::read(&mut view.work_seen, root, &view.words, wall);
+                foot.working = working::read(&mut view.work_seen, root, tui.thinking_shown(), &view.words, wall);
                 if part.carry_on(root, foot.working.active()) {
                     foot.carry_on(&view.words);
                 }

@@ -87,6 +87,11 @@ impl Domain {
     pub const fn copy_label(&self) -> crate::copy::Label {
         self.copy.label()
     }
+    /// Select display summaries for chat and talk reads, before the first navigation.
+    pub fn enable_chat_thinking(&mut self) {
+        self.pages.enable_chat_thinking();
+    }
+
     /// Minutes east of universal time: the shell's input (temper/docs/design/client/view.md, 6).
     #[must_use]
     pub const fn zone_minutes(&self) -> i32 {

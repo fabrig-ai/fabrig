@@ -15,6 +15,8 @@ use temper_client_domain::pages::chat::Shown;
 use temper_client_domain::{self as d, Domain, Event};
 use temper_client_view_parts::shared;
 
+mod thinking;
+
 pub(super) use f::conversation::chat_event;
 use f::conversation::{
     ATTEMPT, DELEGATE, Input, REQUEST, TASK, call, cancelled_task, current_call, delegate, heard, line, root, task,
@@ -112,7 +114,7 @@ fn draw_into(
     foot.composer.as_mut().unwrap().placeholder = view.words().say(crate::words::Word::ChatReply, &[]);
     foot.composer.as_mut().unwrap().focus = 1;
     if list.is_none() {
-        foot.working = view::working::Row::Active { since: Wall::EPOCH, wall: wall_ms(23_000) };
+        foot.working = view::working::Row::Active { since: Wall::EPOCH, wall: wall_ms(23_000), heading: None };
         foot.pause = true;
     }
     foot.list = list;

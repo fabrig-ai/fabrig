@@ -1,5 +1,5 @@
 //! The working row (temper/docs/design/client/tui/pages/chat.md, 1, The working row).
-use super::{foot::width, text};
+use super::{foot::width, text, thinking};
 use crate::{
     limits::TWINKLE,
     look,
@@ -8,7 +8,10 @@ use crate::{
 use alloc::boxed::Box;
 use jig_client::{
     contract as c,
-    thread::{Thread, Words as Sent, window::Edge},
+    thread::{
+        Thread, Words as Sent,
+        window::{Edge, End as EdgeEnd},
+    },
 };
 use skein_lib::{Duration, Wall, bytes::concat};
 use skein_ui::{Builder, Role, phrases::Hole};
@@ -49,7 +52,7 @@ pub(super) struct FirstSeen {
 #[derive(Debug)]
 pub(crate) enum Row {
     Empty,
-    Active { since: Wall, wall: Wall },
+    Active { since: Wall, wall: Wall, heading: Option<Box<str>> },
     Waiting(Box<[u8]>),
 }
 
@@ -63,7 +66,7 @@ impl Row {
 
     pub(super) fn tick(&self) -> Option<Wall> {
         match *self {
-            Self::Active { since, wall } => [twinkle(wall), next_second(since, wall)].into_iter().flatten().min(),
+            Self::Active { since, wall, .. } => [twinkle(wall), next_second(since, wall)].into_iter().flatten().min(),
             Self::Empty | Self::Waiting(_) => None,
         }
     }
@@ -131,7 +134,40 @@ fn delegate_wait(chat: &Chat, root: &Domain) -> bool {
     (task.waits_on == c::WaitsOn::Delegates || task.waits_on == c::WaitsOn::News) && chat.waiting_delegates(client) > 0
 }
 
-pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, words: &Words, wall: Wall) -> Row {
+/// Read only after this run began, and never across the opening of a talk.
+fn heading(chat: &Chat, from: Option<u64>) -> Option<&str> {
+    if !chat.thread.lines.edges.reaches(EdgeEnd::Before) {
+        return None;
+    }
+    let mut attempt = chat.thread.attempt;
+    for row in &chat.thread.lines.rows {
+        if let Some(from) = from
+            && row.source.position <= from
+        {
+            break;
+        }
+        if let c::Activity::RunBegan { .. } | c::Activity::RunEnded { .. } = row.source.line {
+            break;
+        }
+        if let Some(name) = row.committed_turn() {
+            if let Some(attempt) = attempt
+                && name.attempt != attempt
+            {
+                break;
+            }
+            attempt = Some(name.attempt);
+        }
+        if let Some((_, turn)) = row.decoded_turn()
+            && let Some(summary) = thinking::summary(turn)
+            && let Some(label) = thinking::label(summary)
+        {
+            return Some(label);
+        }
+    }
+    None
+}
+
+pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, show_thinking: bool, words: &Words, wall: Wall) -> Row {
     let Some(chat) = root.pages().chat() else {
         *seen = None;
         return Row::Empty;
@@ -162,7 +198,11 @@ pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, words: &Words, w
                 wall
             }
         };
-        Row::Active { since: if ended { first } else { start.unwrap_or(first) }, wall }
+        Row::Active {
+            since: if ended { first } else { start.unwrap_or(first) },
+            wall,
+            heading: if show_thinking && let Some(label) = heading(chat, from) { Some(label.into()) } else { None },
+        }
     } else {
         *seen = None;
         if !delegate_wait(chat, root)
@@ -231,15 +271,26 @@ pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, escape: Option<Esca
     match row {
         Row::Empty => {}
         Row::Waiting(wait) => marked(b, STAR, wait, b"", columns),
-        Row::Active { since, wall } => {
+        Row::Active { since, wall, heading } => {
             let mark = frame(*wall);
             let room = columns.saturating_sub(2);
             let working = words.view().say(Shared::RunningWork, &[]);
+            let label = if let Some(heading) = heading { heading.as_bytes() } else { &working };
             let separator = words.say(Word::Separator, &[]);
-            let timed = concat(&[&working, &separator, &time(seconds(*since, *wall), words)]);
+            let timed = concat(&[label, &separator, &time(seconds(*since, *wall), words)]);
             let timed_width = width(&timed);
             if timed_width > room {
-                marked(b, mark, &working, b"", columns);
+                if let Some(heading) = heading
+                    && width(label) > room
+                    && room >= width(thinking::ELLIPSIS.as_bytes())
+                {
+                    let prefix =
+                        thinking::word_prefix(heading, room.saturating_sub(width(thinking::ELLIPSIS.as_bytes())));
+                    let cut = concat(&[prefix.as_bytes(), thinking::ELLIPSIS.as_bytes()]);
+                    marked(b, mark, &cut, b"", columns);
+                } else {
+                    marked(b, mark, label, b"", columns);
+                }
             } else {
                 let hint = match escape {
                     Some(Escape::FoldPane) => concat(&[&separator, &words.say(Word::EscFoldsPane, &[])]),
