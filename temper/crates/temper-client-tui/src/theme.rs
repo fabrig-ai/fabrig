@@ -99,7 +99,7 @@ pub const fn band(background: Rgb) -> Rgb {
 
 /// The named palette shared by the terminal and its journey pages (temper/docs/design/client/tui/journeys.md, 6.4).
 #[must_use]
-pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 10] {
+pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 11] {
     const LIGHT_ACCENT: Rgb = rgb(0xb8, 0x66, 0x4e);
     match scheme {
         Scheme::Dark => [
@@ -110,6 +110,7 @@ pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 10] {
             ("accent", rgb(0xb1, 0xb9, 0xf9)),
             ("good", rgb(0x8f, 0xc2, 0x8f)),
             ("alarm", rgb(0xf2, 0x8b, 0x82)),
+            ("amber", rgb(0xe8, 0xa5, 0x57)),
             ("code", rgb(0x80, 0xcb, 0xc4)),
             ("keyword", rgb(0xd8, 0xa0, 0xdf)),
             ("string", rgb(0xe3, 0xc2, 0x7a)),
@@ -122,6 +123,7 @@ pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 10] {
             ("accent", LIGHT_ACCENT),
             ("good", rgb(0x3f, 0x7d, 0x4e)),
             ("alarm", LIGHT_ACCENT),
+            ("amber", rgb(0x94, 0x56, 0x0a)),
             ("code", rgb(0x24, 0x70, 0x6b)),
             ("keyword", rgb(0x9c, 0x4a, 0x8c)),
             ("string", rgb(0x80, 0x60, 0x0f)),
@@ -180,6 +182,7 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
         quote: Some(look::QUOTE),
         regions: Box::new([
             region(look::HEADER, Place::Top, Arrange::Lines, 1, None),
+            region(look::TABS, Place::Top, Arrange::Lines, 1, None),
             region(look::HEADER_LINE, Place::Body, Arrange::Spread, 0, None),
             region(look::SIGN_IN_LINE, Place::Body, Arrange::Spread, 0, None),
             region(look::BOX_ROW, Place::Body, Arrange::Spread, 0, None),
@@ -197,15 +200,26 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
                 Some(Border { title: false, sides: false, ..border }),
             ),
         ]),
-        styles: styles(palette, back),
+        styles: styles(&palette, back),
         glyphs: Glyphs { focus: '❯', mask: '•' },
     }
 }
 
-fn styles(palette: [(&str, Rgb); 10], back: Option<Rgb>) -> Box<[StyleLook]> {
+fn styles(palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> Box<[StyleLook]> {
     use temper_client_view_words::look as job;
-    let [_, _, (_, dim), (_, faint), (_, accent), (_, good), (_, alarm), (_, code), (_, keyword), (_, string)] =
-        palette;
+    let &[
+        _,
+        _,
+        (_, dim),
+        (_, faint),
+        (_, accent),
+        (_, good),
+        (_, alarm),
+        (_, amber),
+        (_, code),
+        (_, keyword),
+        (_, string),
+    ] = palette;
     let star = Some(Mark { glyph: '✦', paint: fore(accent), gap: 1 });
     let bold = Paint { bold: true, ..Paint::NONE };
     Box::new([
@@ -261,7 +275,7 @@ fn styles(palette: [(&str, Rgb); 10], back: Option<Rgb>) -> Box<[StyleLook]> {
         StyleLook {
             mark: Some(Mark { glyph: '•', paint: fore(faint), gap: 1 }), ..style(look::BULLETS, Paint::NONE)
         },
-        StyleLook { mark: Some(Mark { glyph: ' ', paint: Paint::NONE, gap: 1 }), ..style(look::LEFT_OFF, Paint::NONE) },
+        StyleLook { mark: Some(Mark { glyph: ' ', paint: Paint::NONE, gap: 1 }), ..style(look::ROWS, Paint::NONE) },
         StyleLook {
             band: back.is_some(),
             mark: Some(Mark { glyph: '❯', paint: fore(accent), gap: 1 }),
@@ -286,6 +300,18 @@ fn styles(palette: [(&str, Rgb); 10], back: Option<Rgb>) -> Box<[StyleLook]> {
             mark: Some(Mark { glyph: '▎', paint: fore(faint), gap: 1 }),
             ..style(look::QUOTE, Paint { italic: true, ..Paint::NONE })
         },
+        style(look::TAB, fore(dim)),
+        style(look::TAB_OPEN, Paint { bold: true, ..fore(accent) }),
+        style(look::TAB_COUNT, fore(accent)),
+        style(look::TAB_OVERDUE, fore(alarm)),
+        style(look::CHAT_WAITING, fore(accent)),
+        style(look::CHAT_WORKING, fore(good)),
+        style(look::CHAT_IDLE, fore(dim)),
+        style(look::CHAT_CLOSED, fore(faint)),
+        style(look::NEED_QUESTION, fore(accent)),
+        style(look::NEED_MONEY, fore(amber)),
+        style(look::NEED_SIGN_OFF, fore(good)),
+        style(look::NEED_OTHER, fore(dim)),
         style(job::OUTPUT_STDERR, Paint { underline: true, ..fore(alarm) }),
         style(job::OUTPUT_GAP, fore(dim)),
         style(job::OUTPUT_END, fore(dim)),

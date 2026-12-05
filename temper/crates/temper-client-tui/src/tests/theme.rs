@@ -18,7 +18,7 @@ fn the_themes_are_valid_and_name_every_look() {
     assert_eq!(look::LINK, skein_lib::Token::new(1));
     assert_eq!(look::NAMES.prefix, b"tui");
     let mut failures = skein_lib::List::with_capacity(80);
-    for (scheme, dim, faint, accent, good, alarm, background) in [
+    for (scheme, dim, faint, accent, good, alarm, amber, background) in [
         (
             Scheme::Dark,
             rgb(0x9a, 0x93, 0x88),
@@ -26,6 +26,7 @@ fn the_themes_are_valid_and_name_every_look() {
             rgb(0xb1, 0xb9, 0xf9),
             rgb(0x8f, 0xc2, 0x8f),
             rgb(0xf2, 0x8b, 0x82),
+            rgb(0xe8, 0xa5, 0x57),
             rgb(0x19, 0x18, 0x16),
         ),
         (
@@ -35,6 +36,7 @@ fn the_themes_are_valid_and_name_every_look() {
             rgb(0xb8, 0x66, 0x4e),
             rgb(0x3f, 0x7d, 0x4e),
             rgb(0xb8, 0x66, 0x4e),
+            rgb(0x94, 0x56, 0x0a),
             rgb(0xff, 0xfe, 0xfd),
         ),
     ] {
@@ -60,6 +62,10 @@ fn the_themes_are_valid_and_name_every_look() {
             if theme.active != (Paint { back, ..Paint::NONE }) {
                 failures.push((scheme, "active")).unwrap();
             }
+            assert!(theme.regions.windows(2).any(|pair| {
+                let [header, tabs] = pair else { unreachable!("two adjacent region looks") };
+                header.region == look::HEADER && tabs.region == look::TABS
+            }));
             let corners = ['╭', '╮', '╰', '╯'];
             for (number, name, place, arrange, border, pad) in [
                 (
@@ -83,6 +89,7 @@ fn the_themes_are_valid_and_name_every_look() {
                 ),
                 (5, "tui-list", Place::Bottom, Arrange::Lines, None, 0),
                 (7, "tui-header", Place::Top, Arrange::Lines, None, 1),
+                (11, "tui-tabs", Place::Top, Arrange::Lines, None, 1),
                 (8, "tui-header-line", Place::Body, Arrange::Spread, None, 0),
                 (
                     6,
@@ -232,7 +239,7 @@ fn the_themes_are_valid_and_name_every_look() {
                 ),
                 (
                     26,
-                    "tui-left-off",
+                    "tui-rows",
                     Paint::NONE,
                     Align::Start,
                     false,
@@ -379,6 +386,68 @@ fn the_themes_are_valid_and_name_every_look() {
                     false,
                     true,
                 ),
+                (look::TAB.token, "tui-tab", fore(dim), Align::Start, false, None, None, false, true),
+                (
+                    look::TAB_OPEN.token,
+                    "tui-tab-open",
+                    Paint { bold: true, ..fore(accent) },
+                    Align::Start,
+                    false,
+                    None,
+                    None,
+                    false,
+                    true,
+                ),
+                (look::TAB_COUNT.token, "tui-tab-count", fore(accent), Align::Start, false, None, None, false, true),
+                (look::TAB_OVERDUE.token, "tui-tab-overdue", fore(alarm), Align::Start, false, None, None, false, true),
+                (
+                    look::CHAT_WAITING.token,
+                    "tui-chat-waiting",
+                    fore(accent),
+                    Align::Start,
+                    false,
+                    None,
+                    None,
+                    false,
+                    true,
+                ),
+                (
+                    look::CHAT_WORKING.token,
+                    "tui-chat-working",
+                    fore(good),
+                    Align::Start,
+                    false,
+                    None,
+                    None,
+                    false,
+                    true,
+                ),
+                (look::CHAT_IDLE.token, "tui-chat-idle", fore(dim), Align::Start, false, None, None, false, true),
+                (look::CHAT_CLOSED.token, "tui-chat-closed", fore(faint), Align::Start, false, None, None, false, true),
+                (
+                    look::NEED_QUESTION.token,
+                    "tui-need-question",
+                    fore(accent),
+                    Align::Start,
+                    false,
+                    None,
+                    None,
+                    false,
+                    true,
+                ),
+                (look::NEED_MONEY.token, "tui-need-money", fore(amber), Align::Start, false, None, None, false, true),
+                (
+                    look::NEED_SIGN_OFF.token,
+                    "tui-need-sign-off",
+                    fore(good),
+                    Align::Start,
+                    false,
+                    None,
+                    None,
+                    false,
+                    true,
+                ),
+                (look::NEED_OTHER.token, "tui-need-other", fore(dim), Align::Start, false, None, None, false, true),
             ] {
                 let style = Style { owner: look::OWNER, token };
                 let active_name = if style == look::COMMAND { Some(Paint::NONE) } else { None };
@@ -421,7 +490,7 @@ fn the_themes_are_valid_and_name_every_look() {
 }
 
 #[test]
-fn the_palette_names_ten_colours_in_order() {
+fn the_palette_names_eleven_colours_in_order() {
     let mut failures = skein_lib::List::with_capacity(2);
     for (scheme, colours) in [
         (
@@ -434,6 +503,7 @@ fn the_palette_names_ten_colours_in_order() {
                 rgb(0xb1, 0xb9, 0xf9),
                 rgb(0x8f, 0xc2, 0x8f),
                 rgb(0xf2, 0x8b, 0x82),
+                rgb(0xe8, 0xa5, 0x57),
                 rgb(0x80, 0xcb, 0xc4),
                 rgb(0xd8, 0xa0, 0xdf),
                 rgb(0xe3, 0xc2, 0x7a),
@@ -449,13 +519,14 @@ fn the_palette_names_ten_colours_in_order() {
                 rgb(0xb8, 0x66, 0x4e),
                 rgb(0x3f, 0x7d, 0x4e),
                 rgb(0xb8, 0x66, 0x4e),
+                rgb(0x94, 0x56, 0x0a),
                 rgb(0x24, 0x70, 0x6b),
                 rgb(0x9c, 0x4a, 0x8c),
                 rgb(0x80, 0x60, 0x0f),
             ],
         ),
     ] {
-        let [bg, ink, dim, faint, accent, good, alarm, code, keyword, string] = colours;
+        let [bg, ink, dim, faint, accent, good, alarm, amber, code, keyword, string] = colours;
         let want = [
             ("bg", bg),
             ("ink", ink),
@@ -464,6 +535,7 @@ fn the_palette_names_ten_colours_in_order() {
             ("accent", accent),
             ("good", good),
             ("alarm", alarm),
+            ("amber", amber),
             ("code", code),
             ("keyword", keyword),
             ("string", string),
@@ -518,6 +590,14 @@ fn the_code_colours_contrast_with_the_ground_and_band() {
     for scheme in [Scheme::Dark, Scheme::Light] {
         let [(_, bg), .., code, keyword, string] = theme::palette(scheme);
         assert_contrast(scheme, bg, &[code, keyword, string]);
+    }
+}
+
+#[test]
+fn amber_contrasts_with_the_ground_and_band() {
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        let [(_, bg), .., amber, _, _, _] = theme::palette(scheme);
+        assert_contrast(scheme, bg, &[amber]);
     }
 }
 

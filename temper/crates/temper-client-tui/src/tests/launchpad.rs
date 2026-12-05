@@ -1623,7 +1623,7 @@ fn the_left_off_chats_are_ordered_and_bounded() {
         assert_eq!(f::count(view.tree(), Role::List), 2, "{name}");
         for node in view.tree().nodes() {
             if node.role == Role::List {
-                assert_eq!(node.styles.as_slice(), &[look::LEFT_OFF], "{name}");
+                assert_eq!(node.styles.as_slice(), &[look::ROWS], "{name}");
             }
         }
     }
