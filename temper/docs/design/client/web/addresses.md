@@ -249,11 +249,12 @@ The browser's addresses and navigation are split from [the browser overview](REA
   browser's, and the client keeps no record of its own.
 - **Tasks:** changing picks keeps the list's viewport. A task's
   own page is a new history entry, not an in-place selection. Back and
-  Forward restore each entry's scroll. A new task page with a transcript
-  follows its end on opening (`../pages/tasks.md`, 3). Changing its
-  transcript mode replaces the entry and keeps its viewport and reads;
-  a canonical replacement during a history traversal still restores
-  the destination entry's scroll.
+  Forward restore each entry's page scroll, and the transcript box's own
+  scroll for a detail entry. A new task page with a transcript opens the
+  box at its end (`../pages/tasks.md`, 3). Changing its transcript mode
+  replaces the entry and keeps its viewport and reads; a canonical
+  replacement during a history traversal still restores the destination
+  entry's scroll.
 - **Needs you:** opening from a list pushes the detail entry. Back and
   Forward restore each entry's scroll. Steps between needs and the move
   after holding an answer replace the current entry, as does a detail
