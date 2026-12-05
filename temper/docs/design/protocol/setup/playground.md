@@ -83,15 +83,16 @@ fake's deliveries and polls it as it does any Forgejo.
   offer is accepted only when present. An await act sends nothing: the
   prelude goes on only once each piece it names has landed on the
   project's home, as the arrival observes a landing, so the translations'
-  landing, which holds main's turn through its minute of CI, starts after
-  the seven landings rather than ahead of them. Later acts and marks bind to
+  landing, whose checks take minutes before and after it takes main's
+  turn, starts after the seven landings rather than ahead of them. Later acts and marks bind to
   earlier receipts in this start, including the milestone's ordered goals;
   they do not guess task numbers or look up a title across projects.
   The person keeps the stock ways through the normal acknowledgement,
   so Home computes its first-run steps without a playground exception.
 - **Running at arrival.** The marks are the seven main-branch landings,
   the offline question visible to the person, the Triager's saved Now,
-  the cursor change's CI pending, the translation landing under way, and
+  the cursor change's CI pending, the translation landing under way (its
+  change live and unheld, its head's CI pending or main's turn its), and
   the Home brief saved for the person (the ordinary status run after the
   landings and question). Check facts against the bound work and the
   project's home, not against intermediate goal-branch merges. With the
