@@ -4956,6 +4956,7 @@ dependencies = [
  "skein-heap",
  "skein-json",
  "skein-lib",
+ "skein-llm",
  "smith-channel",
  "smith-charter",
  "smith-domain-session",
@@ -4964,6 +4965,7 @@ dependencies = [
  "smith-events-fixtures",
  "smith-local-protocol",
  "smith-protocol-llm",
+ "smith-protocol-replay",
  "smith-protocol-translate",
  "smith-transcript",
 ]
@@ -5353,6 +5355,7 @@ dependencies = [
  "smith-local-domain-fixtures",
  "smith-local-protocol-codec",
  "smith-local-protocol-fixtures",
+ "smith-protocol-replay",
  "smith-protocol-translate",
  "smith-transcript",
 ]
@@ -5678,6 +5681,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "smith-protocol-replay"
+version = "0.0.0"
+dependencies = [
+ "skein-lib",
+ "skein-llm",
+ "smith-transcript",
+]
+
+[[package]]
 name = "smith-protocol-translate"
 version = "0.0.0"
 dependencies = [
@@ -5691,6 +5703,7 @@ dependencies = [
  "smith-domain",
  "smith-domain-session",
  "smith-domain-tools",
+ "smith-protocol-replay",
  "smith-transcript",
 ]
 

@@ -67,6 +67,10 @@ fn start(parts: Box<[u8]>, transcript: Box<[u8]>) -> smith_channel::Start {
 }
 
 fn resume(source: smith_channel::Start, turns: u32, bytes: u32) -> Box<smith_protocol_translate::DecodedStart> {
+    receive_start(source, &resume_limits(turns, bytes)).expect("parts cannot refuse the start")
+}
+
+fn resume_limits(turns: u32, bytes: u32) -> agent::Limits {
     let mut limits = smith_protocol_channel_fixtures::small();
     limits.resume_turns = turns;
     limits.endpoints = 1;
@@ -74,11 +78,18 @@ fn resume(source: smith_channel::Start, turns: u32, bytes: u32) -> Box<smith_pro
     limits.bodies.start_transcript = bytes;
     limits.start_bytes = u32::try_from(smith_channel::Start::encoded_bound(&limits.bodies).expect("bounded fixture"))
         .expect("bounded fixture");
-    let mut world = World::with_agent_limits(limits, StreamMode::Two);
+    limits
+}
+
+fn receive_start(
+    source: smith_channel::Start,
+    limits: &agent::Limits,
+) -> Option<Box<smith_protocol_translate::DecodedStart>> {
+    let mut world = World::with_agent_limits(*limits, StreamMode::Two);
     world.settle();
     inject(&mut world.agent, smith_channel::Body::Start(source));
     world.settle();
-    world.take_agent_start().expect("parts cannot refuse the start")
+    world.take_agent_start()
 }
 
 #[test]
@@ -250,4 +261,83 @@ fn a_host_start_preserves_kept_parts_and_the_results_path() {
         ]) as Box<[record::Resumed]>
     );
     assert_eq!(decoded.mounts.as_ref().expect("workspace")[0].results.as_deref(), Some(b"/results".as_slice()));
+}
+
+fn display_carry(payload: &[u8]) -> (smith_channel::Start, record::Turn, record::Turn) {
+    use smith_domain_session::llm;
+    use smith_protocol_translate::{encode_part, encode_turn, transcript_piece};
+    use smith_transcript::CEILINGS;
+    let mut replay = skein_lib::Writer::new(7 + payload.len());
+    replay.put(&[0, 1, 3]).expect("Responses envelope version and provider");
+    replay.put(&u32::try_from(payload.len()).expect("synthetic length").to_be_bytes()).expect("length");
+    replay.put(payload).expect("synthetic replay");
+    let mut full = window_turn_fixture();
+    let answer = llm::Message {
+        role: llm::Role::Assistant,
+        content: Box::new([
+            llm::Block::Opaque { bytes: replay.finish() },
+            llm::Block::Text { text: b"answer".as_slice().into(), replay: None },
+        ]),
+    };
+    full.messages = Box::new([full.messages[0].clone(), answer.clone()]);
+    let partial = record::Turn { messages: Box::new([answer]), kind: record::Kind::Ordinary, ..full.clone() };
+    let endpoints = test_endpoints();
+    let body = encode_turn(&full, &CEILINGS, &endpoints).expect("whole turn");
+    let part_body = encode_part(&partial, &CEILINGS, &endpoints).expect("answer without first-turn opening");
+    let kept = smith_channel::KeptPart {
+        activation: 6,
+        turn: 1,
+        thread: 0,
+        call: 0,
+        kind: smith_channel::PartKind::Answer,
+        body: part_body,
+    };
+    let transcript = transcript_piece(&[body]).expect("whole turn piece");
+    let parts = transcript_piece(&[kept.encode(&smith_channel::CEILINGS).expect("kept answer")]).expect("part piece");
+    (start(parts, transcript), full, partial)
+}
+
+const POPULATED: &[u8] = br#"{"type":"reasoning","id":"r1","summary":[{"type":"summary_text","text":"synthetic"}]}"#;
+const ORDINARY: &[u8] = br#"{"type":"reasoning","id":"r1","summary":[]}"#;
+
+#[test]
+fn incoming_resume_clears_display_before_the_shared_parts_fit() {
+    let (source, _, _) = display_carry(POPULATED);
+    let (ordinary, turn, part) = display_carry(ORDINARY);
+    let bound = u32::try_from(ordinary.transcript.len() + ordinary.parts.len()).expect("exact ordinary byte fit");
+    assert!(source.transcript.len() + source.parts.len() > usize::try_from(bound).expect("byte bound"));
+    let decoded = resume(source.clone(), 2, bound);
+    assert_eq!(decoded.transcript.expect("whole working history").turns.as_ref(), &[turn]);
+    assert_eq!(decoded.parts.len(), 1);
+    assert_eq!(decoded.parts[0].part.kind, record::PartKind::Answer);
+    assert_eq!(decoded.parts[0].part.body, part);
+    assert!(resume(source, 2, bound - 1).parts.is_empty());
+}
+
+#[test]
+fn raw_start_and_kept_part_envelopes_must_fit_before_clearing_display() {
+    let (source, _, _) = display_carry(POPULATED);
+    let (ordinary, _, part) = display_carry(ORDINARY);
+    let raw = u32::try_from(source.transcript.len() + source.parts.len()).expect("ample joint room");
+    let mut limits = resume_limits(2, raw);
+    limits.bodies.kept_part_body = u32::try_from(
+        smith_protocol_translate::encode_part(&part, &smith_transcript::CEILINGS, &test_endpoints())
+            .expect("ordinary part")
+            .len(),
+    )
+    .expect("ordinary kept-part limit");
+    assert_eq!(receive_start(ordinary.clone(), &limits).expect("ordinary part fits").parts.len(), 1);
+    assert!(receive_start(source.clone(), &limits).expect("raw part cannot refuse the start").parts.is_empty());
+
+    let transcript_limit = u32::try_from(source.transcript.len()).expect("raw transcript length") - 1;
+    let limits = resume_limits(2, transcript_limit);
+    assert!(receive_start(ordinary.clone(), &limits).is_some());
+    assert!(receive_start(source.clone(), &limits).is_none(), "raw transcript cannot enter the Start");
+
+    let mut limits = resume_limits(2, raw);
+    limits.bodies.start_parts = u32::try_from(source.parts.len()).expect("raw parts length") - 1;
+    limits.start_bytes = u32::try_from(smith_channel::Start::encoded_bound(&limits.bodies).expect("bounded start"))
+        .expect("bounded start");
+    assert!(receive_start(ordinary, &limits).is_some());
+    assert!(receive_start(source, &limits).is_none(), "raw parts cannot enter the Start");
 }

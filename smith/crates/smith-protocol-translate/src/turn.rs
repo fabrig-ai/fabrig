@@ -22,7 +22,8 @@ pub fn encode_turn(
     limits: &wire::v8::Limits,
     endpoints: &Endpoints,
 ) -> Result<Box<[u8]>, Error> {
-    encode(source, limits, endpoints, false)
+    let turn = turn_record(source, limits, endpoints, false)?;
+    encode_record(&turn, limits)
 }
 
 /// Encode a part body, whose first-turn result carries no conversation opening.
@@ -31,15 +32,63 @@ pub fn encode_part(
     limits: &wire::v8::Limits,
     endpoints: &Endpoints,
 ) -> Result<Box<[u8]>, Error> {
-    encode(source, limits, endpoints, true)
+    let turn = turn_record(source, limits, endpoints, true)?;
+    encode_record(&turn, limits)
 }
 
-fn encode(
+/// Encode the display-free working copy of a whole turn for a resume piece.
+pub fn encode_resume_turn(
+    source: &record::Turn,
+    limits: &wire::v8::Limits,
+    endpoints: &Endpoints,
+) -> Result<Box<[u8]>, Error> {
+    encode_resume(source, limits, endpoints, false)
+}
+
+/// Encode the working copy of a kept part without changing its opening rules.
+pub fn encode_resume_part(
+    source: &record::Turn,
+    limits: &wire::v8::Limits,
+    endpoints: &Endpoints,
+) -> Result<Box<[u8]>, Error> {
+    encode_resume(source, limits, endpoints, true)
+}
+
+fn encode_resume(
     source: &record::Turn,
     limits: &wire::v8::Limits,
     endpoints: &Endpoints,
     part: bool,
 ) -> Result<Box<[u8]>, Error> {
+    let source_limits = smith_protocol_replay::source_limits(limits);
+    let turn = turn_record(source, &source_limits, endpoints, part)?;
+    let Ok(bytes) = turn.encode(&source_limits) else {
+        return encode_record(&turn, limits);
+    };
+    let original_fit = turn.measure(limits);
+    drop(turn);
+    if let Some(copy) = smith_protocol_replay::without_reasoning_summaries(&bytes, limits) {
+        return Ok(copy);
+    }
+    if let Err(problem) = original_fit {
+        return Err(Error::TranscriptBody(problem));
+    }
+    Ok(bytes)
+}
+
+fn encode_record(turn: &wire::Turn, limits: &wire::v8::Limits) -> Result<Box<[u8]>, Error> {
+    match turn.encode(limits) {
+        Ok(bytes) => Ok(bytes),
+        Err(problem) => Err(Error::TranscriptBody(problem)),
+    }
+}
+
+fn turn_record(
+    source: &record::Turn,
+    limits: &wire::v8::Limits,
+    endpoints: &Endpoints,
+    part: bool,
+) -> Result<wire::Turn, Error> {
     if source.version != record::VERSION || source.sequence == 0 {
         return Err(Error::Transcript(record::Refusal::Version));
     }
@@ -52,7 +101,7 @@ fn encode(
     let messages = encode_messages(source, limits)?;
     let usage = mapped::usage_to_record(&source.usage);
     let (kind, opening) = encode_kind(&source.kind, source.sequence, part)?;
-    let turn = wire::Turn {
+    Ok(wire::Turn {
         kind,
         system: supplied_system(&source.kind),
         opening,
@@ -65,11 +114,7 @@ fn encode(
         spent: source.spent,
         jobs: source.jobs,
         messages,
-    };
-    match turn.encode(limits) {
-        Ok(bytes) => Ok(bytes),
-        Err(problem) => Err(Error::TranscriptBody(problem)),
-    }
+    })
 }
 
 pub(super) fn block_to_record(source: &llm::Block, context: &MessageContext) -> Result<wire::Block, wire::Problem> {

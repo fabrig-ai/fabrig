@@ -334,3 +334,68 @@ fn an_opening_round_trips_each_account_and_backend() {
         assert_eq!(Opening::decode(&CEILINGS, &mut Reader::new(&bytes)).expect("opening"), opening, "{account:?}");
     }
 }
+
+#[test]
+fn saved_resumes_forward_the_same_answer_window_with_or_without_display() {
+    use crate::support::replay::{ORDINARY, POPULATED, envelope};
+    use smith_domain_session::{llm, record};
+    use smith_local_protocol::{StoreError, decode_turns, save_turn};
+    use smith_protocol_translate::{decode_resume_transcript, encode_turn, transcript_piece};
+
+    let endpoints = endpoints();
+    let mut second = domain_turn(smith_domain_tools::Outcome::Removed);
+    let opener = record::Opener {
+        system: Some(b"instructions".as_slice().into()),
+        affinity: llm::Affinity { key: [3; 16], thread: 0 },
+        account: Some(5),
+        backend: record::Backend::Direct,
+    };
+    let mut first = record::Turn {
+        kind: record::Kind::First(Box::new(opener)),
+        sequence: 1,
+        messages: Box::default(),
+        ..second.clone()
+    };
+    let replay = envelope(skein_llm::Provider::OpenAi, ORDINARY);
+    let limits = smith_transcript::v8::Limits {
+        opaque_bytes: u32::try_from(replay.len()).expect("ordinary replay fits exactly"),
+        ..CEILINGS
+    };
+    let call = llm::Block::ToolCall(llm::ToolCall {
+        id: b"command".as_slice().into(),
+        name: b"check".as_slice().into(),
+        input: b"{}".as_slice().into(),
+        call: llm::Decoded::Historical,
+        replay: None,
+    });
+    let answer = second.messages[0].clone();
+    let assistant =
+        llm::Message { role: llm::Role::Assistant, content: Box::new([llm::Block::Opaque { bytes: replay }, call]) };
+    first.messages = Box::new([assistant, answer]);
+    second.messages = Box::new([llm::Message {
+        role: llm::Role::Assistant,
+        content: Box::new([llm::Block::Text { text: b"finished".as_slice().into(), replay: None }]),
+    }]);
+    let expected_turns = [first.clone(), second.clone()];
+    let expected_piece = transcript_piece(&[
+        encode_turn(&first, &limits, &endpoints).expect("ordinary opening"),
+        encode_turn(&second, &limits, &endpoints).expect("ordinary follow-up"),
+    ])
+    .expect("ordinary piece");
+    first.messages[0].content[0] = llm::Block::Opaque { bytes: envelope(skein_llm::Provider::OpenAi, POPULATED) };
+    let head = save_turn(1, None, true, &first, &CEILINGS, &endpoints).expect("archival opening");
+    let last = save_turn(2, None, false, &second, &CEILINGS, &endpoints).expect("archival follow-up");
+    let mut files = [head.bytes, last.bytes];
+    let originals = files.clone();
+    let (history, _) = decode_turns(&files, &limits, &endpoints).expect("ordinary window fits");
+    let (history, forwarded) = history.expect("opened window").into_parts();
+    assert_eq!(history.turns.as_ref(), &expected_turns);
+    let piece = forwarded.expect("kept forwarding bytes");
+    assert_eq!(piece, expected_piece);
+    assert_eq!(decode_resume_transcript(&piece, 2, 1, &limits, &endpoints), Ok((Some(history), piece.len())));
+    assert_eq!(files, originals);
+
+    second.sequence = 3;
+    files[1] = save_turn(3, None, false, &second, &CEILINGS, &endpoints).expect("gap is not an envelope fault").bytes;
+    assert_eq!(decode_turns(&files, &limits, &endpoints), Err(StoreError::Malformed));
+}

@@ -12,7 +12,9 @@ use smith_channel::Record;
 use smith_channel::kind;
 use smith_domain::run;
 use smith_domain_session::record;
-use smith_protocol_translate::{decode_charter, decode_transcript, invalid_start, saved_delivery, start_context};
+use smith_protocol_translate::{
+    decode_charter, decode_resume_part, decode_resume_transcript, invalid_start, saved_delivery, start_context,
+};
 
 struct Broken;
 
@@ -145,14 +147,14 @@ impl Component {
                 return Ok(State::Refused);
             }
         };
-        let transcript = match decode_transcript(
+        let (transcript, transcript_bytes) = match decode_resume_transcript(
             start.transcript.as_ref(),
             self.resume_turns,
             self.search_hits,
             &self.transcript,
             &self.endpoints,
         ) {
-            Ok(transcript) => transcript,
+            Ok(resume) => resume,
             Err(reason) => {
                 self.transcript_refused(reason, below).or(Err(Broken))?;
                 return Ok(State::Refused);
@@ -162,7 +164,7 @@ impl Component {
             Some(transcript) => u32::try_from(transcript.turns.len()).unwrap_or(u32::MAX),
             None => 0,
         };
-        let parts = self.resumed_parts(&start.parts, count, start.transcript.len()).unwrap_or_default();
+        let parts = self.resumed_parts(&start.parts, count, transcript_bytes).unwrap_or_default();
         self.stash_initial_grants(&start).or(Err(Broken))?;
         let mut start = start_context(start, charter, transcript).or(Err(Broken))?;
         start.parts = parts;
@@ -181,10 +183,9 @@ impl Component {
 
     fn resumed_parts(&self, piece: &[u8], turns: u32, transcript_bytes: usize) -> Option<Box<[record::Resumed]>> {
         let room = self.resume_turns.checked_sub(turns)?;
-        let bytes = usize::try_from(self.bodies.start_transcript).ok()?.checked_sub(transcript_bytes)?;
-        if piece.len() > bytes {
-            return None;
-        }
+        // Start checked both raw pieces, and KeptPart checks each raw body.
+        // Their shared resume budget is charged for the working copies.
+        let mut bytes = usize::try_from(self.bodies.start_transcript).ok()?.checked_sub(transcript_bytes)?;
         let mut reader = Reader::new(piece);
         let mut parts = skein_lib::List::with_capacity(room);
         for _ in 0..room {
@@ -197,7 +198,9 @@ impl Component {
             if !body.is_empty() {
                 return None;
             }
-            let body = smith_protocol_translate::decode_part(&part.body, &self.transcript, &self.endpoints).ok()?;
+            let header = usize::try_from(length).ok()?.checked_sub(part.body.len())?.checked_add(4)?;
+            let (body, ordinary_bytes) = decode_resume_part(&part.body, &self.transcript, &self.endpoints).ok()?;
+            bytes = bytes.checked_sub(header.checked_add(ordinary_bytes)?)?;
             let kind = channel::part_kind_to_domain(part.kind);
             parts
                 .push(record::Resumed {

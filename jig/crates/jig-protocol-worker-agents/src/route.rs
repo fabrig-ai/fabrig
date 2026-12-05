@@ -283,7 +283,9 @@ fn decode_parts(
     let Ok(count) = u32::try_from(source.len()) else { return Box::new([]) };
     let mut parts = List::with_capacity(count);
     for part in source {
-        let Ok(body) = smith_protocol_translate::decode_part(&part.body, &limits.transcript, endpoints) else {
+        // Kept parts entering the worker are working history, not archive reads.
+        let Ok((body, _)) = smith_protocol_translate::decode_resume_part(&part.body, &limits.transcript, endpoints)
+        else {
             return Box::new([]);
         };
         let Some(body) = smith::TurnValue::new(body, host_limits.transcript_bytes) else {
