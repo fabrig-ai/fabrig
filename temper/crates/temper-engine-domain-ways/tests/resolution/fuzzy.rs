@@ -192,7 +192,7 @@ conversation = true
     let defaults = read_ways_toml(defaults.as_bytes()).expect("seed generates judged defaults");
     let values =
         WorkValues { ci: explicit_ci, up_to_date: explicit_up_to_date, priority: start_priority, ..WorkValues::EMPTY };
-    let expected = |into, producer: Option<GateCharter>, priority, share, catch_up| {
+    let expected = |into, producer: Option<GateCharter>, producer_recipe, priority, share, catch_up| {
         let replaces_default = way_members && into == Into::Base;
         let default = WayGate {
             from: GateFrom::Defaults,
@@ -226,7 +226,7 @@ conversation = true
             into,
             producer,
             handed: false,
-            producer_recipe: None,
+            producer_recipe,
             producer_llm: None,
             questions,
             landing: ResolvedLanding {
@@ -254,11 +254,19 @@ conversation = true
         values,
         priority,
         exit,
-        base: expected(Into::Base, None, None, if gathering { None } else { branch_share.clone() }, milestone_catch_up),
-        parent: gathering.then(|| expected(Into::Parent, None, None, branch_share, branch_catch_up)),
+        base: expected(
+            Into::Base,
+            None,
+            None,
+            None,
+            if gathering { None } else { branch_share.clone() },
+            milestone_catch_up,
+        ),
+        parent: gathering.then(|| expected(Into::Parent, None, None, None, branch_share, branch_catch_up)),
         held: expected(
             Into::Parent,
             Some(charter(b"build", CharterScope::Composed)),
+            Some(name(b"build")),
             change_priority,
             change_share,
             CatchUp::WhenNeeded,

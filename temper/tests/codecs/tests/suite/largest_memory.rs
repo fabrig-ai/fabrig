@@ -55,6 +55,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             MilestonePart,
             ChangePart,
             NeedPart,
+            WorkPart,
             ChangesPanel,
             ChangePanel,
             Answer,
