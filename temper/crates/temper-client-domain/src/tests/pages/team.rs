@@ -267,7 +267,9 @@ fn reader_at(members: u64) -> c::Me {
     me.party.number = YOU;
     let project = me.projects.get_mut(0).unwrap();
     project.project = PROJECT;
+    project.name = text(b"Project-3");
     project.members = members;
+    me.projects = List::from_boxed(Box::new([project.clone(), fixtures::project(OTHER_PROJECT, b"other")]));
     me
 }
 fn reads_fixture() -> Reads {
@@ -276,7 +278,7 @@ fn reads_fixture() -> Reads {
     limits.client.domain.handles = limits.client.domain.handles.checked_add(team::OTHERS).unwrap();
     limits.client.domain.watches = limits.client.domain.watches.checked_add(team::OTHERS).unwrap();
     let mut root = crate::unlinked(&limits, fixtures::SEED);
-    let me = fixtures::start(&mut root, List::with_capacity(0));
+    let me = fixtures::start_at(&mut root, List::with_capacity(0), Address::Forges);
     let mut out = Queue::uncapped();
     crate::step(
         &mut root,

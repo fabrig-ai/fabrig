@@ -83,7 +83,7 @@ fn a_reload_with_an_adoption_pending_sends_it_once() {
     world.person(
         person,
         vec![Step::See {
-            find: Find::exactly_named(Role::Link, b"How work runs for Project 1"),
+            find: Find::exactly_named(Role::Link, b"How work runs for project-1"),
             within: fixtures::WITHIN,
         }],
     );

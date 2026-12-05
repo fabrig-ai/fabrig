@@ -758,26 +758,34 @@ fn ready_makes_default_once_per_press_with_its_own_key() {
     assert_eq!(root.pages().default_project().making, Some(key));
 }
 #[test]
-fn default_made_opens_home_and_waits_for_its_membership() {
+fn default_made_waits_for_its_membership_then_opens_home_once() {
     let (mut root, me) = ready_default();
     press_default(&mut root);
-    assert!(home_moved(
-        default_answer(
-            &mut root,
-            jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(
-                c::DocumentOutcome::ProjectMade { project: 77 }
-            )),))
+    let home = Address::Home { project: 77 };
+    assert!(
+        !home_moved(
+            default_answer(
+                &mut root,
+                jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(
+                    c::DocumentOutcome::ProjectMade { project: 77 }
+                )),))
+            ),
+            false
         ),
-        false
-    ));
+        "no project path before me lists it"
+    );
     assert_eq!(root.pages().default_project().project, Some(77));
+    assert!(press_default(&mut root).is_empty(), "waiting for me does not send another MakeProject");
     let mut frame = pages::accounts::current_me(root.client()).unwrap().clone();
-    frame.projects.get_mut(0).unwrap().project = 77;
-    event(&mut root, Event::Went { place: Place::Address(Address::Chats { filter: ChatsFilter::All }) });
-    deliver(&mut root, me, c::Delivery::Me(Box::new(frame)));
+    frame.projects = List::from_boxed(Box::new([f::project(77, b"hello")]));
+    assert!(home_moved(deliver(&mut root, me, c::Delivery::Me(Box::new(frame.clone()))), false));
+    event(&mut root, Event::Went { place: Place::Address(home.clone()) });
+    assert_eq!(root.pages().address(), &home);
     assert_eq!(root.pages().project(), Some(77));
     assert_eq!(root.pages().default_project().project, None);
+    assert!(!home_moved(deliver(&mut root, me, c::Delivery::Me(Box::new(frame))), false));
 }
+
 #[test]
 fn default_name_taken_opens_only_the_persons_default() {
     for own_default in [false, true] {
@@ -997,12 +1005,12 @@ fn home_moved(mut out: Queue<Request>, replace: bool) -> bool {
     false
 }
 
-pub(super) fn ready_without_first() -> Domain {
-    let (mut root, _, accounts, forges) = opened(true, Step::Ready);
+pub(super) fn ready_without_first() -> (Domain, Token) {
+    let (mut root, me, accounts, forges) = opened(true, Step::Ready);
     answer(&mut root, false);
     account(&mut root, accounts, 18, true);
     forge_rows(&mut root, forges.unwrap(), Some(3), true);
-    root
+    (root, me)
 }
 
 #[test]

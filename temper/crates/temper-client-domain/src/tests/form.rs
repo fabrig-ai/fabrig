@@ -312,7 +312,7 @@ fn a_kept_adoption_of_another_version_is_dropped_and_its_form_shows_none_pending
     kept.push(record).expect("one kept request");
     let mut restarted = crate::unlinked(&limits, fixtures::SEED);
     let frame = fixtures::start(&mut restarted, kept);
-    fixtures::confirm(&mut restarted, frame, fixtures::PARTY, &mut out);
+    fixtures::confirm_project(&mut restarted, frame, fixtures::PARTY, &mut out);
     crate::step(
         &mut restarted,
         &fixtures::env(&limits),

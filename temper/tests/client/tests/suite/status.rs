@@ -702,8 +702,8 @@ fn all_home_looks_per_entry_and_joins_both_status_procedures_briefs() {
     assert_eq!(
         brief.lines.iter().map(|line| (line.project, line.name.as_ref(), line.sentence.as_ref())).collect::<Vec<_>>(),
         [
-            (OTHER_PROJECT, b"Project 2".as_slice(), b"Two changes landed.".as_slice()),
-            (PROJECT, b"Project 1".as_slice(), b"One change landed.".as_slice()),
+            (OTHER_PROJECT, b"Project-2".as_slice(), b"Two changes landed.".as_slice()),
+            (PROJECT, b"project-1".as_slice(), b"One change landed.".as_slice()),
         ]
     );
     let first: Vec<_> = [PROJECT, OTHER_PROJECT]

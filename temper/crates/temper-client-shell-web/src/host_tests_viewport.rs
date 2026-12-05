@@ -27,6 +27,7 @@ struct World {
     page: Page<'static>,
     history: History,
     tasks: viewport::Tasks,
+    starting_watch: Option<Token>,
 }
 
 struct Draw {
@@ -50,8 +51,16 @@ impl World {
             up: Up::Watched { watch: Token::new(0), event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) },
         });
         host.went(path);
+        let starting_watch = if let Address::Tasks { task: Some(TASK), .. } = host.root.pages().address() {
+            Some(detail_watch(&host))
+        } else {
+            None
+        };
+        let initial = host.report(Report::Start);
+        assert_eq!(initial.show, None, "the opening path is already canonical");
         let page = page(&host.bounds.tree, Primary::Control);
-        let mut world = Self { host, page, history: History::default(), tasks: viewport::Tasks::default() };
+        let mut world =
+            Self { host, page, history: History::default(), tasks: viewport::Tasks::default(), starting_watch };
         world.patch();
         world
     }
@@ -62,7 +71,7 @@ impl World {
     }
 
     fn awaiting_activity(&mut self, tail: u64) -> (Token, Token) {
-        let watch = detail_watch(&self.host);
+        let watch = self.starting_watch.expect("selected document watch at startup");
         self.document(watch, agent_document(tail));
         (watch, self.reading(None))
     }
@@ -434,7 +443,7 @@ fn a_job_or_refused_document_is_ready_without_activity() {
     wrong_project.project = 4;
     for task in [job, wrong_project] {
         let mut world = World::at(DETAIL);
-        let watch = detail_watch(&world.host);
+        let watch = world.starting_watch.expect("selected document watch at startup");
         world.document(watch, task);
         let plan = world.patch();
         assert_eq!((plan.ready, plan.motion), (true, Motion::None));

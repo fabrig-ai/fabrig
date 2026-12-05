@@ -713,8 +713,8 @@ impl Slot {
             Self::Address => 267,
             Self::Code => 9,
             Self::ApprovalAddress => APPROVAL_ADDRESS,
-            // HTTPS origin and /projects/PROJECT/team?role=TASK, at their integer bounds.
-            Self::PageAddress => 318,
+            // HTTPS origin plus /NAME/team?role=TASK: slash, 32 name bytes, tail, u64.
+            Self::PageAddress => 267 + 1 + 32 + 11 + 20,
             Self::Port => 5,
             Self::Span | Self::Label => 32,
             Self::Number => 20,

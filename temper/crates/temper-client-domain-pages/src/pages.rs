@@ -1554,7 +1554,7 @@ fn step_with_approvals(
         page.read_environment(&pages.address, link, &mut pages.next, out);
         page.refresh_login(client, &mut pages.serial, out);
     }
-    default_chosen(pages, client);
+    default_chosen(pages, client, out);
     switcher_chosen(pages, client, out);
     returned(pages, client, out);
     if let Address::ConnectModel { .. } = pages.address
@@ -1684,6 +1684,16 @@ fn step_with_approvals(
             | Address::Adopt { .. } => true,
         };
     pages.needs.configure(showing, &env.limits, out);
+    // AllHome is also the address held while a named path waits for the hello.
+    // Open its reads only if it is the resolved destination.
+    if pages.address == Address::AllHome
+        && pages.landing.is_none()
+        && pages.all_home.is_some()
+        && pages.inbox.is_none()
+        && accounts::current_me(client).is_some()
+    {
+        pages.inbox = Some(inbox::Inbox::new(crate::address::Filter::ALL, pages.next, &env.limits, out));
+    }
     configure_across(pages, env, client, out);
     prepare_rail_chats(pages, client);
     if let Some((project, _)) = &pages.ask_with
@@ -2771,7 +2781,6 @@ fn went(
         }
         if address == Address::AllHome {
             pages.all_home = Some(all_home::AllHome::new(true, None, env.limits.forge));
-            pages.inbox = Some(inbox::Inbox::new(crate::address::Filter::ALL, pages.next, &env.limits, out));
         }
         if let Address::Inbox { filter } = address {
             pages.needs_decided = Some(all_home::AllHome::new(false, filter.project, env.limits.forge));
@@ -3445,7 +3454,6 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
         }
     }
     project_changed(pages, client);
-    default_chosen(pages, client);
 }
 
 pub fn project_changed(pages: &mut Pages, client: &Client) {
@@ -3646,7 +3654,10 @@ fn leave_conversations(pages: &mut Pages, out: &mut Queue<Request>) {
 }
 
 fn make_default(pages: &mut Pages, out: &mut Queue<Request>) {
-    if pages.address != (Address::Welcome { step: crate::Step::Ready }) || pages.default_project.making.is_some() {
+    if pages.address != (Address::Welcome { step: crate::Step::Ready })
+        || pages.default_project.making.is_some()
+        || pages.default_project.project.is_some()
+    {
         return;
     }
     if !pages.welcome_ready {
@@ -3738,8 +3749,7 @@ fn default_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: &To
         | jig_client::Outcome::Lost => pages.default_project.ended = Some(welcome::Ended::Unknown),
     }
     if let Some(project) = pages.default_project.project {
-        default_chosen(pages, client);
-        out.push(Request::Show { address: Address::Home { project } });
+        default_chosen(pages, client, out);
         adopt(pages, env, project, out);
         if let Some(copies) = pages.welcome_copies.clone() {
             copy_all(pages, env, client, project, &copies, out);
@@ -3747,11 +3757,12 @@ fn default_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: &To
     }
     true
 }
-fn default_chosen(pages: &mut Pages, client: &Client) {
+fn default_chosen(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
     if let Some(project) = pages.default_project.project {
         choose_project(pages, client, project);
         if pages.project == Some(project) {
             pages.default_project.project = None;
+            out.push(Request::Show { address: Address::Home { project } });
         }
     }
 }

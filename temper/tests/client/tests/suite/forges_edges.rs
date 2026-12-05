@@ -836,7 +836,7 @@ fn navigation_dot_names_and_colours_follow_real_rows_only() {
             vec![PersonStep::See {
                 find: Find::exactly_named(Role::Text, label).within(Box::new([skein_fake_person::Target::ExactRole {
                     role: Role::Navigation,
-                    name: b"Project 1".as_slice().into(),
+                    name: b"project-1".as_slice().into(),
                 }])),
                 within: f::WITHIN,
             }],

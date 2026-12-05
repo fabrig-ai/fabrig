@@ -504,7 +504,7 @@ fn a_malformed_public_path_reads_as_public() {
 }
 #[test]
 fn other_paths_read_as_before() {
-    assert_eq!(parse(b"/publicx"), Place::Missing);
+    assert_eq!(parse(b"/publicx"), Place::Named { name: b"publicx".as_slice().into(), page: ProjectPage::Home });
     assert_eq!(parse(b"/publicx/projects/0123456789abcdef"), Place::Missing);
     assert_eq!(parse(b"/chats/7"), Place::Address(Address::Chat { task: 7 }));
     assert_eq!(parse(b"/needs"), Place::Address(Address::Inbox { filter: Filter::ALL }));
@@ -600,7 +600,7 @@ fn the_approval_page_reads_its_code_and_prints_it_shown() {
         (b"/terminal?code=WDJB-MJHT&code=BCDF-GHJK", Place::Approve { code: Some(code) }),
         (b"/terminal?code=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", Place::Approve { code: None }),
         (b"/terminal/x", Place::Missing),
-        (b"/terminals", Place::Missing),
+        (b"/terminals", Place::Named { name: b"terminals".as_slice().into(), page: ProjectPage::Home }),
     ] {
         assert_eq!(parse(path), expected, "{path:?}");
     }

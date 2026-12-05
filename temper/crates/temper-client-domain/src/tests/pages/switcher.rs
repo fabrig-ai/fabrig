@@ -12,7 +12,7 @@ use skein_lib::{List, Queue, Token};
 
 const MEMBER: u32 = 2;
 const MADE: u32 = 3;
-const NAME_BYTES: usize = 64;
+const NAME_BYTES: usize = 32;
 struct Fixture {
     root: crate::Domain,
     pages: Pages,

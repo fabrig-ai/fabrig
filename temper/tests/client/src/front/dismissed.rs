@@ -23,7 +23,7 @@ impl Joint {
         let configs = configurations(seed).map(|mut config| {
             let policy = config.core.seed_projects.first().expect("seed project").policy.clone();
             let mut projects = config.core.seed_projects.into_vec();
-            projects.push(jig_domain_core::SeedProject { number: 2, name: "Project 2".into(), policy });
+            projects.push(jig_domain_core::SeedProject { number: 2, name: "Project-2".into(), policy });
             config.core.seed_projects = projects.into_boxed_slice();
             let mut owners = config.core.owners.into_vec();
             owners.push(people::InitialOwner {

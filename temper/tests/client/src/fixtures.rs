@@ -79,7 +79,7 @@ pub fn across_configuration() -> (engine::Config, engine::Limits) {
     policy.roles[0].authority.delegation.depth = 2;
     let policy = config.core.seed_projects[0].policy.clone();
     let mut projects = config.core.seed_projects.into_vec();
-    projects.push(jig_domain_core::SeedProject { number: 2, name: "Project 2".into(), policy });
+    projects.push(jig_domain_core::SeedProject { number: 2, name: "Project-2".into(), policy });
     config.core.seed_projects = projects.into_boxed_slice();
     let owner = config.core.owners[0].clone();
     config.core.owners = Box::new([owner.clone(), jig_domain_people::InitialOwner { project: 2, ..owner }]);
@@ -671,8 +671,8 @@ pub fn adopt(owner: &[u8], name: &[u8]) -> Vec<skein_fake_person::Step<temper_cl
     use skein_fake_person::{Find, Step};
     use skein_ui::Role;
     let mut steps = vec![
-        Step::See { find: Find::exactly_named(Role::Link, b"How work runs for Project 1"), within: WITHIN },
-        Step::Press { find: Find::exactly_named(Role::Link, b"How work runs for Project 1") },
+        Step::See { find: Find::exactly_named(Role::Link, b"How work runs for project-1"), within: WITHIN },
+        Step::Press { find: Find::exactly_named(Role::Link, b"How work runs for project-1") },
         Step::See { find: Find::exactly_named(Role::Link, b"Repositories"), within: WITHIN },
         Step::Press { find: Find::exactly_named(Role::Link, b"Repositories") },
         Step::See { find: Find::named(Role::Link, b"Add repositories"), within: WITHIN },

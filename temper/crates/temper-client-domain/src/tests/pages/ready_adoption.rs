@@ -37,10 +37,18 @@ fn project_answer(root: &mut Domain, outcome: jig_client::Outcome) -> Queue<Requ
     }
     kept
 }
+fn made_project(root: &mut Domain, me_watch: skein_lib::Token) -> Queue<Request> {
+    let mut me = pages::accounts::current_me(root.client()).unwrap().clone();
+    let offered = pages::welcome::offered(root.pages().welcome_first(), root.pages().welcome_copies());
+    let name = root.pages().default_project().asked(&offered);
+    me.projects = List::from_boxed(Box::new([me.projects.get(0).unwrap().clone(), f::project(PROJECT, name)]));
+    deliver(root, me_watch, c::Delivery::Me(Box::new(me)));
+    project_answer(root, made())
+}
 fn began() -> Domain {
-    let (mut root, _) = ready_default();
+    let (mut root, me) = ready_default();
     press_default(&mut root);
-    project_answer(&mut root, made());
+    made_project(&mut root, me);
     root
 }
 fn tell(root: &mut Domain, outcome: jig_client::Outcome) {
@@ -60,7 +68,7 @@ fn again(root: &mut Domain) -> List<(skein_lib::RequestKey, jig_client::Ask)> {
 }
 #[test]
 fn ready_sends_make_then_ctl_adoption_and_opens_home_before_the_answer() {
-    let (mut root, _) = ready_default();
+    let (mut root, me) = ready_default();
     let make = sends(press_default(&mut root));
     assert_eq!(make.len(), 1);
     let jig_client::Ask::Jig(ask) = &make.get(0).unwrap().1 else { panic!("MakeProject first") };
@@ -69,7 +77,7 @@ fn ready_sends_make_then_ctl_adoption_and_opens_home_before_the_answer() {
         &c::Ask::MakeProject { name: c::Text::new(b"hello".as_slice().into(), 64).unwrap(), policy: 1 }
     );
     assert!(root.pages().adopting().is_none());
-    let send = sends(project_answer(&mut root, made()));
+    let send = sends(made_project(&mut root, me));
     assert_eq!(root.pages().address(), &Address::Home { project: PROJECT });
     assert_eq!(send.len(), 1);
     let expected = forge::Adoption {
@@ -96,21 +104,21 @@ fn ready_sends_make_then_ctl_adoption_and_opens_home_before_the_answer() {
 }
 #[test]
 fn no_first_repository_sends_no_adoption() {
-    let mut root = ready_without_first();
+    let (mut root, me) = ready_without_first();
     assert!(root.pages().welcome_first().is_none());
     press_default(&mut root);
-    assert!(sends(project_answer(&mut root, made())).is_empty());
+    assert!(sends(made_project(&mut root, me)).is_empty());
     assert_eq!(root.pages().address(), &Address::Home { project: PROJECT });
     assert!(root.pages().adopting().is_none());
     assert!(again(&mut root).is_empty());
 }
 #[test]
 fn double_press_and_replayed_project_answer_send_only_one_adoption() {
-    let (mut root, _) = ready_default();
+    let (mut root, me) = ready_default();
     press_default(&mut root);
     let key = root.pages().default_project().making.unwrap();
     assert!(sends(press_default(&mut root)).is_empty());
-    assert_eq!(sends(project_answer(&mut root, made())).len(), 1);
+    assert_eq!(sends(made_project(&mut root, me)).len(), 1);
     let adopting = root.pages().adopting().unwrap().out;
     let mut out = Queue::uncapped();
     crate::route::told(&mut root, &f::env(&f::limits()), Told::Answered { key, outcome: made() }, &mut out);
@@ -303,7 +311,7 @@ const EXPECTED: &[Expected<'_>] = &[
 #[test]
 fn ready_makes_project_then_sends_every_copy_at_once() {
     for (addresses, expected) in [(&ADDRESSES[..1], &EXPECTED[..1]), (ADDRESSES, EXPECTED)] {
-        let (mut root, _) = ready_copies(addresses, None);
+        let (mut root, me) = ready_copies(addresses, None);
         let sent = sends(press_default(&mut root));
         let [(_, jig_client::Ask::Jig(ask))] = sent.as_slice() else { panic!("MakeProject alone first") };
         assert_eq!(
@@ -311,7 +319,7 @@ fn ready_makes_project_then_sends_every_copy_at_once() {
             &c::Ask::MakeProject { name: c::Text::new(b"widget".as_slice().into(), 64).unwrap(), policy: 1 }
         );
         let serial = root.pages.serial;
-        let sent = sends(project_answer(&mut root, made()));
+        let sent = sends(made_project(&mut root, me));
         assert_copies(&sent, PROJECT, true, expected);
         assert_eq!(root.pages.serial, serial + u64::try_from(addresses.len()).unwrap());
         assert_eq!(root.pages().address(), &Address::Home { project: PROJECT });
@@ -346,9 +354,9 @@ fn taken_name_copies_into_existing_project_respecting_its_home() {
 }
 #[test]
 fn unreadable_kept_address_is_omitted_preserving_other_places() {
-    let (mut root, _) = ready_copies(&[b"not an address", ADDRESSES[1]], None);
+    let (mut root, me) = ready_copies(&[b"not an address", ADDRESSES[1]], None);
     press_default(&mut root);
-    let sent = sends(project_answer(&mut root, made()));
+    let sent = sends(made_project(&mut root, me));
     assert_copies(&sent, PROJECT, true, &EXPECTED[1..2]);
 }
 #[test]

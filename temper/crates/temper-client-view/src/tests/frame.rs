@@ -996,7 +996,7 @@ fn projects_me_leaves_unnamed_take_their_numbers_in_the_rail() {
                     .say(crate::words::Word::Project, &[skein_ui::phrases::Hole::Number(u64::from(row.project))]),
                 64,
             )
-            .expect("project name"),
+            .expect("project's label by number"),
         );
     }
     fixtures::root_event(
@@ -1012,11 +1012,13 @@ fn projects_me_leaves_unnamed_take_their_numbers_in_the_rail() {
             },
         },
     );
-    let view = fixtures::page_view(&root);
-    assert_rail(&view, b"Project-1");
-    for name in [b"Project-1", b"Project-2"] {
+    let mut view = fixtures::page_view(&root);
+    assert_rail(&view, b"Project 1");
+    for name in [b"Project 1", b"Project 2"] {
         assert!(fixtures::person_find(view.tree(), Role::Button, name).is_some(), "a person finds {name:?}");
     }
+    let brand = fixtures::find(view.tree(), Role::Link, b"temper home").expect("brand link");
+    assert_eq!(crate::href(&mut view, brand, root.pages().me(root.client())), None);
 }
 
 #[test]

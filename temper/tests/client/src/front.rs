@@ -1039,7 +1039,7 @@ impl Joint {
         config.core.seed_projects = (1..=projects)
             .map(|number| jig_domain_core::SeedProject {
                 number,
-                name: format!("Project {number}").into_boxed_str(),
+                name: format!("Project-{number}").into_boxed_str(),
                 policy: policy.clone(),
             })
             .collect();
