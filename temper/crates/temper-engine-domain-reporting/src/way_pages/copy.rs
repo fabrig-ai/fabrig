@@ -5,12 +5,12 @@ use super::{forge, project_ways, ways};
 use alloc::boxed::Box;
 use jig_domain_core::reads::ProjectFacts;
 use jig_domain_core_vocabulary::engine::application::CharterBase;
-use skein_forge::api::Commit;
 use skein_lib::{List, Set};
 use temper_protocol_temper_dir::{self as method, Reading};
 use ways::work::offers::{self, WAYS_TOML};
 
 pub use super::composition::last_good;
+pub use ways::CopyWays;
 
 #[derive(Debug)]
 pub struct Prepared {
@@ -24,19 +24,6 @@ pub struct Composed {
     last: forge::DotTemperRevision,
     tree: Reading,
     paths: Box<[Box<[u8]>]>,
-}
-
-/// The judgement and the offered paths at the copy's head.
-#[derive(Debug)]
-pub struct CopyWays {
-    pub commit: Commit,
-    pub read: bool,
-    pub ways: Box<[ways::WayRow]>,
-    pub omitted: Box<[Box<[u8]>]>,
-    pub faults: Box<[Box<[u8]>]>,
-    pub past: u32,
-    pub exits: Box<[forge::CopyExitView]>,
-    pub composed: Box<[Box<[u8]>]>,
 }
 
 /// Prepare an already completed copy reading, without overlaying any home files.

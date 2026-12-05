@@ -522,7 +522,7 @@ fn ignored_text(paths: &[Box<[u8]>]) -> Box<[u8]> {
     join_parts(&parts)
 }
 
-fn join_parts(parts: &List<Box<[u8]>>) -> Box<[u8]> {
+pub(crate) fn join_parts(parts: &List<Box<[u8]>>) -> Box<[u8]> {
     let mut length = 0_usize;
     for part in parts {
         length = length.checked_add(part.len()).expect("admitted answer text");

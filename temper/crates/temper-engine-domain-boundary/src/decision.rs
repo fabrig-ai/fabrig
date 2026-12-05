@@ -909,7 +909,7 @@ fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
             | crate::SeeAnswer::Unknown => true,
         },
         crate::HostDelivery::Ways { answer, .. } => match answer {
-            crate::WaysAnswer::Ways(_) => true,
+            crate::WaysAnswer::Ways(_) | crate::WaysAnswer::Copy { .. } => true,
             crate::WaysAnswer::Refused(words) => length_within(Some(words.len()), limits.transcript_bytes),
         },
         crate::HostDelivery::Render { name, tool, answer, .. } => {

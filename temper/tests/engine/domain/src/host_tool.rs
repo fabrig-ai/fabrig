@@ -21,13 +21,63 @@ pub fn host_tool(
     input: &[u8],
 ) -> (Box<[u8]>, bool) {
     let delivered = driver.delivered.len();
+    driver.protocol.defer_render = true;
+    let (name, event) = request(&driver.root, run, completion, tool, input);
+    driver.send(event);
+    let (to, answer) = match render(driver, delivered, &name, tool, run.task) {
+        HostReply::Render { to, answer } => (to, answer),
+        HostReply::Sent { body, error } => return (body, error),
+    };
+    let (body, error) = answer.into_parts();
+    driver.send(Event::Worker(engine::WorkerInput::RenderedHostCall {
+        to,
+        answer: core::SettledAnswer::Host { error, body },
+    }));
+    for _ in 0..STEPS {
+        driver.advance(true);
+        if let Some(reply) = relayed(driver, &name, delivered) {
+            return reply;
+        }
+    }
+    panic!("host tool answer reached the run");
+}
+
+/// Send a host tool through the world that also drives a fake forge.
+pub fn forge_host_tool(
+    world: &mut crate::forge_routes::World,
+    run: &engine::Assignment,
+    completion: u32,
+    tool: &[u8],
+    input: &[u8],
+) -> (Box<[u8]>, bool) {
+    let (name, event) = request(&world.root, run, completion, tool, input);
+    let was_rendering = std::mem::replace(&mut world.protocol.host_calls, true);
+    let before = world.protocol.host_replies.len();
+    world.send(event);
+    for _ in 0..STEPS {
+        world.tick();
+        if let Some((returned, error, text)) = world.protocol.host_replies.get(before) {
+            assert_eq!(returned, &name, "answer to the named host call");
+            world.protocol.host_calls = was_rendering;
+            return (text.clone(), *error);
+        }
+    }
+    panic!("host tool answer reached the run");
+}
+
+fn request(
+    root: &engine::Domain,
+    run: &engine::Assignment,
+    completion: u32,
+    tool: &[u8],
+    input: &[u8],
+) -> (Box<[u8]>, Event) {
     let mut name = skein_lib::Writer::new(16);
     name.put(&run.attempt.to_be_bytes()).expect("activation");
     name.put(&completion.to_be_bytes()).expect("completion");
     name.put(&0_u32.to_be_bytes()).expect("position");
     let name = name.finish();
-    driver.protocol.defer_render = true;
-    let decoded = decode(driver, run, completion, tool, input);
+    let decoded = decode(root, run, completion, tool, input);
     let decoded = match decoded {
         temper_engine_smith::Decoded::Call(body) => engine::CallInput::Tool(body),
         temper_engine_smith::Decoded::Answered(answer) => {
@@ -35,7 +85,7 @@ pub fn host_tool(
             engine::CallInput::Answered(core::SettledAnswer::Host { error, body })
         }
     };
-    driver.send(Event::Worker(engine::WorkerInput::Call {
+    let event = Event::Worker(engine::WorkerInput::Call {
         channel: Token::new(7),
         call: Box::new(engine::IncomingCall {
             start_contract: false,
@@ -48,35 +98,8 @@ pub fn host_tool(
             deadline: Duration::from_secs(10),
             decoded,
         }),
-    }));
-    let (to, answer) = match render(driver, delivered, &name, tool, run.task) {
-        HostReply::Render { to, answer } => (to, answer),
-        HostReply::Sent { body, error } => return (body, error),
-    };
-    let (body, error) = answer.into_parts();
-    driver.send(Event::Worker(engine::WorkerInput::RenderedHostCall {
-        to,
-        answer: core::SettledAnswer::Host { error, body },
-    }));
-    for _ in 0..STEPS {
-        driver.advance(true);
-        for delivery in driver.delivered[delivered..].iter().rev() {
-            if let Delivery::Link {
-                down:
-                    jig_domain_host::LinkDown::Relayed {
-                        call,
-                        answer: jig_domain_host::Relayed::Answer { text, error },
-                        ..
-                    },
-                ..
-            } = delivery
-                && *call == name
-            {
-                return (text.clone(), *error);
-            }
-        }
-    }
-    panic!("settings tool answer reached the run");
+    });
+    (name, event)
 }
 
 fn render(driver: &mut Driver, delivered: usize, name: &[u8], tool: &[u8], task: u64) -> HostReply {
@@ -154,7 +177,7 @@ fn relayed(driver: &Driver, name: &[u8], delivered: usize) -> Option<(Box<[u8]>,
 }
 
 fn decode(
-    driver: &Driver,
+    root: &engine::Domain,
     run: &engine::Assignment,
     completion: u32,
     tool: &[u8],
@@ -165,9 +188,9 @@ fn decode(
         smith_domain_run::CallName { activation: run.attempt, completion, position: 0 },
         tool,
         &input,
-        driver.root.models(),
-        &driver.root.catalogue(),
-        &driver.root.repository_identities(run.task, run.attempt),
+        root.models(),
+        &root.catalogue(),
+        &root.repository_identities(run.task, run.attempt),
     )
     .expect("valid host call")
 }

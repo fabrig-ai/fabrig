@@ -87,6 +87,9 @@ pub(super) fn read_document(
     Some(document(domain, project, &facts, frame.kind))
 }
 
+const NO_COPY: &[u8] = b"read_ways: this task holds no copy";
+const NO_READER: &[u8] = b"read_ways: no person this run serves can read the project's ways";
+
 pub(super) fn read_call(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -96,9 +99,7 @@ pub(super) fn read_call(
     read: crate::WaysRead,
     from: u32,
 ) {
-    use super::{Delivery, emit};
-    use crate::{HostDelivery, WaysAnswer, WaysRead};
-    use skein_lib::ReplyTo;
+    use crate::{WaysAnswer, WaysRead};
     let answer = match read {
         WaysRead::Ways => {
             let project = caller.delegation.project;
@@ -109,19 +110,32 @@ pub(super) fn read_call(
             };
             match document {
                 Some(document) => WaysAnswer::Ways(Box::new(document)),
-                None => WaysAnswer::Refused(
-                    b"read_ways: no person this run serves can read the project's ways".as_slice().into(),
-                ),
+                None => WaysAnswer::Refused(NO_READER.into()),
             }
         }
-        WaysRead::Copy | WaysRead::Take { .. } => {
+        WaysRead::Copy => return copy_ways::read_run(domain, env, decision, to, caller, from),
+        WaysRead::Take { .. } => {
             if domain.forge.copy(caller.context.task).is_none() {
-                WaysAnswer::Refused(b"read_ways: this task holds no copy".as_slice().into())
+                WaysAnswer::Refused(NO_COPY.into())
             } else {
                 WaysAnswer::Refused(b"read_ways: not built yet".as_slice().into())
             }
         }
     };
+    deliver(domain, env, decision, to, from, answer);
+}
+
+fn deliver(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    to: skein_lib::ReplyTo,
+    from: u32,
+    answer: crate::WaysAnswer,
+) {
+    use super::{Delivery, emit};
+    use crate::HostDelivery;
+    use skein_lib::ReplyTo;
     let right = to.into_token();
     let limits = &env.limits;
     let flight = domain.host_calls.render_mut(&right).expect("admitted ways read");

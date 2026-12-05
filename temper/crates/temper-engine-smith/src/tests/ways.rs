@@ -1,5 +1,122 @@
-//! Page boundaries for `read_ways` (temper/docs/design/domain/agent/tools-ways.md, 5).
-use super::page;
+//! `read_ways` text and pages (temper/docs/design/domain/agent/tools-ways.md, 3 and 5).
+use super::{CopyWays, WaysAnswer, page, ways_answer};
+use temper_engine_domain::ways::{Actor, Card, Opens, Path, Step, Stop, WayRow};
+use temper_engine_domain_forge::{CopyExitKind, CopyExitView};
+
+const CHAT: u64 = 27;
+const HEAD: skein_forge::api::Commit = [0x53; 32];
+const JUDGED: &[u8] = b"Judged at 5353535353535353535353535353535353535353, chat 27's copy.\n\n";
+const ROOM: u32 = 4096; // Holds each fixture's whole answer and footer.
+
+fn judged_copy() -> CopyWays {
+    CopyWays {
+        commit: HEAD,
+        read: true,
+        ways: Box::default(),
+        omitted: Box::default(),
+        faults: Box::default(),
+        past: 0,
+        exits: Box::default(),
+        composed: Box::default(),
+    }
+}
+
+fn row(name: &[u8]) -> WayRow {
+    WayRow {
+        name: name.into(),
+        headline: Box::default(),
+        line: None,
+        exit: None,
+        takes: Box::default(),
+        path: None,
+        faults: Box::default(),
+    }
+}
+
+fn exit(name: &[u8], kind: CopyExitKind) -> CopyExitView {
+    CopyExitView { name: name.into(), kind, headline: Box::default(), line: None, takes: Box::default() }
+}
+
+fn assert_copy(copy: CopyWays, parts: &[u8]) {
+    let answer = ways_answer(&WaysAnswer::Copy { task: CHAT, judged: Box::new(copy) }, 0, ROOM);
+    let expected = skein_lib::bytes::concat(&[JUDGED, parts]);
+    assert_eq!((answer.text(), answer.error()), (expected.as_ref(), false));
+}
+
+#[test]
+fn a_judged_copy_prints_its_rows_faults_exits_and_composition() {
+    const PAST: u32 = 3; // Three faults past the judgement's 16, including the omitted way's.
+    let copy = CopyWays {
+        ways: Box::new([
+            WayRow {
+                headline: b"Ship a change".as_slice().into(),
+                line: Some(b"Land the checked patch.".as_slice().into()),
+                path: Some(Path {
+                    repository: None,
+                    branch: b"main".as_slice().into(),
+                    stops: Box::new([Stop {
+                        actor: Actor::Code,
+                        step: Step::Check,
+                        words: b"check".as_slice().into(),
+                        opens: Opens::Nothing,
+                        card: Card { who: Box::default(), name: Box::default(), facts: Box::default(), line: None },
+                        needed: true,
+                        over: b"main".as_slice().into(),
+                    }]),
+                    gathered: None,
+                }),
+                ..row(b"ship")
+            },
+            WayRow {
+                faults: Box::new([b".temper/ways/broken.toml:7: no start recipe".as_slice().into()]),
+                ..row(b"broken")
+            },
+            row(b"omitted"),
+        ]),
+        omitted: Box::new([b"omitted".as_slice().into()]),
+        faults: Box::new([b".temper/charters/build.md:1: bad front matter".as_slice().into()]),
+        past: PAST,
+        exits: Box::new([exit(b"ship", CopyExitKind::Landing), exit(b"send", CopyExitKind::Delegate)]),
+        composed: Box::new([
+            b".temper/charters/build.md".as_slice().into(),
+            b".temper/ways/ship.toml".as_slice().into(),
+        ]),
+        ..judged_copy()
+    };
+    assert_copy(
+        copy,
+        b"\
+        Ways offered\n\
+        `ship`: Ship a change\nLand the checked patch.\n- check (code, when needed; main)\n\
+        `broken`\n- lands nothing; it has no path\n- fault: .temper/ways/broken.toml:7: no start recipe\n\
+        `omitted`\n- .temper/ways/omitted.toml: faults past the 16 the judgement names\n\n\
+        Other faults\n- .temper/charters/build.md:1: bad front matter\n- and 3 more\n\n\
+        Exits of a chat\n- `ship`, a landing exit\n- `send`, a delegate exit\n\n\
+        Composed from the stock\n- .temper/charters/build.md\n- .temper/ways/ship.toml\n\
+        The copy must hold these before it lands; take gives each.\nend\n",
+    );
+}
+
+#[test]
+fn a_copy_prints_an_unread_catalogue_with_its_fault_below() {
+    let copy = CopyWays {
+        read: false,
+        faults: Box::new([b".temper/ways.toml:1: unknown key `extra`".as_slice().into()]),
+        ..judged_copy()
+    };
+    assert_copy(
+        copy,
+        b"\
+        Ways offered\n- none: .temper/ways.toml doesn't read\n\n\
+        Other faults\n- .temper/ways.toml:1: unknown key `extra`\n\n\
+        Exits of a chat\n- none\nend\n",
+    );
+}
+
+#[test]
+fn a_copy_without_faults_or_composed_paths_prints_no_composition() {
+    assert_copy(judged_copy(), b"Ways offered\n- none\n\nOther faults\n- none\n\nExits of a chat\n- none\nend\n");
+}
 
 #[test]
 fn a_ways_page_prefers_the_last_complete_line() {

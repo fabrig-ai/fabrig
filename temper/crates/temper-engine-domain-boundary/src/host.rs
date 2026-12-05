@@ -5,7 +5,7 @@ use jig_domain_core::{SettledAnswer, SettledCall};
 use skein_lib::{Duration, ReplyTo, Token};
 use temper_engine_domain_see::{ForgePerson, OfferedModel, ProjectPerson, RepositoryIdentity};
 use temper_engine_domain_store::{CallAnswer, CallKey};
-use temper_engine_domain_ways::WaysDocument;
+use temper_engine_domain_ways::{CopyWays, WaysDocument};
 
 /// A call read at the protocol boundary, before the fleet fences it.
 #[derive(Hash, Debug)]
@@ -49,11 +49,13 @@ pub enum AskHow {
     None,
 }
 
-/// The owned answer to a `read_ways` call (temper/docs/design/domain/agent/tools-ways.md, 2 and 5).
+/// The owned answer to a `read_ways` call (temper/docs/design/domain/agent/tools-ways.md, 2, 3 and 5).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum WaysAnswer {
     /// The project's ways document for the reader.
     Ways(Box<WaysDocument>),
+    /// The run's task and its copy judged at the saved head.
+    Copy { task: u64, judged: Box<CopyWays> },
     /// Any form refused, printed as it is.
     Refused(Box<[u8]>),
 }

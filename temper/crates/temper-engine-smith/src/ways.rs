@@ -1,8 +1,11 @@
-//! Decode and page `read_ways` (temper/docs/design/domain/agent/tools-ways.md, 5 and 6).
-use crate::{Problem, json::Value};
-use skein_lib::{Decimal, bytes};
+//! Decode, print and page `read_ways` (temper/docs/design/domain/agent/tools-ways.md, 3, 5 and 6).
+use crate::{Problem, json::Value, see};
+use alloc::boxed::Box;
+use skein_lib::{Decimal, List, bytes};
 use smith_domain_run::HostAnswer;
 use temper_engine_domain::{Tool, WaysAnswer, WaysRead};
+use temper_engine_domain_ways::CopyWays;
+use temper_protocol_ways::judgement::way_path;
 
 #[cfg(test)]
 #[path = "tests/ways.rs"]
@@ -32,10 +35,75 @@ pub(crate) fn decode(value: &Value) -> Result<Tool, Problem> {
 pub fn ways_answer(answer: &WaysAnswer, from: u32, room: u32) -> HostAnswer {
     let room = skein_lib::usize_of(room).min(HostAnswer::CAPACITY);
     let text = match answer {
-        WaysAnswer::Ways(document) => crate::see::ways_text(document),
+        WaysAnswer::Ways(document) => see::ways_text(document),
+        WaysAnswer::Copy { task, judged } => copy_text(*task, judged),
         WaysAnswer::Refused(words) => return refused(words, room),
     };
     page(&text, from, room)
+}
+
+fn copy_text(task: u64, copy: &CopyWays) -> Box<[u8]> {
+    let mut parts = List::uncapped();
+    let commit = temper_engine_domain::commit_text(&copy.commit);
+    let commit = commit.get(..40).expect("copy judgement names 40 commit digits");
+    parts
+        .push(bytes::concat(&[
+            b"Judged at ",
+            commit,
+            b", chat ",
+            Decimal::of(task).as_bytes(),
+            b"'s copy.\n\nWays offered\n",
+        ]))
+        .expect("copy heading");
+    if !copy.read {
+        parts.push(b"- none: .temper/ways.toml doesn't read\n".as_slice().into()).expect("unread catalogue");
+    } else if copy.ways.is_empty() {
+        parts.push(b"- none\n".as_slice().into()).expect("empty offer");
+    } else {
+        for row in &copy.ways {
+            let lines = if copy.omitted.contains(&row.name) {
+                bytes::concat(&[
+                    b"`",
+                    &row.name,
+                    b"`\n- ",
+                    &way_path(&row.name),
+                    b": faults past the 16 the judgement names\n",
+                ])
+            } else {
+                see::way_lines(row)
+            };
+            parts.push(lines).expect("copy way");
+        }
+    }
+
+    parts.push(b"\nOther faults\n".as_slice().into()).expect("fault heading");
+    for fault in &copy.faults {
+        parts.push(bytes::concat(&[b"- ", fault, b"\n"])).expect("copy fault");
+    }
+    if copy.past != 0 {
+        let count = Decimal::of(u64::from(copy.past));
+        parts.push(bytes::concat(&[b"- and ", count.as_bytes(), b" more\n"])).expect("omitted fault count");
+    } else if copy.faults.is_empty() {
+        parts.push(b"- none\n".as_slice().into()).expect("no other faults");
+    }
+
+    parts.push(b"\nExits of a chat\n".as_slice().into()).expect("exits heading");
+    for exit in &copy.exits {
+        parts.push(see::exit_line(&exit.name, exit.kind)).expect("copy exit");
+    }
+    if copy.exits.is_empty() {
+        parts.push(b"- none\n".as_slice().into()).expect("no exits");
+    }
+    if !copy.composed.is_empty() {
+        parts.push(b"\nComposed from the stock\n".as_slice().into()).expect("composition heading");
+        for path in &copy.composed {
+            parts.push(bytes::concat(&[b"- ", path, b"\n"])).expect("composed path");
+        }
+        parts
+            .push(b"The copy must hold these before it lands; take gives each.\n".as_slice().into())
+            .expect("composition advice");
+    }
+    see::join_parts(&parts)
 }
 
 fn page(text: &[u8], from: u32, room: usize) -> HostAnswer {
