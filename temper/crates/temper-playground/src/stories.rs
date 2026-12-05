@@ -44,6 +44,7 @@ pub const WHITEBOARD: Story = Story {
 };
 
 mod whiteboard;
+pub use whiteboard::restart_forge as restart_whiteboard_forge;
 
 /// Story A's model catalogue.
 pub const A_CATALOGUE: &[u8] = include_bytes!("../stories/a/catalogue.json");
