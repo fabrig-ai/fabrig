@@ -218,10 +218,12 @@ Ended
   "waiting on" and that delegate's tag in the row's form, "waiting on a
   goal", "waiting on your answer", read from one watch of a task query
   of the chat's live direct delegates, the first row's `line_tag`, for
-  each row of the Chats tab's window whose chip counts exactly one live
-  delegate, while the tab shows, up to the domain's `reads`, closed as
-  the row leaves the window, the count changes or the tab hides; "waiting
-  on 1" until it answers. A line has no result contract, so a delegate
+  each chat the launchpad's Chats read holds (`Chats::live`) whose chip
+  counts exactly one live delegate, while the launchpad's reads are open
+  in the TUI (`Pages::enable_launchpad`), up to the domain's `reads`,
+  the newest activity first; closed as the chat leaves that read, its
+  count changes or the launchpad is left; "waiting on 1" until it
+  answers, and past the bound. A line has no result contract, so a delegate
   with no way and no person reads "waiting on a task" there.
 
 ## 4. Why
