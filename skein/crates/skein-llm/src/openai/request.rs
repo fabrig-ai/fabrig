@@ -1,4 +1,4 @@
-use crate::openai::{DecodeError, Json, Limits, json};
+use crate::openai::{DecodeError, Json, Limits, json, write_replay_item};
 use alloc::boxed::Box;
 use skein_json::{Document, Kind, writer::Encoder};
 use skein_lib::{List, bytes, usize_of};
@@ -163,41 +163,6 @@ pub(crate) fn write_reasoning_options(out: &mut Encoder, effort: Option<&[u8]>, 
         }
         out.object_end();
     }
-}
-
-/// The replay keeps the native item and its member order, but not the readable summary.
-pub(crate) fn write_replay_item(out: &mut Encoder, view: (&Document, json::Span), reasoning: bool) {
-    if !reasoning {
-        json::write_view(out, view);
-        return;
-    }
-    out.object_start();
-    let mut at = 1_u32;
-    let mut has_summary = false;
-    for _step in 0..json::len(view) {
-        if json::kind(view, at) == Some(Kind::ObjectEnd) {
-            break;
-        }
-        let key = json::record_text(view, at).expect("admitted object key");
-        let value = at.checked_add(1).expect("a key has a value");
-        out.key(key);
-        if key == b"summary" {
-            at = json::span(view, value).expect("admitted summary value");
-            has_summary = true;
-            out.array_start();
-            out.array_end();
-        } else {
-            let member = json::value_at(view, value).expect("admitted object member");
-            at = value.checked_add(json::len(member)).expect("member end fits within the view");
-            json::write_view(out, member);
-        }
-    }
-    if !has_summary {
-        out.key(b"summary");
-        out.array_start();
-        out.array_end();
-    }
-    out.object_end();
 }
 
 fn write_opaque(out: &mut Encoder, value: &Json) {
