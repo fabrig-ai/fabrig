@@ -101,6 +101,8 @@ skein-llm.workspace = true
 skein-kv = { path = "../../../skein/crates/skein-kv" }
 
 [dev-dependencies]
+skein-ui-screen-terminal.workspace = true
+temper-client-walk-world.workspace = true
 skein-forge-connection.workspace = true
 skein-forge-setup.workspace = true
 skein-scratch.workspace = true
