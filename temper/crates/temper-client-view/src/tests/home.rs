@@ -3605,10 +3605,12 @@ fn check_work_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
     }
 }
 
-const WORK_STUCK_TITLE: &str = "temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it.";
+const WORK_STUCK_TITLE: &str = "it is held and cannot move on its own. Someone needs to decide what happens next.";
+const WORK_REPAIRING_TITLE: &str =
+    "temper is handling a problem before landing without waiting for someone outside the work.";
 
 #[test]
-fn dashboard_work_titles_keep_only_the_non_budget_clauses() {
+fn dashboard_work_shows_the_same_stuck_title_with_or_without_budgets() {
     use crate::look::{HOME_TILE_WORK_SIGNAL as SIGNAL, HOME_TILE_WORK_STATE as STATE};
     use w::GoalClosing::None as NotLanding;
     const NEEDS_TASK: u64 = 10;
@@ -3620,12 +3622,16 @@ fn dashboard_work_titles_keep_only_the_non_budget_clauses() {
         work_tile_goal(STUCK_TASK, active, NotLanding, Some(hold)),
     ];
     let mut root = work_tile_root(&goals, &[c::ObjectKey::Question { task: NEEDS_TASK, message: 1 }]);
-    for (budgets, needs, stuck) in [
-        (c::Budgets::On, "a question, an approval or funds that only you can give.", WORK_STUCK_TITLE),
-        (c::Budgets::Off, "a question or an approval that only you can give.", NO_BUDGET_STUCK_TITLE),
+    for (budgets, needs) in [
+        (c::Budgets::On, "a question, an approval or funds that only you can give."),
+        (c::Budgets::Off, "a question or an approval that only you can give."),
     ] {
         f::set_fixture_budgets(&mut root, budgets);
-        check_work_styles(&f::browser_page_view(&root), &[(needs, &[STATE, SIGNAL]), (stuck, &[STATE, SIGNAL])], true);
+        check_work_styles(
+            &f::browser_page_view(&root),
+            &[(needs, &[STATE, SIGNAL]), (WORK_STUCK_TITLE, &[STATE, SIGNAL])],
+            true,
+        );
         check_work_terminal(&root, "2", &["needs you 1", "stuck 1"]);
     }
 }
@@ -3688,10 +3694,7 @@ fn dashboard_work_selects_priority_then_count_and_keeps_display_order() {
         ),
     ];
     let red: (&str, &[skein_ui::Style]) = (WORK_RED_TITLE, &[STATE, REPAIR, WIDE]);
-    let repairing: (&str, &[skein_ui::Style]) = (
-        "before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself.",
-        &[STATE, REPAIR, WIDE],
-    );
+    let repairing: (&str, &[skein_ui::Style]) = (WORK_REPAIRING_TITLE, &[STATE, REPAIR, WIDE]);
     let landing: (&str, &[skein_ui::Style]) =
         ("all its work is built, and it is going into main.", &[STATE, LANDING, WIDE]);
     let wide_other: (&str, &[skein_ui::Style]) = ("", &[WIDE]);
@@ -4680,23 +4683,23 @@ fn all_home_keeps_inbox_decisions_findings_and_follows_refusals_separate() {
 }
 
 #[test]
-fn home_draws_close_repair_with_a_ring_but_no_signal() {
+fn dashboard_work_shows_the_same_repairing_title_for_holds_and_close_checks() {
     use crate::look::{HOME_TILE_WORK_REPAIRING as REPAIR, HOME_TILE_WORK_STATE as STATE};
     use temper_fixtures::client_documents::close_attention;
     const GOAL: u64 = 10;
-    const REPAIR_TITLE: &str =
-        "before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself.";
-    for current in [true, false] {
-        let goal = work_tile_goal(
-            GOAL,
-            c::ChipPhase::Active(c::RunStage::Idle),
-            w::GoalClosing::Closing,
-            Some(close_attention(current)),
-        );
+    let active = c::ChipPhase::Active(c::RunStage::Idle);
+    let held = c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 };
+    let failed = w::AttentionForgeHeld { since: STATUS_NOW, hold: w::Hold::Failed };
+    for (phase, closing, attention) in [
+        (held, w::GoalClosing::None, w::Attention::ForgeHeldRepairing(failed)),
+        (active.clone(), w::GoalClosing::Closing, close_attention(true)),
+        (active, w::GoalClosing::Closing, close_attention(false)),
+    ] {
+        let goal = work_tile_goal(GOAL, phase, closing, Some(attention));
         let root = work_tile_root(&[goal], &[]);
         let mut view = status_view(&root, true);
         check_tile(&mut view, "Work", "1", &["repairing 1"], WORK_ADDRESS, true);
-        check_work_styles(&view, &[(REPAIR_TITLE, &[STATE, REPAIR])], false);
+        check_work_styles(&view, &[(WORK_REPAIRING_TITLE, &[STATE, REPAIR])], false);
         check_work_terminal(&root, "1", &["repairing 1"]);
     }
 }

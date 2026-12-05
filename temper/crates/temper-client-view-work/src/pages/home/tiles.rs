@@ -128,9 +128,6 @@ fn work_look(state: WorkState, budgets: Budgets) -> (Word, Word, skein_ui::Style
         WorkState::NeedsYou if budgets == Budgets::Off => {
             (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitleWithoutFunds, look::HOME_TILE_WORK_SIGNAL)
         }
-        WorkState::Stuck if budgets == Budgets::Off => {
-            (Word::HomeWorkStuck, Word::HomeWorkStuckTitleWithoutBudgets, look::HOME_TILE_WORK_SIGNAL)
-        }
         WorkState::NeedsYou => (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitle, look::HOME_TILE_WORK_SIGNAL),
         WorkState::Stuck => (Word::HomeWorkStuck, Word::HomeWorkStuckTitle, look::HOME_TILE_WORK_SIGNAL),
         WorkState::Failed => (Word::HomeWorkFailed, Word::HomeWorkFailedTitle, look::HOME_TILE_WORK_SIGNAL),
