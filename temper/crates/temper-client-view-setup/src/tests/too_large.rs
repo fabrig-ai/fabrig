@@ -578,13 +578,13 @@ fn how_removes_the_budget_section_when_me_turns_it_off() {
 }
 
 #[test]
-fn how_refused_path_follows_and_budgets_leave_each_other_intact() {
+fn how_refused_catalogue_follows_and_budgets_leave_each_other_intact() {
     let mut s = how();
     let limits = f::limits().forge;
-    let path_watch = s.watch(&d::pages::project_ways::watch(PROJECT, &limits).unwrap());
+    let ways_watch = s.watch(&d::pages::project_ways::watch(PROJECT, &limits).unwrap());
     let follow_watch = s.watch(&d::forge::follows::watch(PROJECT, &limits).unwrap());
     let roles_watch = how_standing(&s);
-    let path = wire::ways_panel(&w::WaysPanel {
+    let catalogue = wire::ways_panel(&w::WaysPanel {
         project: PROJECT,
         own: w::BranchPath {
             branch: b"main".as_slice().into(),
@@ -606,25 +606,25 @@ fn how_refused_path_follows_and_budgets_leave_each_other_intact() {
         gallery: List::uncapped(),
         writing: None,
         own_ways: false,
-        written_default: None,
+        written_default: Some(w::WrittenDefault { key: None }),
         classes: None,
         may_change: false,
     });
     let follows = wire::follows_panel(&follows());
-    s.family(path_watch, path.clone());
+    s.family(ways_watch, catalogue.clone());
     s.family(follow_watch, follows.clone());
     s.document(roles_watch, tasks(&[role()]));
     replace(
         &mut s,
-        path_watch,
+        ways_watch,
         "WaysPanel.ways",
-        b"The path of a change: WaysPanel.ways passes its bound of 16.",
-        "the way: its own",
+        b"In Shop: WaysPanel.ways passes its bound of 16.",
+        "the 0 that come with temper",
         "a/upstream",
     );
     assert!(!contains(&shown(&s.root, &f::browser_words()), "The ways can't be read now."));
-    s.family(path_watch, path);
-    healed(&s, "the way: its own");
+    s.family(ways_watch, catalogue);
+    healed(&s, "the 0 that come with temper");
     replace(
         &mut s,
         follow_watch,
@@ -641,7 +641,7 @@ fn how_refused_path_follows_and_budgets_leave_each_other_intact() {
         "Tasks.rows",
         b"Budgets: Tasks.rows passes its bound of 16.",
         "Prover list row",
-        "the way: its own",
+        "the 0 that come with temper",
     );
     s.document(roles_watch, tasks(&[role()]));
     healed(&s, "Prover list row");

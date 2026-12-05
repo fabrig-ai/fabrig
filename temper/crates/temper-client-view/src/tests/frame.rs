@@ -716,8 +716,17 @@ fn home_and_needs_stay_across_projects_in_the_rail_and_phone_tabs() {
     use skein_lib::List;
     use temper_client_domain::{Address, Event, Place, WorkFilter, address::Filter};
     let project = fixtures::SECOND_PROJECT;
-    let (mut root, me_watch, _, inbox_watch) =
-        fixtures::root_at_with_needs(Address::Work { project, filter: WorkFilter::All }, &fixtures::domain_limits());
+    // Across/project navigation is compared with the full rail, after To begin was skipped.
+    let (mut root, me_watch, _, _, _, _, inbox_watch) = fixtures::root_at_with_dismissals_and_needs(
+        Address::Work { project, filter: WorkFilter::All },
+        &fixtures::domain_limits(),
+        b"Shop",
+        None,
+        None,
+        None,
+        Some(&[project]),
+    );
+    let inbox_watch = inbox_watch.expect("standing needs watch");
     let me = root.pages().me(root.client()).unwrap().clone();
     assert_eq!(me.projects.len(), 2);
     fixtures::deliver_me(&mut root, me_watch, me);

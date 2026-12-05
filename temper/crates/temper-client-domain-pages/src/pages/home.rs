@@ -408,7 +408,7 @@ impl Home {
     }
 }
 
-pub(crate) fn configured(client: &Client, project: u32) -> bool {
+fn launchpad_configured(client: &Client, project: u32) -> bool {
     let Some(document) = client.document(forge::ways::handle()) else { return false };
     if document.state == jig_client::State::Ended {
         return false;
@@ -564,7 +564,9 @@ pub enum Skip {
 /// The facts Home draws (temper/docs/design/client/pages/README.md, Home).
 #[derive(Debug, PartialEq, Eq)]
 pub struct Facts {
-    pub configured: bool,
+    pub chat: Option<bool>,
+    pub ways: Option<bool>,
+    pub offered: u32,
     pub repository: Repository,
     pub mode: Mode,
     pub refreshing_from: Option<u64>,
@@ -717,7 +719,7 @@ impl Facts {
         self.delivered && self.skip == Skip::NotSkipped && self.left() > 0
     }
 
-    /// The two steps left: step 1 counts unless its repositories are in.
+    /// The steps left: step 1 counts unless its repositories are in.
     #[must_use]
     pub fn left(&self) -> u8 {
         let repository = match self.repository {
@@ -731,35 +733,60 @@ impl Facts {
             | Repository::Add { .. }
             | Repository::None => true,
         };
-        u8::from(!self.configured).checked_add(u8::from(repository)).expect("two steps fit")
+        u8::from(repository)
+            .checked_add(u8::from(self.chat != Some(true)))
+            .expect("two steps fit")
+            .checked_add(u8::from(self.ways != Some(true)))
+            .expect("three steps fit")
     }
 }
+pub(super) fn entry(address: &crate::Address) -> Option<u32> {
+    if let crate::Address::Home { project } | crate::Address::Ask { project } = address { Some(*project) } else { None }
+}
+
+/// The two pages that can have To begin's short rail.
+pub(super) fn entry_project(pages: &super::Pages) -> Option<u32> {
+    entry(pages.address())
+}
+
 /// Whether To begin shows for the rail: on Home and on Ask temper's page alone
 /// (temper/docs/design/client/view-navigation.md, 1, *While To begin shows*).
 #[must_use]
 pub fn beginning(root: &dyn Root, project: u32, wall: Wall) -> bool {
-    (root.pages().address() == &(crate::Address::Home { project })
-        || root.pages().address() == &(crate::Address::Ask { project }))
-        && facts(root, project, wall).to_begin()
+    entry_project(root.pages()) == Some(project) && facts(root, project, wall).to_begin()
 }
 #[must_use]
 pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
     let home = if root.pages().address() == &(crate::Address::Home { project }) { root.pages().home() } else { None };
-    let asking = match root.pages().chats() {
-        Some(chats) => chats.chat_counts(root.client(), root.pages().me(root.client()), project),
-        None => false,
+    let me = root.pages().me(root.client());
+    let chats = root.pages().chats();
+    let (chat, ways, steps_known) = if root.pages().launchpad {
+        // The interactive launchpad keeps its own readiness rules.
+        let (asking, chats_known) = match chats {
+            Some(chats) => (chats.chat_counts(root.client(), me, project), chats.delivered(root.client(), project)),
+            None => (false, false),
+        };
+        let known =
+            (forge::ways::ended(root.forge()) || delivered(root.client(), forge::ways::handle())) && chats_known;
+        (Some(asking || launchpad_configured(root.client(), project)), Some(true), known)
+    } else {
+        let chat = match (me, chats) {
+            (Some(me), Some(chats)) => chats.started(root.client(), me, project),
+            (Some(_) | None, Some(_) | None) => None,
+        };
+        let ways = project_ways_step(root, project);
+        (chat, ways, chat.is_some() && ways.is_some())
     };
-    let configured = asking || configured(root.client(), project);
+    let offered = match root.pages().project_ways() {
+        Some(ways) if ways.project() == project => u32::try_from(ways.offered().len()).expect("offered ways fit"),
+        Some(_) | None => 0,
+    };
     let repository = repository(root, project);
-    let delivered = repository != Repository::Unknown
+    let delivered = steps_known
+        && repository != Repository::Unknown
         && match root.forges() {
             forge::forges::State::Unknown => false,
             forge::forges::State::Rows(_) | forge::forges::State::Ended => true,
-        }
-        && (forge::ways::ended(root.forge()) || delivered(root.client(), forge::ways::handle()))
-        && match root.pages().chats() {
-            Some(chats) => chats.delivered(root.client(), project),
-            None => false,
         };
     let mut skip = match root.forge().dismissed(PersonFact::ToBegin { project }) {
         Some(true) => Skip::Skipped,
@@ -774,7 +801,9 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         skip_refused = home.skip_refused;
     }
     let mut facts = Facts {
-        configured,
+        chat,
+        ways,
+        offered,
         repository,
         mode: Mode::Brief,
         refreshing_from: None,
@@ -815,6 +844,24 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         facts.latest = latest::facts(root, project, wall, titles, refused);
     }
     facts
+}
+
+/// To begin's ways step, independent of whether Home is held or was skipped.
+#[must_use]
+pub fn project_ways_step(root: &dyn Root, project: u32) -> Option<bool> {
+    let forge = root.forge();
+    if forge.dismissed(PersonFact::Ways { project }) == Some(true) {
+        return Some(true);
+    }
+    let kept = if forge.settled() || forge.dismissed_too_large(root.client()).is_some() { Some(false) } else { None };
+    let ways = root.pages().project_ways()?;
+    if ways.project() != project {
+        return None;
+    }
+    if ways.too_large(root.client()).is_some() {
+        return kept;
+    }
+    ways_step(project, ways.state(), kept)
 }
 
 /// To begin's ways step: either source can say done; both must be settled to say left.

@@ -104,6 +104,10 @@ mod tests {
                     match &wire::decode_watching(envelope.record.as_ref(), &f::CEILINGS).expect("watch").watch {
                         f::Watch::Changes(_) => order.push("changes".into()),
                         f::Watch::Status(_) => order.push("status".into()),
+                        f::Watch::Ways(ways) => {
+                            assert_eq!(ways.project, PROJECT);
+                            order.push("ways".into());
+                        }
                         _ => {}
                     }
                 }

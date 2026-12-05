@@ -516,6 +516,8 @@ impl Task {
             | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin
+            | Act::OpenNewChatSheet { .. }
+            | Act::CloseNewChatSheet
             | Act::RetryPlayground
             | Act::Playground
             | Act::Suggest { .. }
@@ -668,6 +670,8 @@ impl Task {
             | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin
+            | Act::OpenNewChatSheet { .. }
+            | Act::CloseNewChatSheet
             | Act::RetryPlayground
             | Act::Playground
             | Act::Suggest { .. }

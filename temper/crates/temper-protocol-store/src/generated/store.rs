@@ -14592,7 +14592,7 @@ pub fn dot_temper_refusal_to_domain(record: crate::v25::DotTemperRefusal) -> tem
 }
 
 pub fn dot_temper_revision_to_record(value: &temper_engine_domain_forge_vocabulary::DotTemperRevision) -> Result<crate::v25::DotTemperRevision, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::DotTemperRevision { project: field_000000, number: field_000001, home: field_000002, commit: field_000003, method: field_000004, files: field_000005, observed: field_000006, refused: field_000007 } = value;
+    let temper_engine_domain_forge_vocabulary::DotTemperRevision { project: field_000000, number: field_000001, home: field_000002, commit: field_000003, method: field_000004, delivery_hook: field_000005, files: field_000006, observed: field_000007, refused: field_000008 } = value;
     Ok(crate::v25::DotTemperRevision {
         project: *field_000000,
         number: *field_000001,
@@ -14605,8 +14605,9 @@ pub fn dot_temper_revision_to_record(value: &temper_engine_domain_forge_vocabula
             None => None,
         },
         method: *field_000004,
+        delivery_hook: *field_000005,
         files: {
-            let source = field_000005;
+            let source = field_000006;
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::DOT_TEMPER_REVISION_FILES.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
@@ -14615,8 +14616,8 @@ pub fn dot_temper_revision_to_record(value: &temper_engine_domain_forge_vocabula
             }
             translated
         },
-        observed: *field_000006,
-        refused: match field_000007 {
+        observed: *field_000007,
+        refused: match field_000008 {
             Some(item) => {
                 let converted = dot_temper_refusal_to_record(item);
                 Some(converted)
@@ -14628,7 +14629,7 @@ pub fn dot_temper_revision_to_record(value: &temper_engine_domain_forge_vocabula
 
 #[must_use]
 pub fn dot_temper_revision_to_domain(record: crate::v25::DotTemperRevision) -> temper_engine_domain_forge_vocabulary::DotTemperRevision {
-    let crate::v25::DotTemperRevision { project: field_000000, number: field_000001, home: field_000002, commit: field_000003, method: field_000004, files: field_000005, observed: field_000006, refused: field_000007 } = record;
+    let crate::v25::DotTemperRevision { project: field_000000, number: field_000001, home: field_000002, commit: field_000003, method: field_000004, delivery_hook: field_000005, files: field_000006, observed: field_000007, refused: field_000008 } = record;
     temper_engine_domain_forge_vocabulary::DotTemperRevision {
         project: field_000000,
         number: field_000001,
@@ -14641,8 +14642,9 @@ pub fn dot_temper_revision_to_domain(record: crate::v25::DotTemperRevision) -> t
             None => None,
         },
         method: field_000004,
+        delivery_hook: field_000005,
         files: {
-            let source = field_000005;
+            let source = field_000006;
             let count = source.len();
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.into_boxed() {
@@ -14651,8 +14653,8 @@ pub fn dot_temper_revision_to_domain(record: crate::v25::DotTemperRevision) -> t
             }
             Box::from(translated)
         },
-        observed: field_000006,
-        refused: match field_000007 {
+        observed: field_000007,
+        refused: match field_000008 {
             Some(item) => {
                 let converted = dot_temper_refusal_to_domain(item);
                 Some(converted)

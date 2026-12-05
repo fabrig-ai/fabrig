@@ -300,6 +300,12 @@ fn initial_document(
                     return None;
                 }
                 f::Watch::Status(_) => wire::project_status(&status()),
+                f::Watch::Ways(subject) => {
+                    assert_eq!(subject.project, PLAYGROUND_PROJECT);
+                    let mut panel = temper_client_view_kit::home::starter_ways(false);
+                    panel.project = subject.project;
+                    wire::ways_panel(&panel)
+                }
                 f::Watch::Dismissed => wire::dismissals(&f::Dismissals {
                     dismissed: List::from_boxed(Box::new([f::PersonFact::ToBegin(f::ToBegin {
                         project: PLAYGROUND_PROJECT,

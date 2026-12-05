@@ -63,7 +63,9 @@ is `way-file.md`, which adds its checks to this judgement.
   isn't a regular file named `.temper/ways/NAME.toml` or `.temper/charters/NAME.md` is a fault, a
   directory, a link or a submodule among them.
 - **The rest of `.temper/` is not judged:** `hooks/`' other entries,
-  a `README.md`, any other file or directory. Hooks are
+  a `README.md`, any other file or directory. The listing of `hooks/`
+  tells whether it contains a file or link named `deliver`, without
+  reading its contents or following a link. Hooks are
   checked where they run (`hooks.md`, 2.2 and 4.3).
 - **A listing names kinds** (skein's `forge/vocabulary.md`, 1.3): a
   file, a link, a directory or a submodule. An entry of the table above

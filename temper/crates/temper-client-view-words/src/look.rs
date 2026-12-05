@@ -1806,10 +1806,141 @@ pub const NAMES: Names<'static> = Names {
         b"temper-output-stderr",
         b"temper-output-gap",
         b"temper-output-end",
-        b"temper-reserved-996",
-        b"temper-reserved-997",
-        b"temper-reserved-998",
-        b"temper-reserved-999",
+        b"temper-rail-chat",
+        b"temper-new-chat-sheet",
+        b"temper-new-chat-prompt",
+        b"temper-new-chat-foot",
+        b"temper-how-optional",
+        b"temper-how-kicker",
+        b"temper-reserved-1002",
+        b"temper-reserved-1003",
+        b"temper-reserved-1004",
+        b"temper-reserved-1005",
+        b"temper-reserved-1006",
+        b"temper-reserved-1007",
+        b"temper-reserved-1008",
+        b"temper-reserved-1009",
+        b"temper-reserved-1010",
+        b"temper-reserved-1011",
+        b"temper-reserved-1012",
+        b"temper-reserved-1013",
+        b"temper-reserved-1014",
+        b"temper-reserved-1015",
+        b"temper-reserved-1016",
+        b"temper-reserved-1017",
+        b"temper-reserved-1018",
+        b"temper-reserved-1019",
+        b"temper-catalogue-layout",
+        b"temper-catalogue-tabs",
+        b"temper-catalogue-tab",
+        b"temper-catalogue-selected",
+        b"temper-catalogue-pane",
+        b"temper-catalogue-muted",
+        b"temper-catalogue-removed",
+        b"temper-catalogue-pill",
+        b"temper-catalogue-line",
+        b"temper-catalogue-pane-head",
+        b"temper-catalogue-acts",
+        b"temper-catalogue-quiet",
+        b"temper-reserved-1032",
+        b"temper-catalogue-gallery",
+        b"temper-catalogue-gallery-row",
+        b"temper-catalogue-name",
+        b"temper-catalogue-foot",
+        b"temper-catalogue-foot-acts",
+        b"temper-catalogue-status",
+        b"temper-catalogue-note",
+        b"temper-catalogue-guard",
+        b"temper-reserved-1041",
+        b"temper-reserved-1042",
+        b"temper-reserved-1043",
+        b"temper-reserved-1044",
+        b"temper-reserved-1045",
+        b"temper-reserved-1046",
+        b"temper-reserved-1047",
+        b"temper-reserved-1048",
+        b"temper-reserved-1049",
+        b"temper-reserved-1050",
+        b"temper-reserved-1051",
+        b"temper-reserved-1052",
+        b"temper-reserved-1053",
+        b"temper-reserved-1054",
+        b"temper-reserved-1055",
+        b"temper-reserved-1056",
+        b"temper-reserved-1057",
+        b"temper-reserved-1058",
+        b"temper-reserved-1059",
+        b"temper-reserved-1060",
+        b"temper-reserved-1061",
+        b"temper-reserved-1062",
+        b"temper-reserved-1063",
+        b"temper-reserved-1064",
+        b"temper-reserved-1065",
+        b"temper-reserved-1066",
+        b"temper-reserved-1067",
+        b"temper-reserved-1068",
+        b"temper-reserved-1069",
+        b"temper-way-rail",
+        b"temper-way-rail-figure",
+        b"temper-way-rail-stops",
+        b"temper-way-rail-disclosure",
+        b"temper-way-rail-card",
+        b"temper-way-rail-who",
+        b"temper-way-rail-line",
+        b"temper-way-rail-facts",
+        b"temper-way-rail-key",
+        b"temper-way-rail-key-model",
+        b"temper-way-rail-key-person",
+        b"temper-way-rail-key-code",
+        b"temper-way-rail-hint",
+        b"temper-way-rail-axis",
+        b"temper-way-rail-axis-top",
+        b"temper-way-rail-road",
+        b"temper-way-rail-fade-top",
+        b"temper-way-rail-fade-base",
+        b"temper-way-rail-band",
+        b"temper-way-rail-band-words",
+        b"temper-way-rail-stop",
+        b"temper-way-rail-hit",
+        b"temper-way-rail-mark",
+        b"temper-way-rail-person",
+        b"temper-way-rail-model",
+        b"temper-way-rail-code",
+        b"temper-way-rail-needed",
+        b"temper-way-rail-bar",
+        b"temper-way-rail-final",
+        b"temper-way-rail-words",
+        b"temper-way-rail-over",
+        b"temper-way-rail-gather",
+        b"temper-way-rail-many",
+        b"temper-way-rail-join-builds",
+        b"temper-way-rail-join-goals",
+        b"temper-way-rail-many-gathered",
+        b"temper-way-rail-join-builds-gathered",
+        // Marks added by the browser's rail replay.
+        b"temper-way-rail-trail",
+        b"temper-way-rail-dot",
+        b"temper-reserved-1109",
+        b"temper-reserved-1110",
+        b"temper-reserved-1111",
+        b"temper-reserved-1112",
+        b"temper-reserved-1113",
+        b"temper-reserved-1114",
+        b"temper-reserved-1115",
+        b"temper-reserved-1116",
+        b"temper-reserved-1117",
+        b"temper-reserved-1118",
+        b"temper-reserved-1119",
+        b"temper-reserved-1120",
+        b"temper-reserved-1121",
+        b"temper-reserved-1122",
+        b"temper-reserved-1123",
+        b"temper-reserved-1124",
+        b"temper-reserved-1125",
+        b"temper-reserved-1126",
+        b"temper-reserved-1127",
+        b"temper-reserved-1128",
+        b"temper-reserved-1129",
         b"temper-flight-rows",
         b"temper-flight-line",
         b"temper-flight-tag",
@@ -2533,40 +2664,109 @@ pub const OUTPUT_STDERR: Style = Style { owner: owner(), token: 993 };
 pub const OUTPUT_GAP: Style = Style { owner: owner(), token: 994 };
 pub const OUTPUT_END: Style = Style { owner: owner(), token: 995 };
 
-// Work’s compact In flight lines (temper/docs/design/client/pages/work.md, 1).
-pub const FLIGHT_ROWS: Style = Style { owner: owner(), token: 1000 };
-pub const FLIGHT_LINE: Style = Style { owner: owner(), token: 1001 };
-pub const FLIGHT_TAG: Style = Style { owner: owner(), token: 1002 };
-pub const FLIGHT_NAME: Style = Style { owner: owner(), token: 1003 };
-pub const FLIGHT_LINK: Style = Style { owner: owner(), token: 1004 };
-pub const FLIGHT_REDS: Style = Style { owner: owner(), token: 1005 };
-pub const FLIGHT_BAR: Style = Style { owner: owner(), token: 1006 };
-pub const FLIGHT_SEGMENTS: Style = Style { owner: owner(), token: 1007 };
-pub const FLIGHT_SHARE: Style = Style { owner: owner(), token: 1008 };
-pub const FLIGHT_DONE: Style = Style { owner: owner(), token: 1009 };
-pub const FLIGHT_LIVE: Style = Style { owner: owner(), token: 1010 };
-pub const FLIGHT_WAITING: Style = Style { owner: owner(), token: 1011 };
-pub const FLIGHT_REST: Style = Style { owner: owner(), token: 1012 };
-pub const FLIGHT_COUNT: Style = Style { owner: owner(), token: 1013 };
-pub const FLIGHT_STATE: Style = Style { owner: owner(), token: 1014 };
-pub const FLIGHT_SIGNAL: Style = Style { owner: owner(), token: 1015 };
-pub const FLIGHT_GOOD: Style = Style { owner: owner(), token: 1016 };
-pub const FLIGHT_MUTED: Style = Style { owner: owner(), token: 1017 };
-pub const FLIGHT_DETAIL: Style = Style { owner: owner(), token: 1018 };
-pub const FLIGHT_MARK: Style = Style { owner: owner(), token: 1019 };
+/// To begin and the terminal-first New chat sheet (client/pages/home-to-begin.md, 1).
+pub const RAIL_CHAT: Style = Style { owner: owner(), token: 996 };
+pub const NEW_CHAT_SHEET: Style = Style { owner: owner(), token: 997 };
+pub const NEW_CHAT_PROMPT: Style = Style { owner: owner(), token: 998 };
+pub const NEW_CHAT_FOOT: Style = Style { owner: owner(), token: 999 };
+pub const HOW_OPTIONAL: Style = Style { owner: owner(), token: 1000 };
+pub const HOW_KICKER: Style = Style { owner: owner(), token: 1001 };
 
-pub const WORK_DAY_CHART: Style = Style { owner: owner(), token: 1020 };
-pub const WORK_DAY_HOURS: Style = Style { owner: owner(), token: 1021 };
-pub const WORK_DAY_HOUR: Style = Style { owner: owner(), token: 1022 };
-pub const WORK_DAY_LABELS: Style = Style { owner: owner(), token: 1023 };
-pub const WORK_DAY_LABEL: Style = Style { owner: owner(), token: 1024 };
-pub const WORK_DAY_ROW: Style = Style { owner: owner(), token: 1025 };
-pub const WORK_DAY_TIME: Style = Style { owner: owner(), token: 1026 };
-pub const WORK_DAY_CHECK: Style = Style { owner: owner(), token: 1027 };
-pub const WORK_DAY_TITLE: Style = Style { owner: owner(), token: 1028 };
-pub const WORK_DAY_MILESTONE: Style = Style { owner: owner(), token: 1029 };
-pub const WORK_DAY_COMMIT: Style = Style { owner: owner(), token: 1030 };
-pub const WORK_DAY_FOLD: Style = Style { owner: owner(), token: 1031 };
+// Choosing ways (temper/docs/design/client/web/look-settings.md, 1).
+pub const CATALOGUE_LAYOUT: Style = Style { owner: owner(), token: 1020 };
+pub const CATALOGUE_TABS: Style = Style { owner: owner(), token: 1021 };
+pub const CATALOGUE_TAB: Style = Style { owner: owner(), token: 1022 };
+pub const CATALOGUE_SELECTED: Style = Style { owner: owner(), token: 1023 };
+pub const CATALOGUE_PANE: Style = Style { owner: owner(), token: 1024 };
+pub const CATALOGUE_MUTED: Style = Style { owner: owner(), token: 1025 };
+pub const CATALOGUE_REMOVED: Style = Style { owner: owner(), token: 1026 };
+pub const CATALOGUE_PILL: Style = Style { owner: owner(), token: 1027 };
+pub const CATALOGUE_LINE: Style = Style { owner: owner(), token: 1028 };
+pub const CATALOGUE_PANE_HEAD: Style = Style { owner: owner(), token: 1029 };
+pub const CATALOGUE_ACTS: Style = Style { owner: owner(), token: 1030 };
+pub const CATALOGUE_QUIET: Style = Style { owner: owner(), token: 1031 };
+pub const CATALOGUE_GALLERY: Style = Style { owner: owner(), token: 1033 };
+pub const CATALOGUE_GALLERY_ROW: Style = Style { owner: owner(), token: 1034 };
+pub const CATALOGUE_NAME: Style = Style { owner: owner(), token: 1035 };
+pub const CATALOGUE_FOOT: Style = Style { owner: owner(), token: 1036 };
+pub const CATALOGUE_FOOT_ACTS: Style = Style { owner: owner(), token: 1037 };
+pub const CATALOGUE_STATUS: Style = Style { owner: owner(), token: 1038 };
+pub const CATALOGUE_NOTE: Style = Style { owner: owner(), token: 1039 };
+pub const CATALOGUE_GUARD: Style = Style { owner: owner(), token: 1040 };
+
+// The ways rail (temper/docs/design/client/web/look-settings.md, 1).
+pub const WAY_RAIL: Style = Style { owner: owner(), token: 1070 };
+pub const WAY_RAIL_FIGURE: Style = Style { owner: owner(), token: 1071 };
+pub const WAY_RAIL_STOPS: Style = Style { owner: owner(), token: 1072 };
+pub const WAY_RAIL_DISCLOSURE: Style = Style { owner: owner(), token: 1073 };
+pub const WAY_RAIL_CARD: Style = Style { owner: owner(), token: 1074 };
+pub const WAY_RAIL_WHO: Style = Style { owner: owner(), token: 1075 };
+pub const WAY_RAIL_LINE: Style = Style { owner: owner(), token: 1076 };
+pub const WAY_RAIL_FACTS: Style = Style { owner: owner(), token: 1077 };
+pub const WAY_RAIL_KEY: Style = Style { owner: owner(), token: 1078 };
+pub const WAY_RAIL_KEY_MODEL: Style = Style { owner: owner(), token: 1079 };
+pub const WAY_RAIL_KEY_PERSON: Style = Style { owner: owner(), token: 1080 };
+pub const WAY_RAIL_KEY_CODE: Style = Style { owner: owner(), token: 1081 };
+pub const WAY_RAIL_HINT: Style = Style { owner: owner(), token: 1082 };
+pub const WAY_RAIL_AXIS: Style = Style { owner: owner(), token: 1083 };
+pub const WAY_RAIL_AXIS_TOP: Style = Style { owner: owner(), token: 1084 };
+pub const WAY_RAIL_ROAD: Style = Style { owner: owner(), token: 1085 };
+pub const WAY_RAIL_FADE_TOP: Style = Style { owner: owner(), token: 1086 };
+pub const WAY_RAIL_FADE_BASE: Style = Style { owner: owner(), token: 1087 };
+pub const WAY_RAIL_BAND: Style = Style { owner: owner(), token: 1088 };
+pub const WAY_RAIL_BAND_WORDS: Style = Style { owner: owner(), token: 1089 };
+pub const WAY_RAIL_STOP: Style = Style { owner: owner(), token: 1090 };
+pub const WAY_RAIL_HIT: Style = Style { owner: owner(), token: 1091 };
+pub const WAY_RAIL_MARK: Style = Style { owner: owner(), token: 1092 };
+pub const WAY_RAIL_PERSON: Style = Style { owner: owner(), token: 1093 };
+pub const WAY_RAIL_MODEL: Style = Style { owner: owner(), token: 1094 };
+pub const WAY_RAIL_CODE: Style = Style { owner: owner(), token: 1095 };
+pub const WAY_RAIL_NEEDED: Style = Style { owner: owner(), token: 1096 };
+pub const WAY_RAIL_BAR: Style = Style { owner: owner(), token: 1097 };
+pub const WAY_RAIL_FINAL: Style = Style { owner: owner(), token: 1098 };
+pub const WAY_RAIL_WORDS: Style = Style { owner: owner(), token: 1099 };
+pub const WAY_RAIL_OVER: Style = Style { owner: owner(), token: 1100 };
+pub const WAY_RAIL_GATHER: Style = Style { owner: owner(), token: 1101 };
+pub const WAY_RAIL_MANY: Style = Style { owner: owner(), token: 1102 };
+pub const WAY_RAIL_JOIN_BUILDS: Style = Style { owner: owner(), token: 1103 };
+pub const WAY_RAIL_JOIN_GOALS: Style = Style { owner: owner(), token: 1104 };
+pub const WAY_RAIL_MANY_GATHERED: Style = Style { owner: owner(), token: 1105 };
+pub const WAY_RAIL_JOIN_BUILDS_GATHERED: Style = Style { owner: owner(), token: 1106 };
+
+// Work’s compact In flight lines (temper/docs/design/client/pages/work.md, 1).
+pub const FLIGHT_ROWS: Style = Style { owner: owner(), token: 1130 };
+pub const FLIGHT_LINE: Style = Style { owner: owner(), token: 1131 };
+pub const FLIGHT_TAG: Style = Style { owner: owner(), token: 1132 };
+pub const FLIGHT_NAME: Style = Style { owner: owner(), token: 1133 };
+pub const FLIGHT_LINK: Style = Style { owner: owner(), token: 1134 };
+pub const FLIGHT_REDS: Style = Style { owner: owner(), token: 1135 };
+pub const FLIGHT_BAR: Style = Style { owner: owner(), token: 1136 };
+pub const FLIGHT_SEGMENTS: Style = Style { owner: owner(), token: 1137 };
+pub const FLIGHT_SHARE: Style = Style { owner: owner(), token: 1138 };
+pub const FLIGHT_DONE: Style = Style { owner: owner(), token: 1139 };
+pub const FLIGHT_LIVE: Style = Style { owner: owner(), token: 1140 };
+pub const FLIGHT_WAITING: Style = Style { owner: owner(), token: 1141 };
+pub const FLIGHT_REST: Style = Style { owner: owner(), token: 1142 };
+pub const FLIGHT_COUNT: Style = Style { owner: owner(), token: 1143 };
+pub const FLIGHT_STATE: Style = Style { owner: owner(), token: 1144 };
+pub const FLIGHT_SIGNAL: Style = Style { owner: owner(), token: 1145 };
+pub const FLIGHT_GOOD: Style = Style { owner: owner(), token: 1146 };
+pub const FLIGHT_MUTED: Style = Style { owner: owner(), token: 1147 };
+pub const FLIGHT_DETAIL: Style = Style { owner: owner(), token: 1148 };
+pub const FLIGHT_MARK: Style = Style { owner: owner(), token: 1149 };
+
+pub const WORK_DAY_CHART: Style = Style { owner: owner(), token: 1150 };
+pub const WORK_DAY_HOURS: Style = Style { owner: owner(), token: 1151 };
+pub const WORK_DAY_HOUR: Style = Style { owner: owner(), token: 1152 };
+pub const WORK_DAY_LABELS: Style = Style { owner: owner(), token: 1153 };
+pub const WORK_DAY_LABEL: Style = Style { owner: owner(), token: 1154 };
+pub const WORK_DAY_ROW: Style = Style { owner: owner(), token: 1155 };
+pub const WORK_DAY_TIME: Style = Style { owner: owner(), token: 1156 };
+pub const WORK_DAY_CHECK: Style = Style { owner: owner(), token: 1157 };
+pub const WORK_DAY_TITLE: Style = Style { owner: owner(), token: 1158 };
+pub const WORK_DAY_MILESTONE: Style = Style { owner: owner(), token: 1159 };
+pub const WORK_DAY_COMMIT: Style = Style { owner: owner(), token: 1160 };
+pub const WORK_DAY_FOLD: Style = Style { owner: owner(), token: 1161 };
 
 #[cfg(test)]
 mod tests {

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xef, 0xcd, 0x4d, 0x90, 0x3c, 0x2f, 0xaf, 0x61, 0xc8, 0xab, 0xbb, 0x3d, 0x13, 0x5d, 0x77, 0x03, 0xea, 0x00, 0x7f,
-    0x5b, 0xe0, 0xbb, 0xfc, 0xe1, 0x74, 0x29, 0xd6, 0xf4, 0x54, 0xab, 0xe2, 0xea,
+    0x9f, 0xed, 0x6d, 0x3f, 0xb4, 0xa5, 0xad, 0x00, 0x80, 0x3f, 0x03, 0x2f, 0x56, 0x89, 0x1b, 0xc4, 0x11, 0x1d, 0xda,
+    0x2b, 0x19, 0x63, 0xdb, 0x60, 0xbb, 0x35, 0xd8, 0x45, 0x26, 0x68, 0xb7, 0x15,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5666,6 +5666,7 @@ pub mod paths {
     pub const DOT_TEMPER_REVISION_HOME: Path = Path::new("DotTemperRevision.home");
     pub const DOT_TEMPER_REVISION_COMMIT: Path = Path::new("DotTemperRevision.commit");
     pub const DOT_TEMPER_REVISION_METHOD: Path = Path::new("DotTemperRevision.method");
+    pub const DOT_TEMPER_REVISION_DELIVERY_HOOK: Path = Path::new("DotTemperRevision.delivery_hook");
     pub const DOT_TEMPER_REVISION_FILES: Path = Path::new("DotTemperRevision.files");
     pub const DOT_TEMPER_REVISION_OBSERVED: Path = Path::new("DotTemperRevision.observed");
     pub const DOT_TEMPER_REVISION_REFUSED: Path = Path::new("DotTemperRevision.refused");
@@ -50989,6 +50990,7 @@ pub struct DotTemperRevision {
     pub home: Repository,
     pub commit: Option<[u8; 32]>,
     pub method: bool,
+    pub delivery_hook: bool,
     pub files: List<DotTemperFile>,
     pub observed: u64,
     pub refused: Option<DotTemperRefusal>,
@@ -51003,16 +51005,17 @@ impl DotTemperRevision {
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 3 },
         skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("DotTemperFile"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, dot_temper_revision_files), item: 6, size: size_of::<DotTemperFile>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, dot_temper_revision_files), item: 7, size: size_of::<DotTemperFile>() },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("DotTemperRefusal"),
-        skein_codec::bounds::Node::Option { item: 9 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 8, 10] },
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 8, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 110;
+    pub const ENCODED_AT_ZERO: u64 = 111;
 }
 
 impl Record for DotTemperRevision {
@@ -51042,6 +51045,7 @@ impl Record for DotTemperRevision {
         field::write(field::Nested, &self.home, limits, out, paths::DOT_TEMPER_REVISION_HOME)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.commit, limits, out, paths::DOT_TEMPER_REVISION_COMMIT)?;
         field::write(field::Boolean, &self.method, limits, out, paths::DOT_TEMPER_REVISION_METHOD)?;
+        field::write(field::Boolean, &self.delivery_hook, limits, out, paths::DOT_TEMPER_REVISION_DELIVERY_HOOK)?;
         field::write(field::Sequence { limit: limits.dot_temper_revision_files.min(CEILINGS.dot_temper_revision_files), minimum: 8, item: field::Nested }, &self.files, limits, out, paths::DOT_TEMPER_REVISION_FILES)?;
         field::write(field::U64, &self.observed, limits, out, paths::DOT_TEMPER_REVISION_OBSERVED)?;
         field::write(field::Optional { item: field::Nested }, &self.refused, limits, out, paths::DOT_TEMPER_REVISION_REFUSED)?;
@@ -51055,6 +51059,7 @@ impl Record for DotTemperRevision {
             home: field::read(field::Nested, limits, reader, paths::DOT_TEMPER_REVISION_HOME)?,
             commit: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::DOT_TEMPER_REVISION_COMMIT)?,
             method: field::read(field::Boolean, limits, reader, paths::DOT_TEMPER_REVISION_METHOD)?,
+            delivery_hook: field::read(field::Boolean, limits, reader, paths::DOT_TEMPER_REVISION_DELIVERY_HOOK)?,
             files: field::read(field::Sequence { limit: limits.dot_temper_revision_files.min(CEILINGS.dot_temper_revision_files), minimum: 8, item: field::Nested }, limits, reader, paths::DOT_TEMPER_REVISION_FILES)?,
             observed: field::read(field::U64, limits, reader, paths::DOT_TEMPER_REVISION_OBSERVED)?,
             refused: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DOT_TEMPER_REVISION_REFUSED)?,

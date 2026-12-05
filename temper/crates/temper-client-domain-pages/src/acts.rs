@@ -185,6 +185,8 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::WaysEdit { .. }
         | Act::Home(_)
         | Act::SkipToBegin
+        | Act::OpenNewChatSheet { .. }
+        | Act::CloseNewChatSheet
         | Act::RetryPlayground
         | Act::Playground
         | Act::Suggest { .. }

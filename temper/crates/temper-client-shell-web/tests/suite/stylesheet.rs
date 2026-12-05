@@ -864,6 +864,23 @@ fn home_writing_stops_the_pulse_and_spin_under_reduced_motion() {
 }
 
 #[test]
+fn settings_rail_hides_on_phones_and_leaves_a_whole_trail_without_motion() {
+    let phone = media_blocks("@media (max-width: 760px)");
+    assert!(phone.iter().any(|body| property_values_in(body, ".temper-way-rail", "display") == ["none"]));
+    let reduced = media_blocks("@media (prefers-reduced-motion: reduce)");
+    assert!(reduced.iter().any(|body| {
+        property_values_in(body, ".temper-way-rail-figure[data-drawn] > svg .temper-way-rail-road", "stroke-width")
+            == ["3"]
+            && property_values_in(body, ".temper-way-rail-dot", "display") == ["none"]
+            && property_values_in(body, ".temper-way-rail-stop[data-rail-lit] .temper-way-rail-mark", "transform")
+                == ["none"]
+    }));
+    assert_eq!(property_values(".temper-way-rail-card", "width"), ["340px"]);
+    assert_eq!(property_values(".temper-way-rail-card:popover-open", "position"), ["fixed"]);
+    assert!(CSS.contains("[data-rail-focus]) .temper-way-rail-hit {"));
+}
+
+#[test]
 fn phone_keeps_the_work_landing_chart_time_and_title_but_hides_the_suffix_and_commit() {
     let phone = media_blocks("@media (width < 760px)")
         .into_iter()

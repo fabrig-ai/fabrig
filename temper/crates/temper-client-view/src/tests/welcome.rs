@@ -1966,6 +1966,24 @@ fn ready_creates_and_selects_an_empty_project_while_the_playground_read_is_out()
             ended: c::EndedGroup::Rows { rows: skein_lib::List::uncapped(), after: None, cut: false },
         },
     };
+    let ways = pages::project_ways::watch(77, &f::domain_limits().forge).expect("the new project's ways subject");
+    let watch = out
+        .iter()
+        .find_map(|request| {
+            if let d::Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
+            } = request
+                && *subject == ways
+            {
+                Some(*watch)
+            } else {
+                None
+            }
+        })
+        .expect("Home opens the new project's ways");
+    let mut panel = f::home::starter_ways(false);
+    panel.project = 77;
+    f::home::deliver_ways(&mut root, watch, &panel);
     super::home::settle_home(&mut root, &mut out, None, Some(&chats), None);
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
         node(view.tree(), Role::Heading { level: 1 }, "My project is ready.");

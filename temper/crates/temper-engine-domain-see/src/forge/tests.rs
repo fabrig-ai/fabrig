@@ -182,6 +182,7 @@ fn see_areas_lists_file_owners_and_writes_kind_14_for_a_landing() {
         number: 4,
         commit: Some(COMMIT),
         method: true,
+        delivery_hook: false,
         files: Box::new([DotTemperFile {
             path: AREAS_TOML.into(),
             bytes: b"[[areas]]\nname = 'store'\nwords = 'Current store'\n[[areas]]\nname = 'ci'\nwords = 'Checks'\n"

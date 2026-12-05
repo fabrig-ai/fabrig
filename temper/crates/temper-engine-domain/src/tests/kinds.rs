@@ -2526,6 +2526,7 @@ fn setting_home_revision(
         number: revision.number,
         commit: Some(revision.commit),
         method: true,
+        delivery_hook: false,
         files: Box::new([forge::DotTemperFile { path: path.into(), bytes: file.into() }]),
         observed: revision.number,
         refused: None,

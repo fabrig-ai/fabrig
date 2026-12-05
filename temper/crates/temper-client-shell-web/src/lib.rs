@@ -16,6 +16,8 @@ use skein_ui_web::{
 };
 #[cfg(target_arch = "wasm32")]
 use std::{cell::RefCell, rc::Rc};
+#[cfg(any(test, target_arch = "wasm32"))]
+mod catalogue;
 #[cfg(target_arch = "wasm32")]
 mod focus;
 pub mod host;
@@ -31,6 +33,8 @@ pub mod records;
 mod reload;
 #[cfg(any(target_arch = "wasm32", test))]
 mod viewport;
+#[cfg(any(target_arch = "wasm32", test))]
+mod ways_rail;
 
 /// Path to the browser bundle's first stylesheet.
 pub const MAIN_CSS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/temper.css");
@@ -86,6 +90,7 @@ pub struct Shell<P: ShellPlatform> {
     heading_focus: focus::HeadingFocus,
     viewport: Option<host::Viewport>,
     tasks_viewport: viewport::Tasks,
+    ways_rail: ways_rail::Rail,
 }
 #[cfg(target_arch = "wasm32")]
 pub trait ShellPlatform: platform::Platform {
@@ -162,19 +167,16 @@ fn start_signed_in(settings: internal::Internal) {
         .query_selector("meta[name=\"temper-sign-in\"]")
         .expect("sign-in selector")
         .and_then(|meta| meta.get_attribute("content"))
-        .map(|content| {
-            let origin = window.location().origin().expect("origin");
-            (content, origin)
-        });
-    let parsed_ways = ways.as_ref().map_or(temper_client_view::sign_in::Ways::NONE, |(content, origin)| {
-        temper_client_view::sign_in::Ways::parse(content, origin.as_bytes())
-    });
+        .unwrap_or_default();
+    let origin = window.location().origin().expect("origin");
+    let parsed_ways = temper_client_view::sign_in::Ways::parse(&ways, origin.as_bytes());
     let record_content = document
         .query_selector("meta[name=\"temper-record\"]")
         .expect("record selector")
         .and_then(|meta| meta.get_attribute("content"));
     let record = settings.recording(record_content.as_deref());
     let mount = document.get_element_by_id("app").expect("bundle mount");
+    catalogue::install(&document);
     let facts = platform::facts();
     let path = window.location().pathname().expect("path") + &window.location().search().expect("query");
     #[cfg(debug_assertions)]
@@ -208,7 +210,7 @@ fn start_signed_in(settings: internal::Internal) {
             wall: facts.wall,
             primary: facts.primary,
             zone_minutes: facts.offset,
-            ways: ways.map(|(content, origin)| (content.into_bytes().into(), origin.into_bytes().into())),
+            ways: Some((ways.into_bytes().into(), origin.into_bytes().into())),
             forges,
             path: path.as_bytes().into(),
             secret: secret.clone(),
@@ -275,6 +277,7 @@ impl<P: ShellPlatform> Shell<P> {
             heading_focus: focus::HeadingFocus::new(),
             viewport: None,
             tasks_viewport: viewport::Tasks::default(),
+            ways_rail: ways_rail::Rail::default(),
         }
     }
     /// The page's platform, for its frame's controls and figures.
@@ -283,6 +286,7 @@ impl<P: ShellPlatform> Shell<P> {
     }
     /// Ends this page's platform and its timer before a fresh life starts.
     pub fn end(&mut self) {
+        self.ways_rail.clear();
         self.platform.end(&mut self.timer);
     }
     /// One inbox turn: carry every report's duties, then draw if shown (client/web/shell.md, 1).
@@ -371,6 +375,7 @@ impl<P: ShellPlatform> Shell<P> {
         let viewport = self.patch(&ops);
         let document = web_sys::window().expect("window").document().expect("document");
         forge_links(&document);
+        self.ways_rail.sync(&document);
         self.finish(Some((&ops, viewport)), now);
     }
 
@@ -378,11 +383,14 @@ impl<P: ShellPlatform> Shell<P> {
         let viewport = self.viewport.take().unwrap_or(host::Viewport::Restore);
         let plan = self.tasks_viewport.paint(self.host.task_frame());
         let correction = viewport::web::Correction::sample(plan.motion);
+        let document = web_sys::window().expect("window").document().expect("document");
+        let had_tab_focus = catalogue::has_tab_focus(&document);
         if matches!(viewport, host::Viewport::Keep | host::Viewport::InPlace) {
             self.dom.apply_keeping_scroll(ops);
         } else {
             self.dom.apply(ops);
         }
+        catalogue::patched(&document, had_tab_focus);
         viewport::web::Patched { viewport, ready: plan.ready, correction }
     }
     /// The host's report, or none for the shell's recording marks and saves; the timer told it fired.

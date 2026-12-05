@@ -638,6 +638,52 @@ fn revision_keeps_last_good_and_retries_only_unread_trees() {
 }
 
 #[test]
+fn a_home_revision_moves_on_delivery_hook_presence_alone() {
+    const DELIVER: &[u8] = b".temper/hooks/deliver";
+    let mut w = World::new(6, vec![file(WAYS, GOOD)]);
+    let first = w.tip();
+    w.restore_home();
+    w.trigger(Some(first));
+    w.settle();
+    let absent = w.revision().clone();
+    assert!(!absent.delivery_hook);
+
+    let present = w.advance(DELIVER, b"not read");
+    w.trigger(Some(present));
+    w.settle();
+    let good = w.revision().clone();
+    assert_eq!(
+        (good.delivery_hook, good.number, good.commit, &good.files),
+        (true, absent.number + 1, Some(present), &absent.files)
+    );
+
+    w.reset(REPO, BRANCH, first);
+    let bad = w.advance(
+        WAYS,
+        b"format = 2
+",
+    );
+    w.trigger(Some(bad));
+    w.settle();
+    let refused = w.revision();
+    assert_eq!(
+        (refused.delivery_hook, refused.number, refused.commit, &refused.files),
+        (true, good.number, good.commit, &good.files)
+    );
+    assert_eq!(refused.refused.as_ref().unwrap().commit, Some(bad));
+
+    w.reset(REPO, BRANCH, first);
+    w.trigger(Some(first));
+    w.settle();
+    let removed = w.revision();
+    assert_eq!(
+        (removed.delivery_hook, removed.number, removed.commit, &removed.files),
+        (false, good.number + 1, Some(first), &good.files)
+    );
+    assert!(removed.refused.is_none());
+}
+
+#[test]
 fn too_many_ci_gates_leave_the_last_good_home_revision() {
     use super::ci_checks::{GATE_A, GATE_B};
     use temper_protocol_temper_dir::CI_TOML;
@@ -737,6 +783,7 @@ fn restart_coalesces_triggers_and_drops_stale_or_retired_home_answers() {
         home: REPO,
         commit: Some(first),
         method: true,
+        delivery_hook: false,
         files: Box::new([DotTemperFile { path: WAYS.into(), bytes: GOOD.into() }]),
         observed: 83,
         refused: None,
@@ -761,7 +808,7 @@ fn restart_coalesces_triggers_and_drops_stale_or_retired_home_answers() {
     w.trigger(Some(latest));
     let (call, repository, read) = w.next().unwrap();
     let result = w.answer_for(repository, &read);
-    let protected = DotTemperRevision { observed: 87, ..w.revision().clone() };
+    let protected = DotTemperRevision { observed: 87, delivery_hook: true, ..w.revision().clone() };
     w.event(Event::Restore { record: Stored::DotTemperRevision(protected.clone()) });
     let count = w.saved.len();
     w.answer(call, result);
@@ -945,6 +992,7 @@ fn an_unreadable_retained_area_file_falls_back_and_is_reported_once() {
         home: REPO,
         commit: Some(commit),
         method: true,
+        delivery_hook: false,
         files: Box::new([DotTemperFile { path: PATH.into(), bytes: BAD.into() }]),
         observed: 1,
         refused: None,

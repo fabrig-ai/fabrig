@@ -2494,6 +2494,7 @@ pub struct DotTemperRevision {
     pub home: skein_forge::api::Repository,
     pub commit: Option<skein_forge::api::Commit>,
     pub method: bool,
+    pub delivery_hook: bool,
     pub files: Box<[DotTemperFile]>,
     pub observed: u64,
     pub refused: Option<DotTemperRefusal>,

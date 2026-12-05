@@ -230,6 +230,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             home: REPO,
             commit: Some([1; 32]),
             method: false,
+            delivery_hook: false,
             files: Box::new([]),
             observed: 1,
             refused: None,

@@ -24,7 +24,8 @@ const ONE: u32 = 1;
 // The chats' two handles and the project watch.
 // The ordered repository fixture holds three adoptions on its lower forge.
 const REPOSITORIES: u32 = 3;
-// Home has two independently completed steps (client/pages/README.md).
+// To begin has three independently completed steps (client/pages/home-to-begin.md, 1).
+const THREE_STEPS: u8 = 3;
 const TWO_STEPS: u8 = 2;
 const ONE_STEP: u8 = 1;
 const NO_STEPS: u8 = 0;
@@ -50,6 +51,7 @@ fn opened(out: &Queue<Request>, subject: &Watchable) -> Option<Token> {
 struct Fixture {
     root: Domain,
     settings: Token,
+    ways: Token,
     live: Token,
     closed: Token,
     forges: Token,
@@ -62,7 +64,7 @@ struct Fixture {
     summary: Token,
 }
 fn open_home_watches(f: &mut Fixture) {
-    for watch in [f.status, f.live, f.inbox, f.summary] {
+    for watch in [f.status, f.live, f.inbox, f.summary, f.ways] {
         up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
     }
 }
@@ -127,6 +129,7 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
         Fixture {
             root,
             settings,
+            ways: opened(&out, &project_ways::watch(f::PROJECT, &limits.forge).unwrap()).unwrap(),
             live: live.unwrap(),
             closed: closed.unwrap(),
             forges,
@@ -251,35 +254,36 @@ fn refusal() -> jig_client::Outcome {
     }))
 }
 #[test]
-fn the_two_steps_count_only_what_is_left() {
-    for (configured, repository, left) in [
-        (false, Repository::None, TWO_STEPS),
-        (true, Repository::None, ONE_STEP),
-        (false, Repository::In { owner: b"work".as_slice().into(), name: b"hello".as_slice().into() }, ONE_STEP),
-        (true, Repository::In { owner: b"work".as_slice().into(), name: b"hello".as_slice().into() }, NO_STEPS),
-        (true, Repository::Unknown, ONE_STEP),
-        (true, Repository::Add { forge: FORGE }, ONE_STEP),
-        (true, Repository::Adopting(first()), ONE_STEP),
-        (true, Repository::Offer { first: first(), refused: None }, ONE_STEP),
-        (true, Repository::GitHub { account: None }, ONE_STEP),
+fn the_three_steps_count_only_what_is_left() {
+    let in_project = || Repository::In { owner: b"work".as_slice().into(), name: b"hello".as_slice().into() };
+    for (chat, ways, repository, left) in [
+        (false, false, Repository::None, THREE_STEPS),
+        (false, true, Repository::None, TWO_STEPS),
+        (true, false, in_project(), ONE_STEP),
+        (false, true, in_project(), ONE_STEP),
+        (true, true, in_project(), NO_STEPS),
+        (true, true, Repository::Unknown, ONE_STEP),
+        (true, true, Repository::Add { forge: FORGE }, ONE_STEP),
+        (true, true, Repository::Adopting(first()), ONE_STEP),
+        (true, true, Repository::Offer { first: first(), refused: None }, ONE_STEP),
+        (true, true, Repository::GitHub { account: None }, ONE_STEP),
     ] {
-        assert_eq!(
-            Facts {
-                decided: None,
-                latest: home::LatestEvents::empty(),
-                landed: None,
-                configured,
-                repository,
-                mode: home::Mode::Brief,
-                refreshing_from: None,
-                delivered: true,
-                skip: Skip::NotSkipped,
-                skip_refused: false,
-                status: home::Status::Unknown,
-            }
-            .left(),
-            left
-        );
+        let facts = Facts {
+            decided: None,
+            latest: home::LatestEvents::empty(),
+            landed: None,
+            chat: Some(chat),
+            ways: Some(ways),
+            offered: 0,
+            repository,
+            mode: home::Mode::Brief,
+            refreshing_from: None,
+            delivered: true,
+            skip: Skip::NotSkipped,
+            skip_refused: false,
+            status: home::Status::Unknown,
+        };
+        assert_eq!(facts.left(), left);
     }
 }
 fn shown_ways(project: u32, writing: Option<w::WaysWriting>, own_ways: bool) -> project_ways::State {
@@ -367,58 +371,34 @@ fn another_projects_document_does_not_count_for_the_ways_step() {
 }
 
 #[test]
-fn settings_are_configured_only_after_a_change_is_delivered() {
+fn old_settings_revisions_do_not_complete_the_chat_or_ways_step() {
     let mut f = fixture();
-    assert!(!home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured, "undelivered");
-    settings(&mut f, c::SettingFollows::Default);
-    assert!(!home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured, "defaults");
-    let before = pages::shown(f.root.pages());
-    settings(&mut f, c::SettingFollows::Change);
-    assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured);
-    assert!(pages::shown(f.root.pages()) > before, "a settings change redraws Home");
-}
-#[test]
-fn refused_and_ended_settings_are_not_configured() {
-    for end in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded] {
-        let mut f = fixture();
-        settings(&mut f, c::SettingFollows::Change);
-        up(&mut f.root, Up::WatchEnded { watch: f.settings, end });
-        assert!(!home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured, "{end:?}");
+    ready(&mut f);
+    for follows in [c::SettingFollows::Default, c::SettingFollows::Change] {
+        settings(&mut f, follows);
+        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+        assert_eq!((facts.chat, facts.ways), (Some(false), Some(false)));
+        assert_eq!(facts.left(), THREE_STEPS);
     }
 }
-#[test]
-fn only_the_projects_own_application_change_marks_the_way_of_working_done() {
-    const PROJECT: u32 = 3;
-    const OWN: c::Setting = c::Setting::Application { kind: 2, scope: PROJECT, number: 1 };
-    use c::SettingFollows::{Change, Default};
-    for (item, follows, end, done) in [
-        (Some(OWN), Change, None, true),
-        (Some(OWN), Default, None, false),
-        (Some(c::Setting::Application { kind: 2, scope: 4, number: 1 }), Change, None, false),
-        (Some(c::Setting::Rules), Change, None, false),
-        (Some(c::Setting::Application { kind: 2, scope: 0, number: 1 }), Change, None, false),
-        (Some(c::Setting::Charter(c::SettingNumber { number: 1 })), Change, None, false),
-        (Some(c::Setting::Template(c::SettingNumber { number: 1 })), Change, None, false),
-        (Some(c::Setting::Policy(c::SettingNumber { number: 1 })), Change, None, false),
-        (Some(c::Setting::Model(c::SettingNumber { number: 1 })), Change, None, false),
-        (Some(c::Setting::ProjectPolicy { project: PROJECT }), Change, None, false),
-        (None, Change, None, false),
-        (Some(OWN), Change, Some(c::WatchEnd::SubjectEnded), false),
-        (Some(OWN), Change, Some(c::WatchEnd::NotAllowed), false),
-    ] {
-        let mut f = fixture();
-        if let Some(item) = item {
-            setting(&mut f, item, follows.clone());
-        }
-        if let Some(end) = end {
-            up(&mut f.root, Up::WatchEnded { watch: f.settings, end });
-        }
-        assert_eq!(
-            home::facts(&f.root, PROJECT, Wall::EPOCH).configured,
-            done,
-            "setting={item:?}, follows={follows:?}, end={end:?}"
-        );
-    }
+
+fn ways(f: &mut Fixture, own_ways: bool) -> Queue<Request> {
+    let project_ways::State::Shown(panel) = shown_ways(f::PROJECT, None, own_ways) else { panic!("a ways panel") };
+    ways_delivery(&mut f.root, f.ways, &panel)
+}
+fn ways_delivery(root: &mut Domain, watch: Token, panel: &w::WaysPanel) -> Queue<Request> {
+    up(
+        root,
+        Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::ways_panel(panel),
+            },
+            digest: [0; 32],
+        },
+    )
 }
 #[test]
 fn home_shares_settings_and_releases_its_chat_reads() {
@@ -729,16 +709,25 @@ fn asking_me() -> c::Me {
     project.templates.push(asking).unwrap();
     me
 }
-fn chat_page(f: &mut Fixture, rows: List<c::TaskLine>, live: bool, after: Option<c::Cursor>) {
+fn chat_page(f: &mut Fixture, rows: List<c::TaskLine>, live: bool, after: Option<c::Cursor>) -> Queue<Request> {
+    answer_chats(&mut f.root, f.closed, rows, live, after)
+}
+fn answer_chats(
+    root: &mut Domain,
+    read: Token,
+    rows: List<c::TaskLine>,
+    live: bool,
+    after: Option<c::Cursor>,
+) -> Queue<Request> {
     let (live, ended) = if live {
         (rows, c::EndedGroup::None)
     } else {
         (List::with_capacity(EMPTY), c::EndedGroup::Rows { rows, after: after.clone(), cut: false })
     };
     up(
-        &mut f.root,
+        root,
         Up::ReadDone {
-            read: f.closed,
+            read,
             result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(c::TaskPage {
                 ended_mark: 0,
                 live,
@@ -746,7 +735,7 @@ fn chat_page(f: &mut Fixture, rows: List<c::TaskLine>, live: bool, after: Option
                 ended,
             })))),
         },
-    );
+    )
 }
 fn dismissal_rows(f: &mut Fixture, projects: &[u32]) {
     let mut dismissed = List::with_capacity(wire::DISMISSED);
@@ -768,7 +757,7 @@ fn dismissal_rows(f: &mut Fixture, projects: &[u32]) {
 }
 fn ready(f: &mut Fixture) {
     rows(&mut f.root, f.forges, Box::default());
-    settings(f, c::SettingFollows::Default);
+    ways(f, false);
     chat_page(f, List::with_capacity(EMPTY), false, None);
     deliver(
         &mut f.root,
@@ -799,80 +788,147 @@ fn family_answer(outcome: w::Outcome) -> jig_client::Outcome {
         bytes: wire::answer(&w::Answer { outcome }),
     }))
 }
-#[test]
-fn an_asking_chat_marks_the_way_of_working_done() {
-    for source in 0..CHAT_SOURCES {
-        let mut f = fixture_with_me(asking_me());
-        let mut row = super::chats::chat_line();
-        row.chip.executor = c::ChipExecutor::Agent { charter: ASKING, scope: None };
-        let mut rows = List::with_capacity(ONE);
-        rows.push(row).unwrap();
-        if source == 0 {
-            deliver(
-                &mut f.root,
-                f.live,
-                c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false })),
-            );
-        } else {
-            chat_page(&mut f, rows, source == 1, None);
-        }
-        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
-        assert!(facts.configured, "source={source}");
-        assert!(!home::facts(&f.root, OTHER_PROJECT, Wall::EPOCH).configured);
-    }
+fn asking_row() -> c::TaskLine {
+    let mut row = super::chats::chat_line();
+    row.chip.executor = c::ChipExecutor::Agent { charter: ASKING, scope: None };
+    row
 }
+
+fn live_chats(f: &mut Fixture, rows: List<c::TaskLine>, more: bool) -> Queue<Request> {
+    deliver(&mut f.root, f.live, c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more })))
+}
+
 #[test]
-fn a_stock_chat_marks_no_step() {
-    for me in [f::chats::me(), asking_me()] {
+fn only_an_ordinary_chat_for_this_person_and_project_counts() {
+    let mut stranger = super::chats::chat_line();
+    stranger.requester = c::Requester::Person(f::PARTY + 1);
+    let mut elsewhere = super::chats::chat_line();
+    elsewhere.project = OTHER_PROJECT;
+    for (row, done) in [(asking_row(), false), (stranger, false), (elsewhere, false), (super::chats::chat_line(), true)]
+    {
         for source in 0..CHAT_SOURCES {
-            let mut f = fixture_with_me(me.clone());
+            let mut f = fixture_with_me(asking_me());
+            ready_facts_except_chats(&mut f);
+            let rows = List::from_boxed(Box::new([row.clone()]));
             if source == 0 {
-                deliver(
-                    &mut f.root,
-                    f.live,
-                    c::Delivery::Tasks(Box::new(c::Tasks {
-                        live_tail: None,
-                        ended_mark: 0,
-                        rows: chat_rows(),
-                        more: false,
-                    })),
-                );
+                chat_page(&mut f, List::with_capacity(EMPTY), false, None);
+                live_chats(&mut f, rows, false);
             } else {
-                chat_page(&mut f, chat_rows(), source == 1, None);
+                live_chats(&mut f, List::with_capacity(EMPTY), false);
+                chat_page(&mut f, rows, source == 1, None);
             }
-            let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
-            assert!(!facts.configured);
-            assert_eq!(facts.left(), TWO_STEPS);
+            assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(done), "source={source}, row={row:?}");
         }
-    }
-    let mut chosen = asking_me();
-    chosen.projects.get_mut(0).unwrap().templates.get_mut(1).unwrap().executor = c::TemplateExecutor::Chosen;
-    assert!(!pages::chats::asking(&chosen, f::PROJECT, &c::ChipExecutor::Agent { charter: ASKING, scope: None }));
-    for source in 0..CHAT_SOURCES {
-        let mut f = fixture_with_me(asking_me());
-        if source == 0 {
-            deliver(
-                &mut f.root,
-                f.live,
-                c::Delivery::Tasks(Box::new(c::Tasks {
-                    live_tail: None,
-                    ended_mark: 0,
-                    rows: List::with_capacity(EMPTY),
-                    more: true,
-                })),
-            );
-        } else {
-            chat_page(
-                &mut f,
-                List::with_capacity(EMPTY),
-                source == 1,
-                Some(c::Cursor::new(b"next".as_slice().into(), NAME_BYTES).unwrap()),
-            );
-        }
-        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
-        assert!(!facts.configured, "an Ask temper chat past the cut isn't seen");
     }
 }
+
+fn ready_facts_except_chats(f: &mut Fixture) {
+    rows(&mut f.root, f.forges, Box::default());
+    ways(f, false);
+    dismissal_rows(f, &[]);
+}
+
+fn continuation(out: &Queue<Request>, after: &c::Cursor) -> Option<Token> {
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down:
+                        Down::Read {
+                            read,
+                            what: jig_client::Readable::Jig(c::Read::Tasks { query, ended: Some(asked), live: None }),
+                        },
+                },
+        } = request
+            && asked == after
+            && query.project == Some(f::PROJECT)
+            && query.requester == Some(c::Requester::Person(f::PARTY))
+            && query.phase == Some(c::PhaseClass::Ended)
+        {
+            return Some(*read);
+        }
+    }
+    None
+}
+
+#[test]
+fn chat_search_crosses_closed_pages_without_moving_the_list() {
+    for found in [true, false] {
+        let mut f = fixture_with_me(asking_me());
+        ready_facts_except_chats(&mut f);
+        live_chats(&mut f, List::from_boxed(Box::new([asking_row()])), false);
+        let first = c::Cursor::new(b"first".as_slice().into(), NAME_BYTES).unwrap();
+        let second = c::Cursor::new(b"second".as_slice().into(), NAME_BYTES).unwrap();
+        let out = chat_page(&mut f, List::from_boxed(Box::new([asking_row()])), false, Some(first.clone()));
+        let read = continuation(&out, &first).expect("first closed continuation");
+        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+        assert_eq!(facts.chat, None);
+        assert!(!facts.to_begin());
+        let status = crate::tests::fixtures::status::document(3, 1, None);
+        status_document(&mut f, &status);
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Shown(Box::new(status)));
+        let out = answer_chats(&mut f.root, read, List::with_capacity(EMPTY), false, Some(second.clone()));
+        let read = continuation(&out, &second).expect("second closed continuation");
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, None);
+        let displayed = f.root.pages().chats().unwrap().page.clone();
+        if found {
+            let out = answer_chats(&mut f.root, read, chat_rows(), false, Some(first.clone()));
+            assert!(continuation(&out, &first).is_none(), "a match ends the walk");
+        } else {
+            up(&mut f.root, Up::ReadDone { read, result: Readout::Limit });
+        }
+        assert_eq!(f.root.pages().chats().unwrap().page, displayed);
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(found));
+        live_chats(&mut f, chat_rows(), false);
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(true), "a later live chat counts");
+    }
+}
+
+#[test]
+fn a_refused_live_continuation_does_not_leave_the_chat_step_unknown() {
+    let mut f = fixture();
+    ready_facts_except_chats(&mut f);
+    chat_page(&mut f, List::with_capacity(EMPTY), false, None);
+    let mut out = live_chats(&mut f, List::with_capacity(EMPTY), true);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, None);
+    let read = loop {
+        let request = out.pop().expect("cut watch requests its working rows");
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) },
+                },
+        } = request
+            && query.phase == Some(c::PhaseClass::Working)
+            && query.requester == Some(c::Requester::Person(f::PARTY))
+        {
+            break read;
+        }
+    };
+    up(&mut f.root, Up::ReadDone { read, result: Readout::Limit });
+    let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+    assert_eq!(facts.chat, Some(false));
+    assert!(facts.to_begin());
+}
+
+#[test]
+fn leaving_home_releases_the_independent_chat_search() {
+    for address in [
+        Address::Work { project: f::PROJECT, filter: crate::WorkFilter::All },
+        Address::Home { project: OTHER_PROJECT },
+    ] {
+        let mut f = fixture_with_me(asking_me());
+        let cursor = c::Cursor::new(b"next".as_slice().into(), NAME_BYTES).unwrap();
+        let out = chat_page(&mut f, List::with_capacity(EMPTY), false, Some(cursor.clone()));
+        let read = continuation(&out, &cursor).expect("scoped continuation");
+        event(&mut f.root, Event::Went { place: Place::Address(address.clone()) });
+        let out = answer_chats(&mut f.root, read, chat_rows(), false, Some(cursor.clone()));
+        assert!(continuation(&out, &cursor).is_none(), "the prior page cannot continue the search");
+        go(&mut f.root, f::PROJECT);
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, None, "after {address:?}");
+    }
+}
+
 #[test]
 fn to_begin_waits_for_every_fact() {
     for withheld in 0..FACTS {
@@ -884,20 +940,20 @@ fn to_begin_waits_for_every_fact() {
         }
         let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
         assert!(!facts.to_begin(), "withheld={withheld}");
-        assert_eq!(facts.delivered, withheld == 4);
+        assert!(!facts.delivered);
         deliver_fact(&mut f, withheld);
         assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
     }
     for ended in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded] {
         let mut f = fixture();
-        for watch in [f.settings, f.live, f.forges] {
+        for watch in [f.ways, f.live, f.forges] {
             up(&mut f.root, Up::WatchEnded { watch, end: ended });
         }
         up(&mut f.root, Up::ReadDone { read: f.closed, result: Readout::Limit });
         dismissal_rows(&mut f, &[]);
         let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
         assert!(facts.delivered);
-        assert_eq!(facts.left(), TWO_STEPS);
+        assert_eq!(facts.left(), THREE_STEPS);
         assert!(facts.to_begin());
         up(&mut f.root, Up::WatchEnded { watch: f.dismissed, end: ended });
         assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).skip, Skip::Unknown);
@@ -905,18 +961,13 @@ fn to_begin_waits_for_every_fact() {
     }
     let mut f = fixture_with_me(asking_me());
     ready(&mut f);
-    let mut chat_lines = chat_rows();
-    chat_lines.get_mut(0).unwrap().chip.executor = c::ChipExecutor::Agent { charter: ASKING, scope: None };
-    deliver(
-        &mut f.root,
-        f.live,
-        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows: chat_lines, more: false })),
-    );
-    assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured);
+    live_chats(&mut f, chat_rows(), false);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(true));
     up(&mut f.root, Up::WatchEnded { watch: f.live, end: c::WatchEnd::SubjectEnded });
-    assert!(!home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured, "ended live read leaves its step");
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(false), "ended live read leaves its step");
     let mut facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
-    facts.configured = true;
+    facts.chat = Some(true);
+    facts.ways = Some(true);
     facts.repository = Repository::In { owner: b"work".as_slice().into(), name: b"hello".as_slice().into() };
     assert!(!facts.to_begin(), "nothing left");
     for (address, skipped, changed, repository_in, beginning) in [
@@ -930,6 +981,9 @@ fn to_begin_waits_for_every_fact() {
         let mut f = fixture();
         ready(&mut f);
         let mut out = event(&mut f.root, Event::Went { place: Place::Address(address.clone()) });
+        if let Some(watch) = opened(&out, &project_ways::watch(f::PROJECT, &f::limits().forge).unwrap()) {
+            f.ways = watch;
+        }
         while let Some(request) = out.pop() {
             if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
                 match down {
@@ -954,15 +1008,19 @@ fn to_begin_waits_for_every_fact() {
                 }
             }
         }
-        ready(&mut f);
+        if let Address::Ask { .. } = address {
+            ready(&mut f);
+        }
         if skipped {
             dismissal_rows(&mut f, &[f::PROJECT]);
         }
         if repository_in {
             rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
         }
-        settings(&mut f, if changed { c::SettingFollows::Change } else { c::SettingFollows::Default });
-        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured, changed, "{address:?}");
+        if changed {
+            ways(&mut f, true);
+            live_chats(&mut f, chat_rows(), false);
+        }
         assert_eq!(
             home::beginning(&f.root, f::PROJECT, Wall::EPOCH),
             beginning,
@@ -974,7 +1032,7 @@ fn deliver_fact(f: &mut Fixture, fact: u32) {
     match fact {
         0 => rows(&mut f.root, f.forges, Box::default()),
         1 => {
-            settings(f, c::SettingFollows::Default);
+            ways(f, false);
         }
         2 => {
             let out = deliver(
@@ -996,7 +1054,9 @@ fn deliver_fact(f: &mut Fixture, fact: u32) {
                 }
             }
         }
-        3 => chat_page(f, List::with_capacity(EMPTY), false, None),
+        3 => {
+            chat_page(f, List::with_capacity(EMPTY), false, None);
+        }
         4 => dismissal_rows(f, &[]),
         _ => panic!("five facts"),
     }
@@ -1206,7 +1266,7 @@ fn enter_skipped_with_look() -> (Fixture, Queue<Request>) {
     let mut f = fixture();
     dismissal_rows(&mut f, &[f::PROJECT]);
     rows(&mut f.root, f.forges, Box::default());
-    settings(&mut f, c::SettingFollows::Default);
+    ways(&mut f, false);
     chat_page(&mut f, List::with_capacity(EMPTY), false, None);
     let out = deliver(
         &mut f.root,
@@ -1430,7 +1490,7 @@ fn a_skip_sends_the_look() {
     assert!(!facts.to_begin());
     assert_eq!(facts.status, home::Status::Shown(Box::new(document)));
     skip_answer(&mut f, skip_key, family_answer(w::Outcome::Dismissed));
-    assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Change)), 0);
+    assert_eq!(look_sends(&ways(&mut f, true)), 0);
 }
 #[test]
 fn a_last_step_sends_the_look() {
@@ -1444,7 +1504,7 @@ fn a_last_step_sends_the_look() {
         c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows: chat_rows(), more: false })),
     );
     assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
-    assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Change)), 1);
+    assert_eq!(look_sends(&ways(&mut f, true)), 1);
     assert_eq!(f.root.pages().serial, serial + 1);
 }
 #[test]
@@ -1458,7 +1518,7 @@ fn a_second_entry_looks_again() {
     event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
     let out = looked(&mut f, first, family_answer(w::Outcome::Looked));
     assert_eq!(look_sends(&out), 0, "an answer after leaving sends nothing");
-    for watch in [f.status, f.live, f.inbox, f.summary] {
+    for watch in [f.status, f.live, f.inbox, f.summary, f.ways] {
         up(&mut f.root, Up::WatchEnded { watch, end: c::WatchEnd::Closed });
     }
     let out = go(&mut f.root, f::PROJECT);
@@ -1485,6 +1545,8 @@ fn a_second_entry_looks_again() {
             }
         }
     }
+    f.ways = opened(&out, &project_ways::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
+    ways(&mut f, false);
     chat_page(&mut f, List::with_capacity(EMPTY), false, None);
     let out = deliver(
         &mut f.root,
@@ -1497,7 +1559,7 @@ fn a_second_entry_looks_again() {
         })),
     );
     assert_eq!(look_sends(&out), 1, "facts={:?}; output={out:?}", home::facts(&f.root, f::PROJECT, Wall::EPOCH));
-    assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Default)), 0);
+    assert_eq!(look_sends(&ways(&mut f, false)), 0);
     assert_ne!(look_key(&f), first);
     assert_eq!(look_sends(&status_document(&mut f, &document)), 0, "a delivery to the old watch changes nothing");
     assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Unknown);
@@ -1816,7 +1878,7 @@ fn copy_states_follow_the_intent_before_repository_and_forge_key_order() {
         rows(&mut f.root, f.forges, Box::new([row]));
         let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
         assert_eq!(facts.repository, expected, "{label}");
-        assert_eq!(facts.left(), if label == "all in" { ONE_STEP } else { TWO_STEPS }, "{label}");
+        assert_eq!(facts.left(), if label == "all in" { TWO_STEPS } else { THREE_STEPS }, "{label}");
     }
 }
 #[test]

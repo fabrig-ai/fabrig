@@ -667,6 +667,8 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
             &mut out,
         );
         d::step(&mut root, &env, Event::Went { place: d::Place::Address(address.clone()) }, &mut out);
+        let ways = f::home::ways_watch(&out).expect("the short rail's project ways watch");
+        f::home::deliver_ways(&mut root, ways, &f::home::starter_ways(false));
         while let Some(request) = out.pop() {
             let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else {
                 continue;
