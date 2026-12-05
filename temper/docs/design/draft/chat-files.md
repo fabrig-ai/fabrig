@@ -73,7 +73,9 @@ work (`../domain/copies/offers.md`).
 ## 3. A file the chat hands
 
 - **By writing it:** the agent writes `files/report.csv` with its file
-  tools. Nothing is handed until it is saved.
+  tools. Nothing is handed until it is saved. There is no tool to hand
+  a file mid-turn (the user, 2026-12-05): the save already knows every
+  file, and a file can't be downloaded before it is saved anyway.
 - **Recorded at the save:** a documents save, at a delivery or as a run
   ends (`../domain/documents/README.md`, 4), already tells the engine
   each file it added, changed or removed. The ask carries `files/`'s
@@ -300,19 +302,15 @@ stories are written and compiled, then run after landing.
 
 ## 12. Open questions
 
-1. **A tool to hand a file at a moment in the turn,** rather than the
-   turn's end showing what `files/` gained. Recommended: no tool. The
-   save already knows every file, and a file handed mid-turn would
-   still wait for the save to be downloadable.
-2. **One forge read per download** or one per piece: a 1 MiB file read
+1. **One forge read per download** or one per piece: a 1 MiB file read
    in 64 KiB pieces would read the forge sixteen times. Recommended:
    the engine keeps a download's file in the forge component's kept
    room for a minute after its first piece, its later pieces answered
    from there.
-3. **The bounds' figures** (6): 32 files and 8 MiB in `files/`; 4
+2. **The bounds' figures** (6): 32 files and 8 MiB in `files/`; 4
    waiting files and 4 MiB per chat. Recommended: these, raised once
    use shows the need.
-4. **Where the terminal writes a download:** the directory `temper` was
+3. **Where the terminal writes a download:** the directory `temper` was
    started in, `~/Downloads`, or asked each time. Recommended: the
    directory it was started in, its path printed, since the person chose
    it.
