@@ -401,7 +401,7 @@ fn handover_waits_for_a_landing_and_is_held_if_it_fails_or_closes() {
     }
 }
 
-fn refuse_finish(world: &mut World) {
+pub(super) fn refuse_finish(world: &mut World) {
     let capable = Token::new(8);
     let mut hello = protocol::hello_with(capable, 0, 2, stock_bounds(), Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: declared, .. }, .. }) =

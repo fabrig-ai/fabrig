@@ -719,6 +719,16 @@ impl<'a> Context<'a> {
     }
 }
 
+/// Translate a recipe graph carried as a jig-store-tasks record, without model remapping.
+pub fn recipes_to_record(value: &domain::Recipes) -> Result<wire::Recipes, wire::Problem> {
+    mapped::recipes_to_record(value, &mut Context::new(&wire::CEILINGS, None))
+}
+
+/// Translate a carried recipe graph back to the task vocabulary.
+pub fn recipes_to_domain(value: wire::Recipes) -> Result<domain::Recipes, wire::Problem> {
+    mapped::recipes_to_domain(value, &mut Context::new(&wire::CEILINGS, None))
+}
+
 // A Word's holding is only used in the task's unrecorded inbox members.
 // Activity and waiting inbox words use the bare translation.
 pub fn word_to_record(word: &domain::Word, context: &mut Context<'_>) -> Result<wire::Word, wire::Problem> {

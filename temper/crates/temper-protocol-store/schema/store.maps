@@ -106,6 +106,7 @@ record FindingHolding = d::FindingHolding { since via s::wall, due via s::wall }
 record CopyHolding = d::CopyHolding
 record DocumentsEnding = d::DocumentsEnding
 record Documents = d::Documents
+record OfferLandingRecipe = d::OfferLanding
 record OfferGoal = d::OfferGoal { after slice }
 record CopyOffer = d::CopyOffer { goals slice, kept_at via s::wall }
 record CopyExitOffer = d::CopyExitOffer

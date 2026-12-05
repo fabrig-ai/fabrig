@@ -23,7 +23,7 @@ mod way_types;
 mod ways;
 
 pub use fault::Fault;
-pub use way_exits::{exit_kind, exits};
+pub use way_exits::{exit_kind, exits, lands_first};
 pub use way_gallery::{GalleryEntry, GalleryFile, GalleryKind, gallery, gallery_reference};
 pub use way_grant::{Grant, GrantValue, GrantedValue, read_grant, write_grant};
 pub use way_llm::{read_llm, write_llm};

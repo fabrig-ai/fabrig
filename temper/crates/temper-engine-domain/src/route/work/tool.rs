@@ -1,7 +1,9 @@
 //! A run uses its work's recipes, or a standing role starts one of its granted ways
 //! (temper/docs/design/domain/ways/README.md, 6 and 10).
-use super::{Decision, Domain, Env, Limits, Refusal, Requester, Start, core, offers, people, tasks};
+use super::{Decision, Domain, Env, Limits, Refusal, Requester, Start, forge_route, members, offers, people, tasks};
+use crate::route::core;
 use crate::route::forge_route::ChangeRefused;
+use temper_engine_domain_procedures::work_opening;
 
 use jig_domain_contract::requests::Caller;
 
@@ -22,7 +24,7 @@ pub(in crate::route) fn in_work(domain: &Domain, task: &tasks::RunContext) -> bo
 
 pub(in crate::route) fn outside_work(domain: &Domain, project: u32, tool: &[u8]) -> ChangeRefused {
     ChangeRefused::Words(temper_engine_domain_procedures::work_tools::outside_work(
-        super::members::inputs(domain),
+        members::inputs(domain),
         project,
         tool,
     ))
@@ -93,11 +95,16 @@ pub(in crate::route) fn prepare(
     } else {
         Requester::Task(caller.context.task)
     };
+    let source = match work_opening::source::select(members::inputs(domain), env, call, &way) {
+        Ok(source) => source,
+        Err(why) => return Err(role_refused(why)),
+    };
     let selection =
         super::Selection { person, start: super::StartRecipe::Way(way), origin, grant, roster: Some(&caller.roster) };
     let values =
         super::Making { call, requester, offer: caller.creating_offer.as_deref(), caller: Some(&caller.delegation) };
-    let member = match super::root_member(domain, env, decision, values, selection) {
+    forge_route::project_charters::ensure(domain, env, decision, call.project, selection.origin.revision);
+    let member = match work_opening::root_member(members::inputs(domain), env, values, &selection, source) {
         Ok(member) => member,
         Err(why) => return Err(role_refused(why)),
     };

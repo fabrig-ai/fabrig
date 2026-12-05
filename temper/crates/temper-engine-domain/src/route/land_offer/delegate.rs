@@ -1,5 +1,5 @@
 //! Start a copy's delegate exit (temper/docs/design/domain/copies/offers.md, 3.2).
-use super::{Admission, Domain, Env, Limits, forge, people, refused, tasks, work};
+use super::{Admission, Domain, Env, Limits, forge, people, tasks, work};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Up,
@@ -29,7 +29,10 @@ pub(super) fn start(
 ) {
     let judge = crate::translate::environment_forge(env);
     let Admission { request, token, retention } = admission;
-    let (member, documents) = match prepare(domain, env, person, call, offer, after, exit, creating) {
+    let (words, documents) = offer_inputs(&offer.offer, &exit.takes);
+    let input =
+        Inputs { call, after, words, documents, repository: offer.repository, commit: offer.offer.commit, exit };
+    let (member, documents) = match member(domain, env, person, creating, input) {
         Ok(prepared) => prepared,
         Err(why) => {
             domain.forge.opening(&judge, request, token, retention, Some(why), out);
@@ -53,41 +56,50 @@ pub(super) fn start(
     }
 }
 
-#[expect(clippy::too_many_arguments, reason = "the selected offer and its admitted creating authority travel together")]
-fn prepare(
+pub(super) struct Inputs {
+    pub call: forge::AcceptOffer,
+    pub after: Option<u64>,
+    pub words: Box<[u8]>,
+    pub documents: Option<skein_forge::api::Commit>,
+    pub repository: u64,
+    pub commit: skein_forge::api::Commit,
+    pub exit: DelegateExit,
+}
+
+pub(super) fn member(
     domain: &Domain,
     env: &Env<Limits>,
     person: u64,
-    call: forge::AcceptOffer,
-    offer: &forge::HandedOffer,
-    after: Option<u64>,
-    exit: DelegateExit,
     creating: Option<&work::CreatingOffer>,
+    Inputs { call, after, words, mut documents, repository, commit, exit }: Inputs,
 ) -> Result<(people::Member, Option<skein_forge::api::Commit>), forge::ApplicationOutcome> {
     let recipe = exit.resolved.recipes.named(&exit.resolved.start).expect("the resolution includes its start recipe");
     let executor = recipe_executor(recipe, domain.config.forge_connector, super::forge_route::CHANGE_CODE);
-    if executor == StartExecutor::Gathering {
-        return Err(refused(call, forge::LandRefusal::DelegateNotAccepted));
-    }
     let repository = domain
         .forge
-        .repository_tag(call.project, offer.repository)
+        .repository_tag(call.project, repository)
         .ok_or(forge::ApplicationOutcome::CoreRefused(people::Refusal::Unknown))?;
-    let (words, mut documents) = offer_inputs(&offer.offer, &exit.takes);
-    let start = offer_start(call, words, after);
-    let work::Member { mut delegate, symbols, .. } = match work::delegate_exit_member(
-        domain,
-        env.wall,
-        person,
-        creating,
-        &start,
-        &repository,
-        exit,
-        offer.offer.commit,
-    ) {
-        Ok(member) => member,
-        Err(why) => return Err(refusal(why)),
+    let start = if executor == StartExecutor::Gathering {
+        // The gathering takes no dependency; its goals do.
+        temper_engine_domain_ways::work::creation(call.project, words)
+    } else {
+        offer_start(call, words, after)
     };
+    let work::Member { mut delegate, symbols, .. } =
+        match work::delegate_exit_member(domain, env.wall, person, creating, &start, &repository, exit, commit) {
+            Ok(member) => member,
+            Err(why) => return Err(refusal(why)),
+        };
+    if executor == StartExecutor::Gathering {
+        // The accept, not the recipe's default, supplies the gathering's funding.
+        delegate.budget = match call.budget {
+            forge::OpenBudget::Amount(amount) => {
+                delegate.authority.budget.spend = amount;
+                people::Budget::Named
+            }
+            forge::OpenBudget::AsAllowed => people::Budget::AsAllowed { cap: None },
+        };
+    }
     if executor == StartExecutor::Change
         && let Some(commit) = documents.take()
     {

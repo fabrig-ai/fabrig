@@ -13,6 +13,7 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     copy.offer_head = [4; 32];
     let due = forge::CopyDue::Repair { change: 42, head: [5; 32] };
     copy.offer = Some(forge::CopyOffer {
+        landing: None,
         kept_at: Wall::from_nanos(123_000_000_000),
         goals: Box::default(),
         documents: Some([6; 32]),
@@ -38,6 +39,11 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     hand.way = Some(b"hand-it-over".as_slice().into());
     hand.recipe = Box::default();
     hand.recipe_digest = Some([8; 32]);
+    hand.landing = Some(forge::OfferLanding {
+        way: b"land".as_slice().into(),
+        recipe: copy.offer.as_ref().unwrap().recipe.clone(),
+        spend: Some(105),
+    });
     hand.state = forge::CopyOfferState::Started { task: 44 };
     hand.prompt = b"Hand this over? It lands at once. It may spend up to 1.05.".as_slice().into();
     copy.copy_head = hand.commit;

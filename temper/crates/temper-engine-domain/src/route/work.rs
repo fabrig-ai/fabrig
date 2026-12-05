@@ -1,28 +1,30 @@
 //! Start and move work at the project's repository revision (temper/docs/design/domain/ways/README.md, 2, 4 and 9).
-mod copies;
+//! A pushed diff can land before its work starts (temper/docs/design/domain/forge/change/opened.md, 3).
 pub(super) mod following;
 pub(super) mod members;
 pub(super) mod offers;
 pub(super) mod repair;
-mod source;
 pub(super) mod tool;
 
-use super::{Decision, Domain, Env, Limits, Work, core, forge, forge_route, people, tasks};
+use super::{Decision, Domain, Env, Limits, Work, forge, forge_route, people, tasks};
 use crate::{StartChat, StartWork as Start};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Up,
+    ops::Op,
     requests::{self, PartyIntent},
 };
 use jig_domain_core::engine::application;
 use skein_lib::{Decimal, Duration, Queue, Token, bytes};
-use temper_engine_domain_settings::work::resolution::{
-    Selection, StartRecipe, charter_bindings, questions, resolution_current as current,
-};
+use temper_engine_domain_settings::work::resolution::{Selection, StartRecipe, resolution_current as current};
 use temper_engine_domain_ways::{Resolved, WorkValues};
 use temper_protocol_temper_dir::{self as method, Way};
 
-use temper_engine_domain_procedures::work_members::{check_inputs, takes_repository};
+pub(super) use temper_engine_domain_procedures::{work_members::CreatingOffer, work_opening::creating_offer};
+use temper_engine_domain_procedures::{
+    work_members::takes_repository,
+    work_opening::{self, Prepared, description, keep_branch_repository},
+};
 use temper_engine_domain_ways::work::accept::DelegateExit;
 use temper_engine_domain_ways::work::branch;
 use temper_engine_domain_ways::work::offers::{Origin, StartExecutor, recipe_executor};
@@ -32,18 +34,6 @@ use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, 
 pub(crate) use members::{Delegates, Making, Member, gather, make};
 pub(super) use offers::{catalog, ways};
 
-pub(super) type CreatingOffer = Result<jig_domain_core_vocabulary::authority::Authority, people::Refusal>;
-
-pub(super) fn creating_offer(
-    offer: Option<&CreatingOffer>,
-) -> Result<&jig_domain_core_vocabulary::authority::Authority, people::Refusal> {
-    match offer {
-        Some(Ok(authority)) => Ok(authority),
-        Some(Err(why)) => Err(why.clone()),
-        None => Err(people::Refusal::Unknown),
-    }
-}
-
 pub(super) fn named(tasks: &[requests::NamedTask], task: u64) -> Option<&tasks::RunContext> {
     for entry in tasks {
         if entry.task == task {
@@ -51,11 +41,6 @@ pub(super) fn named(tasks: &[requests::NamedTask], task: u64) -> Option<&tasks::
         }
     }
     None
-}
-
-struct Prepared {
-    intent: PartyIntent,
-    description: forge::WorkDescription,
 }
 
 #[derive(Clone, Copy, Debug, Hash)]
@@ -156,20 +141,20 @@ fn start(
     if let Some(parent) = call.into {
         let context = named(named_tasks, parent).ok_or(Refusal::Core(people::Refusal::Unknown))?;
         let Member { delegate, symbols, ignored } = gather(domain, env.wall, context, values)?;
-        let description = description(context.recipes.as_deref().expect("member of a work"), ignored);
+        let description = description(context.recipes.as_deref().expect("member of a work"), ignored, false);
         let batch = Box::new([party(delegate, symbols)?]);
         return Ok(Prepared {
             intent: PartyIntent::one(
                 requests::ApplicationScope::Project(project),
-                jig_domain_contract::ops::Op::Delegate { task: parent, batch },
+                Op::Delegate { task: parent, batch },
             ),
             description,
         });
     }
-    let way = offers::select_direct(domain, project, &catalog, call.way.as_deref(), call.from.is_some())?;
-    let start = StartRecipe::Way(way);
-    let selection = Selection { person, start, origin: catalog.origin(), grant: None, roster: facts.roster.as_ref() };
-    root_start(domain, env, decision, values, selection)
+    let direct = work_opening::direct(members::inputs(domain), env, &call, &catalog)?;
+    let origin = catalog.origin();
+    forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
+    direct.prepare(members::inputs(domain), env, values, person, origin, facts.roster.as_ref())
 }
 
 fn start_chat(
@@ -201,88 +186,12 @@ fn start_chat(
         offer: facts.creating_offer.as_deref(),
         caller: None,
     };
-    root_start(domain, env, decision, values, selection)
+    forge_route::project_charters::ensure(domain, env, decision, project, selection.origin.revision);
+    work_opening::chat(members::inputs(domain), env, values, &selection)
 }
 
-fn root_start(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    values: Making<'_>,
-    selection: Selection<'_>,
-) -> Result<Prepared, Refusal> {
-    let project = values.call.project;
-    let Member { delegate, symbols, ignored } = root_member(domain, env, decision, values, selection)?;
-    let description = description(delegate.recipes.as_ref().expect("a work start has its recipes"), ignored);
-    Ok(Prepared {
-        intent: PartyIntent::one(
-            requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create {
-                batch: jig_domain_contract::ops::Batch::People(Box::new([party(delegate, symbols)?])),
-            },
-        ),
-        description,
-    })
-}
+pub(super) use temper_engine_domain_settings::work::offer_exits::{CapturedStart, ExitCheck, LandingExit, StaleExit};
 
-fn root_member(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    values: Making<'_>,
-    selection: Selection<'_>,
-) -> Result<Member, Refusal> {
-    let person = selection.person;
-    let call = values.call;
-    let from = if let StartRecipe::Way(way) = &selection.start {
-        temper_engine_domain_ways::work::offers::check_direct_start(way, call.from.is_some())?;
-        match &call.from {
-            Some(from) => Some(source::resolve(domain, env, call, from, &way.takes)?),
-            None => None,
-        }
-    } else {
-        None
-    };
-    let mut resolved = resolution(domain, env, decision, call.project, &selection, &call.values)?;
-    let handed = match from {
-        Some(source::Selected { repository, input: source::Input::Diff(input) }) => {
-            Some(members::HandedChange { repository, input, title: None, holder: None })
-        }
-        Some(source::Selected { repository, input: source::Input::Branch(source) }) => {
-            keep_branch_repository(&mut resolved.recipes, &repository);
-            branch::keep_source(&mut resolved.recipes, &source);
-            None
-        }
-        None => None,
-    };
-    let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
-    check_inputs(domain.config.forge_connector, &resolved.recipes.name, recipe, call)?;
-    if copies::holds_copy(domain, recipe) {
-        copies::admit(domain, call.project, person)?;
-    }
-    members::resolved_root(domain, env, values, resolved, handed)
-}
-
-fn description(recipes: &tasks::Recipes, ignored: Box<[Box<[u8]>]>) -> forge::WorkDescription {
-    forge::WorkDescription { way: recipes.name.clone(), source: recipes.source.clone(), ignored }
-}
-
-pub(super) struct CapturedExit {
-    pub offer: forge::OfferExit,
-    pub start: CapturedStart,
-}
-
-pub(super) enum CapturedStart {
-    Landing(Box<LandingExit>),
-    Delegate(Box<DelegateExit>),
-}
-
-pub(super) struct LandingExit {
-    pub way: Way,
-    pub origin: Origin,
-}
-
-/// Delivery, re-offering and accepting resolve the exit with the same current project inputs.
 #[expect(clippy::too_many_arguments, reason = "the admission's kept goals accompany the chosen exit")]
 pub(super) fn capture_exit(
     domain: &mut Domain,
@@ -293,41 +202,44 @@ pub(super) fn capture_exit(
     origin: Origin,
     way: Way,
     goals: Box<[forge::OfferGoal]>,
-) -> Result<CapturedExit, Refusal> {
-    let offered_ways = match &origin.ways {
-        Some(ways) => ways.offer.clone(),
-        None => {
-            temper_engine_domain_ways::work::offers::names(&temper_engine_domain_ways::work::offers::Catalog::Stock)
-        }
-    };
-    let (offer, start) = if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
-        forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
-        let bindings = charter_bindings(&domain.work_settings, &domain.forge, project, origin.revision);
-        let input = temper_engine_domain_ways::ChangeResolving {
-            ways: origin.ways.as_deref(),
-            stock: origin.ways.is_none(),
-            questions: questions(&domain.forge, project),
-            values: &WorkValues::EMPTY,
-            charters: bindings.names(),
-        };
-        let offer =
-            temper_engine_domain_ways::capture_landing_exit(&input, &way, origin.revision, env.limits.tasks.spec_bytes);
-        (offer, CapturedStart::Landing(Box::new(LandingExit { way, origin })))
-    } else {
-        let roster = super::findings::roster(domain, env, project);
-        let selection =
-            Selection { person, start: StartRecipe::Way(way), origin, grant: None, roster: roster.as_ref() };
-        let resolved = resolution(domain, env, decision, project, &selection, &WorkValues::EMPTY)?;
-        let StartRecipe::Way(way) = selection.start else { unreachable!("a delegate exit is a way") };
-        let offer = temper_engine_domain_ways::capture_delegate_exit(&way, &resolved, goals);
-        (offer, CapturedStart::Delegate(Box::new(DelegateExit { resolved, takes: way.takes })))
-    };
-    let mut offer = match offer {
-        Ok(offer) => offer,
-        Err(why) => return Err(Refusal::Unresolved(why)),
-    };
-    offer.offered_ways = offered_ways;
-    Ok(CapturedExit { offer, start })
+    at_base: bool,
+) -> Result<temper_engine_domain_settings::work::offer_exits::CapturedExit, Refusal> {
+    let roster = super::findings::roster(domain, env, project);
+    forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
+    offer_resolution(domain, env, project, person, roster.as_ref()).capture(origin, way, goals, at_base)
+}
+
+pub(super) fn check_exit(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    project: u32,
+    person: u64,
+    offer: &forge::CopyOffer,
+) -> ExitCheck {
+    let Ok(catalog) = catalog(domain, project) else { return ExitCheck::Unread };
+    let revision = catalog.origin().revision;
+    let roster = super::findings::roster(domain, env, project);
+    forge_route::project_charters::ensure(domain, env, decision, project, revision);
+    offer_resolution(domain, env, project, person, roster.as_ref()).check(offer)
+}
+
+fn offer_resolution<'a>(
+    domain: &'a Domain,
+    env: &Env<Limits>,
+    project: u32,
+    person: u64,
+    roster: Option<&'a jig_domain_contract::settings::Roster>,
+) -> temper_engine_domain_settings::work::offer_exits::OfferResolution<'a> {
+    temper_engine_domain_settings::work::offer_exits::OfferResolution {
+        forge: &domain.forge,
+        settings: &domain.work_settings,
+        roster,
+        project,
+        person,
+        connector: domain.config.forge_connector,
+        text_bytes: env.limits.tasks.spec_bytes,
+    }
 }
 
 /// Use the same filling as a party's own root, including their authority, not the chat's.
@@ -364,11 +276,6 @@ pub(super) fn delegate_exit_member(
     let mut member = members::fill(domain, wall, values, None, &resolved.recipes, recipe)?;
     member.delegate.recipes = Some(Box::new(resolved.recipes));
     Ok(member)
-}
-
-fn keep_branch_repository(recipes: &mut tasks::Recipes, repository: &forge::Repository) {
-    let provider = repository.provider;
-    branch::keep_repository(recipes, forge::tag(provider.forge, provider.repository));
 }
 
 pub(super) fn resolution(

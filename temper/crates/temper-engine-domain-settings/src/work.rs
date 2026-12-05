@@ -1,4 +1,5 @@
 //! Settings offered to work at the accepted revision (domain/ways/README.md, 4–5).
+pub mod offer_exits;
 pub mod resolution;
 
 use alloc::boxed::Box;

@@ -234,6 +234,7 @@ fn paired_in(
     row.saved = Some(forge::CopySave { at: env.wall, outcome: forge::CopyLanding::Failed });
     row.next_offer = 3;
     row.offer = Some(forge::CopyOffer {
+        landing: None,
         kept_at: Wall::EPOCH,
         goals: Box::default(),
         documents: Some(DOCUMENTS),

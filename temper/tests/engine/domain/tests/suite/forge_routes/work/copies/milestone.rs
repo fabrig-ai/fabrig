@@ -30,7 +30,7 @@ pub(super) fn offered(wait: bool) -> Offered {
     offer_in(adopted(unadopted_milestone()), wait)
 }
 
-fn unadopted_milestone() -> World {
+pub(super) fn unadopted_milestone() -> World {
     // Lower the fake LLM prices so a goal with 20 can run.
     let mut model = stock::box_model();
     model.input_price = 1;
@@ -267,7 +267,7 @@ fn milestone_accept_with_a_live_change_makes_the_goals_wait_for_it() {
     world.close();
 }
 
-fn act(world: &mut World, key: u8, op: Op) {
+pub(super) fn act(world: &mut World, key: u8, op: Op) {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new(Act::one(
             Actor::Party {

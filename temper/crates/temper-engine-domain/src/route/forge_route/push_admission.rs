@@ -149,7 +149,7 @@ pub(crate) fn ask(
         if let Some(facts) = &copy.offer
             && domain.forge.is_copy_offer(&name)
         {
-            match offer_exit(domain, env, decision, context, asking, facts, goals, workspace) {
+            match offer_exit(domain, env, decision, context, asking, facts, goals, workspace, commit) {
                 Ok(exit) => copy.exit = Some(Box::new(exit)),
                 Err(words) => {
                     answer_ask(decision, env, asking, offer_refused(&words));
@@ -328,6 +328,7 @@ fn offer_exit(
     facts: &forge::OfferFacts,
     goals: goals::Delivery,
     workspace: Option<&jig_domain_contract::parts::Preparation>,
+    commit: Commit,
 ) -> Result<forge::OfferExit, Box<[u8]>> {
     let task = context.task;
     let project = context.project;
@@ -344,7 +345,10 @@ fn offer_exit(
     } else {
         Box::default()
     };
-    match work::capture_exit(domain, env, decision, project, person, catalogue.origin(), way, goals) {
+    let Some(base) = domain.forge.copy_offer_base(task, asking.attempt.raw()) else {
+        return Err(b"the copy isn't ready".as_slice().into());
+    };
+    match work::capture_exit(domain, env, decision, project, person, catalogue.origin(), way, goals, commit == base) {
         Ok(exit) => Ok(exit.offer),
         Err(why) => Err(tool_refusal_words(why)),
     }

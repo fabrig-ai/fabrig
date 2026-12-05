@@ -25,9 +25,10 @@ fn a_fresh_directory_opens_the_engine() {
 #[test]
 fn settings_history_room_follows_effective_capacities() {
     let (mut root, _, mut profile) = fixtures::store_limits();
-    // Force the settings envelope to bind instead of the profile's fixed value.
+    // Make the settings envelope bind above both the supplied value and the
+    // largest application row, including a copy's pending accepts.
     profile.store.value = 1;
-    for (charters, run_bytes) in [(16, 32_768), (16, 65_536), (17, 65_536)] {
+    for (charters, run_bytes) in [(400, 60 * 1024), (400, 64 * 1024), (401, 64 * 1024)] {
         root.tasks.charters = charters;
         root.journal.run_bytes = run_bytes;
         let core = engine::core_limits(&root);
