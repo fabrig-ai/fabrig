@@ -88,7 +88,8 @@
 | State | Means |
 |---|---|
 | disabled | it takes no act: a shell reports none on it, and the view refuses one (`README.md`, section 6); an option of a disabled select counts as disabled |
-| expanded | shown open: a tree item, a disclosure, a menu |
+| expanded | shown open: a tree item, a disclosure, a menu, or the content a bound button opens |
+| collapsed | a bound button's content is folded; mutually exclusive with expanded, not a fold act of its own |
 | busy | its content is being made, and may change |
 | current | the one of its set where the person is: the page in a navigation, the step in a sequence |
 | invalid | its value is refused; its description says why |
