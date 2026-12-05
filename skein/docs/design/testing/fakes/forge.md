@@ -76,7 +76,9 @@ its own types, close to ../../forge/vocabulary.md, section 1; the layers above t
   and body, on the ordinary item index. The numbers are consecutive;
   the next issue or pull request follows the last, with no placeholder
   rows for the earlier numbers. When the sequence has no next number,
-  live issue and pull creation refuse `Full`. Seed rows count against the same item
+  live issue and pull creation refuse `Full` before taking any row, and
+  that refusal alone is neither observed nor hooked (2.4), live or after
+  a restore. Seed rows count against the same item
   limit and make no write observation, webhook or permission grant.
   The ordinary image keeps them and their shared sequence.
 - **It refuses what Forgejo refuses:** too little permission, an undefined
@@ -329,7 +331,8 @@ Chances are per mille, in `Config`, and drawn from the domain's seed.
 ### 2.4 Seen from outside
 
 - **Every change is observed,** content and all, and so is every write the
-  forge refused, in a bounded queue a referee drains (`pop_observation`). A
+  forge refused, but a creation refused for a spent item sequence (2.2),
+  in a bounded queue a referee drains (`pop_observation`). A
   full queue drops and counts (`observations_lost`).
 - **Written out, each is a JSON line,** for a referee in another process,
   such as temper's fake forge's `--observations` file (temper's
