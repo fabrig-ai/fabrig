@@ -1894,10 +1894,13 @@ fn the_first_seen_clock_restarts_after_the_agent_stops() {
 fn only_the_working_row_shows_work_before_a_reply() {
     let chat = root(&Input { working: true, task: Some(Box::new(working_task())), ..Input::empty() });
     let talk = talk_root("working before a reply");
-    for (root, said, at, expected) in [
-        (&chat, REQUEST, REQUEST_MS + 5_000, "✹ Working · 5 s · Esc stops it"),
+    let head = "Porter · a standing role · owns vsr-rs · this week 49 of 60\
+                Its Now, 06:58: two landings behind; porting the witness catch-up check, waiting on the handoff fix";
+    for (root, head, said, at, expected) in [
+        (&chat, "", REQUEST, REQUEST_MS + 5_000, "✹ Working · 5 s · Esc stops it"),
         (
             &talk,
+            head,
             b"Fine. From now on, port likely() and unlikely() as plain conditions.".as_slice(),
             5_000,
             "✶ Working · 5 s",
@@ -1906,15 +1909,19 @@ fn only_the_working_row_shows_work_before_a_reply() {
         let mut view = view();
         let frame = run_frame(&mut view, &run_tui(), root, wall_ms(at));
         let tree = view.tree();
-        // Match the whole log, not just its first entry, so even an unstyled ellipsis fails.
-        let log = f::find(tree, Role::Log, said);
+        // The talk's head precedes the request but is not a conversation item.
+        // Match the whole log so even an unstyled ellipsis fails.
+        let log = f::find(tree, Role::Log, &skein_lib::bytes::concat(&[head.as_bytes(), said]));
         let start = f::index(tree, log.id);
         let end = start.checked_add(usize::try_from(log.size).unwrap()).unwrap();
         let mut items = 0_usize;
         for node in &tree.nodes()[start..end] {
             if node.role == Role::Item {
                 assert_eq!(node.styles.as_slice(), &[look::SAID]);
+                assert_eq!(f::text(tree, node).as_ref(), said);
                 items = items.checked_add(1).unwrap();
+            } else {
+                assert!(!node.styles.as_slice().contains(&look::SAID));
             }
         }
         assert_eq!(items, 1);

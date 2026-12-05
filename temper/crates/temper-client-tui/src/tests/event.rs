@@ -86,6 +86,7 @@ fn the_own_commands_have_their_names() {
         b"/project",
         b"/brief",
         b"/needs",
+        b"/waiting",
         b"/open",
         b"/rename",
         b"/close",
