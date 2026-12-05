@@ -16,6 +16,7 @@ mod attention;
 mod load;
 mod milestones;
 mod need;
+mod work;
 pub use attention::{change_erased, change_saved, restored};
 pub use load::{failed, loaded};
 use milestones::milestone;
@@ -288,6 +289,7 @@ fn make(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &Task
             Some(part) => encoded(encode::need(&part)),
             None => nothing(),
         },
+        wire::WORK_PART => work::make(forge, row, facts),
         _ => unreadable(),
     }
 }

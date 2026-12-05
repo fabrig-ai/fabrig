@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xd7, 0x88, 0x92, 0xd5, 0x2d, 0x31, 0x8c, 0x6f, 0x9a, 0xbd, 0xf6, 0xa2, 0x6e, 0x99, 0x5a, 0xc9, 0x26, 0x4e, 0x42,
-    0x77, 0x25, 0x0b, 0xe4, 0x15, 0x87, 0xd0, 0x33, 0x15, 0xd7, 0xed, 0xdd, 0x07,
+    0x46, 0x37, 0x01, 0x34, 0x13, 0xd6, 0x16, 0xb9, 0x17, 0xae, 0x73, 0xc2, 0x7a, 0xc0, 0x3a, 0xbe, 0xc8, 0x09, 0x7f,
+    0x09, 0x27, 0x28, 0xbe, 0xcc, 0x5e, 0x55, 0x5f, 0x16, 0x0e, 0x02, 0xdd, 0x7c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4679,6 +4679,13 @@ pub mod paths {
     pub const NEED_PART_PATH: Path = Path::new("NeedPart.path");
     pub const NEED_PART_VERSION: Path = Path::new("NeedPart (version)");
     pub const NEED_PART_TAIL: Path = Path::new("NeedPart (tail)");
+    pub const WORK_PART_ATTENTION: Path = Path::new("WorkPart.attention");
+    pub const WORK_PART_REDS_OWED: Path = Path::new("WorkPart.reds_owed");
+    pub const WORK_PART_CLOSING: Path = Path::new("WorkPart.closing");
+    pub const WORK_PART_LIVE_TASKS: Path = Path::new("WorkPart.live_tasks");
+    pub const WORK_PART_WAITING_TASKS: Path = Path::new("WorkPart.waiting_tasks");
+    pub const WORK_PART_VERSION: Path = Path::new("WorkPart (version)");
+    pub const WORK_PART_TAIL: Path = Path::new("WorkPart (tail)");
     pub const CHANGES_ATTENDING_TASK: Path = Path::new("ChangesAttending.task");
     pub const CHANGES_ATTENDING_TITLE: Path = Path::new("ChangesAttending.title");
     pub const CHANGES_ATTENDING_SINCE: Path = Path::new("ChangesAttending.since");
@@ -37963,6 +37970,76 @@ impl Record for NeedPart {
     }
 }
 
+// Type: WorkPart.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkPart {
+    pub attention: Option<Attention>,
+    pub reds_owed: u32,
+    pub closing: GoalClosing,
+    pub live_tasks: Option<MilestoneLiveGoals>,
+    pub waiting_tasks: u32,
+}
+
+// Record: WorkPart.
+impl WorkPart {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Attention"),
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("GoalClosing"),
+        skein_codec::bounds::Node::Named("MilestoneLiveGoals"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 3, 5, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 35;
+}
+
+impl Record for WorkPart {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_PART_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkPart")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkPart")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::put(out, &VERSION.to_be_bytes(), paths::WORK_PART_VERSION)?;
+        field::write(field::Optional { item: field::Nested }, &self.attention, limits, out, paths::WORK_PART_ATTENTION)?;
+        field::write(field::U32, &self.reds_owed, limits, out, paths::WORK_PART_REDS_OWED)?;
+        field::write(field::Nested, &self.closing, limits, out, paths::WORK_PART_CLOSING)?;
+        field::write(field::Optional { item: field::Nested }, &self.live_tasks, limits, out, paths::WORK_PART_LIVE_TASKS)?;
+        field::write(field::U32, &self.waiting_tasks, limits, out, paths::WORK_PART_WAITING_TASKS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        field::version(reader, VERSION, paths::WORK_PART_VERSION)?;
+        Ok(Self {
+            attention: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORK_PART_ATTENTION)?,
+            reds_owed: field::read(field::U32, limits, reader, paths::WORK_PART_REDS_OWED)?,
+            closing: field::read(field::Nested, limits, reader, paths::WORK_PART_CLOSING)?,
+            live_tasks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORK_PART_LIVE_TASKS)?,
+            waiting_tasks: field::read(field::U32, limits, reader, paths::WORK_PART_WAITING_TASKS)?,
+        })
+    }
+}
+
 // Type: ChangesAttending.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangesAttending {
@@ -45954,6 +46031,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WorkFrom", nodes: WorkFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkLlm", nodes: WorkLlm::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkMoved", nodes: WorkMoved::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkPart", nodes: WorkPart::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkRefused", nodes: WorkRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "WriteWays", nodes: WriteWays::SHAPE },
     skein_codec::bounds::Declaration { name: "WrittenDefault", nodes: WrittenDefault::SHAPE },

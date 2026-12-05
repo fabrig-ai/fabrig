@@ -608,6 +608,8 @@ enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, ta
 record NeedNode { task: u64 kind: NeedNodeKind }
 versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] }
 
+versioned record WorkPart { attention: option Attention reds_owed: u32 closing: GoalClosing live_tasks: option MilestoneLiveGoals waiting_tasks: u32 }
+
 # A project's changes panel uses the same Attention as the task row parts.
 record ChangesAttending { task: u64 title: bytes 256 since: u64 attention: Attention }
 record ChangesSignOff { task: u64 at: u64 signed: list 8 u64 }

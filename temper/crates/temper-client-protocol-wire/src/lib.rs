@@ -87,6 +87,8 @@ pub const MILESTONE_PART: u32 = 3;
 pub const CHANGE_PART: u32 = 4;
 /// An inbox need's task provenance (temper/docs/design/client/forge/parts.md, 2).
 pub const NEED_PART: u32 = 5;
+/// Live way root row part (temper/docs/design/client/forge/parts.md, 2).
+pub const WORK_PART: u32 = 6;
 /// A goal part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const GOAL_PART_BYTES: u32 = 1024;
 /// A chat part's byte limit (temper/docs/design/client/forge/parts.md, 2).
@@ -97,6 +99,8 @@ pub const MILESTONE_PART_BYTES: u32 = 32768;
 pub const CHANGE_PART_BYTES: u32 = 1024;
 /// A need part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const NEED_PART_BYTES: u32 = 1024;
+/// Maximum bytes in a live way root row part.
+pub const WORK_PART_BYTES: u32 = 2048;
 /// The application's stable owners on jig's client wire (client/forge/records.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owner {

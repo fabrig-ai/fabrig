@@ -60,6 +60,39 @@ fn a_change_part_refuses_other_envelopes_and_bad_payloads() {
     }
 }
 
+fn work_record() -> w::WorkPart {
+    const WAITING_DELEGATES: u32 = 3;
+    w::WorkPart {
+        attention: Some(reds()),
+        reds_owed: OWED,
+        closing: w::GoalClosing::Closing,
+        live_tasks: Some(w::MilestoneLiveGoals::Waiting),
+        waiting_tasks: WAITING_DELEGATES,
+    }
+}
+
+#[test]
+fn a_work_part_reads_all_its_folded_facts() {
+    let part = work_record();
+    let bytes = part.encode(&w::CEILINGS).expect("work part");
+    assert_eq!(parts::work(&row(Some(row_part(bytes)))), Some(part));
+}
+
+#[test]
+fn a_work_part_refuses_other_envelopes_and_partial_values() {
+    let encoded = work_record().encode(&w::CEILINGS).expect("work part");
+    let (_, truncated) = encoded.split_last().expect("complete part");
+    for value in [
+        c::RowPart::Nothing,
+        row_part(truncated.into()),
+        row_part(bytes::concat(&[&encoded, &[0]])),
+        c::RowPart::Value(Family { family: UNRELATED_FAMILY, version: wire::CLIENT_VERSION, bytes: encoded.clone() }),
+        c::RowPart::Value(Family { family: wire::FORGE, version: UNRELATED_VERSION, bytes: encoded }),
+    ] {
+        assert_eq!(parts::work(&row(Some(value))), None);
+    }
+}
+
 fn need_record() -> w::NeedPart {
     w::NeedPart {
         requester: Some(w::ChangeFrom { task: chat::TASK, title: b"Read the report".as_slice().into() }),
