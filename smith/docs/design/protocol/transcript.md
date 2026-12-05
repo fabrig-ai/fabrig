@@ -177,6 +177,14 @@ assemble.
 
 ## 4. Resuming
 
+A Responses reasoning item's display list can be kept in the archive's
+opaque replay. It is not working history. A resume sender reads a copy
+with these lists cleared before fitting the window and its carried
+parts. The transcript protocol owns the bounded copy operation: it
+preserves the versioned turn and all other replay, and never rewrites
+the stored turn. An unreadable envelope is not treated as a size saving.
+Archive withholding is a separate, fail-closed read rule.
+
 The codec checks what a schema can:
 
 - bounds;
