@@ -113,6 +113,7 @@ pub enum Delivery {
     Forges {
         watcher: Token,
         forges: temper_engine_domain_forge::Forges,
+        playground_revision: u32,
     },
     SourceSignedOut {
         to: ReplyTo,

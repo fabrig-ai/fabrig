@@ -1136,9 +1136,9 @@ impl Worker {
                 let bytes = translate::guides(guides);
                 root::step(&mut self.root, &self.env, root::Event::EncodedGuides { owner, bytes }, &mut self.out);
             }
-            root::Request::Fact { owner, body } => {
-                let activity = worker_route::activity(&body, &self.agent.limits);
-                root::step(&mut self.root, &self.env, root::Event::Activity { owner, activity }, &mut self.out);
+            root::Request::Fact { owner, fact } => {
+                let event = worker_route::fact(owner, fact, &self.agent.limits);
+                root::step(&mut self.root, &self.env, event, &mut self.out);
             }
         }
     }

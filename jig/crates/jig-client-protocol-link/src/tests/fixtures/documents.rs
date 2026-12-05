@@ -160,10 +160,20 @@ pub fn task() -> c::Task {
     }
 }
 pub fn run_state_record() -> w::RunState {
-    jig_client_test_records::run_state_record()
+    let mut record = jig_client_test_records::run_state_record();
+    record.attempt = Some(31);
+    record.background = List::with_capacity(2);
+    record.background.push(w::Background { description: Some(Box::from(b"Build".as_slice())), began: 13 }).unwrap();
+    record.background.push(w::Background { description: None, began: 17 }).unwrap();
+    record
 }
 pub fn run_state() -> c::RunState {
-    c::RunState { task: 7, attempt: None, committed_turn: 7, writing: None, call: None }
+    let mut background = List::with_capacity(2);
+    background
+        .push(c::Background { description: Some(Box::from(b"Build".as_slice())), began: Wall::from_nanos(13) })
+        .unwrap();
+    background.push(c::Background { description: None, began: Wall::from_nanos(17) }).unwrap();
+    c::RunState { task: 7, attempt: Some(31), committed_turn: 7, writing: None, call: None, background }
 }
 pub fn run_text_record() -> w::RunText {
     jig_client_test_records::run_text_record()

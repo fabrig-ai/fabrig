@@ -213,8 +213,15 @@ program backend sends none of these messages, keeping its own history
     `stop`, which
     stops the job and answers its end; and `jobs`, the most a session
     may hold, a job holding its place until an answer reports its end;
-  - `wait`: “Wait for a message, not a shell job.” A local job's end is
-    collected with `job`; it is not a message to the run;
+  - `wait`: “Wait for a message. Unless one comes within the run's
+    waiting time, this ends the run and stops every command it left
+    running: never use it to wait on a command.” A local job's end is
+    collected with `job`, and a program's background command is waited
+    on with a foreground shell call; neither is a message to the run,
+    and a `wait` while either runs is refused (domain/run-messages.md,
+    1, *Before going idle*). The words say plainly that it ends the run
+    (the request of 2026-12-05, whose agent called it to wait on its
+    own tests);
   - `search`: that it runs `rg`, and that its `pattern` is a regular
     expression;
   - each path field: that `.` and the empty path both name the working

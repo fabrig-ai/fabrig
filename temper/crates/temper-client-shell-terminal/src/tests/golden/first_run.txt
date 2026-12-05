@@ -20,7 +20,6 @@ Where:
   [13] Chats
   [14] Chats
 Conversation:
-  * Ready
   playground/widget
   Say what you want; the agent works in playground/widget.
   Suggested requests:

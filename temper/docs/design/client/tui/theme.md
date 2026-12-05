@@ -194,6 +194,8 @@
   | `tui-run-failed` | alarm | | a failed run's description; a shown failed call's result |
   | `tui-result` | none | the mark `└`, faint, with a gap of two columns, so that every row of the item stands three columns after the mark's own (skein's `ui/screen.md`, 3, *a mark*) | a shown call's result (`pages/chat.md`, 1, *Every call shown*) |
   | `tui-running` | dim | | the working row's "Working" and its time, and a chat's waiting words, after the row's mark and a space |
+  | `tui-thinking` | faint, italic | | a turn's thinking in the conversation, after its "∴" (`pages/thinking.md`, 1) |
+  | `tui-warn` | amber | | a run end's line while its runs can't start, "⚠ Couldn't start its run · trying again …" (`pages/run-end.md`, 1) |
   | `tui-end` | reverse | | the end of the words being written |
   | `tui-field` | none | no label; focused, its value and caret in no paint (`focused_value`) | the box's text area, and a chat's name renamed on its launchpad row (`pages/keys.md`, 4) |
   | `tui-list-head` | bold | | a list's head |

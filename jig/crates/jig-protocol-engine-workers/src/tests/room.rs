@@ -303,6 +303,7 @@ fn a_channels_closed_entrance_answers_the_current_record_once() {
             | hub::LinkUp::UsageRead { .. }
             | hub::LinkUp::ListRead { .. }
             | hub::LinkUp::Piece { .. }
+            | hub::LinkUp::Background { .. }
             | hub::LinkUp::Logins { .. }
             | hub::LinkUp::SignedOut { .. }
             | hub::LinkUp::Activity { .. }

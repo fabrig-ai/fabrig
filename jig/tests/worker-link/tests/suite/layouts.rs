@@ -262,6 +262,8 @@ fn up_samples(world: &mut Joined, rng: &mut Rng) {
                 run: RUN,
                 attempt: ATTEMPT,
                 answer: host::RunAnswer {
+                    bound: None,
+                    cut: Box::new([]),
                     read: Some(sample(rng).token()),
                     refused: Box::new([]),
                     turns: 1,
@@ -667,6 +669,8 @@ fn optional_kinds_absent_from_the_worker_layout_are_not_sent() {
         run: RUN,
         attempt: ATTEMPT,
         answer: host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 0,
@@ -875,6 +879,7 @@ fn retry_on_another_channel(channel: Token, up: &host::LinkUp, hello: &link::Hel
                 untooled: false,
                 part: None,
                 bytes: 0,
+                stopped: fleet::RunStop::empty(),
             }),
         },
         &mut out,

@@ -67,6 +67,8 @@ fn a_full_fleet_takes_other_records_and_answers_turns_and_parts_busy() {
             run: Token::new(999),
             attempt: Token::new(999),
             answer: host::RunAnswer {
+                bound: None,
+                cut: Box::new([]),
                 read: None,
                 refused: Box::new([]),
                 turns: 0,

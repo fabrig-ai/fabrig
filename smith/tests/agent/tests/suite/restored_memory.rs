@@ -581,7 +581,7 @@ impl Counted {
                     assert_eq!(host_run, WORKER);
                     self.waiting = true;
                 }
-                Request::Answer { to, answer, read: _, detail: _ } => {
+                Request::Answer { to, answer, .. } => {
                     assert_eq!(to.into_token(), PARENT);
                     assert_eq!(self.long_open, 0, "provider work ended before the original Start terminal");
                     assert!(self.answer.replace(answer).is_none(), "one original Start terminal");
@@ -603,6 +603,8 @@ impl Counted {
                     assert!(matches!(complete.prompt.purpose, llm::Purpose::Compaction { .. }));
                 }
                 Request::Part { .. }
+                | Request::Background { .. }
+                | Request::BackgroundEnded { .. }
                 | Request::HostCall { .. }
                 | Request::WithdrawHost { .. }
                 | Request::Save { .. }

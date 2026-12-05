@@ -197,6 +197,7 @@ fn live_saves_put_cold_only_at_creation_or_a_cold_amendment_and_erase_both_at_en
         cause: crate::Cause::Priced { cumulative: 0 },
         end: crate::End::Parked,
         saved: None,
+        stopped: crate::RunStop::empty(),
     });
     h.send(Event::Cancel {
         reply_to: to(),
@@ -253,6 +254,7 @@ fn procedure_words_and_funding_transfers_save_the_cold_part() {
         cause: crate::Cause::Priced { cumulative: 3 },
         end: crate::End::Parked,
         saved: None,
+        stopped: crate::RunStop::empty(),
     });
     h.send(Event::CarvePool { reply_to: to(), project: 1, person: 9, period: 0, budget: 100 });
     let out = h.send(Event::Amend {

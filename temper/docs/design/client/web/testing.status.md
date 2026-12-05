@@ -2,6 +2,7 @@
 
 2026-12-05. Where the tree's code lags or departs from [testing.md](testing.md).
 
+- **Not yet:** 6: story 12 has no passing Chromium run on record. The browser tier runs after landing (`README.md`, section 3).
 - **Not yet:** 6: story 19 has no passing run on record; written and compiled while its goal was built, it runs after landing (`README.md`, section 3).
 
 

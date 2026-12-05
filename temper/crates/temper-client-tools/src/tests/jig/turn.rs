@@ -463,6 +463,8 @@ fn invalid_run_ends_print_their_reason() {
                     attempt: 3,
                     end: c::RunEnd::Failed { class, invalid_reason, unreadable },
                     spent: 0,
+                    bound: None,
+                    cut: skein_lib::List::with_capacity(0),
                 },
             }),
             decoded: None,

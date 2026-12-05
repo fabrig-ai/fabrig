@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "tests/whiteboard.rs"]
+mod whiteboard;
+
 const WITHIN: Duration = Duration::from_secs(60);
 
 fn press(page: &mut Page, role: Role, name: &str) {

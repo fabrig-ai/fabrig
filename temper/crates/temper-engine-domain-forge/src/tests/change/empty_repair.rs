@@ -10,7 +10,9 @@ const ATTEMPT: JobAttempt = JobAttempt { head: fixtures::HEAD, run: 7, job: 41, 
 const UNCHECKED: &[u8] = b"its red at 030303030303 stands: repair task 52 changed nothing, and the same content can't be checked again: no failed check names a job the forge can run again; amend this change to ask a fresh repair, or cancel it";
 
 fn checked(kind: Kind, late: bool, no_change: bool) -> (Domain, change::Decision, u32) {
-    checked_repair(kind, late, no_change, false, change::Repair::Ci, None, Some(ATTEMPT))
+    let (d, decision, branches, _) =
+        checked_repair(kind, late, no_change, false, change::Repair::Ci, None, Some(ATTEMPT));
+    (d, decision, branches)
 }
 
 fn ci_check(context: &[u8], check: Check, job: Option<JobAttempt>) -> Status {
@@ -26,6 +28,8 @@ fn connected(kind: Kind) -> Domain {
     d
 }
 
+type RepairedHead = Option<([u8; 32], [u8; 32])>;
+
 fn checked_repair(
     kind: Kind,
     late: bool,
@@ -34,7 +38,7 @@ fn checked_repair(
     why: change::Repair,
     advanced: Option<[u8; 32]>,
     job: Option<JobAttempt>,
-) -> (Domain, change::Decision, u32) {
+) -> (Domain, change::Decision, u32, RepairedHead) {
     let mut d = connected(kind);
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
@@ -60,6 +64,7 @@ fn checked_repair(
     }
     fixtures::step_change(&mut d);
     let mut branches = 0_u32;
+    let mut repair_head = None;
     for _ in 0_u32..30 {
         let (call, op) = fixtures::next_call(&mut d);
         let terminal =
@@ -114,8 +119,13 @@ fn checked_repair(
             }
         }
         let answered = fixtures::answer(&mut d, call, Ok(answer));
+        for request in &answered {
+            if let Request::CiRepairHead { task: fixtures::CHANGE, from, head } = request {
+                repair_head = Some((*from, *head));
+            }
+        }
         if let Some(decision) = decision(&d, &answered) {
-            return (d, decision, branches);
+            return (d, decision, branches, repair_head);
         }
     }
     panic!("empty repair decided")
@@ -130,7 +140,7 @@ fn empty_repairs_rerun_read_jobs_only_on_a_forge_that_writes_reruns() {
         (Kind::GitHub, false, Some(ATTEMPT)),
         (Kind::Forgejo, true, None),
     ] {
-        let (d, decision, _) = checked_repair(kind, false, no_change, false, change::Repair::Ci, None, job);
+        let (d, decision, _, _) = checked_repair(kind, false, no_change, false, change::Repair::Ci, None, job);
         let row = d.change(fixtures::CHANGE).expect("change");
         assert!(row.delegate_words.is_none());
         assert!(
@@ -215,7 +225,8 @@ fn a_repair_terminal_during_ci_gathering_reads_its_branch_after_the_end() {
 fn a_flake_terminal_during_gathering_uses_the_post_terminal_branch() {
     let advanced = [9; 32];
     let why = change::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, settled: None, below: None };
-    let (d, decision, branches) = checked_repair(Kind::Forgejo, true, false, true, why, Some(advanced), Some(ATTEMPT));
+    let (d, decision, branches, _) =
+        checked_repair(Kind::Forgejo, true, false, true, why, Some(advanced), Some(ATTEMPT));
     assert_eq!(branches, 2, "flake verdicts require a branch read sent after the end");
     assert_eq!(d.change(fixtures::CHANGE).unwrap().change.last_head, Some(advanced));
     assert!(!matches!(decision, change::Decision::Hold(_)));
@@ -225,11 +236,24 @@ fn a_flake_terminal_during_gathering_uses_the_post_terminal_branch() {
 fn a_review_repair_delivery_during_gathering_reads_its_branch_after_the_end() {
     for why in [change::Repair::Gate(1), change::Repair::Review { head: fixtures::HEAD }] {
         let advanced = [9; 32];
-        let (d, decision, branches) =
+        let (d, decision, branches, _) =
             checked_repair(Kind::Forgejo, true, false, false, why.clone(), Some(advanced), Some(ATTEMPT));
         assert_eq!(branches, 2, "{why:?}: a delivery needs a branch read after its terminal");
         assert_eq!(d.change(fixtures::CHANGE).expect("delivered change").change.last_head, Some(advanced));
         assert_ne!(decision, change::Decision::Hold(change::Cause::Failed));
+    }
+}
+
+#[test]
+fn a_ci_repair_names_the_failed_and_repaired_heads() {
+    const REPAIRED_HEAD: [u8; 32] = [9; 32];
+    for (why, expected) in [
+        (change::Repair::Ci, Some((fixtures::HEAD, REPAIRED_HEAD))),
+        (change::Repair::Review { head: fixtures::HEAD }, None),
+    ] {
+        let (_, _, _, evidence) =
+            checked_repair(Kind::Forgejo, true, false, false, why, Some(REPAIRED_HEAD), Some(ATTEMPT));
+        assert_eq!(evidence, expected);
     }
 }
 
@@ -447,7 +471,7 @@ fn a_measured_release_rechecks_once_across_restart_and_judges_its_new_failures()
 
 #[test]
 fn a_semantic_recheck_keeps_its_reason_for_an_amended_release_after_restart() {
-    let (mut d, _, _) =
+    let (mut d, _, _, _) =
         checked_repair(Kind::Forgejo, false, true, false, change::Repair::Semantic, None, Some(ATTEMPT));
     assert!(d.change(fixtures::CHANGE).unwrap().ci_recheck.unwrap().semantic);
     settle_rerun(&mut d, ATTEMPT, Ok(Answer::Done));

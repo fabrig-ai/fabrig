@@ -2,6 +2,8 @@
 use skein_lib::{Duration, Time};
 use skein_ui_web::bridge::{self, Speed};
 use temper_client_shell_web::Control;
+#[cfg(any(test, target_arch = "wasm32"))]
+use temper_client_shell_web::PlaygroundEntry;
 
 #[cfg(test)]
 mod tests;
@@ -45,6 +47,17 @@ pub fn control(id: &str, story: &str) -> Option<Control> {
         LOG => Some(Control::Log),
         STORY => STORIES.iter().find(|(name, _)| *name == story).map(|(name, _)| Control::Story(name)),
         _ => None,
+    }
+}
+
+/// The replacement story and whether to choose its playground after sign-in.
+#[cfg(any(test, target_arch = "wasm32"))]
+fn restart(control: Control, story: &'static str) -> Option<(&'static str, PlaygroundEntry)> {
+    match control {
+        Control::Replay => Some((story, PlaygroundEntry::Replay)),
+        Control::Reset => Some((story, PlaygroundEntry::Welcome)),
+        Control::Story(chosen) => Some((chosen, PlaygroundEntry::Welcome)),
+        Control::Pause | Control::Speed(_) | Control::Log => None,
     }
 }
 

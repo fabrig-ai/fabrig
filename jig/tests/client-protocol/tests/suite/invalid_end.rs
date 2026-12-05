@@ -1,10 +1,10 @@
-//! Run failure causes through server bytes and the client link (protocol/client/wire.md, 1).
+//! Run ends through server bytes and the client link (protocol/client/wire.md, 1).
 use jig_client::contract as c;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_tasks as t;
 use jig_tasks_kit::{LIMITS, World, task};
-use skein_lib::{Reader, Writer};
+use skein_lib::{Duration, List, Reader, Writer};
 
 fn ended(end: t::End) -> c::RunEnd {
     let mut world = World::new(450, LIMITS);
@@ -32,14 +32,16 @@ fn ended(end: t::End) -> c::RunEnd {
 }
 
 fn through_link(line: &t::ActivityLine) -> c::RunEnd {
+    let c::Activity::RunEnded { end, .. } = client_line(line) else { panic!("run ended") };
+    end
+}
+
+fn client_line(line: &t::ActivityLine) -> c::Activity {
     let page = wire_page(line);
     let limits = jig_client_protocol_link::Limits::new(jig_client_protocol_world::fixtures::domain_limits(), 1)
         .expect("client limits");
     let page = jig_client_protocol_link::translate::pages::activity_page(page, &limits).expect("client page");
-    let c::Activity::RunEnded { end, .. } = &page.rows.get(0).expect("end row").source.line else {
-        panic!("run ended")
-    };
-    end.clone()
+    page.rows.get(0).expect("end row").source.line.clone()
 }
 
 fn wire_page(line: &t::ActivityLine) -> w::ActivityPage {
@@ -73,6 +75,56 @@ fn wire_page(line: &t::ActivityLine) -> w::ActivityPage {
 }
 
 #[test]
+fn a_tasks_run_stop_reads_back_through_store_and_client() {
+    use jig_protocol_store_records::codec::tasks as store;
+    const TASK: u64 = 1;
+    const ATTEMPT: u64 = 7;
+    const BOUND: Duration = Duration::from_secs(3_600);
+    const DESCRIPTION: &[u8] = b"Run the brief's exit tests";
+    let mut world = World::new(450, LIMITS);
+    world.make(t::Party::Person(1), vec![task(TASK, &[])]);
+    world.claim(TASK, ATTEMPT);
+    let reply_to = world.to();
+    world.send(t::Event::Activation {
+        reads_project: false,
+        reply_to,
+        task: TASK,
+        attempt: ATTEMPT,
+        end: t::End::Parked,
+        saved: None,
+        cause: t::Cause::Priced { cumulative: 0 },
+        stopped: t::RunStop::new(Some(t::RunBound::Time(BOUND)), Box::new([Box::from(DESCRIPTION)]))
+            .expect("description fits the terminal"),
+    });
+    let row = world
+        .records
+        .values()
+        .find(|row| {
+            matches!(row,
+                t::Stored::Activity(row) if row.task == TASK && matches!(row.line, t::Line::RunEnded { .. })
+            )
+        })
+        .expect("committed run end");
+    let limits = store::limits(&LIMITS).expect("store limits");
+    let bytes = store::encode(row, &limits, &[]).expect("store encodes end");
+    let t::Stored::Activity(restored) = store::decode(&bytes, &limits, &[]).expect("store reads end") else {
+        panic!("activity row")
+    };
+    let text = c::Text::new(Box::from(DESCRIPTION), w::CEILINGS.activity_run_ended_cut_item)
+        .expect("description fits the client");
+    assert_eq!(
+        client_line(&restored),
+        c::Activity::RunEnded {
+            attempt: ATTEMPT,
+            end: c::RunEnd::Parked,
+            spent: 0,
+            bound: Some(c::RunBound::Time(BOUND)),
+            cut: List::from_boxed(Box::new([text])),
+        }
+    );
+}
+
+#[test]
 fn a_contract_invalid_run_end_keeps_its_reason_through_the_link() {
     let end = ended(t::End::Finished {
         result: t::TaskResult::Verdict { fields: Box::new([]), code: 0, words: Box::new([]) },
@@ -101,6 +153,8 @@ fn a_contract_invalid_run_end_keeps_its_reason_through_the_link() {
                 attempt: 1,
                 spent: 0,
                 end: t::EndKind::Failed { class: t::Class::Invalid, invalid_result: Some(kind), unreadable: None },
+                bound: None,
+                cut: Box::new([]),
             },
         };
         assert_eq!(

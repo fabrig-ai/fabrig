@@ -417,7 +417,14 @@ const MESSAGE: u64 = 41;
 const FIRST_MESSAGE: u64 = 40;
 const TURN_AT: Wall = Wall::from_nanos(17);
 fn run() -> RunState {
-    RunState { task: fixtures::SUBJECT_TASK, attempt: Some(ATTEMPT), committed_turn: 0, writing: None, call: None }
+    RunState {
+        task: fixtures::SUBJECT_TASK,
+        attempt: Some(ATTEMPT),
+        committed_turn: 0,
+        background: List::with_capacity(0),
+        writing: None,
+        call: None,
+    }
 }
 fn provisional(number: u32, words: &[u8]) -> RunText {
     RunText {

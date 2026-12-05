@@ -101,6 +101,9 @@ pub(crate) fn step_people(core: &mut Core, env: &Env<Limits>, event: people::Eve
 }
 
 pub(crate) fn step_fleet(core: &mut Core, env: &Env<Limits>, event: fleet::Event, out: &mut Queue<fleet::Request>) {
+    if let fleet::Event::Lost { channel } = &event {
+        super::view::marks::background_lost(core, env, *channel);
+    }
     fleet::step(&mut core.fleet, &env.with(env.limits.fleet), event, out);
 }
 

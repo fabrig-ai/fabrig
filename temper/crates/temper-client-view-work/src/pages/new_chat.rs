@@ -87,14 +87,18 @@ pub fn main(
     b.open(Role::Slot);
     b.style(look::THREAD);
     let playground = playground_start(root);
-    let show_start =
-        playground.is_some() || (root.forge().playground().is_none() && root.forge().playground_starting());
+    let show_start = !root.forge().leaving()
+        && (playground.is_some() || root.forge().playground().is_none())
+        && (root.forge().playground_starting()
+            || (playground.is_some() && root.forge().playground_failure().is_some()));
     if show_start {
         b.open(Role::Slot);
         b.style(look::STARTER);
         playground_status(b, root, w);
-        if let Some(playground) = playground {
-            context(b, root, w);
+    }
+    if let Some(playground) = playground {
+        context(b, root, w);
+        if show_start {
             failure(b, root, playground, w, bindings);
         }
     }
@@ -200,13 +204,8 @@ fn text(b: &mut Builder, words: &[u8], style: skein_ui::Style) {
 }
 
 fn playground_status(b: &mut Builder, root: &Domain, words: &Words) {
-    let status = if root.forge().playground_failure().is_some() {
-        Word::PlaygroundNotStarted
-    } else if root.forge().playground_starting() {
-        Word::PlaygroundStarting
-    } else {
-        Word::Ready
-    };
+    let status =
+        if root.forge().playground_failure().is_some() { Word::PlaygroundNotStarted } else { Word::PlaygroundStarting };
     let status = words.say(status, &[]);
     b.open(Role::Status);
     b.style(look::STATUS_QUIET);
@@ -250,7 +249,10 @@ pub(crate) fn playground_start(root: &Domain) -> Option<&temper_client_domain::f
         Some(project) => root.pages().project() == Some(project),
         None => true,
     };
-    if playground.state != temper_client_domain::forge::PlaygroundState::Resetting && selected {
+    if !root.forge().leaving()
+        && playground.state != temper_client_domain::forge::PlaygroundState::Resetting
+        && selected
+    {
         Some(playground)
     } else {
         None
@@ -302,7 +304,8 @@ fn suggestions(
     b.open(Role::List);
     b.style(look::STARTERS);
     b.name(&words.say(Word::SuggestedRequests, &[]));
-    for (cue, value) in playground.cues.iter().enumerate() {
+    for cue in 0..playground.suggestion_count() {
+        let value = playground.suggestion(cue).expect("bounded suggestion index");
         b.open(Role::Item);
         b.open(Role::Button);
         b.name(value);

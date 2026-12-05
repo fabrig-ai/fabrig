@@ -84,12 +84,6 @@ pub struct Budget {
     pub waves: u32,
     pub requests: u32,
 }
-/// The chosen playground waits for its project membership (temper/docs/design/client/forge/family.md, 7).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PlaygroundChoice {
-    Idle,
-    Waiting,
-}
 // The rail waits for me to offer Ask temper.
 #[derive(Clone, Copy, Debug)]
 enum RailHandles {
@@ -125,6 +119,7 @@ pub struct Pages {
     quiet_looks: skein_lib::Set<jig_client::Key>,
     all_home: Option<all_home::AllHome>,
     launchpad: bool,
+    chat_thinking: bool,
     kept_launchpad: Option<Box<launchpad::Kept>>,
     projects: launchpad::Projects,
     row_close: Option<launchpad::RowClose>,
@@ -165,7 +160,6 @@ pub struct Pages {
     switcher: switcher::Switcher,
     pub connect_model: Option<Box<connect_model::ConnectModel>>,
     pub playground_provider: Option<u32>,
-    pub playground_choice: PlaygroundChoice,
     pub playground_model: bool,
     pub choice: choice::Draft,
     forges_opened: Option<u16>,
@@ -437,12 +431,23 @@ impl Default for Pages {
     }
 }
 impl Pages {
+    /// Select display summaries for future chat and talk reads.
+    pub fn enable_chat_thinking(&mut self) {
+        self.chat_thinking = true;
+    }
+
     pub fn enable_launchpad(&mut self, out: &mut Queue<Request>) {
         self.launchpad = true;
         if let Some(reads) = &mut self.all_home {
             reads.stop_follows(out);
         }
     }
+    /// Whether this root is hosted by the native launchpad.
+    #[must_use]
+    pub const fn launchpad_enabled(&self) -> bool {
+        self.launchpad
+    }
+
     pub(super) fn on_launchpad(&self) -> bool {
         match &self.home {
             Some(home) => home.launchpad,
@@ -487,6 +492,7 @@ impl Pages {
             decided: decided::Store::new(),
             all_home: None,
             launchpad: false,
+            chat_thinking: false,
             kept_launchpad: None,
             projects: launchpad::Projects::new(),
             row_close: None,
@@ -527,7 +533,6 @@ impl Pages {
             switcher: switcher::Switcher::default(),
             connect_model: None,
             playground_provider: None,
-            playground_choice: PlaygroundChoice::Idle,
             playground_model: false,
             choice: choice::Draft::default(),
             forges_opened: None,
@@ -782,6 +787,32 @@ impl Pages {
             self.shown = self.shown.checked_add(1).expect("pages shown fits");
         }
     }
+    /// Write to the ordinary composer after navigation, without starting a chat.
+    #[must_use]
+    pub fn prefill_new_chat(&mut self, project: u32, words: Box<[u8]>, limits: &Limits) -> Option<Handle> {
+        if self.address != Address::NewChat || self.project != Some(project) {
+            return None;
+        }
+        let chats = self.chats.as_mut()?;
+        if chats.start.is_some() {
+            return None;
+        }
+        chats.write(words, limits);
+        self.shown = self.shown.checked_add(1).expect("pages shown fits");
+        Some(chats.live)
+    }
+
+    /// Discard a tour's draft only if its composer is still held.
+    pub fn clear_new_chat_draft(&mut self, composer: Handle) {
+        if let Some(chats) = &mut self.chats
+            && chats.live == composer
+        {
+            chats.words = Box::default();
+            chats.beyond = 0;
+            self.shown = self.shown.checked_add(1).expect("pages shown fits");
+        }
+    }
+
     #[must_use]
     pub fn seeded(seed: u64) -> Self {
         Self { serial: skein_lib::Rng::new(seed).next_u64(), ..Self::new() }
@@ -2981,7 +3012,7 @@ fn went(
             pages.task = Some(task::Task::new(task, pages.next, &env.limits, out));
         }
         if let Address::Chat { task } | Address::Talk { task, .. } = address {
-            let mut chat = chat::Chat::new(task, pages.next, &env.limits, out);
+            let mut chat = chat::Chat::conversation(task, pages.next, &env.limits, pages.chat_thinking, out);
             if let Address::Talk { project, .. } = address {
                 chat.in_talk(project, client, out);
             } else {
@@ -3631,16 +3662,15 @@ fn choose_project(pages: &mut Pages, client: &Client, project: u32) {
     }
 }
 
-/// Select the chosen playground once its record and membership arrive (temper/docs/design/client/forge/family.md, 7).
-pub fn playground_project(pages: &mut Pages, client: &Client, project: Option<u32>) {
-    if pages.playground_choice == PlaygroundChoice::Waiting
-        && let Some(project) = project
-    {
-        choose_project(pages, client, project);
-        if pages.project == Some(project) {
-            pages.playground_choice = PlaygroundChoice::Idle;
-        }
+/// Select the running playground only once its membership has arrived (temper/docs/design/client/forge/family.md, 7).
+#[must_use]
+pub fn select_playground(pages: &mut Pages, client: &Client, project: u32) -> bool {
+    let Some(me) = accounts::current_me(client) else { return false };
+    if !contains(me, Some(project)) {
+        return false;
     }
+    choose_project(pages, client, project);
+    true
 }
 
 fn switcher_chosen(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {

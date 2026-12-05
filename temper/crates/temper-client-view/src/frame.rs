@@ -777,7 +777,7 @@ fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bind
     b.close();
 }
 
-/// The playground's reset line (temper/docs/design/client/view.md, 1).
+/// The terminal's playground reset line.
 pub(crate) fn playground_banner(
     b: &mut Builder,
     root: &Domain,
@@ -787,6 +787,9 @@ pub(crate) fn playground_banner(
     use crate::words::Word;
     if unavailable(root).is_some() || (!root.forge().playground_running() && !root.forge().leaving()) {
         return;
+    }
+    if !root.forge().leaving() {
+        let (Address::Chats { .. } | Address::NewChat) = root.pages().address() else { return };
     }
     b.open(Role::Region);
     b.style(crate::look::ACCOUNTS);

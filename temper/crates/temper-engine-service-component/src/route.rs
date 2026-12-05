@@ -169,8 +169,8 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                     engine.notes.push(crate::Note::Playground { line });
                     None
                 }
-                root::PartyRequest::Deliver(root::Delivery::Forges { watcher, forges }) => {
-                    match forge_rows(engine, forges) {
+                root::PartyRequest::Deliver(root::Delivery::Forges { watcher, forges, playground_revision }) => {
+                    match forge_rows(engine, forges, playground_revision) {
                         Some(record) => Some(jig_protocol_engine_clients::Event::Application(
                             jig_protocol_engine_clients::FromApplication::Delivery {
                                 watcher,
@@ -255,8 +255,15 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                 }
                 root::PartyRequest::Deliver(root::Delivery::ForgeRead { reply, answer }) => {
                     let bounds = &temper_client_protocol_wire::v1::CEILINGS;
-                    let absent = answer == root::ForgeReadAnswer::Copy(None);
+                    let mut absent = answer == root::ForgeReadAnswer::Copy(None);
                     let record = match answer {
+                        root::ForgeReadAnswer::Playground { row, tours } => {
+                            absent = row.is_none();
+                            match (row, &engine.demo) {
+                                (Some(row), Some(demo)) => crate::family::playground_answer(&row, demo, &tours, bounds),
+                                (None, _) | (Some(_), None) => None,
+                            }
+                        }
                         root::ForgeReadAnswer::Limits { after, held } => match engine.limits_in_force() {
                             Some(state) => {
                                 crate::limit_settings::reading::answer(state, after.as_deref(), held, bounds)
@@ -473,10 +480,15 @@ fn host_request(engine: &mut Engine, request: root::HostRequest) {
     }
 }
 
-pub(crate) fn forge_rows(engine: &Engine, forges: temper_engine_domain_forge::Forges) -> Option<Box<[u8]>> {
+pub(crate) fn forge_rows(
+    engine: &Engine,
+    forges: temper_engine_domain_forge::Forges,
+    playground_revision: u32,
+) -> Option<Box<[u8]>> {
     crate::family::forges(
         engine.forge.origins.rows(forges),
         engine.clients.linked(),
+        playground_revision,
         &temper_client_protocol_wire::v1::CEILINGS,
     )
 }

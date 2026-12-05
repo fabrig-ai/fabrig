@@ -119,12 +119,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         Event::Encoded { owner, encoded } => agents::encoded(domain, env, owner, encoded, out),
         Event::FinishEncoded { owner, result } => jobs::finish::encoded(domain, env, owner, result),
         Event::EncodedGuides { owner, bytes } => host_step(domain, env, host::Event::Guides { owner, bytes }),
-        Event::Activity { owner, activity } => {
-            domain.facts_out = domain.facts_out.saturating_sub(1);
-            if let Some(activity) = activity {
-                host_step(domain, env, host::Event::Agent(host::FromAgent::Activity { owner, activity }));
-            }
-        }
+        Event::Activity { owner, activity } => reported(domain, env, owner, activity),
         Event::PreMerge { hold, answer } => checkout_step(domain, env, checkout::Event::PreMerge { hold, answer }),
         Event::Done { owner, done } => {
             if let Some(job) = jobs::finish::git_owner(domain, owner) {
@@ -134,6 +129,16 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
             }
         }
     }
+}
+
+fn reported(domain: &mut Domain, env: &Env<Limits>, owner: Token, activity: Option<crate::ReportedFact>) {
+    domain.facts_out = domain.facts_out.saturating_sub(1);
+    let event = match activity {
+        Some(crate::ReportedFact::Activity(activity)) => host::FromAgent::Activity { owner, activity },
+        Some(crate::ReportedFact::Background(change)) => host::FromAgent::Background { owner, change },
+        None => return,
+    };
+    host_step(domain, env, host::Event::Agent(event));
 }
 
 /// A piece of a run's live content: progress for the agent's watchdog, and
@@ -228,6 +233,8 @@ fn words(why: &[u8], limit: u32) -> Box<[u8]> {
 /// The root's own refusal: it goes once, and holds nothing.
 fn refuse(run: Token, attempt: Token, refusal: host::Refusal, out: &mut Queue<Request>) {
     let answer = host::RunAnswer {
+        bound: None,
+        cut: Box::new([]),
         read: None,
         refused: Box::new([]),
         turns: 0,
@@ -365,6 +372,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
                             jobs::answered(domain, run, attempt, answer, env.limits.host.detail_bytes, out);
                         }
                         up @ (host::LinkUp::Piece { .. }
+                        | host::LinkUp::Background { .. }
                         | host::LinkUp::UsageRead { .. }
                         | host::LinkUp::ListRead { .. }
                         // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.

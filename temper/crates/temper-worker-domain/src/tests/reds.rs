@@ -622,7 +622,14 @@ fn finish_delivers_only_after_the_results_ask_reaches_the_hub() {
     )
     .unwrap();
     let rows = h.say(agent::Up::Answer {
-        answer: agent::Answer { read: None, turns: 0, spent: 0, result: agent::RunResult::Accepted { outcome } },
+        answer: agent::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns: 0,
+            spent: 0,
+            result: agent::RunResult::Accepted { outcome },
+        },
     });
     for row in rows {
         if let Request::Answer { .. } = row {

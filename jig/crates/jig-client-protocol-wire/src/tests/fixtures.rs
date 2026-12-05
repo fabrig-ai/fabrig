@@ -288,7 +288,14 @@ pub fn count() -> Count {
 }
 
 pub fn run_state() -> RunState {
-    RunState { task: u64::MAX, attempt: Some(u64::MAX), committed_turn: u32::MAX, writing: None, call: None }
+    RunState {
+        task: u64::MAX,
+        attempt: Some(u64::MAX),
+        committed_turn: u32::MAX,
+        background: List::with_capacity(0),
+        writing: None,
+        call: None,
+    }
 }
 
 pub fn revision() -> Revision {

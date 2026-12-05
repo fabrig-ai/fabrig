@@ -329,8 +329,8 @@ impl World {
             Request::Encode { owner, value } => {
                 self.owed.push_back(Event::Encoded { owner, encoded: protocol::encode(value) });
             }
-            Request::Fact { owner, body } => {
-                self.owed.push_back(Event::Activity { owner, activity: protocol::activity(&body) });
+            Request::Fact { owner, fact } => {
+                self.owed.push_back(protocol::fact(owner, fact));
             }
             Request::Io { owner, op, deadline } => {
                 assert!(deadline > self.env.now);
@@ -671,7 +671,14 @@ impl World {
     /// The run parks after `count` turns, and its agent goes.
     fn park(&mut self, count: u32) -> Result<(), String> {
         let spent = u64::from(count) * 17 + 9;
-        let answer = agent::Answer { read: None, turns: count, spent, result: agent::RunResult::Parked };
+        let answer = agent::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns: count,
+            spent,
+            result: agent::RunResult::Parked,
+        };
         self.say(agent::Up::Answer { answer })?;
         self.gone()?;
         assert!(self.answer.is_some());

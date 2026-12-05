@@ -78,6 +78,40 @@ fn a_new_fake_group_reads_its_handover_without_started() {
 }
 
 #[test]
+fn a_boxless_setup_finishes_the_reset_that_was_cut_before_the_forge_step() {
+    let mut service = service_with_group(true);
+    let engine = service.engine.as_mut().unwrap();
+    let record = runtime_record(domain::Kind::Forgejo, domain::Mode::Fake);
+    let forge = record.number;
+    fixtures::commit(
+        &mut engine.store,
+        1,
+        [
+            domain::Stored::ForgeNumber { last: forge },
+            domain::Stored::Forge(record),
+            domain::Stored::Playground(domain::Playground {
+                state: domain::PlaygroundState::Resetting(domain::ResetStep::Forge),
+                forge,
+                project: None,
+                account: None,
+            }),
+        ]
+        .map(|row| root::Write::Save(root::Record::Forge { row: Box::new(row) }))
+        .into(),
+    );
+    assert!(engine.store.host.above.pop().is_some());
+    restore_local(&mut service);
+    for _ in 0_u32..64 {
+        fixtures::turn(&mut service);
+    }
+    let engine = service.engine.as_ref().unwrap();
+    assert!(engine.end.is_none());
+    assert!(engine.domain.playground().is_none(), "the real setup and secrets path needs no box answer");
+    assert!(!engine.setup.served.contains_key(&forge));
+    assert!(!engine.box_writing());
+}
+
+#[test]
 fn a_restored_owned_group_reads_its_present_handover_at_startup() {
     let mut service = service_with_group(false);
     add(&mut service, domain::Mode::Owned);

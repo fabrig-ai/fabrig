@@ -111,7 +111,7 @@ impl engine::Engine {
             host_part: settings.host_part,
             kinds_stock: temper_engine_service_stock::stock::with_welcome(
                 settings.kinds_stock,
-                box_line_bytes.is_some(),
+                box_line_bytes.is_some() || settings.welcome_without_box,
             ),
             period_span: settings.period_span,
             core,

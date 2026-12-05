@@ -58,6 +58,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event) {
                     to: reply_to,
                     answer: run::Answer::Refused(run::Refusal::Invalid(invalid)),
                     detail: Box::default(),
+                    cut_short: Box::default(),
                 });
                 return;
             }
@@ -67,6 +68,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event) {
                     to: reply_to,
                     answer: run::Answer::Refused(run::Refusal::Invalid(run::Invalid::Grants)),
                     detail: Box::default(),
+                    cut_short: Box::default(),
                 });
                 return;
             }
@@ -136,12 +138,19 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             }
             return;
         }
-        Event::Below(Below::BuiltinResult { owner, id, text, error }) => {
+        Event::Below(Below::BuiltinResult { owner, id, text, error, background }) => {
             if domain.sessions.contains_key(&owner) {
+                if let Some(background) = background {
+                    crate::background::program_started(domain, owner, background);
+                }
                 session_step(domain, env, session::Event::BuiltinResult { session: owner, id, text, error });
             }
             return;
         }
+        Event::Below(Below::ProgramBackgroundEnded { owner, task_id }) => {
+            return crate::background::program_ended(domain, owner, &task_id);
+        }
+        Event::Below(Below::JobEnded { owner }) => return crate::background::job_ended(domain, owner),
         Event::Below(Below::Classified { owner, completion }) => {
             return classified(domain, env, owner, completion);
         }
@@ -164,7 +173,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             return session_step(domain, env, session::Event::Cancelled { owner });
         }
         Event::Below(Below::Done { owner, done }) => {
-            crate::operation::command_done(domain, owner);
+            crate::operation::command_done(domain, owner, &done);
             if room_for_content(domain, env, crate::facts::done_bytes(&done)) {
                 domain.content.push(crate::Content::Tool { owner, done: done.clone() });
             }
@@ -298,7 +307,7 @@ fn display_fits(turn: &session::record::Turn, display: &session::record::TurnDis
     display.owned_bytes() <= record_bytes(env).saturating_sub(ordinary)
 }
 
-fn output_context(domain: &Domain, host_run: Token) -> Option<Id<StartContext>> {
+pub(crate) fn output_context(domain: &Domain, host_run: Token) -> Option<Id<StartContext>> {
     for (id, context) in &domain.starts {
         if context.host_run == host_run && !context.flow.done() {
             return Some(id);
@@ -504,6 +513,7 @@ fn start(
             to: reply_to,
             answer: run::Answer::Refused(run::Refusal::Invalid(run::Invalid::Window)),
             detail: Box::default(),
+            cut_short: Box::default(),
         });
         return;
     }
@@ -513,6 +523,7 @@ fn start(
             to: reply_to,
             answer: run::Answer::Refused(run::Refusal::Busy),
             detail: Box::default(),
+            cut_short: Box::default(),
         });
         return;
     }
@@ -530,6 +541,7 @@ fn start(
             to: reply_to,
             answer: run::Answer::Refused(run::Refusal::Invalid(run::Invalid::Conversation)),
             detail: Box::default(),
+            cut_short: Box::default(),
         });
         return;
     }
@@ -580,6 +592,7 @@ fn start(
         host_run,
         run: None,
         flow: crate::flow::Flow::new(window, tell_parts),
+        background: crate::background::Background::new(),
         reply_to: Some(reply_to),
         transcript,
         answered,
@@ -872,14 +885,14 @@ fn from_session(domain: &mut Domain, env: &Env<Limits>, request: session::Reques
             let id = peer(domain, opener);
             let peer = domain.peers.get_mut(id).expect("found above");
             let text = peer.yielded_text(text);
-            let jobs = if peer.is_main() && stop == session::Yield::Done && !text.is_empty() {
-                held_jobs(&domain.session, peer)
+            let forgotten = peer.forget_asks(&env.limits.session);
+            domain.tickets = domain.tickets.saturating_sub(forgotten);
+            let held = if stop == session::Yield::Done && !text.is_empty() {
+                held_work(domain, id, env.now, out)
             } else {
                 None
             };
-            let forgotten = peer.forget_asks(&env.limits.session);
-            domain.tickets = domain.tickets.saturating_sub(forgotten);
-            run::Event::Yielded { conversation: opener, stop: translate::stop(stop), text, jobs }
+            run::Event::Yielded { conversation: opener, stop: translate::stop(stop), text, held }
         }
         session::Request::Used { opener, usage } => {
             run::Event::Used { conversation: opener, spend: translate::spend(1, usage) }
@@ -888,7 +901,7 @@ fn from_session(domain: &mut Domain, env: &Env<Limits>, request: session::Reques
             ended_session(domain, opener, end, turns, reported, detail, out)
         }
         session::Request::Delegate { owner, opener, call, deadline, origin } => {
-            delegated(domain, &env.limits, owner, opener, call, deadline, origin)
+            delegated(domain, env, owner, opener, call, deadline, origin, out)
         }
         session::Request::Withdraw { owner } => {
             let flight = domain.flights.get_mut(&owner).expect("a call is withdrawn while it is in flight");
@@ -908,30 +921,28 @@ fn from_session(domain: &mut Domain, env: &Env<Limits>, request: session::Reques
 /// Transfer one live ask into a pending terminal right, retaining its complete
 /// historical origin. The session's expiry bounds the call; only its
 /// terminal releases this flight.
+#[expect(clippy::too_many_arguments, reason = "the sibling hands down the call's original address and deadline")]
 fn delegated(
     domain: &mut Domain,
-    limits: &Limits,
+    env: &Env<Limits>,
     owner: Token,
     opener: Token,
     call: Token,
     deadline: skein_lib::Time,
     origin: session::record::Origin,
+    out: &mut Queue<Request>,
 ) -> run::Event {
     let id = peer(domain, opener);
     let activation = domain.peers.get(id).expect("found above").activation;
     let ask = domain.peers.get_mut(id).expect("found above").take(call);
     domain.tickets = domain.tickets.saturating_sub(1);
-    let jobs = if ask == run::Ask::Wait {
-        held_jobs(&domain.session, domain.peers.get(id).expect("found above"))
-    } else {
-        None
-    };
+    let held = if ask == run::Ask::Wait { held_work(domain, id, env.now, out) } else { None };
     let omit_on_cut = match &ask {
         run::Ask::Save | run::Ask::Wait | run::Ask::Host { .. } | run::Ask::SubAgent { .. } => true,
         run::Ask::Deliver { .. } | run::Ask::Finish { .. } => false,
     };
     let finish = match run::conversation_charter(&domain.run, opener) {
-        Some(charter) if charter.conversation => finish_reply(&ask, limits.run.outcome_bytes),
+        Some(charter) if charter.conversation => finish_reply(&ask, env.limits.run.outcome_bytes),
         Some(_) | None => None,
     };
     let flight = Flight { peer: id, withdrawn: false, omit_on_cut, answer: Due::Waiting { finish } };
@@ -942,14 +953,31 @@ fn delegated(
         call: owner,
         ask,
         deadline,
-        jobs,
+        held,
         name: run::CallName { activation, completion: run::call_turn(&domain.run, opener), position: origin.position },
     }
 }
 
-fn held_jobs(session: &session::Domain, peer: &Peer) -> Option<run::HeldJobs> {
-    let (first, count) = session.uncollected_jobs(peer.session?)?;
-    Some(run::HeldJobs { first, count })
+fn held_work(
+    domain: &mut Domain,
+    id: Id<Peer>,
+    now: skein_lib::Time,
+    out: &mut Queue<Request>,
+) -> Option<run::HeldWork> {
+    let peer = domain.peers.get(id).expect("live peer");
+    if !peer.is_main() {
+        return None;
+    }
+    if let Some((first, count)) = domain.session.uncollected_jobs(peer.session?) {
+        return Some(run::HeldWork::Jobs(run::HeldJobs { first, count }));
+    }
+    if !peer.program {
+        return None;
+    }
+    let host_run = run::host_name(&domain.run, peer.conversation)?;
+    let id = output_context(domain, host_run)?;
+    crate::background::expire(domain, id, now, out);
+    domain.starts.get(id).expect("retained activation").background.held()
 }
 
 /// Price a conversational reply in the finish call's reserved feedback slot. Only an
@@ -998,6 +1026,11 @@ fn call_feedback(answer: &mut Due, result: run::Returned, cap: u64) -> crate::Fe
 // A disconnect cuts the session before a provider terminal can start a tool
 // batch. The normal hand-off waits a pass so an in-order completion can settle.
 fn close_session(domain: &mut Domain, session: Token) -> Option<session::Event> {
+    if let Some(host_run) = crate::background::host_run(domain, session)
+        && let Some(start) = output_context(domain, host_run)
+    {
+        crate::background::close(domain, start);
+    }
     let id = *domain.sessions.get(&session)?;
     let conversation = domain.peers.get(id).expect("session retains peer").conversation;
     if let Some(run) = run::owner(&domain.run, conversation) {
@@ -1037,12 +1070,13 @@ fn from_run(domain: &mut Domain, env: &Env<Limits>, request: run::Request, out: 
         }
         run::Request::Answer { to, answer, read, detail } => {
             let id = Id::<StartContext>::from_token(to.into_token());
+            let cut_short = crate::background::cut_short(domain, id);
             let context = domain.starts.get_mut(id).expect("root issued the start reply binding");
             let to = context.reply_to.take().expect("one terminal consumes the parent right");
             context.transcript = None;
             context.answered = Box::default();
             context.parts = None;
-            let request = Request::Answer { to, answer, read, detail };
+            let request = Request::Answer { to, answer, read, detail, cut_short };
             context.flow.push(crate::flow::Record::Answer, request, out);
             if context.flow.done() {
                 domain.starts.retire(id);
@@ -1672,6 +1706,10 @@ fn resumed_model(
 }
 
 /// The peer whose session's opener is `conversation`.
+pub(crate) fn is_main(domain: &Domain, conversation: Token) -> bool {
+    domain.peers.get(peer(domain, conversation)).expect("live peer").is_main()
+}
+
 fn peer(domain: &Domain, conversation: Token) -> Id<Peer> {
     *domain.conversations.get(&conversation).expect("a session's opener is a conversation the run opened")
 }

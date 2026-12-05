@@ -227,6 +227,7 @@ pub(crate) fn tag_fleet(
                         cause: tasks::Cause::Unpriced,
                         end: tasks::End::Recheck,
                         saved: None,
+                        stopped: tasks::RunStop::empty(),
                     },
                     &mut out,
                 );
@@ -256,6 +257,7 @@ pub(crate) fn tag_fleet(
                         end: tasks::End::Refused,
                         saved: None,
                         cause: tasks::Cause::Unpriced,
+                        stopped: tasks::RunStop::empty(),
                     },
                     &mut out,
                 );
@@ -282,6 +284,7 @@ pub(crate) fn tag_fleet(
                         end,
                         saved: None,
                         cause: tasks::Cause::Unpriced,
+                        stopped: tasks::RunStop::empty(),
                     },
                     &mut out,
                 );
@@ -325,6 +328,7 @@ pub(crate) fn tag_fleet(
                         end,
                         saved: None,
                         cause: tasks::Cause::Unpriced,
+                        stopped: tasks::RunStop::empty(),
                     },
                     &mut out,
                 );
@@ -350,6 +354,7 @@ pub(crate) fn tag_fleet(
                             cause: tasks::Cause::Unpriced,
                             end: tasks::End::Recheck,
                             saved: None,
+                            stopped: tasks::RunStop::empty(),
                         },
                         &mut out,
                     );
@@ -864,6 +869,7 @@ pub(crate) fn route_fleet(
                 cause: tasks::Cause::Unpriced,
                 end: tasks::End::Recheck,
                 saved: None,
+                stopped: tasks::RunStop::empty(),
             },
             &mut out,
         );

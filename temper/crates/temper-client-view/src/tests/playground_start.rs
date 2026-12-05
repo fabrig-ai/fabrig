@@ -6,14 +6,13 @@ use temper_client_domain::Address;
 use temper_client_domain::ChatsFilter;
 
 #[test]
-fn the_start_keeps_status_context_meta_and_suggestions_in_order() {
+fn running_playground_keeps_context_and_suggestions_without_setup_status() {
     let root = f::playground_root(Address::NewChat, f::PROJECT, true);
     let view = f::page_view(&root);
     let nodes = view.tree().nodes();
     let at = |role, name: &[u8]| {
         nodes.iter().position(|node| node.role == role && node.name.as_deref() == Some(name)).expect("start part")
     };
-    let ready = at(Role::Status, b"Ready");
     let context = nodes
         .iter()
         .enumerate()
@@ -26,8 +25,8 @@ fn the_start_keeps_status_context_meta_and_suggestions_in_order() {
         .position(|node| node.styles.as_slice().contains(&crate::look::META_LINE) && node.role == Role::Paragraph)
         .expect("meta line");
     let suggestions = at(Role::List, b"Suggested requests");
-    assert!(ready < context && context < meta && meta < suggestions);
-    assert_eq!(nodes[ready].styles.as_slice(), [crate::look::STATUS_QUIET]);
+    assert!(context < meta && meta < suggestions);
+    assert!(!nodes.iter().any(|node| node.styles.as_slice().contains(&crate::look::STARTER)));
     assert_eq!(nodes[suggestions].styles.as_slice(), [crate::look::STARTERS]);
     assert!(f::find(view.tree(), Role::Heading { level: 1 }, b"New chat").is_some());
     assert!(f::find(view.tree(), Role::TextArea, b"What do you want done?").is_some());
@@ -298,6 +297,59 @@ fn start_root() -> temper_client_domain::Domain {
     );
     f::welcome_account(&mut root, accounts.unwrap());
     root
+}
+
+#[test]
+fn tour_suggestions_render_and_bind_in_playground_read_order() {
+    use skein_lib::List;
+    use temper_client_domain::{Action, pages::Act};
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+
+    const FIRST: &[u8] = b"Write a release note";
+    const SECOND: &[u8] = b"Add an export";
+    let mut root = start_root();
+    let attempt = f::playground_start_attempt(&mut root);
+    let read = f::playground_start_answer(&mut root, attempt, w::Outcome::Running).expect("playground read");
+    let tour = |request: &[u8]| w::PlaygroundTour {
+        name: request.into(),
+        title: request.into(),
+        length: b"About a minute".as_slice().into(),
+        request: request.into(),
+        steps: List::from_boxed(Box::new([w::TourStep {
+            title: b"Request".as_slice().into(),
+            words: b"Send the request.".as_slice().into(),
+            points_at: None,
+            when: w::TourWhen::Request,
+        }])),
+        started: false,
+        reached: None,
+    };
+    let record = w::PlaygroundAnswer {
+        tours: List::from_boxed(Box::new([tour(FIRST), tour(SECOND)])),
+        state: w::PlaygroundState::Running,
+        project: Some(f::PROJECT),
+        forge: f::FORGE,
+        provider: 17,
+        owner: b"acme".as_slice().into(),
+        name: b"shop".as_slice().into(),
+        cues: List::from_boxed(Box::new([f::PLAYGROUND_CUE.into()])),
+    };
+    f::playground_record(&mut root, read, Some(wire::playground_answer(&record)));
+    let mut view = f::page_view(&root);
+    let mut buttons = List::with_capacity(w::CEILINGS.playground_answer_tours);
+    let nodes = view.tree().nodes();
+    let list = nodes.iter().position(|node| node.name.as_deref() == Some(b"Suggested requests")).unwrap();
+    let end = list + usize::try_from(nodes[list].size).unwrap();
+    for node in &nodes[list..end] {
+        if node.role == Role::Button {
+            buttons.push(node.name.as_deref().unwrap()).unwrap();
+        }
+    }
+    assert_eq!(buttons.as_slice(), [FIRST, SECOND]);
+    for (cue, words) in [(0, FIRST), (1, SECOND)] {
+        let button = f::find(view.tree(), Role::Button, words).unwrap();
+        assert_eq!(crate::act(&mut view, button, skein_ui::Act::Press), Some(Action::Pages(Act::Suggest { cue })));
+    }
 }
 
 #[test]

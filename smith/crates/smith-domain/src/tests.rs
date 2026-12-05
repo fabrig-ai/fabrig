@@ -244,7 +244,7 @@ impl Harness {
                     );
                     self.turns.push(turn).expect("bounded activation fixture turns");
                 }
-                Request::Answer { to, answer, read, detail: _ } => {
+                Request::Answer { to, answer, read, detail: _, cut_short } => {
                     match &answer {
                         run::Answer::Parked { turns, .. }
                         | run::Answer::Accepted { turns, .. }
@@ -253,7 +253,7 @@ impl Harness {
                         }
                         run::Answer::Refused(_) => assert!(self.turns.is_empty()),
                     }
-                    requests.push(Request::Answer { to, answer, read, detail: Box::default() });
+                    requests.push(Request::Answer { to, answer, read, detail: Box::default(), cut_short });
                 }
                 Request::Long { host_run, operation, until } => {
                     self.long.push(Some(operation)).expect("bounded issued operation history");
@@ -297,7 +297,9 @@ impl Harness {
                     | crate::Lower::Abort { .. },
                 )
                 | Request::MessageRefused { .. }
-                | Request::Waiting { .. }) => {
+                | Request::Waiting { .. }
+                | Request::Background { .. }
+                | Request::BackgroundEnded { .. }) => {
                     requests.push(request);
                 }
             }
@@ -484,6 +486,7 @@ fn root_refuses_unconfigured_main_and_sub_agent_endpoints_before_admission() {
                 to: ReplyTo::new(Token::new(7)),
                 answer: run::Answer::Refused(run::Refusal::Invalid(run::Invalid::Endpoint)),
                 detail: Box::default(),
+                cut_short: Box::default(),
             }]
         );
         assert_eq!(h.domain.peers(), 0);
@@ -872,7 +875,7 @@ fn an_unsafe_workspace_mount_refuses_start_before_discovery() {
         ..crate::fixture::start(Token::new(7), charter())
     }));
     let requests = Box::<[Request; 1]>::try_from(emitted).expect("one refusal terminal, no admission or discovery");
-    let [Request::Answer { to, answer, read: _, detail: _ }] = *requests else {
+    let [Request::Answer { to, answer, .. }] = *requests else {
         panic!("unsafe mount refuses before admission or discovery");
     };
     assert_eq!(to.into_token(), Token::new(7));
@@ -913,7 +916,7 @@ fn an_opening_larger_than_a_session_holds_refuses_main_as_invalid() {
         panic!("writable directory probes checks before opening: {emitted:?}");
     };
     let emitted = h.step(Event::Below(crate::Below::HooksProbed { owner: *run, hooks: None }));
-    let [Request::Answer { to: _, answer, read: _, detail: _ }] = &*emitted else {
+    let [Request::Answer { answer, .. }] = &*emitted else {
         panic!("expected the run's answer, got {emitted:?}");
     };
     assert_eq!(answer, &run::Answer::Refused(run::Refusal::Invalid(run::Invalid::Conversation)));
@@ -961,9 +964,7 @@ fn an_accepted_finish_closes_main_and_the_run_answers_the_worker() {
     // The answer and the close come in the next iteration: the close first,
     // which withdraws the call, whose answer has won.
     let emitted = h.next();
-    let [Request::Answer { to, answer: run::Answer::Accepted { outcome: _, spent, .. }, read: _, detail: _ }] =
-        &*emitted
-    else {
+    let [Request::Answer { to, answer: run::Answer::Accepted { spent, .. }, .. }] = &*emitted else {
         panic!("expected the run accepted, got {emitted:?}");
     };
     assert_eq!(to, &ReplyTo::new(Token::new(7)));
@@ -1027,8 +1028,7 @@ fn a_change_lands_through_the_worker_and_the_run_answers_with_it() {
         "the answer and the close wait"
     );
     let emitted = h.next();
-    let [Request::Answer { to: _, answer: run::Answer::Accepted { outcome, .. }, read: _, detail: _ }] = &*emitted
-    else {
+    let [Request::Answer { answer: run::Answer::Accepted { outcome, .. }, .. }] = &*emitted else {
         panic!("expected the run accepted, got {emitted:?}");
     };
     assert_eq!(outcome, &Declared::Change(change));
@@ -1122,6 +1122,8 @@ fn assert_no_provider_completion(emitted: &[Request]) {
             | Request::Admitted { .. }
             | Request::Answer { .. }
             | Request::Long { .. }
+            | Request::Background { .. }
+            | Request::BackgroundEnded { .. }
             | Request::LongDone { .. }
             | Request::Save { .. }
             | Request::Deliver { .. }
@@ -1250,7 +1252,7 @@ fn the_runs_deadline_fires_before_the_sessions_expiry_at_the_same_instant() {
     assert!(!h.domain.is_due(h.env.now));
     assert!(h.next().is_empty(), "the close finds main closing already");
     let emitted = h.step(Event::Below(crate::Below::Cancelled { owner: main }));
-    let [Request::Answer { to: _, answer: run::Answer::Failed { failure, .. }, read: _, detail: _ }] = &*emitted else {
+    let [Request::Answer { answer: run::Answer::Failed { failure, .. }, .. }] = &*emitted else {
         panic!("expected the run failed, got {emitted:?}");
     };
     assert_eq!(

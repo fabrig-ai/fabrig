@@ -59,7 +59,17 @@ pub(super) fn talk_watching(case: &str, calls: &[c::Block], budgets: c::Budgets)
     }
     let mut rows = List::uncapped();
     rows.push(words(c::Requester::Person(73), b"Earlier activity is private to an earlier talk")).unwrap();
-    rows.push(line(2, c::Activity::RunEnded { attempt: ATTEMPT, spent: 0, end: c::RunEnd::Parked })).unwrap();
+    rows.push(line(
+        2,
+        c::Activity::RunEnded {
+            attempt: ATTEMPT,
+            spent: 0,
+            end: c::RunEnd::Parked,
+            bound: None,
+            cut: List::with_capacity(0),
+        },
+    ))
+    .unwrap();
     if case != "unknown cost" {
         rows.push(line(3, c::Activity::TalkOpened { party: 73 })).unwrap();
     }
@@ -68,7 +78,19 @@ pub(super) fn talk_watching(case: &str, calls: &[c::Block], budgets: c::Budgets)
     said.source.position = 4;
     rows.push(said).unwrap();
     let working = case == "working before a reply";
-    if !working {
+    if case == "parked without a reply" {
+        rows.push(line(
+            5,
+            c::Activity::RunEnded {
+                attempt: ATTEMPT,
+                spent: 0,
+                end: c::RunEnd::Parked,
+                bound: None,
+                cut: List::with_capacity(0),
+            },
+        ))
+        .unwrap();
+    } else if !working {
         // The reply ends the run within the open talk.
         let mut reply_blocks = List::uncapped();
         for block in calls {
@@ -79,7 +101,16 @@ pub(super) fn talk_watching(case: &str, calls: &[c::Block], budgets: c::Budgets)
         reply.source.position = 5;
         rows.push(reply).unwrap();
         for (position, spent, seconds) in [(6, 30, 18), (7, 12, 24)] {
-            let mut end = line(position, c::Activity::RunEnded { attempt: ATTEMPT, spent, end: c::RunEnd::Parked });
+            let mut end = line(
+                position,
+                c::Activity::RunEnded {
+                    attempt: ATTEMPT,
+                    spent,
+                    end: c::RunEnd::Parked,
+                    bound: None,
+                    cut: List::with_capacity(0),
+                },
+            );
             end.source.at = Wall::from_nanos(Duration::from_secs(seconds).as_nanos());
             rows.push(end).unwrap();
         }
@@ -503,6 +534,7 @@ impl GoalCase {
                 Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                     let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
                         w::Watch::Forges => wire::forges(&w::Forges {
+                            playground_revision: 0,
                             forges: goal_forges(self.repository),
                             full: List::with_capacity(0),
                             linked: false,

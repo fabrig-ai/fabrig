@@ -4,6 +4,7 @@
 pub mod accounts;
 pub mod cards;
 pub mod forge;
+pub mod run_end;
 mod run_wait;
 pub mod terminal;
 mod waits;
@@ -1919,6 +1920,19 @@ pub enum Word {
     RunBeganSession,
 
     RunEnded,
+    RunParked,
+    RunRefused,
+    RunCancelled,
+    RunLost,
+    RunFailed,
+    RunPausedAt,
+    RunBudgetSpent,
+    RunLimitHours,
+    RunLimitMinutes,
+    RunLimitTurns,
+    RunCutNamed,
+    RunCutMore,
+    RunCutUnnamed,
     RunSuspendedStopped,
     RunSuspendedRestarted,
     WaitReturningWorker,
@@ -2654,6 +2668,18 @@ pub enum Word {
     BeginSettingsKicker,
     BeginSettingsHeading,
     BeginSettingsLede,
+    PlaygroundTag,
+    PlaygroundProgress,
+    PlaygroundGuide,
+    PlaygroundIntro,
+    PlaygroundTours,
+    PlaygroundStart,
+    PlaygroundTerminal,
+    PlaygroundStartOver,
+    PlaygroundGotIt,
+    PlaygroundLookAround,
+    PlaygroundTourRefused,
+    PlaygroundCloseGuide,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -2744,7 +2770,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3316;
+const PHRASES: u32 = 3341;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2784,10 +2810,10 @@ const PHRASES: u32 = 3316;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6179;
+const SEGMENTS: u32 = 6242;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 76834;
-const ALL: [Word; 2552] = [
+const ENGLISH_BYTES: u32 = 77387;
+const ALL: [Word; 2577] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4622,6 +4648,19 @@ const ALL: [Word; 2552] = [
     Word::RunBeganLimit,
     Word::RunBeganSession,
     Word::RunEnded,
+    Word::RunParked,
+    Word::RunRefused,
+    Word::RunCancelled,
+    Word::RunLost,
+    Word::RunFailed,
+    Word::RunPausedAt,
+    Word::RunBudgetSpent,
+    Word::RunLimitHours,
+    Word::RunLimitMinutes,
+    Word::RunLimitTurns,
+    Word::RunCutNamed,
+    Word::RunCutMore,
+    Word::RunCutUnnamed,
     Word::RunSuspendedStopped,
     Word::RunSuspendedRestarted,
     Word::WaitReturningWorker,
@@ -5340,6 +5379,18 @@ const ALL: [Word; 2552] = [
     Word::BeginSettingsKicker,
     Word::BeginSettingsHeading,
     Word::BeginSettingsLede,
+    Word::PlaygroundTag,
+    Word::PlaygroundProgress,
+    Word::PlaygroundGuide,
+    Word::PlaygroundIntro,
+    Word::PlaygroundTours,
+    Word::PlaygroundStart,
+    Word::PlaygroundTerminal,
+    Word::PlaygroundStartOver,
+    Word::PlaygroundGotIt,
+    Word::PlaygroundLookAround,
+    Word::PlaygroundTourRefused,
+    Word::PlaygroundCloseGuide,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -7307,6 +7358,19 @@ impl Word {
             Self::RunBeganSession => 4494,
 
             Self::RunEnded => 151,
+            Self::RunParked => 4495,
+            Self::RunRefused => 4496,
+            Self::RunCancelled => 4497,
+            Self::RunLost => 4498,
+            Self::RunFailed => 4499,
+            Self::RunPausedAt => 4500,
+            Self::RunBudgetSpent => 4501,
+            Self::RunLimitHours => 4502,
+            Self::RunLimitMinutes => 4503,
+            Self::RunLimitTurns => 4504,
+            Self::RunCutNamed => 4505,
+            Self::RunCutMore => 4506,
+            Self::RunCutUnnamed => 4507,
             Self::RunSuspendedStopped => 4361,
             Self::RunSuspendedRestarted => 4362,
             Self::WaitReturningWorker => 4363,
@@ -7937,6 +8001,18 @@ impl Word {
             Self::BeginSettingsKicker => 11315,
             Self::BeginSettingsHeading => 11316,
             Self::BeginSettingsLede => 11317,
+            Self::PlaygroundTag => 11346,
+            Self::PlaygroundProgress => 11347,
+            Self::PlaygroundGuide => 11348,
+            Self::PlaygroundIntro => 11349,
+            Self::PlaygroundTours => 11350,
+            Self::PlaygroundStart => 11351,
+            Self::PlaygroundTerminal => 11352,
+            Self::PlaygroundStartOver => 11353,
+            Self::PlaygroundGotIt => 11354,
+            Self::PlaygroundLookAround => 11355,
+            Self::PlaygroundTourRefused => 11356,
+            Self::PlaygroundCloseGuide => 11357,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -8011,6 +8087,12 @@ pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
 
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    if kind == HoleKind::Name && (word == Word::PlaygroundProgress || word == Word::PlaygroundStart) {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
+    }
+    if kind == HoleKind::Name && word == Word::PlaygroundTerminal {
+        return Ok(6); // temper
+    }
     if kind == HoleKind::Name && (word == Word::CatalogueCleanNote || word == Word::CatalogueEditedNote) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.branch_path_repository_some);
     }
@@ -8043,6 +8125,14 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     // The failed end's diagnostic has its own wire bound (jig/docs/design/protocol/client/wire.md, 1).
     if word == Word::RunEndedUnreadableWhy && kind == HoleKind::Name {
         return Ok(128);
+    }
+    if kind == HoleKind::Name {
+        if word == Word::RunPausedAt {
+            return Ok(run_end::LIMIT_LABEL_BYTES);
+        }
+        if word == Word::RunCutNamed || word == Word::RunCutMore {
+            return Ok(run_end::DESCRIPTION_BYTES);
+        }
     }
     // A forge hold's cause can carry the panel's full authority reason.
     if word == Word::AttentionHeld && kind == HoleKind::Name && last {
@@ -9303,6 +9393,18 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ChangesNine => (&[b"Nine"], &[]),
 
         Word::PlaygroundBanner => (&[b"This is the playground: a scripted model and in-memory forge. Use the wizard to"], &[]),
+        Word::PlaygroundTag => (&[b"Playground \xc2\xb7 scripted model, in-memory forge"], &[]),
+        Word::PlaygroundProgress => (&[b"Playground \xc2\xb7 ", b", ", b" of ", b""], &[Name, Number, Number]),
+        Word::PlaygroundGuide => (&[b"This is the playground"], &[]),
+        Word::PlaygroundIntro => (&[b"A scripted model and an in-memory forge are playing whiteboard. Nothing here is real work."], &[]),
+        Word::PlaygroundTours => (&[b"Tours"], &[]),
+        Word::PlaygroundStart => (&[b"Start ", b""], &[Name]),
+        Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Name]),
+        Word::PlaygroundStartOver => (&[b"Start over"], &[]),
+        Word::PlaygroundGotIt => (&[b"Got it"], &[]),
+        Word::PlaygroundLookAround => (&[b"Look around"], &[]),
+        Word::PlaygroundTourRefused => (&[b"That tour couldn\xe2\x80\x99t be started. You can still look around."], &[]),
+        Word::PlaygroundCloseGuide => (&[b"Close playground guide"], &[]),
         Word::PlaygroundSetUp => (&[b"set up temper"], &[]),
         Word::BannerSetUp => (&[b"Set up temper"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),
@@ -10642,6 +10744,19 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::RunBeganSession => (&[b"Run ", b" began fresh: its session had ended"], &[Number]),
 
         Word::RunEnded => (&[b"Run ", b" ended"], &[Number]),
+        Word::RunParked => (&[b"Run ", b" parked"], &[Number]),
+        Word::RunRefused => (&[b"Run ", b" couldn't start"], &[Number]),
+        Word::RunCancelled => (&[b"Run ", b" was stopped"], &[Number]),
+        Word::RunLost => (&[b"Run ", b" was lost"], &[Number]),
+        Word::RunFailed => (&[b"Run ", b" failed"], &[Number]),
+        Word::RunPausedAt => (&[b"Run ", b" paused at its ", b" limit"], &[Number, Name]),
+        Word::RunBudgetSpent => (&[b"Run ", b" paused: its budget is spent"], &[Number]),
+        Word::RunLimitHours => (&[b"", b" hour"], &[Number]),
+        Word::RunLimitMinutes => (&[b"", b" minute"], &[Number]),
+        Word::RunLimitTurns => (&[b"", b" turn"], &[Number]),
+        Word::RunCutNamed => (&[b", cutting short \"", b"\""], &[Name]),
+        Word::RunCutMore => (&[b", cutting short \"", b"\" and ", b" more"], &[Name, Number]),
+        Word::RunCutUnnamed => (&[b", cutting short a command"], &[]),
         Word::RunSuspendedStopped => (&[b"Run ", b" suspended: ", b" stopped"], &[Number, Name]),
         Word::RunSuspendedRestarted => (&[b"Run ", b" suspended: ", b" restarted without it"], &[Number, Name]),
         Word::WaitReturningWorker => (&[b"Waiting for ", b" to return, until ", b""], &[Name, Name]),

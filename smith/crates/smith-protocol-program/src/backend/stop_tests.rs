@@ -138,6 +138,8 @@ fn builtin(backend: &mut Backend) {
                 input: b"{}".as_slice().into(),
                 rpc: None,
                 answer: None,
+                background_input: None,
+                background: None,
                 answered: false,
                 prompted: false,
                 eligible: true,

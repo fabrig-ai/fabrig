@@ -1086,6 +1086,7 @@ dependencies = [
  "jig-engine-clients-kit",
  "jig-protocol-engine-clients",
  "jig-protocol-engine-clients-http",
+ "jig-protocol-store-records",
  "jig-protocol-transcript",
  "jig-tasks-kit",
  "jig-test-connector",
@@ -4661,6 +4662,7 @@ dependencies = [
  "smith-local-process-world",
  "smith-local-shell",
  "smith-real-world",
+ "smith-transcript",
  "toml",
 ]
 
@@ -6891,7 +6893,9 @@ dependencies = [
  "jig-client-shell-web",
  "jig-protocol-config",
  "serde_json",
+ "skein-fake-forge-domain",
  "skein-fake-machine",
+ "skein-fake-peers",
  "skein-fake-person",
  "skein-io",
  "skein-lib",
@@ -7817,6 +7821,7 @@ dependencies = [
  "skein-world",
  "smith-channel",
  "smith-charter",
+ "smith-domain-run",
  "smith-protocol-channel",
  "smith-protocol-translate",
  "temper-client-domain-forge",
@@ -8519,6 +8524,7 @@ dependencies = [
  "skein-sim-world",
  "skein-tls",
  "skein-ui",
+ "skein-ui-screen-terminal",
  "skein-ui-web",
  "skein-world",
  "smith-agent-service",
@@ -8539,6 +8545,7 @@ dependencies = [
  "temper-client-shell-terminal",
  "temper-client-tools",
  "temper-client-view",
+ "temper-client-walk-world",
  "temper-config-shell",
  "temper-deployment-fixtures",
  "temper-engine-domain",
@@ -8677,6 +8684,7 @@ dependencies = [
 name = "temper-playground-world"
 version = "0.0.0"
 dependencies = [
+ "jig-client",
  "jig-domain-core",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
@@ -8695,6 +8703,7 @@ dependencies = [
  "skein-ui-web",
  "temper-client-domain",
  "temper-client-shell-web",
+ "temper-client-view-words",
  "temper-client-walk-world",
  "temper-engine-domain",
  "temper-engine-domain-forge",

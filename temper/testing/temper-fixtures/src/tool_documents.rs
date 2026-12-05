@@ -242,7 +242,13 @@ pub fn settings_conversation(payloads: bool, part_bytes: u32) -> c::ReadResult {
         rows.push(super::client_documents::line(
             end,
             Wall::EPOCH,
-            c::Activity::RunEnded { attempt, end: c::RunEnd::Parked, spent: 0 },
+            c::Activity::RunEnded {
+                attempt,
+                end: c::RunEnd::Parked,
+                spent: 0,
+                bound: None,
+                cut: List::with_capacity(0),
+            },
         ))
         .expect("run end");
     }
@@ -421,6 +427,7 @@ pub fn no_provisional() -> c::Delivery {
         task: TASK,
         attempt: Some(ATTEMPT),
         committed_turn: TURN,
+        background: List::with_capacity(0),
         writing: None,
         call: None,
     }))

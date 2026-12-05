@@ -106,6 +106,7 @@ fn answer_refused(
                 end,
                 saved: None,
                 cause: tasks::Cause::Unpriced,
+                stopped: tasks::RunStop::empty(),
             },
             pending,
         );

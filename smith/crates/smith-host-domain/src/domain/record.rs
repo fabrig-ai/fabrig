@@ -17,6 +17,10 @@ pub(super) fn too_large(message: &Up, limits: &Limits) -> bool {
         Up::Turn { turn } => turn.body.owned_bytes() > limits.turn_bytes,
         Up::Part { part } => part.body.owned_bytes() > limits.turn_bytes,
         Up::Fact { body } => !within(body, limits.fact_bytes),
+        Up::Background { description, .. } => match description {
+            Some(description) => !within(description, 256),
+            None => false,
+        },
         Up::Answer { answer } => match &answer.result {
             RunResult::Accepted { outcome } => outcome.owned_bytes() > limits.outcome_bytes,
             RunResult::Refused { .. } | RunResult::Parked | RunResult::Failed { .. } => false,
@@ -27,6 +31,7 @@ pub(super) fn too_large(message: &Up, limits: &Limits) -> bool {
         | Up::Withdraw { .. }
         | Up::Long { .. }
         | Up::LongDone
+        | Up::BackgroundEnded { .. }
         | Up::Signalled { .. }
         | Up::Waiting { .. }
         | Up::Unauthorized { .. }
@@ -131,6 +136,7 @@ pub(super) fn valid_record(agent: &Agent, message: &Up, env: &Env<Limits>) -> bo
         Up::Long { operation: _, span } => {
             agent.word.admitted() && *span <= limits.long_span && agent.long.open < limits.long_open
         }
+        Up::Background { number, .. } | Up::BackgroundEnded { number } => agent.word.admitted() && *number > 0,
         Up::LongDone => agent.word.admitted() && agent.long.open > 0,
         Up::Signalled { .. } => agent.word.admitted() && !agent.signalled,
         Up::Waiting { read } => agent.word.admitted() && agent.unread.known(*read),
@@ -156,9 +162,26 @@ fn valid_answer(agent: &Agent, answer: &crate::Answer) -> bool {
     if answer.read != agent.unread.read() || answer.turns != agent.number || answer.spent < agent.spent {
         return false;
     }
+    if answer.cut_short.len() > 16 {
+        return false;
+    }
+    for words in &answer.cut_short {
+        if !within(words, 256) {
+            return false;
+        }
+    }
     match &answer.result {
-        RunResult::Refused { .. } => !agent.word.admitted() && answer.turns == 0 && answer.spent == 0,
-        RunResult::Accepted { .. } | RunResult::Parked | RunResult::Failed { .. } => agent.word.admitted(),
+        RunResult::Refused { .. } => {
+            !agent.word.admitted()
+                && answer.turns == 0
+                && answer.spent == 0
+                && answer.cut_short.is_empty()
+                && answer.parked_budget.is_none()
+        }
+        RunResult::Accepted { .. } | RunResult::Failed { .. } => {
+            agent.word.admitted() && answer.parked_budget.is_none()
+        }
+        RunResult::Parked => agent.word.admitted(),
     }
 }
 

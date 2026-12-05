@@ -36,8 +36,9 @@ pub(crate) fn begin(d: &mut Domain, forge: u16, out: &mut Queue<Request>) -> boo
         ForgeState::Kept => {}
         ForgeState::Ended { .. } => return false,
     }
+    // A closed pipe doesn't discharge a group the box may still own.
     let box_removed = match record.mode {
-        Mode::Owned | Mode::Fake => false,
+        Mode::Owned | Mode::Fake => !d.built_under_box,
         Mode::Connected | Mode::Managed => true,
     };
     record.state = ForgeState::Ended { secrets_erased: false, box_removed };
@@ -114,6 +115,7 @@ pub(crate) fn restart(d: &Domain, out: &mut Queue<Request>) {
                 if !secrets_erased {
                     out.push(Request::ForgeGone { forge: *forge });
                 }
+                // The kept decision, not this start's pipe, says whether an answer is owed.
                 if !box_removed {
                     out.push(Request::BoxRemove { forge: *forge });
                 }

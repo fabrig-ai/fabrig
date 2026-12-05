@@ -153,6 +153,42 @@ impl Domain {
         self.closing.rows.get(&task)
     }
 
+    /// A red at the current head of a goal's own change into its branch or
+    /// its closer's Land change, not a settlement or catch-up.
+    #[must_use]
+    pub fn failed_goal_change(&self, repository: Repository, goals: &[u64]) -> Option<(u64, u64, Commit)> {
+        for (_, closer) in &self.closing.rows {
+            if closer.done || !goals.contains(&closer.goal) {
+                continue;
+            }
+            for &task in &closer.landing_changes {
+                if let Some(row) = self.change(task)
+                    && row.repository == repository
+                    && let Some(ci) = self.change_ci(task)
+                    && ci.status == Status::Failed
+                {
+                    return Some((closer.goal, task, ci.head));
+                }
+            }
+        }
+        for (task, row) in self.changes() {
+            if row.repository == repository
+                && row.close.is_none()
+                && row.catch_up.is_none()
+                && let Some(goal) = row.goal
+                && goals.contains(&goal)
+                && let Some(ci) = self.change_ci(*task)
+                && ci.status == Status::Failed
+                && let Some(what) = crate::routing::branch_what(&row.base, self.landing.limits.name_bytes)
+                && self.goal_branch_holder(&Name { forge: repository.forge, repository: repository.repository, what })
+                    == Some(goal)
+            {
+                return Some((goal, *task, ci.head));
+            }
+        }
+        None
+    }
+
     /// The kept head is a candidate for an unchanged close only if it is the repair's creation commit.
     #[must_use]
     pub fn unchanged_repair_head(&self, project: u32, goal: u64, branch: &Name) -> Option<Commit> {

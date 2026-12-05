@@ -189,6 +189,8 @@ fn final_answer(agent: &Agent) -> host::Answer {
             if id.as_ref() == ID && text.as_ref() == FEEDBACK)
     }), "the concrete Turn keeps paired opaque receipt feedback");
     host::Answer {
+        cut_short: Box::default(),
+        parked_budget: None,
         read: None,
         turns: *turns,
         spent: spent.units,

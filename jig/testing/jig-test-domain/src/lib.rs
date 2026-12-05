@@ -860,6 +860,8 @@ fn host_end(
         run: Token::new(task),
         attempt: Token::new(attempt),
         answer: host::Answer::Run(Box::new(jig_domain_link::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             turns: 0,
             spent: cumulative,
             read: messages::read(read),
@@ -871,6 +873,7 @@ fn host_end(
         invalid_saved: false,
         invalid: false,
         part: None,
+        stopped: tasks::RunStop::empty(),
     };
     core::Event::Host(Channel(channel), host::In::Ended(Box::new(ended)))
 }

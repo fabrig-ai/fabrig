@@ -452,7 +452,14 @@ fn an_agents_task_reads_its_thread_as_a_chat() {
         page.fire(Time::ZERO.saturating_add(skein_lib::Duration::from_secs(1)), &mut f.out);
         assert_eq!(f.out.pop(), Some(activity_read(&page)));
         page.thread.run(
-            &c::RunState { task: f::TASK, attempt: Some(ATTEMPT), committed_turn: 0, writing: None, call: None },
+            &c::RunState {
+                task: f::TASK,
+                attempt: Some(ATTEMPT),
+                committed_turn: 0,
+                background: List::with_capacity(0),
+                writing: None,
+                call: None,
+            },
             Some(&c::RunText {
                 writing: None,
                 attempt: ATTEMPT,
@@ -549,6 +556,7 @@ fn deliver_task_call(
                     task: f::TASK,
                     attempt: Some(ATTEMPT),
                     committed_turn: 0,
+                    background: List::with_capacity(0),
                     writing: None,
                     call,
                 }))),
@@ -705,7 +713,14 @@ fn an_agents_live_run_text_reaches_its_thread() {
         }
     }
     let watch = watch.expect("run opened");
-    let mut run = c::RunState { task: f::TASK, attempt: Some(ATTEMPT), committed_turn: 0, writing: None, call: None };
+    let mut run = c::RunState {
+        task: f::TASK,
+        attempt: Some(ATTEMPT),
+        committed_turn: 0,
+        background: List::with_capacity(0),
+        writing: None,
+        call: None,
+    };
     run.writing = Some(c::RunText {
         writing: None,
         attempt: ATTEMPT,
@@ -742,6 +757,7 @@ fn an_agents_live_run_text_reaches_its_thread() {
                     task: f::TASK,
                     attempt: Some(ATTEMPT),
                     committed_turn: 0,
+                    background: List::with_capacity(0),
                     writing: Some(c::RunText {
                         writing: None,
                         attempt: ATTEMPT,

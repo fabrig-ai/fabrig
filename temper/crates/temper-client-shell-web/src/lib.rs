@@ -49,9 +49,18 @@ pub enum Control {
     Pause,
     Speed(skein_ui_web::bridge::Speed),
     Reset,
+    Replay,
     Story(&'static str),
     Log,
 }
+
+/// How the embedded page enters a replacement world (temper/docs/design/playground.md, 6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlaygroundEntry {
+    Welcome,
+    Replay,
+}
+
 #[cfg(target_arch = "wasm32")]
 pub enum Report {
     Push(temper_client_domain::pages::told::Report),
@@ -283,6 +292,11 @@ impl<P: ShellPlatform> Shell<P> {
     /// The page's platform, for its frame's controls and figures.
     pub fn platform(&self) -> &P {
         &self.platform
+    }
+    /// Recognize the bound guide press without sending it to the old world.
+    #[must_use]
+    pub fn playground_start_over(&self, node: NodeId, act: &Act) -> bool {
+        matches!(act, Act::Press) && self.host.playground_start_over(node)
     }
     /// Ends this page's platform and its timer before a fresh life starts.
     pub fn end(&mut self) {

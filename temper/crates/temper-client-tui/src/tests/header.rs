@@ -123,7 +123,7 @@ fn the_header_names_only_the_build_and_place() {
             assert_eq!(row(&frame, 1), concat(&[b" ", &first]));
             assert_eq!(row(&frame, 2), concat(&[b" ", &second]));
             assert_eq!(row(&frame, 3).as_ref(), b"");
-            assert!(row(&frame, 4).starts_with(b" Chats   Needs you   Team   Brief"));
+            assert!(row(&frame, 4).starts_with(b" Chats   Needs you   Team   Brief   Config"));
         }
     }
 }

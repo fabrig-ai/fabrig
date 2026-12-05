@@ -95,6 +95,7 @@ fn owner_deployment_exposes_its_refusal_beside_its_held_document() {
     let limits = f::limits();
     let link = jig_client_protocol_link::Limits::new(limits.client.domain, limits.client.exchanges).unwrap();
     side.playground.answer = Some(super::Playground {
+        tours: Box::new([]),
         state: super::PlaygroundState::Running,
         forge: 2,
         project: None,

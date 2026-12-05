@@ -160,8 +160,8 @@ pub enum Event {
         conversation: Token,
         stop: Stop,
         text: Box<[u8]>,
-        /// The yielding main session's uncollected jobs, if any.
-        jobs: Option<HeldJobs>,
+        /// The yielding main session's work that prevents ordinary idling.
+        held: Option<HeldWork>,
     },
     /// Session-priced cumulative own and inclusive subtree units. Own deltas
     /// are counted globally once; subtree totals are only terminal child bills.
@@ -220,8 +220,8 @@ pub enum Event {
         call: Token,
         ask: Ask,
         deadline: Time,
-        /// For a delegated wait, the session's uncollected jobs at dispatch.
-        jobs: Option<HeldJobs>,
+        /// For a delegated wait, the main session's work at dispatch.
+        held: Option<HeldWork>,
     },
     /// The conversation abandons its call `call`: it is closing. Its `Return`
     /// still comes, once what the call was doing has settled.
@@ -251,6 +251,15 @@ pub struct HeldJobs {
     pub first: u32,
     /// Number of jobs whose terminals have not been returned, including `first`.
     pub count: u32,
+}
+
+/// Work held by main when an ordinary wait or reply would let the run go idle.
+#[derive(PartialEq, Eq, Debug)]
+pub enum HeldWork {
+    /// A direct run's jobs that main still needs to collect.
+    Jobs(HeldJobs),
+    /// A program run's commands that have not ended.
+    Background { words: Box<[u8]>, count: u32 },
 }
 
 /// Why the run refuses a host message at its entrance (smith/docs/design/domain/run-messages.md, section 1).
@@ -605,7 +614,7 @@ pub enum AskRefusal {
     Unworkable,
     /// The run has spent past its budget.
     Over,
-    /// Main can collect local jobs instead of waiting for a message.
+    /// Main can settle local work instead of waiting for a message.
     JobsHeld { instruction: Box<[u8]> },
 }
 
@@ -1029,11 +1038,23 @@ pub enum Fault {
     Malformed,
 }
 
+/// Budget limit that began the wind-down in which a run parked.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ParkedBudget {
+    /// What ran out.
+    pub exhausted: Exhausted,
+    /// Turns, host spend units, or milliseconds of run wall time.
+    pub used: Option<u64>,
+    /// In the same units as `used`.
+    pub bound: Option<u64>,
+}
+
 /// The answer to a `Start`.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Answer {
     /// Main waited or replied in Open and this activation parked; all terminal rights have closed.
     Parked {
+        budget: Option<ParkedBudget>,
         spent: Spend,
         /// Number of main turns emitted in this activation.
         turns: u32,

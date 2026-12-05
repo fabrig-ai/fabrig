@@ -218,8 +218,9 @@ record LandRefused { task: u64 offer: u32 reason: LandRefusal }
 record BatchFile { path: text 256 text: bytes 16609 }
 record WaysBatchRead { project: u32 offer: list 64 text 32 default: option text 32 = none files: list 62 BatchFile }
 record WriteWays { batch: WaysBatchRead }
+record StartTour { project: u32 name: bytes 64 }
 # The reserved request tag carries no act. Keep the following request bytes stable for keyed replay.
-enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_dial was set_away: SetDial, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat }
+enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_dial was set_away: SetDial, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat, start_tour: StartTour }
 versioned record Requesting { request: Request }
 enum ForgeTable { forges, setup_runs }
 record ForgeFull { table: ForgeTable figure: u32 }
@@ -273,7 +274,7 @@ record CatchingUp { fresh: u32 gathers: u32 ci: u32 goal_files: u32 lost_writers
 record ForgeRow { number: u16 host: bytes 2048 kind: Kind mode: Mode connection: Connection offer: Offer first: option FirstRepository starts_with: StartsWith installations: list 64 Installation ended: option ConnectStopped app: option AppWay web: option bytes 2048 repositories: list 16 Adoption owned: option OwnedForge admin: bool ended_stop: option AdminStop read_only: bool makings: list 64 RepositoryMaking catching_up: option CatchingUp }
 enum FullKind { outbox, read_admission }
 record FullTable { table: FullKind since: u64 words: bytes 1024 }
-versioned record Forges { forges: list 16 ForgeRow linked: bool full: list 2 FullTable }
+versioned record Forges { forges: list 16 ForgeRow linked: bool full: list 2 FullTable playground_revision: u32 = 0 }
 
 # The forge's reads (temper/docs/design/client/forge/served.md).
 record SettingRead { kind: u32 scope: u32 number: u32 }
@@ -492,7 +493,18 @@ versioned record CopyChangesAnswer { result: CopyChangesShown }
 
 # temper/docs/design/client/forge/records.md: no playground is no record.
 enum PlaygroundState { starting, running, resetting }
-versioned record PlaygroundAnswer { forge: u16 project: option u32 provider: u32 owner: bytes 1024 name: bytes 1024 state: PlaygroundState cues: list 8 text 256 }
+enum TourPoint { offer, chat_work, work, need, failed_check }
+enum TourWhen { request, offer, accepted, concurrent_goals, ci_failed, ci_passed_again, question, landed, milestone_ended }
+record TourStep { title: text 96 words: text 512 points_at: option TourPoint when: TourWhen }
+record TourOffer { chat: u64 offer: u32 }
+record TourChatWork { task: u64 }
+record TourWork { tasks: list 4 u64 }
+record TourNeed { task: u64 message: u64 }
+record TourFailedCheck { task: u64 }
+enum TourFocus { offer: TourOffer, chat_work: TourChatWork, work: TourWork, need: TourNeed, failed_check: TourFailedCheck }
+record TourReached { step: u8 revision: u32 focus: option TourFocus }
+record PlaygroundTour { name: bytes 64 title: text 96 length: text 48 request: text 256 steps: list 8 TourStep started: bool reached: option TourReached }
+versioned record PlaygroundAnswer { forge: u16 project: option u32 provider: u32 owner: bytes 1024 name: bytes 1024 state: PlaygroundState cues: list 8 text 256 tours: list 2 PlaygroundTour = [] }
 
 # The deployment's read (temper/docs/design/client/forge/records.md).
 versioned record DeploymentAnswer { welcome: bool owned: bool program_login: option bytes 8192 push: option fixed 65 }
@@ -673,7 +685,7 @@ record CheckpointRefused { why: CheckpointWhy }
 
 record WaysPushed { branch: bytes 1024 commit: fixed 32 }
 record WaysRefused { faults: list 16 text 1024 past: u32 }
-enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, dial was away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused, ways_pushed: WaysPushed }
+enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, dial was away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused, ways_pushed: WaysPushed, tour_started, tour_refused }
 versioned record Answer { outcome: Outcome }
 
 # Values of temper's settings kinds (temper/docs/design/domain/routing.md, 6;

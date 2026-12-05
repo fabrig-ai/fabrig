@@ -189,7 +189,16 @@ pub(super) fn run(core: &Core, limits: &Limits, party: u64, number: u64) -> Resu
     visible(core, party, number)?;
     let proof = match core.runs.proof(number) {
         Some(proof) if proof.terminal.is_none() => proof,
-        Some(_) | None => return Ok(Run { task: number, attempt: None, committed_turn: 0, writing: None, call: None }),
+        Some(_) | None => {
+            return Ok(Run {
+                task: number,
+                attempt: None,
+                committed_turn: 0,
+                writing: None,
+                call: None,
+                background: List::with_capacity(0),
+            });
+        }
     };
     let committed_turn = match proof.turn {
         Some(turn) => turn.turn,
@@ -209,7 +218,8 @@ pub(super) fn run(core: &Core, limits: &Limits, party: u64, number: u64) -> Resu
         limits.documents.text_bytes,
     );
     crate::reads::withheld::snapshot(core, party, number, &mut call, &mut writing);
-    Ok(Run { task: number, attempt: Some(proof.attempt), committed_turn, writing, call })
+    let background = jig_domain_views::background(&core.views, skein_lib::Token::new(number), proof.attempt);
+    Ok(Run { task: number, attempt: Some(proof.attempt), committed_turn, writing, call, background })
 }
 
 #[cfg(test)]

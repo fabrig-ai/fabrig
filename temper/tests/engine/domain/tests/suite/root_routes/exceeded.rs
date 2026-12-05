@@ -3,6 +3,8 @@ use super::*;
 
 pub(super) fn meets_bound(driver: &mut Driver, run: &engine::Assignment, bound: host::Bound) {
     let answer = host::RunAnswer {
+        bound: None,
+        cut: Box::new([]),
         read: None,
         refused: Box::new([]),
         turns: 0,

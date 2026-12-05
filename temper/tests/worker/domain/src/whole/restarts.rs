@@ -210,6 +210,8 @@ fn drain(world: &mut World, way: Way, point: Point, check: &mut Option<agent::As
     world
         .say(agent::Up::Answer {
             answer: agent::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
                 read: None,
                 turns,
                 spent: 0,
@@ -537,6 +539,8 @@ pub fn signalled_during_model_answer(seed: u64) -> Result<(), String> {
     assert_eq!(model.queries, 3, "the drain commits this answer without asking the model again");
     assert!(!model.pending);
     let answer = agent::Answer {
+        cut_short: Box::default(),
+        parked_budget: None,
         read: None,
         turns: model.queries,
         spent: 0,

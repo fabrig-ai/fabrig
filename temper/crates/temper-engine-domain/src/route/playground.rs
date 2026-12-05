@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 
 pub(crate) mod arrival;
 mod prelude;
+pub(crate) mod tours;
 use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_core::engine::application;
 pub(crate) use playground::{ArrivalAttempt, History};
@@ -84,53 +85,25 @@ pub(crate) fn reply(
     token: Token,
     reply: people::Reply,
 ) {
-    let (request, phase) = domain.playground_calls.take_reply(&token).expect("playground reply");
-    if !live(domain, request) {
-        return;
-    }
-    let outcome = match reply {
-        people::Reply::Outcome(outcome) => Some(outcome),
-        people::Reply::SignedIn { .. }
-        | people::Reply::SignedOut
-        | people::Reply::Again(_)
-        | people::Reply::Full { .. }
-        | people::Reply::Refused(_)
-        | people::Reply::Signer(_) => None,
-    };
-    match phase {
-        Reply::Account => {
-            if let Some(people::Outcome::AccountKeyKept { .. }) = outcome {
-                let account = held_account(domain, env);
-                domain.playground_calls.start_mut().expect("start").account = account;
-                project(domain, env, decision);
-            } else {
-                fail(domain, forge::StartFailure::Account);
-            }
+    let current = domain.forge.playground_request();
+    match domain.playground_calls.start_reply(current, token, reply) {
+        None => {}
+        Some(playground::StartReply::Account) => {
+            let account = held_account(domain, env);
+            domain.playground_calls.start_mut().expect("start").account = account;
+            project(domain, env, decision);
         }
-        Reply::Project => {
-            if let Some(people::Outcome::ProjectMade { project }) = outcome {
-                let start = domain.playground_calls.start_mut().expect("start");
-                start.project = Some(project);
-                let account = start.account.expect("scripted account");
-                progress(domain, env, decision);
-                let work = domain.playground_calls.set_uses(account, project);
-                domain.work.push(work);
-            } else {
-                fail(domain, forge::StartFailure::Adoption);
-            }
+        Some(playground::StartReply::Project { account, project }) => {
+            progress(domain, env, decision);
+            let work = domain.playground_calls.set_uses(account, project);
+            domain.work.push(work);
         }
-        Reply::Uses => {
-            if let Some(people::Outcome::AccountChanged) = outcome {
-                adopt(domain);
-            } else {
-                fail(domain, forge::StartFailure::Account);
-            }
-        }
-        Reply::Adoption => fail(domain, forge::StartFailure::Adoption),
-        Reply::Prelude => prelude::person(domain, outcome),
-        Reply::Reset { .. } => unreachable!("people start reply"),
+        Some(playground::StartReply::Adopt) => adopt(domain),
+        Some(playground::StartReply::Prelude(outcome)) => prelude::person(domain, outcome),
+        Some(playground::StartReply::Failed(why)) => fail(domain, why),
     }
 }
+
 fn adopt(domain: &mut Domain) {
     let start = domain.playground_calls.start().expect("start");
     let project = start.project.expect("playground project");
@@ -189,7 +162,9 @@ pub(crate) fn advance(domain: &mut Domain, env: &Env<Limits>, decision: &Decisio
     }
     !domain.stopping
         && !domain.settling.active()
-        && (prelude::advance(domain, env) || decision.write_free() && arrival::advance(domain, env))
+        && (prelude::advance(domain, env)
+            || decision.write_free() && arrival::advance(domain, env)
+            || tours::observe(domain, env, decision))
 }
 
 pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, request: Token, success: bool) {

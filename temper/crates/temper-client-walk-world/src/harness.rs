@@ -12,6 +12,9 @@ const ATTACH: Token = Token::new(u64::MAX);
 pub enum Clients {}
 impl Harness for Clients {
     type Service = Attach;
+    fn box_line_bytes() -> Option<u32> {
+        Some(LINE_BYTES)
+    }
     type Process = Native;
     fn agent_workspace_roots() -> u32 {
         2 // the copy and its sibling documents directory
@@ -28,9 +31,11 @@ impl Harness for Clients {
     }
     fn given(document: &temper_playground::documents::Configuration) -> temper_service::stock::Given {
         use temper_service::stock::Given;
-        let Given::Own { jig, forge } = temper_playground::documents::given(document) else {
-            unreachable!("playground defaults")
-        };
+        let given = temper_playground::documents::given(document);
+        if crate::facts::boxed_whiteboard(document) {
+            return given;
+        }
+        let Given::Own { jig, forge } = given else { unreachable!("playground defaults") };
         // The first project's hand-overs relay producers' questions to their requesters.
         let mut forge = forge.into_vec();
         forge.extend(temper_playground::documents::settings::kind_defaults(
@@ -43,6 +48,7 @@ impl Harness for Clients {
 /// The walk's native processes, scheduled by the composition's one loop.
 pub enum Native {
     Box(Box<BoxPeer>),
+    Forge(Box<dyn Host>),
     Terminal(Box<crate::tui::Connection>),
     Tab(Box<skein_playground::tab::Tab>),
 }
@@ -50,6 +56,7 @@ impl Native {
     fn host(&self) -> &dyn Host {
         match self {
             Self::Box(host) => host.as_ref(),
+            Self::Forge(host) => host.as_ref(),
             Self::Terminal(host) => host.as_ref(),
             Self::Tab(host) => host.as_ref(),
         }
@@ -57,6 +64,7 @@ impl Native {
     fn host_mut(&mut self) -> &mut dyn Host {
         match self {
             Self::Box(host) => host.as_mut(),
+            Self::Forge(host) => host.as_mut(),
             Self::Terminal(host) => host.as_mut(),
             Self::Tab(host) => host.as_mut(),
         }

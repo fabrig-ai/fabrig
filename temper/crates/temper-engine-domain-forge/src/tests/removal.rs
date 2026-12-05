@@ -30,7 +30,11 @@ pub(super) fn record(number: u16, mode: Mode) -> ForgeRecord {
 }
 
 fn kept(mode: Mode) -> Domain {
-    let mut d = domain();
+    kept_in(mode, true)
+}
+
+fn kept_in(mode: Mode, under_box: bool) -> Domain {
+    let mut d = domain_with_box(&LIMITS, under_box);
     outputs(&mut d, Event::Restore { record: Stored::Forge(record(1, mode)) });
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
@@ -267,6 +271,18 @@ fn remove_asks_the_box_only_for_owned_and_fake() {
             1
         );
     }
+}
+
+#[test]
+fn closing_the_box_pipe_does_not_discharge_its_group() {
+    let mut d = kept(Mode::Fake);
+    outputs(&mut d, Event::BoxClosed);
+    let sent = remove(&mut d, 1, Some(PartyRole::Owner));
+    assert!(sent.contains(&Request::BoxRemove { forge: 1 }));
+    outputs(&mut d, Event::SecretsErased { forge: 1 });
+    assert_eq!(d.record(1).unwrap().state, ForgeState::Ended { secrets_erased: true, box_removed: false });
+    outputs(&mut d, Event::BoxRemoved { forge: 1 });
+    assert_eq!(d.record(1), None);
 }
 
 #[test]

@@ -81,8 +81,10 @@ impl Summary {
 }
 
 pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32, needs: home::Needs, words: &Words) {
-    if part.playground {
-        push(&mut part.before, Role::Paragraph, &words.say(Word::PlaygroundBanner, &[]), None);
+    if root.playground_project() == Some(project)
+        && let Some(playground) = root.forge().playground()
+    {
+        push(&mut part.before, Role::Paragraph, &crate::view::playground::banner(playground, words), None);
     } else if !status(part, root, project, needs, words) {
         return;
     }

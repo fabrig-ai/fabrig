@@ -88,7 +88,7 @@ impl PendingCheck {
             ]),
         });
         let mut requests = check.step(Event::Delegated {
-            jobs: None,
+            held: None,
             conversation: check.conversation,
             name: run::CallName { activation: 1, completion: 1, position: 0 },
             call: CALL,

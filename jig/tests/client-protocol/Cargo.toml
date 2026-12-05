@@ -67,3 +67,4 @@ jig-client-test-domain.workspace = true
 skein-fake-person.workspace = true
 jig-engine-clients-kit.workspace = true
 jig-tasks-kit.workspace = true
+jig-protocol-store-records.workspace = true

@@ -164,6 +164,12 @@ pub enum LinkUp {
         attempt: Token,
         piece: Piece,
     },
+    /// A background command reported by a live attempt, independent of turns.
+    Background {
+        run: Token,
+        attempt: Token,
+        change: BackgroundChange,
+    },
     Logins {
         logins: Box<[Login]>,
     },
@@ -246,6 +252,7 @@ impl LinkUp {
             | Self::ListRead { .. }
             | Self::JobAnswer { .. }
             | Self::Piece { .. }
+            | Self::Background { .. }
             | Self::Logins { .. }
             | Self::SignedOut { .. }
             | Self::Activity { .. }
@@ -291,6 +298,12 @@ pub struct Piece {
     pub kind: LiveKind,
     pub offset: u64,
     pub bytes: Box<[u8]>,
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum BackgroundChange {
+    Begun { number: u64, description: Option<Box<[u8]>> },
+    Ended { number: u64 },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -370,6 +383,8 @@ mod tests {
                 run,
                 attempt,
                 answer: RunAnswer {
+                    bound: None,
+                    cut: Box::new([]),
                     read: None,
                     refused: Box::new([]),
                     turns: 1,

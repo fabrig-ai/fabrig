@@ -8,6 +8,7 @@ pub mod frame;
 mod new_chat_sheet;
 mod outside;
 pub mod pages;
+mod playground;
 mod root;
 pub use root::{ShellEvent, View, act, act_event, build, event, href, opening_tab, shell_event};
 #[cfg_attr(

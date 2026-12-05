@@ -291,6 +291,8 @@ pub fn answer_record() -> jig_protocol_worker_wire::Answer {
     let ended = wire::Ended { outcome: Box::from(b"opaque-result".as_slice()), work };
     let refused = refused_messages();
     wire::Answer {
+        bound: None,
+        cut: skein_lib::List::with_capacity(0),
         task: 7,
         attempt: 2,
         turns: 3,

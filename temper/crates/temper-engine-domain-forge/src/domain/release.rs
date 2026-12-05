@@ -330,6 +330,8 @@ fn outputs(
             | Request::MarkedForges
             | Request::ApplicationPart { .. }
             | Request::ApplicationDone { .. }
+            | Request::OfferAccepted { .. }
+            | Request::CiRepairHead { .. }
             | Request::ApplicationAgain { .. }
             | Request::FollowAnswer { .. }
             | Request::StepDependents { .. }

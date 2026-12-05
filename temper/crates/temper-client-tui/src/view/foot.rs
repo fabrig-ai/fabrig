@@ -64,6 +64,14 @@ pub(crate) struct Foot {
     pub reply: Box<[Event]>,
 }
 impl Foot {
+    pub(super) fn carry_on(&mut self, words: &Words) {
+        if !self.renaming
+            && let Some(composer) = &mut self.composer
+        {
+            composer.placeholder = words.say(Word::CarryOnReply, &[]);
+        }
+    }
+
     pub(super) const fn projects_open(&self) -> bool {
         self.projects_open && self.list.is_some() && self.composer.is_some()
     }

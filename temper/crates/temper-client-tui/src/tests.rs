@@ -17,6 +17,7 @@ mod note;
 mod origin;
 mod paste;
 mod place;
+mod playground;
 mod printed;
 mod refused;
 mod screens;

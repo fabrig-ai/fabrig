@@ -54,6 +54,120 @@ fn program_close_reaches_io_with_pending_file_terminals() {
     assert_eq!(service.stages.file_events.len(), 1, "file terminals still await their consumer");
 }
 
+#[test]
+#[expect(clippy::disallowed_methods, reason = "find the argument and environment entry by their names")]
+fn a_program_uses_the_agent_ceilings_only_for_absent_charter_bounds() {
+    use domain::run;
+    use smith_protocol_translate::{DecodedStart, GrantValue};
+
+    for (turns, seconds, expected_turns, expected_seconds, argv_turns, timeout) in [
+        (0, 0, 73, 711, b"73".as_slice(), b"MCP_TOOL_TIMEOUT=711000".as_slice()),
+        (9, 15, 9, 15, b"9".as_slice(), b"MCP_TOOL_TIMEOUT=15000".as_slice()),
+    ] {
+        let mut config = validity_tests::configuration();
+        config.limits.domain.run.budget.turns = 73;
+        config.limits.domain.run.budget.time = Duration::from_secs(711);
+        let mut service = Service::new(config, 1).expect("bounded program service");
+        service.adopt_program_root(kernel::Fd::new(19)).expect("programs root");
+        let mut charter = smith_protocol_events_fixtures::priced_charter();
+        charter.llm.endpoint = run::charter::Endpoint(0);
+        charter.budget.turns = turns;
+        charter.budget.time = Duration::from_secs(seconds);
+        let start = DecodedStart {
+            live: None,
+            identity: None,
+            messages: Box::default(),
+            activation: 1,
+            charter,
+            mounts: None,
+            transcript: None,
+            tell_parts: false,
+            parts: Box::default(),
+            answered: Box::default(),
+            grants: Box::default(),
+            window: domain::Window { turns: 8, bytes: 4096 },
+        };
+        install(
+            &mut service.stages,
+            &start,
+            domain::GrantName { account: 0, generation: 1 },
+            &GrantValue::Program(b"source".as_slice().into()),
+            skein_lib::Time::from_nanos(60_000_000_000),
+            None,
+        )
+        .expect("installed program source");
+
+        let spawn = main_launch(&mut service);
+        let mut args = spawn.args.iter();
+        assert!(args.any(|arg| arg.as_ref() == b"--max-turns"), "turn flag");
+        assert_eq!(args.next().expect("turn flag value").as_ref(), argv_turns);
+        assert!(spawn.env.iter().any(|entry| entry.as_ref() == timeout), "launch carries the effective run time");
+        let program = service.stages.program.as_ref().expect("program backend");
+        assert_eq!(program.turns, expected_turns, "child program settings use the same turns");
+        assert_eq!(program.time, Duration::from_secs(expected_seconds), "child program settings use the same time");
+    }
+}
+
+#[expect(clippy::wildcard_enum_match_arm, reason = "the fixture answers only startup file requests")]
+fn main_launch(service: &mut Service) -> kernel::Spawn {
+    let request = main_request(service, Token::new(100));
+    complete(&mut service.stages, request);
+    spawn_check(service, 0);
+    let stdout = check_pipe(0);
+    let owner = service.stages.program.as_ref().unwrap().pipes.get(&stdout).copied().expect("status command owner");
+    let status = br#"{"loggedIn":true,"authMethod":"claude.ai"}"#;
+    assert!(
+        pipe_event(
+            &mut service.stages,
+            io::Event::Stream { owner: stdout, up: skein_lib::stream::Up::Bytes(status.as_slice().into()) }
+        )
+        .is_none()
+    );
+    io_event(&mut service.stages, io::Event::Exited { owner, exit: kernel::Exit::Code(0) });
+    for pipe in [stdout, Token::new(stdout.raw().checked_add(1 << 32).unwrap())] {
+        assert!(pipe_event(&mut service.stages, io::Event::Closed { owner: pipe }).is_none());
+    }
+    io_event(&mut service.stages, io::Event::Closed { owner });
+
+    for descriptor in 20_i32..52_i32 {
+        let effect = service.stages.program.as_mut().unwrap().below.pop().expect("pending program startup effect");
+        match effect {
+            backend::Below::Io(io::Request::Spawn { spawn, .. }) => {
+                if let Some(first) = spawn.args.first()
+                    && first.as_ref() == b"-p"
+                {
+                    return spawn;
+                }
+            }
+            backend::Below::Io(io::Request::Listen { owner, .. }) => io_event(
+                &mut service.stages,
+                io::Event::Listening {
+                    owner,
+                    listener: Token::new(72),
+                    addr: io::Addr::Ip(core::net::SocketAddr::from(([127, 0, 0, 1], 47100))),
+                },
+            ),
+            backend::Below::File { request, .. } => {
+                let event = match request {
+                    file::Request::OpenPrivate { owner, .. } => file::Event::Opened {
+                        owner,
+                        file: service.stages.files.adopt_root(kernel::Fd::new(descriptor)).expect("directory"),
+                        len: 0,
+                    },
+                    file::Request::MakeDirectory { owner, .. } => file::Event::Made { owner },
+                    file::Request::Store { owner, .. } => {
+                        file::Event::Stored { owner, digest: io::digest::digest(b"fixture") }
+                    }
+                    other => panic!("unexpected program startup file request: {other:?}"),
+                };
+                assert!(file_event(&mut service.stages, event).is_none());
+            }
+            backend::Below::Io(_) => {} // Status command's pipe and process requests have settled above.
+        }
+    }
+    panic!("program did not launch")
+}
+
 fn child_service() -> Service {
     program_service(2)
 }
@@ -286,6 +400,7 @@ fn a_tools_file_answer_never_reaches_a_program() {
                 | llm::ToDomain::Completed { .. }
                 | llm::ToDomain::Cancelled { .. }
                 | llm::ToDomain::Text { .. }
+                | llm::ToDomain::ProgramBackgroundEnded { .. }
                 | llm::ToDomain::ReadVersion { .. } => {}
             }
         }

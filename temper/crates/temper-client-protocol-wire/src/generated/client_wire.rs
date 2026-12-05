@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x1e, 0x27, 0x12, 0xbc, 0x17, 0x3b, 0x92, 0xe3, 0x59, 0x92, 0xda, 0xe7, 0x7e, 0x99, 0xe3, 0x8d, 0x73, 0x5a, 0xe9,
-    0x0e, 0x7f, 0xdf, 0x2b, 0xf7, 0x54, 0x55, 0x27, 0x7a, 0x15, 0x51, 0x13, 0x7a,
+    0x6d, 0x22, 0x2f, 0xeb, 0xb2, 0x4a, 0xaf, 0x6b, 0x7d, 0x6b, 0xa6, 0xbc, 0xac, 0xf9, 0x7a, 0x06, 0x06, 0xb7, 0xf7,
+    0x53, 0xcb, 0x19, 0xfc, 0xa6, 0xd5, 0x2c, 0x51, 0xc8, 0x80, 0x63, 0xca, 0xbb,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -152,6 +152,7 @@ pub struct Limits {
     pub ways_batch_read_offer_item: u32,
     pub ways_batch_read_default_some: u32,
     pub ways_batch_read_files: u32,
+    pub start_tour_name: u32,
     pub group_failed_why: u32,
     pub prelude_failed_act: u32,
     pub set_up_failed_why: u32,
@@ -329,10 +330,19 @@ pub struct Limits {
     pub copy_changes_diff: u32,
     pub copy_changes_diff_cut_some: u32,
     pub copy_changes_refusal_words: u32,
+    pub tour_step_title: u32,
+    pub tour_step_words: u32,
+    pub tour_work_tasks: u32,
+    pub playground_tour_name: u32,
+    pub playground_tour_title: u32,
+    pub playground_tour_length: u32,
+    pub playground_tour_request: u32,
+    pub playground_tour_steps: u32,
     pub playground_answer_owner: u32,
     pub playground_answer_name: u32,
     pub playground_answer_cues: u32,
     pub playground_answer_cues_item: u32,
+    pub playground_answer_tours: u32,
     pub deployment_answer_program_login_some: u32,
     pub program_environment_answer_environment: u32,
     pub pull_address: u32,
@@ -639,6 +649,7 @@ pub const CEILINGS: Limits = Limits {
     ways_batch_read_offer_item: 32,
     ways_batch_read_default_some: 32,
     ways_batch_read_files: 62,
+    start_tour_name: 64,
     group_failed_why: 256,
     prelude_failed_act: 256,
     set_up_failed_why: 256,
@@ -816,10 +827,19 @@ pub const CEILINGS: Limits = Limits {
     copy_changes_diff: 262_144,
     copy_changes_diff_cut_some: 4_096,
     copy_changes_refusal_words: 1_024,
+    tour_step_title: 96,
+    tour_step_words: 512,
+    tour_work_tasks: 4,
+    playground_tour_name: 64,
+    playground_tour_title: 96,
+    playground_tour_length: 48,
+    playground_tour_request: 256,
+    playground_tour_steps: 8,
     playground_answer_owner: 1_024,
     playground_answer_name: 1_024,
     playground_answer_cues: 8,
     playground_answer_cues_item: 256,
+    playground_answer_tours: 2,
     deployment_answer_program_login_some: 8_192,
     program_environment_answer_environment: 49_216,
     pull_address: 2_048,
@@ -1126,6 +1146,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "ways_batch_read_offer_item",
     "ways_batch_read_default_some",
     "ways_batch_read_files",
+    "start_tour_name",
     "group_failed_why",
     "prelude_failed_act",
     "set_up_failed_why",
@@ -1303,10 +1324,19 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_changes_diff",
     "copy_changes_diff_cut_some",
     "copy_changes_refusal_words",
+    "tour_step_title",
+    "tour_step_words",
+    "tour_work_tasks",
+    "playground_tour_name",
+    "playground_tour_title",
+    "playground_tour_length",
+    "playground_tour_request",
+    "playground_tour_steps",
     "playground_answer_owner",
     "playground_answer_name",
     "playground_answer_cues",
     "playground_answer_cues_item",
+    "playground_answer_tours",
     "deployment_answer_program_login_some",
     "program_environment_answer_environment",
     "pull_address",
@@ -1617,6 +1647,7 @@ impl Limits {
             self.ways_batch_read_offer_item,
             self.ways_batch_read_default_some,
             self.ways_batch_read_files,
+            self.start_tour_name,
             self.group_failed_why,
             self.prelude_failed_act,
             self.set_up_failed_why,
@@ -1794,10 +1825,19 @@ impl Limits {
             self.copy_changes_diff,
             self.copy_changes_diff_cut_some,
             self.copy_changes_refusal_words,
+            self.tour_step_title,
+            self.tour_step_words,
+            self.tour_work_tasks,
+            self.playground_tour_name,
+            self.playground_tour_title,
+            self.playground_tour_length,
+            self.playground_tour_request,
+            self.playground_tour_steps,
             self.playground_answer_owner,
             self.playground_answer_name,
             self.playground_answer_cues,
             self.playground_answer_cues_item,
+            self.playground_answer_tours,
             self.deployment_answer_program_login_some,
             self.program_environment_answer_environment,
             self.pull_address,
@@ -2109,6 +2149,7 @@ impl Limits {
             ways_batch_read_offer_item: self.ways_batch_read_offer_item.min(most),
             ways_batch_read_default_some: self.ways_batch_read_default_some.min(most),
             ways_batch_read_files: self.ways_batch_read_files.min(most),
+            start_tour_name: self.start_tour_name.min(most),
             group_failed_why: self.group_failed_why.min(most),
             prelude_failed_act: self.prelude_failed_act.min(most),
             set_up_failed_why: self.set_up_failed_why.min(most),
@@ -2286,10 +2327,19 @@ impl Limits {
             copy_changes_diff: self.copy_changes_diff.min(most),
             copy_changes_diff_cut_some: self.copy_changes_diff_cut_some.min(most),
             copy_changes_refusal_words: self.copy_changes_refusal_words.min(most),
+            tour_step_title: self.tour_step_title.min(most),
+            tour_step_words: self.tour_step_words.min(most),
+            tour_work_tasks: self.tour_work_tasks.min(most),
+            playground_tour_name: self.playground_tour_name.min(most),
+            playground_tour_title: self.playground_tour_title.min(most),
+            playground_tour_length: self.playground_tour_length.min(most),
+            playground_tour_request: self.playground_tour_request.min(most),
+            playground_tour_steps: self.playground_tour_steps.min(most),
             playground_answer_owner: self.playground_answer_owner.min(most),
             playground_answer_name: self.playground_answer_name.min(most),
             playground_answer_cues: self.playground_answer_cues.min(most),
             playground_answer_cues_item: self.playground_answer_cues_item.min(most),
+            playground_answer_tours: self.playground_answer_tours.min(most),
             deployment_answer_program_login_some: self.deployment_answer_program_login_some.min(most),
             program_environment_answer_environment: self.program_environment_answer_environment.min(most),
             pull_address: self.pull_address.min(most),
@@ -2609,6 +2659,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WAYS_BATCH_READ_OFFER,
     paths::WAYS_BATCH_READ_DEFAULT,
     paths::WAYS_BATCH_READ_FILES,
+    paths::START_TOUR_NAME,
     paths::GROUP_FAILED_WHY,
     paths::PRELUDE_FAILED_ACT,
     paths::SET_UP_FAILED_WHY,
@@ -2786,10 +2837,19 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_CHANGES_DIFF,
     paths::COPY_CHANGES_DIFF_CUT,
     paths::COPY_CHANGES_REFUSAL_WORDS,
+    paths::TOUR_STEP_TITLE,
+    paths::TOUR_STEP_WORDS,
+    paths::TOUR_WORK_TASKS,
+    paths::PLAYGROUND_TOUR_NAME,
+    paths::PLAYGROUND_TOUR_TITLE,
+    paths::PLAYGROUND_TOUR_LENGTH,
+    paths::PLAYGROUND_TOUR_REQUEST,
+    paths::PLAYGROUND_TOUR_STEPS,
     paths::PLAYGROUND_ANSWER_OWNER,
     paths::PLAYGROUND_ANSWER_NAME,
     paths::PLAYGROUND_ANSWER_CUES,
     paths::PLAYGROUND_ANSWER_CUES,
+    paths::PLAYGROUND_ANSWER_TOURS,
     paths::DEPLOYMENT_ANSWER_PROGRAM_LOGIN,
     paths::PROGRAM_ENVIRONMENT_ANSWER_ENVIRONMENT,
     paths::PULL_ADDRESS,
@@ -3555,6 +3615,9 @@ pub mod paths {
     pub const WAYS_BATCH_READ_TAIL: Path = Path::new("WaysBatchRead (tail)");
     pub const WRITE_WAYS_BATCH: Path = Path::new("WriteWays.batch");
     pub const WRITE_WAYS_TAIL: Path = Path::new("WriteWays (tail)");
+    pub const START_TOUR_PROJECT: Path = Path::new("StartTour.project");
+    pub const START_TOUR_NAME: Path = Path::new("StartTour.name");
+    pub const START_TOUR_TAIL: Path = Path::new("StartTour (tail)");
     pub const REQUEST_TAG: Path = Path::new("Request (tag)");
     pub const REQUESTING_REQUEST: Path = Path::new("Requesting.request");
     pub const REQUESTING_VERSION: Path = Path::new("Requesting (version)");
@@ -3690,6 +3753,7 @@ pub mod paths {
     pub const FORGES_FORGES: Path = Path::new("Forges.forges");
     pub const FORGES_LINKED: Path = Path::new("Forges.linked");
     pub const FORGES_FULL: Path = Path::new("Forges.full");
+    pub const FORGES_PLAYGROUND_REVISION: Path = Path::new("Forges.playground_revision");
     pub const FORGES_VERSION: Path = Path::new("Forges (version)");
     pub const FORGES_TAIL: Path = Path::new("Forges (tail)");
     pub const SETTING_READ_KIND: Path = Path::new("SettingRead.kind");
@@ -4314,6 +4378,38 @@ pub mod paths {
     pub const COPY_CHANGES_ANSWER_VERSION: Path = Path::new("CopyChangesAnswer (version)");
     pub const COPY_CHANGES_ANSWER_TAIL: Path = Path::new("CopyChangesAnswer (tail)");
     pub const PLAYGROUND_STATE_TAG: Path = Path::new("PlaygroundState (tag)");
+    pub const TOUR_POINT_TAG: Path = Path::new("TourPoint (tag)");
+    pub const TOUR_WHEN_TAG: Path = Path::new("TourWhen (tag)");
+    pub const TOUR_STEP_TITLE: Path = Path::new("TourStep.title");
+    pub const TOUR_STEP_WORDS: Path = Path::new("TourStep.words");
+    pub const TOUR_STEP_POINTS_AT: Path = Path::new("TourStep.points_at");
+    pub const TOUR_STEP_WHEN: Path = Path::new("TourStep.when");
+    pub const TOUR_STEP_TAIL: Path = Path::new("TourStep (tail)");
+    pub const TOUR_OFFER_CHAT: Path = Path::new("TourOffer.chat");
+    pub const TOUR_OFFER_OFFER: Path = Path::new("TourOffer.offer");
+    pub const TOUR_OFFER_TAIL: Path = Path::new("TourOffer (tail)");
+    pub const TOUR_CHAT_WORK_TASK: Path = Path::new("TourChatWork.task");
+    pub const TOUR_CHAT_WORK_TAIL: Path = Path::new("TourChatWork (tail)");
+    pub const TOUR_WORK_TASKS: Path = Path::new("TourWork.tasks");
+    pub const TOUR_WORK_TAIL: Path = Path::new("TourWork (tail)");
+    pub const TOUR_NEED_TASK: Path = Path::new("TourNeed.task");
+    pub const TOUR_NEED_MESSAGE: Path = Path::new("TourNeed.message");
+    pub const TOUR_NEED_TAIL: Path = Path::new("TourNeed (tail)");
+    pub const TOUR_FAILED_CHECK_TASK: Path = Path::new("TourFailedCheck.task");
+    pub const TOUR_FAILED_CHECK_TAIL: Path = Path::new("TourFailedCheck (tail)");
+    pub const TOUR_FOCUS_TAG: Path = Path::new("TourFocus (tag)");
+    pub const TOUR_REACHED_STEP: Path = Path::new("TourReached.step");
+    pub const TOUR_REACHED_REVISION: Path = Path::new("TourReached.revision");
+    pub const TOUR_REACHED_FOCUS: Path = Path::new("TourReached.focus");
+    pub const TOUR_REACHED_TAIL: Path = Path::new("TourReached (tail)");
+    pub const PLAYGROUND_TOUR_NAME: Path = Path::new("PlaygroundTour.name");
+    pub const PLAYGROUND_TOUR_TITLE: Path = Path::new("PlaygroundTour.title");
+    pub const PLAYGROUND_TOUR_LENGTH: Path = Path::new("PlaygroundTour.length");
+    pub const PLAYGROUND_TOUR_REQUEST: Path = Path::new("PlaygroundTour.request");
+    pub const PLAYGROUND_TOUR_STEPS: Path = Path::new("PlaygroundTour.steps");
+    pub const PLAYGROUND_TOUR_STARTED: Path = Path::new("PlaygroundTour.started");
+    pub const PLAYGROUND_TOUR_REACHED: Path = Path::new("PlaygroundTour.reached");
+    pub const PLAYGROUND_TOUR_TAIL: Path = Path::new("PlaygroundTour (tail)");
     pub const PLAYGROUND_ANSWER_FORGE: Path = Path::new("PlaygroundAnswer.forge");
     pub const PLAYGROUND_ANSWER_PROJECT: Path = Path::new("PlaygroundAnswer.project");
     pub const PLAYGROUND_ANSWER_PROVIDER: Path = Path::new("PlaygroundAnswer.provider");
@@ -4321,6 +4417,7 @@ pub mod paths {
     pub const PLAYGROUND_ANSWER_NAME: Path = Path::new("PlaygroundAnswer.name");
     pub const PLAYGROUND_ANSWER_STATE: Path = Path::new("PlaygroundAnswer.state");
     pub const PLAYGROUND_ANSWER_CUES: Path = Path::new("PlaygroundAnswer.cues");
+    pub const PLAYGROUND_ANSWER_TOURS: Path = Path::new("PlaygroundAnswer.tours");
     pub const PLAYGROUND_ANSWER_VERSION: Path = Path::new("PlaygroundAnswer (version)");
     pub const PLAYGROUND_ANSWER_TAIL: Path = Path::new("PlaygroundAnswer (tail)");
     pub const DEPLOYMENT_ANSWER_WELCOME: Path = Path::new("DeploymentAnswer.welcome");
@@ -16397,6 +16494,60 @@ impl Record for WriteWays {
     }
 }
 
+// Type: StartTour.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct StartTour {
+    pub project: u32,
+    pub name: Box<[u8]>,
+}
+
+// Record: StartTour.
+impl StartTour {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, start_tour_name) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for StartTour {
+    type Limits = Limits;
+    const TAIL: Path = paths::START_TOUR_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StartTour")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StartTour")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::START_TOUR_PROJECT)?;
+        field::write(field::Bytes { limit: limits.start_tour_name.min(CEILINGS.start_tour_name) }, &self.name, limits, out, paths::START_TOUR_NAME)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::START_TOUR_PROJECT)?,
+            name: field::read(field::Bytes { limit: limits.start_tour_name.min(CEILINGS.start_tour_name) }, limits, reader, paths::START_TOUR_NAME)?,
+        })
+    }
+}
+
 // Type: Request.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Request {
@@ -16434,6 +16585,7 @@ pub enum Request {
     Attend(Attend),
     WriteWays(WriteWays),
     StartChat(StartChat),
+    StartTour(StartTour),
 }
 
 // Record: Request.
@@ -16473,7 +16625,8 @@ impl Request {
         skein_codec::bounds::Node::Named("Attend"),
         skein_codec::bounds::Node::Named("WriteWays"),
         skein_codec::bounds::Node::Named("StartChat"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33] },
+        skein_codec::bounds::Node::Named("StartTour"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -16537,6 +16690,7 @@ impl Record for Request {
             Self::Attend(value) => { field::put(out, &[31], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::WriteWays(value) => { field::put(out, &[32], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::StartChat(value) => { field::put(out, &[33], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::StartTour(value) => { field::put(out, &[34], paths::REQUEST_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -16577,7 +16731,8 @@ impl Record for Request {
             31 => Ok(Self::Attend(Attend::read(limits, reader)?)),
             32 => Ok(Self::WriteWays(WriteWays::read(limits, reader)?)),
             33 => Ok(Self::StartChat(StartChat::read(limits, reader)?)),
-            34..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
+            34 => Ok(Self::StartTour(StartTour::read(limits, reader)?)),
+            35..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -19528,6 +19683,7 @@ pub struct Forges {
     pub forges: List<ForgeRow>,
     pub linked: bool,
     pub full: List<FullTable>,
+    pub playground_revision: u32,
 }
 
 // Record: Forges.
@@ -19538,11 +19694,12 @@ impl Forges {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("FullTable"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, forges_full), item: 3, size: size_of::<FullTable>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 4] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 11;
+    pub const ENCODED_AT_ZERO: u64 = 15;
 }
 
 impl Record for Forges {
@@ -19571,6 +19728,7 @@ impl Record for Forges {
         field::write(field::Sequence { limit: limits.forges_forges.min(CEILINGS.forges_forges), minimum: 32, item: field::Nested }, &self.forges, limits, out, paths::FORGES_FORGES)?;
         field::write(field::Boolean, &self.linked, limits, out, paths::FORGES_LINKED)?;
         field::write(field::Sequence { limit: limits.forges_full.min(CEILINGS.forges_full), minimum: 13, item: field::Nested }, &self.full, limits, out, paths::FORGES_FULL)?;
+        field::write(field::U32, &self.playground_revision, limits, out, paths::FORGES_PLAYGROUND_REVISION)?;
         Ok(())
     }
 
@@ -19580,6 +19738,7 @@ impl Record for Forges {
             forges: field::read(field::Sequence { limit: limits.forges_forges.min(CEILINGS.forges_forges), minimum: 32, item: field::Nested }, limits, reader, paths::FORGES_FORGES)?,
             linked: field::read(field::Boolean, limits, reader, paths::FORGES_LINKED)?,
             full: field::read(field::Sequence { limit: limits.forges_full.min(CEILINGS.forges_full), minimum: 13, item: field::Nested }, limits, reader, paths::FORGES_FULL)?,
+            playground_revision: field::read(field::U32, limits, reader, paths::FORGES_PLAYGROUND_REVISION)?,
         })
     }
 }
@@ -31414,6 +31573,686 @@ impl Record for PlaygroundState {
     }
 }
 
+// Type: TourPoint.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TourPoint {
+    Offer,
+    ChatWork,
+    Work,
+    Need,
+    FailedCheck,
+}
+
+// Record: TourPoint.
+impl TourPoint {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for TourPoint {
+    type Limits = Limits;
+    const TAIL: Path = paths::TOUR_POINT_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourPoint")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourPoint")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Offer => field::put(out, &[0], paths::TOUR_POINT_TAG),
+            Self::ChatWork => field::put(out, &[1], paths::TOUR_POINT_TAG),
+            Self::Work => field::put(out, &[2], paths::TOUR_POINT_TAG),
+            Self::Need => field::put(out, &[3], paths::TOUR_POINT_TAG),
+            Self::FailedCheck => field::put(out, &[4], paths::TOUR_POINT_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::TOUR_POINT_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Offer),
+            1 => Ok(Self::ChatWork),
+            2 => Ok(Self::Work),
+            3 => Ok(Self::Need),
+            4 => Ok(Self::FailedCheck),
+            5..=u8::MAX => Err(Problem { path: paths::TOUR_POINT_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: TourWhen.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TourWhen {
+    Request,
+    Offer,
+    Accepted,
+    ConcurrentGoals,
+    CiFailed,
+    CiPassedAgain,
+    Question,
+    Landed,
+    MilestoneEnded,
+}
+
+// Record: TourWhen.
+impl TourWhen {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for TourWhen {
+    type Limits = Limits;
+    const TAIL: Path = paths::TOUR_WHEN_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourWhen")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourWhen")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Request => field::put(out, &[0], paths::TOUR_WHEN_TAG),
+            Self::Offer => field::put(out, &[1], paths::TOUR_WHEN_TAG),
+            Self::Accepted => field::put(out, &[2], paths::TOUR_WHEN_TAG),
+            Self::ConcurrentGoals => field::put(out, &[3], paths::TOUR_WHEN_TAG),
+            Self::CiFailed => field::put(out, &[4], paths::TOUR_WHEN_TAG),
+            Self::CiPassedAgain => field::put(out, &[5], paths::TOUR_WHEN_TAG),
+            Self::Question => field::put(out, &[6], paths::TOUR_WHEN_TAG),
+            Self::Landed => field::put(out, &[7], paths::TOUR_WHEN_TAG),
+            Self::MilestoneEnded => field::put(out, &[8], paths::TOUR_WHEN_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::TOUR_WHEN_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Request),
+            1 => Ok(Self::Offer),
+            2 => Ok(Self::Accepted),
+            3 => Ok(Self::ConcurrentGoals),
+            4 => Ok(Self::CiFailed),
+            5 => Ok(Self::CiPassedAgain),
+            6 => Ok(Self::Question),
+            7 => Ok(Self::Landed),
+            8 => Ok(Self::MilestoneEnded),
+            9..=u8::MAX => Err(Problem { path: paths::TOUR_WHEN_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: TourStep.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TourStep {
+    pub title: Box<[u8]>,
+    pub words: Box<[u8]>,
+    pub points_at: Option<TourPoint>,
+    pub when: TourWhen,
+}
+
+// Record: TourStep.
+impl TourStep {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tour_step_title) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tour_step_words) },
+        skein_codec::bounds::Node::Named("TourPoint"),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Named("TourWhen"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 11;
+}
+
+impl Record for TourStep {
+    type Limits = Limits;
+    const TAIL: Path = paths::TOUR_STEP_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourStep")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourStep")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.tour_step_title.min(CEILINGS.tour_step_title) }, &self.title, limits, out, paths::TOUR_STEP_TITLE)?;
+        field::write(field::Text { limit: limits.tour_step_words.min(CEILINGS.tour_step_words) }, &self.words, limits, out, paths::TOUR_STEP_WORDS)?;
+        field::write(field::Optional { item: field::Nested }, &self.points_at, limits, out, paths::TOUR_STEP_POINTS_AT)?;
+        field::write(field::Nested, &self.when, limits, out, paths::TOUR_STEP_WHEN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            title: field::read(field::Text { limit: limits.tour_step_title.min(CEILINGS.tour_step_title) }, limits, reader, paths::TOUR_STEP_TITLE)?,
+            words: field::read(field::Text { limit: limits.tour_step_words.min(CEILINGS.tour_step_words) }, limits, reader, paths::TOUR_STEP_WORDS)?,
+            points_at: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TOUR_STEP_POINTS_AT)?,
+            when: field::read(field::Nested, limits, reader, paths::TOUR_STEP_WHEN)?,
+        })
+    }
+}
+
+// Type: TourOffer.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TourOffer {
+    pub chat: u64,
+    pub offer: u32,
+}
+
+// Record: TourOffer.
+impl TourOffer {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for TourOffer {
+    type Limits = Limits;
+    const TAIL: Path = paths::TOUR_OFFER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourOffer")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourOffer")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.chat, limits, out, paths::TOUR_OFFER_CHAT)?;
+        field::write(field::U32, &self.offer, limits, out, paths::TOUR_OFFER_OFFER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            chat: field::read(field::U64, limits, reader, paths::TOUR_OFFER_CHAT)?,
+            offer: field::read(field::U32, limits, reader, paths::TOUR_OFFER_OFFER)?,
+        })
+    }
+}
+
+// Type: TourChatWork.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TourChatWork {
+    pub task: u64,
+}
+
+// Record: TourChatWork.
+impl TourChatWork {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for TourChatWork {
+    type Limits = Limits;
+    const TAIL: Path = paths::TOUR_CHAT_WORK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourChatWork")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourChatWork")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::TOUR_CHAT_WORK_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::TOUR_CHAT_WORK_TASK)?,
+        })
+    }
+}
+
+// Type: TourWork.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TourWork {
+    pub tasks: List<u64>,
+}
+
+// Record: TourWork.
+impl TourWork {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, tour_work_tasks), item: 0, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for TourWork {
+    type Limits = Limits;
+    const TAIL: Path = paths::TOUR_WORK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourWork")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourWork")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Sequence { limit: limits.tour_work_tasks.min(CEILINGS.tour_work_tasks), minimum: 8, item: field::U64 }, &self.tasks, limits, out, paths::TOUR_WORK_TASKS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            tasks: field::read(field::Sequence { limit: limits.tour_work_tasks.min(CEILINGS.tour_work_tasks), minimum: 8, item: field::U64 }, limits, reader, paths::TOUR_WORK_TASKS)?,
+        })
+    }
+}
+
+// Type: TourNeed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TourNeed {
+    pub task: u64,
+    pub message: u64,
+}
+
+// Record: TourNeed.
+impl TourNeed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for TourNeed {
+    type Limits = Limits;
+    const TAIL: Path = paths::TOUR_NEED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourNeed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourNeed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::TOUR_NEED_TASK)?;
+        field::write(field::U64, &self.message, limits, out, paths::TOUR_NEED_MESSAGE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::TOUR_NEED_TASK)?,
+            message: field::read(field::U64, limits, reader, paths::TOUR_NEED_MESSAGE)?,
+        })
+    }
+}
+
+// Type: TourFailedCheck.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TourFailedCheck {
+    pub task: u64,
+}
+
+// Record: TourFailedCheck.
+impl TourFailedCheck {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for TourFailedCheck {
+    type Limits = Limits;
+    const TAIL: Path = paths::TOUR_FAILED_CHECK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourFailedCheck")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourFailedCheck")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::TOUR_FAILED_CHECK_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::TOUR_FAILED_CHECK_TASK)?,
+        })
+    }
+}
+
+// Type: TourFocus.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TourFocus {
+    Offer(TourOffer),
+    ChatWork(TourChatWork),
+    Work(TourWork),
+    Need(TourNeed),
+    FailedCheck(TourFailedCheck),
+}
+
+// Record: TourFocus.
+impl TourFocus {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("TourOffer"),
+        skein_codec::bounds::Node::Named("TourChatWork"),
+        skein_codec::bounds::Node::Named("TourWork"),
+        skein_codec::bounds::Node::Named("TourNeed"),
+        skein_codec::bounds::Node::Named("TourFailedCheck"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 17;
+}
+
+impl Record for TourFocus {
+    type Limits = Limits;
+    const TAIL: Path = paths::TOUR_FOCUS_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourFocus")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourFocus")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Offer(value) => { field::put(out, &[0], paths::TOUR_FOCUS_TAG)?; value.write(limits, out) },
+            Self::ChatWork(value) => { field::put(out, &[1], paths::TOUR_FOCUS_TAG)?; value.write(limits, out) },
+            Self::Work(value) => { field::put(out, &[2], paths::TOUR_FOCUS_TAG)?; value.write(limits, out) },
+            Self::Need(value) => { field::put(out, &[3], paths::TOUR_FOCUS_TAG)?; value.write(limits, out) },
+            Self::FailedCheck(value) => { field::put(out, &[4], paths::TOUR_FOCUS_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::TOUR_FOCUS_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Offer(TourOffer::read(limits, reader)?)),
+            1 => Ok(Self::ChatWork(TourChatWork::read(limits, reader)?)),
+            2 => Ok(Self::Work(TourWork::read(limits, reader)?)),
+            3 => Ok(Self::Need(TourNeed::read(limits, reader)?)),
+            4 => Ok(Self::FailedCheck(TourFailedCheck::read(limits, reader)?)),
+            5..=u8::MAX => Err(Problem { path: paths::TOUR_FOCUS_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: TourReached.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TourReached {
+    pub step: u8,
+    pub revision: u32,
+    pub focus: Option<TourFocus>,
+}
+
+// Record: TourReached.
+impl TourReached {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("TourFocus"),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 23;
+}
+
+impl Record for TourReached {
+    type Limits = Limits;
+    const TAIL: Path = paths::TOUR_REACHED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourReached")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TourReached")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U8, &self.step, limits, out, paths::TOUR_REACHED_STEP)?;
+        field::write(field::U32, &self.revision, limits, out, paths::TOUR_REACHED_REVISION)?;
+        field::write(field::Optional { item: field::Nested }, &self.focus, limits, out, paths::TOUR_REACHED_FOCUS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            step: field::read(field::U8, limits, reader, paths::TOUR_REACHED_STEP)?,
+            revision: field::read(field::U32, limits, reader, paths::TOUR_REACHED_REVISION)?,
+            focus: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TOUR_REACHED_FOCUS)?,
+        })
+    }
+}
+
+// Type: PlaygroundTour.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PlaygroundTour {
+    pub name: Box<[u8]>,
+    pub title: Box<[u8]>,
+    pub length: Box<[u8]>,
+    pub request: Box<[u8]>,
+    pub steps: List<TourStep>,
+    pub started: bool,
+    pub reached: Option<TourReached>,
+}
+
+// Record: PlaygroundTour.
+impl PlaygroundTour {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, playground_tour_name) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, playground_tour_title) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, playground_tour_length) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, playground_tour_request) },
+        skein_codec::bounds::Node::Named("TourStep"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, playground_tour_steps), item: 4, size: size_of::<TourStep>() },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("TourReached"),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 8] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 45;
+}
+
+impl Record for PlaygroundTour {
+    type Limits = Limits;
+    const TAIL: Path = paths::PLAYGROUND_TOUR_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PlaygroundTour")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PlaygroundTour")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.playground_tour_name.min(CEILINGS.playground_tour_name) }, &self.name, limits, out, paths::PLAYGROUND_TOUR_NAME)?;
+        field::write(field::Text { limit: limits.playground_tour_title.min(CEILINGS.playground_tour_title) }, &self.title, limits, out, paths::PLAYGROUND_TOUR_TITLE)?;
+        field::write(field::Text { limit: limits.playground_tour_length.min(CEILINGS.playground_tour_length) }, &self.length, limits, out, paths::PLAYGROUND_TOUR_LENGTH)?;
+        field::write(field::Text { limit: limits.playground_tour_request.min(CEILINGS.playground_tour_request) }, &self.request, limits, out, paths::PLAYGROUND_TOUR_REQUEST)?;
+        field::write(field::Sequence { limit: limits.playground_tour_steps.min(CEILINGS.playground_tour_steps), minimum: 10, item: field::Nested }, &self.steps, limits, out, paths::PLAYGROUND_TOUR_STEPS)?;
+        field::write(field::Boolean, &self.started, limits, out, paths::PLAYGROUND_TOUR_STARTED)?;
+        field::write(field::Optional { item: field::Nested }, &self.reached, limits, out, paths::PLAYGROUND_TOUR_REACHED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Bytes { limit: limits.playground_tour_name.min(CEILINGS.playground_tour_name) }, limits, reader, paths::PLAYGROUND_TOUR_NAME)?,
+            title: field::read(field::Text { limit: limits.playground_tour_title.min(CEILINGS.playground_tour_title) }, limits, reader, paths::PLAYGROUND_TOUR_TITLE)?,
+            length: field::read(field::Text { limit: limits.playground_tour_length.min(CEILINGS.playground_tour_length) }, limits, reader, paths::PLAYGROUND_TOUR_LENGTH)?,
+            request: field::read(field::Text { limit: limits.playground_tour_request.min(CEILINGS.playground_tour_request) }, limits, reader, paths::PLAYGROUND_TOUR_REQUEST)?,
+            steps: field::read(field::Sequence { limit: limits.playground_tour_steps.min(CEILINGS.playground_tour_steps), minimum: 10, item: field::Nested }, limits, reader, paths::PLAYGROUND_TOUR_STEPS)?,
+            started: field::read(field::Boolean, limits, reader, paths::PLAYGROUND_TOUR_STARTED)?,
+            reached: field::read(field::Optional { item: field::Nested }, limits, reader, paths::PLAYGROUND_TOUR_REACHED)?,
+        })
+    }
+}
+
 // Type: PlaygroundAnswer.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct PlaygroundAnswer {
@@ -31424,6 +32263,7 @@ pub struct PlaygroundAnswer {
     pub name: Box<[u8]>,
     pub state: PlaygroundState,
     pub cues: List<Box<[u8]>>,
+    pub tours: List<PlaygroundTour>,
 }
 
 // Record: PlaygroundAnswer.
@@ -31438,11 +32278,13 @@ impl PlaygroundAnswer {
         skein_codec::bounds::Node::Named("PlaygroundState"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, playground_answer_cues_item) },
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, playground_answer_cues), item: 7, size: size_of::<Box<[u8]>>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 3, 4, 5, 6, 8] },
+        skein_codec::bounds::Node::Named("PlaygroundTour"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, playground_answer_tours), item: 9, size: size_of::<PlaygroundTour>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 3, 4, 5, 6, 8, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 26;
+    pub const ENCODED_AT_ZERO: u64 = 30;
 }
 
 impl Record for PlaygroundAnswer {
@@ -31475,6 +32317,7 @@ impl Record for PlaygroundAnswer {
         field::write(field::Bytes { limit: limits.playground_answer_name.min(CEILINGS.playground_answer_name) }, &self.name, limits, out, paths::PLAYGROUND_ANSWER_NAME)?;
         field::write(field::Nested, &self.state, limits, out, paths::PLAYGROUND_ANSWER_STATE)?;
         field::write(field::Sequence { limit: limits.playground_answer_cues.min(CEILINGS.playground_answer_cues), minimum: 4, item: field::Text { limit: limits.playground_answer_cues_item.min(CEILINGS.playground_answer_cues_item) } }, &self.cues, limits, out, paths::PLAYGROUND_ANSWER_CUES)?;
+        field::write(field::Sequence { limit: limits.playground_answer_tours.min(CEILINGS.playground_answer_tours), minimum: 22, item: field::Nested }, &self.tours, limits, out, paths::PLAYGROUND_ANSWER_TOURS)?;
         Ok(())
     }
 
@@ -31488,6 +32331,7 @@ impl Record for PlaygroundAnswer {
             name: field::read(field::Bytes { limit: limits.playground_answer_name.min(CEILINGS.playground_answer_name) }, limits, reader, paths::PLAYGROUND_ANSWER_NAME)?,
             state: field::read(field::Nested, limits, reader, paths::PLAYGROUND_ANSWER_STATE)?,
             cues: field::read(field::Sequence { limit: limits.playground_answer_cues.min(CEILINGS.playground_answer_cues), minimum: 4, item: field::Text { limit: limits.playground_answer_cues_item.min(CEILINGS.playground_answer_cues_item) } }, limits, reader, paths::PLAYGROUND_ANSWER_CUES)?,
+            tours: field::read(field::Sequence { limit: limits.playground_answer_tours.min(CEILINGS.playground_answer_tours), minimum: 22, item: field::Nested }, limits, reader, paths::PLAYGROUND_ANSWER_TOURS)?,
         })
     }
 }
@@ -41353,6 +42197,8 @@ pub enum Outcome {
     Attended,
     WaysRefused(WaysRefused),
     WaysPushed(WaysPushed),
+    TourStarted,
+    TourRefused,
 }
 
 // Record: Outcome.
@@ -41411,7 +42257,9 @@ impl Outcome {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("WaysRefused"),
         skein_codec::bounds::Node::Named("WaysPushed"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -41494,6 +42342,8 @@ impl Record for Outcome {
             Self::Attended => field::put(out, &[50], paths::OUTCOME_TAG),
             Self::WaysRefused(value) => { field::put(out, &[51], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::WaysPushed(value) => { field::put(out, &[52], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::TourStarted => field::put(out, &[53], paths::OUTCOME_TAG),
+            Self::TourRefused => field::put(out, &[54], paths::OUTCOME_TAG),
         }
     }
 
@@ -41553,7 +42403,9 @@ impl Record for Outcome {
             50 => Ok(Self::Attended),
             51 => Ok(Self::WaysRefused(WaysRefused::read(limits, reader)?)),
             52 => Ok(Self::WaysPushed(WaysPushed::read(limits, reader)?)),
-            53..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
+            53 => Ok(Self::TourStarted),
+            54 => Ok(Self::TourRefused),
+            55..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -46002,6 +46854,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "PersonFact", nodes: PersonFact::SHAPE },
     skein_codec::bounds::Declaration { name: "PlaygroundAnswer", nodes: PlaygroundAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "PlaygroundState", nodes: PlaygroundState::SHAPE },
+    skein_codec::bounds::Declaration { name: "PlaygroundTour", nodes: PlaygroundTour::SHAPE },
     skein_codec::bounds::Declaration { name: "PrefixGate", nodes: PrefixGate::SHAPE },
     skein_codec::bounds::Declaration { name: "PrefixJudgement", nodes: PrefixJudgement::SHAPE },
     skein_codec::bounds::Declaration { name: "PreludeFailed", nodes: PreludeFailed::SHAPE },
@@ -46110,6 +46963,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "StartFailure", nodes: StartFailure::SHAPE },
     skein_codec::bounds::Declaration { name: "StartRefusal", nodes: StartRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "StartRefused", nodes: StartRefused::SHAPE },
+    skein_codec::bounds::Declaration { name: "StartTour", nodes: StartTour::SHAPE },
     skein_codec::bounds::Declaration { name: "StartWork", nodes: StartWork::SHAPE },
     skein_codec::bounds::Declaration { name: "Started", nodes: Started::SHAPE },
     skein_codec::bounds::Declaration { name: "StartsWith", nodes: StartsWith::SHAPE },
@@ -46132,6 +46986,16 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "TierOutcome", nodes: TierOutcome::SHAPE },
     skein_codec::bounds::Declaration { name: "TierRefusal", nodes: TierRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "ToBegin", nodes: ToBegin::SHAPE },
+    skein_codec::bounds::Declaration { name: "TourChatWork", nodes: TourChatWork::SHAPE },
+    skein_codec::bounds::Declaration { name: "TourFailedCheck", nodes: TourFailedCheck::SHAPE },
+    skein_codec::bounds::Declaration { name: "TourFocus", nodes: TourFocus::SHAPE },
+    skein_codec::bounds::Declaration { name: "TourNeed", nodes: TourNeed::SHAPE },
+    skein_codec::bounds::Declaration { name: "TourOffer", nodes: TourOffer::SHAPE },
+    skein_codec::bounds::Declaration { name: "TourPoint", nodes: TourPoint::SHAPE },
+    skein_codec::bounds::Declaration { name: "TourReached", nodes: TourReached::SHAPE },
+    skein_codec::bounds::Declaration { name: "TourStep", nodes: TourStep::SHAPE },
+    skein_codec::bounds::Declaration { name: "TourWhen", nodes: TourWhen::SHAPE },
+    skein_codec::bounds::Declaration { name: "TourWork", nodes: TourWork::SHAPE },
     skein_codec::bounds::Declaration { name: "Train", nodes: Train::SHAPE },
     skein_codec::bounds::Declaration { name: "TrainLanding", nodes: TrainLanding::SHAPE },
     skein_codec::bounds::Declaration { name: "Triage", nodes: Triage::SHAPE },
@@ -46329,6 +47193,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.ways_batch_read_offer_item,
     CEILINGS.ways_batch_read_default_some,
     CEILINGS.ways_batch_read_files,
+    CEILINGS.start_tour_name,
     CEILINGS.group_failed_why,
     CEILINGS.prelude_failed_act,
     CEILINGS.set_up_failed_why,
@@ -46506,10 +47371,19 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_changes_diff,
     CEILINGS.copy_changes_diff_cut_some,
     CEILINGS.copy_changes_refusal_words,
+    CEILINGS.tour_step_title,
+    CEILINGS.tour_step_words,
+    CEILINGS.tour_work_tasks,
+    CEILINGS.playground_tour_name,
+    CEILINGS.playground_tour_title,
+    CEILINGS.playground_tour_length,
+    CEILINGS.playground_tour_request,
+    CEILINGS.playground_tour_steps,
     CEILINGS.playground_answer_owner,
     CEILINGS.playground_answer_name,
     CEILINGS.playground_answer_cues,
     CEILINGS.playground_answer_cues_item,
+    CEILINGS.playground_answer_tours,
     CEILINGS.deployment_answer_program_login_some,
     CEILINGS.program_environment_answer_environment,
     CEILINGS.pull_address,

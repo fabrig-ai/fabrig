@@ -663,6 +663,8 @@ fn wire_answer(bytes: &[u8], left: Option<skein_lib::Token>) -> Box<jig_domain_c
             run: Token::new(7),
             attempt: Token::new(9),
             answer: host::RunAnswer {
+                bound: None,
+                cut: Box::new([]),
                 read: None,
                 refused: Box::new([]),
                 turns: 0,

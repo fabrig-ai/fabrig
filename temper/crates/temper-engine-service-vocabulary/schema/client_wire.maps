@@ -5,6 +5,7 @@ use c = temper_engine_domain_forge_change
 use d = temper_engine_domain
 use h = crate::family
 use history = temper_engine_domain_forge::history
+use tour = temper_engine_domain_forge::playground_story
 use prep = temper_engine_domain_forge::preparation
 use ways = temper_engine_domain::ways
 use reach = temper_protocol_reaches
@@ -22,6 +23,7 @@ with context h::finding_blame_to_record
 refuses h::history_cursor_to_domain
 refuses h::rule_to_record
 with context h::rule_to_record
+
 direction to record
 
 enum Role = f::Role both ways
@@ -352,6 +354,17 @@ record CopyChangedFile = d::CopyChangedFile
 record CopyChanges = d::CopyChanges { files slice }
 
 enum PlaygroundState by hand
+enum TourPoint = tour::TourPoint
+enum TourWhen = tour::TourWhen
+record TourStep = tour::TourStep
+record TourOffer
+record TourChatWork
+record TourWork { tasks slice }
+record TourNeed
+record TourFailedCheck
+enum TourFocus = tour::TourFocus
+record TourReached = tour::TourReached
+
 record PlaygroundAnswer by hand
 record DeploymentAnswer = h::Deployment
 record Pull by hand

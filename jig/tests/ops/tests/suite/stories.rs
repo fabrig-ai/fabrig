@@ -125,6 +125,7 @@ fn a_run_whose_result_does_not_decode_fails_its_attempt_as_invalid() {
     use jig_ops_domain as root;
     let mut driver = protocol_chat();
     driver.send_agent(host::FromAgent::Finished {
+        stopped: jig_domain_link::RunStop::empty(),
         owner: driver.owner,
         turns: 0,
         spent: 0,
@@ -162,6 +163,8 @@ fn a_stale_attempts_decoded_answer_is_fenced_and_decides_nothing() {
         run: task,
         attempt: Token::new(attempt),
         answer: host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 0,

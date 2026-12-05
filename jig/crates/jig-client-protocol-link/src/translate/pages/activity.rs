@@ -81,7 +81,25 @@ pub(crate) fn activity_from_record(value: w::Activity, limits: &Limits) -> Resul
             fresh: read_fresh(row.fresh.as_ref()),
         },
         w::Activity::RunEnded(row) => {
-            c::Activity::RunEnded { attempt: row.attempt, end: client::run_end_to_domain(row.end)?, spent: row.spent }
+            let receiving = limits.receiving();
+            if row.cut.len() > receiving.activity_run_ended_cut {
+                return Err(w::paths::ACTIVITY_RUN_ENDED_CUT.problem(skein_codec::Reason::Bound));
+            }
+            let mut cut = List::with_capacity(row.cut.len());
+            for description in row.cut.into_boxed() {
+                let text = received_text(description, receiving.activity_run_ended_cut_item)?;
+                cut.push(text).expect("reserved description count");
+            }
+            c::Activity::RunEnded {
+                attempt: row.attempt,
+                end: client::run_end_to_domain(row.end)?,
+                spent: row.spent,
+                bound: match row.bound {
+                    Some(bound) => Some(client::run_bound_to_domain(bound)),
+                    None => None,
+                },
+                cut,
+            }
         }
         w::Activity::Turn(row) => {
             let opt0 = match &row.read {

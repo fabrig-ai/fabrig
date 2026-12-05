@@ -121,12 +121,12 @@ fn seen_reserve_refusals_keep_their_part_through_every_capture() {
     spend.reserve.turns = 2;
     spend.budget.spend = run::reserve_spend(spend.reserve, &spend.llm).expect("representable reserve");
     let mut empty = priced_charter();
-    empty.budget.turns = 0;
+    empty.budget.spend = 0;
     for (charter, refusal, which) in [
         (turns, run::BudgetRefusal::Reserve(run::Part::Turns), b"budget_reserve_turns".as_slice()),
         (time, run::BudgetRefusal::Reserve(run::Part::Time), b"budget_reserve_time".as_slice()),
         (spend, run::BudgetRefusal::Reserve(run::Part::Spend), b"budget_reserve_spend".as_slice()),
-        (empty, run::BudgetRefusal::Empty(run::Part::Turns), b"budget".as_slice()),
+        (empty, run::BudgetRefusal::Empty(run::Part::Spend), b"budget".as_slice()),
     ] {
         let answer = seen_entrance_answer(charter, &limits);
         assert_eq!(answer, run::Answer::Refused(run::Refusal::Invalid(run::Invalid::Budget(refusal))));

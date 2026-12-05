@@ -150,6 +150,7 @@ fn application_task_watch_is_payer_scoped_and_carries_the_refused_runs_limit() {
             end: tasks::End::Refused,
             saved: None,
             cause: tasks::Cause::Unpriced,
+            stopped: jig_domain_tasks::RunStop::empty(),
         }),
         &mut out,
     );

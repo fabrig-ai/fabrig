@@ -115,6 +115,7 @@ fn a_link_pause_refuses_runs_and_jobs_but_keeps_the_live_runs_turn_and_answer() 
     };
     assert_eq!(
         &*h.step(Event::Agent(FromAgent::Finished {
+            stopped: jig_domain_link::RunStop::empty(),
             owner,
             turns: 1,
             spent: 0,
@@ -209,6 +210,7 @@ fn drained_waits_for_the_job_and_every_turn_and_answer_acknowledgement() {
         panic!("job runs on: {requests:?}")
     };
     h.step(Event::Agent(FromAgent::Finished {
+        stopped: jig_domain_link::RunStop::empty(),
         owner,
         turns: 1,
         spent: 0,

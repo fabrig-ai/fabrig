@@ -107,6 +107,8 @@ fn a_shutdown_resumes_on_its_worker_or_elsewhere_at_the_window_end() {
             Token::new(task),
             Token::new(attempt),
             host::RunAnswer {
+                bound: None,
+                cut: Box::new([]),
                 turns: 1,
                 spent: 3,
                 read: None,

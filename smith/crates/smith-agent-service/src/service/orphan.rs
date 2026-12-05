@@ -141,7 +141,7 @@ pub(super) fn host_request(service: &mut Stages, request: domain::Request) {
             reply: super::run::HostReply::Unanswered(super::run::Unanswered::Lost),
         }),
         Request::Save { owner, .. } | Request::Deliver { owner, .. } => lost_delivery(service, owner),
-        Request::Answer { to, answer, read, detail } => {
+        Request::Answer { to, answer, read, detail, .. } => {
             assert!(to.into_token() == super::START_REPLY, "one Start reply right per process");
             crate::terminal::remember(service, &answer, detail, service.domain_env.now);
             if let Some(events) = &mut service.events {
@@ -156,6 +156,8 @@ pub(super) fn host_request(service: &mut Stages, request: domain::Request) {
         | Request::WithdrawHost { .. }
         | Request::MessageRefused { .. }
         | Request::Long { .. }
+        | Request::Background { .. }
+        | Request::BackgroundEnded { .. }
         | Request::LongDone { .. }
         | Request::Unauthorized { .. }
         | Request::Usage { .. }
@@ -201,6 +203,8 @@ pub(super) fn refuse_start(service: &mut Stages, request: &domain::Request) -> b
         | Request::MessageRefused { .. }
         | Request::Answer { .. }
         | Request::Long { .. }
+        | Request::Background { .. }
+        | Request::BackgroundEnded { .. }
         | Request::LongDone { .. }
         | Request::Save { .. }
         | Request::Deliver { .. }

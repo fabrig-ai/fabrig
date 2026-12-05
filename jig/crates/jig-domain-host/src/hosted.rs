@@ -22,7 +22,7 @@ use crate::call::{self, Call};
 use crate::domain::Hub;
 use crate::facts::{Fact, Facts};
 use crate::limits::Limits;
-use jig_domain_link::GrantTable;
+use jig_domain_link::{GrantTable, RunStop};
 
 #[derive(Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent assignment flags and run lifecycle state")]
@@ -64,6 +64,7 @@ struct Runtime {
     parts: u32,
     spent: u64,
     read: Option<Token>,
+    stopped: RunStop,
 }
 
 impl Hosted {
@@ -160,7 +161,7 @@ pub(crate) fn assign(domain: &mut Hub, env: &Env<Limits>, next: Assignment, out:
         domain,
         env,
         assignment,
-        Runtime { start: Some(conversation), turns: 0, parts: 0, spent: 0, read: None },
+        Runtime { start: Some(conversation), turns: 0, parts: 0, spent: 0, read: None, stopped: RunStop::empty() },
         out,
     );
 }
@@ -740,7 +741,14 @@ pub(crate) fn yielded(domain: &mut Hub, owner: Token, out: &mut Queue<Request>) 
     conclude(domain, id, out);
 }
 
-pub(crate) fn finish_run(domain: &mut Hub, env: &Env<Limits>, owner: Token, finish: Finish, out: &mut Queue<Request>) {
+fn finish_run(
+    domain: &mut Hub,
+    env: &Env<Limits>,
+    owner: Token,
+    finish: Finish,
+    stopped: RunStop,
+    out: &mut Queue<Request>,
+) {
     let Hub { hosted, calls, shut, .. } = domain;
     let id = Id::<Hosted>::from_token(owner);
     let entry = hosted.get_mut(id).expect("a run lives until its agent has gone");
@@ -753,6 +761,7 @@ pub(crate) fn finish_run(domain: &mut Hub, env: &Env<Limits>, owner: Token, fini
                 Failure::Run(RunFailure::Cancelled)
             };
             let ending = said(finish, cancelled, &env.limits);
+            entry.runtime.stopped = stopped;
             leave(entry.run, entry.attempt, &entry.relays, calls, out);
             out.push(Request::Agent(crate::ToAgent::Cancel { agent }));
             State::Stopping { workspace, agent, ending, gone: false }
@@ -761,7 +770,10 @@ pub(crate) fn finish_run(domain: &mut Hub, env: &Env<Limits>, owner: Token, fini
             let ending = match ending {
                 // Stopped by the host, the run says how it finishes as it
                 // winds down: its own ending wins.
-                RunEnding::Stopped { failure, detail: _ } => said(finish, failure, &env.limits),
+                RunEnding::Stopped { failure, detail: _ } => {
+                    entry.runtime.stopped = stopped;
+                    said(finish, failure, &env.limits)
+                }
                 // It said how it finishes already, or its agent exited.
                 ending @ (RunEnding::Ended { .. } | RunEnding::Parked | RunEnding::Failed { .. }) => ending,
             };
@@ -1114,12 +1126,15 @@ fn answer(
             Ending::Failed { failure, detail, work, model }
         }
     };
+    let (bound, cut) = mem::replace(&mut entry.runtime.stopped, RunStop::empty()).into_parts();
     let answer = crate::RunAnswer {
         turns: entry.runtime.turns,
         spent: entry.runtime.spent,
         read: entry.runtime.read,
         refused: entry.refusals.take(),
         ending: answer,
+        bound,
+        cut,
     };
     entry.answer = Some(crate::answers::Kept::Run(answer.clone()));
     if let Some(guides) = crate::answers::guides(entry) {
@@ -1399,7 +1414,7 @@ pub(crate) fn grant(domain: &mut Hub, run: Token, attempt: Token, grant: Grant, 
 }
 
 fn next_answer(turns: u32, spent: u64, answer: Ending) -> crate::RunAnswer {
-    crate::RunAnswer { turns, spent, read: None, refused: Box::new([]), ending: answer }
+    crate::RunAnswer { turns, spent, read: None, refused: Box::new([]), ending: answer, bound: None, cut: Box::new([]) }
 }
 
 fn refuse(assignment: &RunAssignment, refusal: Refusal, out: &mut Queue<Request>) {
@@ -1531,10 +1546,11 @@ pub(crate) struct Last {
     pub(crate) spent: u64,
     pub(crate) finish: Finish,
     pub(crate) read: Option<Token>,
+    pub(crate) stopped: RunStop,
 }
 
 pub(crate) fn finished(domain: &mut Hub, env: &Env<Limits>, owner: Token, last: Last, out: &mut Queue<Request>) {
-    let Last { turns, spent, finish, read } = last;
+    let Last { turns, spent, finish, read, stopped } = last;
     let Some(entry) = domain.hosted.get_mut(Id::<Hosted>::from_token(owner)) else {
         return;
     };
@@ -1547,7 +1563,7 @@ pub(crate) fn finished(domain: &mut Hub, env: &Env<Limits>, owner: Token, last: 
         faulted(domain, env, owner, AgentFailure::Rules, out);
         return;
     }
-    finish_run(domain, env, owner, finish, out);
+    finish_run(domain, env, owner, finish, stopped, out);
 }
 
 impl Hosted {
@@ -1583,7 +1599,7 @@ impl Hosted {
             left: None,
             relays: Set::with_capacity(0),
             delivery: None,
-            runtime: Runtime { start: None, turns: 0, parts: 0, spent: 0, read: None },
+            runtime: Runtime { start: None, turns: 0, parts: 0, spent: 0, read: None, stopped: RunStop::empty() },
             state: State::Closed,
             observed: None,
         }

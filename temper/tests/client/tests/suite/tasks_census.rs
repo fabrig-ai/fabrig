@@ -210,6 +210,8 @@ fn finish(driver: &mut Driver, task: u64, end: tasks::End) {
 
 fn exceed_output_bound(driver: &mut Driver, task: u64) {
     let answer = host::RunAnswer {
+        bound: None,
+        cut: Box::new([]),
         read: None,
         refused: Box::new([]),
         turns: 0,

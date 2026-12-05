@@ -66,6 +66,7 @@ fn generated_with_test(test: Option<&[u8]>) -> (engine::Config, engine::Limits) 
         webhooks: resolved.webhooks,
         files,
         demo: parsed.application.demo,
+        welcome_without_box: false,
         program_environment: Box::new([]),
         host_part: temper_engine_domain::room::HostPart {
             allowance: u64::MAX,
@@ -257,7 +258,7 @@ fn a_fresh_box_me_lists_the_stock_charters_at_fabrig_scale() {
     }
 }
 
-// Charter number, maximum turns, and wall seconds, in offer order.
+// Charter number, maximum turns, and wall seconds, in offer order. Zero leaves the bound to the host.
 const STOCK_OFFERS: [(u32, u32, u64); 10] = [
     (2, 800, 28_800),
     (4, 800, 28_800),
@@ -268,7 +269,7 @@ const STOCK_OFFERS: [(u32, u32, u64); 10] = [
     (14, 800, 28_800),
     (15, 800, 28_800),
     (16, 800, 28_800),
-    (17, 800, 28_800),
+    (17, 0, 0),
 ];
 
 fn policies(driver: &Driver) -> Vec<(u32, people::PolicyValue)> {

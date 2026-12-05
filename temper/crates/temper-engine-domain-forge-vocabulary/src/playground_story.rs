@@ -92,6 +92,7 @@ pub struct Tour {
     pub length: Box<[u8]>,
     pub request: Box<[u8]>,
     pub steps: Box<[TourStep]>,
+    pub way: Name,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -122,4 +123,34 @@ pub enum TourWhen {
     Question,
     Landed,
     MilestoneEnded,
+}
+
+/// The keyed answer (temper/docs/design/client/forge/family.md, 7.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TourStart {
+    Started,
+    Refused,
+}
+
+/// The reached step is projection state, not part of the screenplay.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct TourProgress {
+    pub started: bool,
+    pub reached: Option<TourReached>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TourReached {
+    pub step: u8,
+    pub revision: u32,
+    pub focus: Option<TourFocus>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TourFocus {
+    Offer { chat: u64, offer: u32 },
+    ChatWork { task: u64 },
+    Work { tasks: Box<[u64]> },
+    Need { task: u64, message: u64 },
+    FailedCheck { task: u64 },
 }

@@ -35,6 +35,7 @@ fn end(world: &mut World, task: u64, attempt: u64, end: End, cumulative: u64) ->
         end,
         saved: None,
         cause: Cause::Priced { cumulative },
+        stopped: jig_domain_tasks::RunStop::empty(),
     })
 }
 

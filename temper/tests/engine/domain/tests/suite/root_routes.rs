@@ -1310,7 +1310,7 @@ fn zero_spend_placement_rechecks_do_not_fail_the_two_working_attempts() {
         let ends: Vec<_> = lines
             .iter()
             .filter_map(|line| {
-                if let tasks::Line::RunEnded { attempt, end, spent } = line {
+                if let tasks::Line::RunEnded { attempt, end, spent, .. } = line {
                     Some((*attempt, end, *spent))
                 } else {
                     None

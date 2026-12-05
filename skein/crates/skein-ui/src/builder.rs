@@ -383,6 +383,16 @@ impl Builder {
         assert!(self.node().binding.is_some() || self.node().link.is_some(), "shortcut nodes are bound");
         self.node_mut().shortcut = Some(shortcut);
     }
+    /// Hand a shortcut from the built background to a foreground control.
+    /// A modal uses this when the background stays in the tree while inert.
+    pub fn reassign_shortcut(&mut self, shortcut: Shortcut) {
+        for node in self.tree.nodes.iter_mut() {
+            if node.shortcut == Some(shortcut) {
+                node.shortcut = None;
+            }
+        }
+        self.shortcut(shortcut);
+    }
     pub fn picture(&mut self, picture: Picture) {
         assert!(self.node().role == Role::Image, "pictures belong to images");
         let old = self.image_bytes();

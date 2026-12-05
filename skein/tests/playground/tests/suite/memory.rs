@@ -140,7 +140,8 @@ fn the_log_kept_natively_reads_back() {
         let second = Stamp { step: world.steps(), instant: world.now() };
         Platform::abandon(&mut shell.memory, 1);
         shell.until_message();
-        let read = log::read(&shell.memory.log()).unwrap_or_else(|why| panic!("seed {seed}: log refused: {why:?}"));
+        let recorded = shell.memory.finish_recording();
+        let read = log::read(&recorded).unwrap_or_else(|why| panic!("seed {seed}: log refused: {why:?}"));
         assert_eq!(read.build, None, "seed {seed}: a native log has no build");
         assert_eq!((read.seed, read.start), (seed, start(seed).start), "seed {seed}: visit identity");
         let entries: Vec<_> = read.entries.iter().map(|entry| (entry.stamp, entry.input.clone())).collect();
@@ -167,6 +168,10 @@ fn the_log_kept_natively_reads_back() {
             End::At { step: world.steps(), instant: world.now(), said: log::Saying::new().said() },
             "seed {seed}: the last clock closes the log"
         );
+        shell.carry(Requests { exchanges: vec![exchange(2)], ..Requests::default() });
+        shell.until_message();
+        assert_eq!(shell.fetches().last(), Some(&answer(2)), "the same world answers after the log finishes");
+        assert!(shell.memory.log() == recorded, "later duties and reports leave the finished prefix intact");
     }
 }
 

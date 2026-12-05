@@ -2,7 +2,7 @@
 use super::{
     copy, foot, pane,
     printed::{self, Printed},
-    text, too_large, working,
+    text, thinking, too_large, working,
 };
 use crate::{
     Tui,
@@ -21,6 +21,7 @@ use temper_client_view_parts::{
 use temper_client_view_words::words::{TimeForm, Word as Shared};
 
 pub(crate) mod read;
+mod run_end;
 
 #[derive(Debug)]
 pub(crate) struct Chat {
@@ -43,7 +44,9 @@ impl Chat {
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
+                | Entry::Thinking { .. }
                 | Entry::Worked { .. }
+                | Entry::RunEnd(_)
                 | Entry::Status(_)
                 | Entry::Call(_)
                 | Entry::DelegateStarted { .. }
@@ -58,6 +61,18 @@ impl Chat {
     fn all(&self) -> Option<&pane::Pane> {
         let pane = self.pane.as_ref()?;
         if pane.mode == Mode::Draft { Some(pane) } else { None }
+    }
+
+    pub(super) fn carry_on(&self, root: &Domain, active: bool) -> bool {
+        if active || self.all().is_some() || !self.accepted.is_empty() {
+            return false;
+        }
+        if let Some(TranscriptEntry { entry: Entry::RunEnd(line), .. }) = self.entries.last()
+            && let Some(chat) = root.pages().chat()
+        {
+            return line.carry_on() && run_end::Status::read(root, chat, active) == run_end::Status::Quiet;
+        }
+        false
     }
 
     fn split(&self) -> Option<&pane::Pane> {
@@ -82,7 +97,9 @@ impl Chat {
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
+                | Entry::Thinking { .. }
                 | Entry::Worked { .. }
+                | Entry::RunEnd(_)
                 | Entry::Status(_)
                 | Entry::DelegateStarted { .. }
                 | Entry::DelegateEnded { .. }
@@ -110,9 +127,11 @@ pub(crate) enum Entry {
     Delegate { task: u64, words: Box<[u8]> },
     Agent { words: Box<[u8]>, growing: bool },
     Viewed(Box<[Piece]>),
+    Thinking { summary: Box<str>, whole: bool },
     Run(RunLine),
     Call(RunCall),
     Worked { since: Wall, at: Wall },
+    RunEnd(run_end::Line),
     Status(Box<[u8]>),
     DelegateStarted { tag: Box<[u8]>, title: Box<[u8]> },
     DelegateEnded { tag: Box<[u8]>, title: Box<[u8]>, state: Box<[u8]> },
@@ -142,7 +161,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
         if chat.opening_history() {
             return part;
         }
-        part.entries = read::entries(root, tui.calls_shown(), words, part.conversation_columns(tui.columns()));
+        part.entries = read::entries(root, chat, tui, words, part.conversation_columns(tui.columns()));
         let mut lines = List::uncapped();
         for accept in chat.accepts() {
             if let Some(line) = copy::accepted(accept, words) {
@@ -322,10 +341,23 @@ fn delegate_line(b: &mut Builder, lead: &[u8], title: &[u8], state: Option<&[u8]
     b.close();
 }
 /// Draw an entry and say whether its last block has the growing end mark.
-fn entry(b: &mut Builder, item: &TranscriptEntry, words: &Words, wall: Wall) -> bool {
+fn entry(b: &mut Builder, item: &TranscriptEntry, words: &Words, wall: Wall, columns: u32) -> bool {
     let mut growing_end = false;
     // A quiet row takes no item's mark, but holds its place like an item.
-    b.open(if let Entry::Worked { .. } | Entry::Status(_) = item.entry { Role::Slot } else { Role::Item });
+    b.open(match &item.entry {
+        Entry::Worked { .. } | Entry::RunEnd(_) | Entry::Status(_) => Role::Slot,
+        Entry::Said(_)
+        | Entry::Delegate { .. }
+        | Entry::Agent { .. }
+        | Entry::Viewed(_)
+        | Entry::Thinking { .. }
+        | Entry::Run(_)
+        | Entry::Call(_)
+        | Entry::DelegateStarted { .. }
+        | Entry::DelegateEnded { .. }
+        | Entry::Proposal(_)
+        | Entry::LiveRefusal(_) => Role::Item,
+    });
     b.key(item.key);
     match &item.entry {
         Entry::Said(bytes) => {
@@ -365,6 +397,7 @@ fn entry(b: &mut Builder, item: &TranscriptEntry, words: &Words, wall: Wall) -> 
             }
             b.close();
         }
+        Entry::Thinking { summary, whole } => thinking::draw(b, summary, *whole, columns),
         Entry::Run(line) => run_line(b, line, words, wall),
         Entry::Call(call) => shown_call(b, call, words, wall),
         Entry::Worked { since, at } => {
@@ -373,6 +406,10 @@ fn entry(b: &mut Builder, item: &TranscriptEntry, words: &Words, wall: Wall) -> 
             let (clock, _) = words.view().time(TimeForm::Clock, *at, *at);
             let line = join(&[&worked, &words.say(Word::Separator, &[]), &clock]);
             text(b, Role::Paragraph, &line, Some(look::HINT));
+        }
+        Entry::RunEnd(line) => {
+            let (line, style) = line.words(words);
+            text(b, Role::Paragraph, &line, Some(style));
         }
         Entry::Status(line) => text(b, Role::Paragraph, line, Some(look::HINT)),
         Entry::DelegateStarted { tag, title } => {
@@ -425,7 +462,7 @@ pub(super) fn draw(
     }
     let mut growing_end = false;
     for item in &part.entries {
-        growing_end = entry(b, item, words, part.wall);
+        growing_end = entry(b, item, words, part.wall, body_columns);
     }
     b.close();
     for line in &part.accepted {

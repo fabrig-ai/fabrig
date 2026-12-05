@@ -686,6 +686,7 @@ pub enum Request {
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Terminal {
     pub outcome: Outcome,
+    pub stopped: crate::RunStop,
     pub cumulative: u64,
     pub read: Option<u64>,
     pub refused: Box<[u64]>,

@@ -17,7 +17,11 @@ pub fn a() -> Vec<Step<Address>> {
         Step::Go { address: Address::Welcome { step: temper_client_domain::Step::Welcome } },
         see(Find::named(Role::Button, b"Try the playground")),
         press(Role::Button, b"Try the playground"),
-        new_chat(),
+        see(Find::exactly_named(Role::Dialog, b"This is the playground")),
+        see(Find::text(b"Demo is ready.")),
+        press(Role::Button, b"Close playground guide"),
+        press(Role::Button, b"New chat"),
+        press(Role::Link, b"Chat in the browser instead"),
         see(Find::named(Role::Button, b"Add CSV export to widget")),
         see(Find::text(b"playground/widget")),
     ];

@@ -7,7 +7,7 @@ use crate::{
 use skein_ui::{Builder, Key, Role, Run, State};
 use temper_client_domain::{
     Domain,
-    forge::words::lossy,
+    forge::{TourFocus, words::lossy},
     pages::{
         Act,
         chat::{Accepted, Chat, Copy},
@@ -30,6 +30,9 @@ pub(super) fn draw(b: &mut Builder, root: &Domain, chat: &Chat, words: &Words, b
                 b.open(Role::Item);
                 b.key(Key { owner: look::owner(), kind: 1, a: u64::from(number), b: 0 });
                 b.style(look::CARD);
+                if super::tour_focus::shown(root, words) == Some(&TourFocus::Offer { chat: chat.task, offer: number }) {
+                    b.style(look::PLAYGROUND_RING);
+                }
                 let label = copy_offers::label(offer, copy_offers::exit_for(copy, offer), words);
                 b.open(Role::Paragraph);
                 b.text(Run::Plain, &label);

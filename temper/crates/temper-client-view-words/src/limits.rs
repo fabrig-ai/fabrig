@@ -27,6 +27,10 @@ impl Limits {
         let follows_nodes = follows_boxes.checked_mul(24)?.checked_add(receiving.rows.checked_mul(7)?)?;
         let follows_text = follows_boxes.checked_mul(8)?.checked_mul(follows_phrase)?;
         let wire = temper_client_protocol_wire::v1::CEILINGS;
+        // A tag (2) and dialog, with the larger of the step list and
+        // the arrival list. A row is an item, two named texts and a button
+        // at most. The dialog's fixed room includes its footer and refusal.
+        let guide = wire.playground_tour_steps.max(wire.playground_answer_tours).checked_mul(6)?.checked_add(24)?;
         // A region and list, with one landing offer and every other standing offer.
         // Each row has a title, optional prompt and Accept. The last answer can
         // repeat a prompt's sentence, or carry the engine's refusal words.
@@ -65,7 +69,7 @@ impl Limits {
         // The toast wraps a full outgoing choice or reply label and "Answered: ".
         let text = text.max(temper_client_protocol_wire::CUE_BYTES.checked_add(24)?);
         // The sign-in return link percent-encodes a whole authorization address.
-        let text = text.max(3400);
+        let text = text.max(3400).max(wire.tour_step_words);
         // Builders draws each admitted host name whole, as name and text (client/pages/README.md).
         let builder_name = jig_client::contract::PROGRAM_HOST_NAME.checked_mul(2)?;
         let markdown = skein_ui::markdown::max_nodes(receiving.text)?;
@@ -286,7 +290,8 @@ impl Limits {
             .checked_add(request_nodes)?
             .checked_add(window_nodes.checked_add(live_nodes)?.max(output_nodes))?
             .checked_add(document)?
-            .checked_add(home_nodes)?;
+            .checked_add(home_nodes)?
+            .checked_add(guide)?;
         let tree = skein_ui::Limits {
             nodes,
             depth: receiving.rows.checked_add(34)?,
@@ -304,7 +309,9 @@ impl Limits {
                         .checked_add(1)?,
                 ),
             // Whole builder names are held once per document row.
-            text_bytes: text_bytes.checked_add(receiving.rows.checked_mul(builder_name)?)?,
+            text_bytes: text_bytes
+                .checked_add(receiving.rows.checked_mul(builder_name)?)?
+                .checked_add(guide.checked_mul(text)?)?,
             // Room for a flow and a 32-stop path (client/pages/chat/conversation.md, 3).
             drawing_bytes: 2048_u32.max(crate::paths::DATA).max(crate::rail::DATA),
             scene_marks: skein_ui::flow::marks(24)?.max(crate::paths::MARKS).max(crate::rail::MARKS),

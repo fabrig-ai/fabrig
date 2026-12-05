@@ -193,3 +193,33 @@ fn a_delivery_marked_cut_past_what_is_held_takes_its_place() {
     assert_eq!((text.text.bytes(), text.from, text.through), (b"ef".as_slice(), 4, 6));
     assert!(text.cut);
 }
+
+#[test]
+fn a_run_follower_keeps_the_current_background_snapshot_until_its_end() {
+    use crate::{
+        Latest,
+        contract::{Background, Delivery, RunState, WatchEvent},
+    };
+    use alloc::boxed::Box;
+    use skein_lib::{List, Wall};
+
+    let mut c = Client::running();
+    let watch = c.name(run_subject());
+    let command =
+        Background { description: Some(Box::from(b"Run the exit tests".as_slice())), began: Wall::from_nanos(19) };
+    let mut begun = List::with_capacity(1);
+    begun.push(command.clone()).unwrap();
+    for background in [begun, List::with_capacity(0)] {
+        let run = RunState {
+            task: SUBJECT_TASK,
+            attempt: Some(RUN_ATTEMPT),
+            committed_turn: 0,
+            writing: None,
+            call: None,
+            background,
+        };
+        c.watched(watch, WatchEvent::Delivered(Delivery::RunState(Box::new(run.clone()))));
+        assert_eq!(c.told().as_ref(), STREAMED);
+        assert_eq!(c.domain.document(RUN).unwrap().latest, Some(&Latest::Jig(Delivery::RunState(Box::new(run)))));
+    }
+}

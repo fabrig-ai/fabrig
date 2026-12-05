@@ -77,6 +77,7 @@
   ]},
   "tour_reply_pace":{"reply_ms":{"min":800,"max":1600}},
   "status":"- 7 landed today, Offline mode is three fifths done, and one question waits for you.",
+  "status_comments_complete":"- Comments on boards is complete: all four goals landed on main.",
   "otherwise":"I'm the playground's scripted model. I can play ‘Snap shapes to a grid while dragging’ or ‘Add comments to boards’. Set up temper to connect your own model.",
   "work": [
     {"name":"svg","title":"Export a board as SVG","words":"Export board coordinates, independent of the viewport.","report":"SVG export uses board coordinates.","change":{
@@ -151,7 +152,7 @@
     ],"say":"I'll keep the drag offset in board units and snap the resulting position to the grid.\nA small test will check that the shape stays put within the same grid cell.","landed":"Grid snapping landed on main. Shapes now line up by their corners.","steps":[
       {"title":"Ask for it","words":"Send the request in the chat and follow the file reads.","when":"request"},
       {"title":"Accept the offer","words":"Accept the change offer on the chat's page.","when":"offer","points_at":"offer"},
-      {"title":"Watch it go","words":"Follow the change's card, or watch Work or the terminal. CI runs, review asks for corner snapping, and the repaired head runs through the checks again.","when":"accepted","points_at":"chat-work"},
+      {"title":"Watch it go","words":"Follow the change's card, or watch Home's Dashboard or the terminal. CI runs, review asks for corner snapping, and the repaired head runs through the checks again.","when":"accepted","points_at":"chat-work"},
       {"title":"Landed","words":"The change is in main. Look around or run a milestone next.","when":"landed","points_at":"chat-work"}
     ]},
     {"name":"milestone","title":"Run a milestone","length":"About seven minutes","request":"Add comments to boards","offer":"comments","way":"milestone","reads":[
@@ -159,7 +160,7 @@
       {"path":"client/src/canvas/render.ts","cue":"Paint the shapes in board order"}
     ],"landed":"The comments milestone ended: threads, pins, mentions and resolution are on main.","steps":[
       {"title":"Ask for it","words":"Send the request. The chat writes a four-goal plan alongside it.","when":"request"},
-      {"title":"Accept the offer","words":"Accept the milestone offer, then find it on Work.","when":"offer","points_at":"offer"},
+      {"title":"Accept the offer","words":"Accept the milestone offer, then find it on Home’s Dashboard.","when":"offer","points_at":"offer"},
       {"title":"Work starts","words":"The first goal starts on its own branch.","when":"accepted","points_at":"work"},
       {"title":"Side by side","words":"The thread store landed. Watch pins and mentions run together on Home’s Dashboard or in the terminal.","when":"concurrent-goals","points_at":"work"},
       {"title":"A red","words":"A pin drifts from its shape when zoomed. The end-to-end job failed.","when":"ci-failed","points_at":"failed-check"},

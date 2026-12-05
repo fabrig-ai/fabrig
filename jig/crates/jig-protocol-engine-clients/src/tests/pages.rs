@@ -755,7 +755,7 @@ fn suspended_attempts_cross_activity_and_history_bytes_without_becoming_refused(
                 task: 7,
                 position: 13,
                 at: Wall::from_nanos(37),
-                line: t::Line::RunEnded { attempt: 4, end: end.clone(), spent: 19 },
+                line: t::Line::RunEnded { attempt: 4, end: end.clone(), spent: 19, bound: None, cut: Box::new([]) },
             },
             turn: None,
         }]));
@@ -767,7 +767,13 @@ fn suspended_attempts_cross_activity_and_history_bytes_without_becoming_refused(
         let decoded = jig_client_protocol_link::translate::pages::activity_page(record, &client_limits).unwrap();
         assert_eq!(
             decoded.rows.get(0).unwrap().source.line,
-            c::Activity::RunEnded { attempt: 4, end: expected.clone(), spent: 19 }
+            c::Activity::RunEnded {
+                attempt: 4,
+                end: expected.clone(),
+                spent: 19,
+                bound: None,
+                cut: List::with_capacity(0)
+            }
         );
         let rows = List::from_boxed(Box::new([reads::PageRow::Attempt(d::AttemptLine {
             sources: None,

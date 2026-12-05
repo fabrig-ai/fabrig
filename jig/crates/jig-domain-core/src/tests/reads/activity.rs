@@ -191,7 +191,10 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     assert_eq!(lines[2].line, tasks::Line::Words { message: 1, by: word.from, kind: word.kind, words: word.words });
     assert_eq!(lines[3].line, tasks::Line::Turn { reply: 2, attempt: 7, turn: 2, read: Some(1) });
     assert_eq!(lines[4].line, tasks::Line::Heard(result));
-    assert_eq!(lines[5].line, tasks::Line::RunEnded { attempt: 7, end: tasks::EndKind::Parked, spent: 6 });
+    assert_eq!(
+        lines[5].line,
+        tasks::Line::RunEnded { attempt: 7, end: tasks::EndKind::Parked, spent: 6, bound: None, cut: Box::new([]) }
+    );
     for turn in [1, 2] {
         assert!(records.iter().any(|row| match row {
             Record::Core(CoreRecord::Turn(row)) =>

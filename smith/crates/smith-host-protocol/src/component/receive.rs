@@ -11,8 +11,8 @@ use smith_channel::Record;
 use smith_host_domain::channel;
 
 use smith_channel::kind::{
-    ACCOUNT_REFUSED, ADMITTED, ANSWER, CALL, FACT, GUIDES, LIMITED, LIVE, LONG, LONG_DONE, MESSAGE_REFUSED, PART,
-    SIGNALLED, TURN, UNAUTHORIZED, USAGE, WAITING, WITHDRAW,
+    ACCOUNT_REFUSED, ADMITTED, ANSWER, BACKGROUND, BACKGROUND_ENDED, CALL, FACT, GUIDES, LIMITED, LIVE, LONG,
+    LONG_DONE, MESSAGE_REFUSED, PART, SIGNALLED, TURN, UNAUTHORIZED, USAGE, WAITING, WITHDRAW,
 };
 
 /// What a refusal says of a record it could not take: its order, its call, or its kind.
@@ -38,6 +38,7 @@ pub(super) fn refusal_text(kind: u16, error: Error) -> &'static [u8] {
         PART => b"invalid part",
         WAITING => b"invalid waiting record",
         SIGNALLED => b"invalid signal notice",
+        BACKGROUND | BACKGROUND_ENDED => b"invalid background command notice",
         LONG | LONG_DONE => b"invalid long operation",
         UNAUTHORIZED | LIMITED | ACCOUNT_REFUSED | USAGE => b"invalid account notice",
         FACT => b"invalid fact",
@@ -67,6 +68,23 @@ impl Component {
                     SIGNALLED => self.signalled(&body)?,
                     LONG => self.long(&body)?,
                     LONG_DONE => self.long_done(&body)?,
+                    BACKGROUND => {
+                        let record = match smith_channel::Background::decode(&self.bodies, &mut Reader::new(&body)) {
+                            Ok(record) => record,
+                            Err(problem) => return Err(Error::Body(problem)),
+                        };
+                        Received::Message {
+                            message: channel::Up::Background { number: record.number, description: record.description },
+                        }
+                    }
+                    BACKGROUND_ENDED => {
+                        let record = match smith_channel::BackgroundEnded::decode(&self.bodies, &mut Reader::new(&body))
+                        {
+                            Ok(record) => record,
+                            Err(problem) => return Err(Error::Body(problem)),
+                        };
+                        Received::Message { message: channel::Up::BackgroundEnded { number: record.number } }
+                    }
                     UNAUTHORIZED | LIMITED | ACCOUNT_REFUSED | USAGE => {
                         super::notices::decode(&self.bodies, kind, &body)?
                     }

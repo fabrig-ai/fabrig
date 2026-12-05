@@ -3,6 +3,7 @@ mod approval;
 mod drift;
 mod fixtures;
 mod link_sign_in;
+mod run_stop;
 mod task_refusal;
 mod unread;
 mod versions;
@@ -663,5 +664,30 @@ fn a_stop_reason_is_bounded_and_utf8() {
     assert_eq!(
         Stop::decode(&CEILINGS, &mut Reader::new(&invalid)),
         Err(paths::STOP_REASON.problem(skein_codec::Reason::Utf8)),
+    );
+}
+
+#[test]
+fn run_state_encodes_background_commands_to_the_list_and_description_bounds() {
+    use alloc::boxed::Box;
+    let mut run = fixtures::run_state();
+    let mut limits = CEILINGS;
+    run.background = skein_lib::List::with_capacity(16);
+    let named = Background { description: Some(Box::new([b'd'; 256])), began: 53 };
+    run.background.push(named).unwrap();
+    for began in 54..69 {
+        run.background.push(Background { description: None, began }).unwrap();
+    }
+    let bytes = fixtures::encoded(&run);
+    assert_eq!(RunState::decode(&limits, &mut Reader::new(&bytes)), Ok(run));
+    limits.background_description_some -= 1;
+    assert_eq!(
+        RunState::decode(&limits, &mut Reader::new(&bytes)),
+        Err(Problem { path: paths::BACKGROUND_DESCRIPTION, reason: skein_codec::Reason::Bound })
+    );
+    limits.run_state_background -= 1;
+    assert_eq!(
+        RunState::decode(&limits, &mut Reader::new(&bytes)),
+        Err(Problem { path: paths::RUN_STATE_BACKGROUND, reason: skein_codec::Reason::Bound })
     );
 }

@@ -2132,6 +2132,7 @@ impl World {
                     | host::LinkUp::Logins { .. }
                     | host::LinkUp::SignedOut { .. }
                     | host::LinkUp::Activity { .. }
+                    | host::LinkUp::Background { .. }
                     | host::LinkUp::Unauthorized { .. }
                     | host::LinkUp::Usage { .. }
                     | host::LinkUp::Limited { .. }
@@ -2193,9 +2194,8 @@ impl World {
                 let encoded = worker_protocol::encode_with_dialect(value, 3);
                 self.lanes[at].worker_events.push_back(worker::Event::Encoded { owner, encoded });
             }
-            worker::Request::Fact { owner, body } => {
-                let activity = worker_protocol::activity(&body);
-                self.lanes[at].worker_events.push_back(worker::Event::Activity { owner, activity });
+            worker::Request::Fact { owner, fact } => {
+                self.lanes[at].worker_events.push_back(worker_protocol::fact(owner, fact));
             }
             worker::Request::Io { owner, op, deadline } => {
                 self.observed.checkouts += 1;

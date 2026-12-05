@@ -1,12 +1,17 @@
 //! Finite waits at a turn boundary preserve work for a fresh activation.
 use super::*;
-use crate::HeldJobs;
+use crate::{HeldJobs, HeldWork};
 
-const JOBS: Option<HeldJobs> = Some(HeldJobs { first: 1, count: 1 });
+const JOBS: Option<HeldWork> = Some(HeldWork::Jobs(HeldJobs { first: 1, count: 1 }));
 
 #[test]
 fn finite_wait_on_the_last_reserved_turn_parks_and_leaves_queued_words_unread() {
-    for queued in [false, true] {
+    for (queued, held) in [
+        (false, JOBS),
+        (true, JOBS),
+        (false, Some(HeldWork::Background { words: bytes(b"Run tests"), count: 1 })),
+        (true, Some(HeldWork::Background { words: bytes(b"Run tests"), count: 1 })),
+    ] {
         let mut h = Harness::new(LIMITS);
         let mut selected = charter();
         selected.budget.turns = 3;
@@ -31,7 +36,7 @@ fn finite_wait_on_the_last_reserved_turn_parks_and_leaves_queued_words_unread() 
         assert!(crate::settle_reservation(&mut h.domain, main, Token::new(500), 0));
         drop(h.step(Event::Used { conversation: main, spend: Spend { turns: 1, ..Spend::ZERO } }));
         let emitted = h.step(Event::Delegated {
-            jobs: JOBS,
+            held,
             conversation: main,
             call: Token::new(20),
             name: crate::CallName { activation: 1, completion: 3, position: 0 },
@@ -47,8 +52,9 @@ fn finite_wait_on_the_last_reserved_turn_parks_and_leaves_queued_words_unread() 
             ]
         );
         let answer = answered(h.step(ended(main, End::Closed, Spend { turns: 3, ..Spend::ZERO }))).1;
-        let Answer::Parked { spent, .. } = answer else { panic!("the wait parks") };
+        let Answer::Parked { budget, spent, .. } = answer else { panic!("the wait parks") };
         assert_eq!(spent.turns, 3);
+        assert_eq!(budget, Some(crate::ParkedBudget { exhausted: Exhausted::Turns, used: Some(3), bound: Some(3) }));
         let mut unread = 0;
         for fact in &facts(&mut h) {
             if let Fact::MessageUnread { name, .. } = fact {
@@ -74,7 +80,7 @@ fn finite_wait_keeps_hard_money_and_wall_limits_even_on_the_last_turn() {
             h.after(BUDGET.time);
         }
         let emitted = h.step(Event::Delegated {
-            jobs: JOBS,
+            held: JOBS,
             conversation: main,
             call: Token::new(20),
             name: crate::CallName { activation: 1, completion: 3, position: 0 },

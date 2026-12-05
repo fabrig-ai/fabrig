@@ -160,7 +160,7 @@ fn openings(out: &Queue<crate::Request>, expected: &jig_client::Watchable) -> Li
     found
 }
 
-fn reads(out: &Queue<crate::Request>, expected: &w::Read) -> List<Token> {
+pub(super) fn reads(out: &Queue<crate::Request>, expected: &w::Read) -> List<Token> {
     let mut found = List::uncapped();
     for request in out {
         if let crate::Request::Unlinked {

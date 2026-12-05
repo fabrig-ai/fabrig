@@ -48,6 +48,10 @@ impl Backend {
         };
         match verdict {
             mcp::Verdict::Allow { updated_input } => {
+                let held = self.ledger.get_mut(index).expect("allowed built-in");
+                if tool_name.as_ref() == b"Bash" && held.name.as_ref() == b"Bash" {
+                    held.background_input = super::background::input(&input);
+                }
                 self.native_permission(index, &tool_name, &input, call, updated_input, below);
             }
             verdict @ mcp::Verdict::Deny { .. } => {

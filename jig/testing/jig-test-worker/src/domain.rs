@@ -481,6 +481,7 @@ fn to_agent(domain: &mut Domain, env: &Env<Limits>, request: host::ToAgent, out:
     parent(domain, env, event);
 }
 
+#[expect(clippy::too_many_lines, reason = "exhaustive smith parent notice handling for the test worker")]
 fn up(domain: &mut Domain, env: &Env<Limits>, request: smith::parent::Request, out: &mut Queue<Request>) {
     match request {
         smith::parent::Request::Started { client, agent } => {
@@ -545,6 +546,8 @@ fn up(domain: &mut Domain, env: &Env<Limits>, request: smith::parent::Request, o
         }
         // A later change of this goal relays usage; the hub has no usage notice yet.
         smith::parent::Request::Prepared { .. }
+        | smith::parent::Request::Background { .. }
+        | smith::parent::Request::BackgroundEnded { .. }
         | smith::parent::Request::Usage { .. }
         | smith::parent::Request::Signalled { .. } => {}
         smith::parent::Request::Limited { client, account, reset } => {
@@ -594,6 +597,7 @@ fn model_unoffered(model: &[u8]) -> smith::Reply {
     smith::Reply::Model(smith::ModelReply::Refused(words.finish()))
 }
 
+#[expect(clippy::too_many_lines, reason = "the fixture routes each encoded agent payload and its matching hand-out")]
 fn encoded(domain: &mut Domain, env: &Env<Limits>, owner: Token, encoded: Encoded) {
     let pending = domain.pending.pop().expect("each hand-out is answered once in order");
     match pending {
@@ -686,7 +690,18 @@ fn encoded(domain: &mut Domain, env: &Env<Limits>, owner: Token, encoded: Encode
                     return;
                 }
             };
-            hub(domain, env, HubEvent::Agent(FromAgent::Finished { owner, turns, spent, read, finish }));
+            hub(
+                domain,
+                env,
+                HubEvent::Agent(FromAgent::Finished {
+                    stopped: jig_domain_link::RunStop::empty(),
+                    owner,
+                    turns,
+                    spent,
+                    read,
+                    finish,
+                }),
+            );
         }
     }
 }

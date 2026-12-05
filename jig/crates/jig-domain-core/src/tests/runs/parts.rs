@@ -471,9 +471,12 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
     charter.policy.resume = false;
     charter.policy.instructions = b"S".as_slice().into();
     charter.parts = Box::new([part(Reasons::FIRST, b"F")]);
+    charter.policy.turns = 0;
+    charter.policy.time = Duration::ZERO;
     let overlay = crate::settings::Overlay {
         instructions: b"O".as_slice().into(),
         parts: Box::new([part(Reasons::FIRST, b"OF"), part(Reasons::RESULT, b"skip")]),
+        turns: Some(100),
         ..crate::settings::Overlay::empty()
     };
     let items = [crate::settings::Item {
@@ -545,6 +548,7 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
     }
     let (run, messages, attempt) = prepared.expect("prepared run");
     assert_eq!(run.policy.instructions.as_ref(), b"S\n\nO\n\nF\n\nOF");
+    assert_eq!((run.policy.turns, run.policy.time), (100, Duration::ZERO));
     let mut numbers = List::with_capacity(limits.tasks.run_inbox);
     for word in messages {
         numbers.push(word.number).unwrap();

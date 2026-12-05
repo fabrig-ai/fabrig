@@ -69,6 +69,8 @@ pub(crate) fn print(answer: w::Outcome, json: bool, limits: &crate::root::Limits
         | w::Outcome::OpenRefused(_)
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
+        | w::Outcome::TourStarted
+        | w::Outcome::TourRefused
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended
         | w::Outcome::OfferStarted(_)

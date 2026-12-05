@@ -37,6 +37,8 @@ pub fn class(event: &Event) -> Class {
                 | Up::Waiting { .. }
                 | Up::Long { .. }
                 | Up::LongDone
+                | Up::Background { .. }
+                | Up::BackgroundEnded { .. }
                 | Up::Prepared { .. }
                 | Up::Fact { .. }
                 | Up::Unauthorized { .. }

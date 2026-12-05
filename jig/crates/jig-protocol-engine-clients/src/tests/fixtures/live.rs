@@ -26,7 +26,14 @@ pub fn writing() -> v::Writing {
     }
 }
 pub fn run_writing() -> d::Run {
-    d::Run { task: 7, attempt: Some(31), committed_turn: 2, writing: Some(writing()), call: Some(current_call()) }
+    d::Run {
+        task: 7,
+        attempt: Some(31),
+        committed_turn: 2,
+        background: List::with_capacity(0),
+        writing: Some(writing()),
+        call: Some(current_call()),
+    }
 }
 pub fn phase_counts() -> d::PhaseCounts {
     d::PhaseCounts {

@@ -273,6 +273,24 @@ pub fn model_failure_to_domain(record: jig_protocol_worker_wire::v22::ModelFailu
 }
 
 #[must_use]
+pub fn run_bound_to_domain(record: jig_protocol_worker_wire::v22::RunBound) -> jig_domain_link::RunBound {
+    match record {
+        jig_protocol_worker_wire::v22::RunBound::Turns(held) => jig_domain_link::RunBound::Turns({
+            let jig_protocol_worker_wire::v22::RunBoundTurns { value: held } = held;
+            held
+        }),
+        jig_protocol_worker_wire::v22::RunBound::Time(held) => jig_domain_link::RunBound::Time({
+            let jig_protocol_worker_wire::v22::RunBoundTime { value: held } = held;
+            held
+        }),
+        jig_protocol_worker_wire::v22::RunBound::Spend(held) => jig_domain_link::RunBound::Spend({
+            let jig_protocol_worker_wire::v22::RunBoundSpend { value: held } = held;
+            held
+        }),
+    }
+}
+
+#[must_use]
 pub fn operation_to_domain(record: jig_protocol_worker_wire::v22::Operation) -> jig_domain_link::Operation {
     match record {
         jig_protocol_worker_wire::v22::Operation::Checks => jig_domain_link::Operation::Checks,

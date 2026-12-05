@@ -469,6 +469,23 @@ fn a_failed_remove_answers_nothing() {
 }
 
 #[test]
+fn a_pipe_close_is_not_the_pending_remove_answer() {
+    let mut service = super::fixtures::ready();
+    let engine = service.engine.as_mut().unwrap();
+    engine.box_link = Link::new(LINE_BYTES, true);
+    crate::route::request(engine, temper_engine_domain::Request::BoxRemove { forge: FORGE });
+    assert_eq!(engine.box_write().as_deref(), Some(b"remove 7\n".as_slice()));
+    let before = engine.events.len();
+    engine.box_closed();
+    let events = &engine.events;
+    assert_eq!(events.len(), before + 1);
+    let Some(temper_engine_domain::Event::Forge(event)) = events.iter().last() else {
+        panic!("a pipe close reaches the forge")
+    };
+    assert_eq!(**event, temper_engine_domain_forge::Event::BoxClosed);
+}
+
+#[test]
 fn a_remove_drops_a_held_start_of_its_forge() {
     use temper_engine_domain_forge::BoxKind;
     for same_forge in [false, true] {

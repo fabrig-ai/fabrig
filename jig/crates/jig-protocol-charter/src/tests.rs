@@ -885,6 +885,21 @@ fn a_persons_approval_and_a_missing_main_source_are_not_agent_assignments() {
 }
 
 #[test]
+fn assignment_transmits_absent_and_explicit_run_bounds_to_smith() {
+    for turns in [0, 100] {
+        let mut run = assignment_fixture(b"Budget", 64, 9000, turns);
+        run.policy.time = Duration::ZERO;
+        let assembled = crate::assignment(run, Box::new([]), Box::new([]), false).expect("report charter");
+        let smith = charter(assembled).expect("smith charter");
+        let names = [EndpointName { number: 1, dialect: 3, name: b"primary".as_slice().into() }];
+        let bytes = encode(smith, &names, &wire::CEILINGS).expect("encoded assignment");
+        let smith = wire::Charter::decode(&wire::CEILINGS, &mut Reader::new(&bytes)).expect("decoded assignment");
+        assert_eq!(smith.budget.turns, turns);
+        assert_eq!(smith.budget.time, Duration::ZERO);
+    }
+}
+
+#[test]
 fn assignment_keeps_brief_order_tools_mode_and_resume_policy() {
     for ended_by in
         [jig_domain_tasks::EndedBy::Result, jig_domain_tasks::EndedBy::Requester, jig_domain_tasks::EndedBy::Standing]

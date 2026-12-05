@@ -42,7 +42,14 @@ pub(crate) enum Pending {
     /// The name of the call `call` of the run `owner`.
     Call { owner: Token, call: Token },
     /// The run's last word, with what comes beside its result.
-    Result { owner: Token, turns: u32, spent: u64, read: Option<Token>, finish: Finish },
+    Result {
+        owner: Token,
+        turns: u32,
+        spent: u64,
+        read: Option<Token>,
+        finish: Finish,
+        stopped: jig_domain_link::RunStop,
+    },
 }
 
 impl Pending {

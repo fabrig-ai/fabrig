@@ -37,7 +37,7 @@ fn waiting_writer_bytes(limits: &Limits, brief: u64, bound: u64) -> u64 {
     let mut out = Queue::uncapped();
     let conversation = open_main_for_waiting_writer(&mut domain, &env, &mut out, bound);
     let event = Event::Delegated {
-        jobs: None,
+        held: None,
         name: smith_domain_run::CallName { activation: 1, completion: 1, position: 0 },
         conversation,
         call: WRITER_CALL,

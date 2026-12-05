@@ -33,6 +33,18 @@ fn bounds_window(window: u32) -> Bounds {
         reply_bytes: None,
     }
 }
+#[test]
+fn only_numbered_charter_bounds_require_turns_or_time_from_the_fleet() {
+    let mut needs = needs_window(4096);
+    let bounds = Bounds { turns: 1, time: Duration::from_secs(1), ..bounds_window(4096) };
+    let kind = HostKind::Worker;
+    assert_eq!(crate::shortfall(&needs, &bounds, kind), Some(AgentShortfall::Turns { charter: 1 }));
+    needs.charters[0].turns = 0;
+    assert_eq!(crate::shortfall(&needs, &bounds, kind), Some(AgentShortfall::Time { charter: 1 }));
+    needs.charters[0].time = Duration::ZERO;
+    assert_eq!(crate::shortfall(&needs, &bounds, kind), None);
+}
+
 fn hello(bounds: Bounds) -> Hello {
     Hello {
         fresh: false,

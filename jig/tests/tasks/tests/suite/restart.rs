@@ -189,6 +189,7 @@ fn stale_claims_and_replayed_terminal_are_and_do_not_mutate() {
         attempt: 4,
         end: End::Failed(jig_domain_tasks::Class::Lost),
         cause: jig_domain_tasks::Cause::Unpriced,
+        stopped: jig_domain_tasks::RunStop::empty(),
     });
     assert_eq!(w.record(1), &record);
     assert!(matches!(
@@ -213,6 +214,7 @@ fn a_crash_before_finished_decision_resumes_current_attempt() {
         attempt: 1,
         end: End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
         cause: jig_domain_tasks::Cause::Unpriced,
+        stopped: jig_domain_tasks::RunStop::empty(),
     });
     assert!(w.results.is_empty());
     assert!(w.closing.is_empty());
@@ -237,6 +239,7 @@ fn terminal_and_settlement_each_have_a_durable_cut_before_delivery() {
         attempt: 1,
         end: End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
         cause: jig_domain_tasks::Cause::Unpriced,
+        stopped: jig_domain_tasks::RunStop::empty(),
     });
     w.durable();
     assert!(w.closing.is_empty());
@@ -295,6 +298,7 @@ fn delegate_cancel_cut_after_durability_stops_adopted_runs_then_closes_deepest()
         attempt: 1,
         end: End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true },
         cause: jig_domain_tasks::Cause::Unpriced,
+        stopped: jig_domain_tasks::RunStop::empty(),
     });
     w.durable();
     assert!(w.stops.is_empty());

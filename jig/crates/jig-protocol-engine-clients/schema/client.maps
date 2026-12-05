@@ -349,6 +349,10 @@ enum InvalidReason by hand
 enum SuspendWhy = t::SuspendWhy
 enum RunEnd by hand
 enum RunFresh = t::Fresh
+record RunBoundTurns stands for value
+record RunBoundTime stands for value
+record RunBoundSpend stands for value
+enum RunBound = t::RunBound { turns tuple, time tuple, spend tuple }
 record ActivityDecidedProposal = t::DecidedProposal
 enum SessionEnd = t::SessionEnd
 enum Activity by hand
@@ -526,6 +530,7 @@ enum LiveCall by hand
 record ProvisionalTurnName = v::TurnName both ways { number = turn }
 record WritingCall by hand
 record RunText by hand
+record Background = v::Background { began via s::wall }
 record RunState = d::Run
 record SettingsReview by hand
 enum ProposalAction by hand

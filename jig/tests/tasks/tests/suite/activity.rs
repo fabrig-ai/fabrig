@@ -107,11 +107,14 @@ fn a_task_s_activity_survives_its_words_being_taken_and_a_restart() {
     {
         assert!(after.iter().any(|row| row.at == Wall::from_nanos(at) && matches!(&row.line, Line::Words { message: kept, by: PERSON_PARTY, words: kept_words, .. } if *kept == message && kept_words.as_ref() == words)));
     }
-    assert!(
-        after
-            .iter()
-            .any(|row| row.line == Line::RunEnded { attempt: 7, end: jig_domain_tasks::EndKind::Finished, spent: 5 })
-    );
+    assert!(after.iter().any(|row| row.line
+        == Line::RunEnded {
+            attempt: 7,
+            end: jig_domain_tasks::EndKind::Finished,
+            spent: 5,
+            bound: None,
+            cut: Box::new([])
+        }));
     let Stored::Ended(ended) = &world.records[&Key::Ended(1)] else { panic!("ended row kept") };
     assert_eq!(ended.activity, after.last().expect("ended activity").position);
     world.restart();

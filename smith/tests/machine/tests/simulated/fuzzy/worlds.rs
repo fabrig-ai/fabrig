@@ -22,6 +22,7 @@ fn load(world: &mut World, owner: Token) -> tools::Version {
         | ToDomain::Read { .. }
         | ToDomain::HooksProbed { .. }
         | ToDomain::Checked { .. }
+        | ToDomain::JobEnded { .. }
         | ToDomain::Aborted { .. }) => panic!("seeded load: {other:?}"),
     }
 }

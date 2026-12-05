@@ -66,6 +66,7 @@ fn terminal(raw: u64) -> Box<crate::Terminal> {
         untooled: false,
         part: Some(test_part(raw)),
         bytes: 0,
+        stopped: jig_domain_contract::ops::RunStop::empty(),
     })
 }
 

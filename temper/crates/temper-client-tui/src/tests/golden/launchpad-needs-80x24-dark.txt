@@ -2,7 +2,7 @@
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
 
- Chats 12   Needs you 4+   Team 4   Brief                          Tab switches
+ Chats 12   Needs you 4+   Team 4   Brief   Config                 Tab switches
             ────────────
    ? csv-export: comma or semicolon?                           asked 20 min ago
    $ Porter: raise its weekly budget?                          asked 20 min ago
@@ -27,7 +27,7 @@
 ..abbb...cccccc.................................................................
 .aadddd..eeeeeeeeeeeeee.........................................................
 ................................................................................
-.eeeeeeee...fffffffffggg...eeeeee...eeeee..........................eeeeeeeeeeee.
+.eeeeeeee...fffffffffggg...eeeeee...eeeee...eeeeee.................eeeeeeeeeeee.
 ............ffffffffffff........................................................
 ...h...........................................................eeeeeeeeeeeeeeee.
 ...i...........................................................eeeeeeeeeeeeeeee.

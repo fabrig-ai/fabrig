@@ -26,7 +26,7 @@ fn event(root: &mut Domain, up: Up) -> Queue<Request> {
     out
 }
 
-fn opened() -> (Domain, Token) {
+fn opened() -> (Domain, Token, Token) {
     let mut task = t::document();
     task.chip.task = TASK;
     let c::ChipPhaseFacts { details, .. } = task.chip.details.as_mut();
@@ -34,7 +34,7 @@ fn opened() -> (Domain, Token) {
         Some(c::Part { connector: f::FORGE, kind: c::PartKind::Procedure, key: c::PartKey::Number(TASK) });
     task.priority = Some(3);
     task.chip.executor = c::ChipExecutor::Procedure { connector: f::FORGE + 1, kind: 1 };
-    let (mut root, watch) = t::supplied_root_watching(task.clone(), false);
+    let (mut root, watch, forges) = t::supplied_root_with_forges(task.clone(), false);
     task.chip.executor = c::ChipExecutor::Procedure { connector: f::FORGE, kind: 1 };
     let mut out =
         event(&mut root, Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))) });
@@ -50,7 +50,7 @@ fn opened() -> (Domain, Token) {
             event(&mut root, Up::Watched { watch, event: c::WatchEvent::Opened });
         }
     }
-    (root, family.expect("family_open"))
+    (root, family.expect("family_open"), forges)
 }
 
 fn deliver(root: &mut Domain, watch: Token, panel: &w::ChangePanel) {
@@ -86,7 +86,7 @@ fn panel(parts: w::ChangePanel) -> w::ChangePanel {
 }
 
 fn draw(parts: w::ChangePanel) -> Tree {
-    let (mut root, watch) = opened();
+    let (mut root, watch, _) = opened();
     deliver(&mut root, watch, &panel(parts));
     draw_root(&root, &f::words())
 }
@@ -588,7 +588,7 @@ fn taking_names_the_source_and_its_kept_head_in_the_panel() {
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test checks rendered nodes and the absence of a close request")]
 fn change_panel_refusal_replaces_loading_and_held_forge_facts_then_heals() {
-    let (mut root, watch) = opened();
+    let (mut root, watch, _) = opened();
     let words = f::browser_words();
     let shown = parts(w::Step::Checking);
     let notice = b"This couldn't be shown: it's too large to read.";
@@ -618,4 +618,35 @@ fn change_panel_refusal_replaces_loading_and_held_forge_facts_then_heals() {
         assert!(contains(&tree, "PR #23"));
         assert!(f::find(&tree, Role::Status, notice).is_none());
     }
+}
+
+#[test]
+fn a_failed_check_focus_rings_only_the_matching_failed_ci_at_its_head() {
+    let (mut root, watch, forges) = opened();
+    let mut panel = parts(repair(w::Reason::Ci));
+    panel.head = Some([9; 32]);
+    panel.gates = List::from_boxed(Box::new([w::Gate {
+        number: 7,
+        kind: w::GateKind::Review,
+        blocks: true,
+        verdict: w::Verdict::Changes,
+    }]));
+    let browser = f::browser_words();
+    let focus = |task| w::TourFocus::FailedCheck(w::TourFailedCheck { task });
+    f::playground::focus(&mut root, &f::limits(), forges, focus(TASK));
+    for (ci, expected) in [(w::Ci::Failed, true), (w::Ci::Passed, false)] {
+        panel.ci = ci;
+        deliver(&mut root, watch, &panel);
+        let tree = draw_root(&root, &browser);
+        let rows = styled(&tree, look::GATE);
+        assert_eq!(styled(&tree, look::PLAYGROUND_RING).as_ref(), if expected { &rows[..1] } else { &[] });
+        if expected {
+            assert_eq!(f::node_text(&tree, rows[0]).as_ref(), b"CI at its headFailed");
+        }
+    }
+    panel.ci = w::Ci::Failed;
+    deliver(&mut root, watch, &panel);
+    let other = w::TourReached { step: 2, revision: 1, focus: Some(focus(TASK + 1)) };
+    f::playground::refresh(&mut root, &f::limits(), forges, 2, &f::playground::answer(Some(other), false));
+    assert!(styled(&draw_root(&root, &browser), look::PLAYGROUND_RING).is_empty());
 }

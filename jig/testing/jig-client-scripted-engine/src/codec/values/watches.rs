@@ -48,10 +48,17 @@ fn wire_summary(value: &c::ProjectSummary) -> w::ProjectSummary {
 }
 
 pub(in crate::codec) fn wire_run_state(value: &c::RunState) -> Result<w::RunState, w::Problem> {
+    let mut background = skein_lib::List::with_capacity(value.background.len());
+    for command in &value.background {
+        background
+            .push(w::Background { description: command.description.clone(), began: command.began.as_nanos() })
+            .expect("one wire command per command");
+    }
     Ok(w::RunState {
         task: value.task,
         attempt: value.attempt,
         committed_turn: value.committed_turn,
+        background,
         writing: value.writing.as_ref().map(wire_run_text).transpose()?,
         call: value.call.as_ref().map(wire_current_call),
     })

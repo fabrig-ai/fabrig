@@ -214,6 +214,7 @@ pub fn deliver(root: &mut d::Domain, watch: skein_lib::Token, rows: List<w::Forg
                         family: temper_client_protocol_wire::FORGE,
                         version: temper_client_protocol_wire::CLIENT_VERSION,
                         bytes: temper_client_protocol_wire::forges(&w::Forges {
+                            playground_revision: 0,
                             forges: rows,
                             full: List::with_capacity(0),
                             linked: false,

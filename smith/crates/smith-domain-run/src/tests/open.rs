@@ -7,16 +7,16 @@
 )]
 
 use super::*;
-use crate::{HeldJobs, Mode};
+use crate::{HeldJobs, HeldWork, Mode};
 
 const HOST: u64 = 1;
 const PEER: u64 = 9;
 const FIRST: Token = Token::new(99);
 const NEXT: Token = Token::new(0);
 const IDLE: Duration = Duration::from_secs(30); // The shared charter's shipped test interval.
-const JOBS: Option<HeldJobs> = Some(HeldJobs { first: 3, count: 2 });
+const JOBS: Option<HeldWork> = Some(HeldWork::Jobs(HeldJobs { first: 3, count: 2 }));
 const COLLECT: &[u8] =
-    b"Cannot wait: collect job 3 with `job` first. Use `stop: true` to stop it. Jobs left to collect: 2.";
+    b"Cannot go idle: parking now would end the run and stop job 3. Wait on it with `job`, or stop it with `stop: true`. Commands remaining: 2.";
 
 fn policy() -> Charter {
     Charter { mode: Mode::Open, ..charter() }
@@ -61,7 +61,7 @@ fn admitted_finish_request_wakes_listening_and_next_reply_parks() {
     );
     let emitted = harness.step(settled(main, Spend::ZERO));
     let [Request::Answer { answer, read, .. }] = emitted.as_ref() else { panic!("one parked terminal") };
-    assert_eq!(*answer, Answer::Parked { spent: Spend::ZERO, turns: 2 });
+    assert_eq!(*answer, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 2 });
     assert_eq!(*read, Some(FIRST));
 }
 
@@ -69,8 +69,8 @@ fn reply(main: Token, stop: Stop, text: &[u8]) -> Event {
     reply_with_jobs(main, stop, text, None)
 }
 
-fn reply_with_jobs(main: Token, stop: Stop, text: &[u8], jobs: Option<HeldJobs>) -> Event {
-    Event::Yielded { conversation: main, stop, text: bytes(text), jobs }
+fn reply_with_jobs(main: Token, stop: Stop, text: &[u8], held: Option<HeldWork>) -> Event {
+    Event::Yielded { conversation: main, stop, text: bytes(text), held }
 }
 
 fn message(run: Token, name: Token, text: &[u8]) -> Event {
@@ -113,7 +113,7 @@ fn assert_finish_request_parks(mut harness: Harness, main: Token) {
     );
     assert_eq!(
         answered(harness.step(settled(main, Spend::ZERO))),
-        (HOST, Answer::Parked { spent: Spend::ZERO, turns: 1 })
+        (HOST, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 1 })
     );
 }
 
@@ -146,7 +146,7 @@ fn finish_request_wakes_wait_and_preserves_unread_words() {
     drop(harness.step(reply(main, Stop::EndTurn, b"Goodbye")));
     let emitted = harness.step(settled(main, Spend::ZERO));
     let [Request::Answer { answer, read, .. }] = emitted.as_ref() else { panic!("one parked terminal") };
-    assert_eq!(*answer, Answer::Parked { spent: Spend::ZERO, turns: 1 });
+    assert_eq!(*answer, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 1 });
     assert_eq!(*read, None);
     let unread: Vec<_> = core::iter::from_fn(|| harness.pop_fact())
         .filter_map(|fact| if let Fact::MessageUnread { name, .. } = fact.kind { Some(name) } else { None })
@@ -314,7 +314,7 @@ fn text_reply_listens_until_its_exact_idle_deadline() {
     assert_eq!(harness.fire().as_ref(), &[Request::Close { peer: Token::new(PEER) }]);
     assert_eq!(
         answered(harness.step(settled(main, Spend::ZERO))),
-        (HOST, Answer::Parked { spent: Spend::ZERO, turns: 1 })
+        (HOST, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 1 })
     );
     harness.domain.reclaim();
     assert_eq!((harness.domain.runs(), harness.domain.conversations(), harness.domain.calls()), (0, 0, 0));
@@ -361,7 +361,8 @@ fn queued_words_win_before_implicit_listening_with_jobs() {
 fn wind_down_reply_parks_and_keeps_unread_words_for_later() {
     let mut selected = policy();
     selected.reserve = crate::charter::Reserve { turns: 1, time: Duration::from_secs(60) };
-    let ordinary = Duration::from_nanos(selected.budget.time.as_nanos() - selected.reserve.time.as_nanos());
+    let bound = selected.budget.time;
+    let ordinary = Duration::from_nanos(bound.as_nanos() - selected.reserve.time.as_nanos());
     let mut harness = Harness::new(LIMITS);
     let (run, main) = harness.running_on(HOST, PEER, selected);
     drop(harness.step(message(run, FIRST, b"Read")));
@@ -380,7 +381,18 @@ fn wind_down_reply_parks_and_keeps_unread_words_for_later() {
     );
     let emitted = harness.step(settled(main, Spend::ZERO));
     let [Request::Answer { answer, read, .. }] = emitted.as_ref() else { panic!("one parked terminal") };
-    assert_eq!(*answer, Answer::Parked { spent: Spend::ZERO, turns: 1 });
+    assert_eq!(
+        *answer,
+        Answer::Parked {
+            budget: Some(crate::ParkedBudget {
+                exhausted: Exhausted::Time,
+                used: Some(ordinary.as_millis()),
+                bound: Some(bound.as_millis()),
+            }),
+            spent: Spend::ZERO,
+            turns: 1,
+        }
+    );
     assert_eq!(*read, Some(FIRST));
     let unread: Vec<_> = core::iter::from_fn(|| harness.pop_fact())
         .filter_map(|fact| if let Fact::MessageUnread { name, .. } = fact.kind { Some(name) } else { None })
@@ -398,7 +410,7 @@ fn zero_waiting_text_reply_parks_without_a_call() {
     );
     assert_eq!(
         answered(harness.step(settled(main, Spend::ZERO))),
-        (HOST, Answer::Parked { spent: Spend::ZERO, turns: 0 })
+        (HOST, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 0 })
     );
 }
 
@@ -406,9 +418,9 @@ fn wait(main: Token) -> Event {
     wait_with_jobs(main, None)
 }
 
-fn wait_with_jobs(main: Token, jobs: Option<HeldJobs>) -> Event {
+fn wait_with_jobs(main: Token, held: Option<HeldWork>) -> Event {
     Event::Delegated {
-        jobs,
+        held,
         conversation: main,
         call: Token::new(20),
         name: crate::CallName { activation: 1, completion: 1, position: 0 },
@@ -484,7 +496,7 @@ fn explicit_open_wait_can_park_without_any_text() {
     );
     assert_eq!(
         answered(harness.step(settled(main, Spend::ZERO))),
-        (HOST, Answer::Parked { spent: Spend::ZERO, turns: 0 })
+        (HOST, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 0 })
     );
 }
 
@@ -541,7 +553,7 @@ fn listening_ordinary_deadline_parks_without_final_work() {
     assert_eq!(harness.fire().as_ref(), &[Request::Close { peer: Token::new(PEER) }]);
     assert_eq!(
         answered(harness.step(settled(main, Spend::ZERO))),
-        (HOST, Answer::Parked { spent: Spend::ZERO, turns: 0 })
+        (HOST, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 0 })
     );
 }
 

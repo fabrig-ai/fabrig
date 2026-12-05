@@ -10,10 +10,12 @@ const PROVIDER: u32 = 17;
 const CUE: &[u8] = b"Change the title";
 const CSV: &[u8] = b"Add CSV export to widget";
 const DRAFT: &[u8] = b"My draft";
+mod tours;
 pub(super) fn answer(cue: &[u8]) -> Box<[u8]> {
     let mut cues = List::with_capacity(1);
     cues.push(cue.into()).unwrap();
     wire::playground_answer(&w::PlaygroundAnswer {
+        tours: List::with_capacity(0),
         state: w::PlaygroundState::Running,
         project: Some(f::PROJECT),
         forge: wire::FORGE,
@@ -174,9 +176,9 @@ fn event(root: &mut crate::Domain, event: crate::Event) -> Queue<crate::Request>
 fn act(root: &mut crate::Domain, act: Act) -> Queue<crate::Request> {
     event(root, crate::Event::Act { action: crate::Action::Pages(act) })
 }
-fn opened(cue: &[u8]) -> (crate::Domain, skein_lib::Token) {
+fn with_model(address: crate::Address) -> (crate::Domain, skein_lib::Token, skein_lib::Token, Queue<crate::Request>) {
     let mut root = crate::unlinked(&f::limits(), f::SEED);
-    let me = f::start(&mut root, List::with_capacity(0));
+    let me = f::start_at(&mut root, List::with_capacity(0), address);
     let mut party = f::chats::me();
     party.projects.get_mut(0).unwrap().models = List::from_boxed(Box::new([c::MeModel {
         new_until: None,
@@ -224,8 +226,11 @@ fn opened(cue: &[u8]) -> (crate::Domain, skein_lib::Token) {
             },
         },
     );
+    (root, me, account, out)
+}
+fn opened(cue: &[u8]) -> (crate::Domain, skein_lib::Token) {
+    let (mut root, _, account, _) = with_model(crate::Address::NewChat);
     deliver_playground_read(&mut root, Readout::Family { family: wire::FORGE, record: Some(answer(cue)) });
-    event(&mut root, crate::Event::Went { place: crate::Place::Address(crate::Address::NewChat) });
     act(&mut root, Act::ChatWords { words: DRAFT.into() });
     (root, account)
 }

@@ -1,5 +1,6 @@
 //! Reports in and duties out (temper/docs/design/client/tui/host.md, 1).
 mod paste;
+mod tour;
 
 use crate::limits::{self, Limits};
 use jig_client::{Link, Message, With, contract::LoginExit};
@@ -204,6 +205,8 @@ pub struct Host {
     project: Option<u32>,
     need: Option<Need>,
     notice_end: Option<Time>,
+    pending_tour: bool,
+    tour_draft: Option<u32>,
     rename_noticed: bool,
     attending: Option<Attendance>,
     local_signing: bool,
@@ -240,6 +243,8 @@ impl Host {
         // The TUI reads no earlier page as the head nears, so each chat it opens asks for its
         // opening whole (temper/docs/design/client/tui/pages/chat.md, 1, *Reading back*).
         let client = root::Limits { opening: root::limits::Opening::Whole, ..limits.native.client };
+        let mut root = root::new(&client, seed);
+        root.enable_chat_thinking();
         Host {
             #[cfg(test)]
             events: Vec::new(),
@@ -249,7 +254,7 @@ impl Host {
             #[cfg(test)]
             brief_events: Vec::new(),
             brief_project: None,
-            root: root::new(&client, seed),
+            root,
             state: None,
             view: tui::View::new(&limits.view, words),
             env: Env { now, wall, limits: client },
@@ -283,6 +288,8 @@ impl Host {
             project: None,
             need: None,
             notice_end: None,
+            pending_tour: false,
+            tour_draft: None,
             rename_noticed: false,
             attending: None,
             local_signing: false,
@@ -409,7 +416,10 @@ impl Host {
                                 self.act(Act::Stop);
                             }
                             Some(event) => self.event(event, &mut duties),
-                            None if self.view.list_focused() && matches!(key, Key::Char(_)) => {
+                            None if self.view.list_focused()
+                                && matches!(key, Key::Char(_))
+                                && (key != Key::Char('o') || self.view.tab() != Some(tui::Tab::Config)) =>
+                            {
                                 self.notice(tui::Notice::Keys);
                             }
                             None => {}
@@ -504,6 +514,7 @@ impl Host {
             self.end_local();
         }
 
+        self.tour_progress();
         self.keep_row_rename();
         self.rename_outcome(renaming_box);
         if self.words().is_empty() {
@@ -731,9 +742,12 @@ impl Host {
         self.note = files.note;
         self.project = files.project;
         let mut kept = List::with_capacity(u32::try_from(files.kept.len()).expect("bounded store"));
+        let mut thinking_shown = false;
         for record in files.kept {
             if record.key.as_ref() == THEME_KEY {
                 self.choice = ThemeChoice::read(&record.bytes);
+            } else if record.key.as_ref() == tui::THINKING_KEY {
+                thinking_shown = record.bytes.as_ref() == b"shown";
             } else {
                 kept.push(record).expect("counted store");
             }
@@ -747,6 +761,7 @@ impl Host {
             with: if front { None } else { files.credential.map(With::Held) },
         });
         self.look();
+        self.tell(Told::Thinking { shown: thinking_shown });
         self.step(Event::Launchpad);
     }
 
@@ -982,6 +997,21 @@ impl Host {
                 self.tell(Told::ThemeList { open: false });
                 self.typed(value);
             }
+            tui::Event::ChangePreference { preference } => match preference {
+                tui::Preference::Thinking => {
+                    let shown = !self.state().thinking_shown();
+                    self.tell(Told::Thinking { shown });
+                    self.keep_preference(tui::THINKING_KEY, if shown { b"shown" } else { b"hidden" }, duties);
+                }
+                tui::Preference::Theme => {
+                    let choice = match self.choice {
+                        ThemeChoice::Auto => ThemeChoice::Light,
+                        ThemeChoice::Light => ThemeChoice::Dark,
+                        ThemeChoice::Dark => ThemeChoice::Auto,
+                    };
+                    self.keep_theme(choice, duties);
+                }
+            },
             tui::Event::Theme { choice } => {
                 self.tell(Told::ThemeList { open: false });
                 if let Some(choice) = choice {
@@ -1225,6 +1255,13 @@ impl Host {
     }
 
     fn write_composer_words(&mut self, words: Box<[u8]>) {
+        if (self.pending_tour || self.tour_draft.is_some())
+            && self.box_key() == Some(BoxKey::Launchpad)
+            && self.words() != words.as_ref()
+        {
+            self.pending_tour = false;
+            self.tour_draft = None;
+        }
         if self.root.pages().chat().is_some() {
             self.act(Act::MessageWords { words });
         } else if self.root.pages().chats().is_some() {
@@ -1324,6 +1361,15 @@ impl Host {
 
     fn enter_box(&mut self, left: Option<(BoxKey, Box<[u8]>)>) {
         let entering = self.box_key();
+        let tour = self.tour_on_entry(entering);
+        let left = left.map(|(key, words)| {
+            // A launchpad draft belongs to this project, even in a shared box.
+            if key == BoxKey::Launchpad && entering == Some(key) && self.tour_draft.is_some() && tour.is_none() {
+                (key, Box::default())
+            } else {
+                (key, words)
+            }
+        });
         let state = self.state.as_mut().expect("started TUI");
         // Take the returning box first, so it cannot be evicted by the one left.
         if let Some((key, _)) = &left
@@ -1335,6 +1381,7 @@ impl Host {
             if self.words() != words.as_ref() {
                 self.composer_words(words);
             }
+            self.tour_draft = tour;
             return;
         }
         let words = {
@@ -1344,19 +1391,26 @@ impl Host {
                 pastes.retain(&words);
                 state.keep_words(key, tui::Draft { words, pastes });
             }
-            if let Some(draft) = returning {
+            if let Some(draft) = returning
+                && (entering != Some(BoxKey::Launchpad) || self.tour_draft.is_none() || tour.is_some())
+            {
                 *state.pastes_mut() = draft.pastes;
                 draft.words
             } else {
                 Box::default()
             }
         };
+        let restored_tour = (!words.is_empty()).then_some(tour).flatten();
         if self.words() != words.as_ref() {
             self.composer_words(words);
+        }
+        if entering == Some(BoxKey::Launchpad) {
+            self.tour_draft = restored_tour;
         }
     }
 
     fn change_place(&mut self, command: Option<tui::Own>) {
+        self.pending_tour = false;
         if command.is_some() {
             self.keep_launchpad_pick();
             self.step(Event::Visibility { shown: false });
@@ -1403,6 +1457,10 @@ impl Host {
         if self.state().front() && (value.as_ref() == b"/quit" || value.as_ref() == tui::EXIT) {
             self.tell(Told::Cleared);
             self.quit(duties);
+            return;
+        }
+        if let Some(name) = tour::name(&value) {
+            self.start_tour(name);
             return;
         }
         if tui::landing(&self.root) {
@@ -1769,6 +1827,7 @@ impl Host {
 
     /// A start may pass through `NewChat` or `Home` without ending the TUI place.
     fn start_at(&mut self, address: Address) {
+        self.pending_tour = false;
         self.keep_launchpad_pick();
         let start = address == (Address::Inbox { filter: Filter::ALL });
         self.step(Event::Went { place: Place::Address(address) });
@@ -2111,11 +2170,13 @@ impl Host {
         };
         self.step(Event::LookKept { look: Look { theme, ..self.root.pages().look() } });
         self.theme = tui::theme(choice.scheme(self.terminal), self.background);
+        self.keep_preference(THEME_KEY, choice.print(), duties);
+    }
+
+    fn keep_preference(&mut self, key: &[u8], bytes: &[u8], duties: &mut Duties) {
         self.route(duties);
         let mut records = List::with_capacity(1);
-        records
-            .push(jig_client::Record { key: THEME_KEY.into(), bytes: choice.print().into() })
-            .expect("one theme record");
+        records.push(jig_client::Record { key: key.into(), bytes: bytes.into() }).expect("one preference record");
         duties.asked.push(jig_client::Request::Save { records });
         self.root_writes.push(false);
     }
@@ -2318,6 +2379,8 @@ impl Host {
             Key::Char('2') => tui::Arrow::SelectTab(tui::Tab::Needs),
             Key::Char('3') => tui::Arrow::SelectTab(tui::Tab::Team),
             Key::Char('4') => tui::Arrow::SelectTab(tui::Tab::Brief),
+            Key::Char('5') => tui::Arrow::SelectTab(tui::Tab::Config),
+            Key::Char(' ') if self.view.tab() == Some(tui::Tab::Config) => tui::Arrow::Open,
             Key::Char('c') => tui::Arrow::ClosedChats,
             Key::Char('o') => tui::Arrow::Web,
             Key::Enter | Key::Right => tui::Arrow::Open,

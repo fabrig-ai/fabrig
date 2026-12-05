@@ -333,6 +333,7 @@ impl Referee {
     pub fn made(&mut self, watcher: Token, document: Document) {
         self.observe(Seen::Made { watcher, document });
     }
+    #[expect(clippy::match_same_arms, reason = "each background event is explicitly outside the stream referee")]
     pub fn before(&mut self, event: &Event) {
         match event {
             Event::Watch { watcher, party, subject, window, follow } => self.observe(Seen::Asked {
@@ -354,6 +355,10 @@ impl Referee {
             }),
             Event::Called { run, call, .. } => self.observe(Seen::Called { run: *run, call: call.clone() }),
             Event::Input { .. } => self.observe(Seen::Input),
+            // Background changes are checked through the documents they cause, not the text stream.
+            Event::BackgroundBegun { .. } => {}
+            Event::BackgroundEnded { .. } => {}
+            Event::BackgroundLost { .. } => {}
             Event::Changed { .. }
             | Event::WatchChanged { .. }
             | Event::Gone { .. }

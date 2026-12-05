@@ -20,6 +20,9 @@ pub(super) fn up(domain: &mut Link, channel: Token, up: host::LinkUp) -> Option<
         host::LinkUp::Paused { state } => fleet::Event::Paused { channel, state },
         host::LinkUp::Draining => fleet::Event::Draining { channel },
         host::LinkUp::Piece { run, attempt, piece } => return live_piece(domain, run, attempt, piece),
+        host::LinkUp::Background { run, attempt, change } => {
+            return Some(CoreEvent::RunBackground { channel, run, attempt, change });
+        }
         host::LinkUp::ListRead { read, outcome } => fleet::Event::ListRead { channel, read, outcome },
         host::LinkUp::Logins { logins } => fleet::Event::Logins { channel, logins },
         host::LinkUp::SignedOut { name, result } => fleet::Event::SignedOut { channel, name, result },
@@ -53,7 +56,7 @@ pub(super) fn up(domain: &mut Link, channel: Token, up: host::LinkUp) -> Option<
 /// Reduce the decoded answer to what the engine and fleet use. Its interpretation
 /// can decide nothing until the fleet hands it on.
 pub(super) fn ended(channel: Token, ended: Ended) -> fleet::Event {
-    let Ended { run, attempt, answer, end, saved, invalid_saved, invalid, part } = ended;
+    let Ended { run, attempt, answer, end, stopped, saved, invalid_saved, invalid, part } = ended;
     let (kind, cumulative, read, refused, unusable_history, untooled, outcome) = match answer {
         Answer::Run(answer) => {
             let kind = match answer.ending {
@@ -117,9 +120,12 @@ pub(super) fn ended(channel: Token, ended: Ended) -> fleet::Event {
         }
     };
     let saved = if invalid { None } else { saved };
-    let bytes = terminal_bytes(&outcome, &refused, saved.as_deref());
+    let bytes = terminal_bytes(&outcome, &refused, saved.as_deref())
+        .checked_add(stopped.owned_bytes())
+        .expect("owned terminal fits in u64");
     let terminal = Box::new(fleet::Terminal {
         outcome,
+        stopped,
         cumulative,
         read,
         refused,

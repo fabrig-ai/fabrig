@@ -59,14 +59,34 @@ pub(super) fn start(bytes: &[u8], seed: u64, wall: Wall, address: SocketAddr) ->
     deployment.forge = address;
     let path = story::handover_path(&deployment, screenplay.story());
     let admin_token = [b"/setup/".as_slice(), &path].concat();
-    let forge = screenplay.forge(address, &admin_token).expect("checked Whiteboard forge at the browser's address");
+    let (transport, peer) = forge_peer(&deployment, &screenplay, &admin_token, seed, None);
     let seeds = documents::seeds(seed);
-    let workspaces = deployment.limits.checkout.workspaces;
-    let wire = documents::configuration::whiteboard_forge_wire(workspaces);
     // One model connection per agent, beside the engine's catalogue and Ask calls.
-    let model_connections = workspaces.checked_add(2).expect("Whiteboard model connections");
+    let model_connections = deployment.limits.checkout.workspaces.checked_add(2).expect("Whiteboard model connections");
     let llm =
         llm::peer_with_connections(&llm, documents::KEY, seeds.llm, model_connections).expect("Whiteboard LLM peer");
+    Start { seed, wall, deployment, fakes: Fakes { llm, forge: transport, peer, issuer: None }, links: Links::Print }
+}
+
+/// Rebuild the screenplay's forge at its numbered handover, after the old peer has ended.
+/// Keep the same inspection handle; the new peer takes that same fresh state for HTTP and Git.
+#[must_use]
+pub fn restart_forge(handover: &[u8]) -> skein_fake_peers::forge::Peer {
+    let parameters = crate::programs::parameters();
+    let screenplay = whiteboard::load().expect("checked Whiteboard screenplay");
+    forge_peer(&parameters.deployment, &screenplay, handover, parameters.seed, Some(parameters.forge)).1
+}
+
+fn forge_peer(
+    deployment: &documents::Configuration,
+    screenplay: &Screenplay,
+    admin_token: &[u8],
+    seed: u64,
+    transport: Option<temper_fake_git::Typed>,
+) -> (temper_fake_git::Typed, skein_fake_peers::forge::Peer) {
+    let address = deployment.forge;
+    let forge = screenplay.forge(address, admin_token).expect("checked Whiteboard forge at the host's address");
+    let wire = documents::configuration::whiteboard_forge_wire(deployment.limits.checkout.workspaces);
     let mut bounds = forge::limits().limits;
     // The checked seed holds 56 files; the union of both tours and the
     // prelude already has 64 paths, before generated goal and review files.
@@ -77,22 +97,27 @@ pub(super) fn start(bytes: &[u8], seed: u64, wall: Wall, address: SocketAddr) ->
     // Retain CI for the change heads, their repairs and merges into goal and landing branches.
     bounds.statuses = 128;
     bounds.calls = wire.calls;
-    let (state, mut table) = forge.seed_with_limits(seeds.forge, bounds);
+    let forge_seed = documents::seeds(seed).forge;
+    let (state, mut table) = forge.seed_with_limits(forge_seed, bounds);
     table.base = format!("http://{address}").into_bytes().into();
-    let shared = Rc::new(RefCell::new(state));
-    let transport = temper_fake_git::Typed::new(shared.clone(), &table);
+    let transport = if let Some(transport) = transport {
+        transport.forge.replace(state);
+        transport
+    } else {
+        temper_fake_git::Typed::new(Rc::new(RefCell::new(state)), &table)
+    };
     let mut peer = skein_fake_peers::forge::Peer::new(
         forge.listen(),
         temper_fake::limits::peer_with_connections(wire.connections),
         table,
         wire,
-        shared,
-        seeds.forge,
+        Rc::clone(&transport.forge),
+        forge_seed,
     )
     .expect("Whiteboard forge peer")
     .without_records();
     forge::setup(peer.setup_mut(), &stories::admin_token(seed));
-    Start { seed, wall, deployment, fakes: Fakes { llm, forge: transport, peer, issuer: None }, links: Links::Print }
+    (transport, peer)
 }
 
 #[cfg(test)]

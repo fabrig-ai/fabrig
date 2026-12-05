@@ -395,6 +395,9 @@ pub fn step(domain: &mut Hub, env: &Env<Limits>, event: Event, out: &mut Queue<R
         Event::Agent(crate::FromAgent::Activity { owner, activity }) => {
             crate::activity::reported(domain, owner, activity);
         }
+        Event::Agent(crate::FromAgent::Background { owner, change }) => {
+            crate::activity::background(domain, owner, change);
+        }
         Event::Agent(crate::FromAgent::Unauthorized { owner, account, generation }) => {
             crate::activity::unauthorized(domain, owner, account, generation, out);
         }
@@ -407,8 +410,8 @@ pub fn step(domain: &mut Hub, env: &Env<Limits>, event: Event, out: &mut Queue<R
         Event::Agent(crate::FromAgent::AccountRefused { owner, account, code, reason }) => {
             crate::activity::account_refused(domain, owner, account, code, reason, out);
         }
-        Event::Agent(crate::FromAgent::Finished { owner, turns, spent, read, finish }) => {
-            hosted::finished(domain, env, owner, hosted::Last { turns, spent, finish, read }, out);
+        Event::Agent(crate::FromAgent::Finished { owner, turns, spent, read, finish, stopped }) => {
+            hosted::finished(domain, env, owner, hosted::Last { turns, spent, finish, read, stopped }, out);
         }
         Event::RelayCancelled { run, attempt, call } => hosted::relay_cancelled(domain, run, attempt, &call, out),
         Event::DrainPassed => {

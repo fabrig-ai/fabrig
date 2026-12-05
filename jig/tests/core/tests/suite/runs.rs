@@ -804,6 +804,8 @@ fn untooled_on(world: &mut World, channel: Token) {
         Token::new(world.task()),
         Token::new(world.attempt()),
         host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             turns: 0,
             spent: 0,
             read: None,
@@ -937,6 +939,8 @@ fn park_with_saved_resource(world: &mut World, channel: Token, spent: u64, saved
             run: Token::new(task),
             attempt: Token::new(attempt),
             answer: host::Answer::Run(Box::new(RunAnswer {
+                bound: None,
+                cut: Box::new([]),
                 turns: 1,
                 spent,
                 read: None,
@@ -944,6 +948,7 @@ fn park_with_saved_resource(world: &mut World, channel: Token, spent: u64, saved
                 ending: Ending::Parked { work: Work { left: None, saved: None } },
             })),
             end: None,
+            stopped: tasks::RunStop::empty(),
             saved: Some(Box::new([saved])),
             invalid_saved: false,
             invalid: false,
@@ -1069,6 +1074,8 @@ fn host_ending(world: &mut World, ending: jig_domain_host::Ending, spent: u64) {
         Token::new(world.task()),
         Token::new(world.attempt()),
         jig_domain_host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: world.domain.core().tasks.task(world.task()).expect("answer's task").turn(),

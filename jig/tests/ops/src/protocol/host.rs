@@ -116,6 +116,8 @@ fn invalid_assignment(channel: Channel, run: Token, attempt: Token) -> jig_domai
             run,
             attempt,
             answer: host::Answer::Run(Box::new(link::RunAnswer {
+                bound: None,
+                cut: Box::new([]),
                 read: None,
                 refused: Box::new([]),
                 turns: 0,
@@ -128,6 +130,7 @@ fn invalid_assignment(channel: Channel, run: Token, attempt: Token) -> jig_domai
             invalid_saved: false,
             invalid: false,
             part: None,
+            stopped: tasks::RunStop::empty(),
         })),
     )
 }

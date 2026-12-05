@@ -1986,6 +1986,13 @@ pub const NAMES: Names<'static> = Names {
         b"temper-catalogue-move",
         b"temper-tell-foot",
         b"temper-role-status-update",
+        b"temper-playground-tag",
+        b"temper-playground-guide",
+        b"temper-playground-tour",
+        b"temper-playground-close",
+        b"temper-playground-list",
+        b"temper-playground-foot",
+        b"temper-playground-ring",
     ],
     regions: &[b"temper-link"],
 };
@@ -2680,6 +2687,15 @@ pub const NEW_CHAT_PROMPT: Style = Style { owner: owner(), token: 998 };
 pub const NEW_CHAT_FOOT: Style = Style { owner: owner(), token: 999 };
 pub const HOW_OPTIONAL: Style = Style { owner: owner(), token: 1000 };
 pub const HOW_KICKER: Style = Style { owner: owner(), token: 1001 };
+
+// The playground guide (temper/docs/design/client/pages/welcome.md, 2).
+pub const PLAYGROUND_TAG: Style = Style { owner: owner(), token: 1173 };
+pub const PLAYGROUND_GUIDE: Style = Style { owner: owner(), token: 1174 };
+pub const PLAYGROUND_TOUR: Style = Style { owner: owner(), token: 1175 };
+pub const PLAYGROUND_CLOSE: Style = Style { owner: owner(), token: 1176 };
+pub const PLAYGROUND_LIST: Style = Style { owner: owner(), token: 1177 };
+pub const PLAYGROUND_FOOT: Style = Style { owner: owner(), token: 1178 };
+pub const PLAYGROUND_RING: Style = Style { owner: owner(), token: 1179 };
 
 // Choosing ways (temper/docs/design/client/web/look-settings.md, 1).
 pub const CATALOGUE_LAYOUT: Style = Style { owner: owner(), token: 1020 };

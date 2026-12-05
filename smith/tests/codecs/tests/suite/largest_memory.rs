@@ -33,6 +33,8 @@ fn largest_roots_stay_within_decoded_bounds() {
             Waiting,
             Long,
             LongDone,
+            Background,
+            BackgroundEnded,
             Unauthorized,
             Limited,
             Usage,

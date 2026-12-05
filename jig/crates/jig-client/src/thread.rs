@@ -162,6 +162,12 @@ impl Thread {
         self
     }
 
+    /// The charge for choosing activity rows, before opt-in summaries use spare room.
+    #[must_use]
+    pub fn activity_weight(&self, row: &DecodedActivityLine) -> u64 {
+        row_weight(row, self.thinking)
+    }
+
     /// Reads a newer committed tail once, leaving a ended window in place.
     pub fn moved(&mut self, committed: u64) -> Option<Read> {
         self.committed = self.committed.max(committed);
