@@ -249,11 +249,13 @@
       that holds:
       1. *needs you:* an open need of the reader's names it (*What needs
          attention, joined*, `../forge/parts.md`, 5).
-      2. *stuck:* its attention is a core-caused task hold or a forge
-         hold. A placed hold alone isn't stuck.
+      2. *stuck:* its attention is a core-caused task hold or a forge hold
+         that the work cannot resolve itself (`../forge/parts.md`, 4).
+         A placed hold alone isn't stuck.
       3. *failed:* its attention is a goal ended failed.
-      4. *repairing:* its attention is a change repairing before landing
-          or a goal repairing for its close check (`../forge/parts.md`, 4).
+      4. *repairing:* a change is repairing before landing, a goal is
+         repairing its close check, or a hold awaits the work's own live,
+         unheld goal or its closer (`../forge/parts.md`, 4).
       5. *red after landing:* its attention is reds owed after landing.
       6. *landing:* a goal's `closing` is `landing`; a change is in a
          landing train (on a chat card, its changes on their way); or a
@@ -272,10 +274,10 @@
       | Name | Dot | Words | Title |
       |---|---|---|---|
       | needs you | `--gf-signal` | `--gf-signal` | a question, an approval or funds that only you can give. |
-      | stuck | `--gf-signal` | `--gf-signal` | temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it. |
+      | stuck | `--gf-signal` | `--gf-signal` | it is held and cannot move on its own. Someone needs to decide what happens next. |
       | failed | `--gf-signal` | `--gf-signal` | one of its goals gave up and ended failed; someone decides whether to retry, drop or change it. |
       | red after landing | `--gf-signal` ring | `--gf-ink-2` | after it landed, tests on main went red and were blamed on it; it owes their repair. |
-      | repairing | `--gf-signal` ring | `--gf-ink-2` | before landing, a check, gate or review refused a change or the goal's close check refused its branch, and temper is fixing it by itself. |
+      | repairing | `--gf-signal` ring | `--gf-ink-2` | temper is handling a problem before landing without waiting for someone outside the work. |
       | landing | `--gf-good` | `--gf-good` | all its work is built, and it is going into main. |
       | moving | `--gf-ink` | `--gf-ink-2` | under way. |
       | waiting | `--gf-muted` ring | `--gf-muted` | on other work it depends on, or for room to run. |
