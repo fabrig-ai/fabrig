@@ -543,6 +543,9 @@ fn host_delivery(engine: &mut Engine, delivery: root::HostDelivery) {
                 answer: jig_domain_core::SettledAnswer::Host { error, body },
             }));
         }
+        root::HostDelivery::Ways { to, from, room, answer } => {
+            engine.events.push(crate::tools::render_ways(to, &answer, from, room));
+        }
         root::HostDelivery::Render { to, answer, tool, key, read, job, page, ask, start_view, .. } => {
             render_host(engine, to, &answer, &tool, key, read.as_deref(), job, page, ask, start_view);
         }

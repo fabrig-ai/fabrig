@@ -180,7 +180,7 @@ fn each_family_needs_both_charter_and_authority() {
         (f.effect.0, &[b"effect_forge"]),
         (f.note.0, &[b"note"]),
         (f.recall.0, &[b"recall"]),
-        (f.read.0, &[b"read_task", b"read_forge", b"read_issues", b"read_ci"]),
+        (f.read.0, &[b"read_task", b"read_forge", b"read_issues", b"read_ci", b"read_ways"]),
         (f.settings, &[b"settings", b"propose_settings"]),
     ];
     let all = engine::RunPolicy::EVERY_FAMILY;
@@ -265,7 +265,7 @@ fn stock_coder_and_goal_offers_follow_their_family_intersection() {
         crate::calls::WorkTools::None,
         false,
     );
-    assert_eq!(coder.len(), 8);
+    assert_eq!(coder.len(), 9);
     for tool in &coder {
         assert!(
             tool.name.as_ref() == b"mark_read"
@@ -719,6 +719,7 @@ fn tool_cases() -> &'static [(&'static [u8], &'static [u8], &'static [u8])] {
         (b"settings", br"{}", br#"{"from":-1}"#),
         (b"read_task", br#"{"task":23}"#, br#"{"task":0}"#),
         (b"read_models", br"{}", br#"{"from":"1"}"#),
+        (b"read_ways", br#"{"what":"ways"}"#, br#"{"what":"all"}"#),
         (b"propose_settings", br#"{"against":1,"items":[],"reason":"why"}"#, br#"{"against":0,"items":[],"reason":"why"}"#),
         (b"read_forge", br#"{"repository":"qa/pilot","what":"branch","branch":"main"}"#, br#"{"what":"branch","branch":1}"#),
         (b"read_issues", br#"{"repository":"qa/pilot","what":"item","number":7}"#, br#"{"what":"item","number":0}"#),
@@ -907,7 +908,12 @@ fn every_declared_tool_decodes_its_minimum_shape_and_rejects_a_wrong_shape() {
         assert!(found, "tool declared: {name:?}");
         assert!(decoded(name, valid).is_ok(), "valid input for {name:?}");
         assert!(decoded(name, invalid).is_err(), "invalid input for {name:?}");
-        if name.starts_with(b"read_") && *name != b"read_docs" && *name != b"read_task" && *name != b"read_models" {
+        if name.starts_with(b"read_")
+            && *name != b"read_docs"
+            && *name != b"read_task"
+            && *name != b"read_models"
+            && *name != b"read_ways"
+        {
             let start = skein_lib::bytes::find(valid, b"qa/pilot").unwrap();
             let end = start.checked_add(b"qa/pilot".len()).unwrap();
             let mut input = skein_lib::Writer::new(valid.len().checked_sub(b"qa/pilot".len()).unwrap());
@@ -918,6 +924,39 @@ fn every_declared_tool_decodes_its_minimum_shape_and_rejects_a_wrong_shape() {
             };
             assert_eq!(repository, None, "empty name for {name:?}");
         }
+    }
+}
+
+#[test]
+fn read_ways_accepts_all_forms_at_nonnegative_byte_offsets() {
+    const PAGE_OFFSET: u32 = 23;
+    use engine::WaysRead;
+    for (input, read, from) in [
+        (br#"{"what":"ways"}"#.as_slice(), WaysRead::Ways, 0),
+        (br#"{"what":"copy","from":0}"#, WaysRead::Copy, 0),
+        (
+            br#"{"what":"take","name":"land","from":23}"#,
+            WaysRead::Take { name: b"land".as_slice().into() },
+            PAGE_OFFSET,
+        ),
+    ] {
+        assert_eq!(decided(b"read_ways", input).unwrap().tool, engine::Tool::ReadWays { read, from });
+    }
+}
+
+#[test]
+fn read_ways_rejects_bad_names_and_offsets() {
+    let unexpected_name = || Problem::ActMember { tool: b"read_ways", member: b"name".as_slice().into() };
+    for (input, problem) in [
+        (br#"{"what":"take"}"#.as_slice(), Problem::Missing(b"name")),
+        (br#"{"what":"take","name":false}"#, Problem::Type(b"name")),
+        (br#"{"what":"ways","name":"land"}"#, unexpected_name()),
+        (br#"{"what":"copy","name":"land"}"#, unexpected_name()),
+        (br#"{"what":"ways","from":-1}"#, Problem::Range(b"from")),
+        (br#"{"what":"ways","from":4294967296}"#, Problem::Range(b"from")),
+        (br#"{"what":"ways","from":2.5}"#, Problem::Range(b"from")),
+    ] {
+        assert_eq!(decoded(b"read_ways", input).unwrap_err(), problem);
     }
 }
 

@@ -2,7 +2,12 @@
 //! (temper/docs/design/domain/forge/change/branch-path.md, 1; temper/docs/design/domain/forge/change/written.md, 7).
 use super::{Decision, Domain, Env, Limits, page_reads};
 use crate::ways;
-use jig_domain_contract::{Up, ops::RunContext, requests};
+use alloc::boxed::Box;
+use jig_domain_contract::{
+    Up,
+    ops::{Party, RunContext},
+    requests,
+};
 use jig_domain_core::reads::ProjectFacts;
 use jig_domain_core_vocabulary::{people::Kind, tasks};
 use skein_lib::{List, Token};
@@ -80,6 +85,72 @@ pub(super) fn read_document(
     let frame = page_reads::frame_for(domain, env, decision, party)?;
     let facts = page_reads::project(domain, env, decision, party, project)?;
     Some(document(domain, project, &facts, frame.kind))
+}
+
+pub(super) fn read_call(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    to: skein_lib::ReplyTo,
+    caller: &requests::Caller,
+    read: crate::WaysRead,
+    from: u32,
+) {
+    use super::{Delivery, emit};
+    use crate::{HostDelivery, WaysAnswer, WaysRead};
+    use skein_lib::ReplyTo;
+    let answer = match read {
+        WaysRead::Ways => {
+            let project = caller.delegation.project;
+            let document = if let Some(person) = reader(caller) {
+                read_document(domain, env, decision, project, person)
+            } else {
+                None
+            };
+            match document {
+                Some(document) => WaysAnswer::Ways(Box::new(document)),
+                None => WaysAnswer::Refused(
+                    b"read_ways: no person this run serves can read the project's ways".as_slice().into(),
+                ),
+            }
+        }
+        WaysRead::Copy | WaysRead::Take { .. } => {
+            if domain.forge.copy(caller.context.task).is_none() {
+                WaysAnswer::Refused(b"read_ways: this task holds no copy".as_slice().into())
+            } else {
+                WaysAnswer::Refused(b"read_ways: not built yet".as_slice().into())
+            }
+        }
+    };
+    let right = to.into_token();
+    let limits = &env.limits;
+    let flight = domain.host_calls.render_mut(&right).expect("admitted ways read");
+    flight.render = super::host_route::FlightRender::RunRead;
+    // The core counts the tool name beside the rendered answer.
+    let name_bytes = u32::try_from(b"read_ways".len()).expect("fixed tool name fits u32");
+    let room = temper_engine_domain_limits::task_read_room(limits, flight.reply_bound)
+        .min(limits.call_answer_bytes.saturating_sub(name_bytes));
+    let delivery = HostDelivery::Ways { to: ReplyTo::new(right), from, room, answer };
+    emit(decision, limits, Delivery::Host(Box::new(delivery)));
+}
+
+fn reader(caller: &requests::Caller) -> Option<u64> {
+    if let Some(person) = person(caller.delegation.requester) {
+        return Some(person);
+    }
+    for ancestor in &caller.context.lineage {
+        if let Some(person) = person(ancestor.requester) {
+            return Some(person);
+        }
+    }
+    None
+}
+
+fn person(party: Party) -> Option<u64> {
+    match party {
+        Party::Person(person) => Some(person),
+        Party::Task(_) | Party::Deployment { .. } => None,
+    }
 }
 
 pub(crate) fn mark(domain: &mut Domain, project: u32) {

@@ -104,7 +104,7 @@ pub use temper_engine_domain_store::{DocumentAction, FindingToolAnswer, FollowTo
 pub use temper_engine_domain_translate::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, EscalationDecision,
     FindingCall, FollowCall, KindValue, MessageForm, ProposalDecision, ProposedAction, RedCall, RememberAction,
-    RoleWork, StartCall, Tool, asking, no_workspace,
+    RoleWork, StartCall, Tool, WaysRead, asking, no_workspace,
 };
 
 /// A setup result contains no credential (protocol/credentials.md, 1).

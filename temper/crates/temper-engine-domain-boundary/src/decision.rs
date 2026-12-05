@@ -908,6 +908,10 @@ fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
             | crate::SeeAnswer::Proposal(_)
             | crate::SeeAnswer::Unknown => true,
         },
+        crate::HostDelivery::Ways { answer, .. } => match answer {
+            crate::WaysAnswer::Ways(_) => true,
+            crate::WaysAnswer::Refused(words) => length_within(Some(words.len()), limits.transcript_bytes),
+        },
         crate::HostDelivery::Render { name, tool, answer, .. } => {
             !name.is_empty()
                 && length_within(name.len().checked_add(tool.len()), limits.transcript_bytes)

@@ -88,14 +88,14 @@ fn render(driver: &mut Driver, delivered: usize, name: &[u8], tool: &[u8], task:
         if !driver.protocol.pending_renders.is_empty()
             || driver.delivered.iter().any(|delivery| {
                 matches!(delivery,
-                    Delivery::Host(value) if matches!(value.as_ref(), engine::HostDelivery::Settings { .. } | engine::HostDelivery::See { .. })
+                    Delivery::Host(value) if direct_read(value)
                 )
             })
         {
             break;
         }
     }
-    if let Some((to, answer)) = settings_delivery(driver) {
+    if let Some((to, answer)) = read_delivery(driver) {
         HostReply::Render { to, answer }
     } else {
         let (to, rendered_name) = driver.protocol.pending_renders.pop().expect("host answer to render");
@@ -172,18 +172,28 @@ fn decode(
     .expect("valid host call")
 }
 
-fn settings_delivery(driver: &mut Driver) -> Option<(ReplyTo, smith_domain_run::HostAnswer)> {
-    let mut settings_delivery = None;
+fn direct_read(delivery: &engine::HostDelivery) -> bool {
+    matches!(
+        delivery,
+        engine::HostDelivery::Settings { .. } | engine::HostDelivery::See { .. } | engine::HostDelivery::Ways { .. }
+    )
+}
+
+fn read_delivery(driver: &mut Driver) -> Option<(ReplyTo, smith_domain_run::HostAnswer)> {
+    let mut read_delivery = None;
     for (index, delivery) in driver.delivered.iter().enumerate() {
         if let Delivery::Host(delivery) = delivery
-            && matches!(delivery.as_ref(), engine::HostDelivery::Settings { .. } | engine::HostDelivery::See { .. })
+            && direct_read(delivery)
         {
-            settings_delivery = Some(index);
+            read_delivery = Some(index);
             break;
         }
     }
-    if let Some(index) = settings_delivery {
-        let Delivery::Host(delivery) = driver.delivered.remove(index) else { panic!("settings delivery") };
+    if let Some(index) = read_delivery {
+        let Delivery::Host(delivery) = driver.delivered.remove(index) else { panic!("direct read delivery") };
+        if let engine::HostDelivery::Ways { to, from, room, answer } = *delivery {
+            return Some((to, temper_engine_smith::ways_answer(&answer, from, room)));
+        }
         if let engine::HostDelivery::See { to, line, from, answer } = *delivery {
             return Some((
                 to,

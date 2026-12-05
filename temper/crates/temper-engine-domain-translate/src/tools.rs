@@ -33,6 +33,14 @@ pub enum RememberAction {
     Drop { line: u32 },
 }
 
+/// The form of a `read_ways` call (temper/docs/design/domain/agent/tools-ways.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum WaysRead {
+    Ways,
+    Copy,
+    Take { name: Box<[u8]> },
+}
+
 /// One typed engine tool request from the current worker claim
 /// (domain/root.md, section 3, and domain/routing.md, section 2). Later routes extend this vocabulary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -51,6 +59,12 @@ pub enum Tool {
     },
     /// Read the calling run's models beyond the named.
     ReadModels {
+        from: u32,
+    },
+    /// Read how work runs, the run's copy judged, or the stock's files a copy lacks
+    /// (temper/docs/design/domain/agent/tools-ways.md, 1).
+    ReadWays {
+        read: WaysRead,
         from: u32,
     },
     /// Read settings without retaining a named-call record.

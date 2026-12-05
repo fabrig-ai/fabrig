@@ -131,6 +131,10 @@ pub(crate) fn relay_payload(
     let reply_to = ReplyTo::new(right);
     match tool {
         Tool::See { line, from } => super::see::call(domain, env, decision, reply_to, key, line, from),
+        Tool::ReadWays { read, from } => {
+            let caller = facts.expect("ways reader's call context").caller;
+            super::ways::read_call(domain, env, decision, reply_to, caller, read, from);
+        }
         Tool::Document { action, body } => {
             super::document::call(domain, env, decision, reply_to, key, action, body);
         }

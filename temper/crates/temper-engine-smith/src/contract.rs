@@ -34,6 +34,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v23.txt"),
     include_str!("../contract/host-tools-v24.txt"),
     include_str!("../contract/host-tools-v25.txt"),
+    include_str!("../contract/host-tools-v26.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     // Older runs can use the new field after the notes refusal names it.

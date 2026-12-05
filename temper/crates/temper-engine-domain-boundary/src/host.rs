@@ -5,6 +5,7 @@ use jig_domain_core::{SettledAnswer, SettledCall};
 use skein_lib::{Duration, ReplyTo, Token};
 use temper_engine_domain_see::{ForgePerson, OfferedModel, ProjectPerson, RepositoryIdentity};
 use temper_engine_domain_store::{CallAnswer, CallKey};
+use temper_engine_domain_ways::WaysDocument;
 
 /// A call read at the protocol boundary, before the fleet fences it.
 #[derive(Hash, Debug)]
@@ -48,6 +49,15 @@ pub enum AskHow {
     None,
 }
 
+/// The owned answer to a `read_ways` call (temper/docs/design/domain/agent/tools-ways.md, 2 and 5).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum WaysAnswer {
+    /// The project's ways document for the reader.
+    Ways(Box<WaysDocument>),
+    /// Any form refused, printed as it is.
+    Refused(Box<[u8]>),
+}
+
 /// Root to protocol after the decision commits: render a decided call's
 /// answer, or carry a workspace delivery's settled answer to its host, which
 /// the hub's link names only as text (jig's `domain/hosts/README.md`, 2).
@@ -76,6 +86,13 @@ pub enum HostDelivery {
         line: Box<[u8]>,
         from: u32,
         answer: Box<SeeAnswer>,
+    },
+    /// A `read_ways` answer before printing and paging, not kept as a named call.
+    Ways {
+        to: ReplyTo,
+        from: u32,
+        room: u32,
+        answer: WaysAnswer,
     },
     Render {
         to: ReplyTo,
