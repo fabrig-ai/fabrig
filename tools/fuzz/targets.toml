@@ -1,0 +1,169 @@
+# tools/fuzz/design.md, 3. Only reviewed local fixture files.
+# Omit the captured forge response, forge API responses and SDK requests,
+# and the transcript with a non-fixture Host. The ordinary suites are unchanged.
+
+[[target]]
+package = "skein/tests/http"
+name = "server"
+lead = 8
+sources = "skein/crates/skein-http/src"
+seeds = [
+    "transcripts/requests/curl-close.http",
+    "transcripts/requests/curl-get.http",
+    "transcripts/requests/curl-head.http",
+    "transcripts/requests/curl-http10.http",
+    "transcripts/requests/curl-post-expect-continue.http",
+    "transcripts/requests/curl-post-json.http",
+    "transcripts/requests/curl-two-requests.http",
+    "transcripts/requests/curl-upload-chunked.http",
+    "transcripts/requests/hostile-bad-request-line.http",
+    "transcripts/requests/hostile-bare-cr-in-field.http",
+    "transcripts/requests/hostile-body-too-long.http",
+    "transcripts/requests/hostile-chunk-extensions.http",
+    "transcripts/requests/hostile-chunk-size-overflow.http",
+    "transcripts/requests/hostile-chunk-without-line-end.http",
+    "transcripts/requests/hostile-chunked-body-too-long.http",
+    "transcripts/requests/hostile-coding-not-undone.http",
+    "transcripts/requests/hostile-folded-field.http",
+    "transcripts/requests/hostile-host-not-a-host.http",
+    "transcripts/requests/hostile-http2-preface.http",
+    "transcripts/requests/hostile-no-host.http",
+    "transcripts/requests/hostile-nul-in-field.http",
+    "transcripts/requests/hostile-oversized-head.http",
+    "transcripts/requests/hostile-request-line-too-long.http",
+    "transcripts/requests/hostile-signed-content-length.http",
+    "transcripts/requests/hostile-smuggling-cl-te.http",
+    "transcripts/requests/hostile-smuggling-te-cl.http",
+    "transcripts/requests/hostile-smuggling-te-space.http",
+    "transcripts/requests/hostile-too-many-fields.http",
+    "transcripts/requests/hostile-trailer-never-ends.http",
+    "transcripts/requests/hostile-truncated-body.http",
+    "transcripts/requests/hostile-truncated-head.http",
+    "transcripts/requests/hostile-two-content-lengths.http",
+    "transcripts/requests/hostile-unknown-method.http",
+]
+
+[[target]]
+package = "skein/tests/http"
+name = "client"
+lead = 8
+sources = "skein/crates/skein-http/src"
+seeds = [
+    "transcripts/anthropic-error-overloaded.http",
+    "transcripts/anthropic-messages-stream-chunked.http",
+    "transcripts/anthropic-messages-stream-error.http",
+    "transcripts/anthropic-messages-stream-tool-use-length.http",
+    "transcripts/curl-chunk-extensions-and-trailers.http",
+    "transcripts/curl-connection-close.http",
+    "transcripts/curl-continue-then-ok.http",
+    "transcripts/curl-early-hints.http",
+    "transcripts/curl-field-case-and-whitespace.http",
+    "transcripts/curl-folded-field.http",
+    "transcripts/curl-head-response.http",
+    "transcripts/curl-http10-keep-alive.http",
+    "transcripts/curl-http10-until-close.http",
+    "transcripts/curl-lf-only-head.http",
+    "transcripts/curl-no-content.http",
+    "transcripts/curl-no-reason-phrase.http",
+    "transcripts/curl-not-modified.http",
+    "transcripts/curl-repeated-content-length.http",
+    "transcripts/hostile-bad-status-line.http",
+    "transcripts/hostile-chunk-size-not-hex.http",
+    "transcripts/hostile-chunk-size-overflow.http",
+    "transcripts/hostile-chunk-without-line-end.http",
+    "transcripts/hostile-chunked-in-http10.http",
+    "transcripts/hostile-comments-without-end.http",
+    "transcripts/hostile-conflicting-framing.http",
+    "transcripts/hostile-cr-in-field.http",
+    "transcripts/hostile-event-line-too-long.http",
+    "transcripts/hostile-event-never-ends.http",
+    "transcripts/hostile-fold-first.http",
+    "transcripts/hostile-gzip-coding.http",
+    "transcripts/hostile-head-never-ends.http",
+    "transcripts/hostile-http2-status-line.http",
+    "transcripts/hostile-not-http.http",
+    "transcripts/hostile-oversized-head.http",
+    "transcripts/hostile-space-before-colon.http",
+    "transcripts/hostile-switching-protocols.http",
+    "transcripts/hostile-too-many-fields.http",
+    "transcripts/hostile-trailer-never-ends.http",
+    "transcripts/hostile-truncated-chunk.http",
+    "transcripts/hostile-truncated-length.http",
+    "transcripts/hostile-two-content-lengths.http",
+    "transcripts/openai-chat-stream-chunked.http",
+    "transcripts/openai-chat-stream-tool-calls-length.http",
+]
+
+[[target]]
+package = "skein/tests/http"
+name = "events"
+lead = 8
+sources = "skein/crates/skein-http/src"
+seeds = [
+    "fuzz/seeds/events/anthropic-messages-stream-chunked",
+    "fuzz/seeds/events/anthropic-messages-stream-error",
+    "fuzz/seeds/events/anthropic-messages-stream-tool-use-length",
+    "fuzz/seeds/events/openai-chat-stream-chunked",
+    "fuzz/seeds/events/openai-chat-stream-tool-calls-length",
+]
+
+[[target]]
+package = "skein/tests/oauth-issuer"
+name = "authorize"
+lead = 0
+sources = "skein/crates/skein-oauth-issuer/src"
+seeds = [
+    "fuzz/seeds/authorize/bad-escape",
+    "fuzz/seeds/authorize/public",
+    "fuzz/seeds/authorize/public-refusal-with-query",
+    "fuzz/seeds/authorize/unknown-redirect",
+    "fuzz/seeds/authorize/unsupported-response",
+    "fuzz/seeds/authorize/valid",
+]
+
+[[target]]
+package = "skein/tests/oauth-issuer"
+name = "token"
+lead = 0
+sources = "skein/crates/skein-oauth-issuer/src"
+seeds = [
+    "fuzz/seeds/token/bad-basic",
+    "fuzz/seeds/token/basic",
+    "fuzz/seeds/token/body",
+    "fuzz/seeds/token/public",
+    "fuzz/seeds/token/public-basic",
+    "fuzz/seeds/token/two-methods",
+    "fuzz/seeds/token/wrong-secret",
+]
+
+[[target]]
+package = "skein/tests/oauth-issuer"
+name = "bearer"
+lead = 0
+sources = "skein/crates/skein-oauth-issuer/src"
+seeds = [
+    "fuzz/seeds/bearer/at-bound",
+    "fuzz/seeds/bearer/bad-padding",
+    "fuzz/seeds/bearer/empty-token",
+    "fuzz/seeds/bearer/extra-space",
+    "fuzz/seeds/bearer/mixed-case-and-padding",
+    "fuzz/seeds/bearer/past-bound",
+    "fuzz/seeds/bearer/token",
+    "fuzz/seeds/bearer/wrong-scheme",
+]
+
+[[target]]
+package = "skein/tests/oauth-issuer"
+name = "state"
+lead = 0
+sources = "skein/crates/skein-oauth-issuer/src"
+seeds = [
+    "fuzz/seeds/state/at-bound",
+    "fuzz/seeds/state/empty-pair",
+    "fuzz/seeds/state/escaped-pair",
+    "fuzz/seeds/state/pair",
+    "fuzz/seeds/state/past-nonce-bound",
+    "fuzz/seeds/state/past-query-bound",
+    "fuzz/seeds/state/past-state-bound",
+    "fuzz/seeds/state/short-input",
+]

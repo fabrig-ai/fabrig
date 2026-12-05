@@ -1,4 +1,4 @@
-# Fuzz runs
+# Fixed-corpus fuzz coverage
 
 Provisional, 2026-12-05. `tools/fuzz/run` builds the fuzz targets the worlds hold, checks each target over its checked-in seeds within a bound, measures what those seeds reach, and writes a report of totals and outcomes, a failure flagged for its owner's review by its target and its class alone. Written from `skein/docs/design/draft/archive/fuzz-targets.md`, 6, as the run goal's request narrowed it (2026-12-05): a run makes no input of its own, and replays, minimises and keeps none (`skein/docs/design/draft/archive/fuzz-targets.status.md`). The targets and their checks are the worlds' (`skein/docs/foundation/testing-strategy.md`, 6; `skein/docs/design/net/http/testing.md`, 8; `skein/docs/design/oauth/issuer.md`, 9).
 
@@ -21,7 +21,7 @@ Provisional, 2026-12-05. `tools/fuzz/run` builds the fuzz targets the worlds hol
 - **`--seconds N`:** a positive integer, the bound on each of a target's two processes (section 4, steps 3 and 4), 60 by default.
 - **`--out DIR`:** absent or empty, and outside the checkout. By default a fresh `fabrig-fuzz-<UTC time>-<pid>` in the system's temporary directory (Python's `tempfile.gettempdir()`). The directory is printed first.
 - **The pin:** cargo-fuzz **0.13.2**, the release the machines' operator installed (2026-12-05): `cargo fuzz --version` prints `cargo-fuzz 0.13.2`. Another release is taken by changing this line and the command's one constant together.
-- **The toolchain** is the checkout's, the dated nightly of `rust-toolchain.toml`, with its `llvm-tools`: `llvm-profdata` and `llvm-cov` in its sysroot's `lib/rustlib/HOST/bin/`.
+- **The toolchain** is the checkout's, the dated nightly of `rust-toolchain.toml`, with its `llvm-tools`: `llvm-profdata` and `llvm-cov` in its sysroot's `lib/rustlib/HOST/bin/`. The command does not install dependencies; Cargo builds offline from the local cache.
 - **Refused, exit 2, before anything runs,** each with one line saying why:
   - an invalid invocation: an unknown option, a count that isn't a positive integer, a `--target` the table doesn't hold or names twice, a `--out` that exists and isn't empty, or that lies inside the checkout;
   - a table that fails its checks (section 3), naming the target and the check;
@@ -30,7 +30,7 @@ Provisional, 2026-12-05. `tools/fuzz/run` builds the fuzz targets the worlds hol
   - a checkout whose tracked files differ from its commit, since the report's figures are its commit's, as a campaign refuses one (`tools/tiers/campaign.md`, 2).
 - **Its commit** is the checkout's `HEAD`, read once before anything runs.
 - **An interruption** (SIGINT, SIGTERM or SIGHUP) stops the process running and ends the run (section 7).
-- **Nothing in the checkout.** Of cargo-fuzz's commands the run calls `cargo fuzz build` alone: `run` and `tmin` make `artifacts/<target>/` in the package, and `coverage` writes `coverage/<target>/` there. The run runs the built binaries itself, each in a work directory of its own under `--out`, with an `-artifact_prefix` there, since libFuzzer writes a failing input to its working directory otherwise. Its builds are in Cargo's target directory, which git ignores, as every build of the workspace is.
+- **Nothing in the checkout.** Of cargo-fuzz's commands the run calls `cargo fuzz build` alone: `run` and `tmin` make `artifacts/<target>/` in the package, and `coverage` writes `coverage/<target>/` there. The run runs the built binaries itself, each in a work directory of its own under `--out`, with an `-artifact_prefix` there. The run does not save failure artifacts or core dumps. Its builds are in Cargo's target directory, which git ignores, as every build of the workspace is.
 
 ## 3. The table
 
@@ -43,6 +43,8 @@ Provisional, 2026-12-05. `tools/fuzz/run` builds the fuzz targets the worlds hol
 - **`sources`:** the fuzzed crate's source directory, to which its coverage is restricted: `skein/crates/skein-http/src` for the HTTP targets, `skein/crates/skein-oauth-issuer/src` for the issuer's.
 
 **Its checks,** before anything runs: each key present, of its type, and no other; `package` a directory whose `Cargo.toml` has `[package.metadata] cargo-fuzz = true` and a `[[bin]]` named `name`; each glob of `seeds` naming at least one file; `lead` a non-negative integer; `sources` a directory. The command's tests hold the committed table to these, and to one more: every `[[bin]]` of every package with `cargo-fuzz = true` has its entry, so no target is left out of a run (section 8).
+
+Seeds must resolve to reviewed, committed regular files. Use only local test fixtures with no real endpoints or credentials. The HTTP selection uses local request, response and event fixtures and omits the capture and transcripts with real endpoints or redacted credential headers. The OAuth selection uses the issuer world's existing synthetic seeds. The ordinary suites keep their fixtures unchanged.
 
 ## 4. A run
 
@@ -62,7 +64,7 @@ Then each target, one at a time, in its work directory `work/<target>/` under `-
 - **libFuzzer's status lines** (`#N  INITED cov: N ft: N corp: N/Nb ...`): the last one's `cov` and `ft`, the target's coverage and feature counts.
 - **Its final stats** (`stat::number_of_executed_units: N`), the target's executions; without them, the last status line's `#N`.
 - **A failure's class,** from its output, the first of these that holds: `timeout` (`ERROR: libFuzzer: timeout`), `out-of-memory` (`ERROR: libFuzzer: out-of-memory`), `leak` (`ERROR: LeakSanitizer`), `memory` (`ERROR: AddressSanitizer`), `panic` (a line `thread '…' panicked at …`), and `crash` otherwise. The class is all the run takes from a failure's output.
-- **`llvm-cov export`'s file summaries,** for the files under the target's `sources`: their `functions`, `lines` and `regions`, each `count` and `covered`, summed into the target's totals.
+- **`llvm-cov export`'s file summaries,** for the files under the target's `sources`: their `functions`, `lines` and `regions`, each `count` and `covered`, summed into the target's totals without reporting file or function names. Invalid or missing coverage is a tool error, not zero coverage.
 
 ## 6. A failure, flagged
 
@@ -78,7 +80,7 @@ Then each target, one at a time, in its work directory `work/<target>/` under `-
 - **`fuzz.json`,** one object:
   - `commit`, `cargo_fuzz` (the pin) and `seconds`;
   - `targets`, one for each target ended, in the table's order: `package`, `name`; `outcome`, `passed`, `flagged` or `error`; `class`, a failure's (section 5) where flagged, else null; `seeds` (the corpus's `files` and `bytes`); `seconds` (its check's wall time, to a tenth), `executions`, `coverage` and `features` (section 5); `functions`, `lines` and `regions`, each `covered` and `total`, null where coverage wasn't measured; and `error`, null, or where a step failed to run, its `step` (`check`, `coverage`) and `returncode`, null where the process passed its seconds;
-  - `ended`: null, or where the run ended early, its `step` (`build` or `interrupted`), `package` (null where none), `returncode` and, for a build, `output`, its last 20 lines.
+  - `ended`: null, or where the run ended early, its `step` (`build` or `interrupted`), `package` (null where none), `returncode` and, for a build, `output`, up to the last 20 lines of non-sensitive build diagnostics. Reports never include input details or reproduction instructions.
 
   A count libFuzzer didn't print is null.
 - **`summary.txt`:** the same for a person to read: the commit, the pin and the seconds; for each target its outcome, counts and totals, a flagged target as `flagged for the owner's review: CLASS`; then the run's totals and where it ended early. Its layout is the code's.
