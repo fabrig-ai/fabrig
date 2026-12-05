@@ -152,17 +152,19 @@ desktop browsers are well supported (the user, 10-26).
 
 ### 5.1 What a story is
 
-- **Data, no code:** the deployment's document, which names the
-  scripted provider and the fakes' places, and no forge and no project,
-  which `StartPlayground` makes (`protocol/setup/playground.md`); the fake LLM's and
-  the fake forge's documents, in `temper-fake`'s form of a document of
-  its own (`protocol/setup/playground.md`), which hold the scripts and the
-  seeded repositories with their files, CI and cues; its pace; and a
-  description of what the visitor is expected to do, which the frame
-  shows. The description is the frame's, kept in
-  `temper-playground-page` beside the story's name, since the page links
-  no world; the rest is `temper-playground`'s, in its `stories/`, under
-  the story's name.
+- **One screenplay** (`temper-fake`'s `stories/whiteboard.json`): the
+  repository and issues, work and its dependencies, the acts and marks
+  of arrival, and the tours. `temper-fake` expands it into the checked
+  model and forge documents (`protocol/setup/playground.md`, 4 and 9).
+  The deployment names listeners and a scripted provider; it contains
+  no project or adopted forge. A story needs no generated files.
+- **The settings boundary:** the box and the browser worker carry the
+  screenplay. They give the engine the same typed story: project and
+  repository, ordered prelude, arrival marks and tour descriptions and
+  steps. It gets neither fake documents nor scripts. The same identity
+  names the seeded repository, the adoption and the playground read.
+  The page and the client do not link the screenplay. The old Widget
+  documents can still be used by tests that explicitly run that fixture.
 - **Exported for the tests that read them:** `temper_playground::stories`
   gives each story's documents (`stories::A`), and story A's model
   catalogue and kept log as consts of their own (section 9), so that a
@@ -181,28 +183,29 @@ desktop browsers are well supported (the user, 10-26).
   story again on a fresh world.
 - **Compiled into the worker's module:** nothing is fetched after the
   load.
-- **Checked as data** in the gate, as `temper-init`'s scripts are: each
-  cue matched apart, within the fakes' bounds; and walked whole
-  (section 9).
+- **Checked as data:** a cue matches its own brief apart from the
+  other briefs; a way's full chain expands, and both fake readers
+  admit the documents within their bounds. The shipped composition is
+  also walked through temper (section 9).
 
-### 5.2 The first: A
+### 5.2 Whiteboard
 
-- **The box's playground** (`protocol/setup/playground.md`): three
-  suggested requests. "Add CSV export to widget" starts a chat in
-  its own copy, which offers it as a change; the visitor accepts the
-  offer, and the change is edited, pushed, reviewed, passed by CI and
-  landed (`protocol/setup/playground.md`, 5); the dark theme and the empty search
-  are answered in text.
-- **One source for its scripts:** `temper-init`'s template, which the
-  box writes. The story is derived from it, its `otherwise` worded for
-  the browser (5.4), so the box and the browser tell one story, and the
-  ladder's rung A walks the same requests on real backends.
-
-Story A's documents give the scripted model a fixed 1200 ms before each
-reply's first piece and CI a fixed 4000 ms from a head's push to its
-verdict. These are the story's pace at 1×, so a person can follow the
-delegate's phases; the frame's speed changes how long the person waits
-(2026-11-04).
+- **One root commit, about sixty placeholder files and three issues**
+  from #12, in `playground/whiteboard`. A TypeScript canvas client and
+  Rust sync server give the agents something to read and edit; no code
+  in the seed is built or run. The fake owns each CI verdict.
+- **A project already at work:** seven pieces landed, three in flight,
+  one conflict question, four chats, the standing Triager and a brief.
+  The story makes them through ordinary admissions, work and landings
+  (the prelude in `protocol/setup/playground.md`, 2). The scripted
+  turns and CI of the history are immediate except for the cursor fix
+  and translations still in flight at arrival.
+- **Two requests for further work:** snap shapes to a grid in the pair
+  tour; add comments to boards in the milestone tour. The screenplay
+  carries both, with a reviewer asking for one change in the pair,
+  and concurrent goals, one repaired CI failure and a question in the
+  milestone. The story's delays belong to scripts and CI jobs, not
+  to a switch that slows down the whole world.
 
 ### 5.3 From the ladder
 
