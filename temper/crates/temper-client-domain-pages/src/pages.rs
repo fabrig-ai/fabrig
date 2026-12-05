@@ -109,7 +109,8 @@ pub struct Pages {
     decided: decided::Store,
     overturns: decided::Overturns,
     dial_writes: how::DialWrites,
-    limits_focus: u64,
+    reaches_focus_count: u64,
+    reaches_focus_for: Option<u32>,
     address: Address,
     landing: Option<Landing>,
     project: Option<u32>,
@@ -466,7 +467,8 @@ impl Pages {
             hand_area: None,
             overturns: decided::Overturns::new(),
             dial_writes: how::DialWrites::new(),
-            limits_focus: 0,
+            reaches_focus_count: 0,
+            reaches_focus_for: None,
             address: Address::Inbox { filter: crate::address::Filter::ALL },
             landing: None,
             project: None,
@@ -807,6 +809,11 @@ impl Pages {
         self.landing.is_some()
     }
     #[must_use]
+    pub fn pending_inbox_path(&self) -> Option<Box<[u8]>> {
+        let Some(Landing::Named { name, page }) = &self.landing else { return None };
+        page.pending_inbox_path(name)
+    }
+    #[must_use]
     pub const fn address(&self) -> &Address {
         &self.address
     }
@@ -1007,6 +1014,7 @@ fn step_with_approvals(
             }
         }
         Event::Left => {
+            pages.reaches_focus_for = None;
             work::expand::leave(pages, out);
             leave_work_reads(pages, out);
             launchpad::Kept::discard(pages, out);
@@ -2490,12 +2498,15 @@ fn contains(me: &Me, project: Option<u32>) -> bool {
     false
 }
 
-/// Resolve a parsed project name against the current identity; a name not listed opens the root's Home.
+/// Resolve a parsed project page against the current identity; a missing page opens the root's Home.
 #[must_use]
 pub fn resolve_name(me: &Me, name: &[u8], page: ProjectPage) -> Address {
-    match crate::address::project_named(me, name) {
-        Some(project) => page.at(project),
-        None => rail::root_home(Some(me)),
+    if let Some(project) = crate::address::project_named(me, name)
+        && let Some(address) = page.at(project)
+    {
+        address
+    } else {
+        rail::root_home(Some(me))
     }
 }
 
@@ -2561,6 +2572,11 @@ fn went(
         work::expand::leave(pages, out);
     }
     let changing = returned || pages.address != address;
+    if let Some(project) = pages.reaches_focus_for
+        && (returned || address != (Address::Settings { project }))
+    {
+        pages.reaches_focus_for = None;
+    }
     if changing {
         pages.chat_sheet = None;
     }

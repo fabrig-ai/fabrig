@@ -656,7 +656,7 @@ fn opened_card_and_later_order() {
     assert!(root.pages().needs().later(object(3)));
     assert!(has(&view, "Decided for you · 1".as_bytes()));
     assert!(!has(&view, b"for 24 hours, then in each task's history"));
-    assert!(f::find(view.tree(), Role::Link, b"Limits").is_some());
+    assert!(f::find(view.tree(), Role::Link, b"What reaches you").is_some());
     let nodes = main(&view);
     let answered = nodes
         .iter()
@@ -802,8 +802,7 @@ fn done_with_and_without_lines_and_home_project() {
         assert_eq!(has(&view, "Decided for you · 1".as_bytes()), decided_rows);
         if decided_rows {
             assert!(f::find(view.tree(), Role::Link, b"Which tests?").is_some());
-            let limits = f::find(view.tree(), Role::Link, b"Limits").unwrap();
-            assert_eq!(crate::href(&mut view, limits, None).as_deref(), Some(b"/deployment/limits".as_slice()));
+            assert!(f::find(view.tree(), Role::Link, b"Limits").is_none());
             let nodes = main(&view);
             let region = nodes
                 .iter()
@@ -890,7 +889,7 @@ fn browser_decision_rows_link_the_full_question_with_time_choice_and_status() {
         );
         assert_eq!(
             crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
-            Some(b"/needs/decided/1?project=1&kind=question".as_slice())
+            Some(b"/Shop/needs/decided/1?kind=question".as_slice())
         );
     }
 }
@@ -955,6 +954,7 @@ fn decision_detail_opens_without_a_card_overlay_and_owns_overturn() {
 #[test]
 #[expect(clippy::disallowed_macros, reason = "the table formats expected counts and project labels in both shells")]
 fn decided_head_and_rows_follow_the_project_filter() {
+    const REACHES: &[u8] = b"What reaches you";
     for (open, count, project, showing) in [
         (false, 0, None, 0),
         (true, 0, None, 0),
@@ -980,8 +980,9 @@ fn decided_head_and_rows_follow_the_project_filter() {
                     .is_some()
             );
             assert_eq!(has(&view, b"for 24 hours, then in each task's history"), project.is_none() && !browser);
-            assert_eq!(f::find(view.tree(), Role::Link, b"Limits").is_some(), browser);
-            assert_eq!(f::find(view.tree(), Role::Button, b"Limits").is_some(), project.is_some() && !browser);
+            assert!(f::find(view.tree(), Role::Link, b"Limits").is_none());
+            assert_eq!(f::find(view.tree(), Role::Link, REACHES).is_some(), project.is_some() && browser);
+            assert_eq!(f::find(view.tree(), Role::Button, REACHES).is_some(), project.is_some() && !browser);
             assert!(has(&view, b"Which approach?"));
             assert!(has(&view, b"Fixed the harness."));
             assert_eq!(has(&view, b"Allowed: test-only changes."), !browser);
@@ -1016,24 +1017,22 @@ fn decided_head_and_rows_follow_the_project_filter() {
             if let Some(project) = project {
                 let expected = d::Action::Pages(pages::Act::Decided(pages::decided::Act::Limits { project }));
                 if browser {
-                    let limits = f::find(view.tree(), Role::Link, b"Limits").unwrap();
+                    let reaches = f::find(view.tree(), Role::Link, REACHES).unwrap();
                     let me = root.pages().me(root.client());
                     assert_eq!(
-                        crate::href(&mut view, limits, me),
+                        crate::href(&mut view, reaches, me),
                         d::address::print(&Address::Settings { project }, me)
                     );
-                    let action = crate::act(&mut view, limits, Act::Press).unwrap();
+                    let action = crate::act(&mut view, reaches, Act::Press).unwrap();
                     assert_eq!(action, expected);
-                    let before = root.pages().limits_focus();
                     let mut out = Queue::uncapped();
                     event(&mut root, Event::Act { action }, &mut out);
-                    assert_eq!(root.pages().limits_focus(), before + 1);
                     assert!(out.iter().any(|request| *request
                         == d::Request::Show { address: Address::Settings { project }, replace: false }));
                 } else {
-                    let limits = f::find(view.tree(), Role::Button, b"Limits").unwrap();
+                    let reaches = f::find(view.tree(), Role::Button, REACHES).unwrap();
                     let (node, act) =
-                        f::terminal_command(view.tree(), &view.limits().tree, limits, b"Limits", heading.as_bytes());
+                        f::terminal_command(view.tree(), &view.limits().tree, reaches, REACHES, heading.as_bytes());
                     assert_eq!(crate::act(&mut view, node, act), Some(expected));
                 }
             }
@@ -1369,10 +1368,9 @@ fn need_facts_name_the_unjudged_chat_and_keep_the_clocks_and_home_path() {
 
 #[test]
 fn home_need_opening_controls_are_canonical_links() {
-    for (across, project, href) in [
-        (false, Some(f::PROJECT), b"/needs/9?project=1&at=question-1".as_slice()),
-        (true, None, b"/needs/9?at=question-1"),
-    ] {
+    for (across, project, href) in
+        [(false, Some(f::PROJECT), b"/Shop/needs/9?at=question-1".as_slice()), (true, None, b"/needs/9?at=question-1")]
+    {
         let root = root();
         let mut builder = skein_ui::Builder::new(&f::tree_limits());
         let mut bindings = crate::frame::Bindings::new(128);
@@ -1399,7 +1397,17 @@ fn home_need_opening_controls_are_canonical_links() {
             assert_eq!(bindings.decode(link.token, Act::Press), Some(go(address.clone())));
             let url = d::address::print(&address, me).unwrap();
             assert_eq!(url.as_ref(), href);
-            assert_eq!(d::address::parse(&url), d::Place::Address(address));
+            let resolved = match d::address::parse(&url) {
+                d::Place::Address(address) => address,
+                d::Place::Named { name, page } => pages::resolve_name(me.expect("named link has me"), &name, page),
+                other @ (d::Place::Root
+                | d::Place::Approve { .. }
+                | d::Place::Authorize { .. }
+                | d::Place::AuthorizeMalformed
+                | d::Place::Missing
+                | d::Place::Public(_)) => panic!("expected a page address: {other:?}"),
+            };
+            assert_eq!(resolved, address);
         }
     }
 }

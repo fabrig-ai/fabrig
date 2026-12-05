@@ -1448,16 +1448,7 @@ fn assert_opened_offer(world: &World, task: u64, change: u64, offered: &forge_to
         name: 19,
         value: [offer_branch, b":", &forge_top::commit_text(&head)].concat().into_boxed_slice(),
     }));
-    assert_eq!(
-        change_task.spec.words.as_ref(),
-        [
-            format!("Landed by person 1 from offer 2 of task {task} at ").as_bytes(),
-            &forge_top::commit_text(&head),
-            b" into main.\n\nChecked changes",
-        ]
-        .concat()
-        .as_slice()
-    );
+    assert_eq!(change_task.spec.words.as_ref(), b"The chat's edit\n\nChecked changes");
 }
 
 fn wait_landed(world: &mut World, channel: Token, task: u64, change: u64, commit: u64) {

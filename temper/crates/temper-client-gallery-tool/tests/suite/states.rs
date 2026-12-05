@@ -259,7 +259,7 @@ const NO_LATER: Part = Part::AbsentExact { role: Role::Button, name: "Later" };
 const NO_OVERTURN: Part = Part::Absent { role: Role::Button, name: "Overturn" };
 const NO_OVERLAY: Part = Part::NoRole { role: Role::Dialog };
 const ALL_NEEDS: Part = Part::Destination { name: "All projects · Needs you", href: "/needs" };
-const PROJECT_NEEDS: Part = Part::Destination { name: "fabrig · Needs you", href: "/needs?project=1" };
+const PROJECT_NEEDS: Part = Part::Destination { name: "fabrig · Needs you", href: "/fabrig/needs" };
 
 static HOLDS: [Holds; samples::N] = [
     Holds {
@@ -1755,8 +1755,9 @@ static HOLDS: [Holds; samples::N] = [
             },
             Part::Destination { name: LAST_NEED, href: "/needs/3?at=question-1" },
             Part::Named { role: Role::Region, name: "Decided for you · 2" },
-            Part::Destination { name: "Limits", href: "/deployment/limits" },
-            Part::Absent { role: Role::Button, name: "Limits" },
+            Part::Absent { role: Role::Link, name: "Limits" },
+            Part::Absent { role: Role::Link, name: "What reaches you" },
+            Part::Absent { role: Role::Button, name: "What reaches you" },
             Part::Named { role: Role::Text, name: "01:05" },
             Part::Named { role: Role::Text, name: "06:15" },
         ],
@@ -1771,16 +1772,16 @@ static HOLDS: [Holds; samples::N] = [
             Part::RowLinks {
                 style: look::DECISION_ROW,
                 links: &[
-                    ("Fix in jig’s store or in temper serve?", "/needs/decided/1?project=1"),
+                    ("Fix in jig’s store or in temper serve?", "/fabrig/needs/decided/1"),
                     (
                         "The welcome card says “Run on this machine”. Keep it, or “Set up here”?",
-                        "/needs/decided/4?project=1",
+                        "/fabrig/needs/decided/4",
                     ),
                 ],
             },
-            Part::Destination { name: LAST_NEED, href: "/needs/3?project=1&at=question-1" },
+            Part::Destination { name: LAST_NEED, href: "/fabrig/needs/3?at=question-1" },
             Part::Named { role: Role::Region, name: "Decided for you · 2" },
-            Part::Named { role: Role::Link, name: "Limits" },
+            Part::Destination { name: "What reaches you", href: "/fabrig/settings" },
             Part::Named { role: Role::Text, name: "01:05" },
             Part::Absent { role: Role::Text, name: "for 24 hours, then in each task's history" },
         ],
@@ -2257,9 +2258,9 @@ static HOLDS: [Holds; samples::N] = [
             Part::RowLinks {
                 style: look::NEED_ROW,
                 links: &[
-                    (FIRST_NEED, "/needs/1?project=1&at=question-1"),
-                    (LAST_NEED, "/needs/3?project=1&at=question-1"),
-                    (SECOND_NEED, "/needs/2?project=1&at=question-1"),
+                    (FIRST_NEED, "/fabrig/needs/1?at=question-1"),
+                    (LAST_NEED, "/fabrig/needs/3?at=question-1"),
+                    (SECOND_NEED, "/fabrig/needs/2?at=question-1"),
                 ],
             },
             Part::Text { text: "Later: it stays in Needs you, after the others." },
