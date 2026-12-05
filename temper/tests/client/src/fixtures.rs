@@ -1317,11 +1317,20 @@ fn make_goal(front: &mut Joint) -> u64 {
 fn make_goal_named(front: &mut Joint, key: [u8; 16], budget: Option<u64>) -> u64 {
     start_goal_with_words(front, key, budget, GOAL_BRIEF)
 }
-/// Keep the words of a goal from the retired start sheet verbatim.
+/// Keep the words of a goal from the retired start sheet verbatim in a world with the goal way.
 pub fn historical_goal(front: &mut Joint, words: &[u8]) -> u64 {
-    adopt_work_ways(front, false);
     start_goal_with_words(front, GOAL_KEY, None, words)
 }
+/// Start the goal-page story in its adopted way, keeping the supplied brief verbatim.
+pub fn draft_story_goal(front: &mut Joint, words: &[u8]) -> u64 {
+    let mut start = work_ways::start_request(GOAL_PROJECT, b"goal", words);
+    start.values.budget = Some(jig_domain_people::TemplateBudget::AsAllowed { cap: Some(100) });
+    start.values.priority = Some(0);
+    work_ways::send_start(&mut front.engine, GOAL_REPLY, [58; 16], start);
+    front.engine.settle();
+    work_ways::started(&front.engine, GOAL_REPLY, b"goal")
+}
+
 fn start_goal_with_words(front: &mut Joint, key: [u8; 16], budget: Option<u64>, words: &[u8]) -> u64 {
     let mut start = work_ways::start_request(GOAL_PROJECT, b"goal", words);
     start.values.budget = budget.map(jig_domain_people::TemplateBudget::Amount);

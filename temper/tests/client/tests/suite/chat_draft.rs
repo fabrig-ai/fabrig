@@ -74,7 +74,7 @@ fn opened() -> (Joint, u64, Probe) {
 fn opened_with_goal(goal: bool) -> (Joint, u64, Probe) {
     let mut front = Joint::with_chat_draft(fixtures::SEED, limits());
     let task = if goal {
-        fixtures::adopt_change_repository(&mut front);
+        fixtures::adopt_work_ways(&mut front, false);
         let intent = front.engine.chat_ask(PROJECT, b"Write beside us");
         let project = intent.project();
         let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -293,33 +293,10 @@ fn follow_draft(front: &mut Joint, probe: &mut Probe, file: &str, chat: u64) {
     assert_eq!(probe.0.person().pages().address(), &fixtures::chat_page(chat));
 }
 
-fn older_goal(front: &mut Joint, words: &[u8]) -> u64 {
-    use jig_domain_contract::{
-        ops::{Batch, Op},
-        requests::ApplicationScope,
-    };
-    use jig_domain_people as people;
-    use temper_client_world::front::account_acts::party_ask;
-
-    let Some(Op::Create { batch: Batch::People(mut batch) }) =
-        front.engine.chat_ask(PROJECT, words).ops.into_boxed().into_iter().next()
-    else {
-        panic!("a goal fixture");
-    };
-    batch[0].tracked = Some(0);
-    batch[0].label = 2;
-    batch[0].flags.conversation = false;
-    batch[0].flags.listed = true;
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
-    let ask = people::PartyIntent::one(ApplicationScope::Project(PROJECT), Op::Create { batch: Batch::People(batch) });
-    let people::Outcome::Created { first, .. } = party_ask(front, 58, ask) else { panic!("older goal created") };
-    first
-}
-
 #[test]
 fn an_older_goals_page_still_names_its_draft_and_chat() {
     let (mut front, _, mut probe) = opened_with_goal(true);
-    let goal = older_goal(&mut front, b"Away\n\nBuild away.md.\nDraft: away.md\nChat: T4");
+    let goal = fixtures::draft_story_goal(&mut front, b"Away\n\nBuild away.md.\nDraft: away.md\nChat: T4");
     Temper::step(&mut probe.0, &env(), Temper::went(fixtures::task_page(goal)), &mut probe.1);
     pump(&mut front, &mut probe);
     follow_draft(&mut front, &mut probe, "away.md", 4);
@@ -328,7 +305,7 @@ fn an_older_goals_page_still_names_its_draft_and_chat() {
 #[test]
 fn a_goal_asks_its_person_and_the_answer_under_needs_you_wakes_it() {
     let (mut front, _, mut probe) = opened_with_goal(true);
-    let goal = older_goal(&mut front, b"Ask the person which colour.");
+    let goal = fixtures::draft_story_goal(&mut front, b"Ask the person which colour.");
     // Creation can settle before the placement timer assigns the goal to the worker.
     front.engine.settle();
     answer_person_task(&mut front, goal, &mut probe);

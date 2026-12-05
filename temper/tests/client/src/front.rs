@@ -969,10 +969,13 @@ impl Joint {
                     template.deadline = jig_domain_people::TemplateDeadline::None;
                 }
             }
+            config.core.defaults.charters[0].name = Some(b"scripted".as_slice().into());
+            fixtures::add_gathering_shape(&mut config);
             config
         });
         // The chat snapshot includes its instructions, goal line and provenance.
         let mut engine_limits = engine_limits();
+        fixtures::work_recipe_limits(&mut engine_limits);
         // One slot for the chat and one for its goal.
         engine_limits.fleet.slots = 2;
         // The chat, its goal and one person answer; charter and role executors.
