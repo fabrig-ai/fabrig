@@ -1,4 +1,5 @@
 //! Playground acts and restart reset (temper/docs/design/protocol/setup/playground.md).
+mod arrival;
 pub(crate) mod history;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
@@ -277,6 +278,10 @@ fn read_playground(d: &Driver, sign_in: u64, demo: &Demo) -> temper_client_proto
 }
 
 fn seeded_peer(story: &Story) -> ForgeStand {
+    seeded_peer_with_branches(story, None)
+}
+
+fn seeded_peer_with_branches(story: &Story, branches: Option<u32>) -> ForgeStand {
     use skein_fake_forge_domain::api as fake;
     use temper_forge_setup::{machine::BoxKind, setup::Mode, setup_file};
     let directories = jig_protocol_config::Directories::working();
@@ -287,7 +292,7 @@ fn seeded_peer(story: &Story) -> ForgeStand {
     let mut full = entry.owner.into_vec();
     full.push(b'/');
     full.extend_from_slice(&repository.name);
-    ForgeStand::with_setup(Box::new([fake::Setup {
+    let setup = Box::new([fake::Setup {
         id: 2,
         name: full.into_boxed_slice(),
         default: repository.landing.clone(),
@@ -308,7 +313,11 @@ fn seeded_peer(story: &Story) -> ForgeStand {
         },
         protection: None,
         hooked: false,
-    }]))
+    }]);
+    match branches {
+        Some(branches) => ForgeStand::with_setup_and_branches(setup, branches),
+        None => ForgeStand::with_setup(setup),
+    }
 }
 
 #[test]

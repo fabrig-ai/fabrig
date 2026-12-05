@@ -153,6 +153,7 @@ pub struct Domain {
     pub(crate) application_carried: Option<jig_domain_core::Carried>,
     pub(crate) application_playground: Option<crate::route::playground::Context>,
     pub(crate) playground_history: Option<crate::route::playground::History>,
+    pub(crate) playground_arrival_read: Option<crate::route::playground::arrival::Flight>,
     pub(crate) playground_calls: temper_engine_domain_settings::playground::Calls,
     pub(crate) history_reads: Map<u64, (ReplyTo, u64, forge::history::Query)>,
     pub(crate) next_history_read: u64,
@@ -906,6 +907,7 @@ impl Domain {
             application_carried: None,
             application_playground: None,
             playground_history: None,
+            playground_arrival_read: None,
             playground_calls: temper_engine_domain_settings::playground::Calls::new(limits.forge.applications),
             history_reads: Map::with_capacity(limits.fleet.calls),
             next_history_read: 0,
@@ -1115,6 +1117,7 @@ impl Domain {
             && self.forge_reading.is_empty()
             && self.catch_up.is_empty()
             && self.status_reading.is_empty()
+            && self.playground_arrival_read.is_none()
             && self.forge.briefs_idle()
             && self.host_calls.renders_empty()
             && self.host_calls.jig_empty()

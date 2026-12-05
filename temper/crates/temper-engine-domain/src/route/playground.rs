@@ -2,15 +2,14 @@
 use super::{Decision, Delivery, Domain, Env, Limits, Work, applications, core, emit, forge, people};
 use alloc::boxed::Box;
 
+pub(crate) mod arrival;
 mod prelude;
 use jig_domain_contract::{
     ops::{Act, Actor, Op},
     requests::ApplicationScope,
 };
 use jig_domain_core::engine::application;
-#[expect(unused_imports, reason = "the arrival observer uses this seam after the prelude")]
-pub(crate) use prelude::ArrivalAttempt;
-pub(crate) use prelude::History;
+pub(crate) use prelude::{ArrivalAttempt, History};
 pub(crate) use prelude::{arrived, arriving};
 use skein_lib::{ReplyTo, Token};
 
@@ -262,7 +261,7 @@ pub(crate) fn applied(domain: &mut Domain, token: Token, answer: Option<forge::A
     }
 }
 
-pub(crate) fn advance(domain: &mut Domain, env: &Env<Limits>) -> bool {
+pub(crate) fn advance(domain: &mut Domain, env: &Env<Limits>, decision: &Decision) -> bool {
     if let Some(start) = domain.playground_calls.start()
         && Some(start.request) != domain.forge.playground_request()
     {
@@ -270,7 +269,9 @@ pub(crate) fn advance(domain: &mut Domain, env: &Env<Limits>) -> bool {
         domain.playground_history = None;
         return false;
     }
-    !domain.stopping && !domain.settling.active() && prelude::advance(domain, env)
+    !domain.stopping
+        && !domain.settling.active()
+        && (prelude::advance(domain, env) || decision.write_free() && arrival::advance(domain, env))
 }
 
 pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, request: Token, success: bool) {

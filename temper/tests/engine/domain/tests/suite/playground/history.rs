@@ -4,7 +4,7 @@ use forge::playground_story::Act;
 use jig_domain_tasks as tasks;
 use temper_engine_domain_world::{forge_routes::World, starting, stock};
 
-fn history_driver(demo: &Demo) -> (Driver, u64) {
+pub(super) fn history_driver(demo: &Demo) -> (Driver, u64) {
     let limits = temper_engine_domain_world::forge_routes::box_limits();
     let stock = starting::stock_defaults();
     let world = World::configured_stock_limits(&stock, &stock::box_model(), &limits);
@@ -136,7 +136,7 @@ fn playground_history_admits_both_chats_then_binds_the_standing_offers_receipts(
     assert!(d.root.test_playground_receipt(b"copy").is_none());
     assert_eq!(d.root.forge().dismissals(1).as_ref(), [forge::PersonFact::Ways { project }]);
 
-    make_offer(&mut d, chat);
+    make_offer(&mut d, chat, b"Prepare the draft.", 2);
     let work = d.root.test_playground_receipt(b"milestone").expect("milestone receipt");
     let first = from_words(&d, project, b"First goal");
     let second = from_words(&d, project, b"Second goal");
@@ -166,23 +166,30 @@ fn playground_history_admits_both_chats_then_binds_the_standing_offers_receipts(
     end(&mut d, sign_in);
 }
 
-fn make_offer(d: &mut Driver, chat: u64) {
-    use skein_forge::api::{Answer, Read};
+pub(super) const CHANNEL: Token = Token::new(7);
+
+pub(super) fn connect_worker(d: &mut Driver, slots: u32) {
     use temper_engine_domain_world::protocol;
-    use temper_protocol_worker_wire::v1::{self as w, Record};
-    const CHANNEL: Token = Token::new(7);
     let model = stock::box_model();
     let mut bounds = jig_test_profile::fixtures::bounds();
     bounds.turns = 800;
     bounds.time = Duration::from_secs(28_800);
+    bounds.message_bytes = d.env.limits.tasks.result_bytes.max(d.env.limits.tasks.message_bytes);
+    bounds.inbox = d.env.limits.tasks.run_inbox;
     bounds.endpoints = Box::new([jig_domain_link::EndpointBound {
         endpoint: model.endpoint,
         window: model.window,
         output: model.output,
     }]);
     d.send(engine::Event::Credential { number: 1, generation: 1, valid: Duration::from_secs(60) });
-    d.send(protocol::hello_with(CHANNEL, 0, 2, bounds, Box::new([])));
+    d.send(protocol::hello_with(CHANNEL, 0, slots, bounds, Box::new([])));
     d.settle();
+}
+
+pub(super) fn make_offer(d: &mut Driver, chat: u64, first_words: &[u8], slots: u32) {
+    use skein_forge::api::{Answer, Read};
+    use temper_protocol_worker_wire::v1::{self as w, Record};
+    connect_worker(d, slots);
     let run = d
         .delivered
         .iter()
@@ -204,7 +211,7 @@ fn make_offer(d: &mut Driver, chat: u64) {
             title: b"First goal".as_slice().into(),
             after: skein_lib::List::with_capacity(0),
             budget: Some(20),
-            words: b"Prepare the draft.".as_slice().into(),
+            words: first_words.into(),
             line: 3,
             budget_line: Some(4),
         },

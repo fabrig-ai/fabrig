@@ -310,7 +310,8 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             domain.durable_commit = number;
             let filled =
                 crate::engine::step(&mut domain.engine, env, core::Event::Store(store::In::Fill { bytes: fill }));
-            if !filled.is_empty() {
+            // Arrival reads only durable facts; this commit may supply its last mark.
+            if !filled.is_empty() || playground::arriving(domain).is_some() {
                 let mut decision = load_decision(domain, &env.limits);
                 route_engine_requests(domain, env, &mut decision, filled);
                 route_into(domain, env, &mut decision);
@@ -659,7 +660,8 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             return;
         }
         let Some(work) = domain.work.pop() else {
-            if domain.ready() && (forge_route::form_landings(domain, env) || playground::advance(domain, env)) {
+            if domain.ready() && (forge_route::form_landings(domain, env) || playground::advance(domain, env, decision))
+            {
                 continue;
             }
             break;

@@ -13,6 +13,7 @@ pub(crate) struct History {
     attempt: ArrivalAttempt,
     next: usize,
     stage: Stage,
+    pub(super) observation: super::arrival::Observation,
 }
 
 #[derive(Hash, Debug)]
@@ -36,6 +37,8 @@ impl ArrivalAttempt {
 enum Stage {
     Ways,
     Acknowledging,
+    Baseline,
+    Baselining,
     Ready,
     Acting,
     SetTriager(u64),
@@ -56,6 +59,7 @@ pub(super) fn adopted(domain: &mut Domain) {
         },
         next: 0,
         stage: Stage::Ways,
+        observation: super::arrival::Observation::new(),
     });
     domain.work.push(Work::Forge(forge::Event::PlaygroundAdopted { request: start.request }));
 }
@@ -97,6 +101,7 @@ fn refuse(domain: &mut Domain) {
     let history = domain.playground_history.as_ref().expect("active history");
     let act = match history.stage {
         Stage::Ways | Stage::Acknowledging => b"keep-ways".as_slice(),
+        Stage::Baseline | Stage::Baselining => b"brief-baseline".as_slice(),
         Stage::Ready | Stage::Acting | Stage::SetTriager(_) | Stage::SettingTriager(_) | Stage::Arrival => {
             name(story(domain).prelude.get(history.next).expect("refused act"))
         }
@@ -135,6 +140,10 @@ pub(super) fn advance(domain: &mut Domain, env: &Env<Limits>) -> bool {
                 true
             }
         },
+        Stage::Baseline => {
+            begin(domain, Stage::Baselining, Application::Looked { project, act: forge::LookAct::Read });
+            true
+        }
         Stage::Ready => {
             if let Some(act) = story(domain).prelude.get(history.next) {
                 advance_act(domain, env, act.clone())
@@ -151,7 +160,7 @@ pub(super) fn advance(domain: &mut Domain, env: &Env<Limits>) -> bool {
             person::set_triager(domain, project, task);
             true
         }
-        Stage::Acknowledging | Stage::Acting | Stage::SettingTriager(_) | Stage::Arrival => false,
+        Stage::Acknowledging | Stage::Baselining | Stage::Acting | Stage::SettingTriager(_) | Stage::Arrival => false,
     }
 }
 
@@ -236,15 +245,23 @@ fn signer(domain: &mut Domain, stage: Stage) -> (skein_lib::ReplyTo, u64, [u8; 1
     let index = u64::try_from(history.next).expect("act index").to_be_bytes();
     let purpose = match stage {
         Stage::Acknowledging => b"prelude-ways".as_slice(),
+        Stage::Baselining => b"prelude-brief-baseline",
+        Stage::Arrival => b"prelude-brief-refresh",
         Stage::Acting => b"prelude-act\0",
         Stage::SettingTriager(_) => b"prelude-triager\0",
-        Stage::Ways | Stage::Ready | Stage::SetTriager(_) | Stage::Arrival => unreachable!("an admission's stage"),
+        Stage::Ways | Stage::Baseline | Stage::Ready | Stage::SetTriager(_) => {
+            unreachable!("an admission's stage")
+        }
     };
     let project = history.attempt.project;
     let sign_in = history.attempt.sign_in;
     let original = domain.playground_calls.start().expect("start signer").signer.key;
     let key = key(original, &bytes::concat(&[purpose, &index]));
     (reply_to(domain, Reply::Prelude), sign_in, key, project)
+}
+
+pub(super) fn refresh(domain: &mut Domain, project: u32) {
+    begin(domain, Stage::Arrival, Application::Looked { project, act: forge::LookAct::Refresh });
 }
 
 fn begin(domain: &mut Domain, stage: Stage, request: Application) {
@@ -268,7 +285,18 @@ pub(super) fn application(domain: &mut Domain, answer: Option<forge::Answered>) 
     if history.stage == Stage::Acknowledging
         && let Some(forge::Answered::Dismiss(forge::DismissAnswer::Dismissed)) = answer
     {
+        let next = if story(domain).arrival.brief { Stage::Baseline } else { Stage::Ready };
+        domain.playground_history.as_mut().expect("active history").stage = next;
+        return;
+    }
+    if history.stage == Stage::Baselining
+        && let Some(forge::Answered::Looked(forge::LookedAnswer::Looked)) = answer
+    {
         domain.playground_history.as_mut().expect("active history").stage = Stage::Ready;
+        return;
+    }
+    if history.stage == Stage::Arrival {
+        // Refresh is an ordinary request; only its committed status report can satisfy the mark.
         return;
     }
     if history.stage == Stage::Acting {

@@ -108,6 +108,19 @@ impl Members {
 }
 
 impl Domain {
+    /// Whether this change has a live turn in its queue or a place in a live train.
+    #[must_use]
+    pub fn change_landing_in_flight(&self, task: u64) -> bool {
+        let Some(row) = self.changes.get(&task) else { return false };
+        if row.terminal() || row.ending.is_some() {
+            return false;
+        }
+        if let temper_engine_domain_forge_change::State::Held { .. } = row.change.state {
+            return false;
+        }
+        crate::domain::owns_turn(row) || self.landing_of(task).is_some()
+    }
+
     pub(crate) fn changes_view(&self, project: u32, now: Wall, limits: &Limits) -> Option<ChangesView> {
         let branches = self.queue_branches(project, limits)?;
         let home_branch = self.changes_home(project);
