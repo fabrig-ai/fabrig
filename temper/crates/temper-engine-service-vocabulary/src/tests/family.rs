@@ -3236,6 +3236,7 @@ fn catching_up_translates_all_counts_and_its_end_on_both_documents() {
             landed_more: 0,
             landed_default: Box::new([]),
             landed_default_more: 0,
+            landed_signoffs: None,
             attending: Box::new([]),
             attending_more: 0,
         };
@@ -3267,6 +3268,7 @@ fn changes_document_encodes_and_decodes() {
             default_branch: true,
         }]),
         landed_default_more: 2,
+        landed_signoffs: None,
         project: 7,
         landing: Box::from(b"main".as_slice()),
         more: 3,
@@ -3965,10 +3967,17 @@ fn worst_changes_document(limits: &crate::limits::Limits) -> forge::Document {
         row.task = 1_000 + u64::from(task);
         landed_default.push(row).unwrap();
     }
+    let mut signoffs = List::with_capacity(limits.forge.changes_landed);
+    for row in &landed {
+        signoffs
+            .push(forge::ChangesSignOff { task: row.task, at: row.at, signed: Box::new([1; forge::SIGN_OFFS]) })
+            .unwrap();
+    }
     forge::Document::Changes(forge::ChangesView {
         catching_up: None,
         landed_default: landed_default.into_boxed(),
         landed_default_more: 0,
+        landed_signoffs: Some(forge::ChangesSignOffHistory { rows: signoffs.into_boxed(), more: 0 }),
         project: 1,
         landing: repeated(b'b', limits.forge.name_bytes),
         queues: queues.into_boxed(),
@@ -3989,11 +3998,13 @@ fn the_worst_small_changes_document_fits_its_decision() {
     let bytes_per_landed = size_of::<forge::ChangesLanded>()
         + 4 * forge::LOGGED_TITLE_BYTES
         + forge::SIGN_OFFS * (size_of::<forge::ChangesSigned>() + 256);
+    let bytes_per_signoff = size_of::<forge::ChangesSignOff>() + forge::SIGN_OFFS * size_of::<u64>();
     assert_eq!(
         bytes,
         204_312
             + usize::try_from(limits.forge.changes_landed_default - limits.forge.changes_landed).unwrap()
                 * bytes_per_landed
+            + usize::try_from(limits.forge.changes_landed).unwrap() * bytes_per_signoff
     );
     assert!(
         bytes <= usize::try_from(limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)).unwrap(),
@@ -4014,6 +4025,9 @@ fn the_worst_small_changes_document_fits_its_decision() {
     assert_eq!(got.landed.len(), limits.forge.changes_landed);
     assert_eq!(got.landed_default.len(), limits.forge.changes_landed_default);
     assert_eq!(got.landed_default.last().unwrap().task, 999 + u64::from(limits.forge.changes_landed_default));
+    let history = got.landed_signoffs.unwrap();
+    assert_eq!(history.rows.len(), limits.forge.changes_landed);
+    assert_eq!(history.rows.last().unwrap().signed.as_slice(), &[1; forge::SIGN_OFFS]);
 }
 
 #[test]
@@ -5403,6 +5417,7 @@ fn landed_sign_offs_reach_the_clients_typed_changes_rows() {
         landed_more: 0,
         landed_default: Box::new([row]),
         landed_default_more: 0,
+        landed_signoffs: None,
         attending: Box::new([]),
         attending_more: 0,
     });

@@ -366,6 +366,7 @@ fn populate_page(
                         catching_up: None,
                         landed_default: landed.clone(),
                         landed_default_more: 0,
+                        landed_signoffs: None,
                         project: subject.project,
                         landing: b"main".as_slice().into(),
                         queues,

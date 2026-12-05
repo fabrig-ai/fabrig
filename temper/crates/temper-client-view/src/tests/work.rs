@@ -293,6 +293,7 @@ fn work_changes(full: bool) -> w::ChangesPanel {
         catching_up: None,
         landed_default: landed.clone(),
         landed_default_more: 0,
+        landed_signoffs: None,
         project: f::PROJECT,
         landing: b"main".as_slice().into(),
         queues: list(&[w::ChangesQueue {

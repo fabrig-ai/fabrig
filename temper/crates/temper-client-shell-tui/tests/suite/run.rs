@@ -1127,6 +1127,7 @@ impl CommittedChat {
                 more: 0,
                 landed_default: landed.clone(),
                 landed_default_more: 0,
+                landed_signoffs: None,
                 landed,
                 landed_more: 0,
                 attending: skein_lib::List::with_capacity(0),

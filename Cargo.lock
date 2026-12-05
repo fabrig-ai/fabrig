@@ -6267,6 +6267,7 @@ dependencies = [
  "temper-client-protocol-wire",
  "temper-engine-domain-forge",
  "temper-engine-domain-translate",
+ "temper-engine-service-vocabulary",
  "temper-engine-smith",
  "temper-fixtures",
  "temper-limits-fixtures",

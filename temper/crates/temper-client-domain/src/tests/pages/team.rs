@@ -1459,6 +1459,7 @@ pub(super) fn changes(rows: &[w::ChangesLanded], more: u32) -> w::ChangesPanel {
         landed_more: 0,
         landed_default: List::from_boxed(rows.into()),
         landed_default_more: more,
+        landed_signoffs: None,
         attending: List::with_capacity(0),
         attending_more: 0,
     }
@@ -1496,7 +1497,9 @@ fn signoffs_count_distinct_changes_in_the_week_with_a_floor_only_when_cut_inside
             "Signed one last week.",
         ),
     ] {
-        let panel = changes(&rows, more);
+        // The earlier layout supplies landed_default and defaults landed_signoffs to none.
+        let bytes = wire::changes_panel(&changes(&rows, more));
+        let panel = wire::decode_changes_panel(&bytes, &w::CEILINGS).unwrap();
         let facts = team::gather(&document, YOU, None, &[], Some(&panel), WALL);
         let parts = team::parts(&facts);
         assert_eq!(parts.signed(YOU), Some(reader.as_bytes()));
@@ -1523,6 +1526,88 @@ fn signoffs_count_distinct_changes_in_the_week_with_a_floor_only_when_cut_inside
         facts.people.get_mut(9).unwrap().signed = Some(team::Signed { count, floor });
         assert_eq!(team::parts(&facts).signed(10).unwrap_or(b""), expected.as_bytes());
     }
+}
+
+#[test]
+fn empty_weekly_signoffs_do_not_fall_back() {
+    const LEGACY_LANDING: u64 = 10;
+    let mut panel = changes(&[landing(LEGACY_LANDING, WALL.as_nanos(), &[SAM])], 1);
+    panel.landed_signoffs = Some(w::ChangesSignOffHistory { rows: List::with_capacity(0), more: 0 });
+    let document = read_people(&[YOU, SAM]);
+    let facts = team::gather(&document, YOU, None, &[], Some(&panel), WALL);
+    assert_eq!(team::parts(&facts).signed(SAM), None);
+}
+
+fn weekly_changes_from_forge() -> Box<[u8]> {
+    use jig_domain_contract::requests::ApplicationScope;
+    use temper_engine_domain_forge as forge;
+    use temper_engine_service_vocabulary::{family, forges::Forges};
+    use temper_limits_fixtures::{small, start_forge};
+
+    const MAIN_OLDEST: u64 = 10;
+    const MAIN_WEEK: u64 = 11;
+    const MAIN_RECENT: u64 = 12;
+    const GOAL_RECENT: u64 = 13;
+    const OLDEST_AT: u64 = WALL.as_nanos() - 3 * DAY;
+    const WEEK_AT: u64 = WALL.as_nanos() - 2 * DAY;
+    const RECENT_AT: u64 = WALL.as_nanos() - DAY;
+    const KEPT_ROWS: u32 = 2;
+    let mut limits = small().forge;
+    limits.changes_landed = KEPT_ROWS;
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: WALL, limits };
+    let mut home = start_forge::repository();
+    home.project = PROJECT;
+    home.home = true;
+    let mut forge = forge::Domain::new(
+        &env.limits,
+        YOU,
+        forge::Config { namespace: b"team".as_slice().into(), writers: Box::default(), push: None },
+        &[],
+        &start_forge::configured_forges(),
+        false,
+    )
+    .unwrap();
+    let mut landings = List::with_capacity(KEPT_ROWS + 2); // One cut main row and one on the goal branch.
+    for (task, branch, at, marker) in [
+        (MAIN_OLDEST, b"main".as_slice(), OLDEST_AT, 1),
+        (MAIN_WEEK, b"main", WEEK_AT, 2),
+        (MAIN_RECENT, b"main", RECENT_AT, 3),
+        (GOAL_RECENT, b"goal/7", WALL.as_nanos(), 4),
+    ] {
+        let commit = [marker; 32];
+        let signer = if task == GOAL_RECENT { YOU } else { SAM };
+        landings
+            .push(forge::LoggedLanding {
+                commit,
+                branch: branch.into(),
+                at: Wall::from_nanos(at),
+                changes: Box::new([forge::LoggedChange {
+                    task,
+                    title: b"Change".as_slice().into(),
+                    signed: Box::new([forge::SignOff { person: signer, head: commit, at: Wall::EPOCH }]),
+                    fixes: Box::default(),
+                    pull: None,
+                    goal: None,
+                    milestone: None,
+                    person: None,
+                    goal_title: None,
+                    draft: None,
+                }]),
+                tiers: Box::default(),
+                checks: None,
+            })
+            .unwrap();
+    }
+    let log = forge::LandingLog { repository: home.provider, landings: landings.into_boxed(), recent_main: None };
+    forge.restore_begin(env.wall);
+    let mut out = Queue::uncapped();
+    for record in [forge::Stored::Repository(home), forge::Stored::LandingLog(log)] {
+        forge::step(&mut forge, &env, forge::Event::Restore { record }, &mut out);
+    }
+    let document = forge
+        .document(forge::changes_subject(PROJECT), ApplicationScope::Project(PROJECT), YOU, env.wall, &env.limits)
+        .unwrap();
+    family::document(document, &Forges::with_capacity(0), &w::CEILINGS).unwrap()
 }
 
 #[test]
@@ -1559,26 +1644,24 @@ fn team_watches_signoffs_delivers_counts_and_closes_the_watch_on_leaving() {
         }
     }
     feed(&mut f, Feed::Project(Box::new(read_people(&[YOU, SAM]))));
-    let panel = changes(&[landing(1, fixtures::NOW.as_nanos(), &[SAM])], 0);
+    let bytes = weekly_changes_from_forge();
     client(
         &mut f,
         jig_client::Event::Up {
             up: jig_client::Up::FamilyDelivered {
                 watch: watch.unwrap(),
-                record: jig_client::Family {
-                    family: wire::FORGE,
-                    version: wire::CLIENT_VERSION,
-                    bytes: wire::changes_panel(&panel),
-                },
+                record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
                 digest: [0; 32],
             },
         },
     );
     page(&mut f, Event::Told { told: Told::Changed { handle } });
-    let team::Shown::Read(facts) = team::shown_at(&f.root, PROJECT, fixtures::NOW) else { panic!("people read") };
-    assert_eq!(team::parts(&facts).signed(SAM), Some(b"Signed one last week.".as_slice()));
+    let team::Shown::Read(facts) = team::shown_at(&f.root, PROJECT, WALL) else { panic!("people read") };
+    let parts = team::parts(&facts);
+    assert_eq!(parts.signed(SAM), Some(b"Signed 2+ last week.".as_slice()));
+    assert_eq!(parts.signed(YOU), None, "a goal-branch sign-off is not counted");
     page(&mut f, Event::Told { told: Told::Ended { handle, why: jig_client::Why::Unknown } });
-    let team::Shown::Read(facts) = team::shown_at(&f.root, PROJECT, fixtures::NOW) else { panic!("people stay read") };
+    let team::Shown::Read(facts) = team::shown_at(&f.root, PROJECT, WALL) else { panic!("people stay read") };
     assert!(team::parts(&facts).signed.is_empty(), "failed changes do not claim counts");
     out = Queue::uncapped();
     pages::step(

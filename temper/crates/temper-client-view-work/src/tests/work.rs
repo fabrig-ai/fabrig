@@ -307,6 +307,7 @@ impl Fixture {
             catching_up: None,
             landed_default: landed.clone(),
             landed_default_more: 0,
+            landed_signoffs: None,
             project: f::PROJECT,
             landing: b"main".as_slice().into(),
             queues: list(&[w::ChangesQueue {
@@ -474,6 +475,7 @@ fn landed_this_week_names_the_goal_once_at_its_main_commit() {
         landed_more: 0,
         landed_default: list(&[landing]),
         landed_default_more: 0,
+        landed_signoffs: None,
         attending: List::with_capacity(0),
         attending_more: 0,
     };
@@ -878,6 +880,7 @@ fn send_panel(page: &mut Fixture, queued: &[w::ChangesQueued], landed: &[w::Chan
         more: 0,
         landed_more: 0,
         landed_default_more: 0,
+        landed_signoffs: None,
         queues: list(&[w::ChangesQueue {
             waiting: 0,
             home: false,

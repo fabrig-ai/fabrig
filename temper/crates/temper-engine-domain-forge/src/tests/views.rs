@@ -818,6 +818,7 @@ fn changes_owned_bytes_charges_every_field() {
             default_branch: true,
         }]),
         landed_default_more: 0,
+        landed_signoffs: None,
         project: PROJECT,
         landing: Box::from(b"main".as_slice()),
         more: 3,
@@ -985,6 +986,52 @@ fn changes_history_keeps_default_landings_apart_with_their_commit_and_branch_kin
     );
     assert_eq!(got.landed_default_more, 1);
     assert_eq!(got.landing.as_ref(), b"main", "a push without changes still names the latest branch");
+}
+
+#[test]
+fn signoff_history_keeps_older_main_members_and_counts_its_cut() {
+    const DAY: u64 = 86_400_000_000_000;
+    const NOW: u64 = 10 * DAY;
+    const SIGNER: u64 = 31;
+    const OTHER_SIGNER: u64 = 32;
+    const SHOWN: u32 = 2;
+    let mut d = changes_setup(&[]);
+    let mut older_main = logged(SECOND, 2, NOW - 2 * DAY, b"main");
+    older_main.changes[0].signed = Box::new([
+        SignOff { person: SIGNER, head: [2; 32], at: Wall::EPOCH },
+        SignOff { person: OTHER_SIGNER, head: [2; 32], at: Wall::EPOCH },
+    ]);
+    log(
+        &mut d,
+        REPO,
+        Box::new([
+            logged(fixtures::CHANGE, 1, NOW - 3 * DAY, b"main"),
+            older_main,
+            logged(THIRD, 3, NOW - DAY, b"main"),
+            logged(FOURTH, 4, NOW, b"goal/7"),
+        ]),
+    );
+    let limits = Limits { changes_landed: SHOWN, ..LIMITS };
+    let got = d.changes_view(PROJECT, Wall::from_nanos(NOW), &limits).unwrap();
+    let [goal, main] = got.landed.as_ref() else { panic!("two landings across branches") };
+    assert_eq!((goal.task, main.task), (FOURTH, THIRD));
+    let [recent] = got.landed_default.as_ref() else { panic!("one recent main landing") };
+    assert_eq!(recent.task, THIRD);
+    assert_eq!(got.landed_default_more, 0);
+    assert_eq!(
+        got.landed_signoffs,
+        Some(ChangesSignOffHistory {
+            rows: Box::new([
+                ChangesSignOff { task: THIRD, at: Wall::from_nanos(NOW - DAY), signed: Box::new([]) },
+                ChangesSignOff {
+                    task: SECOND,
+                    at: Wall::from_nanos(NOW - 2 * DAY),
+                    signed: Box::new([SIGNER, OTHER_SIGNER]),
+                },
+            ]),
+            more: 1,
+        }),
+    );
 }
 
 #[test]

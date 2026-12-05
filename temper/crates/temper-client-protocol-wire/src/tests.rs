@@ -536,19 +536,7 @@ fn catching_up_round_trips_on_both_documents_at_version_46() {
         forges.forges.get_mut(0).unwrap().catching_up = catching_up.clone();
         let bytes = crate::forges(&forges);
         assert_eq!(crate::decode_forges(&bytes, &v1::CEILINGS), Some(forges));
-        let panel = v1::ChangesPanel {
-            project: 1,
-            landing: b"main".as_slice().into(),
-            queues: List::with_capacity(0),
-            more: 0,
-            landed: List::with_capacity(0),
-            landed_more: 0,
-            landed_default: List::with_capacity(0),
-            landed_default_more: 0,
-            catching_up,
-            attending: List::with_capacity(0),
-            attending_more: 0,
-        };
+        let panel = v1::ChangesPanel { catching_up, ..empty_changes_panel() };
         let mut bytes = crate::changes_panel(&panel);
         assert_eq!(crate::decode_changes_panel(&bytes, &v1::CEILINGS), Some(panel));
         *bytes.get_mut(1).unwrap() = 41;
@@ -1181,6 +1169,23 @@ fn changes_panel_round_trips() {
     }
 }
 
+fn empty_changes_panel() -> v1::ChangesPanel {
+    v1::ChangesPanel {
+        project: 1,
+        landing: b"main".as_slice().into(),
+        queues: List::with_capacity(0),
+        more: 0,
+        landed: List::with_capacity(0),
+        landed_more: 0,
+        landed_default: List::with_capacity(0),
+        landed_default_more: 0,
+        landed_signoffs: None,
+        catching_up: None,
+        attending: List::with_capacity(0),
+        attending_more: 0,
+    }
+}
+
 fn attending_panel() -> v1::ChangesPanel {
     let mut panel = crate::decode_changes_panel(fixed_value("record_changes_panel_smallest.bin"), &v1::CEILINGS)
         .expect("smallest changes panel");
@@ -1236,35 +1241,112 @@ fn changes_landed_default_has_an_independent_wire_bound() {
 }
 
 #[test]
-fn earlier_changes_panel_defaults_attending() {
+fn changes_signoff_history_bounds_both_rows_and_signers() {
+    // Client forge records, 9: the general landed cap and eight signing parties per change.
+    const ROWS: u32 = 32;
+    const SIGNERS: u32 = 8;
+    let mut panel = empty_changes_panel();
+    let mut rows = List::with_capacity(ROWS + 1);
+    for task in 0..ROWS {
+        let mut signed = List::with_capacity(SIGNERS + 1);
+        for party in 1..=SIGNERS {
+            signed.push(u64::from(party)).unwrap();
+        }
+        rows.push(v1::ChangesSignOff { task: u64::from(task), at: u64::from(task), signed }).unwrap();
+    }
+    panel.landed_signoffs = Some(v1::ChangesSignOffHistory { rows, more: 1 });
+    let bytes = crate::changes_panel(&panel);
+    assert_eq!(crate::decode_changes_panel(&bytes, &v1::CEILINGS), Some(panel.clone()));
+    for (limits, path) in [
+        (
+            v1::Limits { changes_sign_off_history_rows: ROWS - 1, ..v1::CEILINGS },
+            v1::paths::CHANGES_SIGN_OFF_HISTORY_ROWS,
+        ),
+        (v1::Limits { changes_sign_off_signed: SIGNERS - 1, ..v1::CEILINGS }, v1::paths::CHANGES_SIGN_OFF_SIGNED),
+    ] {
+        assert_eq!(
+            v1::ChangesPanel::decode(&limits, &mut Reader::new(&bytes)),
+            Err(path.problem(skein_codec::Reason::Bound))
+        );
+    }
+    let ceilings =
+        v1::Limits { changes_sign_off_history_rows: ROWS + 1, changes_sign_off_signed: SIGNERS + 1, ..v1::CEILINGS };
+    let mut too_many_signers = panel.clone();
+    let row = too_many_signers.landed_signoffs.as_mut().unwrap().rows.get_mut(0).unwrap();
+    row.signed.push(u64::from(SIGNERS + 1)).unwrap();
+    assert_eq!(
+        too_many_signers.measure(&ceilings),
+        Err(v1::paths::CHANGES_SIGN_OFF_SIGNED.problem(skein_codec::Reason::Bound))
+    );
+    let rows = &mut panel.landed_signoffs.as_mut().unwrap().rows;
+    rows.push(v1::ChangesSignOff { task: u64::from(ROWS), at: 0, signed: List::with_capacity(0) }).unwrap();
+    assert_eq!(
+        panel.measure(&ceilings),
+        Err(v1::paths::CHANGES_SIGN_OFF_HISTORY_ROWS.problem(skein_codec::Reason::Bound))
+    );
+}
+
+fn through_earlier_changes_layout(panel: &v1::ChangesPanel, earlier_source: &[u8]) -> v1::ChangesPanel {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
         schema,
     };
     use skein_lib::Buffer;
 
-    let source = crate::CLIENT_SCHEMA;
-    let old_source = source.replacen("landed_default: list 256", "landed_default: list 32", 1);
-    let (prefix, fields) = old_source.split_once(" attending: list 32 ChangesAttending").unwrap();
-    let (_, suffix) = fields.split_once(" }").unwrap();
-    let old_source = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
-    let old = schema::parse(&old_source).unwrap();
-    let new = schema::parse(source.as_bytes()).unwrap();
+    let old = schema::parse(earlier_source).unwrap();
+    let new = schema::parse(crate::CLIENT_SCHEMA.as_bytes()).unwrap();
     let old_root = old.root(b"ChangesPanel", None).unwrap();
     let new_root = new.root(b"ChangesPanel", None).unwrap();
     let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
     let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
-    let mut panel = attending_panel();
     let mut work = Workspace::new();
     let mut earlier = Buffer::with_capacity(1024);
     let mut current = Buffer::with_capacity(1024);
     assert!(work.fit(&write_old));
-    write_old.convert(&crate::changes_panel(&panel), &mut earlier, &mut work).unwrap();
+    write_old.convert(&crate::changes_panel(panel), &mut earlier, &mut work).unwrap();
     assert!(work.fit(&read_old));
     read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    crate::decode_changes_panel(current.as_slice(), &v1::CEILINGS).unwrap()
+}
+
+#[test]
+fn earlier_changes_panel_defaults_attending() {
+    let old_source = crate::CLIENT_SCHEMA.replacen("landed_default: list 256", "landed_default: list 32", 1);
+    let (prefix, fields) = old_source.split_once(" attending: list 32 ChangesAttending").unwrap();
+    let (_, suffix) = fields.split_once(" }").unwrap();
+    let old_source = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
+    let mut panel = attending_panel();
+    let converted = through_earlier_changes_layout(&panel, &old_source);
     panel.attending = List::with_capacity(0);
     panel.attending_more = 0;
-    assert_eq!(crate::decode_changes_panel(current.as_slice(), &v1::CEILINGS), Some(panel));
+    assert_eq!(converted, panel);
+}
+
+#[test]
+fn earlier_changes_layout_keeps_legacy_signoffs_and_defaults_the_history() {
+    const TASK: u64 = 12;
+    const SIGNER: u64 = 7;
+    let old_source = crate::CLIENT_SCHEMA.replacen("landed_default: list 256", "landed_default: list 32", 1);
+    let (prefix, field) = old_source.split_once(" landed_signoffs: ").unwrap();
+    let (_, suffix) = field.split_once(" }").unwrap();
+    let old_source = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
+    let mut panel = empty_changes_panel();
+    panel.landed_default = List::from_boxed(Box::new([v1::ChangesLanded {
+        task: TASK,
+        title: b"Landed into main".as_slice().into(),
+        at: 10,
+        commit: [3; 32],
+        default_branch: true,
+        signed: List::from_boxed(Box::new([v1::ChangesSigned { name: None, party: SIGNER, head: [2; 32], at: 5 }])),
+        goal: None,
+        chat: None,
+        milestone: None,
+    }]));
+    panel.landed_default_more = 1;
+    panel.landed_signoffs = Some(v1::ChangesSignOffHistory { rows: List::with_capacity(0), more: 0 });
+    let converted = through_earlier_changes_layout(&panel, &old_source);
+    panel.landed_signoffs = None;
+    assert_eq!(converted, panel);
 }
 
 #[test]

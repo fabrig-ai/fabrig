@@ -91,6 +91,7 @@ fn panel(tasks: &[u64], landed: &[u64]) -> w::ChangesPanel {
         catching_up: None,
         landed_default: List::with_capacity(0),
         landed_default_more: 0,
+        landed_signoffs: None,
         project: f::PROJECT,
         landing: b"main".as_slice().into(),
         queues,

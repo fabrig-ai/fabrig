@@ -396,6 +396,7 @@ fn changes(work: Work) -> w::ChangesPanel {
         catching_up: None,
         landed_default: rows.clone(),
         landed_default_more: 0,
+        landed_signoffs: None,
         project: 1,
         landing: b"main".as_slice().into(),
         queues,

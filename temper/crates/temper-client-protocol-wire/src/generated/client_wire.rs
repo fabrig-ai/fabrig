@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x97, 0x87, 0x68, 0x3d, 0x0d, 0xbd, 0xc2, 0xe9, 0x82, 0x9d, 0x85, 0x5d, 0x19, 0x36, 0x78, 0x28, 0xf5, 0x95, 0xb1,
-    0x97, 0x84, 0x72, 0x97, 0x7d, 0x1b, 0xf4, 0xb5, 0xb2, 0x3f, 0x03, 0x37, 0xb9,
+    0xff, 0x92, 0x95, 0x19, 0x4a, 0x3f, 0x86, 0x1c, 0x26, 0x60, 0x6b, 0xc6, 0xd0, 0x10, 0x97, 0x01, 0xfa, 0x45, 0xe2,
+    0xf7, 0x19, 0x4c, 0x0f, 0x6f, 0xad, 0xcb, 0x70, 0x9d, 0xfd, 0x65, 0xbc, 0x5f,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -401,6 +401,8 @@ pub struct Limits {
     pub milestone_part_goals: u32,
     pub need_part_path: u32,
     pub changes_attending_title: u32,
+    pub changes_sign_off_signed: u32,
+    pub changes_sign_off_history_rows: u32,
     pub changes_panel_landing: u32,
     pub changes_panel_queues: u32,
     pub changes_panel_landed: u32,
@@ -883,6 +885,8 @@ pub const CEILINGS: Limits = Limits {
     milestone_part_goals: 16,
     need_part_path: 4,
     changes_attending_title: 256,
+    changes_sign_off_signed: 8,
+    changes_sign_off_history_rows: 32,
     changes_panel_landing: 1_024,
     changes_panel_queues: 32,
     changes_panel_landed: 32,
@@ -1365,6 +1369,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "milestone_part_goals",
     "need_part_path",
     "changes_attending_title",
+    "changes_sign_off_signed",
+    "changes_sign_off_history_rows",
     "changes_panel_landing",
     "changes_panel_queues",
     "changes_panel_landed",
@@ -1851,6 +1857,8 @@ impl Limits {
             self.milestone_part_goals,
             self.need_part_path,
             self.changes_attending_title,
+            self.changes_sign_off_signed,
+            self.changes_sign_off_history_rows,
             self.changes_panel_landing,
             self.changes_panel_queues,
             self.changes_panel_landed,
@@ -2338,6 +2346,8 @@ impl Limits {
             milestone_part_goals: self.milestone_part_goals.min(most),
             need_part_path: self.need_part_path.min(most),
             changes_attending_title: self.changes_attending_title.min(most),
+            changes_sign_off_signed: self.changes_sign_off_signed.min(most),
+            changes_sign_off_history_rows: self.changes_sign_off_history_rows.min(most),
             changes_panel_landing: self.changes_panel_landing.min(most),
             changes_panel_queues: self.changes_panel_queues.min(most),
             changes_panel_landed: self.changes_panel_landed.min(most),
@@ -2833,6 +2843,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::MILESTONE_PART_GOALS,
     paths::NEED_PART_PATH,
     paths::CHANGES_ATTENDING_TITLE,
+    paths::CHANGES_SIGN_OFF_SIGNED,
+    paths::CHANGES_SIGN_OFF_HISTORY_ROWS,
     paths::CHANGES_PANEL_LANDING,
     paths::CHANGES_PANEL_QUEUES,
     paths::CHANGES_PANEL_LANDED,
@@ -4666,6 +4678,13 @@ pub mod paths {
     pub const CHANGES_ATTENDING_SINCE: Path = Path::new("ChangesAttending.since");
     pub const CHANGES_ATTENDING_ATTENTION: Path = Path::new("ChangesAttending.attention");
     pub const CHANGES_ATTENDING_TAIL: Path = Path::new("ChangesAttending (tail)");
+    pub const CHANGES_SIGN_OFF_TASK: Path = Path::new("ChangesSignOff.task");
+    pub const CHANGES_SIGN_OFF_AT: Path = Path::new("ChangesSignOff.at");
+    pub const CHANGES_SIGN_OFF_SIGNED: Path = Path::new("ChangesSignOff.signed");
+    pub const CHANGES_SIGN_OFF_TAIL: Path = Path::new("ChangesSignOff (tail)");
+    pub const CHANGES_SIGN_OFF_HISTORY_ROWS: Path = Path::new("ChangesSignOffHistory.rows");
+    pub const CHANGES_SIGN_OFF_HISTORY_MORE: Path = Path::new("ChangesSignOffHistory.more");
+    pub const CHANGES_SIGN_OFF_HISTORY_TAIL: Path = Path::new("ChangesSignOffHistory (tail)");
     pub const CHANGES_PANEL_PROJECT: Path = Path::new("ChangesPanel.project");
     pub const CHANGES_PANEL_LANDING: Path = Path::new("ChangesPanel.landing");
     pub const CHANGES_PANEL_QUEUES: Path = Path::new("ChangesPanel.queues");
@@ -4677,6 +4696,7 @@ pub mod paths {
     pub const CHANGES_PANEL_CATCHING_UP: Path = Path::new("ChangesPanel.catching_up");
     pub const CHANGES_PANEL_ATTENDING: Path = Path::new("ChangesPanel.attending");
     pub const CHANGES_PANEL_ATTENDING_MORE: Path = Path::new("ChangesPanel.attending_more");
+    pub const CHANGES_PANEL_LANDED_SIGNOFFS: Path = Path::new("ChangesPanel.landed_signoffs");
     pub const CHANGES_PANEL_VERSION: Path = Path::new("ChangesPanel (version)");
     pub const CHANGES_PANEL_TAIL: Path = Path::new("ChangesPanel (tail)");
     pub const GATE_KIND_TAG: Path = Path::new("GateKind (tag)");
@@ -37930,6 +37950,120 @@ impl Record for ChangesAttending {
     }
 }
 
+// Type: ChangesSignOff.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChangesSignOff {
+    pub task: u64,
+    pub at: u64,
+    pub signed: List<u64>,
+}
+
+// Record: ChangesSignOff.
+impl ChangesSignOff {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_sign_off_signed), item: 2, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 20;
+}
+
+impl Record for ChangesSignOff {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHANGES_SIGN_OFF_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangesSignOff")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangesSignOff")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::CHANGES_SIGN_OFF_TASK)?;
+        field::write(field::U64, &self.at, limits, out, paths::CHANGES_SIGN_OFF_AT)?;
+        field::write(field::Sequence { limit: limits.changes_sign_off_signed.min(CEILINGS.changes_sign_off_signed), minimum: 8, item: field::U64 }, &self.signed, limits, out, paths::CHANGES_SIGN_OFF_SIGNED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::CHANGES_SIGN_OFF_TASK)?,
+            at: field::read(field::U64, limits, reader, paths::CHANGES_SIGN_OFF_AT)?,
+            signed: field::read(field::Sequence { limit: limits.changes_sign_off_signed.min(CEILINGS.changes_sign_off_signed), minimum: 8, item: field::U64 }, limits, reader, paths::CHANGES_SIGN_OFF_SIGNED)?,
+        })
+    }
+}
+
+// Type: ChangesSignOffHistory.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChangesSignOffHistory {
+    pub rows: List<ChangesSignOff>,
+    pub more: u32,
+}
+
+// Record: ChangesSignOffHistory.
+impl ChangesSignOffHistory {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ChangesSignOff"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_sign_off_history_rows), item: 0, size: size_of::<ChangesSignOff>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for ChangesSignOffHistory {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHANGES_SIGN_OFF_HISTORY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangesSignOffHistory")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangesSignOffHistory")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Sequence { limit: limits.changes_sign_off_history_rows.min(CEILINGS.changes_sign_off_history_rows), minimum: 20, item: field::Nested }, &self.rows, limits, out, paths::CHANGES_SIGN_OFF_HISTORY_ROWS)?;
+        field::write(field::U32, &self.more, limits, out, paths::CHANGES_SIGN_OFF_HISTORY_MORE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            rows: field::read(field::Sequence { limit: limits.changes_sign_off_history_rows.min(CEILINGS.changes_sign_off_history_rows), minimum: 20, item: field::Nested }, limits, reader, paths::CHANGES_SIGN_OFF_HISTORY_ROWS)?,
+            more: field::read(field::U32, limits, reader, paths::CHANGES_SIGN_OFF_HISTORY_MORE)?,
+        })
+    }
+}
+
 // Type: ChangesPanel.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangesPanel {
@@ -37944,6 +38078,7 @@ pub struct ChangesPanel {
     pub catching_up: Option<CatchingUp>,
     pub attending: List<ChangesAttending>,
     pub attending_more: u32,
+    pub landed_signoffs: Option<ChangesSignOffHistory>,
 }
 
 // Record: ChangesPanel.
@@ -37965,11 +38100,13 @@ impl ChangesPanel {
         skein_codec::bounds::Node::Named("ChangesAttending"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_panel_attending), item: 13, size: size_of::<ChangesAttending>() },
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 4, 6, 7, 9, 10, 12, 14, 15] },
+        skein_codec::bounds::Node::Named("ChangesSignOffHistory"),
+        skein_codec::bounds::Node::Option { item: 16 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 4, 6, 7, 9, 10, 12, 14, 15, 17] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 71;
+    pub const ENCODED_AT_ZERO: u64 = 80;
 }
 
 impl Record for ChangesPanel {
@@ -38006,6 +38143,7 @@ impl Record for ChangesPanel {
         field::write(field::Optional { item: field::Nested }, &self.catching_up, limits, out, paths::CHANGES_PANEL_CATCHING_UP)?;
         field::write(field::Sequence { limit: limits.changes_panel_attending.min(CEILINGS.changes_panel_attending), minimum: 22, item: field::Nested }, &self.attending, limits, out, paths::CHANGES_PANEL_ATTENDING)?;
         field::write(field::U32, &self.attending_more, limits, out, paths::CHANGES_PANEL_ATTENDING_MORE)?;
+        field::write(field::Optional { item: field::Nested }, &self.landed_signoffs, limits, out, paths::CHANGES_PANEL_LANDED_SIGNOFFS)?;
         Ok(())
     }
 
@@ -38023,6 +38161,7 @@ impl Record for ChangesPanel {
             catching_up: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_PANEL_CATCHING_UP)?,
             attending: field::read(field::Sequence { limit: limits.changes_panel_attending.min(CEILINGS.changes_panel_attending), minimum: 22, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_ATTENDING)?,
             attending_more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_ATTENDING_MORE)?,
+            landed_signoffs: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED_SIGNOFFS)?,
         })
     }
 }
@@ -45152,6 +45291,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangesPanel", nodes: ChangesPanel::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangesQueue", nodes: ChangesQueue::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangesQueued", nodes: ChangesQueued::SHAPE },
+    skein_codec::bounds::Declaration { name: "ChangesSignOff", nodes: ChangesSignOff::SHAPE },
+    skein_codec::bounds::Declaration { name: "ChangesSignOffHistory", nodes: ChangesSignOffHistory::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangesSigned", nodes: ChangesSigned::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangesSubject", nodes: ChangesSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterView", nodes: CharterView::SHAPE },
@@ -46127,6 +46268,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.milestone_part_goals,
     CEILINGS.need_part_path,
     CEILINGS.changes_attending_title,
+    CEILINGS.changes_sign_off_signed,
+    CEILINGS.changes_sign_off_history_rows,
     CEILINGS.changes_panel_landing,
     CEILINGS.changes_panel_queues,
     CEILINGS.changes_panel_landed,

@@ -186,6 +186,7 @@ impl Domain {
             landed_more: 0,
             landed_default: Box::new([]),
             landed_default_more: 0,
+            landed_signoffs: None,
             attending: self.changes_attending(project, limits)?,
             attending_more: 0,
         };
@@ -328,6 +329,9 @@ impl Domain {
     fn changes_history(&self, view: &mut ChangesView, now: Wall, limits: &Limits) -> Option<()> {
         let mut landed = RecentChanges::new(limits.changes_landed);
         let mut main = RecentChanges::new(limits.changes_landed_default);
+        // Team reads the verification log's main rows, independently of the recent capture and its age cut.
+        let mut signoffs = Map::with_capacity(limits.changes_landed);
+        let mut signoff_count = 0_u32;
         let mut newest = None;
         let mut landing: Box<[u8]> = Box::default();
         for (repository, log) in &self.landing_logs {
@@ -363,9 +367,21 @@ impl Domain {
                 let default_branch = logged.branch == adopted.landing;
                 for change in &logged.changes {
                     landed.add((key, change.task), &change.title, &change.signed, default_branch)?;
-                    if default_branch && recent_at(logged.at, now) && !captured.contains(&(logged.commit, change.task))
-                    {
-                        main.add((key, change.task), &change.title, &change.signed, true)?;
+                    if default_branch {
+                        if recent_at(logged.at, now) && !captured.contains(&(logged.commit, change.task)) {
+                            main.add((key, change.task), &change.title, &change.signed, true)?;
+                        }
+                        signoff_count = signoff_count.checked_add(1)?;
+                        let key = (key, change.task);
+                        if signoffs.len() == signoffs.capacity() {
+                            let Some((last, _)) = signoffs.last() else { continue };
+                            if key >= *last {
+                                continue;
+                            }
+                            let last = *last;
+                            signoffs.remove(&last);
+                        }
+                        signoffs.insert(key, change.signed.as_ref()).ok()?;
                     }
                 }
             }
@@ -385,6 +401,16 @@ impl Domain {
         view.landed = landed.into_rows()?;
         view.landed_default_more = main.more;
         view.landed_default = main.into_rows()?;
+        let mut rows = List::with_capacity(signoffs.len());
+        for (((Reverse(at), _, _), task), signs) in &signoffs {
+            let mut parties = List::with_capacity(u32::try_from(crate::SIGN_OFFS).ok()?);
+            for sign in *signs {
+                parties.push(sign.person).ok()?;
+            }
+            rows.push(ChangesSignOff { task: *task, at: *at, signed: parties.into_boxed() }).ok()?;
+        }
+        view.landed_signoffs =
+            Some(ChangesSignOffHistory { more: signoff_count.checked_sub(rows.len())?, rows: rows.into_boxed() });
         Some(())
     }
 

@@ -117,6 +117,7 @@ fn document(task: u64) -> forge::ChangesView {
         more: 0,
         landed_more: 0,
         landed_default_more: 0,
+        landed_signoffs: None,
         landed: Box::new([landed.clone()]),
         landed_default: Box::new([landed]),
         queues: Box::new([forge::ChangesQueue {

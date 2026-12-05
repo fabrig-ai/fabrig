@@ -416,6 +416,8 @@ enum ChangeWait = f::PanelWait
 enum Hold by hand
 enum Attention by hand
 record ChangesAttending = f::ChangesAttending { since via s::wall }
+record ChangesSignOff = f::ChangesSignOff { at via s::wall, signed slice }
+record ChangesSignOffHistory = f::ChangesSignOffHistory { rows slice }
 record ChangesPanel = f::ChangesView { queues slice, landed slice, landed_default slice, attending slice }
 enum GateKind by hand
 enum Verdict = c::Status { none = Unknown, approved = Passed, changes = Failed }

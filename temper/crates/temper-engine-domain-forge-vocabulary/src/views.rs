@@ -8,7 +8,8 @@ mod landing;
 pub use landing::{LandingRound, LandingSearch, LandingSearchTests, SearchPass, SearchSelection};
 pub mod changes;
 pub use changes::{
-    ChangeFrom, ChangesAttending, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSigned, ChangesView, TrainLanding,
+    ChangeFrom, ChangesAttending, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSignOff, ChangesSignOffHistory,
+    ChangesSigned, ChangesView, TrainLanding,
 };
 pub mod follows;
 pub use follows::{DependencyView, FollowLagEntry, FollowView, FollowsView, follows_subject};
@@ -229,6 +230,12 @@ impl Document {
                     .saturating_add(size_of_val(view.landed.as_ref()))
                     .saturating_add(size_of_val(view.landed_default.as_ref()))
                     .saturating_add(changes::attending_bytes(&view.attending));
+                if let Some(history) = &view.landed_signoffs {
+                    size = size.saturating_add(size_of_val(history.rows.as_ref()));
+                    for row in &history.rows {
+                        size = size.saturating_add(size_of_val(row.signed.as_ref()));
+                    }
+                }
                 for queue in &view.queues {
                     size = size
                         .saturating_add(queue.repository.len())

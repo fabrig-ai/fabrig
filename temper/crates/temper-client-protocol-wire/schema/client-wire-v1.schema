@@ -609,7 +609,9 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
 
 # A project's changes panel uses the same Attention as the task row parts.
 record ChangesAttending { task: u64 title: bytes 256 since: u64 attention: Attention }
-versioned record ChangesPanel { project: u32 landing: bytes 1024 queues: list 32 ChangesQueue more: u32 landed: list 32 ChangesLanded landed_more: u32 landed_default: list 256 ChangesLanded landed_default_more: u32 catching_up: option CatchingUp attending: list 32 ChangesAttending = [] attending_more: u32 = 0 }
+record ChangesSignOff { task: u64 at: u64 signed: list 8 u64 }
+record ChangesSignOffHistory { rows: list 32 ChangesSignOff more: u32 }
+versioned record ChangesPanel { project: u32 landing: bytes 1024 queues: list 32 ChangesQueue more: u32 landed: list 32 ChangesLanded landed_more: u32 landed_default: list 256 ChangesLanded landed_default_more: u32 catching_up: option CatchingUp attending: list 32 ChangesAttending = [] attending_more: u32 = 0 landed_signoffs: option ChangesSignOffHistory = none }
 
 enum GateKind { review, approval, check }
 enum Verdict { none, pending, approved, changes }
