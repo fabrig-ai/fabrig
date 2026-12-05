@@ -1,5 +1,5 @@
 //! The composer, quiet line and lists (temper/docs/design/client/tui/pages/README.md, 1 and temper/docs/design/client/tui/box.md, The foot).
-use super::{Binds, chat as conversation, copy, front, pane, text, too_large, working};
+use super::{Binds, chat as conversation, copy, front, pane, text, too_large, waiting, working};
 use crate::{
     Event, Local, Tui, look,
     words::{Word, Words},
@@ -34,6 +34,9 @@ pub(crate) struct Foot {
     pub style: Style,
     pub composer: Option<Composer>,
     pub working: working::Row,
+    pub waiting: Option<waiting::Row>,
+    pub waiting_list: Option<waiting::list::Panel>,
+    pub origin: crate::Origin,
     pub project: Option<Box<[u8]>>,
     pub own_change: Option<Box<[u8]>>,
     pub paused: bool,
@@ -66,7 +69,10 @@ impl Foot {
     }
 
     pub(super) fn tick(&self) -> Option<Wall> {
-        if self.projects_open() { [self.tick, self.project_tick].into_iter().flatten().min() } else { self.tick }
+        let project = if self.projects_open() { self.project_tick } else { None };
+        let waiting = if let Some(row) = &self.waiting { row.tick() } else { None };
+        let standing = if let Some(list) = &self.waiting_list { list.tick() } else { None };
+        [self.tick, project, waiting, standing].into_iter().flatten().min()
     }
 }
 #[derive(Debug)]
@@ -77,11 +83,16 @@ pub(crate) enum Calls {
 }
 #[derive(Debug)]
 pub(crate) struct Rule {
-    // Only the /ask and /tell places before their first words name a project here.
-    pub project: Option<Box<[u8]>>,
+    pub kind: RuleKind,
     pub title: Box<[u8]>,
-    pub task: Option<u64>,
     pub place: Box<[u8]>,
+}
+#[derive(Debug)]
+pub(crate) enum RuleKind {
+    // /ask before its first words names a project here.
+    Start { project: Box<[u8]> },
+    Chat { task: Option<u64> },
+    Talk,
 }
 #[derive(Debug)]
 pub(crate) struct Composer {
@@ -260,29 +271,24 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         },
         Some(_) | None => None,
     };
-    let rule = if let Some((title, _placeholder)) = place_words {
-        Some(Rule {
-            project: Some(project_name.clone().unwrap_or_default()),
-            title: words.say(title, &[]),
-            task: None,
-            place: crate::place(tui.address(), tui.front() || tui.boxed()),
-        })
-    } else if talking.is_some() {
-        None
+    let title = if let Some((title, _placeholder)) = place_words {
+        Some((RuleKind::Start { project: project_name.clone().unwrap_or_default() }, words.say(title, &[])))
+    } else if let Some(name) = &talk_name {
+        Some((RuleKind::Talk, conversation::cut(name, words)))
     } else {
         match (chat, task) {
-            (Some(chat), Some(task)) => Some(Rule {
-                project: None,
-                title: if task_refusal.is_some() {
-                    words.view().say(Shared::Chat, &[Hole::Number(chat.task)])
-                } else {
-                    conversation::cut(&shared::chat_heading(&task.chip), words)
-                },
-                task: if task_refusal.is_some() { None } else { Some(chat.task) },
-                place: crate::place(tui.address(), tui.front() || tui.boxed()),
+            (Some(chat), Some(task)) => Some(if task_refusal.is_some() {
+                (RuleKind::Chat { task: None }, words.view().say(Shared::Chat, &[Hole::Number(chat.task)]))
+            } else {
+                (RuleKind::Chat { task: Some(chat.task) }, conversation::cut(&shared::chat_heading(&task.chip), words))
             }),
             (Some(_), None) | (None, Some(_) | None) => None,
         }
+    };
+    let rule = if let Some((kind, title)) = title {
+        Some(Rule { kind, title, place: crate::place(tui.address(), tui.front() || tui.boxed()) })
+    } else {
+        None
     };
     let (state, style) = if let crate::Origin::Https { .. } = tui.address()
         && let Some(failed) = tui.handshake()
@@ -353,8 +359,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                 focus: tui.focus(),
                 refusal: if rename.is_some() {
                     None
-                } else if let Some(refusal) = tui.tell_refusal() {
-                    Some(refusal.into())
                 } else {
                     match shared::refusal(root, words.view()) {
                         Some(refusal) => Some(refusal),
@@ -364,6 +368,9 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             })
         },
         working: working::Row::Empty,
+        waiting: None,
+        waiting_list: None,
+        origin: tui.address().clone(),
         notice: match tui.notice() {
             Some(notice) => Some(words.notice(notice)),
             None => None,
@@ -454,21 +461,29 @@ pub(super) fn width(bytes: &[u8]) -> u32 {
 }
 fn rule(b: &mut Builder, part: &Foot, words: &Words) {
     let Some(rule) = &part.rule else { return };
-    let number = match rule.task {
-        Some(task) => concat(&[b" ", &words.view().say(Shared::Chat, &[Hole::Number(task)])]),
-        None => Box::default(),
+    let number = match rule.kind {
+        RuleKind::Chat { task: Some(task) } => concat(&[b" ", &words.view().say(Shared::Chat, &[Hole::Number(task)])]),
+        RuleKind::Chat { task: None } | RuleKind::Start { .. } | RuleKind::Talk => Box::default(),
     };
     let on = words.say(Word::On, &[]);
     let room = if part.columns == 0 { u32::MAX } else { u32::from(part.columns) };
     let mut title_width = width(&rule.title).saturating_add(width(&number)).saturating_add(6);
     b.open(Role::Heading { level: 1 });
-    if let Some(project) = &rule.project {
-        let between = words.say(Word::Between, &[]);
-        title_width = title_width.saturating_add(width(project)).saturating_add(width(&between));
-        if title_width <= room {
-            rule_part(b, project, look::NAME);
-            rule_part(b, &between, look::FAINT);
+    match &rule.kind {
+        RuleKind::Start { project } => {
+            let between = words.say(Word::Between, &[]);
+            title_width = title_width.saturating_add(width(project)).saturating_add(width(&between));
+            if title_width <= room {
+                rule_part(b, project, look::NAME);
+                rule_part(b, &between, look::FAINT);
+            }
         }
+        RuleKind::Talk => {
+            let prefix = words.say(Word::TalkingWith, &[]);
+            title_width = title_width.saturating_add(width(&prefix));
+            rule_part(b, &prefix, look::HINT);
+        }
+        RuleKind::Chat { .. } => {}
     }
     rule_part(b, &rule.title, look::NAME);
     rule_part(b, &number, look::HINT);
@@ -520,8 +535,9 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
     } else {
         Box::default()
     };
+    let notice = if part.waiting_list.is_none() { part.notice.as_deref() } else { None };
     let mut right = List::with_capacity(13);
-    if let Some(notice) = &part.notice {
+    if let Some(notice) = notice {
         right.push((copy_of(notice), look::SIGNAL, QuietPart::Keep)).expect("one notice fits");
     } else if let Some(keys) = row_keys {
         right.push((words.say(keys, &[]), look::HINT, QuietPart::Keep)).expect("one row hint fits");
@@ -595,8 +611,8 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
         Some(closed) => width(closed).saturating_add(width(&separator)),
         None => 0,
     };
-    let walk = words.say(Word::ToWalk, &[]);
-    let walk_width = width(&walk).saturating_add(width(&separator));
+    let tab = words.say(Word::NeedsTab, &[]);
+    let tab_width = width(&tab).saturating_add(width(&separator));
     let room = if part.columns == 0 { u32::MAX } else { u32::from(part.columns) };
     let occupied = left_width.saturating_add(closed_width).saturating_add(4);
     let separator_width = width(&separator);
@@ -609,12 +625,12 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
         keep_from = next;
         total = occupied.saturating_add(right_width(&right, separator_width, keep_from));
     }
-    let narrow_notice = part.notice.is_some() && total > room;
-    let walking = part.notice.is_none()
+    let narrow_notice = notice.is_some() && total > room;
+    let tab_shown = notice.is_none()
         && row_keys.is_none()
         && part.launchpad
         && part.needs.count > 0
-        && total.saturating_add(walk_width) <= room;
+        && total.saturating_add(tab_width) <= room;
     let closed = part.closed.is_some() && (total <= room || narrow_notice);
     b.open(Role::ContentInfo);
     b.region(look::BOTTOM);
@@ -622,7 +638,7 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
     text(b, Role::Text, &part.state, Some(part.style));
     if narrow_notice {
         text(b, Role::Text, &separator, Some(look::FAINT));
-        text(b, Role::Text, part.notice.as_deref().expect("narrow notice is present"), Some(look::SIGNAL));
+        text(b, Role::Text, notice.expect("narrow notice is present"), Some(look::SIGNAL));
     }
     if let Some(project) = &part.project {
         text(b, Role::Text, &separator, Some(look::FAINT));
@@ -655,9 +671,9 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
             drawn = true;
         }
     }
-    if walking {
+    if tab_shown {
         text(b, Role::Text, &separator, Some(look::FAINT));
-        text(b, Role::Text, &walk, Some(look::HINT));
+        text(b, Role::Text, &tab, Some(look::HINT));
     }
     b.close();
     b.close();
@@ -683,6 +699,11 @@ pub(crate) fn draw(
         bottom(b, &part.state, part.style, words);
         return None;
     };
+    if let Some(waiting) = &part.waiting_list {
+        waiting.draw(b, words);
+    } else if let Some(waiting) = &part.waiting {
+        waiting.draw(b);
+    }
     b.open(Role::Form);
     b.open(Role::Region);
     b.region(look::BOX);
@@ -728,7 +749,11 @@ pub(crate) fn draw(
         }
         let key_hint = if keys_shown { Some(Word::KeysClose) } else { row_keys };
         quiet(b, part, words, key_hint);
-        part.renaming.then_some(Event::Act { act: Act::ChatName(chat_name::Act::Cancel) })
+        if part.waiting_list.is_some() {
+            Some(Event::Waiting { pick: None })
+        } else {
+            part.renaming.then_some(Event::Act { act: Act::ChatName(chat_name::Act::Cancel) })
+        }
     };
     b.close();
     escape

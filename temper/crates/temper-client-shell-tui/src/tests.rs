@@ -13,9 +13,6 @@ mod copy_start;
 #[path = "tests/talk.rs"]
 mod talk;
 
-#[path = "tests/tell.rs"]
-mod tell;
-
 #[path = "tests/own.rs"]
 mod own;
 
@@ -2538,25 +2535,25 @@ fn no_project_composer_accepts_commands() {
 fn a_command_prefix_moves_and_acts_only_on_matching_rows() {
     for keys in [&[][..], &[Key::Down, Key::Down, Key::Up][..]] {
         let mut host = left_off_host();
-        key_words(&mut host, "/c");
+        key_words(&mut host, "/o");
         for key in keys {
             empty(&host.report(Report::Key(key.clone())));
-            assert_command_focus(&mut host, "/chats");
+            assert_command_focus(&mut host, "/open");
         }
         empty(&host.report(Report::Key(Key::Tab)));
-        assert_eq!(host.words(), b"/chats");
+        assert_eq!(host.words(), b"/open");
     }
     let mut host = left_off_host();
-    key_words(&mut host, "/c");
-    assert_command_focus(&mut host, "/chats");
-    empty(&host.report(Report::Key(Key::Enter)));
-    assert_eq!(host.root.pages().listing(), Some(terminal::Listing::Chats));
+    key_words(&mut host, "/o");
+    assert_command_focus(&mut host, "/open");
+    assert!(host.report(Report::Key(Key::Enter)).open.is_some());
+    assert_eq!(host.root.pages().listing(), None);
     assert_eq!(host.words(), b"");
 }
 
 fn assert_command_focus(host: &mut Host, command: &str) {
     let frame = text(host);
-    assert!(frame.lines().any(|line| line == "❯ /c"), "the composer keeps focus\n{frame}");
+    assert!(frame.lines().any(|line| line == "❯ /o"), "the composer keeps focus\n{frame}");
     assert!(frame.lines().any(|line| line.starts_with(&format!("❯ {command} "))), "active {command}\n{frame}");
 }
 
@@ -2897,9 +2894,6 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     typed(&mut host, b"");
     give(&mut host, Event::Send);
     assert_eq!(host.state().notice(), Some(&first), "a send leaves the notice");
-    typed(&mut host, b"/new");
-    give(&mut host, Event::Send);
-    assert_eq!(host.state().notice(), Some(&first), "/new leaves the notice");
     let replaced = started.saturating_add(Duration::from_secs(3));
     host.clocks(replaced, Wall::from_nanos(replaced.as_nanos()));
     host.report(Report::Due);
@@ -3194,8 +3188,6 @@ fn the_welcome_and_sign_in_do_not_visit_projects() {
 enum LaunchAt {
     Home,
     Aside,
-    AsideFromRow,
-    Need,
     NewChat,
 }
 
@@ -3205,15 +3197,11 @@ enum LaunchWant {
     Started { label: u32, words: &'static [u8], from: Address },
     Place(Own),
     Unknown,
-    Brief,
     Reply,
-    Walk,
     Opened,
-    New,
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one table checks launchpad commands and the words they send")]
 fn the_launchpad_takes_its_own_words() {
     for (words, at, want) in [
         (b"/draft Plan raft".as_slice(), LaunchAt::Home, LaunchWant::Unknown),
@@ -3221,10 +3209,7 @@ fn the_launchpad_takes_its_own_words() {
         (b"/d", LaunchAt::Home, LaunchWant::Unknown),
         (b"/", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/ask", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
-        (b"/tell", LaunchAt::Home, LaunchWant::Place(Own::Tell)),
         (b"/a", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
-        (b"/n", LaunchAt::Need, LaunchWant::New),
-        (b"/needs", LaunchAt::Need, LaunchWant::Walk),
         (b"/open", LaunchAt::Home, LaunchWant::Opened),
         (
             b"/ask Please help",
@@ -3238,17 +3223,12 @@ fn the_launchpad_takes_its_own_words() {
         ),
         (b"/chats 1", LaunchAt::Home, LaunchWant::Copy),
         (b"/chats 9", LaunchAt::Home, LaunchWant::Copy),
-        (b"/new 1", LaunchAt::Home, LaunchWant::Copy),
-        (b"/br", LaunchAt::Home, LaunchWant::Brief),
+        (b"/new hello", LaunchAt::Home, LaunchWant::Copy),
+        (b"/tell The export button is grey", LaunchAt::Home, LaunchWant::Copy),
         (b"Use a comma", LaunchAt::Aside, LaunchWant::Reply),
-        (b"Use a comma", LaunchAt::AsideFromRow, LaunchWant::Reply),
     ] {
-        let aside = matches!(at, LaunchAt::Aside | LaunchAt::AsideFromRow);
-        let mut host = if matches!(at, LaunchAt::Aside | LaunchAt::AsideFromRow | LaunchAt::Need) {
-            waiting_at(false)
-        } else {
-            one_chat_host()
-        };
+        let aside = matches!(at, LaunchAt::Aside);
+        let mut host = if aside { waiting_at(false) } else { one_chat_host() };
         if matches!(at, LaunchAt::NewChat) {
             host.went(Address::NewChat);
             let duties = host.report(Report::Due);
@@ -3256,7 +3236,7 @@ fn the_launchpad_takes_its_own_words() {
         }
         let object = aside.then(|| shared_question(&host));
         if let Some(object) = object {
-            host.tell(Told::Walk { first: matches!(at, LaunchAt::AsideFromRow).then_some(object) });
+            host.tell(Told::Walk { first: object });
             give(&mut host, Event::Aside { object });
         }
         typed(&mut host, words);
@@ -3298,21 +3278,9 @@ fn the_launchpad_takes_its_own_words() {
                 assert_eq!(host.state().place(), None);
                 assert_eq!(host.state().notice(), Some(&temper_client_tui::Notice::Unknown { words: words.into() }));
             }
-            LaunchWant::Brief => {
-                assert_eq!(host.view.tab(), Some(Tab::Brief), "{words:?}");
-                assert!(text(&mut host).contains("Reading Project's brief…"));
-            }
-            LaunchWant::Walk => {
-                assert!(host.state().walk().is_some_and(|walk| walk.first().is_none()), "{words:?}");
-                assert_eq!((host.words()).len(), 0);
-            }
             LaunchWant::Opened => {
                 assert_eq!(duties.open.as_deref(), Some(b"http://127.0.0.1:8367/Project".as_slice()));
                 assert_eq!((host.words()).len(), 0);
-            }
-            LaunchWant::New => {
-                assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
-                assert!(host.state().walk().is_none(), "/n runs /new before /needs");
             }
             LaunchWant::Reply => {
                 let object = object.expect("aside question");
@@ -4374,15 +4342,6 @@ fn start_gives_the_look_then_launchpad_once_but_a_theme_only_gives_the_look() {
     host.events.clear();
     host.keep_theme(temper_client_tui::theme::ThemeChoice::Light, &mut Duties::default());
     assert_eq!(host.events, [discriminant(&root::Event::LookKept { look })]);
-}
-
-#[test]
-fn bare_chats_opens_the_project_chat_list() {
-    let mut host = left_off_host();
-    typed(&mut host, b"/chats");
-    host.frame();
-    host.report(Report::Key(Key::Enter));
-    assert_eq!(host.root.pages().listing(), Some(terminal::Listing::Chats));
 }
 
 #[test]

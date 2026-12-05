@@ -218,6 +218,7 @@ use temper_client_protocol_wire as wire;
 
 // ACROSS projects each take two watches; the session and rail need headroom too.
 const READ_HANDLES: u32 = 128;
+pub(super) const ROWS: u32 = 8; // Across holds one eight-row query window.
 const LAUNCHPAD_ROOM: u32 = 17;
 const THREE: u32 = 3;
 const DAY: u64 = 86_400_000_000_000;
@@ -242,7 +243,7 @@ impl Across {
         limits.client.domain.handles = READ_HANDLES;
         limits.client.domain.watches = READ_HANDLES;
         limits.client.domain.reads = READ_HANDLES;
-        limits.client.domain.rows = 8;
+        limits.client.domain.rows = ROWS;
         limits.launchpad = LAUNCHPAD_ROOM;
         // The picker excludes Home, so the first project past its bound needs two more rows.
         limits.client.domain.projects = all_home::ACROSS + 2;
@@ -256,7 +257,7 @@ impl Across {
         fixture.go(address);
         fixture
     }
-    fn event(&mut self, event: Event) -> Queue<Request> {
+    pub(super) fn event(&mut self, event: Event) -> Queue<Request> {
         let mut out = Queue::uncapped();
         let env = skein_lib::Env { now: self.now, ..f::env(&self.limits) };
         crate::step(&mut self.root, &env, event, &mut out);

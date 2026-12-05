@@ -13,10 +13,11 @@ use crate::{
 use jig_client::contract as c;
 use skein_lib::{List, Queue, Wall};
 use skein_ui::Role;
-use skein_ui_screen::{Focus, Size};
+use skein_ui_screen::{Focus, Frame, Size, render};
 use temper_client_domain::{self as d, Address, Domain};
 
 const WALL: Wall = Wall::from_nanos(9 * 60_000_000_000);
+const FULL: Size = Size { columns: 80, rows: 24 }; // The talk's review size.
 fn build(root: &Domain, tui: &Tui) -> crate::View {
     let mut view = f::view();
     crate::build(&mut view, tui, root, WALL, &mut Queue::uncapped());
@@ -46,14 +47,14 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
         tui.step(Told::Size { columns: 80 });
         // The quiet line is read with the role's choices set aside.
         tui.step(Told::ReplyAside { turn: chat::REPLY_TURN });
-        let head = view::talk::read(&root, &tui, &f::words()).unwrap();
+        let head = view::talk::read(&root, &f::words()).unwrap();
         let tail = if case == "period" { " · Hello's triager" } else { "" };
         assert_eq!(
             core::str::from_utf8(&head.line).unwrap(),
             format!(" · a standing role · owns vsr-rs{tail} · {period}")
         );
         let part = foot::read(&root, &tui, &f::words(), WALL);
-        assert!(part.rule.is_none(), "{case}: the rule has no title");
+        let foot::RuleKind::Talk = part.rule.as_ref().unwrap().kind else { panic!("expected a talk rule") };
         assert_eq!(
             part.talk_session.as_deref(),
             if conversation {
@@ -77,7 +78,8 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
         );
         let view = build(&root, &tui);
         let shown = text(&view);
-        assert!(shown.contains("temper · Hello · talking with Porter"), "{case}: {shown}");
+        assert!(shown.contains("talking with Porter on 127.0.0.1:8367"), "{case}: {shown}");
+        assert!(!view.tree().nodes().iter().any(|node| node.region == Some(crate::look::TOP)));
         assert!(
             shown.contains(&format!("Porter · a standing role · owns vsr-rs · {period}")) || case == "period",
             "{case}: {shown}"
@@ -98,20 +100,15 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
         assert_eq!(crate::escape(&view), None);
         assert_eq!(
             crate::offered(&root, &f::words()).as_ref(),
-            &[
-                d::pages::terminal::Command::New,
-                d::pages::terminal::Command::Chats,
-                d::pages::terminal::Command::Help,
-                d::pages::terminal::Command::Exit
-            ]
+            &[d::pages::terminal::Command::New, d::pages::terminal::Command::Help, d::pages::terminal::Command::Exit]
         );
-        assert_eq!(crate::offered_own(&root, &tui).as_ref(), &[Own::Open, Own::Tell, Own::Theme]);
+        assert_eq!(crate::offered_own(&root, &tui).as_ref(), &[Own::Open, Own::Theme]);
         assert_eq!(crate::focus(&view), Some(b"http://127.0.0.1:8367/Hello/team?role=2".as_slice()));
     }
     let (mut root, _) = f::live(Some(f::me(&[b"Hello"])));
     f::event(&mut root, d::Event::Went { place: d::Place::Address(Address::Talk { project: 1, task: 7 }) });
     let shown = text(&build(&root, &Tui::new(f::ADDRESS)));
-    assert!(shown.contains("talking with role T7"), "{shown}");
+    assert!(shown.contains("talking with role T7 on 127.0.0.1:8367"), "{shown}");
 }
 #[test]
 fn a_talk_keeps_only_its_own_run_times() {
@@ -245,18 +242,8 @@ fn talk_lists_roles_in_team_order_with_areas_or_now() {
 fn the_talks_are_their_goldens() {
     let root = chat::talk_root("open");
     let rows = [
-        (
-            "talk-80x24-dark",
-            Scheme::Dark,
-            Size { columns: 80, rows: 24 },
-            include_bytes!("golden/talk-80x24-dark.txt").as_slice(),
-        ),
-        (
-            "talk-80x24-light",
-            Scheme::Light,
-            Size { columns: 80, rows: 24 },
-            include_bytes!("golden/talk-80x24-light.txt").as_slice(),
-        ),
+        ("talk-80x24-dark", Scheme::Dark, FULL, include_bytes!("golden/talk-80x24-dark.txt").as_slice()),
+        ("talk-80x24-light", Scheme::Light, FULL, include_bytes!("golden/talk-80x24-light.txt").as_slice()),
         (
             "talk-110x32-dark",
             Scheme::Dark,
@@ -268,8 +255,7 @@ fn the_talks_are_their_goldens() {
     for (_, _, size, _) in &rows {
         let mut tui = Tui::new(f::ADDRESS);
         tui.step(Told::Size { columns: size.columns });
-        let mut part = view::chat::read(&root, &tui, &f::words(), WALL);
-        part.head.as_mut().unwrap().project = b"vsr-rs".as_slice().into();
+        let part = view::chat::read(&root, &tui, &f::words(), WALL);
         let mut footer = foot::read(&root, &tui, &f::words(), WALL);
         footer.project = Some(b"vsr-rs".as_slice().into());
         // Use the chat tree's Markdown depth so the numbered list is parsed as one block.
@@ -299,10 +285,145 @@ fn the_talks_are_their_goldens() {
 }
 
 #[test]
-fn a_named_talk_head_and_its_page_use_the_origin() {
+fn a_named_talk_rule_and_its_page_use_the_origin() {
+    use crate::look;
     let root = chat::talk_root("open");
     let tui = Tui::new(&super::origin::named(443));
     let view = build(&root, &tui);
-    assert_eq!(f::find(view.tree(), Role::Text, b"dev.fabrig.ai").styles.as_slice(), &[crate::look::ADDRESS]);
+    for (words, paint) in
+        [("talking with ", look::HINT), ("Porter", look::NAME), (" on ", look::HINT), ("dev.fabrig.ai", look::ADDRESS)]
+    {
+        // The name also appears in the head; only its rule part aligns to the end.
+        assert!(
+            view.tree().nodes().iter().any(|node| {
+                node.role == Role::Text
+                    && node.styles.as_slice() == [paint, look::RULE_TITLE]
+                    && f::text(view.tree(), node).as_ref() == words.as_bytes()
+            }),
+            "missing rule part {words:?}"
+        );
+    }
     assert_eq!(crate::focus(&view), Some(b"https://dev.fabrig.ai/Hello/team?role=2".as_slice()));
+}
+
+fn frame(view: &crate::View, size: Size, focus: &mut Focus) -> String {
+    let mut frame = Frame::new(size);
+    render(view.tree(), &crate::theme(Scheme::Dark, None), size, focus, &mut frame);
+    String::from_utf8(frame.print().into_vec()).unwrap()
+}
+
+#[test]
+fn a_talk_rule_drops_the_place_before_the_whole_title() {
+    // A title uses its display width plus six columns (skein's ui/screen.md, 5.2).
+    const WITH_PLACE: u16 = 42; // "talking with Porter on dev.fabrig.ai" is 36 columns.
+    const WITHOUT_PLACE: u16 = 25; // "talking with Porter" is 19 columns.
+    let root = chat::talk_root("open");
+    let mut tui = Tui::new(&super::origin::named(443));
+    for (columns, title) in [
+        (WITH_PLACE, "talking with Porter on dev.fabrig.ai ──"),
+        (WITH_PLACE - 1, "talking with Porter ──"),
+        (WITHOUT_PLACE, "talking with Porter ──"),
+        (WITHOUT_PLACE - 1, ""),
+    ] {
+        tui.step(Told::Size { columns });
+        let view = build(&root, &tui);
+        let printed = frame(&view, Size { columns, ..FULL }, &mut Focus::default());
+        let rule = printed.lines().find(|line| line.starts_with('─')).unwrap();
+        assert_eq!(rule.trim_start_matches('─').trim_start(), title, "{columns} columns: {rule}");
+    }
+}
+
+#[test]
+fn a_long_role_name_is_cut_only_in_its_rule() {
+    use f::conversation::{Input, root, task, text};
+    let mut role = task();
+    role.chip.title = c::DocumentText::complete(text(b"Porter of the replication lab"));
+    let root = root(&Input { talk: true, task: Some(Box::new(role)), ..Input::empty() });
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Boxed);
+    let view = build(&root, &tui);
+    let shown = self::text(&view);
+    assert!(shown.contains("Porter of the replication lab · a standing role"), "{shown}");
+    assert!(shown.contains("talking with Porter of the… on box"), "{shown}");
+}
+
+#[test]
+fn the_head_scrolls_with_the_conversation_but_the_rule_stays() {
+    // Short enough that the box and choices leave only six rows of the transcript.
+    const SHORT: Size = Size { columns: FULL.columns, rows: 12 };
+    let root = chat::talk_root("open");
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: SHORT.columns });
+    let view = build(&root, &tui);
+    let mut focus = Focus { ended: root.pages().chat().unwrap().to_end(), ..Focus::default() };
+    let start = frame(&view, SHORT, &mut focus);
+    let mut rows = start.lines();
+    assert_eq!(rows.next(), Some("Porter · a standing role · owns vsr-rs · this week 49 of 60"));
+    assert_eq!(rows.next(), Some("Its Now, 06:58: two landings behind; porting the witness catch-up check,…"));
+    assert_eq!(rows.next(), Some(""));
+    assert!(rows.next().unwrap().starts_with("❯ Fine. From now on"));
+
+    focus.follow = true;
+    let end = frame(&view, SHORT, &mut focus);
+    assert!(end.lines().next().unwrap().starts_with("❯ Fine. From now on"), "{end}");
+    assert!(!end.contains("a standing role") && !end.contains("Its Now,"), "{end}");
+    assert!(end.contains("talking with Porter on 127.0.0.1:8367 ──"), "{end}");
+}
+
+#[test]
+fn a_refreshed_now_replaces_only_the_heads_second_row() {
+    use jig_client::{Down, Readable, UnlinkedRequest, Up};
+    let (mut root, watches) = f::talk_watching("open", &[], c::Budgets::On);
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: FULL.columns });
+    let before = frame(&build(&root, &tui), FULL, &mut Focus::default());
+
+    let mut task = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
+    task.last_activity = WALL;
+    let mut out = chat::chat_event(
+        &mut root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: Up::Watched {
+                    watch: watches.task.unwrap(),
+                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))),
+                },
+            },
+        },
+    );
+    let (read, scope) = loop {
+        if let d::Request::Unlinked {
+            request:
+                UnlinkedRequest::Down {
+                    down:
+                        Down::Read {
+                            read,
+                            what: Readable::Jig(c::Read::Notes { scope: scope @ c::NoteScope::Task { .. }, .. }),
+                        },
+                },
+        } = out.pop().expect("the changed task triggers a Now read")
+        {
+            break (read, scope);
+        }
+    };
+    let mut page = launchpad::team::now(scope);
+    page.rows.get_mut(0).unwrap().changed = Some(WALL);
+    chat::chat_event(
+        &mut root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: Up::ReadDone {
+                    read,
+                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(Box::new(page)))),
+                },
+            },
+        },
+    );
+    let after = frame(&build(&root, &tui), FULL, &mut Focus::default());
+    let before: Vec<_> = before.lines().take(usize::from(FULL.rows)).collect();
+    let after: Vec<_> = after.lines().take(usize::from(FULL.rows)).collect();
+    assert!(before[1].starts_with("Its Now, 06:58:"));
+    assert_eq!(after[1], "Its Now, 00:09: NOW LINE");
+    assert_eq!(after[0], before[0]);
+    assert_eq!(after[2..], before[2..]);
 }

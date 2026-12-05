@@ -194,6 +194,7 @@ pub struct Host {
     #[cfg(test)]
     laid_for: Vec<u16>,
     conversation: Option<jig_client::Handle>,
+    waiting_caret: Option<(jig_client::Handle, u32)>,
     draft_shown: bool,
     mapping: jig_client_protocol_http::Mapping,
     credential: Option<Secret>,
@@ -271,6 +272,7 @@ impl Host {
             #[cfg(test)]
             laid_for: Vec::new(),
             conversation: None,
+            waiting_caret: None,
             draft_shown: false,
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
                 .expect("temper mapping"),
@@ -378,6 +380,11 @@ impl Host {
             Report::Key(key) => {
                 if let Some(event) = self.key_before_reader(&key) {
                     self.event(event, &mut duties);
+                } else if self.view.waiting_focused() {
+                    if key == Key::Control(b'c') {
+                        self.tell(Told::Waiting { pick: None });
+                        self.quit(&mut duties);
+                    }
                 } else if self.view.keys_shown() {
                     if key == Key::Control(b'c') {
                         self.tell(Told::Keys { shown: false });
@@ -490,7 +497,6 @@ impl Host {
             duties.note = self.note;
         }
         self.lending(&mut duties);
-        self.tell_outcome();
         self.approval(&mut duties);
         self.attend(due);
         self.settle_report(&mut duties);
@@ -613,8 +619,32 @@ impl Host {
             }
             self.build_view();
         }
+        if self.state().waiting_pick().is_some() && !self.view.waiting_focused() {
+            self.tell(Told::Waiting { pick: None });
+        }
         if self.view.list_focused() {
             self.focus.node = None;
+        }
+        self.waiting_focus();
+    }
+
+    fn waiting_focus(&mut self) {
+        if self.view.waiting_focused() {
+            if self.waiting_caret.is_none()
+                && let Some(chat) = self.root.pages().chat()
+            {
+                self.waiting_caret = Some((chat.document, self.focus.caret));
+            }
+            self.focus.node = None;
+        } else if let Some((document, caret)) = self.waiting_caret.take()
+            && self.root.pages().chat().is_some_and(|chat| chat.document == document)
+            && let Some(node) = self.view.box_node()
+        {
+            if let Some(request) = self.view.tree().find(node).and_then(|node| node.focus) {
+                self.focus.honoured = self.focus.honoured.max(request);
+            }
+            self.focus.node = Some(node);
+            self.focus.caret = caret.min(u32::try_from(self.words().len()).expect("box text fits"));
         }
     }
 
@@ -922,7 +952,9 @@ impl Host {
             tui::Event::Open { address } => self.open(address, duties),
             tui::Event::WalkFrom { object } => {
                 self.clear_pick();
-                self.walk(Some(object));
+                self.tell(Told::Cleared);
+                self.tell(Told::Walk { first: object });
+                self.focus.active = None;
             }
             tui::Event::Walk { object, step } => {
                 match step {
@@ -957,6 +989,7 @@ impl Host {
                     self.notice(tui::Notice::Theme { choice, terminal: self.terminal });
                 }
             }
+            tui::Event::Waiting { pick } => self.tell(Told::Waiting { pick }),
             tui::Event::Picked { row } => {
                 self.focus.scroll = 0;
                 self.tell(Told::Picked { row, in_list: row.is_some() });
@@ -1004,7 +1037,7 @@ impl Host {
                 self.tell(Told::Cleared);
                 self.quit(duties);
             }
-            tui::Event::Command { command: TuiCommand::New } => self.new_chat(None),
+            tui::Event::Command { command: TuiCommand::New } => self.new_chat(),
             tui::Event::Command { command } => {
                 let picked = self.state().picked();
                 self.act(Act::Terminal(terminal::Act::Run { command }));
@@ -1055,7 +1088,7 @@ impl Host {
                 } else if self.state().place().is_some() {
                     self.change_place(None);
                 } else if let Address::Chat { task } = *self.root.pages().address() {
-                    self.new_chat(Some(task));
+                    self.back_to_chats(task);
                 } else {
                     self.tell(Told::Cleared);
                 }
@@ -1103,25 +1136,27 @@ impl Host {
     }
 
     fn own(&mut self, command: tui::Own, duties: &mut Duties) {
-        if !matches!(command, tui::Own::Ask | tui::Own::Tell | tui::Own::Rename | tui::Own::Close) {
+        if !matches!(command, tui::Own::Ask | tui::Own::Rename | tui::Own::Close) {
             self.clear_pick();
         }
         match command {
-            tui::Own::Ask | tui::Own::Tell => {
+            tui::Own::Ask => {
                 self.pressed(command.name());
                 self.change_place(Some(command));
             }
-            tui::Own::Brief => {
-                self.act(Act::Terminal(terminal::Act::Dismiss));
-                self.tell(Told::Cleared);
-                self.open_tab(tui::Tab::Brief, false);
-            }
-            tui::Own::Needs => self.walk(None),
             tui::Own::Talk => {
                 self.act(Act::Terminal(terminal::Act::Dismiss));
                 self.tell(Told::Cleared);
                 self.tell(Told::TalkList { open: true });
                 self.focus.active = None;
+            }
+            tui::Own::Waiting => {
+                if let Some(tui::Event::Waiting { pick: Some(pick) }) = tui::arrow(&self.view, tui::Arrow::EnterList) {
+                    self.act(Act::Terminal(terminal::Act::Dismiss));
+                    self.tell(Told::Cleared);
+                    self.focus.caret = 0;
+                    self.tell(Told::Waiting { pick: Some(pick) });
+                }
             }
             tui::Own::Project => {
                 self.act(Act::Terminal(terminal::Act::Dismiss));
@@ -1164,15 +1199,6 @@ impl Host {
         }
     }
 
-    fn walk(&mut self, first: Option<jig_client::contract::ObjectKey>) {
-        if first.is_none() {
-            self.act(Act::Terminal(terminal::Act::Dismiss));
-        }
-        self.tell(Told::Cleared);
-        self.tell(Told::Walk { first });
-        self.focus.active = None;
-    }
-
     fn open(&mut self, address: Box<[u8]>, duties: &mut Duties) {
         self.opens.push(Opening::Page { address: address.clone() });
         duties.open = Some(address);
@@ -1207,17 +1233,38 @@ impl Host {
         }
     }
 
-    fn new_chat(&mut self, wanted: Option<u64>) {
-        self.pressed(TuiCommand::New.name());
+    fn new_chat(&mut self) {
+        let Some(project) = self.root.pages().project() else { return };
+        let home = Address::Home { project };
+        if self.root.pages().chat().is_some() {
+            self.pressed(TuiCommand::New.name());
+            self.went(home);
+            self.clear_pick();
+            return;
+        }
+        // Sent whole on the launchpad: clear both the place's and Home's words.
+        if self.root.pages().address() != &home {
+            self.composer_words(Box::default());
+            self.went(home);
+        } else if self.state().place().is_some() {
+            self.composer_words(Box::default());
+            self.change_place(None);
+        }
+        self.composer_words(Box::default());
+        self.tell(Told::Cleared);
+        self.tell(Told::Aside { object: None });
+        self.tell(Told::WantChat { task: None });
+        self.open_tab(tui::Tab::Chats, false);
+        self.tell(Told::FocusBox);
+        self.notice(tui::Notice::NewChat);
+    }
+
+    fn back_to_chats(&mut self, task: u64) {
         if let Some(project) = self.root.pages().project() {
             self.went(Address::Home { project });
             self.clear_pick();
-            if wanted.is_some() {
-                self.open_tab(tui::Tab::Chats, false);
-                self.tell(Told::WantChat { task: wanted });
-            }
-        } else {
-            self.tell(Told::Cleared);
+            self.open_tab(tui::Tab::Chats, false);
+            self.tell(Told::WantChat { task: Some(task) });
         }
     }
 
@@ -1328,54 +1375,6 @@ impl Host {
         self.enter_box(left);
     }
 
-    fn tell_outcome(&mut self) {
-        use root::pages::tell::State;
-        let Some(tell) = self.root.pages().tell() else { return };
-        if tell.serial <= self.state().tell_serial() {
-            return;
-        }
-        let serial = tell.serial;
-        let refusal = match &tell.state {
-            State::Sending => return,
-            State::Filed { number } => {
-                let number = *number;
-                let project = self
-                    .root
-                    .pages()
-                    .me(self.root.client())
-                    .and_then(|me| me.projects.iter().find(|row| row.project == tell.project))
-                    .map(|row| row.name.bytes().into())
-                    .unwrap_or_default();
-                if self.state().place() == Some(tui::Own::Tell) {
-                    self.composer_words(Box::default());
-                    self.change_place(None);
-                }
-                self.notice(tui::Notice::Filed { number, project });
-                None
-            }
-            State::Refused(reason) => Some(shared::finding_refusal(self.view.words().view(), reason)),
-            State::Lost => Some(self.view.words().tell_lost()),
-            State::Long { over } => Some(self.view.words().tell_long(*over)),
-        };
-        let state = self.state.as_mut().expect("started TUI");
-        let draft = state.take_tell_words();
-        if refusal.is_some() {
-            if let Some(tui::Draft { words, pastes }) = draft {
-                *state.pastes_mut() = pastes;
-                self.composer_words(words);
-            } else {
-                let tell = self.root.pages().tell().expect("outcome kept");
-                let words = if self.state().place() == Some(tui::Own::Tell) {
-                    tell.words.clone()
-                } else {
-                    skein_lib::bytes::concat(&[tui::Own::Tell.name(), b" ", &tell.words])
-                };
-                self.composer_words(words);
-            }
-        }
-        self.tell(Told::Tell { serial, refusal });
-    }
-
     fn send(&mut self, duties: &mut Duties) {
         if self.root.pages().chat_name().is_some() {
             self.rename_noticed = false;
@@ -1394,7 +1393,6 @@ impl Host {
         }
     }
 
-    #[expect(clippy::too_many_lines, reason = "composer sends route terminal commands and their screen context")]
     fn send_words(&mut self, value: Box<[u8]>, duties: &mut Duties) {
         if value.as_ref() == tui::EXIT && self.root.pages().chat().is_some_and(|chat| chat.talk().is_some()) {
             self.composer_words(Box::default());
@@ -1414,63 +1412,36 @@ impl Host {
             }
             return;
         }
-        if let Some(command) = self.bare_own(&value) {
-            if value.as_ref() != self.words() {
-                self.composer_words(Box::default());
-            }
-            self.own(command, duties);
-            return;
-        }
-        if let Some(command) = self.state().place()
-            && !value.starts_with(b"/")
-        {
-            if core::str::from_utf8(&value).is_ok_and(|words| words.chars().all(char::is_whitespace)) {
-                return;
-            }
-            self.tell(Told::Send);
-            let words = skein_lib::bytes::concat(&[command.name(), b" ", &value]);
-            if command == tui::Own::Tell {
-                self.tell_words(&words);
-            } else {
-                self.launchpad_words(&words);
-            }
+        let on_launchpad = self.root.pages().chat().is_none() && self.root.pages().project().is_some();
+        if on_launchpad && core::str::from_utf8(&value).is_ok_and(|words| words.trim_end() == "/new") {
+            self.new_chat();
             return;
         }
         self.tell(Told::NotOpened { address: None });
         self.tell(Told::Send);
-        if self.tell_words(&value) {
+        if let Some(event) = tui::command_for_input(&self.root, self.state(), self.view.words(), &value) {
+            if value.as_ref() != self.words() {
+                self.composer_words(Box::default());
+            }
+            self.event(event, duties);
+            return;
+        }
+        if self.state().place().is_some() && !value.starts_with(b"/") {
+            if core::str::from_utf8(&value).is_ok_and(|words| words.trim().is_empty()) {
+                return;
+            }
+            let words = skein_lib::bytes::concat(&[tui::Own::Ask.name(), b" ", &value]);
+            self.launchpad_words(&words);
+            return;
+        }
+        if on_launchpad && self.launchpad_words(&value) {
             return;
         }
         let words = value.as_ref();
-        let command_words = words.starts_with(b"/")
-            && core::str::from_utf8(words).is_ok_and(|words| !words.chars().any(char::is_whitespace));
-        if self.root.pages().chat().is_none() && self.root.pages().project().is_some() && self.launchpad_words(&value) {
-            return;
-        }
-        if command_words {
-            let own = tui::offered_own(&self.root, self.state())
-                .iter()
-                .find(|command| command.name().starts_with(words))
-                .copied();
-            let root = if words == tui::EXIT {
-                Some(TuiCommand::Exit)
-            } else {
-                tui::offered(&self.root, self.view.words())
-                    .iter()
-                    .find(|command| tui::command_name(**command).starts_with(words))
-                    .copied()
-            };
-            if let Some(command @ (tui::Own::Talk | tui::Own::Ask)) = own {
-                self.event(tui::Event::Own { command }, duties);
-            } else if let Some(command) = root {
-                self.event(tui::Event::Command { command }, duties);
-            } else if let Some(command) = own {
-                self.event(tui::Event::Own { command }, duties);
-            } else if self.state().front() && tui::LOG_COMMAND.starts_with(words) {
-                self.event(tui::Event::Log, duties);
-            } else {
-                self.unknown(words);
-            }
+        if words.starts_with(b"/")
+            && core::str::from_utf8(words).is_ok_and(|words| !words.chars().any(char::is_whitespace))
+        {
+            self.unknown(words);
             return;
         }
         if let Some(object) = self.state().aside().filter(|_| self.state().walk().is_some()) {
@@ -1541,50 +1512,6 @@ impl Host {
         if !self.words().is_empty() {
             self.composer_words(shown);
         }
-    }
-
-    fn tell_words(&mut self, value: &[u8]) -> bool {
-        let project = self
-            .root
-            .pages()
-            .chat()
-            .and_then(|chat| chat.task(self.root.client()))
-            .map(|task| task.project)
-            .or(self.root.pages().project());
-        if let Some(project) = project
-            && let Some(words) = value.strip_prefix(b"/tell ").filter(|words| !words.is_empty())
-        {
-            let words = words.into();
-            let title = self
-                .root
-                .pages()
-                .chat()
-                .and_then(|chat| chat.task(self.root.client()))
-                .map(|task| task.chip.title.bytes().into());
-            let about = Some(root::pages::tell::About { address: self.root.pages().address().clone(), title });
-            let prior = self.root.pages().tell().map(|tell| tell.serial);
-            self.act(Act::Tell { project, words, about });
-            let serial = self.root.pages().tell().map(|tell| tell.serial);
-            if !self.state().pastes().is_empty() && serial != prior {
-                let words = self.words().into();
-                self.state.as_mut().expect("started TUI").keep_tell_words(words);
-            }
-            self.composer_words(Box::default());
-            self.tell(Told::Cleared);
-            return true;
-        }
-        false
-    }
-
-    fn bare_own(&self, words: &[u8]) -> Option<tui::Own> {
-        tui::offered_own(&self.root, self.state()).iter().copied().find(|command| match command {
-            tui::Own::Ask | tui::Own::Project | tui::Own::Tell | tui::Own::Rename | tui::Own::Close => words
-                .strip_prefix(command.name())
-                .is_some_and(|rest| core::str::from_utf8(rest).is_ok_and(|rest| rest.chars().all(char::is_whitespace))),
-            tui::Own::Brief | tui::Own::Needs | tui::Own::Talk | tui::Own::Theme | tui::Own::Open | tui::Own::Web => {
-                false
-            }
-        })
     }
 
     fn launchpad_words(&mut self, words: &[u8]) -> bool {
@@ -2269,7 +2196,14 @@ impl Host {
             }
             let mut focus = self.focus;
             self.lay_frame(&mut focus);
-            let rows = focus.rows;
+            // Measure without the waiting band if a resize let it take the whole body.
+            if focus.rows == 0 && self.view.waiting_height() != 0 {
+                self.tell(Told::Body { rows: 0 });
+                self.build_view();
+                focus = self.focus;
+                self.lay_frame(&mut focus);
+            }
+            let rows = focus.rows.saturating_add(self.view.waiting_height());
             // Paging the keys does not reseat the list hidden behind them.
             if !self.view.keys_shown() && rows != self.state().body_rows() {
                 self.tell(Told::Body { rows });
@@ -2277,7 +2211,11 @@ impl Host {
                 // Only the frame shown can change the scroll or honour a focus request.
                 focus = self.focus;
                 self.lay_frame(&mut focus);
-                assert_eq!(focus.rows, rows, "the bands alone determine the body's rows");
+                assert_eq!(
+                    focus.rows.saturating_add(self.view.waiting_height()),
+                    rows,
+                    "the other bands determine the room for the conversation and waiting list"
+                );
             }
             self.focus = focus;
             if !self.view.keys_shown()
@@ -2311,7 +2249,7 @@ impl Host {
         if let Some(event) = self.key_before_reader(key) {
             return Some(event);
         }
-        if self.view.keys_shown() {
+        if self.view.keys_shown() || self.view.waiting_focused() {
             return None;
         }
         if let Some(edit) = self.paste_key(key) {
@@ -2334,6 +2272,12 @@ impl Host {
     }
 
     fn key_before_reader(&self, key: &Key) -> Option<tui::Event> {
+        if self.view.waiting_focused() {
+            if *key == Key::Escape {
+                return tui::escape(&self.view);
+            }
+            return if *key == Key::Right { None } else { self.arrow(key) };
+        }
         if *key == Key::Char('?') {
             return self.view.keys_key();
         }
@@ -2350,11 +2294,12 @@ impl Host {
     }
 
     fn arrow(&self, key: &Key) -> Option<tui::Event> {
-        let aliased = if self.view.list_focused() && !matches!(key, Key::Control(b'p' | b'n')) {
-            None // The box's editing aliases are not list keys.
-        } else {
-            alias(key, self.view.tree(), &self.focus)
-        };
+        let aliased =
+            if (self.view.list_focused() || self.view.waiting_focused()) && !matches!(key, Key::Control(b'p' | b'n')) {
+                None // The box's editing aliases are not list keys.
+            } else {
+                alias(key, self.view.tree(), &self.focus)
+            };
         let arrow = match aliased.as_ref().unwrap_or(key) {
             Key::Up => tui::Arrow::Up,
             Key::Down => tui::Arrow::Down,

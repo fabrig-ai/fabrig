@@ -38,7 +38,7 @@ its Chats tab open, the box holding the focus:
 ────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · Hello · Claude Opus 5.5 · high                    3 need you · /needs
+ ● Live · Hello · Claude Opus 5.5 · high                       3 need you · Tab
 ```
 
 - **Its parts, in order:** the header (`README.md`, 3); the tab row
@@ -160,7 +160,7 @@ its Chats tab open, the box holding the focus:
   the forge's approvals, its decided documents, which a walked need's
   reason reads (`../../pages/needs-you.md`, 1, *Why it reached you*),
   its composer and picker, and its chats, which start Ask temper's chat
-  and give To begin, `/chats` and Chats theirs: their live list, whole
+  and give To begin and Chats theirs: their live list, whole
   (`Chats::live`, which reads on past its watch's window while it says
   more lie past it), and their first page of closed chats
   (`Chats::closed_rows`, read again as a chat of the list ends); but
@@ -218,7 +218,7 @@ its Chats tab open, the box holding the focus:
   - *Which:* the reads the launchpad draws or waits on: the start's
     reads (*Drawn together at the start*, below), the decided documents
     a walked need's reason reads, Home's chats, which To begin, Ask
-    temper, `/chats` and Chats draw on, and Brief's once opened. The
+    temper and Chats draw on, and Brief's once opened. The
     browser Home's lists of the project's goals, milestones and
     changes, which the launchpad draws nothing from, it never opens
     (above), so they take none of a chat's room.
@@ -289,8 +289,8 @@ its Chats tab open, the box holding the focus:
   counts and activity; and `Brief::too_large(&self, client: &Client) ->
   Option<jig_client::TooLarge>`, the first of its roots', ways' and
   changes' refusals; `Pages::chats()`'s `Chats::live`,
-  `Chats::closed_rows` and `Chats::more_closed`, as `/chats` and the
-  web's Chats read them;
+  `Chats::closed_rows` and `Chats::more_closed`, as the web's Chats
+  reads them;
   `pages::launchpad::answered(root: &dyn Root, project: u32) -> bool`,
   for the start's wait (*Drawn together at the start*, below);
   `pages::launchpad::activity(root: &dyn Root, project: u32) ->
@@ -453,7 +453,8 @@ other tabs. Illustrative, at 80 columns:
 - **In front of a box,** the playground's project has no brief and no
   headline: its banner stands in their place (`../box.md`), and Your
   work in flight under it.
-- **`/brief`** opens this tab (`README.md`, 2), as Tab reaching it does.
+- **Reaching it:** Tab, or `4` from the list (`keys.md`, 2); no
+  command opens it, `/brief` gone (`README.md`, 2, *Offered*).
 
 ## 4. Chats
 
@@ -477,7 +478,10 @@ between two of one time, in the window (1).
   link.
 - *Each row:* its title (`shared::chat_row_title`); its state as
   Home's Chats row words it (`shared::chat_state`), in the state's
-  column; and its last activity at the row's end, in the view's *dated*
+  column, but for a chat whose wait is its delegates the chat's waiting
+  row in brief, "waiting on a goal" or "waiting on 3", in place of
+  "waiting on 1 delegate" (`waiting.md`, 3, *On the launchpad*), Home's
+  row in the browser saying it as before; and its last activity at the row's end, in the view's *dated*
   form (`../../view.md`, 6: "today 08:12" today, "Thu 18:40" in the
   week, the date before; `tui-hint`).
 - *A state's paint,* by what it says: waiting on the person, "waiting
@@ -504,7 +508,7 @@ between two of one time, in the window (1).
   scroll with them. Older closed chats, past the read's first page,
   are the web's Chats page's (8).
 - *Opening one:* Enter or Right on an open chat's row opens it,
-  `Act::Go` to its `Chat { task }`, as a chat chosen from `/chats` is;
+  `Act::Go` to its `Chat { task }`, followed as `../host.md`, 1 says;
   on a closed chat's, the same, which draws the chat closed, its box
   saying so and taking no words (`chat.md`, 1, *Closing*).
 
@@ -567,7 +571,8 @@ starts.
 
 ## 6. Walking what needs you
 
-`/needs`, or Enter on a need's row of Needs you (5; `keys.md`, 3),
+Enter on a need's row of Needs you (5; `keys.md`, 3), no command
+starting it since `/needs` went (`README.md`, 2, *Offered*),
 which shows that need first: a prompt a need, under the box in the quiet line's
 place (`tui-list`, an options menu after the box, its head a line of
 its own, `tui-list-head`), one after another in Needs you's order
@@ -590,7 +595,8 @@ its own launchpad (5, *Other projects' needs*):
   links), then "2. Next";
 - *money and any other kind:* its row's words the head; "1. Open it on
   the web", which opens Needs you for the need's project on the web
-  (`/needs?project=P`, `address::print`) through the opener, then "2. Next".
+  (`/<project>/needs`, `address::print`; `../../web/addresses.md`, 1)
+  through the opener, then "2. Next".
 
 A choice taken, or "Next", shows the next need the walk has not shown;
 with none left the walk ends and the TUI notes "Nothing else needs you."
@@ -648,8 +654,8 @@ no bare letter starts the walk. On a chat a chat's question is its own.
   and the box are the focus's two places, and the keys that move the focus between
   them, the list's single keys and a row's, renaming a chat on its row,
   the quiet line's keys and the keys screen are `keys.md`'s (the user's
-  request of 2026-12-04, agreed on 2026-12-05). `/chats` still opens
-  any live chat of the project; what needs the person is walked,
+  request of 2026-12-04, agreed on 2026-12-05). Chats holds every live
+  chat of the project (4); what needs the person is walked,
   answered in its chat or on the web.
   - *Drawn:* the row with the focus carries `tui-picked`: the focus's
     mark `❯` in its list mark's place, a need's own mark kept after it,
@@ -705,7 +711,7 @@ no bare letter starts the walk. On a chat a chat's question is its own.
   place not yet started, rename or other list stands, the commands
   offered whose names begin with "/" and the word, byte for byte as
   the "/" list matches, stand under the box in the quiet line's
-  place: "t" lists `/talk`, `/tell` and `/theme`, "sp" `/speed`. It is
+  place: "t" lists `/talk` and `/theme`, "sp" `/speed`. It is
   the commands' list (`README.md`, 2, *The list*) holding those alone,
   in its order, the first active, none faint. Up and Down move the
   active one, the rows out of reach. Tab or Enter puts its name in the

@@ -189,7 +189,7 @@ fn home_team(
     third_project: bool,
     team: Option<team::Fixture<'_>>,
 ) -> Domain {
-    read_home(brief, chats, work, needs, playground, address, points, third_project, team, None).0
+    read_home(brief, chats, work, needs, playground, address, points, me(third_project), team, None).0
 }
 
 // A start fixture sees each delivery separately and can hold the project's findings.
@@ -300,6 +300,7 @@ fn next_read(out: &mut Queue<Request>, staged: bool) -> Option<Request> {
 struct HomeWatches {
     rail: Option<skein_lib::Token>,
     work: Option<skein_lib::Token>,
+    delegate: Option<skein_lib::Token>,
 }
 
 #[expect(clippy::too_many_arguments, reason = "the fixture supplies independent public reads for two projects")]
@@ -312,7 +313,7 @@ fn read_home(
     playground: Option<(Option<u32>, w::PlaygroundState)>,
     address: Address,
     points: &[&[u8]],
-    third_project: bool,
+    me: c::Me,
     team: Option<team::Fixture<'_>>,
     mut loading: Option<&mut Loading>,
 ) -> (Domain, HomeWatches) {
@@ -320,7 +321,7 @@ fn read_home(
     let open_brief = if let Address::Home { .. } = address { loading.is_none() } else { false };
     let mut playground = playground;
     let mut limits = f::limits();
-    if third_project {
+    if me.projects.len() == THIRD_PROJECT {
         limits.client.domain.projects = THIRD_PROJECT;
     }
     let mut root = d::unlinked(&limits, f::SEED);
@@ -352,10 +353,12 @@ fn read_home(
         Event::Start { address, kept: List::with_capacity(0), with: Some(jig_client::With::Transport) },
     );
     append(&mut out, client(&mut root, jig_client::Event::Up { up: Up::Served { served: true } }));
-    let me_opened = Up::Watched {
-        watch: skein_lib::Token::new(0),
-        event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me(third_project)))),
+    let picker = match me.projects.get(0) {
+        Some(project) => !project.models.is_empty(),
+        None => false,
     };
+    let me_opened =
+        Up::Watched { watch: skein_lib::Token::new(0), event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) };
     let mut me_output = client(&mut root, jig_client::Event::Up { up: me_opened });
     while let Some(request) = me_output.pop() {
         out.push(request);
@@ -366,7 +369,7 @@ fn read_home(
     if let Some(loading) = &mut loading {
         loading.frame_after(&root, LoadRead::Other);
     }
-    let mut watches = HomeWatches { rail: None, work: None };
+    let mut watches = HomeWatches { rail: None, work: None, delegate: None };
     while let Some(request) = next_read(&mut out, loading.is_some()) {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let kind = if loading.is_some() { load_read(&down) } else { LoadRead::Other };
@@ -399,6 +402,12 @@ fn read_home(
                 result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(Box::new(team::now(scope))))),
             },
             Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } => {
+                if let Some(c::Requester::Task(chat)) = query.requester {
+                    if chat == CHAT {
+                        watches.delegate = Some(watch);
+                    }
+                    continue;
+                }
                 let mut rows = List::with_capacity(u32::try_from(chats.len().max(work.len())).unwrap());
                 let source = if query.phase.is_some() {
                     &[][..]
@@ -490,6 +499,10 @@ fn read_home(
             Down::Open { subject, .. } if Some(&subject) == d::forge::approvals::watch(&f::limits().forge).as_ref() => {
                 continue;
             }
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Accounts), .. } if picker => Up::Watched {
+                watch,
+                event: c::WatchEvent::Delivered(c::Delivery::Accounts(Box::new(super::welcome::accounts(true)))),
+            },
             Down::Open { watch, .. } => Up::WatchEnded { watch, end: c::WatchEnd::Unknown },
             Down::Read { read, what: Readable::Family { record, .. } }
                 if wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read == w::Read::Playground =>
@@ -721,7 +734,7 @@ fn start_home(loading: &mut Loading) -> Domain {
         None,
         Address::Home { project: PROJECT },
         &BRIEF_POINTS,
-        false,
+        me(false),
         Some(team::Fixture { roles: Some(&[b"Prover"]), areas: true, you: false }),
         Some(loading),
     )
@@ -1051,7 +1064,7 @@ pub(super) fn work_roots_watch() -> (Domain, skein_lib::Token) {
         None,
         Address::Home { project: PROJECT },
         &BRIEF_POINTS,
-        false,
+        me(false),
         None,
         None,
     );
@@ -1206,14 +1219,90 @@ fn chats_are_ordered_and_not_capped_at_three() {
     assert_eq!(item_lines(&view).len(), 4);
 }
 
-fn tag_style(tree: &skein_ui::Tree, tag: &[u8]) -> skein_ui::Style {
+fn span_style(tree: &skein_ui::Tree, words: &[u8]) -> skein_ui::Style {
     for node in tree.nodes() {
-        if node.role == Role::Text && f::text(tree, node).trim_ascii_end() == tag {
-            let [style] = node.styles.as_slice() else { unreachable!("one way token per tag") };
+        if node.role == Role::Text && f::text(tree, node).trim_ascii_end() == words {
+            let [style] = node.styles.as_slice() else { unreachable!("one token per row span") };
             return *style;
         }
     }
-    unreachable!("way tag in the work list: {tag:?}")
+    unreachable!("row span not found: {words:?}")
+}
+
+const WAITED_TASK: u64 = 20;
+const ONE_DELEGATE: u32 = 1;
+const TWO_DELEGATES: u32 = 2;
+const THREE_DELEGATES: u32 = 3;
+
+fn waiting_on(mut row: c::TaskLine, count: u32) -> c::TaskLine {
+    row.waits_on = c::WaitsOn::Delegates;
+    row.chip.details.details.live_delegates = count;
+    row
+}
+
+fn delegating_home(count: u32) -> (Domain, HomeWatches) {
+    let chat = waiting_on(line(CHAT, ASKING_TITLE, BRIEF_AT, false), count);
+    read_home(
+        Some(false),
+        &[chat],
+        &[],
+        &List::with_capacity(0),
+        None,
+        Address::Home { project: PROJECT },
+        &BRIEF_POINTS,
+        me(false),
+        None,
+        None,
+    )
+}
+
+fn deliver_delegate(root: &mut Domain, watch: skein_lib::Token, mut delegate: c::TaskLine) {
+    delegate.requester = c::Requester::Task(CHAT);
+    let up = Up::Watched {
+        watch,
+        event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows: List::from_boxed(Box::new([delegate])),
+            more: false,
+        }))),
+    };
+    f::client(root, jig_client::Event::Up { up });
+}
+
+#[test]
+fn chats_word_a_lone_delegate_by_its_tag() {
+    let goal = piece(WAITED_TASK, b"goal", b"Goal", BRIEF_AT);
+    let mut task = line(WAITED_TASK, b"Plain task", BRIEF_AT, false);
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+    task.recipes = None;
+    let mut question = task.clone();
+    question.chip.executor = c::ChipExecutor::Party { party: PARTY };
+    for (delegate, expected) in
+        [(goal, b"waiting on a goal".as_slice()), (question, b"waiting on your answer"), (task, b"waiting on a task")]
+    {
+        let (mut root, watches) = delegating_home(ONE_DELEGATE);
+        deliver_delegate(&mut root, watches.delegate.expect("lone delegate watch"), delegate);
+        let view = build(&root, &on(Tab::Chats));
+        assert_eq!(span_style(view.tree(), expected), look::CHAT_IDLE);
+    }
+}
+
+#[test]
+fn chats_show_the_count_without_a_lone_delegate_answer() {
+    for (count, expected) in [(ONE_DELEGATE, b"waiting on 1".as_slice()), (THREE_DELEGATES, b"waiting on 3")] {
+        let (root, _) = delegating_home(count);
+        let view = build(&root, &on(Tab::Chats));
+        assert_eq!(span_style(view.tree(), expected), look::CHAT_IDLE);
+    }
+}
+
+#[test]
+fn brief_keeps_the_shared_words_for_a_pieces_wait() {
+    let goal = waiting_on(piece(WAITED_TASK, b"goal", b"Goal", BRIEF_AT), TWO_DELEGATES);
+    let root = work_home(&[], &[goal]);
+    let view = build(&root, &on(Tab::Brief));
+    assert_eq!(span_style(view.tree(), b"waiting on 2 delegates"), look::CHAT_IDLE);
 }
 
 #[test]
@@ -1231,7 +1320,7 @@ fn brief_tags_follow_offer_places_in_work_order() {
     let view = build(&root, &on(Tab::Brief));
     assert_eq!(view.rows().as_slice(), TAGS.map(|(task, _, _)| Row::Goal { task }));
     for (_, tag, paint) in TAGS {
-        assert_eq!(tag_style(view.tree(), tag), paint, "{tag:?}");
+        assert_eq!(span_style(view.tree(), tag), paint, "{tag:?}");
     }
 }
 
@@ -1240,7 +1329,7 @@ fn brief_replaces_invalid_utf8_in_retained_way_names() {
     const PIECE: u64 = 22;
     let root = work_home(&[], &[piece(PIECE, b"old-\xff-way", b"In flight", BRIEF_AT)]);
     let view = build(&root, &on(Tab::Brief));
-    assert_eq!(tag_style(view.tree(), b"old-?-way"), look::HINT);
+    assert_eq!(span_style(view.tree(), b"old-?-way"), look::HINT);
 }
 
 const LIST_PIECE: u64 = 7;
@@ -1284,6 +1373,31 @@ fn close_rows(session_delegates: u32) -> Domain {
     session.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
     session.chip.details.details.live_delegates = session_delegates;
     list_home_with_chats(&[chat, session])
+}
+
+pub(super) fn command_home() -> (Domain, Row) {
+    let mut me = me(false);
+    let picker = super::commands::launchpad_with_speeds();
+    let choices = picker.pages().me(picker.client()).unwrap().projects.get(0).unwrap();
+    let here = me.projects.get_mut(0).unwrap();
+    here.models = choices.models.clone();
+    here.defaults = choices.defaults.clone();
+    here.templates = choices.templates.clone();
+    let mut chat = line(CHAT, b"Newest", 4, false);
+    chat.chip.details.details.live_delegates = 0;
+    let (root, _) = read_home(
+        Some(false),
+        &[chat],
+        &[],
+        &team::entries(),
+        None,
+        Address::Home { project: PROJECT },
+        &BRIEF_POINTS,
+        me,
+        Some(team::Fixture { roles: Some(&[b"Prover"]), areas: true, you: true }),
+        None,
+    );
+    (root, Row::Chat { task: CHAT })
 }
 
 pub(super) fn slash_words(root: &mut Domain) {
@@ -1380,7 +1494,7 @@ fn close_follows_open_before_web_and_tell() {
     pick(&mut tui, Some(Row::Chat { task: CHAT }), false);
     slash_words(&mut root);
     let view = build(&root, &tui);
-    let expected = [b"/open".as_slice(), b"/rename", b"/close", b"/web", b"/tell"];
+    let expected = [b"/open".as_slice(), b"/rename", b"/close", b"/web", b"/theme"];
     let mut own = List::with_capacity(u32::try_from(expected.len()).unwrap());
     for node in view.tree().nodes() {
         if node.role == Role::MenuItem
@@ -1433,7 +1547,7 @@ fn the_quiet_line_names_the_picked_rows_keys() {
     pick(&mut tui, None, false);
     let view = build(&open, &tui);
     let tree = view.tree();
-    assert_eq!(f::text(tree, f::bottom_halves(tree).1).as_ref(), "2 need you · /needs".as_bytes());
+    assert_eq!(f::text(tree, f::bottom_halves(tree).1).as_ref(), "2 need you · Tab".as_bytes());
 }
 
 #[test]
@@ -1646,14 +1760,14 @@ fn the_launchpad_surface_follows_the_displayed_facts() {
         (
             "brief and need",
             SurfacePage::Home { brief: true, needs: true },
-            &[Own::Ask, Own::Project, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Open, Own::Theme][..],
         ),
         (
             "neither",
             SurfacePage::Home { brief: false, needs: false },
-            &[Own::Ask, Own::Project, Own::Brief, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Open, Own::Theme][..],
         ),
-        ("chat", SurfacePage::Chat, &[Own::Open, Own::Tell, Own::Theme][..]),
+        ("chat", SurfacePage::Chat, &[Own::Open, Own::Theme][..]),
         ("no project", SurfacePage::NoProject, &[Own::Theme][..]),
         ("signed out", SurfacePage::SignedOut, &[Own::Theme][..]),
     ] {
@@ -1966,7 +2080,7 @@ fn needs_home(local: bool, third: bool) -> (Domain, skein_lib::Token) {
         None,
         Address::Home { project: PROJECT },
         &BRIEF_POINTS,
-        third,
+        me(third),
         None,
         None,
     );
@@ -1989,7 +2103,7 @@ fn project_list_home(needs: bool, activity: DemoStatus) -> Domain {
         None,
         Address::Home { project: PROJECT },
         &BRIEF_POINTS,
-        false,
+        me(false),
         None,
         None,
     );
@@ -2090,18 +2204,15 @@ fn the_other_needs_line_sums_projects_and_marks_cut_counts() {
 }
 
 #[test]
-fn other_projects_alone_do_not_add_a_row_or_walk() {
+fn other_projects_alone_do_not_add_a_local_need() {
     let (root, _) = needs_home(false, false);
-    let mut tui = on(Tab::Needs);
+    let tui = on(Tab::Needs);
     let view = build(&root, &tui);
     let lines = body(view.tree());
     assert_eq!(lines.get(0).unwrap().as_ref(), b"Nothing needs you.");
     assert_eq!(lines.last().unwrap().as_ref(), "  2 in shop · /project shop".as_bytes());
     assert_eq!(crate::arrow(&view, crate::Arrow::Up), None);
-    assert!(!crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     assert_eq!(foot::read(&root, &tui, &f::words(), NOW).needs.count, 0);
-    tui.step(Told::Walk { first: None });
-    assert!(foot::read(&root, &tui, &f::words(), NOW).list.is_none());
 }
 
 #[test]
@@ -2115,9 +2226,8 @@ fn the_quiet_line_counts_and_walks_only_hello() {
             .is_some()
     );
     f::find(view.tree(), Role::Text, b"1 needs you");
-    assert!(crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     let object = c::ObjectKey::Question { task: CHAT, message: 1 };
-    tui.step(Told::Walk { first: None });
+    tui.step(Told::Walk { first: object });
     let prompt = foot::read(&root, &tui, &words, NOW).list.unwrap();
     assert_eq!(prompt.head.as_deref(), Some(b"comma or semicolon?".as_slice()));
     assert_eq!(prompt.items.last().unwrap().event, crate::Event::Walk { object, step: crate::WalkStep::Next });
@@ -2205,7 +2315,7 @@ fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
         None,
         Address::Home { project: PROJECT },
         &BRIEF_POINTS,
-        false,
+        me(false),
         None,
         Some(&mut loading),
     );

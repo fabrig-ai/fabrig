@@ -92,19 +92,26 @@ fn how_work_runs_fits_the_phone_column() {
 }
 
 #[test]
-fn catalogue_names_ellipsize_beside_and_above_the_pane() {
+fn catalogue_tabs_wrap_above_the_pane_at_every_width() {
     let layout = ".temper-catalogue-layout";
-    let columns = "grid-template-columns";
-    assert_eq!(property_values(layout, columns), ["260px minmax(0, 1fr)", "minmax(0, 1fr)"]);
-    let narrow = media_blocks("@container (width < 884px)")
-        .into_iter()
-        .find(|body| body.contains(layout))
-        .expect("catalogue stacks by available width");
-    assert_eq!(property_values_in(narrow, layout, columns), ["minmax(0, 1fr)"]);
-    assert_eq!(property_values(".temper-catalogue-tabs", columns), ["minmax(0, 1fr)"]);
+    assert_eq!(property_values(layout, "display"), ["grid"]);
+    assert_eq!(property_values(layout, "grid-template-columns"), ["minmax(0, 1fr)"]);
+    assert_eq!(property_values(layout, "gap"), ["10px"]);
+    let tabs = ".temper-catalogue-tabs";
+    assert_eq!(property_values(tabs, "display"), ["flex"]);
+    assert_eq!(property_values(tabs, "flex-wrap"), ["wrap"]);
+    assert_eq!(property_values(tabs, "gap"), ["4px"]);
+}
+
+#[test]
+fn catalogue_names_ellipsize_without_hiding_the_removed_pill() {
+    let slot = ".temper-catalogue-tabs > *";
+    assert_eq!(property_values(slot, "min-width"), ["0"]);
+    assert_eq!(property_values(slot, "max-width"), ["100%"]);
     for (property, value) in [
         ("display", "block"),
         ("min-width", "0"),
+        ("padding", "6px 14px"),
         ("white-space", "nowrap"),
         ("overflow", "hidden"),
         ("text-overflow", "ellipsis"),
@@ -118,6 +125,52 @@ fn catalogue_names_ellipsize_beside_and_above_the_pane() {
     let pill = ".temper-catalogue-tab > .temper-catalogue-pill";
     assert_eq!(property_values(pill, "position"), ["absolute"]);
     assert_eq!(property_values(pill, "inset-inline-end"), ["12px"]);
+}
+
+#[test]
+fn the_selected_catalogue_tab_and_pane_share_the_hover_fill() {
+    for selector in [".temper-catalogue-tab:hover", ".temper-catalogue-selected", ".temper-catalogue-pane"] {
+        assert_eq!(property_values(selector, "background"), ["var(--gf-hover)"], "{selector}");
+    }
+}
+
+#[test]
+fn ways_rail_has_a_bundled_plex_mono_semibold_face() {
+    const FAMILY: &str = "font-family: 'IBM Plex Mono';";
+    const SEMIBOLD: &[u8] = include_bytes!("../../files/fonts/ibm-plex-mono-latin-600-normal.woff2");
+    // The pinned @fontsource 5.0.8 asset (files/fonts/README.txt).
+    const SEMIBOLD_BYTES: usize = 15_704;
+    assert!(
+        media_blocks("@font-face").windows(2).any(|faces| {
+            let [medium, semibold] = faces else { return false };
+            medium.contains(FAMILY)
+                && medium.contains("font-weight: 500;")
+                && semibold.contains(FAMILY)
+                && semibold.contains("font-style: normal;")
+                && semibold.contains("font-weight: 600;")
+                && semibold.contains("src: url(files/fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2');")
+        }),
+        "the local normal 600 face follows Plex Mono 500"
+    );
+    assert_eq!(SEMIBOLD.len(), SEMIBOLD_BYTES);
+    assert!(SEMIBOLD.starts_with(b"wOF2"));
+}
+
+#[test]
+fn a_ways_line_is_cut_at_the_two_lines_its_box_holds() {
+    for selector in [".temper-catalogue-line", ".temper-catalogue-pane-head > .temper-catalogue-removed"] {
+        for (property, value) in [
+            ("display", "-webkit-box"),
+            ("-webkit-box-orient", "vertical"),
+            ("-webkit-line-clamp", "2"),
+            ("overflow", "hidden"),
+            ("max-width", "560px"),
+            ("min-height", "3.1em"),
+            ("line-height", "1.55"),
+        ] {
+            assert_eq!(property_values(selector, property), [value], "{selector} {property}");
+        }
+    }
 }
 
 #[test]
@@ -1054,7 +1107,7 @@ fn work_flight_paints_each_share_and_keeps_state_and_night_tag_colours() {
     for (tag, bg, ink, night_bg, night_ink) in [
         ("1", "#e3e9f3", "#2c4a86", "rgba(120, 150, 220, .2)", "#bccbec"),
         ("2", "#e9e4f3", "#583d96", "rgba(160, 135, 230, .2)", "#d1c4f2"),
-        ("3", "#e8e8e4", "#3f3f46", "rgba(160, 160, 170, .18)", "#d4d4d8"),
+        ("3", "#dbebf3", "#125d7c", "rgba(83, 176, 222, .18)", "#aad9f2"),
         ("4", "#ddece8", "#1e665c", "rgba(80, 190, 170, .17)", "#a9e0d6"),
         ("5", "#f1e7d3", "#83560f", "rgba(220, 170, 80, .18)", "#eed3a0"),
         ("6", "#f1e2e8", "#8a3456", "rgba(220, 120, 160, .17)", "#efbad0"),

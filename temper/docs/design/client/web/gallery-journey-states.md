@@ -19,8 +19,8 @@ The gallery's journey and interaction states are split from [the gallery](galler
 | `needs-held` | a held task's card |
 | `needs-funds` | a held task out of budget: "S of L used." |
 | `needs-plain-words` | a question in no line form: "Tell it something else" without choices |
-| `needs-decided` | the unfiltered *Needs you*: a question, then the region "Decided for you · 2", "Limits" at its head's right, with compact decision links from two projects |
-| `needs-decided-project` | *Needs you* filtered by one project: a question, then the region "Decided for you · N" with "Limits" at its head's right, each link with time, question and choice (`../pages/home-decisions.md`, 1) |
+| `needs-decided` | the unfiltered *Needs you*: a question, then the region "Decided for you · 2" with no act at its head's right and compact decision links from two projects |
+| `needs-decided-project` | *Needs you* filtered by one project: a question, then the region "Decided for you · N" with "What reaches you" at its head's right, each decision link with time, question and choice (`../pages/home-decisions.md`, 1) |
 | `needs-why` | a question whose asked row says why: the "Why you" fact names the implementation choice and the dial |
 | `needs-path` | a question from a chat's work, with the reached reason in "Why you" |
 | `needs-sign-off-part` | a sign-off's detail for a member, its rule by path asking two members, one signed: "This project's landing rule 1 asks for 2 approvals by members.", "Signs off changes to payments.", "1 of 2 signed: Sam; you or Kit can give the second." and "Sign off on Forgejo ↗" first (`../forge/README.md`, 4.1, *Its context*; `whole-story/team/needs.html`) |

@@ -481,7 +481,7 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
         let (home, needs) = if address == (Address::Inbox { filter: d::address::Filter::ALL }) {
             (b"/home".as_slice(), b"/needs".as_slice())
         } else {
-            (b"/Shop".as_slice(), b"/needs?project=1".as_slice())
+            (b"/Shop".as_slice(), b"/Shop/needs".as_slice())
         };
         if team {
             with_people(&mut root, 2);

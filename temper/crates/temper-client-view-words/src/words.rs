@@ -1975,6 +1975,7 @@ pub enum Word {
     ChatWorking,
     /// A model writing its answer, on the shared running line (client/tui/pages/README.md).
     RunningWork,
+    RunningUntooled,
     ConnectForge,
     ChatTitle,
     PlaygroundModelName,
@@ -2740,7 +2741,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3312;
+const PHRASES: u32 = 3313;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2780,10 +2781,10 @@ const PHRASES: u32 = 3312;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6169;
+const SEGMENTS: u32 = 6172;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 76580;
-const ALL: [Word; 2548] = [
+const ENGLISH_BYTES: u32 = 76659;
+const ALL: [Word; 2549] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4671,6 +4672,7 @@ const ALL: [Word; 2548] = [
     Word::ChatSendResumes,
     Word::ChatWorking,
     Word::RunningWork,
+    Word::RunningUntooled,
     Word::ConnectForge,
     Word::ChatTitle,
     Word::PlaygroundModelName,
@@ -7344,6 +7346,7 @@ impl Word {
             Self::ChatSendResumes => 3871,
             Self::ChatWorking => 3287,
             Self::RunningWork => 3885,
+            Self::RunningUntooled => 4026,
             Self::ConnectForge => 275,
             Self::ChatTitle => 276,
             Self::PlaygroundModelName => 277,
@@ -11085,6 +11088,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ChatDelegates => (&[b"", b" delegates"], &[Number]),
         Word::ChatWorking => (&[b"Writing"], &[]),
         Word::RunningWork => (&[b"Working"], &[]),
+        Word::RunningUntooled => (
+            &[b"Program started without its tools on worker ", b". Check the program login to retry."],
+            &[Number],
+        ),
         Word::ChatPaused => (&[b"Paused"], &[]),
         Word::ChatSendResumes => (&[b"Sending resumes this chat."], &[]),
         Word::ChatSendHint => (&[b"Enter sends \xc2\xb7 Shift+Enter for a new line"], &[]),

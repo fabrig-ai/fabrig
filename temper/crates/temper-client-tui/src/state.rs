@@ -69,9 +69,6 @@ pub struct Tui {
     closed_chats: Queue<u64>,
     lending: Option<Lending>,
     logins_taken: Set<u32>,
-    tell_serial: u64,
-    tell_refusal: Option<Box<[u8]>>,
-    tell_draft: Option<Draft>,
     focus: u64,
     box_written: u64,
     picked: Option<(Row, bool)>,
@@ -110,6 +107,7 @@ pub struct Tui {
     terminal_scheme: Option<Scheme>,
     theme_list: bool,
     talk_list: bool,
+    waiting_pick: Option<crate::WaitingPick>,
     proposals_aside: List<ObjectKey>,
 }
 /// The launchpad's seating, kept with its pick (client/tui/pages/launchpad.md, 7).
@@ -216,7 +214,7 @@ pub enum Notice {
     RenameFailed { outcome: jig_client::Outcome },
     NoRole { project: Box<[u8]>, words: Box<[u8]> },
     NoProject { words: Box<[u8]> },
-    Filed { number: u32, project: Box<[u8]> },
+    NewChat,
     Theme { choice: ThemeChoice, terminal: Option<Scheme> },
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -232,15 +230,14 @@ pub enum Told {
         number: u32,
         name: Box<[u8]>,
     },
+    Waiting {
+        pick: Option<crate::WaitingPick>,
+    },
     Unlend,
     Lent,
     Send,
-    Tell {
-        serial: u64,
-        refusal: Option<Box<[u8]>>,
-    },
     Walk {
-        first: Option<ObjectKey>,
+        first: ObjectKey,
     },
     Walked {
         object: ObjectKey,
@@ -269,7 +266,7 @@ pub enum Told {
     Size {
         columns: u16,
     },
-    /// The rows left after laying the window's top and bottom bands.
+    /// Room left by the top and bottom bands, before seating the chat's waiting list.
     Body {
         rows: u16,
     },
@@ -429,9 +426,6 @@ impl Tui {
             closed_chats: Queue::with_capacity(limits::CLOSED_CHATS),
             lending: None,
             logins_taken: Set::with_capacity(u32::MAX),
-            tell_serial: 0,
-            tell_refusal: None,
-            tell_draft: None,
             focus: 1,
             box_written: 0,
             front: false,
@@ -470,6 +464,7 @@ impl Tui {
             terminal_scheme: None,
             theme_list: false,
             talk_list: false,
+            waiting_pick: None,
             proposals_aside: List::uncapped(),
         }
     }
@@ -515,16 +510,6 @@ impl Tui {
     }
     pub const fn pastes_mut(&mut self) -> &mut crate::paste::Pastes {
         &mut self.pastes
-    }
-    /// While a /tell is pending, keep the display of its pastes in case the words return.
-    pub fn keep_tell_words(&mut self, words: Box<[u8]>) {
-        let mut pastes = core::mem::replace(&mut self.pastes, crate::paste::Pastes::empty());
-        pastes.retain(&words);
-        self.tell_draft = Some(Draft { words, pastes });
-    }
-    #[must_use]
-    pub fn take_tell_words(&mut self) -> Option<Draft> {
-        self.tell_draft.take()
     }
     /// Keep a box's unsent words and pastes in this run only. An empty box takes no slot.
     pub fn keep_words(&mut self, key: BoxKey, draft: Draft) {
@@ -641,14 +626,6 @@ impl Tui {
         false
     }
 
-    #[must_use]
-    pub const fn tell_serial(&self) -> u64 {
-        self.tell_serial
-    }
-    #[must_use]
-    pub fn tell_refusal(&self) -> Option<&[u8]> {
-        self.tell_refusal.as_deref()
-    }
     #[must_use]
     pub const fn focus(&self) -> u64 {
         self.focus
@@ -833,6 +810,10 @@ impl Tui {
         self.talk_list
     }
     #[must_use]
+    pub const fn waiting_pick(&self) -> Option<crate::WaitingPick> {
+        self.waiting_pick
+    }
+    #[must_use]
     pub fn proposal_aside(&self, object: &ObjectKey) -> bool {
         self.proposals_aside.as_slice().contains(object)
     }
@@ -842,7 +823,7 @@ impl Tui {
         self.theme_list = false;
         self.talk_list = false;
         self.not_opened = None;
-        changed
+        self.waiting_pick.take().is_some() || changed
     }
     fn box_line(&mut self, line: BoxLine) -> bool {
         match line {
@@ -1022,18 +1003,7 @@ impl Tui {
                 changed
             }
             Told::Place { command } => {
-                if let Some(
-                    Own::Talk
-                    | Own::Project
-                    | Own::Brief
-                    | Own::Needs
-                    | Own::Open
-                    | Own::Rename
-                    | Own::Close
-                    | Own::Web
-                    | Own::Theme,
-                ) = command
-                {
+                if command.is_some() && command != Some(Own::Ask) {
                     return;
                 }
                 let changed = self.place != command;
@@ -1057,6 +1027,7 @@ impl Tui {
                 None => false,
             },
             Told::Lent => self.lending.take().is_some(),
+            Told::Waiting { pick } => core::mem::replace(&mut self.waiting_pick, pick) != pick,
             Told::TalkList { open } => {
                 let changed = self.talk_list != open;
                 self.talk_list = open;
@@ -1071,21 +1042,9 @@ impl Tui {
                 }
             }
             Told::Send => {
-                let changed = self.tell_refusal.take().is_some() || self.link_not_opened;
+                let changed = self.link_not_opened;
                 self.link_not_opened = false;
                 changed
-            }
-            Told::Tell { serial, refusal } => {
-                if serial <= self.tell_serial {
-                    false
-                } else {
-                    self.tell_serial = serial;
-                    if refusal.is_some() {
-                        self.box_written = self.box_written.saturating_add(1);
-                    }
-                    self.tell_refusal = refusal;
-                    true
-                }
             }
             Told::Walk { first } => {
                 let changed = match &self.walk {
@@ -1210,7 +1169,6 @@ impl Tui {
             Told::Went => {
                 self.offer_refusal_aside = None;
                 self.closing = None;
-                self.tell_refusal = None;
                 let focus = self.focus.saturating_add(1);
                 let written = self.box_written.saturating_add(1);
                 let changed = self.focus != focus
@@ -1400,7 +1358,7 @@ impl Tui {
 #[derive(Debug)]
 pub struct Walk {
     shown: List<ObjectKey>,
-    first: Option<ObjectKey>,
+    first: ObjectKey,
 }
 impl Walk {
     #[must_use]
@@ -1408,7 +1366,7 @@ impl Walk {
         self.shown.as_slice().contains(object)
     }
     #[must_use]
-    pub const fn first(&self) -> Option<ObjectKey> {
+    pub const fn first(&self) -> ObjectKey {
         self.first
     }
 }

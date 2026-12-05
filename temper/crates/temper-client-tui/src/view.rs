@@ -26,6 +26,7 @@ pub(crate) mod starting;
 pub(crate) mod welcome;
 pub(crate) mod work;
 pub use work::work_runs;
+pub(crate) mod waiting;
 pub(crate) mod working;
 
 /// The box's binding, beside the look's BOX region.
@@ -100,6 +101,9 @@ pub struct View {
     show_offers: Option<u64>,
     rows: List<Row>,
     launchpad: Option<LaunchpadKeys>,
+    waiting_keys: Option<waiting::list::Keys>,
+    waiting_first: Option<crate::WaitingPick>,
+    waiting_height: u16,
     // The shown state when `?` is a keys-screen act, absent when it types or does nothing.
     keys: Option<bool>,
     picked: Option<(u32, bool)>,
@@ -130,6 +134,9 @@ impl View {
             show_offers: None,
             rows: List::with_capacity(0),
             launchpad: None,
+            waiting_keys: None,
+            waiting_first: None,
+            waiting_height: 0,
             keys: None,
             picked: None,
             row_event: None,
@@ -159,6 +166,18 @@ impl View {
             None => false,
         }
     }
+    /// Whether the waiting list, not the box, has the chat's keys.
+    #[must_use]
+    pub const fn waiting_focused(&self) -> bool {
+        self.waiting_keys.is_some()
+    }
+
+    /// Rows taken by the waiting list, to recover the body height before seating it.
+    #[must_use]
+    pub const fn waiting_height(&self) -> u16 {
+        self.waiting_height
+    }
+
     /// Whether the last tree draws the `/project` picker.
     #[must_use]
     pub const fn projects_open(&self) -> bool {
@@ -627,6 +646,9 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.conversation = false;
         view.rows.clear();
         view.launchpad = None;
+        view.waiting_keys = None;
+        view.waiting_first = None;
+        view.waiting_height = 0;
         view.picked = None;
         view.keys = None;
         view.box_words = BoxWords::Other;
@@ -702,6 +724,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         };
         let start_ended = if let Body::Launchpad(part) = &body { part.start == launchpad::Start::Ended } else { false };
         let mut foot = foot::read(root, tui, &view.words, wall);
+        view.waiting_first = None;
         match &body {
             Body::Launchpad(part) => {
                 view.work_seen = None;
@@ -712,7 +735,29 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                     foot.list = None;
                 }
             }
-            Body::Chat(_) => foot.working = working::read(&mut view.work_seen, root, &view.words, wall),
+            Body::Chat(_) => {
+                foot.working = working::read(&mut view.work_seen, root, &view.words, wall);
+                if waiting_available(root, tui, &foot) {
+                    view.waiting_first = waiting::list::first(root);
+                    if let Some(pick) = tui.waiting_pick() {
+                        foot.waiting_list = waiting::list::read(
+                            root,
+                            pick,
+                            view.waiting_keys.as_ref(),
+                            foot.columns,
+                            tui.body_rows(),
+                            wall,
+                            &view.words,
+                        );
+                    }
+                }
+                if foot.waiting_list.is_some() {
+                    foot.list = None;
+                    foot.reply = Box::default();
+                } else {
+                    foot.waiting = waiting::read(root, foot.columns, wall, &view.words);
+                }
+            }
             Body::Place(_) | Body::Starting(_) | Body::Welcome(_) => view.work_seen = None,
         }
         if !tui.calls_shown() && body.has_run() {
@@ -724,6 +769,17 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     view.built = Some((root_shown, revision));
     start_ended
 }
+fn waiting_available(root: &Domain, tui: &Tui, foot: &foot::Foot) -> bool {
+    foot.composer.is_some()
+        && !foot.renaming
+        && !tui.quitting()
+        && !tui.talk_list()
+        && !tui.theme_list()
+        && tui.walk().is_none()
+        && root.pages().listing().is_none()
+        && root.pages().confirmation().is_none()
+}
+
 #[expect(clippy::manual_map, reason = "the step records the drawn tab without a closure")]
 fn launchpad_keys(view: &mut View, signed: &Signed, root: &Domain) -> Option<Word> {
     let Body::Launchpad(part) = &signed.body else {
@@ -762,8 +818,29 @@ fn launchpad_keys(view: &mut View, signed: &Signed, root: &Domain) -> Option<Wor
     None
 }
 
+fn waiting_keys(view: &mut View, foot: &foot::Foot, root: &Domain) -> Option<Word> {
+    if let Some(panel) = &foot.waiting_list {
+        let keys = panel.keys();
+        if let Some(pick) = keys.pick(keys.selected) {
+            view.focus = Some(page_address(root, &foot.origin, &Address::Task { task: pick.task }));
+        }
+        view.waiting_height = panel.height();
+        view.waiting_keys = Some(keys);
+        Some(Word::WaitingMoveKeys)
+    } else {
+        view.waiting_keys = None;
+        view.waiting_height = 0;
+        None
+    }
+}
+
 fn chat_escape(view: &View, foot: &foot::Foot) -> Option<working::Escape> {
-    if !view.conversation || foot.list.is_some() || !foot.reply.is_empty() || foot.renaming {
+    if !view.conversation
+        || foot.waiting_list.is_some()
+        || foot.list.is_some()
+        || !foot.reply.is_empty()
+        || foot.renaming
+    {
         return None;
     }
     match view.pane_mode() {
@@ -799,7 +876,7 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
     view.row_event = None;
     view.focus = view.page.clone();
     view.list_entry = signed.foot.composer.is_some() && signed.foot.list.is_none() && !signed.foot.renaming;
-    let row_keys = launchpad_keys(view, signed, root);
+    let row_keys = launchpad_keys(view, signed, root).or(waiting_keys(view, &signed.foot, root));
     view.reply.clone_from(&signed.foot.reply);
     view.box_words = match &signed.foot.composer {
         Some(composer) if composer.value.is_empty() => BoxWords::Empty,
@@ -869,6 +946,9 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
     view.render.finish(b, view.shown, out);
 }
 fn back_event(view: &View, signed: &Signed) -> Option<Event> {
+    if view.waiting_focused() {
+        return None;
+    }
     // Questions, offers, proposals and replies stand on their own; other lists must be closed first.
     if let Some(list) = &signed.foot.list {
         let (Event::Aside { .. } | Event::OffersAside { .. } | Event::ReplyAside { .. }) = &list.escape else {
@@ -995,12 +1075,11 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
     for command in Command::ALL {
         let screen = match command {
             Command::Model | Command::Effort | Command::Speed => project && picker,
-            Command::Pause => chat,
+            Command::Pause | Command::New => chat,
             Command::Close => chat && (no_delegate || in_copy),
             Command::StartOver => chat && no_delegate && !in_copy,
-            Command::New | Command::Chats => project,
             Command::Help | Command::Exit => true,
-            Command::Draft | Command::Font | Command::Theme => false,
+            Command::Draft | Command::Chats | Command::Font | Command::Theme => false,
         };
         if screen && temper_client_view_parts::shared::offered(root, task, command) {
             commands.push(command).expect("at most Command::ALL commands");
@@ -1059,6 +1138,35 @@ fn turn_tab(tab: Tab, forward: bool) -> Tab {
 /// The event made on the launchpad or to bring back offers, or None for the key reader.
 #[must_use]
 pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
+    if let Some(keys) = &view.waiting_keys {
+        return match arrow {
+            Arrow::Up => Some(Event::Waiting {
+                pick: match keys.selected.checked_sub(1) {
+                    Some(index) => keys.pick(index),
+                    None => None,
+                },
+            }),
+            Arrow::Down => Some(Event::Waiting { pick: keys.pick(keys.selected.saturating_add(1)) }),
+            Arrow::EnterList | Arrow::Escape => Some(Event::Waiting { pick: None }),
+            Arrow::Open | Arrow::Web => {
+                let _pick = keys.pick(keys.selected)?;
+                Some(Event::Open { address: view.focus.clone()? })
+            }
+            Arrow::Home
+            | Arrow::End
+            | Arrow::PageUp
+            | Arrow::PageDown
+            | Arrow::Tab
+            | Arrow::BackTab
+            | Arrow::SelectTab(_)
+            | Arrow::ClosedChats => None,
+        };
+    }
+    if arrow == Arrow::EnterList
+        && let Some(pick) = view.waiting_first
+    {
+        return Some(Event::Waiting { pick: Some(pick) });
+    }
     if arrow == Arrow::Down
         && let Some(chat) = view.show_offers
     {
@@ -1137,13 +1245,6 @@ fn page_address(root: &Domain, origin: &crate::Origin, page: &Address) -> Box<[u
         None => crate::origin::page(origin, b"/"),
     }
 }
-fn has_needs(root: &Domain) -> bool {
-    let Address::Home { project } = *root.pages().address() else { return false };
-    let Some(inbox) = root.pages().inbox() else { return false };
-    inbox.filter.project == Some(project)
-        && inbox.too_large(root.client()).is_none()
-        && !root.pages().needs().needs(inbox, root.forge().approvals()).is_empty()
-}
 /// The whole web address of the displayed focus (client/tui/pages/README.md).
 #[must_use]
 pub fn focus(view: &View) -> Option<&[u8]> {
@@ -1211,6 +1312,9 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         return commands.into_boxed();
     }
     if root.pages().chat().is_some() {
+        if conversation_drawn(root, tui) && waiting::list::first(root).is_some() {
+            commands.push(Own::Waiting).expect("chat commands counted");
+        }
         commands.push(Own::Open).expect("chat commands counted");
         if rename_target(root, tui).is_some() {
             commands.push(Own::Rename).expect("chat commands counted");
@@ -1218,22 +1322,16 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         if web {
             commands.push(Own::Web).expect("web counted");
         }
-        commands.push(Own::Tell).expect("chat commands counted");
     } else if let Some(project) = root.pages().project() {
-        let no_list = root.pages().listing().is_none()
-            && temper_client_view_parts::shared::confirmation(root).is_none()
-            && !tui.quitting();
         for command in Own::ALL {
             let offered = match command {
-                Own::Ask | Own::Open | Own::Tell => true,
+                Own::Ask | Own::Open => true,
                 Own::Rename => rename_target(root, tui).is_some(),
                 Own::Close => picked_closable_chat(root, tui).is_some(),
                 Own::Talk => talk::available(root, project),
                 Own::Project => foot::lists::other_projects(root, tui).is_some(),
-                Own::Theme => false,
+                Own::Theme | Own::Waiting => false,
                 Own::Web => web,
-                Own::Brief => tui.place().is_none() && root.client().link().state != Link::OutOfDate,
-                Own::Needs => no_list && has_needs(root),
             };
             if offered {
                 commands.push(command).expect("at most Own::ALL commands");
@@ -1247,6 +1345,9 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
 /// Ctrl-o, decoded against the tree last built.
 #[must_use]
 pub fn pane_key(view: &View) -> Option<Event> {
+    if view.waiting_focused() {
+        return None;
+    }
     let (_shown, mode) = view.pane?;
     Some(Event::Act { act: temper_client_domain::pages::Act::Mode { mode } })
 }
@@ -1254,5 +1355,5 @@ pub fn pane_key(view: &View) -> Option<Event> {
 /// Ctrl-t, decoded against the tree last built.
 #[must_use]
 pub fn calls_key(view: &View) -> Option<Event> {
-    if view.conversation { Some(Event::Calls) } else { None }
+    if view.conversation && !view.waiting_focused() { Some(Event::Calls) } else { None }
 }

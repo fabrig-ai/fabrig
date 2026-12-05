@@ -11,6 +11,21 @@ use skein_lib::{List, Wall};
 use temper_client_domain::{self as d, Event, pages::Act};
 use temper_protocol_reaches::{Class, Classes, Dial, Item, Kind, Reach, Reason, Subject};
 
+#[test]
+fn the_terminal_names_the_worker_that_started_without_tools() {
+    let mut task = f::terminal::state_task(1);
+    task.run_wait = Some(c::TaskRunWait::Account {
+        account: Some(4),
+        source: Some(7),
+        why: c::TaskWaitWhy::Untooled { worker: 2 },
+    });
+    let root = f::chat_helpers::asking_task_root(task, true, 1);
+    assert_eq!(
+        shared::running(&root, &f::browser_words()).as_deref(),
+        Some(b"Program started without its tools on worker 2. Check the program login to retry.".as_slice()),
+    );
+}
+
 pub(crate) fn act(root: &mut d::Domain, act: Act) {
     f::root_event(root, Event::Act { action: d::Action::Pages(act) });
 }

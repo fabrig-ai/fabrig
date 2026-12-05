@@ -201,13 +201,40 @@ fn back_picks_the_older_chat_and_enter_reopens_it_with_its_words() {
     let kept: Vec<_> = all_openings(&opening).iter().map(|open| open.watch).collect();
     let mut engine_watches = std::collections::BTreeSet::from([0]); // The hello admits Me.
     count_watches(&mut engine_watches, &opening);
-    let launchpad = engine_watches.len();
+    let launchpad = engine_watches.clone();
     count_watches(&mut engine_watches, &leaving);
-    assert_eq!((launchpad, engine_watches.len()), (14, 16), "launchpad, then an idle chat beside it");
+    assert_eq!(
+        (launchpad.len(), engine_watches.len()),
+        (14, 18),
+        "launchpad without lone-delegate reads, then the idle chat's task, copy, ended delegates and project ways"
+    );
+    let ended = watch(
+        &leaving,
+        &w::Subject::Tasks(w::SubjectTasks {
+            query: w::TaskQuery {
+                project: Some(PROJECT),
+                requester: Some(w::Requester::Task(w::RequesterTask { value: OLDER })),
+                root: None,
+                parent: None,
+                label: None,
+                phase: Some(w::PhaseClass::Ended),
+                executor: None,
+                tracked: None,
+                order: w::QueryOrder::Ended,
+                parts: List::with_capacity(0),
+                work_roots: false,
+            },
+            window: host.env.limits.client.domain.rows,
+        }),
+    );
+    let ways = family_watch(&leaving, &root::pages::project_ways::watch(PROJECT, &host.env.limits.forge).unwrap());
+    assert!(engine_watches.contains(&ended) && engine_watches.contains(&ways));
     for duties in [&leaving, &returned] {
         assert!(closes(duties).iter().all(|watch| !kept.contains(watch)), "a kept watch closed");
     }
     assert_eq!(all_openings(&returned), []);
+    count_watches(&mut engine_watches, &returned);
+    assert_eq!(engine_watches, launchpad, "all four chat watches close on Back");
     host.report(Report::Key(Key::Enter));
     assert_eq!(host.root.pages().address(), &Address::Chat { task: OLDER });
     assert_eq!(host.words(), CHAT_WORDS);

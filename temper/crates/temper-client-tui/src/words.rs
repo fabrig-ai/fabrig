@@ -20,6 +20,8 @@ pub enum Word {
     ShowClosed,
     HideClosed,
     NoOpenChats,
+    ChatWaitTag,
+    ChatWaitCount,
     OpenHead,
     ClosedHead,
     NoRoleWorks,
@@ -147,8 +149,6 @@ pub enum Word {
     NamedProjectHint,
     MoneyNeed,
     SignOffNeed,
-    BriefCommand,
-    NeedsCommand,
     OpenCommand,
     RenameCommand,
     RenamePlaceholder,
@@ -158,13 +158,14 @@ pub enum Word {
     WebFresh,
     BoxStart,
     NewChat,
-    ToWalk,
+    NeedsTab,
     Next,
     OpenOnWeb,
     WalkDone,
     OpenAt,
     UnknownNotice,
     SigningInNotice,
+    NewChatNotice,
     ThemeCommand,
     ThemeHead,
     ThemeAuto,
@@ -219,6 +220,19 @@ pub enum Word {
     CopyNoLinesOne,
     CopyNoLinesMany,
     CopyMovedUnchanged,
+    WaitOne,
+    WaitMany,
+    WaitMore,
+    WaitShowsIt,
+    WaitListsThem,
+    WaitingOnYou,
+    WaitingHead,
+    WaitingEnded,
+    WaitingNothing,
+    WaitingOpenKeys,
+    WaitingMoveKeys,
+    WaitingCommand,
+    KeyWaiting,
     CopyDiffCut,
     CopyJoinEnd,
     CopyJoinMiddle,
@@ -240,10 +254,6 @@ pub enum Word {
     ThroughClaudeCode,
     You,
     Triage,
-    TellCommand,
-    FiledNotice,
-    TellLost,
-    TellLong,
     TalkCommand,
     TalkHead,
     ProjectCommand,
@@ -281,9 +291,7 @@ pub enum Word {
     ProjectsAhead,
     ProjectsReading,
     StartingFollowed,
-    TellTitle,
     AskPlaceholder,
-    TellPlaceholder,
     TlsUntrusted,
     TlsExpired,
     TlsNotYetValid,
@@ -330,7 +338,7 @@ pub enum Word {
     PaneEitherFolds,
     KeyEscPane,
 }
-pub(crate) const ALL: [Word; 319] = [
+pub(crate) const ALL: [Word; 327] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -341,6 +349,8 @@ pub(crate) const ALL: [Word; 319] = [
     Word::ShowClosed,
     Word::HideClosed,
     Word::NoOpenChats,
+    Word::ChatWaitTag,
+    Word::ChatWaitCount,
     Word::OpenHead,
     Word::ClosedHead,
     Word::NoRoleWorks,
@@ -470,8 +480,6 @@ pub(crate) const ALL: [Word; 319] = [
     Word::NamedProjectHint,
     Word::MoneyNeed,
     Word::SignOffNeed,
-    Word::BriefCommand,
-    Word::NeedsCommand,
     Word::OpenCommand,
     Word::RenameCommand,
     Word::RenamePlaceholder,
@@ -481,13 +489,14 @@ pub(crate) const ALL: [Word; 319] = [
     Word::WebFresh,
     Word::BoxStart,
     Word::NewChat,
-    Word::ToWalk,
+    Word::NeedsTab,
     Word::Next,
     Word::OpenOnWeb,
     Word::WalkDone,
     Word::OpenAt,
     Word::UnknownNotice,
     Word::SigningInNotice,
+    Word::NewChatNotice,
     Word::ThemeCommand,
     Word::ThemeHead,
     Word::ThemeAuto,
@@ -542,6 +551,19 @@ pub(crate) const ALL: [Word; 319] = [
     Word::CopyNoLinesOne,
     Word::CopyNoLinesMany,
     Word::CopyMovedUnchanged,
+    Word::WaitOne,
+    Word::WaitMany,
+    Word::WaitMore,
+    Word::WaitShowsIt,
+    Word::WaitListsThem,
+    Word::WaitingOnYou,
+    Word::WaitingHead,
+    Word::WaitingEnded,
+    Word::WaitingNothing,
+    Word::WaitingOpenKeys,
+    Word::WaitingMoveKeys,
+    Word::WaitingCommand,
+    Word::KeyWaiting,
     Word::CopyDiffCut,
     Word::CopyJoinEnd,
     Word::CopyJoinMiddle,
@@ -563,10 +585,6 @@ pub(crate) const ALL: [Word; 319] = [
     Word::ThroughClaudeCode,
     Word::You,
     Word::Triage,
-    Word::TellCommand,
-    Word::FiledNotice,
-    Word::TellLost,
-    Word::TellLong,
     Word::TalkCommand,
     Word::TalkHead,
     Word::ProjectCommand,
@@ -602,9 +620,7 @@ pub(crate) const ALL: [Word; 319] = [
     Word::ProjectsAhead,
     Word::ProjectsReading,
     Word::StartingFollowed,
-    Word::TellTitle,
     Word::AskPlaceholder,
-    Word::TellPlaceholder,
     Word::TlsUntrusted,
     Word::TlsExpired,
     Word::TlsNotYetValid,
@@ -669,6 +685,7 @@ enum Slot {
     Clock,
     Step,
     Label,
+    DelegateTag,
     Title,
     CopyName,
     CopyPath,
@@ -690,6 +707,7 @@ impl Slot {
             | Self::Clock
             | Self::Step
             | Self::Label
+            | Self::DelegateTag
             | Self::Title
             | Self::CopyName
             | Self::CopyPath
@@ -703,6 +721,8 @@ impl Slot {
             Self::LogLine => crate::limits::LOG_LINE.saturating_mul(3),
             Self::End => 40,
             Self::Title => domain.client.domain.text,
+            // The article and the 32-byte WorkRecipes name (jig client wire).
+            Self::DelegateTag => 3 + 32,
             Self::CopyName => {
                 let forge = &temper_client_protocol_wire::v1::CEILINGS;
                 domain.client.domain.text.max(forge.adoption_name).max(forge.adoption_landing_some).saturating_mul(3)
@@ -743,7 +763,22 @@ impl Word {
             Self::ShowClosed => 420,
             Self::HideClosed => 421,
             Self::NoOpenChats => 422,
+            Self::ChatWaitTag => 470,
+            Self::ChatWaitCount => 471,
             Self::OpenHead => 451,
+            Self::WaitOne => 452,
+            Self::WaitMany => 453,
+            Self::WaitMore => 454,
+            Self::WaitShowsIt => 455,
+            Self::WaitListsThem => 456,
+            Self::WaitingOnYou => 457,
+            Self::WaitingHead => 460,
+            Self::WaitingEnded => 461,
+            Self::WaitingNothing => 462,
+            Self::WaitingOpenKeys => 463,
+            Self::WaitingMoveKeys => 464,
+            Self::WaitingCommand => 465,
+            Self::KeyWaiting => 466,
             Self::ClosedHead => 423,
             Self::NoRoleWorks => 424,
             Self::ReadingBrief => 425,
@@ -858,8 +893,6 @@ impl Word {
             Self::NamedProjectHint => 360,
             Self::MoneyNeed => 94,
             Self::SignOffNeed => 95,
-            Self::BriefCommand => 99,
-            Self::NeedsCommand => 100,
             Self::OpenCommand => 101,
             Self::RenameCommand => 352,
             Self::RenamePlaceholder => 353,
@@ -869,12 +902,13 @@ impl Word {
             Self::WebFresh => 212,
             Self::BoxStart => 103,
             Self::NewChat => 291,
-            Self::ToWalk => 267,
+            Self::NeedsTab => 267,
             Self::Next => 105,
             Self::OpenOnWeb => 106,
             Self::WalkDone => 107,
             Self::OpenAt => 108,
             Self::UnknownNotice => 110,
+            Self::NewChatNotice => 336,
             Self::SigningInNotice => 111,
             Self::ThemeCommand => 112,
             Self::ThemeHead => 113,
@@ -951,10 +985,6 @@ impl Word {
             Self::ThroughClaudeCode => 187,
             Self::You => 157,
             Self::Triage => 158,
-            Self::TellCommand => 159,
-            Self::FiledNotice => 160,
-            Self::TellLost => 161,
-            Self::TellLong => 162,
             Self::TalkCommand => 163,
             Self::TalkHead => 165,
             Self::ProjectCommand => 364,
@@ -992,9 +1022,7 @@ impl Word {
             Self::ProjectsReading => 200,
             Self::StartingFollowed => 201,
             Self::ClosedChat => 202,
-            Self::TellTitle => 205,
             Self::AskPlaceholder => 206,
-            Self::TellPlaceholder => 209,
             Self::BuildRefused => 213,
             Self::AnotherBuild => 214,
             Self::ThisBuild => 215,
@@ -1065,9 +1093,7 @@ impl Word {
             Self::TlsNotYetValid => (&[b"Offline: ", b"'s certificate isn't valid yet"], &[Slot::Address]),
             Self::TlsOtherName => (&[b"Offline: ", b"'s certificate is for another name"], &[Slot::Address]),
             Self::TlsFailed => (&[b"Offline: the secure connection to ", b" failed"], &[Slot::Address]),
-            Self::TellTitle => (&[b"Tell temper"], &[]),
             Self::AskPlaceholder => (&[b"Ask temper anything, or \xe2\x86\x90 to go back."], &[]),
-            Self::TellPlaceholder => (&[b"Tell temper what's off, or \xe2\x86\x90 to go back."], &[]),
             Self::TalkCommand => (&[b"A role, about its area"], &[]),
             Self::TalkHead => (&[b"Talk with a role on ", b""], &[Slot::Title]),
             Self::ProjectCommand => (&[b"Open another project"], &[]),
@@ -1095,10 +1121,6 @@ impl Word {
             Self::ReadingProject => (&[b"Reading ", b"\xe2\x80\xa6"], &[Slot::Title]),
             Self::You => (&[b"You"], &[]),
             Self::Triage => (&[b"triage"], &[]),
-            Self::TellCommand => (&[b"Tell temper what's off"], &[]),
-            Self::FiledNotice => (&[b"Filed as finding ", b" on ", b"."], &[Slot::Number, Slot::Title]),
-            Self::TellLost => (&[b"temper couldn't file that. Try again."], &[]),
-            Self::TellLong => (&[b"Too long to file: ", b" bytes past 4,096."], &[Slot::Number]),
             Self::PaneWriting => (&[b" \xc2\xb7 writing"], &[]),
             Self::PaneEmpty => (&[b"The draft appears here as you write it together."], &[]),
             Self::PaneNew => (&[b"  new"], &[]),
@@ -1125,6 +1147,8 @@ impl Word {
             Self::ReadingBrief => (&[b"Reading ", b"'s brief\xe2\x80\xa6"], &[Slot::Title]),
             Self::YourWorkInFlight => (&[b"Your work in flight"], &[]),
             Self::DirectTasks => (&[b"", b" of ", b""], &[Slot::Number, Slot::Number]),
+            Self::ChatWaitTag => (&[b"waiting on ", b""], &[Slot::DelegateTag]),
+            Self::ChatWaitCount => (&[b"waiting on ", b""], &[Slot::Number]),
             Self::CopyHead => (&[b"Its copy of ", b""], &[Slot::CopyName]),
             Self::CopyHeadUnknown => (&[b"Its copy"], &[]),
             Self::CopyFrom => (&[b"from ", b" at ", b""], &[Slot::CopyName, Slot::Label]),
@@ -1158,6 +1182,19 @@ impl Word {
             Self::CopyNoLinesOne => (&[b" has no lines to show here."], &[]),
             Self::CopyNoLinesMany => (&[b" have no lines to show here."], &[]),
             Self::CopyMovedUnchanged => (&[b" moved unchanged."], &[]),
+            Self::WaitOne => (&[b"\xe2\x97\xb7 Waiting on ", b""], &[Slot::Title]),
+            Self::WaitMany => (&[b"\xe2\x97\xb7 Waiting on ", b""], &[Slot::Number]),
+            Self::WaitMore => (&[b", and ", b" more"], &[Slot::Number]),
+            Self::WaitShowsIt => (&[b"Ctrl-g shows it"], &[]),
+            Self::WaitListsThem => (&[b"Ctrl-g lists them"], &[]),
+            Self::WaitingOnYou => (&[b"waiting on you"], &[]),
+            Self::WaitingHead => (&[b"Waiting on"], &[]),
+            Self::WaitingEnded => (&[b"Ended"], &[]),
+            Self::WaitingNothing => (&[b"Nothing now"], &[]),
+            Self::WaitingOpenKeys => (&[b"Enter opens on the web \xc2\xb7 Esc"], &[]),
+            Self::WaitingMoveKeys => (&[b"\xe2\x86\x91\xe2\x86\x93 moves \xc2\xb7 Esc closes"], &[]),
+            Self::WaitingCommand => (&[b"What this chat waits on"], &[]),
+            Self::KeyWaiting => (&[b"Ctrl-g shows what it waits on"], &[]),
             Self::CopyDiffCut => (&[b"The diff stops in ", b"."], &[Slot::CopyPath]),
             Self::CopyJoinEnd => (&[b" and "], &[]),
             Self::CopyJoinMiddle => (&[b", "], &[]),
@@ -1190,15 +1227,13 @@ impl Word {
             Self::NamedProjectHint => (&[b" \xc2\xb7 /project ", b""], &[Slot::Title]),
             Self::MoneyNeed => (&[b"$"], &[]),
             Self::SignOffNeed => (&[b"\xe2\x9c\x93"], &[]),
-            Self::BriefCommand => (&[b"The brief, whole"], &[]),
-            Self::NeedsCommand => (&[b"Walk what needs you"], &[]),
             Self::OpenCommand => (&[b"Open this on the web"], &[]),
             Self::RenameCommand => (&[b"Rename this chat"], &[]),
             Self::RenamePlaceholder => (&[b"New name for T", b" \xc2\xb7 Enter renames \xc2\xb7 Esc keeps it"], &[Slot::Number]),
             Self::RowRenameKeys => (&[b"New name \xc2\xb7 Enter renames \xc2\xb7 Esc keeps it"], &[]),
             Self::BoxStart => (&[b"What do you want to do in ", b"?  / for commands"], &[Slot::Title]),
             Self::NewChat => (&[b"New chat"], &[]),
-            Self::ToWalk => (&[b"/needs"], &[]),
+            Self::NeedsTab => (&[b"Tab"], &[]),
             Self::Next => (&[b"Next"], &[]),
             Self::OpenOnWeb => (&[b"Open it on the web"], &[]),
             Self::WalkDone => (&[b"Nothing else needs you."], &[]),
@@ -1368,6 +1403,7 @@ impl Word {
             Self::PasteOver => (&[b"Not pasted: that's ", b" characters over what one message holds."], &[Slot::Span]),
             Self::SendOverOne => (&[b"Not sent: that's 1 character over what one message holds."], &[]),
             Self::SendOver => (&[b"Not sent: that's ", b" characters over what one message holds."], &[Slot::Span]),
+            Self::NewChatNotice => (&[b"Type here to start a new chat."], &[]),
             Self::SigningInNotice => (&[b"Still signing in"], &[]),
             Self::ThemeCommand => (&[b"Auto, light or dark"], &[]),
             Self::ThemeHead => (&[b"Theme. Auto follows your terminal."], &[]),
@@ -1491,14 +1527,6 @@ impl Words {
         };
         Ok((shapes, language, limits))
     }
-    #[must_use]
-    pub fn tell_lost(&self) -> Box<[u8]> {
-        self.say(Word::TellLost, &[])
-    }
-    #[must_use]
-    pub fn tell_long(&self, over: u32) -> Box<[u8]> {
-        self.say(Word::TellLong, &[Hole::Number(u64::from(over))])
-    }
     pub(crate) fn notice(&self, notice: &crate::Notice) -> Box<[u8]> {
         match notice {
             crate::Notice::Started { name } => {
@@ -1569,9 +1597,7 @@ impl Words {
             crate::Notice::LoginSignedIn => self.say(Word::LoginSignedIn, &[]),
             crate::Notice::LoginCancelled => self.say(Word::LoginCancelled, &[]),
             crate::Notice::LoginNotFinished => self.say(Word::LoginNotFinished, &[]),
-            crate::Notice::Filed { number, project } => {
-                self.say(Word::FiledNotice, &[Hole::Number(u64::from(*number)), Hole::Name(copy_of(project))])
-            }
+            crate::Notice::NewChat => self.say(Word::NewChatNotice, &[]),
             crate::Notice::Theme { choice, terminal } => {
                 let word = match choice {
                     crate::theme::ThemeChoice::Auto => match terminal {
@@ -1600,11 +1626,9 @@ impl Words {
 pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
     match command {
         crate::Own::Ask => Some((Word::AskTemper, Word::AskPlaceholder)),
-        crate::Own::Tell => Some((Word::TellTitle, Word::TellPlaceholder)),
         crate::Own::Talk
         | crate::Own::Project
-        | crate::Own::Brief
-        | crate::Own::Needs
+        | crate::Own::Waiting
         | crate::Own::Open
         | crate::Own::Rename
         | crate::Own::Close

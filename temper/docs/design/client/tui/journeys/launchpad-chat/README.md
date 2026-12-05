@@ -18,8 +18,8 @@ into the reply box, sees their placeholder, and sends the lines.
   "Live · Hello · fake". `/` types into the box to open the commands;
   it is not a key link on this page.
 - `02.html` and `02.txt`: the launchpad with `/` in the box and the
-  commands below it, including "Ask temper" and "Start a new chat". Escape is the key
-  link to the next page, closing the commands.
+  commands below it, including "Ask temper" and `/theme`, "Auto,
+  light or dark". Escape closes the commands and links to the next page.
 - `03.html` and `03.txt`: the launchpad with `/ask What can you tell me
   about Hello?` in the box. Enter is the key link, sending the question.
 - `04.html` and `04.txt`: the Ask temper chat from its first row, the

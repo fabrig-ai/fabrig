@@ -399,7 +399,11 @@ fn choose(w: &mut World, view: &mut crate::View, group: &[u8], name: &[u8]) {
     let path = address::print(&address, w.root.pages().me(w.root.client())).expect("listed project path");
     let Place::Named { name, page } = address::parse(&path) else { panic!("a project path") };
     let me = w.root.pages().me(w.root.client()).unwrap();
-    assert_eq!(page.at(address::project_named(me, &name).unwrap()), address, "controls build canonical addresses");
+    assert_eq!(
+        page.at(address::project_named(me, &name).unwrap()).as_ref(),
+        Some(&address),
+        "controls build canonical addresses"
+    );
     w.go(address);
 }
 

@@ -1,0 +1,61 @@
+❯ What landed overnight?
+
+✦ Read the notes so far.
+
+  Here is what I found.
+
+  The remaining work can run separately.
+
+  I will report back when it finishes.
+
+
+
+
+Waiting on                                          Enter opens on the web · Esc
+❯ question   Which run should the fix start…      waiting on you           2 min
+  milestone  Fuzz discovery mode                  Held                       1 h
+  goal       Get the after-landing test suite…    Running                  4 min
+Ended
+  question   Does this test question look right…  Completed · Looks right  14:05
+  milestone  Fuzz targets for skein's HTTP…       Completed                12:41
+─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+  Reply, or ← to leave.
+────────────────────────────────────────────────────────────────────────────────
+ ● Live · Hello · the default model                       ↑↓ moves · Esc closes
+--
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+................................................................................
+c...............................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+dddddddddd..........................................eeeeeeeeeeeeeeeeeeeeeeeeeeee
+ffggggggggfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffggggg
+..eeeeeeeee.......................................eeee.......................eee
+..hhhh............................................eeeeeee..................eeeee
+ddddd...........................................................................
+..eeeeeeee........................................eeeeeeeeeiiieeeeeeeeeee..eeeee
+..eeeeeeeee.......................................eeeeeeeee................eeeee
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiddddddddddddeeeeeeeeeeeeeeeeeeeeeiii
+eeiiiiiiiiiiiiiiiiiiiii.........................................................
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+.jjjjjjiiieeeeeiiieeeeeeeeeeeeeeeee.......................eeeeeeeeeeeeeeeeeeeee.
+--
+a: fore #B8664E back #EBEAE9 bold
+b: back #EBEAE9
+c: fore #B8664E
+d: bold
+e: fore #7A736A
+f: fore #B8664E back #EBEAE9
+g: fore #7A736A back #EBEAE9
+h: fore #1E40AF
+i: fore #B5AEA3
+j: fore #3F7D4E
+no cursor

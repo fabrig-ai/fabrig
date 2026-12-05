@@ -2151,7 +2151,7 @@ fn opening_rename_takes_focus_from_a_task_composer() {
 }
 
 #[test]
-fn opening_rename_takes_focus_from_the_limits_heading() {
+fn rename_does_not_repeat_the_reaches_heading_request() {
     use temper_client_domain::{Address, Event, Place};
     let (mut root, watch, _) =
         fixtures::root_at(Address::Home { project: fixtures::PROJECT }, &fixtures::domain_limits());
@@ -2168,17 +2168,19 @@ fn opening_rename_takes_focus_from_the_limits_heading() {
         &mut root,
         Event::Went { place: Place::Address(Address::Settings { project: fixtures::PROJECT }) },
     );
-    for renaming in [false, true, false] {
+    let mut views = [fixtures::words(), fixtures::browser_words()].map(|words| {
+        let limits = crate::Limits::of(&fixtures::domain_limits(), &words).unwrap();
+        crate::View::new(&limits, &fixtures::domain_limits(), words, fixtures::FORGE)
+    });
+    for (renaming, focus) in [(false, Some(1)), (true, None), (false, None)] {
         let act = if renaming { pages::switcher::Act::Rename } else { pages::switcher::Act::Cancel };
         fixtures::root_event(&mut root, Event::Act { action: Action::Pages(pages::Act::Switcher(act)) });
-        for words in [fixtures::words(), fixtures::browser_words()] {
-            let limits = crate::Limits::of(&fixtures::domain_limits(), &words).unwrap();
-            let mut view = crate::View::new(&limits, &fixtures::domain_limits(), words, fixtures::FORGE);
-            fixtures::build(&mut view, &root);
-            let heading = switcher_node(&view, Role::Heading { level: 2 }, "What reaches you".as_bytes());
-            assert_eq!(heading.focus, if renaming { None } else { Some(1) });
+        for view in &mut views {
+            fixtures::build(view, &root);
+            let heading = switcher_node(view, Role::Heading { level: 2 }, b"What reaches you");
+            assert_eq!(heading.focus, focus);
             if renaming {
-                assert_eq!(switcher_node(&view, Role::TextField, b"Rename").focus, Some(0));
+                assert_eq!(switcher_node(view, Role::TextField, b"Rename").focus, Some(0));
             }
         }
     }

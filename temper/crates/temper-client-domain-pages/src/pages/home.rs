@@ -4,7 +4,11 @@ pub mod dashboard;
 mod progress;
 pub use progress::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, ProgressShares, progress};
 
-use super::{Request, launchpad::Brief, welcome};
+use super::{
+    Request,
+    launchpad::{Brief, LoneDelegates},
+    welcome,
+};
 use crate::pages::{Root, Routing};
 use crate::{forge, owner::Owner};
 use alloc::boxed::Box;
@@ -36,6 +40,7 @@ pub struct Home {
     project: u32,
     pub(super) launchpad: bool,
     pub(super) brief: Option<Brief>,
+    pub(super) lone_delegates: Option<LoneDelegates>,
     status: StatusWatch,
     dashboard: Option<dashboard::Reads>,
     document: Option<Box<w::ProjectStatus>>,
@@ -91,6 +96,7 @@ impl Home {
             project,
             launchpad,
             brief: None,
+            lone_delegates: None,
             status: StatusWatch::Waiting,
             dashboard: None,
             document: None,
@@ -156,7 +162,14 @@ impl Home {
             self.dashboard = Some(dashboard::Reads::open(self.project, next, out));
         }
     }
+    pub(super) fn leave_lone_delegates(&mut self, out: &mut Queue<Request>) {
+        if let Some(reads) = self.lone_delegates.take() {
+            reads.leave(out);
+        }
+    }
+
     pub(super) fn leave(&mut self, out: &mut Queue<Request>) {
+        self.leave_lone_delegates(out);
         if let Some(brief) = self.brief.take() {
             brief.leave(out);
         }

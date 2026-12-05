@@ -250,13 +250,13 @@ fn root_with(
 
 #[test]
 fn the_tui_offers_its_commands() {
-    use Command::{Chats, Close, Draft, Effort, Exit, Help, Model, New, Pause, StartOver};
+    use Command::{Close, Draft, Effort, Exit, Help, Model, New, Pause, StartOver};
     let words = f::words();
     let mut failures = List::with_capacity(9);
     for (name, project, picker, chat, delegate, draft, efforts, want) in [
-        ("launchpad picker", true, true, false, false, false, true, &[Model, Effort, New, Chats, Help, Exit][..]),
-        ("launchpad no efforts", true, true, false, false, false, false, &[Model, New, Chats, Help, Exit][..]),
-        ("launchpad no picker", true, false, false, false, false, true, &[New, Chats, Help, Exit][..]),
+        ("launchpad picker", true, true, false, false, false, true, &[Model, Effort, Help, Exit][..]),
+        ("launchpad no efforts", true, true, false, false, false, false, &[Model, Help, Exit][..]),
+        ("launchpad no picker", true, false, false, false, false, true, &[Help, Exit][..]),
         ("no project", false, false, false, false, false, true, &[Help, Exit][..]),
         (
             "chat write-up refused",
@@ -266,10 +266,10 @@ fn the_tui_offers_its_commands() {
             false,
             false,
             true,
-            &[Model, Effort, Pause, Close, New, Chats, Help, Exit][..],
+            &[Model, Effort, Pause, Close, New, Help, Exit][..],
         ),
-        ("chat", true, true, true, false, false, true, &[Model, Effort, Pause, Close, New, Chats, Help, Exit][..]),
-        ("chat delegate", true, true, true, true, false, true, &[Model, Effort, Pause, New, Chats, Help, Exit][..]),
+        ("chat", true, true, true, false, false, true, &[Model, Effort, Pause, Close, New, Help, Exit][..]),
+        ("chat delegate", true, true, true, true, false, true, &[Model, Effort, Pause, New, Help, Exit][..]),
         (
             "chat draft",
             true,
@@ -278,18 +278,9 @@ fn the_tui_offers_its_commands() {
             false,
             true,
             true,
-            &[Model, Effort, Pause, Close, StartOver, New, Chats, Help, Exit][..],
+            &[Model, Effort, Pause, Close, StartOver, New, Help, Exit][..],
         ),
-        (
-            "chat draft delegate",
-            true,
-            true,
-            true,
-            true,
-            true,
-            true,
-            &[Model, Effort, Pause, New, Chats, Help, Exit][..],
-        ),
+        ("chat draft delegate", true, true, true, true, true, true, &[Model, Effort, Pause, New, Help, Exit][..]),
     ] {
         let mut root = root(project, picker, chat, delegate, draft, efforts);
         if name == "chat write-up refused" {
@@ -323,14 +314,14 @@ fn the_tui_offers_its_commands() {
 
 #[test]
 fn speed_is_offered_after_effort_while_the_chosen_model_has_speeds() {
-    use Command::{Chats, Close, Effort, Exit, Help, Model, New, Pause, Speed};
+    use Command::{Close, Effort, Exit, Help, Model, New, Pause, Speed};
     let words = f::words();
     for (name, chat, speeds, want) in [
-        ("launchpad speeds", false, Speeds::Changeable, &[Model, Effort, Speed, New, Chats, Help, Exit][..]),
-        ("launchpad no speeds", false, Speeds::None, &[Model, Effort, New, Chats, Help, Exit][..]),
-        ("chat speeds", true, Speeds::Changeable, &[Model, Effort, Speed, Pause, Close, New, Chats, Help, Exit][..]),
-        ("chat no speeds", true, Speeds::None, &[Model, Effort, Pause, Close, New, Chats, Help, Exit][..]),
-        ("chat fixed", true, Speeds::Fixed, &[Pause, Close, New, Chats, Help, Exit][..]),
+        ("launchpad speeds", false, Speeds::Changeable, &[Model, Effort, Speed, Help, Exit][..]),
+        ("launchpad no speeds", false, Speeds::None, &[Model, Effort, Help, Exit][..]),
+        ("chat speeds", true, Speeds::Changeable, &[Model, Effort, Speed, Pause, Close, New, Help, Exit][..]),
+        ("chat no speeds", true, Speeds::None, &[Model, Effort, Pause, Close, New, Help, Exit][..]),
+        ("chat fixed", true, Speeds::Fixed, &[Pause, Close, New, Help, Exit][..]),
     ] {
         let mut root = root_with(true, true, chat, false, false, true, speeds);
         assert_eq!(crate::offered(&root, &words).as_ref(), want, "{name}");
@@ -358,8 +349,8 @@ fn speed_is_offered_after_effort_while_the_chosen_model_has_speeds() {
 }
 
 fn front_commands(words: &crate::words::Words) {
-    let all_front = ["/ask", "/new", "/chats", "/brief", "/open", "/web", "/tell", "/theme", "/help", "/log", "/quit"];
-    let all_other = ["/ask", "/new", "/chats", "/brief", "/open", "/tell", "/theme", "/help", "/quit"];
+    let all_front = ["/ask", "/open", "/web", "/theme", "/help", "/log", "/quit"];
+    let all_other = ["/ask", "/open", "/theme", "/help", "/quit"];
     for (name, front, prefix, active, expected) in [
         ("in front", true, "/", None, all_front.as_slice()),
         ("log prefix", true, "/l", Some("/log"), all_front.as_slice()),
@@ -410,26 +401,26 @@ fn front_commands(words: &crate::words::Words) {
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test compares the rendered command rows in order")]
-fn the_brief_prefix_keeps_all_offered_command_rows() {
+fn a_prefix_keeps_all_offered_command_rows() {
     use skein_ui::{Role, State};
     let mut root = super::launchpad::home_read(Some(true), &[], false, None);
     let tui = crate::Tui::new(f::ADDRESS);
-    let [whole, narrowed] = [b"/".as_slice(), b"/b"].map(|prefix| {
+    let [whole, narrowed] = [b"/".as_slice(), b"/o"].map(|prefix| {
         f::event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: prefix.into() }) });
         let mut view = f::view();
         f::build(&mut view, &tui, &root);
         view
     });
     let mut before = whole.tree().nodes().iter().filter(|node| node.role == Role::MenuItem);
-    let mut brief = false;
+    let mut open = false;
     for node in narrowed.tree().nodes().iter().filter(|node| node.role == Role::MenuItem) {
         assert_eq!(node.name, before.next().expect("command in the whole list").name);
-        let matches = node.name.as_deref() == Some(b"/brief");
-        brief |= matches;
+        let matches = node.name.as_deref() == Some(b"/open");
+        open |= matches;
         assert_eq!(node.states.as_slice().contains(&State::Disabled), !matches, "{:?}", node.name);
         assert_eq!(node.styles.as_slice(), [if matches { crate::look::COMMAND } else { crate::look::FAINT }]);
     }
-    assert!(brief, "the brief is a match");
+    assert!(open, "only /open matches");
     assert!(before.next().is_none(), "every offered command keeps its row");
 }
 
@@ -464,10 +455,7 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &[
-                "/ask", "/model", "/effort", "/new", "/chats", "/brief", "/needs", "/open", "/tell", "/theme", "/help",
-                "/quit",
-            ][..],
+            &["/ask", "/model", "/effort", "/open", "/theme", "/help", "/quit"][..],
         ),
         (
             "neither",
@@ -477,13 +465,13 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &["/ask", "/new", "/chats", "/project", "/brief", "/open", "/tell", "/theme", "/help", "/quit"][..],
+            &["/ask", "/project", "/open", "/theme", "/help", "/quit"][..],
         ),
-        ("c prefix", true, true, "/c", false, true, false, &["/chats"][..]),
+        ("c prefix", true, true, "/c", false, true, false, &[][..]),
         ("p prefix with two projects", true, false, "/p", false, true, false, &["/project"][..]),
-        ("b prefix", true, true, "/b", false, true, false, &["/brief"][..]),
-        ("no brief yet", false, true, "/b", false, true, false, &["/brief"][..]),
-        ("no needs", true, false, "/n", false, true, false, &["/new"][..]),
+        ("b prefix", true, true, "/b", false, true, false, &[][..]),
+        ("no brief yet", false, true, "/b", false, true, false, &[][..]),
+        ("no needs", true, false, "/n", false, true, false, &[][..]),
         (
             "chat",
             false,
@@ -492,7 +480,7 @@ fn own_commands(words: &crate::words::Words) {
             true,
             true,
             false,
-            &["/pause", "/close", "/new", "/chats", "/open", "/rename", "/tell", "/theme", "/help", "/quit"][..],
+            &["/pause", "/close", "/new", "/open", "/rename", "/theme", "/help", "/quit"][..],
         ),
         ("no project", false, false, "/", false, false, false, &["/theme", "/help", "/quit"][..]),
         ("welcome", false, false, "/", false, false, true, &["/web", "/theme", "/help", "/log", "/quit"][..]),
@@ -504,10 +492,7 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             true,
-            &[
-                "/ask", "/new", "/chats", "/project", "/brief", "/needs", "/open", "/web", "/tell", "/theme", "/help",
-                "/log", "/quit",
-            ][..],
+            &["/ask", "/project", "/open", "/web", "/theme", "/help", "/log", "/quit"][..],
         ),
     ] {
         let mut root = if name == "brief and need" {
@@ -545,12 +530,9 @@ fn own_commands(words: &crate::words::Words) {
             for (own, description) in [
                 (Own::Ask, "Ask temper"),
                 (Own::Project, "Open another project"),
-                (Own::Brief, "The brief, whole"),
-                (Own::Needs, "Walk what needs you"),
                 (Own::Open, "Open this on the web"),
                 (Own::Rename, "Rename this chat"),
                 (Own::Web, "Open temper in your browser"),
-                (Own::Tell, "Tell temper what's off"),
                 (Own::Theme, "Auto, light or dark"),
             ] {
                 if own.name() == expected.as_bytes() {
@@ -583,13 +565,7 @@ fn own_commands(words: &crate::words::Words) {
         }
         assert!(!notes.lines.iter().any(|line| line.as_ref() == b"n walks what needs you"), "help {name}");
         if name == "brief and need" {
-            for line in [
-                b"/ask     Ask temper".as_slice(),
-                b"/brief   The brief, whole",
-                b"/needs   Walk what needs you",
-                b"/open    Open this on the web",
-                b"/tell    Tell temper what's off",
-            ] {
+            for line in [b"/ask     Ask temper".as_slice(), b"/open    Open this on the web"] {
                 assert!(notes.lines.iter().any(|found| found.as_ref() == line), "help padding and words: {line:?}");
             }
             assert!(notes.lines.iter().any(|line| line.as_ref() == b"? shows the keys"));
@@ -602,8 +578,7 @@ fn own_commands(words: &crate::words::Words) {
     );
     let part = crate::view::foot::read(&root, &Tui::new(f::ADDRESS), words, f::NOW);
     let list = part.list.unwrap();
-    let expected =
-        ["/ask", "/model", "/effort", "/new", "/chats", "/brief", "/open", "/tell", "/theme", "/help", "/quit"];
+    let expected = ["/ask", "/model", "/effort", "/open", "/theme", "/help", "/quit"];
     for (item, expected) in list.items.iter().zip(expected) {
         assert_eq!(item.name.as_ref(), expected.as_bytes());
     }
@@ -634,7 +609,7 @@ fn rename_follows_open_only_on_a_renamable_chat() {
             assert_eq!(following[0].name.as_ref(), b"/rename");
             assert_eq!(following[0].words.as_ref(), b"Rename this chat");
             assert_eq!(following[0].event, crate::Event::Own { command: Own::Rename });
-            assert_eq!(following[1].name.as_ref(), b"/tell");
+            assert_eq!(following[1].name.as_ref(), b"/theme");
         } else {
             assert!(!items.iter().any(|item| item.name.as_ref() == b"/rename"));
         }
@@ -812,7 +787,97 @@ fn theme_is_own_on_every_screen() {
         assert_eq!(items[index].event, crate::Event::Own { command: crate::Own::Theme }, "{name}");
         assert_eq!(items[index + 1].name.as_ref(), b"/help", "{name}");
         if index > 0 {
-            assert_eq!(items[index - 1].name.as_ref(), b"/tell", "{name}");
+            assert_eq!(items[index - 1].name.as_ref(), if chat { b"/rename".as_slice() } else { b"/open" }, "{name}");
         }
     }
+}
+
+#[test]
+fn each_offered_command_has_its_place_in_the_list_and_help() {
+    let (mut home, row) = super::launchpad::command_home();
+    let (mut ordinary, _) = super::launchpad::command_home();
+    let mut chat = root_with(true, true, true, false, true, true, Speeds::Changeable);
+    let mut talk = super::chat::talk_root("open");
+    for (root, front, row, expected) in [
+        (
+            &mut home,
+            true,
+            Some(row),
+            &[
+                "/talk", "/ask", "/model", "/effort", "/speed", "/project", "/open", "/rename", "/close", "/web",
+                "/theme", "/help", "/log", "/quit",
+            ][..],
+        ),
+        (
+            &mut chat,
+            true,
+            None,
+            &[
+                "/model",
+                "/effort",
+                "/speed",
+                "/pause",
+                "/close",
+                "/start-over",
+                "/new",
+                "/open",
+                "/rename",
+                "/web",
+                "/theme",
+                "/help",
+                "/quit",
+            ][..],
+        ),
+        (&mut talk, false, None, &["/new", "/open", "/theme", "/help", "/quit"][..]),
+    ] {
+        let mut tui = crate::Tui::new(f::ADDRESS);
+        if front {
+            tui.step(crate::Told::Front { set_up: false, box_log: Box::default(), site: Box::default() });
+            tui.step(crate::Told::Stage { stage: crate::BoxStage::Running, at: f::NOW });
+        }
+        tui.step(crate::Told::Picked { row, in_list: false });
+        assert_list_and_help_order(root, &tui, expected);
+    }
+    let mut tui = crate::Tui::new(f::ADDRESS);
+    tui.step(crate::Told::Picked { row: Some(row), in_list: false });
+    assert_list_and_help_order(
+        &mut ordinary,
+        &tui,
+        &[
+            "/talk", "/ask", "/model", "/effort", "/speed", "/project", "/open", "/rename", "/close", "/theme",
+            "/help", "/quit",
+        ],
+    );
+}
+
+#[expect(clippy::disallowed_methods, reason = "the fixture extracts the full order of the list and help rows")]
+pub(super) fn assert_list_and_help_order(root: &mut Domain, tui: &crate::Tui, expected: &[&str]) {
+    use d::pages::{Act, terminal};
+    let words = f::words();
+    let slash = b"/".as_slice().into();
+    let act = if root.pages().chat().is_some() {
+        Act::MessageWords { words: slash }
+    } else {
+        Act::ChatWords { words: slash }
+    };
+    f::event(root, Event::Act { action: d::Action::Pages(act) });
+    let list = crate::view::foot::read(root, tui, &words, f::NOW).list.expect("slash opens the list");
+    assert_eq!(list.items.len(), expected.len(), "{:?}", list.items);
+    for (item, expected) in list.items.iter().zip(expected) {
+        assert_eq!(item.name.as_ref(), expected.as_bytes());
+        if *expected == "/new" {
+            assert_eq!(item.words.as_ref(), b"Start a new chat");
+        }
+    }
+    f::event(
+        root,
+        Event::Act { action: d::Action::Pages(Act::Terminal(terminal::Act::Run { command: Command::Help })) },
+    );
+    let notes = crate::view::foot::read_notes(root, tui, &words);
+    let mut names = notes.lines.iter().filter(|line| line.starts_with(b"/"));
+    for expected in expected {
+        let line = names.next().expect("command in help");
+        assert_eq!(line.split(|b| *b == b' ').next(), Some(expected.as_bytes()));
+    }
+    assert!(names.next().is_none());
 }

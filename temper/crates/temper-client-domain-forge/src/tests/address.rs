@@ -31,7 +31,7 @@ fn print(address: &Address) -> Box<[u8]> {
 
 fn named(path: &[u8]) -> Address {
     let Place::Named { name, page } = parse(path) else { panic!("expected a named path: {path:?}") };
-    page.at(project_named(&me(), &name).expect("fixture lists this name"))
+    page.at(project_named(&me(), &name).expect("fixture lists this name")).expect("page fits the project")
 }
 
 #[test]
@@ -64,7 +64,7 @@ fn each_project_page_round_trips_at_its_name() {
     for (address, path) in pages {
         let Place::Named { name, page } = parse(path) else { panic!("expected a named path: {path:?}") };
         assert_eq!(&*name, b"Fabrig");
-        assert_eq!(page.at(project), *address);
+        assert_eq!(page.at(project).as_ref(), Some(address));
         assert_eq!(encode(address, Some(&me)).as_deref(), Some(*path));
     }
     assert_eq!(project_named(&me, b"FABRIG"), Some(project));
@@ -105,7 +105,7 @@ fn fixed_pages_still_print_without_any_project_names() {
 #[test]
 fn each_inbox_filter_round_trips_through_its_query() {
     let filters: [(Filter, &[u8]); 9] = [
-        (Filter { project: Some(3), ..Filter::ALL }, b"/needs?project=3"),
+        (Filter { project: Some(3), ..Filter::ALL }, b"/shop/needs"),
         (Filter { kind: Some(Kind::Proposal), ..Filter::ALL }, b"/needs?kind=proposal"),
         (Filter { kind: Some(Kind::Question), ..Filter::ALL }, b"/needs?kind=question"),
         (Filter { kind: Some(Kind::Held), ..Filter::ALL }, b"/needs?kind=held"),
@@ -113,7 +113,7 @@ fn each_inbox_filter_round_trips_through_its_query() {
         (Filter { goal: Some(9), ..Filter::ALL }, b"/needs?goal=9"),
         (
             Filter { project: Some(3), kind: Some(Kind::PersonTask), goal: Some(9) },
-            b"/needs?project=3&kind=person-task&goal=9",
+            b"/shop/needs?kind=person-task&goal=9",
         ),
         (Filter { project: Some(u32::MAX), ..Filter::ALL }, b"/needs?project=4294967295"),
         (Filter { goal: Some(u64::MAX), ..Filter::ALL }, b"/needs?goal=18446744073709551615"),
@@ -121,18 +121,34 @@ fn each_inbox_filter_round_trips_through_its_query() {
     for (filter, path) in filters {
         let address = Address::Inbox { filter };
         assert_eq!(&*print(&address), path, "{filter:?}");
-        assert_eq!(parse(path), Place::Address(address), "{path:?}");
+        if path.starts_with(b"/shop/") {
+            assert_eq!(named(path), address, "{path:?}");
+        } else {
+            assert_eq!(parse(path), Place::Address(address), "{path:?}");
+        }
     }
 }
 
 #[test]
 fn the_inbox_prints_its_set_fields_in_one_order() {
-    let filters: [(Filter, &[u8]); 2] = [
-        (Filter::ALL, b"/needs"),
-        (Filter { project: Some(3), goal: Some(9), ..Filter::ALL }, b"/needs?project=3&goal=9"),
-    ];
+    let filters: [(Filter, &[u8]); 2] =
+        [(Filter::ALL, b"/needs"), (Filter { project: Some(3), goal: Some(9), ..Filter::ALL }, b"/shop/needs?goal=9")];
     for (filter, path) in filters {
         assert_eq!(&*print(&Address::Inbox { filter }), path, "{filter:?}");
+    }
+}
+
+#[test]
+fn a_named_inbox_takes_its_project_only_from_the_path() {
+    let filter = Filter { project: Some(3), kind: Some(Kind::Question), goal: Some(9) };
+    for path in [
+        b"/SHOP/needs/?goal=9&project=3&kind=question".as_slice(),
+        b"/shop/needs?kind=reply&goal=09&project=7&kind=question&goal=9&kind=held&goal=10",
+    ] {
+        let address = named(path);
+        assert_eq!(address, Address::Inbox { filter });
+        assert_eq!(address.project(), None, "Needs you still uses its numeric list filter for reads");
+        assert_eq!(&*print(&address), b"/shop/needs?kind=question&goal=9");
     }
 }
 
@@ -845,6 +861,70 @@ fn needs_details_round_trip_with_their_list_filter() {
         let Place::Address(address) = parse(read) else { panic!("expected a detail: {read:?}") };
         assert_eq!(&*encode(&address, None).unwrap(), printed);
     }
+}
+
+#[test]
+fn named_need_keys_round_trip_with_filters_and_keep_legacy_identity() {
+    use crate::{
+        address::{InboxDetail, NeedKey, TaskNeed},
+        forge::findings::Id,
+    };
+    let filter = Filter { project: Some(3), kind: Some(Kind::Question), goal: Some(9) };
+    let cases: &[(InboxDetail, &[u8], &[u8])] = &[
+        (
+            InboxDetail::Need(NeedKey::Task { task: 42, at: None }),
+            b"/needs/42?project=3&kind=question&goal=9",
+            b"/shop/needs/42?kind=question&goal=9",
+        ),
+        (
+            InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::Question(8)) }),
+            b"/needs/42?project=3&kind=question&goal=9&at=question-8",
+            b"/shop/needs/42?kind=question&goal=9&at=question-8",
+        ),
+        (
+            InboxDetail::Need(NeedKey::Approval(42)),
+            b"/needs/approval/42?project=3&kind=question&goal=9",
+            b"/shop/needs/approval/42?kind=question&goal=9",
+        ),
+        (
+            InboxDetail::Need(NeedKey::Finding(Id { project: 3, number: 8 })),
+            b"/needs/finding/3/8?project=3&kind=question&goal=9",
+            b"/shop/needs/finding/3/8?kind=question&goal=9",
+        ),
+        (
+            InboxDetail::Need(NeedKey::PartyProposal { party: 42, number: 8 }),
+            b"/needs/proposal/42/8?project=3&kind=question&goal=9",
+            b"/shop/needs/proposal/42/8?kind=question&goal=9",
+        ),
+        (
+            InboxDetail::Need(NeedKey::Follow { project: 3, follow: 8, after: [0xab; 32] }),
+            b"/needs/follow/3/8/abababababababababababababababababababababababababababababababab?project=3&kind=question&goal=9",
+            b"/shop/needs/follow/3/8/abababababababababababababababababababababababababababababababab?kind=question&goal=9",
+        ),
+        (
+            InboxDetail::Decided { project: None, number: 8 },
+            b"/needs/decided/8?project=3&kind=question&goal=9",
+            b"/shop/needs/decided/8?kind=question&goal=9",
+        ),
+    ];
+    for &(detail, legacy, path) in cases {
+        let address = Address::InboxDetail { filter, detail };
+        assert_eq!(parse(legacy), Place::Address(address.clone()));
+        assert_eq!(named(path), address);
+        assert_eq!(&*print(&address), path);
+    }
+}
+
+#[test]
+fn a_named_decision_checks_in_against_its_resolved_project() {
+    let matching = b"/shop/needs/decided/8?project=7&in=3";
+    let address = named(matching);
+    assert_eq!(address, named(b"/shop/needs/decided/8"));
+    assert_eq!(&*print(&address), b"/shop/needs/decided/8");
+    let conflicting = b"/shop/needs/decided/8?project=7&in=7";
+    let Place::Named { name, page } = parse(conflicting) else { panic!("the name must resolve first") };
+    assert_eq!(page.at(project_named(&me(), &name).unwrap()), None);
+    assert_eq!(parse(b"/shop/needs/decided/8?in=03"), Place::Missing);
 }
 
 #[test]

@@ -1,3 +1,12 @@
+❯ What landed overnight?
+
+✦ Read the notes so far.
+
+  Here is what I found.
+
+  The remaining work can run separately.
+
+  I will report back when it finishes.
 
 
 
@@ -8,21 +17,15 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-──────────────────────────────────────── Demo / Tell temper on 127.0.0.1:8367 ──
-❯ Tell temper what's off, or ← to go back.
+◷ Waiting on a goal: Check the release notes · Running · 2 min   Ctrl-g shows it
+─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · Demo · model · high
+ ● Live · Hello · the default model
 --
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+................................................................................
+c...............................................................................
 ................................................................................
 ................................................................................
 ................................................................................
@@ -39,18 +42,17 @@
 ................................................................................
 ................................................................................
 ................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbaaabbbbbbbbbbbccccccccccccccccccaaa
-ddaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa......................................
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-.eeeeeeaaaccccaaacccccccccccc...................................................
+ddddddddddddddddddddd.......................eeedddddddeeeddddd...ddddddddddddddd
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffffffdddddddddddddddddddddeee
+cceeeeeeeeeeeeeeeeeeeee.........................................................
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+.ggggggeeedddddeeeddddddddddddddddd.............................................
 --
-a: fore #6A655C
-b: bold
-c: fore #9A9388
-d: fore #B1B9F9
-e: fore #8FC28F
+a: fore #B8664E back #EBEAE9 bold
+b: back #EBEAE9
+c: fore #B8664E
+d: fore #7A736A
+e: fore #B5AEA3
+f: bold
+g: fore #3F7D4E
 cursor 21 2

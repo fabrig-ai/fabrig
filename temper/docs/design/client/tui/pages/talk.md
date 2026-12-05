@@ -6,10 +6,8 @@ Illustrative (`tui/whole-story/role.html`, at 80 by 24, the role's
 choices under the box):
 
 ```
-╭─ temper · vsr-rs · talking with Porter ───────────────────── 127.0.0.1:8367 ─╮
-│ Porter · a standing role · owns vsr-rs · this week 49 of 60                  │
-│ Its Now, 06:58: two landings behind; porting the witness catch-up check, wa… │
-╰──────────────────────────────────────────────────────────────────────────────╯
+Porter · a standing role · owns vsr-rs · this week 49 of 60
+Its Now, 06:58: two landings behind; porting the witness catch-up check, wait…
 
 ❯ Why two behind? I thought a port took twenty minutes.
 
@@ -24,7 +22,7 @@ choices under the box):
   1. Yes, add it — it applies from my next run
   2. Just for this port
   3. Tell it something else
-────────────────────────────────────────────────────────────────────────────────
+────────────────────────────────────────────────── talking with Porter on box ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 ❯ 1. Yes, add it  it applies from my next run
@@ -39,19 +37,30 @@ choices under the box):
   11.3).
 - **Opening one:** `/talk` on the launchpad (`README.md`, section 2,
   *`/talk`*): the root goes to the role's `Talk`, followed as a chat
-  chosen from `/chats` is (`../host.md`, 1, *Its pages*). The talk itself
+  opened from Chats is (`../host.md`, 1, *Its pages*). The talk itself
   opens with the person's first words (jig's `domain/tasks/standing.md`,
   5.6); one of theirs still open, from a terminal closed without leaving,
   goes on.
-- **The head,** the region `tui-top`, framed (`../theme.md`, *Its
-  regions*), where the launchpad has its header (`README.md`, 3): in
-  its border "temper" (`tui-title`), " · "
-  (`tui-faint`), the project's name (`tui-name`), " · " and "talking with
-  NAME" (`tui-hint`, NAME `tui-name`), NAME the role's (`Talking::name`),
-  or "role TN" before its task is read; and at the border's end
-  `HOST:PORT` (`tui-address`), left out first where the border lacks the
-  room. Inside it, two rows, each cut at a word with "…" to the frame's
-  width:
+- **A chat's layout** (the user's request of 2026-12-05: "the standing
+  role chat still has the "old" layout, with the box at the top"): no
+  framed top and no region `tui-top`, the conversation from the screen's
+  first row, as the look request `tui-chat-title-below` (2026-11-08)
+  laid out a chat (`chat.md`, 1, *The rule above the box*).
+- **The rule above the box** names the talk, as a chat's names its chat,
+  aligned to its end (`tui-rule-title`): "talking with " (`tui-hint`),
+  NAME (`tui-name`), NAME the role's (`Talking::name`), or "role TN"
+  before its task is read, then " on " (`tui-hint`) and the place
+  (`tui-address`, `temper_client_tui::place`), so "talking with triager
+  on dev.fabrig.ai". NAME is cut as a chat's title is, to at most 20
+  characters; the place and its " on " go first where the window is
+  narrow, then skein leaves out what still does not fit, whole (`chat.md`,
+  1, *The title*, *A narrow terminal*). No project: the quiet line names
+  it.
+- **The head,** the conversation's first block, as a chat's request
+  heads its conversation (`chat.md`, 1, *The conversation*): drawn
+  wherever the window holds the talk's start, a blank row between it and
+  the first entry (`tui-spaced`), scrolling up with the rest; two rows,
+  each cut at a word with "…" to the conversation's width, with no glyph:
   - *its line:* NAME (`tui-name`), then in `tui-hint` " · a standing
     role"; " · owns A, B", the areas it holds (`team::areas`;
     `../../pages/talk.md`, 3), in the areas' order, joined by ", ", while it
@@ -64,14 +73,16 @@ choices under the box):
     (`tui-hint`), HH:MM the note's `changed` as Team's kicker says the time
     (`../../pages/team.md`, 1, *A role's card*); left out while none is
     read. Read again as the role writes it, so a Now written in the talk
-    shows there.
+    shows there, in the head's place, the one block of a talk that
+    changes once drawn.
 - **The conversation,** as a chat's (`chat.md`, 1, *The conversation*), of
   the person's open talk alone: the thread's lines after its opening
   (`Talking::from`), or every line read while the talk is open and its
   opening is not among them; while no talk of theirs is open, none of the
-  role's earlier activity, only words being sent. Under the head's frame,
-  a blank row, as on the launchpad. The rule above the box has no title,
-  as the launchpad's: the head names the talk.
+  role's earlier activity, only words being sent. What the role
+  delegated shows as a chat's does, its start and end lines in the talk
+  and its waiting row above the box (`chat.md`, 1, *a delegate's start
+  and end*; `waiting.md`), and never after the talk's last line.
 - **The role's choices,** as an Ask temper chat's (`design-session.md`,
   section 1, *A reply's choices*), on every talk: a reply ending in a
   numbered list whose last item is "Tell it something else" stands as a
@@ -111,7 +122,7 @@ choices under the box):
   0.60. It writes its Now.", its length from the talk's `opened` to the
   leaving, in whole minutes, at least 1, and its cost (`Talking::cost`) as
   the quiet line says it, ", COST" left out while unknown; with none open,
-  no notice. `/new`, or a chat chosen from `/chats`, leaves the talk too,
+  no notice. `/new` leaves the talk too,
   with no notice. `/quit` and Ctrl+C close the TUI, and the talk lapses
   (`../../pages/talk.md`, 4). The box's words not sent stay with the
   talk (`README.md`, section 1, *Its words kept*).
@@ -130,18 +141,16 @@ choices under the box):
     what needs the person, as a chat's.
 
   Illustrative: ` ● Live · vsr-rs · Porter      this session 9 min · 0.60 · 2 need you`.
-- **Its commands** (`README.md`, section 2, *Offered*): `/new`, `/chats`,
+- **Its commands** (`README.md`, section 2, *Offered*): `/new`, "Start
+  a new chat", `/waiting` while it has a delegate (`waiting.md`, 2),
   `/open`, in front of a box `/web` (`../box.md`, *`/web`, temper in the
-  browser*), `/tell`, `/theme`, `/help` and `/quit`, and `/exit` whole to
-  leave; none of a chat's own. `/open` opens the role's card on Team,
+  browser*), `/theme`, `/help` and `/quit`, and `/exit` whole to
+  leave; none of a chat's own, and no `/chats` or `/tell` (the user's
+  request of 2026-12-05). `/open` opens the role's card on Team,
   `Team { project, role: Some(TASK) }` (`../../pages/team.md`, 1), where its
   sessions, earlier talks among them, are read.
 - **Where it departs from its mockup** (`tui/whole-story/role.html`;
   `../../../draft/surfaces.md`, 13), each for a reason:
-  - the head's line and its Now stand inside the frame, as the
-    launchpad's brief does, where the mockup draws an empty frame and the
-    two lines under it: the frame is the screen's one top region, and the
-    head stays while the conversation scrolls;
   - "this period S of B" where the project's period is no week, the
     mockup's "this week" being a weekly period's;
   - the quiet line's left names no model and effort: a role's runs take

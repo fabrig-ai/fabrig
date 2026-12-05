@@ -19,9 +19,11 @@ they are, and two small root files carry the rest.
     data the project; a payload it can't read shows "temper" and
     "Something needs you.", since a browser shows one for every push;
   - *a press on a notification* closes it and opens Needs you filtered
-    by its project, `Inbox { project }`'s path (`../view-navigation.md`, 1),
+    by its project. The worker knows only the number, so it opens
     `/needs?project=N`, or `/needs` for data that names none: an open
-    window of the origin, focused and sent there, or a new one.
+    window of the origin, focused and sent there, or a new one. The
+    client replaces the numeric link once it knows the name
+    (`addresses.md`, 1).
 - **The manifest,** `/manifest.webmanifest`: `name` and `short_name`
   "temper", `start_url` `/`, `display` `standalone`, and the paper's
   colour of the day look as `background_color` and `theme_color`
