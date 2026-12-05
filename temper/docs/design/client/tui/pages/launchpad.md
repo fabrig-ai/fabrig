@@ -341,7 +341,7 @@ its Chats tab open, the box holding the focus:
   - *Around it:* before `me`, "Connecting to PLACE" stands (1, *Before
     a project*); with no project nothing is waited for (7, *No project
     yet*), nor out of date. The sign-in not kept and the notes stand as
-    ever; the playground's banner comes with the tabs. Rows not drawn
+    ever; the playground's banner stands in Brief (3). Rows not drawn
     are none of the list (7, *The list*), and the commands are offered
     as their reads say. The line claims nothing empty
     (`../../pages/README.md`, 4).
