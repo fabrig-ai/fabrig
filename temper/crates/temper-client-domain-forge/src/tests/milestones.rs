@@ -114,6 +114,8 @@ fn a_goals_part_alone_names_its_milestone() {
         own_branch: false,
         attention: None,
         closing: w::GoalClosing::None,
+        reds_owed: 0,
+        live_tasks: None,
     };
     let mut writer =
         skein_lib::Writer::new(usize::try_from(part_value.measure(&w::CEILINGS).expect("within ceilings")).unwrap());
@@ -163,6 +165,7 @@ fn milestone_parts_translate_goal_lines_and_count_undecodable_lines_as_more() {
         more: 3,
         attention: None,
         live_goals: Some(w::MilestoneLiveGoals::Waiting),
+        waiting_goals: None,
     };
     let mut writer = Writer::new(usize::try_from(value.measure(&w::CEILINGS).expect("within ceilings")).unwrap());
     value.write(&w::CEILINGS, &mut writer).unwrap();

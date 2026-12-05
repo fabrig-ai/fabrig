@@ -1390,6 +1390,13 @@ pub struct PreviousLink {
     pub ask: Option<change::Ask>,
 }
 
+/// The first observation of a change landing into a held goal branch.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct GoalBranchLanding {
+    pub goal: u64,
+    pub at: skein_lib::Wall,
+}
+
 /// A change task's parameters and progress (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/branches-closer.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
@@ -1404,6 +1411,7 @@ pub struct ChangeRow {
     pub source_head: Option<skein_forge::api::Commit>,
     pub prepared_base: Option<skein_forge::api::Commit>,
     pub goal_base_released: bool,
+    pub goal_branch_landing: Option<GoalBranchLanding>,
     pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     /// A taken source commit or the starting commit of a written change’s own branch.
     pub kept: Option<skein_forge::api::Commit>,
@@ -1581,6 +1589,7 @@ pub struct ChangeHot {
     pub source_head: Option<skein_forge::api::Commit>,
     pub prepared_base: Option<skein_forge::api::Commit>,
     pub goal_base_released: bool,
+    pub goal_branch_landing: Option<GoalBranchLanding>,
     pub settling: bool,
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
@@ -1666,6 +1675,7 @@ impl ChangeRow {
             source_head,
             prepared_base,
             goal_base_released,
+            goal_branch_landing,
             way_policy,
             kept,
             copy_update,
@@ -1768,6 +1778,7 @@ impl ChangeRow {
                 source_head,
                 prepared_base,
                 goal_base_released,
+                goal_branch_landing,
                 settling,
                 behind_wait,
                 room,
@@ -1857,6 +1868,7 @@ impl ChangeRow {
             source_head,
             prepared_base,
             goal_base_released,
+            goal_branch_landing,
             settling,
             behind_wait,
             room,
@@ -1920,6 +1932,7 @@ impl ChangeRow {
             source_head,
             prepared_base,
             goal_base_released,
+            goal_branch_landing,
             way_policy,
             kept,
             copy_update,
@@ -4542,6 +4555,23 @@ pub struct TierRepair {
 pub struct LandingLog {
     pub repository: skein_forge::api::Repository,
     pub landings: Box<[LoggedLanding]>,
+    pub recent_main: Option<RecentMain>,
+}
+
+/// The adopted landing branch's display history, independent of tier judging.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RecentMain {
+    pub branch: Box<[u8]>,
+    pub changes: Box<[RecentLanding]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RecentLanding {
+    pub at: skein_lib::Wall,
+    pub commit: skein_forge::api::Commit,
+    pub task: u64,
+    pub title: Box<[u8]>,
+    pub signed: Box<[SignOff]>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedLanding {

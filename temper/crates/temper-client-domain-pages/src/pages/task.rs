@@ -548,6 +548,7 @@ impl Task {
             | Act::AddDraft
             | Act::Mode { .. }
             | Act::ShowSection { .. }
+            | Act::ToggleWorkRow { .. }
             | Act::Go { .. } => unreachable!("only composer and older acts routed here"),
         }
     }
@@ -708,6 +709,7 @@ impl Task {
             | Act::AddDraft
             | Act::Mode { .. }
             | Act::ShowSection { .. }
+            | Act::ToggleWorkRow { .. }
             | Act::Go { .. } => unreachable!("only amendment acts routed here"),
         }
     }

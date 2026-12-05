@@ -1920,6 +1920,59 @@ pub const NAMES: Names<'static> = Names {
         // Marks added by the browser's rail replay.
         b"temper-way-rail-trail",
         b"temper-way-rail-dot",
+        b"temper-reserved-1109",
+        b"temper-reserved-1110",
+        b"temper-reserved-1111",
+        b"temper-reserved-1112",
+        b"temper-reserved-1113",
+        b"temper-reserved-1114",
+        b"temper-reserved-1115",
+        b"temper-reserved-1116",
+        b"temper-reserved-1117",
+        b"temper-reserved-1118",
+        b"temper-reserved-1119",
+        b"temper-reserved-1120",
+        b"temper-reserved-1121",
+        b"temper-reserved-1122",
+        b"temper-reserved-1123",
+        b"temper-reserved-1124",
+        b"temper-reserved-1125",
+        b"temper-reserved-1126",
+        b"temper-reserved-1127",
+        b"temper-reserved-1128",
+        b"temper-reserved-1129",
+        b"temper-flight-rows",
+        b"temper-flight-line",
+        b"temper-flight-tag",
+        b"temper-flight-name",
+        b"temper-flight-link",
+        b"temper-flight-reds",
+        b"temper-flight-bar",
+        b"temper-flight-segments",
+        b"temper-flight-share",
+        b"temper-flight-done",
+        b"temper-flight-live",
+        b"temper-flight-waiting",
+        b"temper-flight-rest",
+        b"temper-flight-count",
+        b"temper-flight-state",
+        b"temper-flight-signal",
+        b"temper-flight-good",
+        b"temper-flight-muted",
+        b"temper-flight-detail",
+        b"temper-flight-mark",
+        b"temper-work-day-chart",
+        b"temper-work-day-hours",
+        b"temper-work-day-hour",
+        b"temper-work-day-labels",
+        b"temper-work-day-label",
+        b"temper-work-day-row",
+        b"temper-work-day-time",
+        b"temper-work-day-check",
+        b"temper-work-day-title",
+        b"temper-work-day-milestone",
+        b"temper-work-day-commit",
+        b"temper-work-day-fold",
     ],
     regions: &[b"temper-link"],
 };
@@ -2679,6 +2732,41 @@ pub const WAY_RAIL_JOIN_BUILDS: Style = Style { owner: owner(), token: 1103 };
 pub const WAY_RAIL_JOIN_GOALS: Style = Style { owner: owner(), token: 1104 };
 pub const WAY_RAIL_MANY_GATHERED: Style = Style { owner: owner(), token: 1105 };
 pub const WAY_RAIL_JOIN_BUILDS_GATHERED: Style = Style { owner: owner(), token: 1106 };
+
+// Work’s compact In flight lines (temper/docs/design/client/pages/work.md, 1).
+pub const FLIGHT_ROWS: Style = Style { owner: owner(), token: 1130 };
+pub const FLIGHT_LINE: Style = Style { owner: owner(), token: 1131 };
+pub const FLIGHT_TAG: Style = Style { owner: owner(), token: 1132 };
+pub const FLIGHT_NAME: Style = Style { owner: owner(), token: 1133 };
+pub const FLIGHT_LINK: Style = Style { owner: owner(), token: 1134 };
+pub const FLIGHT_REDS: Style = Style { owner: owner(), token: 1135 };
+pub const FLIGHT_BAR: Style = Style { owner: owner(), token: 1136 };
+pub const FLIGHT_SEGMENTS: Style = Style { owner: owner(), token: 1137 };
+pub const FLIGHT_SHARE: Style = Style { owner: owner(), token: 1138 };
+pub const FLIGHT_DONE: Style = Style { owner: owner(), token: 1139 };
+pub const FLIGHT_LIVE: Style = Style { owner: owner(), token: 1140 };
+pub const FLIGHT_WAITING: Style = Style { owner: owner(), token: 1141 };
+pub const FLIGHT_REST: Style = Style { owner: owner(), token: 1142 };
+pub const FLIGHT_COUNT: Style = Style { owner: owner(), token: 1143 };
+pub const FLIGHT_STATE: Style = Style { owner: owner(), token: 1144 };
+pub const FLIGHT_SIGNAL: Style = Style { owner: owner(), token: 1145 };
+pub const FLIGHT_GOOD: Style = Style { owner: owner(), token: 1146 };
+pub const FLIGHT_MUTED: Style = Style { owner: owner(), token: 1147 };
+pub const FLIGHT_DETAIL: Style = Style { owner: owner(), token: 1148 };
+pub const FLIGHT_MARK: Style = Style { owner: owner(), token: 1149 };
+
+pub const WORK_DAY_CHART: Style = Style { owner: owner(), token: 1150 };
+pub const WORK_DAY_HOURS: Style = Style { owner: owner(), token: 1151 };
+pub const WORK_DAY_HOUR: Style = Style { owner: owner(), token: 1152 };
+pub const WORK_DAY_LABELS: Style = Style { owner: owner(), token: 1153 };
+pub const WORK_DAY_LABEL: Style = Style { owner: owner(), token: 1154 };
+pub const WORK_DAY_ROW: Style = Style { owner: owner(), token: 1155 };
+pub const WORK_DAY_TIME: Style = Style { owner: owner(), token: 1156 };
+pub const WORK_DAY_CHECK: Style = Style { owner: owner(), token: 1157 };
+pub const WORK_DAY_TITLE: Style = Style { owner: owner(), token: 1158 };
+pub const WORK_DAY_MILESTONE: Style = Style { owner: owner(), token: 1159 };
+pub const WORK_DAY_COMMIT: Style = Style { owner: owner(), token: 1160 };
+pub const WORK_DAY_FOLD: Style = Style { owner: owner(), token: 1161 };
 
 #[cfg(test)]
 mod tests {

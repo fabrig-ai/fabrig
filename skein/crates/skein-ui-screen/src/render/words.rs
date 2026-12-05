@@ -122,7 +122,8 @@ fn state_words(n: &Node, paint: Paint, out: &mut Canvas, frame: &mut Frame, opti
                     b""
                 }
             }
-            State::ShownFolded
+            State::Collapsed
+            | State::ShownFolded
             | State::FoldsAway
             | State::Continues
             | State::ToLogEnd

@@ -1,5 +1,4 @@
 //! The project goals' page (temper/docs/design/client/pages/README.md).
-pub(crate) use crate::common::goals::way_name;
 pub use crate::common::goals::{Way, ways};
 use crate::{
     bindings::Bindings,

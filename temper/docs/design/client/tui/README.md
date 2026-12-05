@@ -9,7 +9,8 @@
 - `pages/README.md`: the TUI's state, shared words, foot and commands.
 - `pages/sign-in.md`: signing in and renewing from the engine's link.
 - `pages/refused.md`: the screen for a build the engine refuses.
-- `pages/launchpad.md`: the launchpad, its rows and walking what needs you.
+- `pages/launchpad.md`: the launchpad, its tabs and their list, and walking what needs you.
+- `pages/projects.md`: another project, `/project` and its list.
 - `pages/chat.md`: a chat's conversation and its question.
 - `pages/paste.md`: a paste into the box, its placeholder and the message it stands in.
 - `pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
@@ -287,8 +288,8 @@ Its tests are `../testing.md`'s; its later passes, `../README.md`, section 5's.
   a Markdown list's "•", the chat's title in the rule above the box with
   "box" as its place, and the runtime on
   macOS. Walk the launchpad as drawn against its mockups
-  (`tui/whole-story/launchpad.html` and `pair/` beside it): the brief
-  and `/brief`, *Where you left off* with a goal among its rows, each
+  (`tui/whole-story/launchpad.html` and `pair/` beside it): the tabs,
+  Brief and `/brief`, Chats with its closed chats, each
   mark under Needs you and its walk by `/needs` and from a need's row, words starting a chat and
   `/ask` with words, Up from the box to a chat's row and Enter opening
   it, and `/open` opening the browser on the

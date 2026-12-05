@@ -7,7 +7,6 @@ use crate::{
 use jig_client::contract as c;
 use skein_lib::{List, Queue};
 use skein_ui::{Act, Role, State};
-use temper_client_domain::pages::findings::Counted;
 use temper_client_domain::{
     self as d, Address, Domain, Event, Place,
     pages::terminal::{Command, Listing},
@@ -458,7 +457,7 @@ fn command_paints(frame: &skein_ui_screen::Frame, active: &[u8], theme: &skein_u
             }
         }
     }
-    assert_eq!(commands, 10);
+    assert_eq!(commands, 11);
 }
 #[expect(clippy::disallowed_methods, reason = "test assertions search the rendered tree")]
 fn has(tree: &skein_ui::Tree, style: skein_ui::Style, words: &[u8]) -> bool {
@@ -1769,6 +1768,7 @@ fn note_states() {
         "/effort  Change the effort",
         "/new     Start a new chat",
         "/chats   Open another chat",
+        "/brief   The brief, whole",
         "/open    Open this on the web",
         "/tell    Tell temper what's off",
         "/theme   Auto, light or dark",
@@ -2818,76 +2818,39 @@ fn walk_notes() {
 
 fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
     use shared::NeedMark;
-    use view::launchpad::{self, LeftKind, LeftOff, NeedRow};
-    const MINUTE: u64 = 60_000_000_000;
-    let now = skein_lib::Wall::from_nanos(582 * MINUTE);
-    let root = super::launchpad::home(Some(true), &[super::launchpad::line(9, b"Away mode", 492 * MINUTE, false)]);
+    use view::launchpad::{self, Entry, NeedRow};
+    let root =
+        super::launchpad::home(Some(true), &[super::launchpad::line(9, b"Away mode", 492 * 60_000_000_000, false)]);
     let words = f::words();
-    let tui = Tui::new(f::ADDRESS);
-    let mut body = launchpad::read(&root, &tui, &words, now);
-    body.columns = size.columns;
-    body.left_off
-        .push(LeftOff {
-            task: 7,
-            title: b"csv-export".as_slice().into(),
-            kind: LeftKind::Goal,
-            at: b"today 07:42".as_slice().into(),
-            state: b"Working".as_slice().into(),
-            closable: false,
-        })
-        .unwrap();
-    body.needs = if size.columns == 110 {
-        Box::new([
-            NeedRow {
-                object: c::ObjectKey::Task(9),
-                overdue: false,
-                since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
-                mark: NeedMark::Question,
-                words: b"csv-export: comma or semicolon?".as_slice().into(),
-            },
-            NeedRow {
-                object: c::ObjectKey::Task(9),
-                overdue: false,
-                since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
-                mark: NeedMark::Money,
-                words: b"Porter: raise its weekly budget?".as_slice().into(),
-            },
-            NeedRow {
-                object: c::ObjectKey::Task(9),
-                overdue: false,
-                since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
-                mark: NeedMark::SignOff,
-                words: b"Monthly totals: ready for review".as_slice().into(),
-            },
-            NeedRow {
-                object: c::ObjectKey::Task(9),
-                overdue: false,
-                since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
-                mark: NeedMark::Other,
-                words: b"Proposal: review the new way".as_slice().into(),
-            },
-        ])
-    } else {
-        Box::new([NeedRow {
-            object: c::ObjectKey::Task(9),
-            overdue: false,
-            since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
-            mark: NeedMark::Question,
-            words: b"csv-export: comma or semicolon?".as_slice().into(),
-        }])
-    };
-    let facts = d::pages::home::facts(&root, 1, now);
-    let needs = d::pages::home::Needs::Count {
-        count: u32::try_from(body.needs.len()).unwrap(),
-        cut: false,
-        findings: Counted::default(),
-    };
-    body.lines.get_mut(0).unwrap().words = launchpad::headline(&words, b"Hello", &facts, needs, now).0;
-    let root = walk_root(true);
     let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Tab { tab: crate::Tab::Needs });
+    tui.step(Told::Size { columns: size.columns });
+    let mut body = launchpad::read(&root, &tui, &words, f::NOW);
+    body.before.clear();
+    for (task, mark, title) in [
+        (9, NeedMark::Question, b"csv-export: comma or semicolon?".as_slice()),
+        (10, NeedMark::Money, b"Porter: raise its weekly budget?"),
+        (11, NeedMark::SignOff, b"Monthly totals: ready for review"),
+        (12, NeedMark::Other, b"Proposal: review the new way"),
+    ] {
+        if task != 9 && size.columns != 110 {
+            break;
+        }
+        body.entries
+            .push(Entry::Need(NeedRow {
+                object: c::ObjectKey::Task(task),
+                mark,
+                words: title.into(),
+                asked: b"asked 20 min ago".as_slice().into(),
+                overdue: false,
+            }))
+            .unwrap();
+    }
+    body.needs_count = d::pages::needs::Count { count: body.entries.len(), cut: false };
+    body.seat(0, 0, &words);
+    let root = walk_root(true);
     tui.step(Told::Walk { first: None });
-    let mut foot = foot::read(&root, &tui, &words, now);
-    foot.columns = size.columns;
+    let foot = foot::read(&root, &tui, &words, f::NOW);
     let mut view = f::view();
     view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(body), foot }, &root, &mut Queue::uncapped());
     view

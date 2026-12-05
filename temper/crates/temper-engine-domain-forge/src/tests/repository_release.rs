@@ -159,7 +159,10 @@ fn families(repository: api::Repository, project: u32, n: u32) -> Vec<(Key, Stor
         Key::Verification { repository, commit },
         Stored::Verification(Verification { repository, commit, changes: Box::new([task]), tiers: Box::new([]) }),
     ));
-    rows.push((Key::LandingLog { repository }, Stored::LandingLog(LandingLog { repository, landings: Box::new([]) })));
+    rows.push((
+        Key::LandingLog { repository },
+        Stored::LandingLog(LandingLog { recent_main: None, repository, landings: Box::new([]) }),
+    ));
     let [_, _, _, mark, live, _, application] = links::repository_rows(repository);
     rows.push((Key::Client(skein_forge_client::Key::Repository(repository)), mark));
     let Stored::Client(skein_forge_client::Stored::Live(mut live)) = live else { unreachable!("live fixture") };
@@ -684,7 +687,10 @@ fn unnamed_releases_an_ended_forge_in_pages_and_restart_resumes_it() {
         (Key::Forge(1), Stored::Forge(record)),
         (Key::Repository(R), adoption(R, 5)),
         (Key::Names(7), Stored::Names { task: 7, resources: Box::new([branch(R)]) }),
-        (Key::LandingLog { repository: R }, Stored::LandingLog(LandingLog { repository: R, landings: Box::new([]) })),
+        (
+            Key::LandingLog { repository: R },
+            Stored::LandingLog(LandingLog { recent_main: None, repository: R, landings: Box::new([]) }),
+        ),
     ];
     // Unnamed spends one write on Names; these leave one page slot before the paired change parts.
     for n in 1..=510 {

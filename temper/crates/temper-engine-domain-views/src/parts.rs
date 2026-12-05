@@ -265,16 +265,25 @@ fn make(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &Task
                 tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
             };
             let own_branch = forge.holds_goal_branch(task);
+            let reds_owed = forge.goal_reds_owed(row.project, task);
             encoded(encode::goal(
                 kept.report.as_ref(),
                 milestone,
                 own_branch,
-                attention::goal(forge, row, facts),
+                attention::goal(forge, row, facts, reds_owed),
                 forge.goal_closing(task),
+                reds_owed,
+                facts.root.is_some().then_some(facts.live_delegates),
             ))
         }
         wire::MILESTONE_PART => milestone(memory, forge, row, facts),
-        wire::CHANGE_PART => encoded(encode::change(attention::change(forge, row, facts))),
+        wire::CHANGE_PART => {
+            let landing = match attention::change_in(forge, task, row.project) {
+                Some(change) => change.goal_branch_landing,
+                None => None,
+            };
+            encoded(encode::change(attention::change(forge, row, facts), landing))
+        }
         wire::NEED_PART => match need::of(forge, row, facts) {
             Some(part) => encoded(encode::need(&part)),
             None => nothing(),

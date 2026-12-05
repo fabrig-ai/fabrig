@@ -1,162 +1,124 @@
-//! Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 2–7).
-use super::{Binds, foot, front, text, too_large};
+//! The tabs of Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 1–7).
+mod activity;
+mod brief;
+mod needs;
+mod team;
+pub(super) mod window;
+
+use super::{Binds, foot, front, text};
 use crate::{
-    Own, Row, Tui, look,
+    Row, Tab, Tui, look,
     words::{Word, Words},
 };
 use alloc::boxed::Box;
 use jig_client::{Link, contract as c};
 use skein_lib::{
-    List, Wall,
+    Decimal, List, Wall, Writer,
     bytes::{concat, copy_of},
 };
 use skein_ui::{Builder, Role, Run, Style, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    pages::{chats, home, launchpad, team},
+    pages::{launchpad, needs::Count},
 };
-use temper_client_view_parts::{
-    common::home::{brief_words, needs_sentence, number_word, top_line},
-    shared::{self, NeedMark},
-};
-use temper_client_view_words::words::{TimeForm, Times, Word as Shared};
+use temper_client_view_parts::shared;
+use temper_client_view_words::words::Word as Shared;
+use window::{Window, above};
+pub(crate) use {activity::Activity, needs::NeedRow};
 
 #[derive(Debug)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "header placement, terminal capability and offered acts are independent facts"
-)]
+#[expect(clippy::struct_excessive_bools, reason = "header, closed display and needs timing are independent facts")]
+#[expect(clippy::partial_pub_fields, reason = "only seating the launchpad can change its row window")]
 pub(crate) struct Launchpad {
     pub project: Option<Box<[u8]>>,
-    pub talk: bool,
-    pub web: bool,
     pub address: crate::Origin,
     pub front: bool,
     pub plain: bool,
     pub version: Box<[u8]>,
     pub playground: bool,
-    pub lines: List<Line>,
-    pub brief_too_large: Option<jig_client::TooLarge>,
-    pub left_off_too_large: [Option<jig_client::TooLarge>; 2],
-    pub needs_too_large: Option<jig_client::TooLarge>,
+    pub before: List<Line>,
+    pub after: List<Line>,
+    pub alert: Option<Box<[u8]>>,
     pub start: Start,
-    pub left_off: List<LeftOff>,
-    pub left_off_ready: bool,
+    pub tab: Option<Tab>,
+    pub entries: List<Entry>,
+    pub open_chats: usize,
+    pub no_open_chats: bool,
+    pub closed_shown: bool,
+    pub chat_return_seen: bool,
+    pub needs_count: Count,
+    pub overdue: bool,
+    pub team_count: u32,
     pub picked: Option<(Row, bool)>,
-    pub needs: Box<[NeedRow]>,
-    pub other_needs: Option<Box<[u8]>>,
-    pub team: List<TeamRow>,
     pub columns: u16,
     pub notes: foot::Notes,
     pub tick: Option<Wall>,
     pub wall: Wall,
+    window: Window,
 }
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Start {
     Ordinary,
     Reading,
     Ended,
 }
+
 #[derive(Debug)]
-pub(crate) struct LeftOff {
-    pub task: u64,
-    pub title: Box<[u8]>,
-    pub kind: LeftKind,
-    pub at: Box<[u8]>,
-    pub state: Box<[u8]>,
-    pub closable: bool,
+pub(crate) enum Entry {
+    Activity(Activity),
+    Need(NeedRow),
+    Team(team::TeamRow),
 }
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum LeftKind {
-    Chat,
-    Goal,
+
+impl Entry {
+    #[expect(clippy::manual_map, reason = "plain step code makes the optional role selection without a closure")]
+    fn selection(&self) -> Option<Row> {
+        match self {
+            Self::Activity(row) => Some(row.row),
+            Self::Need(row) => Some(Row::Need { object: row.object }),
+            Self::Team(row) => match row.role {
+                Some((project, task)) => Some(Row::Role { project, task }),
+                None => None,
+            },
+        }
+    }
 }
-#[derive(Debug)]
-pub(crate) struct NeedRow {
-    pub object: c::ObjectKey,
-    pub mark: NeedMark,
-    pub words: Box<[u8]>,
-    pub since: Option<Wall>,
-    pub overdue: bool,
-}
-#[derive(Debug)]
-pub(crate) struct TeamRow {
-    pub role: Option<(u32, u64)>,
-    pub name: Box<[u8]>,
-    pub areas: Box<[u8]>,
-    pub line: Box<[u8]>,
-}
-const START: [Own; 3] = [Own::Talk, Own::Ask, Own::Web];
 
 impl Launchpad {
     pub(crate) fn rows(&self) -> List<Row> {
-        if self.start == Start::Reading {
-            return List::with_capacity(0);
-        }
-        let mut rows = List::with_capacity(16); // 3 left off, 5 needs, 4 roles, 4 Start.
-        for left in &self.left_off {
-            rows.push(left.row()).expect("left-off rows counted");
-        }
-        for need in self.needs.iter().take(5) {
-            rows.push(Row::Need { object: need.object }).expect("need rows counted");
-        }
-        for member in &self.team {
-            if let Some((project, task)) = member.role {
-                rows.push(Row::Role { project, task }).expect("role rows counted");
-            }
-        }
-        for command in START {
-            if self.starts(command) {
-                rows.push(Row::Start { command }).expect("Start rows counted");
+        let mut rows = List::with_capacity(self.entries.len());
+        for entry in &self.entries {
+            if let Some(row) = entry.selection() {
+                rows.push(row).expect("entries counted");
             }
         }
         rows
     }
 
     pub(crate) fn row_keys(&self, row: Row) -> Word {
-        if let Row::Chat { .. } = row {
-            for left in &self.left_off {
-                if left.row() == row && left.closable {
-                    return Word::ClosableChatRowKeys;
-                }
+        for entry in &self.entries {
+            if let Entry::Activity(activity) = entry
+                && activity.row == row
+                && activity.paint != look::CHAT_CLOSED
+                && let Row::Chat { .. } = row
+            {
+                return if activity.closable { Word::ClosableChatRowKeys } else { Word::ChatRowKeys };
             }
-            Word::ChatRowKeys
-        } else {
-            Word::ListKeys
         }
-    }
-
-    fn starts(&self, command: Own) -> bool {
-        self.project.is_some()
-            && match command {
-                Own::Ask => true,
-                Own::Talk => self.talk,
-                Own::Web => self.web,
-                Own::Project
-                | Own::Brief
-                | Own::Needs
-                | Own::Open
-                | Own::Rename
-                | Own::Close
-                | Own::Tell
-                | Own::Theme => false,
-            }
+        Word::ListKeys
     }
 
     fn picks(&self, row: Row) -> bool {
-        match self.picked {
-            Some((picked, _)) => picked == row,
-            None => false,
-        }
+        if let Some((picked, _)) = self.picked { picked == row } else { false }
     }
-}
 
-impl LeftOff {
-    fn row(&self) -> Row {
-        match self.kind {
-            LeftKind::Chat => Row::Chat { task: self.task },
-            LeftKind::Goal => Row::Goal { task: self.task },
-        }
+    fn inner(&self) -> usize {
+        (if self.columns == 0 { 80 } else { usize::from(self.columns) }).saturating_sub(2)
+    }
+
+    fn room(&self) -> usize {
+        self.inner().saturating_sub(2)
     }
 }
 
@@ -178,7 +140,79 @@ pub(crate) struct Line {
     pub style: Option<Style>,
 }
 fn push(lines: &mut List<Line>, role: Role, words: &[u8], style: Option<Style>) {
-    lines.push(Line { role, words: copy_of(words), style }).expect("launchpad lines fit their header bound");
+    lines.push(Line { role, words: copy_of(words), style }).expect("launchpad lines fit their bound");
+}
+
+fn refused_lines(lines: &mut List<Line>, words: &Words, subject: &[u8], refused: jig_client::TooLarge) {
+    push(lines, Role::Paragraph, &words.view().say(Shared::PartTooLarge, &[]), None);
+    push(lines, Role::Paragraph, &shared::too_large_details(words.view(), subject, refused), None);
+}
+
+fn add_tick(tick: &mut Option<Wall>, next: Option<Wall>) {
+    *tick = [*tick, next].into_iter().flatten().min();
+}
+
+fn columns(bytes: &[u8]) -> usize {
+    usize::try_from(foot::width(bytes)).expect("display width fits")
+}
+
+fn tail_row(b: &mut Builder, title: &[u8], tail: &[u8], overdue: &[u8], room: usize, picked: bool, words: &Words) {
+    let reserved = columns(tail).saturating_add(columns(overdue));
+    let space = if reserved == 0 { room } else { room.saturating_sub(reserved).saturating_sub(2) };
+    let (title, _) = cut(title, space, words);
+    if reserved == 0 {
+        span(b, &title, None);
+    } else {
+        span(b, &padded(&title, space.saturating_add(2)), None);
+        span(b, tail, ink(picked, look::HINT));
+        span(b, overdue, Some(look::SIGNAL));
+    }
+}
+
+fn padded(bytes: &[u8], width: usize) -> Box<[u8]> {
+    let mut spaces =
+        List::with_capacity(u32::try_from(width.saturating_sub(columns(bytes))).expect("project padding fits"));
+    for _column in columns(bytes)..width {
+        spaces.push(b' ').expect("project padding fits");
+    }
+    concat(&[bytes, spaces.as_slice()])
+}
+#[expect(clippy::disallowed_methods, reason = "cutting validated UTF-8 view words at character and word boundaries")]
+pub(super) fn cut(bytes: &[u8], room: usize, words: &Words) -> (Box<[u8]>, usize) {
+    let line = core::str::from_utf8(bytes).expect("view words are UTF-8");
+    if columns(bytes) <= room {
+        return (copy_of(bytes), bytes.len());
+    }
+    if room == 0 {
+        return (Box::default(), 0);
+    }
+    let mut end = 0;
+    let mut word_end = None;
+    let mut previous = 0;
+    let mut used = 0_usize;
+    for (at, character) in line.char_indices() {
+        if character.is_whitespace() && previous != 0 {
+            word_end = Some(previous);
+        }
+        used = used.saturating_add(usize::from(skein_ui_screen::width(character)));
+        if used >= room {
+            end = at;
+            break;
+        }
+        if !character.is_whitespace() {
+            previous = at.checked_add(character.len_utf8()).expect("line fits memory");
+        }
+    }
+    let end = word_end.unwrap_or(end);
+    (concat(&[bytes.get(..end).expect("word boundary"), &words.say(Word::Dots, &[])]), end)
+}
+fn span(b: &mut Builder, bytes: &[u8], style: Option<Style>) {
+    b.open(Role::Text);
+    if let Some(style) = style {
+        b.style(style);
+    }
+    b.run(Run::Plain, bytes);
+    b.close();
 }
 fn project(root: &Domain, me: &c::Me) -> Option<u32> {
     match root.pages().address() {
@@ -227,302 +261,6 @@ fn name(me: &c::Me, number: u32) -> Option<Box<[u8]>> {
     }
     None
 }
-fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tick: &mut Option<Wall>) -> List<LeftOff> {
-    let mut lines = List::with_capacity(3);
-    let Some(reads) = root.pages().left_off() else { return lines };
-    let Address::Home { .. } = root.pages().address() else { return lines };
-    let tasks = reads.chats(root.client());
-    let mut goal: Option<&c::TaskLine> = None;
-    if let Some(tasks) = reads.goals(root.client()) {
-        for row in &tasks.rows {
-            if row.requester != c::Requester::Person(me.party.number) || chats::ended(&row.chip) {
-                continue;
-            }
-            if match goal {
-                Some(held) => before(row, held),
-                None => true,
-            } {
-                goal = Some(row);
-            }
-        }
-    }
-    // Three passes retain the next row in activity order, with only one goal.
-    let mut previous: Option<&c::TaskLine> = None;
-    for _place in 0_u32..3 {
-        let mut newest = None;
-        let mut kind = LeftKind::Goal;
-        if let Some(row) = goal
-            && match previous {
-                Some(previous) => before(previous, row),
-                None => true,
-            }
-        {
-            newest = Some(row);
-        }
-        if let Some(tasks) = tasks {
-            for row in &tasks.rows {
-                if row.ended_at.is_some() || chats::ended(&row.chip) || tui.closed_chat(row.chip.task) {
-                    continue;
-                }
-                if let Some(previous) = previous
-                    && !before(previous, row)
-                {
-                    continue;
-                }
-                if match newest {
-                    Some(held) => before(row, held),
-                    None => true,
-                } {
-                    newest = Some(row);
-                    kind = LeftKind::Chat;
-                }
-            }
-        }
-        let Some(row) = newest else { break };
-        let (at, next) = words.view().time(TimeForm::Dated, row.last_activity, wall);
-        *tick = [*tick, next].into_iter().flatten().min();
-        lines
-            .push(LeftOff {
-                task: row.chip.task,
-                title: match kind {
-                    LeftKind::Chat => shared::chat_row_title(&row.chip),
-                    LeftKind::Goal => copy_of(row.chip.title.bytes()),
-                },
-                kind,
-                at,
-                state: shared::chat_state(row, me, words.view()),
-                closable: match kind {
-                    LeftKind::Chat => root.pages().closable_chat(root.client(), row.chip.task).is_some(),
-                    LeftKind::Goal => false,
-                },
-            })
-            .expect("at most three left-off rows");
-        previous = Some(row);
-    }
-    lines
-}
-fn before(line: &c::TaskLine, other: &c::TaskLine) -> bool {
-    line.last_activity > other.last_activity
-        || (line.last_activity == other.last_activity && line.chip.task < other.chip.task)
-}
-fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &Words, wall: Wall, tui: &Tui) {
-    if root.pages().address() != &(Address::Home { project }) {
-        return;
-    }
-    let facts = home::facts(root, project, wall);
-    let needs_count = launchpad::needs(root, project);
-    part.needs_too_large = match root.pages().inbox() {
-        Some(inbox) => inbox.too_large(root.client()),
-        None => None,
-    };
-    if let Some(reads) = root.pages().left_off() {
-        part.left_off_too_large = reads.too_large(root.client());
-    }
-    if !part.playground {
-        if needs_count != home::Needs::Unknown {
-            let (headline, tick) =
-                headline(words, part.project.as_deref().unwrap_or_default(), &facts, needs_count, wall);
-            push(&mut part.lines, Role::Paragraph, &headline, None);
-            part.tick = tick;
-        } else if part.needs_too_large.is_some() && !facts.to_begin() {
-            let (headline, tick) = shared::home_headline(words.view(), b"", &facts, wall);
-            if !headline.is_empty() {
-                push(&mut part.lines, Role::Paragraph, &headline, None);
-            }
-            part.tick = tick;
-        }
-        if !facts.to_begin() {
-            if let home::Status::TooLarge(refused) = facts.status {
-                part.brief_too_large = Some(refused);
-            } else {
-                brief(part, &facts, words, wall, tui.brief_shown());
-            }
-        }
-    }
-    part.team = team_rows(root, project, me, words, wall);
-    part.left_off = left_off(root, tui, me, words, wall, &mut part.tick);
-    if let Some(task) = tui.wanted_chat() {
-        // Settle on the first frame with the section, or when the chat read shows no row.
-        let [chats_too_large, _] = part.left_off_too_large;
-        part.left_off_ready = !part.left_off.is_empty()
-            || chats_too_large.is_some()
-            || jig_client::shapes::template(me, project, jig_client::shapes::CHAT).is_none()
-            || match root.pages().left_off() {
-                Some(reads) => reads.chats(root.client()).is_some(),
-                None => false,
-            };
-        let wanted = Row::Chat { task };
-        for left in &part.left_off {
-            if left.row() == wanted {
-                part.picked = Some((wanted, true));
-                break;
-            }
-        }
-    }
-    if part.needs_too_large.is_some() {
-        part.other_needs = other_needs(root, me, project, false, words);
-        return;
-    }
-    let mut needs = List::with_capacity(5);
-    for prompt in shared::need_prompts(root, words.view()).into_iter().take(5) {
-        if let Some(since) = prompt.since {
-            let (_, tick) = words.view().time(TimeForm::Ago, since, wall);
-            part.tick = [part.tick, tick].into_iter().flatten().min();
-        }
-        let overdue = match prompt.overdue {
-            Some(at) if wall < at => {
-                part.tick = Some(part.tick.unwrap_or(at).min(at));
-                false
-            }
-            Some(_) => true,
-            None => false,
-        };
-        needs
-            .push(NeedRow {
-                object: prompt.object,
-                mark: prompt.mark,
-                words: prompt.line.words,
-                since: prompt.since,
-                overdue,
-            })
-            .expect("five launchpad needs");
-    }
-    part.needs = needs.into_boxed();
-    if needs_count != home::Needs::Unknown {
-        part.other_needs = other_needs(root, me, project, !part.needs.is_empty(), words);
-    }
-}
-pub(crate) fn headline(
-    words: &Words,
-    name: &[u8],
-    facts: &home::Facts,
-    needs: home::Needs,
-    wall: Wall,
-) -> (Box<[u8]>, Option<Wall>) {
-    let count = facts.landed_since();
-    let (landed, tick) = if !facts.to_begin() && count > 0 {
-        let mut times = Times::new(wall);
-        let _line = top_line(words.view(), facts, &mut times, facts.mode);
-        (since_looked(words, count), times.next)
-    } else {
-        shared::home_headline(words.view(), name, facts, wall)
-    };
-    if facts.to_begin() {
-        return (landed, tick);
-    }
-    let needs = needs_sentence(words.view(), needs, name);
-    let gap: &[u8] = if landed.is_empty() || needs.is_empty() { b"" } else { b" " };
-    (concat(&[&landed, gap, &needs]), tick)
-}
-fn since_looked(words: &Words, count: u64) -> Box<[u8]> {
-    if count == 1 {
-        return words.say(Word::LookedLandedOne, &[]);
-    }
-    let count = if let Ok(number) = u32::try_from(count)
-        && let Some(word) = number_word(number)
-    {
-        words.view().say(word, &[])
-    } else {
-        skein_lib::Decimal::of(count).as_bytes().into()
-    };
-    words.say(Word::LookedLandedMany, &[Hole::Name(count)])
-}
-fn brief(part: &mut Launchpad, facts: &home::Facts, words: &Words, wall: Wall, opened: bool) {
-    let Some(brief) = facts.brief() else { return };
-    let Some((first, rest)) = brief.points.as_slice().split_first() else { return };
-    push(&mut part.lines, Role::Paragraph, first, None);
-    if opened && let Some(more) = brief_words(rest) {
-        push(&mut part.lines, Role::Paragraph, &more, None);
-    }
-    let (clock, tick) = words.view().time(TimeForm::Clock, Wall::from_nanos(brief.at), wall);
-    part.tick = [part.tick, tick].into_iter().flatten().min();
-    let byline = words.say(Word::Byline, &[Hole::Name(clock)]);
-    let byline = if opened { byline } else { concat(&[&byline, &words.say(Word::BriefMore, &[])]) };
-    push(&mut part.lines, Role::Paragraph, &byline, Some(look::BYLINE));
-}
-fn other_needs(root: &Domain, me: &c::Me, project: u32, local: bool, words: &Words) -> Option<Box<[u8]>> {
-    let mut total = 0_u64;
-    let mut projects = 0_u64;
-    let mut cut_count = false;
-    let mut name: &[u8] = b"";
-    for row in &me.projects {
-        if row.project == project {
-            continue;
-        }
-        let count = root.pages().needs().count(root.client(), root.forge().approvals(), row.project);
-        if count.count == 0 {
-            continue;
-        }
-        total = total.checked_add(u64::from(count.count)).expect("project counts fit");
-        projects = projects.checked_add(1).expect("projects fit");
-        cut_count |= count.cut;
-        name = row.name.bytes();
-    }
-    let (count, hint) = match projects {
-        0 => return None,
-        1 => (
-            words.say(
-                if cut_count { Word::NeedsCutInProject } else { Word::NeedsInProject },
-                &[Hole::Number(total), Hole::Name(copy_of(name))],
-            ),
-            words.say(Word::NamedProjectHint, &[Hole::Name(copy_of(name))]),
-        ),
-        _ => (
-            words.say(
-                if cut_count { Word::NeedsCutInProjects } else { Word::NeedsInProjects },
-                &[Hole::Number(total), Hole::Number(projects)],
-            ),
-            words.say(Word::ProjectHint, &[]),
-        ),
-    };
-    let also = if local { words.say(Word::AlsoNeeds, &[]) } else { Box::default() };
-    Some(concat(&[&also, &count, &hint]))
-}
-fn held_areas(areas: Option<&team::HeldAreas>, holder: &team::Holder, words: &Words) -> Box<[u8]> {
-    let Some(areas) = areas else { return Box::default() };
-    let mut held: Box<[u8]> = Box::default();
-    for area in &areas.rows {
-        if area.holder.as_ref() == Some(holder) {
-            held = if held.is_empty() { copy_of(&area.name) } else { concat(&[&held, b", ", &area.name]) };
-        }
-    }
-    if areas.triager.as_ref() == Some(holder) {
-        let triage = words.say(Word::Triage, &[]);
-        held = if held.is_empty() { triage } else { concat(&[&held, b", ", &triage]) };
-    }
-    held
-}
-fn team_rows(root: &Domain, project: u32, me: &c::Me, words: &Words, wall: Wall) -> List<TeamRow> {
-    let mut rows = List::with_capacity(4);
-    if team::standing_roles(root, project).is_none() {
-        return rows;
-    }
-    let shown = team::shown_at(root, project, wall);
-    let Some(facts) = shown.facts() else { return rows };
-    let areas = team::areas(root, project);
-    let yours = held_areas(areas.as_ref(), &team::Holder::Party(me.party.number), words);
-    let limit = if yours.is_empty() { 4 } else { 3 };
-    for role in facts.roles.iter().take(limit) {
-        rows.push(TeamRow {
-            role: Some((project, role.task)),
-            name: copy_of(&role.name),
-            areas: held_areas(areas.as_ref(), &team::Holder::Task(role.task), words),
-            line: role.now.as_deref().unwrap_or_default().into(),
-        })
-        .expect("four team rows");
-    }
-    if !yours.is_empty() {
-        let mut line = Box::default();
-        for person in &facts.people {
-            if person.you {
-                line = shared::person_line(words.view(), person).unwrap_or_default();
-            }
-        }
-        rows.push(TeamRow { role: None, name: words.say(Word::You, &[]), areas: yours, line })
-            .expect("person keeps fourth place");
-    }
-    rows
-}
 pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launchpad {
     let me = if root.client().link().state == Link::SignedOut { None } else { root.pages().me(root.client()) };
     let number = match me {
@@ -535,62 +273,42 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
     };
     let mut part = Launchpad {
         project,
-        talk: match number {
-            Some(project) => super::talk::available(root, project),
-            None => false,
-        },
-        web: super::web_offered(root, tui),
         address: tui.address().clone(),
         front: tui.front(),
         plain: tui.plain(),
         version: copy_of(tui.version()),
         playground: front::playground(root, number),
-        // The headline, the brief's two paragraphs and byline, and the sign-in alert.
-        lines: List::with_capacity(5),
-        brief_too_large: None,
-        left_off_too_large: [None, None],
-        needs_too_large: None,
+        before: List::uncapped(),
+        after: List::uncapped(),
+        alert: if tui.unkept() { Some(words.say(Word::NotKept, &[])) } else { None },
         start: Start::Ordinary,
-        left_off: List::with_capacity(3),
-        left_off_ready: true,
+        tab: None,
+        entries: List::uncapped(),
+        open_chats: 0,
+        no_open_chats: false,
+        closed_shown: tui.closed_chats_shown(),
+        chat_return_seen: true,
+        needs_count: Count::default(),
+        overdue: false,
+        team_count: 0,
         picked: tui.picked(),
-        needs: Box::default(),
-        other_needs: None,
-        team: List::with_capacity(4),
         columns: tui.columns(),
         notes: foot::read_notes(root, tui, words),
         tick: None,
         wall,
+        window: Window { first: 0, after: 0 },
     };
     if root.client().link().state == Link::OutOfDate {
-        push(&mut part.lines, Role::Paragraph, &words.view().say(Shared::OutOfDateMain, &[]), None);
+        push(&mut part.before, Role::Paragraph, &words.view().say(Shared::OutOfDateMain, &[]), None);
     } else if let Some(me) = me {
         if let Some(number) = number {
-            if let Some(project) = &part.project {
-                if let Some(until) = tui.launchpad_deadline()
-                    && root.pages().address() == &(Address::Home { project: number })
-                {
-                    if wall < until && !launchpad::answered(root, number) {
-                        part.start = Start::Reading;
-                        part.left_off_ready = false;
-                        part.tick = Some(until);
-                        let reading = words.say(Word::ReadingProject, &[Hole::Name(project.clone())]);
-                        push(&mut part.lines, Role::Paragraph, &reading, Some(look::HINT));
-                    } else {
-                        part.start = Start::Ended;
-                    }
-                }
-                if part.start != Start::Reading {
-                    home(&mut part, root, number, me, words, wall, tui);
-                    if part.playground {
-                        push(&mut part.lines, Role::Paragraph, &words.say(Word::PlaygroundBanner, &[]), None);
-                    }
-                }
+            if part.project.is_some() && root.pages().address() == &(Address::Home { project: number }) {
+                load(&mut part, root, tui, words, number, me);
             }
         } else {
-            push(&mut part.lines, Role::Paragraph, &words.view().say(Shared::NoProjectYet, &[]), None);
+            push(&mut part.before, Role::Paragraph, &words.view().say(Shared::NoProjectYet, &[]), None);
             push(
-                &mut part.lines,
+                &mut part.before,
                 Role::Paragraph,
                 &words.say(Word::NoProject, &[Hole::Name(tui.address().print())]),
                 None,
@@ -598,291 +316,175 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         }
     } else {
         push(
-            &mut part.lines,
+            &mut part.before,
             Role::Paragraph,
             &words.say(Word::Connecting, &[Hole::Name(crate::place(tui.address(), false))]),
             None,
         );
     }
-    if tui.unkept() {
-        push(&mut part.lines, Role::Alert, &words.say(Word::NotKept, &[]), Some(look::REFUSED));
-    }
+    part.seat(tui.window_first(), usize::from(tui.body_rows()), words);
     part
 }
-#[expect(
-    clippy::disallowed_methods,
-    reason = "view words are validated UTF-8, with a character per column as chat::cut"
-)]
-fn columns(bytes: &[u8]) -> usize {
-    core::str::from_utf8(bytes).expect("view words are UTF-8").chars().count()
-}
-fn padded(bytes: &[u8], width: usize) -> Box<[u8]> {
-    let mut spaces =
-        List::with_capacity(u32::try_from(width.saturating_sub(columns(bytes))).expect("project padding fits"));
-    for _column in columns(bytes)..width {
-        spaces.push(b' ').expect("project padding fits");
-    }
-    concat(&[bytes, spaces.as_slice()])
-}
-#[expect(clippy::disallowed_methods, reason = "cutting validated UTF-8 view words at character and word boundaries")]
-pub(super) fn cut(bytes: &[u8], room: usize, words: &Words) -> (Box<[u8]>, usize) {
-    let line = core::str::from_utf8(bytes).expect("view words are UTF-8");
-    if line.chars().count() <= room {
-        return (copy_of(bytes), bytes.len());
-    }
-    if room == 0 {
-        return (Box::default(), 0);
-    }
-    let mut end = 0;
-    let mut word_end = None;
-    let mut previous = 0;
-    for (column, (at, character)) in line.char_indices().enumerate() {
-        if character.is_whitespace() {
-            word_end = Some(previous);
+
+fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u32, me: &c::Me) {
+    if let Some(until) = tui.launchpad_deadline() {
+        if part.wall < until && !launchpad::answered(root, number) {
+            part.start = Start::Reading;
+            part.chat_return_seen = false;
+            part.tick = Some(until);
+            let reading =
+                words.say(Word::ReadingProject, &[Hole::Name(copy_of(part.project.as_deref().unwrap_or_default()))]);
+            push(&mut part.before, Role::Paragraph, &reading, Some(look::HINT));
+            return;
         }
-        if column == room.saturating_sub(1) {
-            end = at;
-            break;
-        }
-        if !character.is_whitespace() {
-            previous = at.checked_add(character.len_utf8()).expect("line fits memory");
-        }
+        part.start = Start::Ended;
     }
-    let end = word_end.unwrap_or(end);
-    (concat(&[bytes.get(..end).expect("word boundary"), &words.say(Word::Dots, &[])]), end)
+    part.tab = Some(tui.tab());
+    let count = launchpad::needs(root, number);
+    activity::chats(part, root, tui, me, number, words);
+    needs::read(part, root, me, number, count, words);
+    team::read(part, root, me, number, words);
+    if part.tab == Some(Tab::Brief) {
+        brief::read(part, root, me, number, count, words);
+    }
 }
-fn span(b: &mut Builder, bytes: &[u8], style: Option<Style>) {
-    b.open(Role::Text);
-    if let Some(style) = style {
-        b.style(style);
+
+fn tabs(b: &mut Builder, part: &Launchpad, open: Tab, words: &Words) {
+    b.open(Role::Region);
+    b.region(look::TABS);
+    b.open(Role::Paragraph);
+    let mut used = 0_usize;
+    let mut underline = (0, 0);
+    for (tab, label, count, cut) in [
+        (Tab::Chats, Word::ChatsTab, u64::try_from(part.open_chats).expect("chat count fits"), false),
+        (Tab::Needs, Word::NeedsYou, u64::from(part.needs_count.count), part.needs_count.cut),
+        (Tab::Team, Word::TeamTab, u64::from(part.team_count), false),
+        (Tab::Brief, Word::BriefTab, 0, false),
+    ] {
+        if used > 0 {
+            span(b, b"   ", None);
+            used = used.saturating_add(3);
+        }
+        let start = used;
+        let label = words.say(label, &[]);
+        let style = if tab == open { look::TAB_OPEN } else { look::TAB };
+        span(b, &label, Some(style));
+        used = used.saturating_add(columns(&label));
+        if count > 0 {
+            let count = Decimal::of(count);
+            let suffix: &[u8] = if cut { b"+" } else { b"" };
+            let amount = concat(&[b" ", count.as_bytes(), suffix]);
+            let style = if tab != Tab::Needs {
+                style
+            } else if part.overdue {
+                look::TAB_OVERDUE
+            } else {
+                look::TAB_COUNT
+            };
+            span(b, &amount, Some(style));
+            used = used.saturating_add(columns(&amount));
+        }
+        if tab == open {
+            underline = (start, used.saturating_sub(start));
+        }
     }
-    b.run(Run::Plain, bytes);
+    let hint = words.say(Word::TabSwitches, &[]);
+    let gap = part.inner().saturating_sub(used).saturating_sub(columns(&hint));
+    if gap >= 2 {
+        span(b, &padded(b"", gap), None);
+        span(b, &hint, Some(look::HINT));
+    }
+    b.close();
+    b.open(Role::Paragraph);
+    span(b, &padded(b"", underline.0), None);
+    let rule = "─".as_bytes();
+    let mut line = Writer::new(underline.1.saturating_mul(rule.len()));
+    for _column in 0..underline.1 {
+        line.put(rule).expect("open tab's underline fits");
+    }
+    span(b, &line.finish(), Some(look::TAB_OPEN));
+    b.close();
     b.close();
 }
-#[expect(clippy::too_many_arguments, reason = "a row's styled words share one room calculation and hint placement")]
-fn row(
-    b: &mut Builder,
-    part: &Launchpad,
-    title: &[u8],
-    tail: &[u8],
-    signal: &[u8],
-    hint: &[u8],
-    mark: usize,
-    picked: bool,
-    words: &Words,
-) {
-    // Sections have one column of padding on each side and two for the item mark.
-    let room = if part.columns == 0 { 80 } else { usize::from(part.columns) }
-        .saturating_sub(4)
-        .saturating_sub(mark)
-        .saturating_sub(columns(signal));
-    let with_hint = room.saturating_sub(columns(hint)).saturating_sub(2);
-    let hint = if hint.is_empty() || with_hint < 24 { b"" } else { hint };
-    let room = if hint.is_empty() { room } else { with_hint };
-    let (line, end) = cut(&concat(&[title, tail]), room, words);
-    let split = title.len().min(end);
-    span(b, line.get(..split).expect("title boundary"), None);
-    span(b, line.get(split..).expect("tail boundary"), ink(picked, look::HINT));
-    if !signal.is_empty() {
-        span(b, signal, Some(look::SIGNAL));
+
+fn entries(b: &mut Builder, part: &Launchpad, words: &Words) {
+    let activity = activity::widths(&part.entries);
+    let team = team::widths(&part.entries);
+    let mut list = false;
+    for (index, entry) in part.entries.as_slice().iter().enumerate().take(part.window.after).skip(part.window.first) {
+        if part.closed_head(part.window.first, part.window.after) && index == part.open_chats {
+            if list {
+                b.close();
+                list = false;
+            }
+            text(b, Role::Paragraph, b"", None);
+            text(b, Role::Paragraph, &words.say(Word::ClosedHead, &[]), Some(look::HEAD));
+        }
+        if !list {
+            b.open(Role::List);
+            b.style(look::ROWS);
+            list = true;
+        }
+        match entry {
+            Entry::Activity(row) => activity::draw(b, row, activity, part, words),
+            Entry::Need(row) => needs::draw(b, row, part, words),
+            Entry::Team(row) => team::draw(b, row, team, part, words),
+        }
     }
-    if !hint.is_empty() {
-        span(b, &padded(b"", room.saturating_sub(columns(&line)).saturating_add(2)), None);
-        span(b, hint, ink(picked, look::HINT));
-    }
-}
-fn draw_team(b: &mut Builder, part: &Launchpad, words: &Words) {
-    if part.team.is_empty() {
-        return;
-    }
-    let Some(project) = &part.project else { return };
-    let mut names = 0;
-    let mut areas = 0;
-    for row in &part.team {
-        names = names.max(columns(&row.name));
-        areas = areas.max(columns(&row.areas));
-    }
-    let room = if part.columns == 0 { 80 } else { usize::from(part.columns) }.saturating_sub(4);
-    b.open(Role::Region);
-    text(b, Role::Paragraph, &words.say(Word::TeamHead, &[Hole::Name(copy_of(project))]), Some(look::HEAD));
-    b.open(Role::List);
-    b.style(look::LEFT_OFF);
-    for row in &part.team {
-        let picked = match row.role {
-            Some((project, task)) => part.picks(Row::Role { project, task }),
-            None => false,
-        };
-        item(b, picked);
-        let name = padded(&row.name, names.saturating_add(3));
-        let areas = if areas == 0 { Box::default() } else { padded(&row.areas, areas.saturating_add(3)) };
-        let (line, end) = cut(&concat(&[&name, &areas, &row.line]), room, words);
-        let split = name.len().min(end);
-        span(b, line.get(..split).expect("name boundary"), ink(picked, look::NAME));
-        span(b, line.get(split..).expect("line boundary"), ink(picked, look::HINT));
+    if list {
         b.close();
     }
-    b.close();
-    b.close();
 }
-// Paragraph heads keep the section labels in the launchpad's token paint,
-// without Term's colon. Description retains the two-column words indent.
-#[expect(clippy::too_many_lines, reason = "the foot and launchpad retain their existing section layout")]
+
+fn lines(b: &mut Builder, lines: &List<Line>) {
+    for line in lines {
+        text(b, line.role, &line.words, line.style);
+    }
+}
+
 fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     b.open(Role::Region);
     b.region(look::SECTIONS);
-    if !part.lines.is_empty()
-        || !part.left_off.is_empty()
-        || !part.needs.is_empty()
-        || part.project.is_some()
-        || !part.notes.lines.is_empty()
-        || part.notes.gave_up.is_some()
-        || part.notes.log.is_some()
-    {
+    if part.tab.is_none() && (!part.before.is_empty() || part.alert.is_some() || part.notes.present()) {
         text(b, Role::Paragraph, b"", None);
     }
     b.open(Role::Group);
     b.style(look::SPACED);
-    if !part.lines.is_empty() || part.brief_too_large.is_some() {
-        b.open(Role::Region);
-        for line in &part.lines {
-            text(b, line.role, &line.words, line.style);
-        }
-        if let Some(refused) = part.brief_too_large {
-            too_large(b, words, &words.view().say(Shared::HomeBrief, &[]), refused);
-        }
-        b.close();
+    b.open(Role::Region);
+    if part.window.first > 0 {
+        text(b, Role::Paragraph, &above(part.window.first, words), Some(look::HINT));
     }
-    if !part.left_off.is_empty() || part.left_off_too_large != [None, None] {
-        b.open(Role::Region);
-        let heading = words.say(Word::LeftOff, &[]);
-        text(b, Role::Paragraph, &heading, Some(look::HEAD));
-        for refused in part.left_off_too_large.into_iter().flatten() {
-            too_large(b, words, &heading, refused);
-        }
-        b.open(Role::List);
-        b.style(look::LEFT_OFF);
-        for left in &part.left_off {
-            let picked = part.picks(left.row());
-            item(b, picked);
-            let kind = match left.kind {
-                LeftKind::Chat => Word::KindChat,
-                LeftKind::Goal => Word::KindGoal,
-            };
-            let tail = concat(&[
-                &words.say(kind, &[]),
-                &words.say(Word::Separator, &[]),
-                &left.at,
-                &words.say(Word::Separator, &[]),
-                &left.state,
-            ]);
-            row(b, part, &left.title, &tail, b"", b"", 0, picked, words);
-            b.close();
-        }
-        b.close();
-        b.close();
+    lines(b, &part.before);
+    entries(b, part, words);
+    lines(b, &part.after);
+    let lower = part.below(part.window.after, words);
+    if !lower.is_empty() {
+        text(b, Role::Paragraph, &lower, Some(look::HINT));
     }
-    if !part.needs.is_empty() || part.other_needs.is_some() || part.needs_too_large.is_some() {
-        b.open(Role::Region);
-        let heading = words.say(Word::NeedsYou, &[]);
-        text(b, Role::Paragraph, &heading, Some(look::HEAD));
-        if let Some(refused) = part.needs_too_large {
-            too_large(b, words, &words.view().say(Shared::NeedsYou, &[]), refused);
-        }
-        b.open(Role::List);
-        b.style(look::LEFT_OFF);
-        for (index, need) in part.needs.iter().take(5).enumerate() {
-            let picked = part.picks(Row::Need { object: need.object });
-            item(b, picked);
-            let marker = match need.mark {
-                NeedMark::Question => Word::Question,
-                NeedMark::Money => Word::MoneyNeed,
-                NeedMark::SignOff => Word::SignOffNeed,
-                NeedMark::Other => Word::OtherNeed,
-            };
-            text(b, Role::Text, &words.say(marker, &[]), Some(look::SIGNAL));
-            span(b, b" ", None);
-            let hint = if index.checked_add(1) == Some(part.needs.len().min(5)) {
-                words.say(Word::WalksThem, &[])
-            } else {
-                Box::default()
-            };
-            let tail = match need.since {
-                Some(since) => {
-                    let (ago, _) = words.view().time(TimeForm::Ago, since, part.wall);
-                    concat(&[&words.say(Word::Separator, &[]), &words.say(Word::Asked, &[Hole::Name(ago)])])
-                }
-                None => Box::default(),
-            };
-            let signal = if need.overdue {
-                concat(&[&words.say(Word::Separator, &[]), &words.view().say(Shared::NeedOverdue, &[])])
-            } else {
-                Box::default()
-            };
-            row(b, part, &need.words, &tail, &signal, &hint, 2, picked, words);
-            b.close();
-        }
-        b.close();
-        if let Some(line) = &part.other_needs {
-            let room = if part.columns == 0 { 80 } else { usize::from(part.columns) }.saturating_sub(4);
-            let (line, _) = cut(line, room, words);
-            text(b, Role::Paragraph, &concat(&[b"  ", &line]), Some(look::HINT));
-        }
-        b.close();
+    if let Some(alert) = &part.alert {
+        text(b, Role::Alert, alert, Some(look::REFUSED));
     }
-    draw_team(b, part, words);
-    if part.start != Start::Reading && part.project.is_some() {
-        b.open(Role::Region);
-        text(b, Role::Paragraph, &words.say(Word::StartHead, &[]), Some(look::HEAD));
-        b.open(Role::List);
-        b.style(look::LEFT_OFF);
-        let mut widest = 0;
-        for command in START {
-            if part.starts(command) {
-                widest = widest.max(columns(command.name()));
-            }
-        }
-        for command in START {
-            if !part.starts(command) {
-                continue;
-            }
-            let description = match command {
-                Own::Talk => words.say(Word::TalkStart, &[]),
-                Own::Ask => words.say(Word::AskTemper, &[]),
-                Own::Web => words.say(Word::WebCommand, &[]),
-                Own::Project
-                | Own::Brief
-                | Own::Needs
-                | Own::Open
-                | Own::Rename
-                | Own::Close
-                | Own::Tell
-                | Own::Theme => continue,
-            };
-            let picked = part.picks(Row::Start { command });
-            item(b, picked);
-            text(b, Role::Text, &padded(command.name(), widest.saturating_add(3)), ink(picked, look::NAME));
-            text(b, Role::Text, &description, ink(picked, look::HINT));
-            b.close();
-        }
-        b.close();
-        b.close();
-    }
+    b.close();
+    b.open(Role::Region);
     if part.notes.follows_end() {
         b.open(Role::Group);
-    } else {
-        b.close();
     }
     foot::draw_other_notes(b, &part.notes, words);
     foot::draw_link_note(b, &part.notes, words);
     if part.notes.follows_end() {
         b.close();
-        b.close();
     }
     b.close();
+    b.close();
+    b.close();
 }
+
 pub(crate) fn draw(b: &mut Builder, part: &Launchpad, words: &Words, _binds: &mut Binds) {
     b.open(Role::Main);
     super::header::draw(b, part.front, part.plain, &part.version, &part.address, words);
+    if let Some(open) = part.tab {
+        tabs(b, part, open, words);
+    }
     sections(b, part, words);
     b.close();
 }

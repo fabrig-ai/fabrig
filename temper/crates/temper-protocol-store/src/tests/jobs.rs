@@ -105,7 +105,7 @@ fn dropped_rows(repository: Repository) -> Vec<Stored> {
             changes: Box::new([]),
             tiers: Box::new([]),
         }),
-        Stored::LandingLog(d::LandingLog { repository, landings: Box::new([]) }),
+        Stored::LandingLog(d::LandingLog { recent_main: None, repository, landings: Box::new([]) }),
         application(repository),
     ]
 }

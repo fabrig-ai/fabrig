@@ -1,10 +1,31 @@
 //! The TUI's own state beside the client root (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md and temper/docs/design/client/sign-in.md, 1.1).
-use crate::{BoxEnd, BoxLine, BoxStage, Own, Row, Scheme, limits, theme::ThemeChoice};
+use crate::{BoxEnd, BoxLine, BoxStage, Own, Row, Scheme, Tab, limits, theme::ThemeChoice};
 use alloc::boxed::Box;
 use jig_client::contract::{ObjectKey, TurnName};
 use skein_lib::{Duration, List, Lru, Map, Queue, Secret, Set, Wall, bytes::copy_of};
+use temper_client_domain::{Address, Domain};
 
 const LAUNCHPAD_WAIT: Duration = Duration::from_secs(3);
+
+pub(crate) fn home_project(root: &Domain) -> Option<u32> {
+    let project = root.pages().project()?;
+    if *root.pages().address() == (Address::Home { project }) { Some(project) } else { None }
+}
+
+pub(crate) fn bare_word(value: &[u8]) -> bool {
+    !value.is_empty() && !value.starts_with(b"/") && unbroken_word(value)
+}
+
+#[expect(clippy::disallowed_methods, reason = "commands reject Unicode whitespace in UTF-8 composer words")]
+pub(crate) fn unbroken_word(value: &[u8]) -> bool {
+    let Ok(value) = core::str::from_utf8(value) else { return false };
+    for character in value.chars() {
+        if character.is_whitespace() {
+            return false;
+        }
+    }
+    true
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Download {
@@ -23,6 +44,7 @@ pub struct Tui {
     handshake: Option<Handshake>,
     field: Box<[u8]>,
     command_words: Box<[u8]>,
+    bare_word_aside: bool,
     pastes: crate::paste::Pastes,
     kept_words: Lru<BoxKey, Draft>,
     signing: Signing,
@@ -37,6 +59,7 @@ pub struct Tui {
     revision: u64,
     written: u64,
     columns: u16,
+    body_rows: u16,
     aside: Option<ObjectKey>,
     offers_aside: Map<u64, u32>,
     offer_refusal_aside: Option<(u64, usize)>,
@@ -80,7 +103,7 @@ pub struct Tui {
     log_shown: bool,
     calls_shown: bool,
     walk: Option<Walk>,
-    brief_shown: bool,
+    tabs: Tabs,
     not_opened: Option<Box<[u8]>>,
     theme_choice: ThemeChoice,
     terminal_scheme: Option<Scheme>,
@@ -88,6 +111,20 @@ pub struct Tui {
     talk_list: bool,
     proposals_aside: List<ObjectKey>,
 }
+/// The launchpad's seating, kept with its pick (client/tui/pages/launchpad.md, 7).
+#[derive(Debug)]
+struct Tabs {
+    project: Option<u32>,
+    open: Tab,
+    closed: bool,
+    first: usize,
+}
+impl Tabs {
+    const fn new(project: Option<u32>) -> Self {
+        Self { project, open: Tab::Chats, closed: false, first: 0 }
+    }
+}
+
 /// Which box owns unsent words (temper/docs/design/client/tui/pages/README.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum BoxKey {
@@ -207,7 +244,15 @@ pub enum Told {
         object: ObjectKey,
     },
     EndWalk,
-    Brief,
+    Tab {
+        tab: Tab,
+    },
+    ClosedChats {
+        shown: bool,
+    },
+    Window {
+        first: usize,
+    },
     /// The forges document's printed-link sign-in (client/tui/box.md, `/web`).
     Linked {
         linked: bool,
@@ -218,6 +263,10 @@ pub enum Told {
     },
     Size {
         columns: u16,
+    },
+    /// The rows left after laying the window's top and bottom bands.
+    Body {
+        rows: u16,
     },
     Went,
     LaunchpadHidden {
@@ -243,6 +292,9 @@ pub enum Told {
     },
     Boxed,
     Cleared,
+    BareWordAside {
+        aside: bool,
+    },
     Aside {
         object: Option<ObjectKey>,
     },
@@ -347,6 +399,7 @@ impl Tui {
             handshake: None,
             field: copy_of(b""),
             command_words: Box::default(),
+            bare_word_aside: false,
             pastes: crate::paste::Pastes::empty(),
             kept_words: Lru::with_capacity(limits::KEPT),
             signing: Signing::Idle,
@@ -361,6 +414,7 @@ impl Tui {
             revision: 0,
             written: 0,
             columns: 0,
+            body_rows: 0,
             aside: None,
             offers_aside: Map::uncapped(),
             offer_refusal_aside: None,
@@ -399,7 +453,7 @@ impl Tui {
             log_shown: false,
             calls_shown: false,
             walk: None,
-            brief_shown: false,
+            tabs: Tabs::new(None),
             not_opened: None,
             picked: None,
             kept_pick: None,
@@ -429,6 +483,25 @@ impl Tui {
     #[must_use]
     pub fn command_words(&self) -> &[u8] {
         &self.command_words
+    }
+
+    pub(crate) const fn bare_word_aside(&self) -> bool {
+        self.bare_word_aside
+    }
+
+    /// Keep a dismissed list aside until the launchpad's box stops holding a bare word
+    /// (temper/docs/design/client/tui/pages/launchpad.md, 7, *Commands from a bare word*).
+    pub fn sync_bare_word(&mut self, root: &Domain) {
+        if !self.bare_word_aside || self.place.is_some() || home_project(root).is_none() {
+            return;
+        }
+        let value = match root.pages().chats() {
+            Some(chats) => &chats.words,
+            None => &self.command_words,
+        };
+        if !bare_word(value) {
+            self.step(Told::BareWordAside { aside: false });
+        }
     }
     #[must_use]
     pub const fn pastes(&self) -> &crate::paste::Pastes {
@@ -507,6 +580,11 @@ impl Tui {
     #[must_use]
     pub const fn columns(&self) -> u16 {
         self.columns
+    }
+    /// Rows available to the body in the last frame, or zero before the first frame.
+    #[must_use]
+    pub const fn body_rows(&self) -> u16 {
+        self.body_rows
     }
     #[must_use]
     pub const fn aside(&self) -> Option<ObjectKey> {
@@ -713,8 +791,16 @@ impl Tui {
         self.walk.as_ref()
     }
     #[must_use]
-    pub const fn brief_shown(&self) -> bool {
-        self.brief_shown
+    pub const fn tab(&self) -> Tab {
+        self.tabs.open
+    }
+    #[must_use]
+    pub const fn closed_chats_shown(&self) -> bool {
+        self.tabs.closed
+    }
+    #[must_use]
+    pub(crate) const fn window_first(&self) -> usize {
+        self.tabs.first
     }
     #[must_use]
     pub fn not_opened(&self) -> Option<&[u8]> {
@@ -741,12 +827,10 @@ impl Tui {
         self.proposals_aside.as_slice().contains(object)
     }
     fn clear_launchpad(&mut self) -> bool {
-        let changed =
-            self.walk.is_some() || self.brief_shown || self.not_opened.is_some() || self.theme_list || self.talk_list;
+        let changed = self.walk.is_some() || self.not_opened.is_some() || self.theme_list || self.talk_list;
         self.walk = None;
         self.theme_list = false;
         self.talk_list = false;
-        self.brief_shown = false;
         self.not_opened = None;
         changed
     }
@@ -1009,9 +1093,24 @@ impl Tui {
                 Some(_) | None => false,
             },
             Told::EndWalk => self.walk.take().is_some(),
-            Told::Brief => {
-                let changed = !self.brief_shown;
-                self.brief_shown = true;
+            Told::Tab { tab } => {
+                if self.tabs.open == tab {
+                    false
+                } else {
+                    self.tabs.open = tab;
+                    self.tabs.first = 0;
+                    self.set_pick(None, false);
+                    true
+                }
+            }
+            Told::ClosedChats { shown } => {
+                let changed = self.tabs.closed != shown;
+                self.tabs.closed = shown;
+                changed
+            }
+            Told::Window { first } => {
+                let changed = self.tabs.first != first;
+                self.tabs.first = first;
                 changed
             }
             Told::Linked { linked } => {
@@ -1076,6 +1175,11 @@ impl Tui {
                 self.columns = columns;
                 changed
             }
+            Told::Body { rows } => {
+                let changed = self.body_rows != rows;
+                self.body_rows = rows;
+                changed
+            }
             Told::Closing { chat } => {
                 let changed = self.closing != chat;
                 self.closing = chat;
@@ -1130,10 +1234,17 @@ impl Tui {
                 }
                 self.set_pick(None, false)
             }
-            Told::LaunchpadShown { project } => match self.kept_pick.take() {
-                Some((held, row, in_list)) if project == Some(held) => self.set_pick(Some(row), in_list),
-                Some(_) | None => false,
-            },
+            Told::LaunchpadShown { project } => {
+                let changed = self.tabs.project != project;
+                if changed {
+                    self.tabs = Tabs::new(project);
+                }
+                let picked = match self.kept_pick.take() {
+                    Some((held, row, in_list)) if project == Some(held) => self.set_pick(Some(row), in_list),
+                    Some(_) | None => changed && self.set_pick(None, false),
+                };
+                changed || picked
+            }
             Told::Picked { row, in_list } => self.set_pick(row, in_list),
             Told::WantChat { task } => {
                 let changed = self.wanted_chat != task;
@@ -1159,6 +1270,11 @@ impl Tui {
                 self.link_not_opened = false;
                 self.box_written = written;
                 changed || cleared
+            }
+            Told::BareWordAside { aside } => {
+                let changed = self.bare_word_aside != aside;
+                self.bare_word_aside = aside;
+                changed
             }
             Told::Aside { object } => {
                 let changed = self.aside != object;

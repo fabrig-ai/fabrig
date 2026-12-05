@@ -244,12 +244,12 @@
     words and timing, no colour. Tasks' foot pairs are joined as
     below. No tile opens another read.
     - *Work,* to `Work { project, filter: All }`: the same pieces, once
-      per In flight card, as `work::place` counts in Work's "In flight"
+      per In flight row, as `work::place` counts in Work's "In flight"
       (`work.md`, 1, *What goes where*). Its number is that N, not the
       number of nested goals or changes, and waits for the same complete
       live lists as In flight (`work.md`, 1, *Complete live lists*).
-      A piece takes the first state
-      that holds:
+      Home and Work use the same classification. A piece takes the first
+      state that holds, without making reds owed a state:
       1. *needs you:* an open need of the reader's names it (*What needs
          attention, joined*, `../forge/parts.md`, 5).
       2. *stuck:* its attention is a core-caused task hold or a forge hold
@@ -259,15 +259,18 @@
       4. *repairing:* a change is repairing before landing, a goal is
          repairing its close check, or a hold awaits the work's own live,
          unheld goal or its closer (`../forge/parts.md`, 4).
-      5. *red after landing:* its attention is reds owed after landing.
-      6. *landing:* a goal's `closing` is `landing`; a change is in a
-         landing train (on a chat card, its changes on their way); or a
+      5. *landing:* a goal's `closing` is `landing`; a change is in a
+         landing train (on a chat row, its changes on their way); or a
          milestone has live goals and all of them are landing.
-      7. *waiting:* a goal waits on a dependency or for room
+      6. *waiting:* a goal waits on a dependency or for room
          (`goals::state`); or a milestone has live goals and all of
          them wait or are paused. A cut in a milestone's lines doesn't
          decide what all the goals are doing.
-      8. *paused:* held by a placed hold alone and none of the above.
+      7. *paused:* held by a placed hold alone and none of the above.
+      8. *repairing* also when nothing remains but the reds owed: a goal
+         whose tasks are all done, with no closer work or queued change,
+         or a whole milestone with goals and none live. A missing part
+         or an empty list of delegates does not show that work is done.
       9. *moving:* anything else.
 
       Draw "NAME N" starting 6 px below the number, including on a phone,
@@ -279,12 +282,12 @@
       | needs you | `--gf-signal` | `--gf-signal` | a question, an approval or funds that only you can give. |
       | stuck | `--gf-signal` | `--gf-signal` | it is held and cannot move on its own. Someone needs to decide what happens next. |
       | failed | `--gf-signal` | `--gf-signal` | one of its goals gave up and ended failed; someone decides whether to retry, drop or change it. |
-      | red after landing | `--gf-signal` ring | `--gf-ink-2` | after it landed, tests on main went red and were blamed on it; it owes their repair. |
-      | repairing | `--gf-signal` ring | `--gf-ink-2` | temper is handling a problem before landing without waiting for someone outside the work. |
+      | repairing | `--gf-signal` ring | `--gf-ink-2` | temper is handling a problem without waiting for someone outside the work. |
       | landing | `--gf-good` | `--gf-good` | all its work is built, and it is going into main. |
       | moving | `--gf-ink` | `--gf-ink-2` | under way. |
       | waiting | `--gf-muted` ring | `--gf-muted` | on other work it depends on, or for room to run. |
       | paused | `--gf-muted` ring | `--gf-muted` | you paused it. |
+      | red after landing | `--gf-signal` ring | `--gf-ink-2` | after it landed, tests on main went red and were blamed on it; it owes their repair. |
 
       Each dot is 7 px, 7 px before its word, at `vertical-align: 1px`;
       a ring is unfilled with a 1.5 px border within that size. The tile
@@ -292,14 +295,17 @@
       and number only while stuck has a positive count. No ages. A state
       at zero lingers as a Tasks name does, and refusal or a missing
       answer makes no zeros.
-      Up to six lines wide (seven do not fit at the 205 px minimum),
-      three narrow. Where the positive states would overflow, reserve
-      the last line for "other N", the sum left out. Take needs you,
-      stuck and failed first, in that order, then the largest counts,
-      breaking ties by the fixed display order.
-      Draw the chosen states in display order. Lingered zeros fill only
-      spare lines in display order. Mark the rows the narrow cut leaves
-      out as wide-only, with its own "other N" where needed.
+      The reds line counts pieces that owe reds, not the reds themselves.
+      Those pieces also count under their own state, and only once in the
+      tile's number. Up to six lines wide, three narrow. In each cut,
+      reserve the last line for a positive reds count. Where the positive
+      states overflow the remaining lines, reserve a line for "other N",
+      the sum of omitted states alone. Take needs you, stuck and failed
+      first, in that order, then the largest counts, breaking ties by
+      display order. Draw the chosen states in display order. Lingered
+      zeros fill only spare lines in display order, the reds line last
+      if drawn. Mark rows the narrow cut leaves out as wide-only, with
+      its own "other N" where needed.
     - *Tasks,* to the project's Tasks list with no picks (`tasks.md`, 1): the
       project's whole summary (jig's `client/domain/contract/watches.md`, 1.1 and
       `domain/engine/views.md`, 7), each live agent and job once by phase,
@@ -418,8 +424,10 @@
       min ago".
     - *Landed, last 24 h,* to `Changes`, its number in `--gf-good`: the
       pieces of work landed into main in the current clock hour and the
-      23 before it, by the person's clock, from `recent_main`. It redraws
-      at the start of the next clock hour. Under it are 24 bars, oldest
+      23 before it, by the person's clock. It counts and bins the same
+      selected `landed_default` rows as Work (`work.md`, 1, *The landing
+      window*) and redraws at the next clock hour. `status` still supplies
+      the person's `read` and the broader counters. Under it are 24 bars, oldest
       on the left, current on the right, scaled to the busiest hour.
       With a `read` in the window, the hours from the read's on are in
       `--gf-good`; all other hours are in `--gf-line-2`. The bars have 56 px of
@@ -497,17 +505,17 @@
         goal part's `closing` says (`../forge/parts.md`, 3); "D of N changes" for a goal, "D of
         N goals" for a milestone, D the done units and N all of them;
         none for a change or a chat, or where N is 0.
-      - *Opened,* its headline as Work's card quotes it: a goal's, its
-        row's headline (`work.md`, 1, *Goals*); a milestone's, its card's
-        (`work.md`, 1, *A milestone's card*, *its headline*), none where
-        the card draws none; none for a change or a chat, whose cards
-        quote none.
+      - *Opened,* a goal's headline as its Goals row gives it
+        (`work.md`, 1, *Goals*); a milestone's headline (`milestone.md`, 2)
+        without the count already in the figure or the reds already in
+        its attention words, and no headline when nothing remains.
+        A change or a chat has no opened line.
     - *A purpose's row:* its name the purpose's; opened, what it groups,
       its pieces' names as their rows give them, joined by ", ".
       - *Its pieces,* each number found among the pieces of work the
         page reads, by Work's places (`work.md`, 1, *What goes where*): a
-        milestone, a goal, a change or a chat in flight, landed this
-        week, or among the goals' ended group. A number found nowhere is
+        milestone, a goal, a change or a chat in flight, among the recent
+        main landing rows, or among the goals' ended group. A number found nowhere is
         left out.
       - *Its units,* goals: a milestone gives its count's goals
         (`milestone.md`, 2, *Its count*), done of total, its live and
@@ -530,9 +538,9 @@
     line, in a column at least as wide as "started 18:07", 13ch, so that
     "landed Wed 19:03" widens it rather than wrapping.
     - *A landing into main:* "✓" in `--gf-good`, the piece of work landed,
-      a row of the `changes` document's `landed_default`
-      (`../forge/records.md`, 9) by its goal's title where it names one,
-      each goal once at its newest row, else its own title; "landed
+      a row in Work's current landing window (`work.md`, 1, *The landing
+      window*) by its goal's title where it names one, else its own title;
+      "landed
       18:19", its `at` by *clock*.
     - *A start by a role:* "▸", the goal it started, a `decided` row
       showing (`home-decisions.md`, 1, *A row shows*) whose `goal_title`

@@ -83,12 +83,14 @@ record AttentionReds { owed: u32 }
 record AttentionClose { refusal: option CloseFailures }
 enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds, close_repairing: boxed AttentionClose, held_repairing: AttentionHeld, forge_held_repairing: AttentionForgeHeld }
 enum GoalClosing { none, closing, landing }
-versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none }
+versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none reds_owed: u32 = 0 live_tasks: option u32 = none }
 versioned record ChatPart { document: option bytes 512 }
 # line: jig-client-protocol-wire's TaskLine, encoded at jig's VERSION, with no parts.
 record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
-versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none }
-versioned record ChangePart { attention: option Attention }
+enum MilestoneLiveGoals { landing, waiting }
+versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none waiting_goals: option u32 = none }
+record GoalBranchLanding { goal: u64 at: u64 }
+versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none }
 # ChangeFrom: records.md, *A project's changes*.
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
@@ -125,6 +127,12 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   part of an engine before the field reads `none`; appended with its
   default, it moves the client wire's layout, its version frozen
   (`../../protocol/wires.md`, 9).
+  `reds_owed` is the count of uncleared reds blamed on the goal, as
+  `attention` counts them, independent of which attention wins. Work
+  takes a milestone's count from its totals. For an older goal part with
+  `attention: reds`, that attention still gives the count. `live_tasks`
+  counts the whole direct live delegate set, not subtree phases, for the
+  folded Work progress bar. None if those facts aren't supplied.
   - *Why two words* (the requester, 2026-12-03): a goal whose close's
     checks still run is not yet landing, so Home says "closing" until
     they have passed, and "landing" from then on.
@@ -154,8 +162,14 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
     draws (jig's `domain/engine/peers.md`, 5.2). No live goals, mixed
     states, or incomplete facts give none. It is an appended optional
     field, default none at an older layout; it moves no version.
+  - `waiting_goals`, the number of live goals in the Waiting phase,
+    counted from the same whole live delegate set, not the listed lines.
+    None if the facts aren't supplied.
 - **`ChangePart`,** of any row, a change task's and a chat's being the
-  rows that ask it (5), and `attention`, appended to
+  rows that ask it (5). `goal_branch_landing`, only for a change, is
+  the owning goal and recorded observation time of its landing into
+  that goal's branch (`../../domain/forge/change/records.md`, 1).
+  No clock for an older row without evidence. `attention`, appended to
   `GoalPart` and `MilestonePart` with its default, so a part of an engine
   before reads none: what needs attention (4, *What needs attention*),
   none where nothing does. `held`, a task's own hold, by its `task`, its
@@ -389,11 +403,13 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
     whether every one is a question, and the oldest one's `at`;
   - *a part not made:* the card's part last decoded (*A part not made*).
 
-  Work's In flight orders by it
-  (`../pages/work.md`, 1, *What goes where*).
+  Work's In flight orders by it (`../pages/work.md`, 1, *What goes
+  where*). A positive independent reds count gives the reds rank when
+  no higher fact holds. The line's displayed state is separate from
+  rank (`../pages/home.md`, 1, *Work*).
 - **What needs attention, in words:** one function,
-  `temper_client_view_parts::shared::attention::reason`, Home's and
-  Work's, the browser's and the terminal's, gives a card's joined
+  `temper_client_view_parts::shared::attention::reason`, in the
+  browser and the terminal, gives a card's joined
   attention its one line, fixed per fact and filled with code's facts: "Held 3 h:
   an effect failed for good.", the hold's span by `../view.md`, 6's
   short span and its category's or cause's words as a held card and a
@@ -437,6 +453,16 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
   (`../pages/needs-you.md`, 1, *The card*), and the read of its task
   goes. A row keeps the part last decoded for its `cursor`, as a list's
   row keeps its task's (below).
+- **A goal opened on Work** (`../pages/work.md`, 1, *Opening a line*)
+  watches its direct delegates by parent and project and asks the same
+  query's ended group, in order by task number for the opened rows.
+  The engine gives them `CHANGE_PART` in those deliveries. As on the
+  goal page, a live row wins over its ended copy, and cancelled tasks
+  and grandchildren aren't shown. Use the same ended-group marks and
+  deduplication rules; end its reads when folded, removed or left.
+  A different goal's read or a stale delivery cannot populate this row.
+  This is outside the cold budget and no read is made for a milestone
+  opening or a folded row.
 - **A goal's page** (`../pages/goal.md`, 2): the query that finds its
   own line names `GOAL_PART`, and the page reads whether the goal lands
   whole from that line's part, `own_branch`. It keeps the part last

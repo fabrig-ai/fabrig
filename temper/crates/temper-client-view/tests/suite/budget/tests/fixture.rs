@@ -232,7 +232,7 @@ fn wire_line(line: &c::TaskLine) -> Box<[u8]> {
     record.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")
 }
 fn chat_parts(document: Option<&[u8]>) -> List<c::RowPart> {
-    let bytes = f::ChangePart { attention: None }.encode(&f::CEILINGS).expect("change part");
+    let bytes = f::ChangePart { attention: None, goal_branch_landing: None }.encode(&f::CEILINGS).expect("change part");
     List::from_boxed(Box::new([
         temper_fixtures::client_documents::chat_part(document),
         c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes }),
@@ -267,6 +267,7 @@ impl Project {
                 landed_more: 0,
                 landed_default: List::with_capacity(0),
                 landed_default_more: 0,
+                landed_signoffs: None,
                 attending: List::with_capacity(0),
                 attending_more: 0,
             },

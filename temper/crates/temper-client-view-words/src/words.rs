@@ -931,10 +931,16 @@ pub enum Word {
     WorkChatsFilter,
     WorkFlightSection,
     WorkLandedSection,
+    WorkDayCount,
+    WorkDaySection,
+    WorkDayMore,
+    WorkDayNow,
     WorkNewest,
     WorkGoalTag,
     WorkChangeTag,
     WorkChatTag,
+    WorkRedOne,
+    WorkRedMany,
     WorkWithYou,
     WorkChatTitle,
     WorkAChatWithYou,
@@ -2687,7 +2693,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
 // Choosing ways adds 30 phrases (client/pages/settings-workflow.md, 1).
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
-const PHRASES: u32 = 3261;
+const PHRASES: u32 = 3267;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2726,10 +2732,10 @@ const PHRASES: u32 = 3261;
 // A question path adds its node words, join and judgement segments.
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
-const SEGMENTS: u32 = 6078;
+const SEGMENTS: u32 = 6092;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 75332;
-const ALL: [Word; 2497] = [
+const ENGLISH_BYTES: u32 = 75405;
+const ALL: [Word; 2503] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3601,10 +3607,16 @@ const ALL: [Word; 2497] = [
     Word::WorkChatsFilter,
     Word::WorkFlightSection,
     Word::WorkLandedSection,
+    Word::WorkDayCount,
+    Word::WorkDaySection,
+    Word::WorkDayMore,
+    Word::WorkDayNow,
     Word::WorkNewest,
     Word::WorkGoalTag,
     Word::WorkChangeTag,
     Word::WorkChatTag,
+    Word::WorkRedOne,
+    Word::WorkRedMany,
     Word::WorkWithYou,
     Word::WorkChatTitle,
     Word::WorkAChatWithYou,
@@ -6023,10 +6035,16 @@ impl Word {
             Self::WorkChatsFilter => 4663,
             Self::WorkFlightSection => 4664,
             Self::WorkLandedSection => 4666,
+            Self::WorkDayCount => 10416,
+            Self::WorkDaySection => 10417,
+            Self::WorkDayMore => 10418,
+            Self::WorkDayNow => 10419,
             Self::WorkNewest => 4667,
             Self::WorkGoalTag => 4669,
             Self::WorkChangeTag => 4670,
             Self::WorkChatTag => 4671,
+            Self::WorkRedOne => 10400,
+            Self::WorkRedMany => 10401,
             Self::WorkWithYou => 4673,
             Self::WorkChatTitle => 4674,
             Self::WorkAChatWithYou => 4676,
@@ -8903,10 +8921,16 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkChatsFilter => (&[b"Chats \xc2\xb7 ", b""], &[Number]),
         Word::WorkFlightSection => (&[b"In flight \xc2\xb7 ", b""], &[Number]),
         Word::WorkLandedSection => (&[b"Landed this week \xc2\xb7 ", b""], &[Number]),
+        Word::WorkDayCount => (&[b"", b" landed in the last 24 hours"], &[Name]),
+        Word::WorkDaySection => (&[b"Landed, last 24 h \xc2\xb7 ", b""], &[Number]),
+        Word::WorkDayMore => (&[b"", b" more in the last 24 hours"], &[Number]),
+        Word::WorkDayNow => (&[b"now"], &[]),
         Word::WorkNewest => (&[b"what needs attention first, then newest started"], &[]),
         Word::WorkGoalTag => (&[b"goal"], &[]),
         Word::WorkChangeTag => (&[b"change"], &[]),
         Word::WorkChatTag => (&[b"chat"], &[]),
+        Word::WorkRedOne => (&[b"1 red"], &[]),
+        Word::WorkRedMany => (&[b"", b" reds"], &[Number]),
         Word::WorkWithYou => (&[b"with you"], &[]),
         Word::WorkChatTitle => (&[b"\xe2\x80\x9c", b"\xe2\x80\x9d"], &[Name]),
         Word::WorkAChatWithYou => (&[b"a chat with you"], &[]),
@@ -9491,7 +9515,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeWorkRedOnMain => (&[b"red after landing"], &[]),
         Word::HomeWorkRedOnMainTitle => (&[b"after it landed, tests on main went red and were blamed on it; it owes their repair."], &[]),
         Word::HomeWorkRepairing => (&[b"repairing"], &[]),
-        Word::HomeWorkRepairingTitle => (&[b"temper is handling a problem before landing without waiting for someone outside the work."], &[]),
+        Word::HomeWorkRepairingTitle => (&[b"temper is handling a problem without waiting for someone outside the work."], &[]),
         Word::HomeWorkLanding => (&[b"landing"], &[]),
         Word::HomeWorkLandingTitle => (&[b"all its work is built, and it is going into main."], &[]),
         Word::HomeWorkMoving => (&[b"moving"], &[]),

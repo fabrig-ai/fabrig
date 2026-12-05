@@ -29,6 +29,7 @@ pub struct ChangesView {
     pub landed_more: u32,
     pub landed_default: Box<[ChangesLanded]>,
     pub landed_default_more: u32,
+    pub landed_signoffs: Option<ChangesSignOffHistory>,
     pub attending: Box<[ChangesAttending]>,
     pub attending_more: u32,
 }
@@ -86,6 +87,20 @@ pub struct ChangesLanded {
     pub at: Wall,
     pub commit: [u8; 32],
     pub default_branch: bool,
+}
+
+/// The verification log's bounded landing-branch history for Team (client/forge/records.md, 9).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChangesSignOffHistory {
+    pub rows: Box<[ChangesSignOff]>,
+    pub more: u32,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChangesSignOff {
+    pub task: u64,
+    pub at: Wall,
+    pub signed: Box<[u64]>,
 }
 
 /// The changed rows' owned titles and attention payloads, beside their slice.

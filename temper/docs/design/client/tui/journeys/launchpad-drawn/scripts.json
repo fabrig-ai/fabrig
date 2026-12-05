@@ -32,7 +32,46 @@
           "finish": "tool_calls",
           "tokens": 32
         },
-        "The CSV export delimiter still needs a decision."
+        "The CSV export delimiter still needs a decision.",
+        {
+          "lines": [
+            {
+              "call": "decided",
+              "arguments": {
+                "answers": 4,
+                "question": "csv-export: comma or semicolon?",
+                "options": ["Comma", "Semicolon"],
+                "took": 0,
+                "why": "Comma is the conventional delimiter for CSV.",
+                "kind": "implementation"
+              }
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 32
+        }
+      ],
+      "inputs": [
+        {
+          "cue": "Your suggestion Comma waits beside question",
+          "turn": 2
+        },
+        {
+          "cue": "csv-export: comma or semicolon?",
+          "turn": 3
+        },
+        {
+          "cue": "offer 1, way `change`",
+          "turn": 2
+        },
+        {
+          "cue": "file created",
+          "turn": 1
+        },
+        {
+          "cue": "",
+          "turn": 0
+        }
       ]
     },
     {

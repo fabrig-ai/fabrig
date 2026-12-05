@@ -35,6 +35,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         }),
         RecordKind::Making => Stored::Making(making::row(number)),
         RecordKind::LandingLog => Stored::LandingLog(LandingLog {
+            recent_main: None,
             repository: skein_forge::api::Repository { forge: 1, repository: number },
             landings: Box::new([]),
         }),
@@ -1220,6 +1221,7 @@ fn tier_row(number: u32) -> TierRow {
 fn landing_logs_restore_and_report_their_missing_repository() {
     let mut d = domain();
     let record = Stored::LandingLog(LandingLog {
+        recent_main: None,
         repository: REPO,
         landings: Box::new([LoggedLanding {
             checks: None,
@@ -1290,6 +1292,7 @@ fn landing_log_fields_fit_at_the_limit_and_refuse_one_more() {
     ] {
         for extra in [0, 1] {
             let mut row = LandingLog {
+                recent_main: None,
                 repository: REPO,
                 landings: vec![landing.clone(); usize::try_from(LIMITS.landings_kept).unwrap()].into(),
             };

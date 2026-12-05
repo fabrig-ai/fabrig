@@ -79,6 +79,7 @@ fn panel(queues: &[w::ChangesQueue], more: u32, landed: bool, landing: &[u8]) ->
         catching_up: None,
         landed_default: recent.clone(),
         landed_default_more: 0,
+        landed_signoffs: None,
         project: f::PROJECT,
         landing: landing.into(),
         queues: rows,

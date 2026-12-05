@@ -3730,8 +3730,7 @@ fn check_work_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
 }
 
 const WORK_STUCK_TITLE: &str = "it is held and cannot move on its own. Someone needs to decide what happens next.";
-const WORK_REPAIRING_TITLE: &str =
-    "temper is handling a problem before landing without waiting for someone outside the work.";
+const WORK_REPAIRING_TITLE: &str = "temper is handling a problem without waiting for someone outside the work.";
 
 #[test]
 fn dashboard_work_shows_the_same_stuck_title_with_or_without_budgets() {
@@ -3767,7 +3766,9 @@ const WORK_RED_TITLE: &str = "after it landed, tests on main went red and were b
 
 #[test]
 fn dashboard_work_draws_red_as_an_unaccented_ring() {
-    use crate::look::{HOME_TILE_WORK_REPAIRING as RING, HOME_TILE_WORK_STATE as STATE};
+    use crate::look::{
+        HOME_TILE_WORK_MOVING as MOVING, HOME_TILE_WORK_REPAIRING as RING, HOME_TILE_WORK_STATE as STATE,
+    };
     const GOAL: u64 = 10;
     let goal = work_tile_goal(
         GOAL,
@@ -3777,9 +3778,9 @@ fn dashboard_work_draws_red_as_an_unaccented_ring() {
     );
     let root = work_tile_root(&[goal], &[]);
     let mut view = status_view(&root, true);
-    let lines = ["red after landing 1"];
+    let lines = ["moving 1", "red after landing 1"];
     check_tile(&mut view, "Work", "1", &lines, WORK_ADDRESS, true);
-    check_work_styles(&view, &[(WORK_RED_TITLE, &[STATE, RING])], false);
+    check_work_styles(&view, &[("under way.", &[STATE, MOVING]), (WORK_RED_TITLE, &[STATE, RING])], false);
     check_work_terminal(&root, "1", &lines);
 }
 
@@ -3792,7 +3793,6 @@ fn dashboard_work_selects_priority_then_count_and_keeps_display_order() {
     use w::GoalClosing::{Landing, None as NotLanding};
 
     const FIRST: u64 = 10;
-    const WIDE_LINES: usize = 6;
     const MAX_GOALS: u32 = 20; // Largest sum of the case counts below.
     let active = c::ChipPhase::Active(c::RunStage::Idle);
     let waiting = c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: true };
@@ -3811,37 +3811,22 @@ fn dashboard_work_selects_priority_then_count_and_keeps_display_order() {
     ];
     let signals: [(&str, &[skein_ui::Style]); 3] = [
         ("a question, an approval or funds that only you can give.", &[STATE, SIGNAL]),
-        (WORK_STUCK_TITLE, &[STATE, SIGNAL]),
+        (WORK_STUCK_TITLE, &[STATE, SIGNAL, WIDE]),
         (
             "one of its goals gave up and ended failed; someone decides whether to retry, drop or change it.",
             &[STATE, SIGNAL, WIDE],
         ),
     ];
-    let red: (&str, &[skein_ui::Style]) = (WORK_RED_TITLE, &[STATE, REPAIR, WIDE]);
+    let red: (&str, &[skein_ui::Style]) = (WORK_RED_TITLE, &[STATE, REPAIR]);
     let repairing: (&str, &[skein_ui::Style]) = (WORK_REPAIRING_TITLE, &[STATE, REPAIR, WIDE]);
     let landing: (&str, &[skein_ui::Style]) =
         ("all its work is built, and it is going into main.", &[STATE, LANDING, WIDE]);
-    let wide_other: (&str, &[skein_ui::Style]) = ("", &[WIDE]);
-    for (counts, count, last_lines, tail_styles) in [
-        // Exactly six states, then overflow with a low red count and with a tie.
-        (
-            [1_u32, 1, 2, 1, 3, 5, 0, 0, 0],
-            "13",
-            ["red after landing 1", "repairing 3", "landing 5", "other 11"],
-            [red, repairing, landing],
-        ),
-        (
-            [1, 1, 2, 1, 3, 5, 3, 1, 3],
-            "20",
-            ["repairing 3", "landing 5", "other 8", "other 18"],
-            [repairing, landing, wide_other],
-        ),
-        (
-            [1, 1, 2, 3, 3, 3, 3, 1, 1],
-            "18",
-            ["red after landing 3", "repairing 3", "other 8", "other 16"],
-            [red, repairing, wide_other],
-        ),
+    for (counts, count, fourth, fourth_style, other, narrow_other, red_line) in [
+        // Exactly six positive states still overflow when reds reserve a line.
+        ([1_u32, 1, 2, 1, 3, 5, 0, 0, 0], "13", "landing 5", landing, "other 4", "other 12", "red after landing 1"),
+        ([1, 1, 2, 1, 3, 5, 3, 1, 3], "20", "landing 5", landing, "other 11", "other 19", "red after landing 1"),
+        // Repairing wins a tie with landing and moving in display order.
+        ([1, 1, 2, 1, 4, 4, 3, 1, 1], "18", "repairing 4", repairing, "other 10", "other 17", "red after landing 1"),
     ] {
         let mut goals = List::with_capacity(MAX_GOALS);
         for ((phase, closing, attention), size) in cases.iter().zip(counts) {
@@ -3852,13 +3837,11 @@ fn dashboard_work_selects_priority_then_count_and_keeps_display_order() {
         }
         let root = work_tile_root(goals.as_slice(), &[c::ObjectKey::Question { task: FIRST, message: 1 }]);
         let mut view = status_view(&root, true);
-        let [fourth, fifth, sixth, narrow_other] = last_lines;
-        let lines = ["needs you 1", "stuck 1", "failed 2", fourth, fifth, sixth, narrow_other];
+        let lines = ["needs you 1", "stuck 1", "failed 2", fourth, other, narrow_other, red_line];
         check_tile(&mut view, "Work", count, &lines, WORK_ADDRESS, true);
         let [needs, stuck, failed] = signals;
-        let [fourth, fifth, sixth] = tail_styles;
-        check_work_styles(&view, &[needs, stuck, failed, fourth, fifth, sixth, ("", &[NARROW])], true);
-        check_work_terminal(&root, count, &lines[..WIDE_LINES]);
+        check_work_styles(&view, &[needs, stuck, failed, fourth_style, ("", &[WIDE]), ("", &[NARROW]), red], true);
+        check_work_terminal(&root, count, &["needs you 1", "stuck 1", "failed 2", fourth, other, red_line]);
     }
 }
 
@@ -4587,10 +4570,46 @@ fn dashboard_redraws_the_rolling_landed_tile_each_local_hour() {
     for (read, in_window) in [(READ_AT, true), (FIRST - 1, false)] {
         let mut status = dashboard_status();
         status.read = Some(read);
-        status.recent_main = List::from_boxed(Box::new([FIRST - 1, FIRST, FIRST + 1, READ_AT, CURRENT, NEXT]));
+        status.recent_main = List::with_capacity(0);
         status.previous = None;
         status.last_main = None; // No wake from the queue's elapsed span.
-        let mut root = status_home(status, true, false, false);
+        let mut changes = f::home::empty_changes();
+        changes.landed_default = List::with_capacity(6);
+        for (task, at) in [(10, FIRST - 1), (11, FIRST), (12, FIRST + 1), (13, READ_AT), (14, CURRENT), (15, NEXT)] {
+            changes
+                .landed_default
+                .push(w::ChangesLanded {
+                    task,
+                    title: b"Track the day".as_slice().into(),
+                    at,
+                    default_branch: true,
+                    commit: [1; 32],
+                    signed: List::with_capacity(0),
+                    goal: None,
+                    chat: None,
+                    milestone: None,
+                })
+                .unwrap();
+        }
+        let status = StatusFixture {
+            document: Some(status),
+            changes: Some(changes),
+            answered: true,
+            goals: false,
+            shown: false,
+            goal_rows: None,
+            decisions: None,
+        };
+        let (mut root, _) = home_documents_with_status(
+            forge_rows(true),
+            true,
+            true,
+            Some(NeedsFixture { objects: &[], delivered: true, decided: true }),
+            None,
+            Some(&[]),
+            true,
+            Some(&status),
+        );
         root.set_zone_minutes(ZONE);
         for browser in [true, false] {
             let mut view = new_home_view(browser);

@@ -5205,6 +5205,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
         catching_up: None,
         landed_default: landed.clone(),
         landed_default_more: 0,
+        landed_signoffs: None,
         project: PROJECT,
         landing: b"main".as_slice().into(),
         queues,

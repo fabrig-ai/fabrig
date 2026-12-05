@@ -21,26 +21,27 @@ fn left(host: &mut Host) -> Duties {
     host.report(Report::Key(Key::Left))
 }
 
-fn left_off(host: &mut Host, watched: u64, tasks: &w::Tasks) {
-    let duties = delivery(host, watched, &w::DeliveryValue::Tasks(tasks_with_parts(tasks, 0)));
+fn live_chats(host: &mut Host, watched: u64, tasks: &w::Tasks) {
+    let duties = delivery(host, watched, &w::DeliveryValue::Tasks(tasks_with_parts(tasks, 2)));
     admit(host, duties);
 }
 
-fn family_watch(duties: &Duties, subject: jig_client::Watchable) -> u64 {
-    let jig_client::Watchable::Family { record, .. } = subject else { panic!("a family watch") };
-    all_openings(duties)
-        .into_iter()
-        .find_map(|open| {
-            if open.subject.owner == w::Owner::Jig {
-                return None;
-            }
-            let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
-            (envelope.record == record.bytes).then_some(open.watch)
-        })
-        .expect("the launchpad opened this family watch")
+pub(super) fn family_watch(duties: &Duties, subject: &jig_client::Watchable) -> u64 {
+    maybe_family_watch(duties, subject).expect("the launchpad opened this family watch")
 }
 
-fn family(host: &mut Host, watch: u64, record: Box<[u8]>) {
+pub(super) fn maybe_family_watch(duties: &Duties, subject: &jig_client::Watchable) -> Option<u64> {
+    let jig_client::Watchable::Family { record, .. } = subject else { panic!("a family watch") };
+    all_openings(duties).into_iter().find_map(|open| {
+        if open.subject.owner == w::Owner::Jig {
+            return None;
+        }
+        let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
+        (envelope.record == record.bytes).then_some(open.watch)
+    })
+}
+
+pub(super) fn family(host: &mut Host, watch: u64, record: Box<[u8]>) {
     let event = w::StreamEvent::Delivery(w::Delivery {
         watch,
         document: w::Owned {
@@ -60,8 +61,8 @@ fn empty_tasks() -> w::Tasks {
     w::Tasks { live_tail: None, ended_mark: 0, rows: Box::default(), more: false }
 }
 
-fn answered_home() -> (Host, u64, u64, Duties) {
-    let (mut host, left_off, duties) = observed_home(&home_tasks(false), false, true);
+pub(super) fn answered_home() -> (Host, u64, u64, Duties) {
+    let (mut host, live, duties) = observed_home(&home_tasks(false), true);
     let limits = host.env.limits.forge;
     let window = host.root.pages().inbox().unwrap().window;
     let openings = all_openings(&duties);
@@ -93,28 +94,20 @@ fn answered_home() -> (Host, u64, u64, Duties) {
         })
         .expect("standing roles")
         .watch;
-    let goals = openings
-        .iter()
-        .find(|open| open.subject.owner == w::Owner::Jig && matches!(
-            w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap(),
-            w::Subject::Tasks(tasks) if tasks.query.project == Some(PROJECT) && tasks.query.tracked == Some(true)
-                && tasks.query.requester.is_some() && tasks.query.order == w::QueryOrder::Activity,
-        ))
-        .expect("personal tracked goals")
-        .watch;
-    for watch in [roles, goals] {
-        let arrived = delivery(&mut host, watch, &w::DeliveryValue::Tasks(empty_tasks()));
-        admit(&mut host, arrived);
-    }
-    family(
-        &mut host,
-        family_watch(&duties, root::forge::status::watch(PROJECT, &limits).unwrap()),
-        brief_document().record,
-    );
+    let arrived = delivery(&mut host, roles, &w::DeliveryValue::Tasks(empty_tasks()));
+    admit(&mut host, arrived);
+    let settings = w::SettingsDocument {
+        newest: 0,
+        settings: List::uncapped(),
+        held: List::uncapped(),
+        pending: List::uncapped(),
+    };
+    let arrived = delivery(&mut host, watch(&duties, &w::Subject::Settings), &w::DeliveryValue::Settings(settings));
+    admit(&mut host, arrived);
     let approvals = f::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0) };
     family(
         &mut host,
-        family_watch(&duties, root::forge::approvals::watch(&limits).unwrap()),
+        family_watch(&duties, &root::forge::approvals::watch(&limits).unwrap()),
         wire::approvals(&approvals),
     );
     let findings = f::Findings {
@@ -128,10 +121,10 @@ fn answered_home() -> (Host, u64, u64, Duties) {
     };
     family(
         &mut host,
-        family_watch(&duties, root::forge::findings::watch(PROJECT, &limits).unwrap()),
+        family_watch(&duties, &root::forge::findings::watch(PROJECT, &limits).unwrap()),
         wire::findings(&findings),
     );
-    (host, left_off, needs, duties)
+    (host, live, needs, duties)
 }
 
 fn older(host: &mut Host) -> Duties {
@@ -175,6 +168,13 @@ fn closes(duties: &Duties) -> Vec<u64> {
     closed_watches
 }
 
+fn count_watches(held: &mut std::collections::BTreeSet<u64>, duties: &Duties) {
+    held.extend(all_openings(duties).iter().map(|open| open.watch));
+    for watch in closes(duties) {
+        held.remove(&watch);
+    }
+}
+
 fn idle_chat(host: &mut Host, duties: &Duties) -> Duties {
     let watched = watch(duties, &w::Subject::Task(w::SubjectTask { task: OLDER }));
     let mut task = records::task_record();
@@ -198,10 +198,15 @@ fn back_picks_the_older_chat_and_enter_reopens_it_with_its_words() {
     let returned = left(&mut host);
     assert_eq!(host.root.pages().address(), &HOME);
     let page = text(&mut host);
-    assert!(page.contains("Where you left off") && page.contains("Start"), "{page}");
+    assert!(page.contains("Chats 2") && page.contains("Tab switches"), "{page}");
     assert!(!page.contains("Reading"), "{page}");
-    picked(&mut host, OLDER, "Older, a chat", HOME_WORDS);
+    picked(&mut host, OLDER, "Older  ", HOME_WORDS);
     let kept: Vec<_> = all_openings(&opening).iter().map(|open| open.watch).collect();
+    let mut engine_watches = std::collections::BTreeSet::from([0]); // The hello admits Me.
+    count_watches(&mut engine_watches, &opening);
+    let launchpad = engine_watches.len();
+    count_watches(&mut engine_watches, &leaving);
+    assert_eq!((launchpad, engine_watches.len()), (14, 16), "launchpad, then an idle chat beside it");
     for duties in [&leaving, &returned] {
         assert!(closes(duties).iter().all(|watch| !kept.contains(watch)), "a kept watch closed");
     }
@@ -263,16 +268,21 @@ fn return_draws_renames_closures_and_answers_notified_while_away() {
     let (mut host, chats, inbox, _) = answered_home();
     needs(&mut host, inbox, true);
     let before = text(&mut host);
-    assert!(before.contains("Older, a chat") && before.contains(std::str::from_utf8(NEED).unwrap()), "{before}");
+    assert!(before.contains("Older  "), "{before}");
+    give(&mut host, Event::Tab { tab: Tab::Needs });
+    assert!(text(&mut host).contains(std::str::from_utf8(NEED).unwrap()));
+    give(&mut host, Event::Tab { tab: Tab::Chats });
     let opened = older(&mut host);
     admit(&mut host, opened);
-    left_off(&mut host, chats, &changed_rows());
+    live_chats(&mut host, chats, &changed_rows());
     needs(&mut host, inbox, false);
     let returned = left(&mut host);
     let page = text(&mut host);
-    assert!(page.contains("Renamed while away, a chat"), "{page}");
-    assert!(!page.contains("Older, a chat") && !page.contains(std::str::from_utf8(NEED).unwrap()), "{page}");
+    assert!(page.contains("Renamed while away  "), "{page}");
+    assert!(!page.contains("Older  ") && !page.contains(std::str::from_utf8(NEED).unwrap()), "{page}");
     assert_eq!(host.view.picked(), None, "the chat's wanted row ended while away");
+    give(&mut host, Event::Tab { tab: Tab::Needs });
+    assert!(!text(&mut host).contains(std::str::from_utf8(NEED).unwrap()));
     assert!(host.frame().cursor().is_some());
     assert_eq!(all_openings(&returned), []);
 }
@@ -281,11 +291,13 @@ fn return_draws_renames_closures_and_answers_notified_while_away() {
 fn leaving_a_talk_restores_its_role_row_and_list_focus() {
     let mut host = talk::roles_host();
     host.frame();
+    give(&mut host, Event::Tab { tab: Tab::Team });
     host.report(Report::Key(Key::Up));
     let Some((row @ Row::Role { .. }, true)) = host.view.picked() else { panic!("the role row") };
     host.report(Report::Key(Key::Enter));
     give(&mut host, Event::Leave);
     assert_eq!(host.root.pages().address(), &HOME);
+    assert_eq!(host.view.tab(), Some(Tab::Team));
     assert_eq!(host.view.picked(), Some((row, true)));
     assert!(host.frame().cursor().is_none());
 }
@@ -326,16 +338,21 @@ fn a_place_not_yet_started_keeps_the_box_side_pick() {
 #[test]
 fn switching_projects_starts_without_the_old_pick() {
     const OTHER_PROJECT: u32 = 5; // Second project in launchpad_me.
-    let (mut host, left_off, inbox, _) = answered_home();
+    let (mut host, live, inbox, _) = answered_home();
     host.frame();
     host.report(Report::Key(Key::Up));
+    host.report(Report::Key(Key::Char('c')));
+    give(&mut host, Event::Tab { tab: Tab::Brief });
+    assert!(host.state().closed_chats_shown());
     typed(&mut host, b"/project Project");
     let switched = give(&mut host, Event::Send);
     let switched = admit(&mut host, switched);
     assert_eq!(host.root.pages().address(), &Address::Home { project: OTHER_PROJECT });
     assert_eq!(host.view.picked(), None);
+    assert_eq!(host.state().tab(), Tab::Chats);
+    assert!(!host.state().closed_chats_shown());
     assert!(host.frame().cursor().is_some());
-    for watch in [left_off, inbox] {
+    for watch in [live, inbox] {
         assert!(closes(&switched).contains(&watch), "old project watch {watch}");
     }
 }
@@ -354,15 +371,15 @@ fn design_rows() -> w::Tasks {
 
 #[test]
 fn back_picks_the_design_session_and_typing_resumes_the_launchpad_box() {
-    let (mut host, watched, _) = observed_home(&empty_tasks(), false, true);
+    let (mut host, watched, _) = observed_home(&empty_tasks(), true);
     let duties = give(&mut host, go(DESIGN));
     admit(&mut host, duties);
-    left_off(&mut host, watched, &design_rows());
+    live_chats(&mut host, watched, &design_rows());
     left(&mut host);
     assert!(text(&mut host).contains("Reading Project…"));
     assert_eq!(host.view.picked(), None);
     finish_launchpad_wait(&mut host);
-    picked(&mut host, DESIGN, "Choices, a chat", b"");
+    picked(&mut host, DESIGN, "Choices  ", b"");
     host.report(Report::Key(Key::Char('x')));
     assert_eq!(host.view.picked(), None);
     assert_eq!(host.words(), b"x");
@@ -370,17 +387,17 @@ fn back_picks_the_design_session_and_typing_resumes_the_launchpad_box() {
 }
 
 #[test]
-fn a_key_before_the_left_off_frame_keeps_focus_in_the_box() {
-    let (mut host, watched, _) = observed_home(&empty_tasks(), false, true);
+fn a_key_before_the_chats_frame_keeps_focus_in_the_box() {
+    let (mut host, watched, _) = observed_home(&empty_tasks(), true);
     let duties = give(&mut host, go(DESIGN));
     admit(&mut host, duties);
     left(&mut host);
     // Even a key with no event cancels the want.
     assert_eq!(host.event_of(&Key::Home), None);
     host.report(Report::Key(Key::Home));
-    left_off(&mut host, watched, &design_rows());
+    live_chats(&mut host, watched, &design_rows());
     finish_launchpad_wait(&mut host);
-    assert!(text(&mut host).contains("Choices, a chat"));
+    assert!(text(&mut host).contains("Choices  "));
     assert_eq!(host.view.picked(), None);
     assert!(host.frame().cursor().is_some());
 }
@@ -388,13 +405,55 @@ fn a_key_before_the_left_off_frame_keeps_focus_in_the_box() {
 #[test]
 fn returning_without_a_chat_row_does_not_pick_on_later_updates() {
     let (mut host, chats, _, _) = answered_home();
-    left_off(&mut host, chats, &empty_tasks());
+    live_chats(&mut host, chats, &empty_tasks());
     let duties = give(&mut host, go(OLDER));
     admit(&mut host, duties);
     left(&mut host);
     assert_eq!(host.view.picked(), None);
     assert!(host.frame().cursor().is_some());
-    left_off(&mut host, chats, &home_tasks(false));
+    live_chats(&mut host, chats, &home_tasks(false));
     assert_eq!(host.view.picked(), None);
     assert!(host.frame().cursor().is_some());
+}
+
+#[test]
+fn a_chat_window_moves_one_row_and_is_kept_on_return() {
+    const CHATS: u64 = 14;
+    const FIRST: u64 = 20;
+    let mut rows = Vec::new();
+    for index in 0..CHATS {
+        let title = format!("Chat {:02}", index + 1);
+        let mut row = records::task_line_record_with_chip(chat_chip(FIRST + index, title.as_bytes()));
+        row.project = PROJECT;
+        row.last_activity = CHATS - index;
+        row.ended_at = None;
+        rows.push(row.encode(&w::CEILINGS).unwrap());
+    }
+    let tasks = tasks_with_parts(&w::Tasks { rows: pieces(&rows), ..empty_tasks() }, 2);
+    let mut host = launchpad_with_rows(&tasks);
+    host.report(Report::Resize(Size { columns: 80, rows: 24 }));
+    let first = text(&mut host);
+    assert!(first.contains("↓ 1 more  ·  c shows closed"), "{first}");
+    assert!(first.contains("Chat 13") && !first.contains("Chat 14"), "{first}");
+    host.report(Report::Key(Key::Up));
+    for _ in 0..12 {
+        host.report(Report::Key(Key::Down));
+        host.frame();
+        assert_eq!(host.view.window_first(), Some(0));
+    }
+    host.report(Report::Key(Key::Down));
+    let scrolled = text(&mut host);
+    assert!(scrolled.contains("↑ 1 more") && scrolled.contains("❯ Chat 14"), "{scrolled}");
+    assert!(!scrolled.contains("Chat 01"));
+    assert_eq!(host.event_of(&Key::Char('c')), Some(Event::ClosedChats { shown: true }));
+    host.report(Report::Key(Key::Char('c')));
+    assert!(text(&mut host).contains("c hides them"));
+    let opening = host.report(Report::Key(Key::Enter));
+    assert_eq!(host.root.pages().address(), &Address::Chat { task: FIRST + CHATS - 1 });
+    admit(&mut host, opening);
+    give(&mut host, Event::Act { act: Act::Go { address: HOME } });
+    let returned = text(&mut host);
+    assert!(returned.contains("↑ 1 more") && returned.contains("❯ Chat 14"), "{returned}");
+    assert!(returned.contains("c hides them"), "{returned}");
+    assert_eq!(host.view.tab(), Some(Tab::Chats));
 }

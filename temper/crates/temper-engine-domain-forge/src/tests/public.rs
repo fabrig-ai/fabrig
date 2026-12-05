@@ -82,6 +82,7 @@ const LIMITS: Limits = Limits {
     landings_pending: 64,
     changes_rows: 32,
     changes_landed: 8,
+    changes_landed_default: 256,
     gates: 2,
     receipts_per_gate: 4,
     ignored_paths: 4,
@@ -940,7 +941,7 @@ fn logged(commit: [u8; 32], at: u64, tasks: &[u64]) -> LoggedLanding {
     }
 }
 fn install_log(d: &mut Domain, landings: Box<[LoggedLanding]>) {
-    d.landing_logs.insert(REPO, LandingLog { repository: REPO, landings }).expect("log");
+    d.landing_logs.insert(REPO, LandingLog { recent_main: None, repository: REPO, landings }).expect("log");
 }
 fn queue_history() -> Domain {
     let mut d = setup();

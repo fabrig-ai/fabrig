@@ -19,10 +19,13 @@ pub enum Event {
     Answer { words: Box<[u8]> },
     ReplyAside { turn: jig_client::contract::TurnName },
     Dismiss,
+    BareWordAside,
     Stop,
     Stay,
     Log,
     Picked { row: Option<Row> },
+    Tab { tab: Tab },
+    ClosedChats { shown: bool },
     WalkFrom { object: jig_client::contract::ObjectKey },
     Own { command: Own },
     Open { address: Box<[u8]> },
@@ -32,6 +35,15 @@ pub enum Event {
     Theme { choice: Option<crate::theme::ThemeChoice> },
 }
 
+/// The open launchpad tab (temper/docs/design/client/tui/pages/launchpad.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tab {
+    Chats,
+    Needs,
+    Team,
+    Brief,
+}
+
 /// A selectable row of the launchpad (temper/docs/design/client/tui/pages/launchpad.md, 7).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Row {
@@ -39,7 +51,6 @@ pub enum Row {
     Goal { task: u64 },
     Need { object: jig_client::contract::ObjectKey },
     Role { project: u32, task: u64 },
-    Start { command: Own },
 }
 
 /// The TUI's own command (temper/docs/design/client/tui/box.md).

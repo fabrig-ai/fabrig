@@ -420,6 +420,15 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
                 count(row.landings.len()),
                 u64::from(l.landings_kept.checked_add(l.landings_pending).expect("checked landing count")),
             )?;
+            if let Some(recent) = &row.recent_main {
+                field(K::LandingLog, RestoreSet::NameBytes, count(recent.branch.len()), u64::from(l.name_bytes))?;
+                field(
+                    K::LandingLog,
+                    RestoreSet::RecentLandings,
+                    count(recent.changes.len()),
+                    u64::from(crate::landing_log::RECENT_LANDINGS),
+                )?;
+            }
             for landing in &row.landings {
                 field(
                     K::LandingLog,

@@ -1,6 +1,7 @@
 //! Pending landings and retained verdicts (temper/docs/design/domain/after-landing-storage.md, 1).
 use crate::{
-    Domain, Follows, Key, LandingLog, LoggedChange, LoggedLanding, LoggedTier, LoggedVerdict, Request, Stored,
+    Domain, Follows, Key, LandingLog, LoggedChange, LoggedLanding, LoggedTier, LoggedVerdict, RecentLanding,
+    RecentMain, Request, Stored,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
@@ -25,6 +26,24 @@ impl Domain {
         }
         &[]
     }
+}
+
+/// Observe a held goal destination independently of the verification log.
+pub(crate) fn observe_goal_branch(d: &mut Domain, task: u64, branch: &[u8], at: Wall, out: &mut Queue<Request>) {
+    let Some(row) = d.changes.get(&task) else { return };
+    if row.goal_branch_landing.is_some() {
+        return;
+    }
+    let Some(repository) = d.repositories.get(&row.repository) else { return };
+    if repository.landing.as_ref() == branch {
+        return;
+    }
+    let Some(name) = crate::domain::writes::branch(&d.landing.limits, row.repository, branch) else { return };
+    let Some(goal) = d.goal_branch_holder(&name) else { return };
+    let row = d.changes.get_mut(&task).expect("observed change");
+    row.goal_branch_landing = Some(crate::GoalBranchLanding { goal, at });
+    let (_, hot) = row.clone().split();
+    out.push(Request::Save { read_afresh: None, release: None, record: Stored::ChangeHot(Box::new(hot)) });
 }
 
 /// Log `task`'s landing at `commit`, in the decision that saw it.
@@ -70,24 +89,13 @@ pub(crate) fn landed(
             Some(goal) => !goal_landed_on_main(d, adopted.project, goal, repository, commit),
             None => true,
         };
-    let mut tiers = List::with_capacity(d.landing.limits.tiers.tiers);
-    for tier in crate::tiers::configured_all(d, repository) {
-        let follows = match &tier.follows {
-            Follows::Landing => adopted.landing == branch,
-            Follows::Branch(followed) => *followed == branch,
-            Follows::Goals => false,
-        };
-        if follows {
-            tiers
-                .push(LoggedTier { tier: tier.name.clone(), verdict: LoggedVerdict::Verifying })
-                .expect("configured tiers");
-        }
-    }
+    let tiers = logging_tiers(d, repository, &branch, into_base);
     let limits = &d.landing.limits;
     let mut row = match d.landing_logs.remove(&repository) {
         Some(row) => row,
-        None => LandingLog { repository, landings: Box::new([]) },
+        None => LandingLog { repository, landings: Box::new([]), recent_main: None },
     };
+    let captured = into_base && capture_main(&mut row, &branch, now, commit, &logged);
     let mut found = false;
     let mut changed = false;
     for landing in &mut row.landings {
@@ -118,7 +126,7 @@ pub(crate) fn landed(
             branch,
             at: now,
             changes: Box::new([logged]),
-            tiers: tiers.into_boxed(),
+            tiers,
             checks: d.checks_revision(repository),
         };
         landings.push(landing).expect("ring room");
@@ -131,12 +139,81 @@ pub(crate) fn landed(
             out.push(Request::WorkLanded { change: task, merge: commit });
         }
         crate::status::landed(d, now, repository, counts_main, out);
+    }
+    if changed || captured {
         if let Some(subject) = crate::views::changes_mark(d, repository) {
             out.push(Request::Marked { tasks: Box::new(subject) });
         }
         out.push(Request::Save { read_afresh: None, release: None, record: Stored::LandingLog(row.clone()) });
     }
     d.landing_logs.insert(repository, row).expect("one log per adopted repository");
+}
+
+fn logging_tiers(d: &Domain, repository: Repository, branch: &[u8], into_base: bool) -> Box<[LoggedTier]> {
+    let mut tiers = List::with_capacity(d.landing.limits.tiers.tiers);
+    for tier in crate::tiers::configured_all(d, repository) {
+        let follows = match &tier.follows {
+            Follows::Landing => into_base,
+            Follows::Branch(followed) => followed.as_ref() == branch,
+            Follows::Goals => false,
+        };
+        if follows {
+            tiers
+                .push(LoggedTier { tier: tier.name.clone(), verdict: LoggedVerdict::Verifying })
+                .expect("configured tiers");
+        }
+    }
+    tiers.into_boxed()
+}
+
+// Record the destination even if its commit already belongs to another branch's verdict log.
+fn capture_main(row: &mut LandingLog, branch: &[u8], now: Wall, commit: Commit, logged: &LoggedChange) -> bool {
+    if let Some(recent) = &row.recent_main
+        && recent.branch.as_ref() == branch
+    {
+        for prior in &recent.changes {
+            if prior.task == logged.task && prior.commit == commit {
+                return false;
+            }
+        }
+    }
+    let mut observed = Some(RecentLanding {
+        task: logged.task,
+        title: logged.title.clone(),
+        at: now,
+        commit,
+        signed: logged.signed.clone(),
+    });
+    let mut kept = Queue::with_capacity(RECENT_LANDINGS);
+    let mut branch = Box::from(branch);
+    if let Some(recent) = row.recent_main.take()
+        && recent.branch == branch
+    {
+        branch = recent.branch;
+        for prior in recent.changes {
+            if recent_at(prior.at, now) {
+                // The wall clock may have moved backwards between observations.
+                if prior.at > now
+                    && let Some(change) = observed.take()
+                {
+                    keep_recent(&mut kept, change);
+                }
+                keep_recent(&mut kept, prior);
+            }
+        }
+    }
+    if let Some(change) = observed {
+        keep_recent(&mut kept, change);
+    }
+    row.recent_main = Some(RecentMain { branch, changes: kept.into_boxed() });
+    true
+}
+
+fn keep_recent(kept: &mut Queue<RecentLanding>, change: RecentLanding) {
+    if kept.room() == 0 {
+        let _oldest = kept.pop();
+    }
+    kept.push(change);
 }
 
 // A goal counts once across a project's landing branches (temper/docs/design/domain/forge/attention.md, 2).

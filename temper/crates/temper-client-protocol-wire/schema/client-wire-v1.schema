@@ -597,19 +597,22 @@ record CloseFailures { names: list 80 text 256 more: u64 }
 record AttentionClose { refusal: option CloseFailures }
 enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds, close_repairing: boxed AttentionClose, held_repairing: AttentionHeld, forge_held_repairing: AttentionForgeHeld }
 enum GoalClosing { none, closing, landing }
-versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none }
+versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none reds_owed: u32 = 0 live_tasks: option u32 = none }
 versioned record ChatPart { document: option bytes 512 }
 record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
 enum MilestoneLiveGoals { landing, waiting }
-versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none }
-versioned record ChangePart { attention: option Attention }
+versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none waiting_goals: option u32 = none }
+record GoalBranchLanding { goal: u64 at: u64 }
+versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none }
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
 versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] }
 
 # A project's changes panel uses the same Attention as the task row parts.
 record ChangesAttending { task: u64 title: bytes 256 since: u64 attention: Attention }
-versioned record ChangesPanel { project: u32 landing: bytes 1024 queues: list 32 ChangesQueue more: u32 landed: list 32 ChangesLanded landed_more: u32 landed_default: list 32 ChangesLanded landed_default_more: u32 catching_up: option CatchingUp attending: list 32 ChangesAttending = [] attending_more: u32 = 0 }
+record ChangesSignOff { task: u64 at: u64 signed: list 8 u64 }
+record ChangesSignOffHistory { rows: list 32 ChangesSignOff more: u32 }
+versioned record ChangesPanel { project: u32 landing: bytes 1024 queues: list 32 ChangesQueue more: u32 landed: list 32 ChangesLanded landed_more: u32 landed_default: list 256 ChangesLanded landed_default_more: u32 catching_up: option CatchingUp attending: list 32 ChangesAttending = [] attending_more: u32 = 0 landed_signoffs: option ChangesSignOffHistory = none }
 
 enum GateKind { review, approval, check }
 enum Verdict { none, pending, approved, changes }

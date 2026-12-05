@@ -11,7 +11,6 @@ use skein_lib::{Env, List, Queue, Wall};
 pub(super) struct Kept {
     project: u32,
     home: home::Home,
-    left_off: LeftOff,
     inbox: Option<inbox::Inbox>,
     needs: Option<needs::Project>,
     chats: Option<chats::Chats>,
@@ -24,16 +23,17 @@ impl Kept {
             Self::discard(pages, out);
         }
         let Address::Home { project } = pages.address else { return };
-        let Some(left_off) = pages.left_off.take() else { return };
+        if !pages.on_launchpad() {
+            return;
+        }
         let mut home = pages.home.take().expect("launchpad owns Home");
         if clears(address, Some(project)) {
             home.leave(out);
-            left_off.leave(out);
             super::leave_project_needs(pages, out);
             pages.team.leave(out);
             return;
         }
-        home.pause_looks();
+        home.hide_brief();
         if let Some(chats) = &mut pages.chats {
             chats.leave_composer();
         }
@@ -42,7 +42,6 @@ impl Kept {
         pages.kept_launchpad = Some(Box::new(Self {
             project,
             home,
-            left_off,
             inbox: pages.inbox.take(),
             needs: pages.needs.project.take(),
             chats: pages.chats.take(),
@@ -54,7 +53,6 @@ impl Kept {
         if let Some(kept) = pages.kept_launchpad.take() {
             assert!(kept.project == project, "a different project's launchpad was left before entry");
             pages.home = Some(kept.home);
-            pages.left_off = Some(kept.left_off);
             pages.inbox = kept.inbox;
             super::leave_project_needs(pages, out);
             pages.needs.project = kept.needs;
@@ -64,9 +62,8 @@ impl Kept {
             pages.team.leave(out);
             pages.team = kept.team;
         } else {
-            pages.home = Some(home::Home::new(project));
+            pages.home = Some(home::Home::new(project, pages.launchpad));
             if pages.launchpad {
-                pages.left_off = Some(LeftOff::new(project, &mut pages.next));
                 // The composer and /chats use these; To begin also counts Ask temper from them.
                 pages.chats = Some(chats::Chats::new(pages.next));
                 pages.next = pages.next.checked_add(3).expect("launchpad chat handles fit");
@@ -77,7 +74,6 @@ impl Kept {
     pub(super) fn discard(pages: &mut Pages, out: &mut Queue<Request>) {
         if let Some(mut kept) = pages.kept_launchpad.take() {
             kept.home.leave(out);
-            kept.left_off.leave(out);
             if let Some(project) = kept.needs {
                 project.leave(out);
             }
@@ -94,9 +90,8 @@ impl Kept {
     pub(super) fn configure(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
         let me = pages.me(client);
         let Some(kept) = &mut pages.kept_launchpad else { return };
-        kept.left_off.configure(me, &env.limits, out);
-        if me.is_some() {
-            kept.home.watch_status(&mut pages.next, env.limits.forge, out);
+        if let Some(me) = me {
+            kept.home.configure(me, &mut pages.next, &env.limits, out);
             if kept.needs.is_none() {
                 kept.needs = Some(needs::Project::open(kept.project, &env.limits, &mut pages.next, out));
             }
@@ -137,8 +132,7 @@ impl Kept {
         {
             return false;
         }
-        if kept.left_off.told(told)
-            || kept.home.told(told, client, env.limits.forge, env.now, out)
+        if kept.home.told(told, client, env.limits.forge, env.now, out)
             || kept.team.told(env, client, told, out)
             || super::receive_project_needs(&mut kept.needs, &mut kept.inbox, &mut pages.next, client, told, out)
         {
@@ -224,10 +218,10 @@ impl Pages {
 #[must_use]
 pub fn answered(root: &dyn Root, project: u32) -> bool {
     let pages = root.pages();
-    if pages.address() != &(Address::Home { project }) {
+    if !pages.on_launchpad() || pages.address() != &(Address::Home { project }) {
         return false;
     }
-    let (Some(left_off), Some(inbox), Some(home)) = (pages.left_off(), pages.inbox(), pages.home()) else {
+    let (Some(chats), Some(inbox)) = (pages.chats(), pages.inbox()) else {
         return false;
     };
     let client = root.client();
@@ -235,8 +229,8 @@ pub fn answered(root: &dyn Root, project: u32) -> bool {
     inbox.filter.project == Some(project)
         && inbox.needs_answered(client)
         && approvals.known()
-        && left_off.answered(client)
-        && (home.status_answered() || home.status_too_large(client).is_some())
+        && chats.first_window_answered(client)
+        && root.forge().settings_newest().is_some()
         && team::launchpad_answered(root, project)
         && (inbox.too_large(client).is_some() || pages.needs().launchpad_answered(inbox, approvals))
 }
@@ -417,7 +411,7 @@ fn status_activity(client: &Client, handle: Handle, project: u32, limits: forge:
 /// Keep the asking tasks for the displayed needs, without adding reads to browser Home.
 pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
     let pages = root.pages();
-    let inbox = if pages.left_off.is_some() { pages.inbox() } else { pages.kept_inbox() };
+    let inbox = if pages.on_launchpad() { pages.inbox() } else { pages.kept_inbox() };
     let Some(inbox) = inbox else { return };
     if !inbox.known() {
         return;
@@ -442,118 +436,98 @@ fn card_handle(need: Option<Need<'_>>) -> Option<Handle> {
     }
 }
 
+/// The reads kept from the launchpad's first showing of Brief.
 #[derive(Debug)]
-pub struct LeftOff {
-    project: u32,
-    chats: Handle,
+pub struct Brief {
+    pub(super) shown: bool,
     goals: Handle,
-    chat_query: Option<c::TaskQuery>,
-    goal_query: Option<c::TaskQuery>,
+    query: Option<c::TaskQuery>,
 }
-impl LeftOff {
-    pub(super) fn new(project: u32, next: &mut u64) -> Self {
-        let chats = Handle { asker: Owner::Pages.asker(), number: *next };
-        *next = next.checked_add(1).expect("page handles fit");
+impl Brief {
+    pub(super) fn new(next: &mut u64) -> Self {
         let goals = Handle { asker: Owner::Pages.asker(), number: *next };
         *next = next.checked_add(1).expect("page handles fit");
-        Self { project, chats, goals, chat_query: None, goal_query: None }
-    }
-    #[must_use]
-    pub fn chats<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
-        tasks(client, self.chats)
-    }
-    #[must_use]
-    #[expect(clippy::manual_find, reason = "the page reads a line without an iterator closure")]
-    pub fn chat<'a>(&self, client: &'a Client, task: u64) -> Option<&'a c::TaskLine> {
-        for row in &self.chats(client)?.rows {
-            if row.chip.task == task {
-                return Some(row);
-            }
-        }
-        None
+        Self { shown: true, goals, query: None }
     }
     #[must_use]
     pub fn goals<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
-        tasks(client, self.goals)
+        let document = client.document(self.goals)?;
+        if document.state == jig_client::State::Ended || document.too_large.is_some() {
+            return None;
+        }
+        match document.latest {
+            Some(Latest::Jig(c::Delivery::Tasks(tasks))) => Some(tasks),
+            Some(Latest::Jig(_) | Latest::Family(_)) | None => None,
+        }
     }
-    /// These two watches contribute independent rows to Left off.
     #[must_use]
-    pub fn too_large(&self, client: &Client) -> [Option<jig_client::TooLarge>; 2] {
-        [task_refusal(client, self.chats), task_refusal(client, self.goals)]
+    pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.goals)?.too_large
     }
-    fn answered(&self, client: &Client) -> bool {
-        let [chats, goals] = self.too_large(client);
-        (self.chat_query.is_none() || self.chats(client).is_some() || chats.is_some())
-            && (self.goal_query.is_none() || self.goals(client).is_some() || goals.is_some())
-    }
-    pub(super) fn configure(&mut self, me: Option<&c::Me>, limits: &Limits, out: &mut Queue<Request>) {
-        let Some(me) = me else { return };
-        for (template, tracked, handle, held) in [
-            (shapes::CHAT, None, self.chats, &mut self.chat_query),
-            (shapes::GOAL, Some(true), self.goals, &mut self.goal_query),
-        ] {
-            let query = match shapes::template(me, self.project, template) {
-                Some(template) => Some(c::TaskQuery {
-                    parts: List::with_capacity(0),
-                    project: Some(self.project),
-                    requester: Some(c::Requester::Person(me.party.number)),
-                    root: None,
-                    parent: None,
-                    label: Some(template.label),
-                    phase: None,
-                    executor: None,
-                    tracked,
-                    order: c::QueryOrder::Activity,
-                }),
-                None => None,
-            };
-            if *held == query {
-                continue;
-            }
-            if held.is_some() {
-                out.push(Request::Client(jig_client::Event::Unwatch { handle }));
-            }
-            held.clone_from(&query);
-            if let Some(query) = query {
-                out.push(Request::Client(jig_client::Event::Watch {
-                    handle,
-                    subject: Watchable::Jig(c::Subject::Tasks { query, window: limits.client.domain.rows }),
-                }));
-            }
+    pub(super) fn configure(&mut self, project: u32, me: &c::Me, limits: &Limits, out: &mut Queue<Request>) {
+        let query = match shapes::template(me, project, shapes::GOAL) {
+            Some(template) => Some(c::TaskQuery {
+                parts: List::with_capacity(0),
+                project: Some(project),
+                requester: Some(c::Requester::Person(me.party.number)),
+                root: None,
+                parent: None,
+                label: Some(template.label),
+                phase: None,
+                executor: None,
+                tracked: Some(true),
+                order: c::QueryOrder::Activity,
+            }),
+            None => None,
+        };
+        if self.query == query {
+            return;
+        }
+        self.leave(out);
+        self.query.clone_from(&query);
+        if let Some(query) = query {
+            out.push(Request::Client(jig_client::Event::Watch {
+                handle: self.goals,
+                subject: Watchable::Jig(c::Subject::Tasks { query, window: limits.client.domain.rows }),
+            }));
         }
     }
-    pub(super) fn told(&self, told: &Told) -> bool {
-        match told {
-            Told::Changed { handle } | Told::Ended { handle, .. } => *handle == self.chats || *handle == self.goals,
-            Told::Link { .. }
-            | Told::Pending { .. }
-            | Told::Answered { .. }
-            | Told::Kept { .. }
-            | Told::Dropped { .. }
-            | Told::Text { .. }
-            | Told::Page { .. } => false,
-        }
+    pub(super) fn owns(&self, handle: Handle) -> bool {
+        self.goals == handle
     }
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
-        for (handle, query) in [(self.chats, self.chat_query.clone()), (self.goals, self.goal_query.clone())] {
-            if query.is_some() {
-                out.push(Request::Client(jig_client::Event::Unwatch { handle }));
-            }
+        if self.query.is_some() {
+            out.push(Request::Client(jig_client::Event::Unwatch { handle: self.goals }));
         }
     }
 }
-fn task_refusal(client: &Client, handle: Handle) -> Option<jig_client::TooLarge> {
-    client.document(handle)?.too_large
-}
-fn tasks(client: &Client, handle: Handle) -> Option<&c::Tasks> {
-    let document = client.document(handle)?;
-    if document.state == jig_client::State::Ended || document.too_large.is_some() {
-        return None;
+
+/// Open Brief's reads once and change whether the tab is visible.
+pub fn brief(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: bool, out: &mut Queue<Request>) {
+    let me = pages.me(client);
+    let Some(home) = &mut pages.home else { return };
+    if !home.launchpad {
+        return;
     }
-    match document.latest {
-        Some(Latest::Jig(c::Delivery::Tasks(tasks))) => Some(tasks),
-        Some(Latest::Jig(_) | Latest::Family(_)) | None => None,
+    if !shown {
+        home.hide_brief();
+        return;
     }
+    if let Some(brief) = &mut home.brief {
+        brief.shown = true;
+        return;
+    }
+    if let Some(inbox) = &pages.inbox {
+        pages.next = pages.next.max(inbox.next);
+    }
+    home.brief = Some(Brief::new(&mut pages.next));
+    if let Some(me) = me {
+        home.configure(me, &mut pages.next, &env.limits, out);
+    }
+    if let Some(inbox) = &mut pages.inbox {
+        inbox.next = pages.next;
+    }
+    pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
 }
 
 /// The launchpad's close uses the page's common confirmation but has no open Chat.
@@ -581,18 +555,30 @@ impl Pages {
         }
     }
 
+    /// The launchpad's open chat, from the same live read as its row.
     #[must_use]
-    pub fn closable_chat<'a>(&self, client: &'a Client, task: u64) -> Option<&'a c::TaskLine> {
+    #[expect(clippy::manual_find, reason = "the page reads a line without an iterator closure")]
+    pub fn live_chat<'a>(&'a self, client: &'a Client, task: u64) -> Option<&'a c::TaskLine> {
+        let me = self.me(client)?;
+        for row in self.chats()?.live(client)? {
+            if row.chip.task == task
+                && row.ended_at.is_none()
+                && !chats::ended(&row.chip)
+                && super::contains(me, Some(row.project))
+            {
+                return Some(row);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn closable_chat<'a>(&'a self, client: &'a Client, task: u64) -> Option<&'a c::TaskLine> {
         if let Some(RowClose::Sent { .. }) = &self.row_close {
             return None;
         }
-        let row = self.left_off()?.chat(client, task)?;
-        let me = self.me(client)?;
-        if row.ended_at.is_some()
-            || chats::ended(&row.chip)
-            || row.chip.details.details.live_delegates != 0
-            || !super::contains(me, Some(row.project))
-        {
+        let row = self.live_chat(client, task)?;
+        if row.chip.details.details.live_delegates != 0 {
             return None;
         }
         Some(row)

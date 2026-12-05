@@ -517,6 +517,7 @@ pub fn empty_changes() -> w::ChangesPanel {
         landed_more: 0,
         landed_default: List::with_capacity(0),
         landed_default_more: 0,
+        landed_signoffs: None,
         catching_up: None,
         attending: List::with_capacity(0),
         attending_more: 0,

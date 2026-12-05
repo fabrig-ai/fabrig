@@ -11,6 +11,13 @@ task (`panel.md`, section 1), and leaves only when a new change needs its room, 
 `forge.changes` bounds the changes kept at once, and through them the
 changes live at once, never every change made.
 
+- **Its goal-branch landing clock:** on observing a change land into
+  a held goal branch, retain the owning goal and that observation's
+  wall time on the change. A repeated observation keeps the first.
+  A different branch does not give a clock for that goal. This evidence
+  stays with the change independently of the verification log and the
+  change's later phase; an older stored layout has none. Work uses it
+  only on matching direct-delegate rows (`../../../client/forge/parts.md`, 5).
 - **Settled:** a change is over for good once its task has ended (its
   ending recorded and its release finished, so no release row of its
   task is left) and its state is `Ended`, `Cleared` or `NoChange`. A

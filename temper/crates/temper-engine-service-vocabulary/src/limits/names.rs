@@ -138,6 +138,12 @@ pub(super) fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), 
         b"forge.collaborators" => limits.forge.collaborators = u32::try_from(value).or(Err(Refused::Range))?,
         b"forge.changes_rows" => limits.forge.changes_rows = u32::try_from(value).or(Err(Refused::Range))?,
         b"forge.changes_landed" => limits.forge.changes_landed = u32::try_from(value).or(Err(Refused::Range))?,
+        b"forge.changes_landed_default" => {
+            if !(1..=u64::from(temper_engine_domain_forge::SHOWN_RECENT_LANDINGS)).contains(&value) {
+                return Err(Refused::Range);
+            }
+            limits.forge.changes_landed_default = u32::try_from(value).or(Err(Refused::Range))?;
+        }
         b"forge.landings_kept" => limits.forge.landings_kept = u32::try_from(value).or(Err(Refused::Range))?,
         b"forge.landings_pending" => {
             if value == 0 {
@@ -391,7 +397,7 @@ pub struct Name {
 }
 
 /// Every name the service override parser takes, including delegated setup host names.
-pub static NAMES: [Name; 203] = [
+pub static NAMES: [Name; 204] = [
     Name {
         name: "live_goals",
         unit: Unit::Count,
@@ -832,6 +838,13 @@ pub static NAMES: [Name; 203] = [
         applies: Applies::NextStart,
         line: "Bounds recent landed changes in the changes document.",
         value: |limits| u64::from(limits.forge.changes_landed),
+    },
+    Name {
+        name: "forge.changes_landed_default",
+        unit: Unit::Count,
+        applies: Applies::NextStart,
+        line: "Bounds recent changes landed into each project's adopted landing branches.",
+        value: |limits| u64::from(limits.forge.changes_landed_default),
     },
     Name {
         name: "forge.landings_kept",

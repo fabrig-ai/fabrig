@@ -20,7 +20,7 @@ fn row(frame: &Frame, number: u16) -> Box<[u8]> {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table checks the header's rows, cells, tokens and plain fallback")]
 fn the_header_names_only_the_build_and_place() {
-    let root = super::launchpad::home(Some(true), &[]);
+    let root = super::launchpad::home(None, &[]);
     for (front, plain, version) in [
         (false, false, VERSION),
         (true, false, VERSION),
@@ -119,7 +119,7 @@ fn the_header_names_only_the_build_and_place() {
             assert_eq!(row(&frame, 0).as_ref(), b"");
             assert_eq!(row(&frame, 1), concat(&[b" ", &first]));
             assert_eq!(row(&frame, 2), concat(&[b" ", &second]));
-            assert_eq!(row(&frame, 3).as_ref(), b"");
+            assert!(row(&frame, 3).starts_with(b" Chats   Needs you   Team   Brief"));
         }
     }
 }
@@ -144,7 +144,7 @@ fn the_narrow_header_cuts_the_ends_not_the_mark() {
             }
             assert_eq!(cells.last().unwrap().glyph, ' ');
         }
-        assert_eq!(row(&frame, 3).as_ref(), b"");
+        assert!(row(&frame, 3).starts_with(b" Chats"));
     }
 }
 
@@ -192,11 +192,13 @@ fn the_welcome_uses_the_header_and_spaces_its_link() {
 }
 
 #[test]
-fn the_headline_is_the_first_unheaded_section_and_empty_is_omitted() {
+fn brief_opens_with_an_unheaded_headline_or_reading_line() {
     for brief in [Some(false), None] {
         let root = super::launchpad::home(brief, &[]);
+        let mut tui = Tui::new(f::ADDRESS);
+        tui.step(Told::Tab { tab: crate::Tab::Brief });
         let mut view = f::view();
-        f::build(&mut view, &Tui::new(f::ADDRESS), &root);
+        f::build(&mut view, &tui, &root);
         let tree = view.tree();
         let mut spaced = None;
         for node in tree.nodes() {
@@ -212,7 +214,7 @@ fn the_headline_is_the_first_unheaded_section_and_empty_is_omitted() {
         let nodes = &tree.nodes()[start..start + usize::try_from(section.size).unwrap()];
         let mut line = None;
         for node in nodes {
-            if node.role == Role::Paragraph {
+            if node.role == Role::Paragraph && !f::text(tree, node).is_empty() {
                 line = Some(node);
                 break;
             }
@@ -222,7 +224,8 @@ fn the_headline_is_the_first_unheaded_section_and_empty_is_omitted() {
             assert!(!line.styles.as_slice().contains(&look::HEAD));
             assert!(f::text(tree, line).ends_with(b"Nothing needs you."));
         } else {
-            assert_eq!(f::text(tree, line).as_ref(), b"Start");
+            assert_eq!(f::text(tree, line).as_ref(), "Reading Hello's brief…".as_bytes());
+            assert_eq!(line.styles.as_slice(), &[look::HINT]);
         }
     }
 }

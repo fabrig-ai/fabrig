@@ -488,13 +488,11 @@
   as `team.md`, section 1 has it, the gap recorded in
   `../../draft/surfaces.status.md`, 6.
 - **A week's sign-offs past the rows** (1, *What each signed*): the
-  count reads the changes' `landed_default` rows, at most
-  `forge.changes_landed` (8 in `small`) across the project's
-  repositories, from landing logs of `landings_kept` landings each
-  (`../../domain/after-landing-storage.md`, section 1), so a busy week's count
-  is a floor, as Work's Landed this week is (`work.md`, 2). Default: so,
-  nothing stored added; or the changes' document counts each person's
-  sign-offs over every landing its logs keep, a wire field.
+  count uses `landed_signoffs` (`../forge/records.md`, 9), the landing
+  logs' newest landing-branch rows bounded by `forge.changes_landed`.
+  It is a floor on a busy week, not a sum from Work's 24-hour window.
+  Default: so; or the changes document counts each person's sign-offs
+  over every landing its logs keep.
 - **When a role took its area** (1, *A role's card*): "owns tests since
   DATE" says the role's start, since no record keeps when kind 14 named
   it. Default: so; or the forge keeps each area's owner's revision and

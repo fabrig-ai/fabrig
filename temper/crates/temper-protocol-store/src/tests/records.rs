@@ -3436,6 +3436,7 @@ pub(super) fn full_copy_addresses(count: u32, length: u32) -> Box<[Box<[u8]>]> {
 )]
 fn landing_log(landings: u32, members: u32, branch_bytes: u32) -> forge::Stored {
     forge::Stored::LandingLog(forge::LandingLog {
+        recent_main: None,
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: vec![
             forge::LoggedLanding {
@@ -3484,10 +3485,52 @@ fn a_logged_landing_round_trips_with_or_without_checks() {
 }
 
 #[test]
+fn recent_main_round_trips_at_its_store_bounds() {
+    use skein_lib::{List, Reader};
+    use v25::Record;
+    let limits = fixtures::LIMITS;
+    let count = temper_engine_domain_forge_vocabulary::landing_log::RECENT_LANDINGS;
+    assert_eq!(v25::CEILINGS.recent_main_changes, count);
+    let bounds = crate::bounds(&limits, limits.client.op_bytes).unwrap();
+    let mut changes = List::with_capacity(count);
+    for task in 0..count {
+        changes
+            .push(forge::RecentLanding {
+                at: Wall::from_nanos(u64::from(task)),
+                commit: [8; 32],
+                task: u64::from(task),
+                title: Box::new([b't'; forge::LOGGED_TITLE_BYTES]),
+                signed: Box::new([forge::SignOff { person: 7, head: [3; 32], at: Wall::EPOCH }; forge::SIGN_OFFS]),
+            })
+            .unwrap();
+    }
+    let row = forge::Stored::LandingLog(forge::LandingLog {
+        repository: skein_forge::api::Repository { forge: 1, repository: 2 },
+        landings: Box::new([]),
+        recent_main: Some(forge::RecentMain {
+            branch: skein_lib::bytes::zeroed(usize::try_from(limits.name_bytes).unwrap()),
+            changes: changes.into_boxed(),
+        }),
+    });
+    let bytes = records::encode(&row);
+    let row_price = usize::try_from(count).unwrap()
+        * (size_of::<forge::RecentLanding>()
+            + forge::LOGGED_TITLE_BYTES
+            + forge::SIGN_OFFS * size_of::<forge::SignOff>());
+    assert_eq!(forge::stored_bytes(&row), Some(u64::try_from(row_price).unwrap() + u64::from(limits.name_bytes)));
+    assert_eq!(records::decode(&bytes, &bounds), Ok(row));
+    let narrower = v25::Limits { recent_main_changes: count - 1, ..*bounds.limits() };
+    assert_eq!(
+        v25::Row::decode(&narrower, &mut Reader::new(&bytes)),
+        Err(v25::paths::RECENT_MAIN_CHANGES.problem(skein_codec::Reason::Bound)),
+    );
+}
+
+#[test]
 fn landing_logs_round_trip_and_refuse_each_configured_bound() {
     assert_eq!(v25::CEILINGS.logged_red_tests, forge::LOGGED_TESTS);
     let limits = fixtures::LIMITS;
-    assert_eq!(records::encode(&landing_log(16, 2, 64)).len(), 11_165);
+    assert_eq!(records::encode(&landing_log(16, 2, 64)).len(), 11_166);
     let bounds = crate::bounds(&limits, limits.client.op_bytes).unwrap();
     for extra in [0, 1] {
         for row in [

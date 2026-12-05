@@ -29,6 +29,7 @@ pub const LIMITS: forge::Limits = forge::Limits {
     landings_pending: 64,
     changes_rows: 32,
     changes_landed: 8,
+    changes_landed_default: 256,
     gates: 2,
     receipts_per_gate: 4,
     ignored_paths: 4,

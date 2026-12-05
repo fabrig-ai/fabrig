@@ -299,8 +299,7 @@ fn each_phone_target_stands_44_pixels() {
         "#app > :is(.temper-home, .temper-needs) .temper-answered-undo::after",
         "#app > .temper-needs .temper-needs-bar > a::after",
         "#app > .temper-work-page .temper-work-chip::after",
-        "#app > .temper-work-page .temper-work-card a::after",
-        "#app > .temper-work-page .temper-work-row > a::after",
+        "#app > .temper-work-page button.temper-flight-tag::after",
         "#app > .temper-work-page .temper-work-section-head > a::after",
         "#app > .temper-settings .temper-settings-row :is(button, a)",
     ] {
@@ -879,4 +878,126 @@ fn settings_rail_hides_on_phones_and_leaves_a_whole_trail_without_motion() {
     assert_eq!(property_values(".temper-way-rail-card", "width"), ["340px"]);
     assert_eq!(property_values(".temper-way-rail-card:popover-open", "position"), ["fixed"]);
     assert!(CSS.contains("[data-rail-focus]) .temper-way-rail-hit {"));
+}
+
+#[test]
+fn phone_keeps_the_work_landing_chart_time_and_title_but_hides_the_suffix_and_commit() {
+    let phone = media_blocks("@media (width < 760px)")
+        .into_iter()
+        .find(|body| body.contains(".temper-work-day-row"))
+        .expect("the Work landing phone cut");
+    assert_eq!(property_values_in(phone, ".temper-work-day-row", "grid-template-columns"), ["86px minmax(0, 1fr)"]);
+    for suffix in [".temper-work-day-milestone", ".temper-work-day-commit"] {
+        assert_eq!(property_values_in(phone, suffix, "display"), ["none"]);
+    }
+    for kept in [".temper-work-day-chart", ".temper-work-day-hours", ".temper-work-day-time", ".temper-work-day-title"]
+    {
+        assert!(!property_values_in(phone, kept, "display").contains(&"none"));
+    }
+    assert_eq!(property_values(".temper-work-day-hours", "grid-template-columns"), ["repeat(24, minmax(0, 1fr))"]);
+    assert_eq!(property_values(".temper-work-day-hours", "block-size"), ["36px"]);
+    assert_eq!(property_values(".temper-work-day-hour::before", "min-block-size"), ["2px"]);
+}
+
+#[test]
+fn work_flight_uses_one_subgrid_and_leaves_sixty_characters_at_1366() {
+    let rows = ".temper-flight-rows";
+    assert_eq!(property_values(rows, "display"), ["grid"]);
+    assert_eq!(
+        property_values(rows, "grid-template-columns"),
+        ["max-content minmax(0, 1fr) 100px 52px max-content", "max-content minmax(0, 1fr) 44px max-content"]
+    );
+    assert_eq!(property_values(rows, "column-gap"), ["12px"]);
+    for subgrid in [".temper-flight-line", ".temper-flight-detail"] {
+        assert_eq!(property_values(subgrid, "display"), ["grid"]);
+        assert_eq!(property_values(subgrid, "grid-column"), ["1 / -1"]);
+        assert_eq!(property_values(subgrid, "grid-template-columns"), ["subgrid"]);
+        assert_eq!(property_values(subgrid, "min-width"), ["0"]);
+    }
+    let line = ".temper-flight-line";
+    assert_eq!(property_values(line, "padding-block"), ["9px", "11px"]);
+    assert_eq!(property_values(line, "border-bottom"), ["1px solid var(--gf-line)"]);
+    assert_eq!(property_values(line, "font"), ["14px/20px var(--gf-sans)"]);
+    assert_eq!(property_values(".temper-flight-tag", "font"), ["500 12px/18px var(--gf-sans)"]);
+    assert_eq!(property_values(".temper-flight-count", "text-align"), ["right"]);
+    assert_eq!(property_values(".temper-flight-count", "font"), ["12px/20px var(--gf-mono)"]);
+    assert_eq!(property_values(".temper-flight-state", "font-size"), ["13px"]);
+    assert_eq!(property_values(".temper-flight-detail", "font"), ["13.5px/22px var(--gf-sans)"]);
+    assert_eq!(property_values("#app:has(> .temper-rail)", "grid-template-columns")[0], "232px minmax(0, 1fr)");
+    assert_eq!(property_values(":root", "--temper-column"), ["760px"]);
+    assert_eq!(property_values("#app > .temper-work-page", "max-width"), ["calc(var(--temper-column) + 96px)"]);
+    assert_eq!(property_values("#app > .temper-work-page", "padding")[0], "64px 48px 96px");
+    // Width budget, without printing a page. At 1366 the rail leaves room for the
+    // capped column and both gutters. Budget 74px for “milestone” including padding,
+    // 64px for the widest 13px state, and 7px per character of an ordinary title.
+    let max_column: u32 = property_values(":root", "--temper-column")[0].strip_suffix("px").unwrap().parse().unwrap();
+    let column = (1366 - 232 - 2 * 48).min(max_column);
+    let title_room = column - 74 - 100 - 52 - 64 - 4 * 12;
+    assert_eq!(title_room, 422);
+    assert!(title_room >= 60 * 7);
+}
+
+#[test]
+fn work_flight_protects_the_red_mark_and_cuts_the_open_names_on_phones() {
+    let name = ".temper-flight-name";
+    assert_eq!(property_values(name, "min-width"), ["0"]);
+    assert_eq!(property_values(name, "display"), ["flex"]);
+    assert_eq!(property_values(name, "grid-column"), ["2"]);
+    assert_eq!(property_values(name, "gap"), ["8px"]);
+    assert_eq!(property_values(".temper-flight-reds", "flex"), ["none"]);
+    assert_eq!(property_values(".temper-flight-reds", "white-space"), ["nowrap"]);
+    assert_eq!(property_values(".temper-flight-reds", "font"), ["12px/20px var(--gf-mono)"]);
+    assert_eq!(property_values(".temper-flight-link", "min-width"), ["0"]);
+    assert_eq!(property_values(".temper-flight-link", "white-space"), ["nowrap"]);
+    assert_eq!(property_values(".temper-flight-link", "overflow"), ["hidden"]);
+    assert_eq!(property_values(".temper-flight-link", "text-overflow"), ["ellipsis"]);
+    assert_eq!(property_values(".temper-flight-detail .temper-flight-state", "contain"), ["inline-size"]);
+    let phone = media_blocks("@media (width < 760px)")
+        .into_iter()
+        .find(|body| body.contains(".temper-flight-rows"))
+        .expect("the compact phone cut");
+    assert_eq!(property_values_in(phone, ".temper-flight-line", "padding-block"), ["11px"]);
+    assert_eq!(property_values_in(phone, ".temper-flight-count", "display"), ["none"]);
+    assert_eq!(property_values_in(phone, ".temper-flight-state", "grid-column"), ["4"]);
+    assert_eq!(property_values_in(phone, ".temper-flight-detail .temper-flight-name", "grid-column"), ["1 / 4"]);
+}
+
+#[test]
+fn work_flight_paints_each_share_and_keeps_state_and_night_tag_colours() {
+    assert_eq!(property_values(".temper-flight-bar", "grid-column"), ["3"]);
+    assert_eq!(property_values(".temper-flight-bar", "height"), ["5px"]);
+    assert_eq!(property_values(".temper-flight-bar", "width"), ["100%"]);
+    assert_eq!(property_values(".temper-flight-share", "flex"), ["1 0 var(--skein-ui-progress, 0%)"]);
+    assert_eq!(property_values(".temper-flight-segments .temper-flight-share", "flex"), ["1 1 0"]);
+    assert_eq!(property_values(".temper-flight-segments > div", "gap"), ["3px"]);
+    assert_eq!(property_values(".temper-flight-done", "background"), ["var(--gf-ink)"]);
+    assert_eq!(property_values(".temper-flight-live", "background"), ["var(--gf-goal-running)"]);
+    assert_eq!(property_values(".temper-flight-waiting", "box-shadow"), ["inset 0 0 0 1px var(--gf-line-2)"]);
+    assert_eq!(property_values(".temper-flight-rest", "background"), ["var(--gf-line)"]);
+    for (selector, color) in [
+        (".temper-flight-state", "var(--gf-ink-2)"),
+        (".temper-flight-muted", "var(--gf-muted)"),
+        (".temper-flight-reds", "var(--gf-signal)"),
+        (".temper-flight-signal", "var(--gf-signal)"),
+        (".temper-flight-good", "var(--gf-good)"),
+    ] {
+        assert_eq!(property_values(selector, "color"), [color]);
+    }
+    assert_eq!(
+        property_values("button.temper-flight-tag[aria-expanded=true]", "box-shadow"),
+        ["inset 0 0 0 1px currentColor"]
+    );
+    for (tag, bg, ink, night_bg, night_ink) in [
+        ("milestone", "#f3f0ff", "#5b34c9", "rgba(167, 139, 250, .17)", "#cbbdfd"),
+        ("agent", "#eff6ff", "#1e40af", "rgba(96, 165, 250, .16)", "#a9c8ff"),
+        ("code", "#f1f5f9", "#334155", "rgba(148, 163, 184, .16)", "#cbd5e1"),
+    ] {
+        let day = format!(".temper-work-{tag}");
+        let night = format!(":root[data-night] {day}");
+        for (selector, bg, ink) in [(&day, bg, ink), (&night, night_bg, night_ink)] {
+            assert_eq!(property_values(selector, "background"), [bg]);
+            assert_eq!(property_values(selector, "color"), [ink]);
+        }
+    }
+    assert_eq!(property_values(".temper-work-person", "color"), ["var(--gf-signal-ink)"]);
 }

@@ -116,6 +116,10 @@ fn a_first_forges_delivery_with_the_playground_draws_it_without_reconnecting() {
     assert_eq!(host.view.tick(), Some(end), "the bound starts before the welcome is left");
     host.clocks(Time::ZERO.saturating_add(START_WAIT), end);
     host.report(Report::Due);
+    let chats = text(&mut host);
+    assert!(chats.lines().last().unwrap().contains("playground"), "the live quiet line: {chats}");
+    assert!(!chats.contains("This is the playground"), "the banner belongs to Brief: {chats}");
+    host.report(Report::Key(Key::BackTab));
     let frame = text(&mut host);
     let words = frame.lines().map(str::trim).collect::<Vec<_>>().join(" ");
     assert!(words.contains("This is the playground: a scripted model and in-memory forge."), "{frame}");

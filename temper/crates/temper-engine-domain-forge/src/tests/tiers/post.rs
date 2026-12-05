@@ -239,6 +239,7 @@ pub(super) fn ready(logged: bool) -> Domain {
             &mut d,
             Event::Restore {
                 record: Stored::LandingLog(LandingLog {
+                    recent_main: None,
                     repository: REPO,
                     landings: Box::new([LoggedLanding {
                         checks: None,

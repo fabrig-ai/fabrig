@@ -128,6 +128,7 @@ fn dev_project_landing_drops_commands_and_check_timeout() {
 
 pub(super) fn landing_log() -> (d::Stored, d::Stored) {
     let log = d::LandingLog {
+        recent_main: None,
         repository: fixtures::REPO,
         landings: Box::new([d::LoggedLanding {
             checks: None,

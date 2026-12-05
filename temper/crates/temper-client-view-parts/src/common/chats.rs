@@ -46,16 +46,16 @@ pub fn failure_notice(words: &Words, outcome: &jig_client::Outcome) -> Box<[u8]>
     }
 }
 
-pub(crate) fn status_name(line: &TaskLine, me: &jig_client::contract::Me, words: &Words) -> Box<[u8]> {
+pub(crate) fn row_state(line: &TaskLine, me: &jig_client::contract::Me, words: &Words) -> (skein_ui::Style, Box<[u8]>) {
     if line.ended_at.is_some() || ended(&line.chip) {
-        return words.say(Word::HomeClosed, &[]);
+        return (crate::look::STATUS_QUIET, words.say(Word::HomeClosed, &[]));
     }
     if let jig_client::facts::ChatStatus::WaitingForYou { .. } =
         jig_client::facts::chat_status(&line.chip, &line.waits_on, None, line.project, me)
     {
-        return words.say(Word::HomeWaiting, &[]);
+        return (crate::look::STATUS_YOURS, words.say(Word::HomeWaiting, &[]));
     }
-    status_words(&line.chip, (&line.waits_on, None, None), (line.project, line.requester), None, me, words).1
+    status_words(&line.chip, (&line.waits_on, None, None), (line.project, line.requester), None, me, words)
 }
 
 #[must_use]

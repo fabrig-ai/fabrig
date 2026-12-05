@@ -117,10 +117,10 @@ pub struct Pages {
     pub inbox: Option<inbox::Inbox>,
     pub home: Option<home::Home>,
     chat_sheet: Option<u32>,
+    work_status: Option<work::status::BranchWatch>,
     quiet_looks: skein_lib::Set<jig_client::Key>,
     all_home: Option<all_home::AllHome>,
     launchpad: bool,
-    left_off: Option<launchpad::LeftOff>,
     kept_launchpad: Option<Box<launchpad::Kept>>,
     projects: launchpad::Projects,
     row_close: Option<launchpad::RowClose>,
@@ -138,6 +138,7 @@ pub struct Pages {
     goals: Option<goals::Goals>,
     milestones: Option<milestones::Milestones>,
     has_goals: goals::HasGoals,
+    work_rows: skein_lib::Map<u64, work::expand::Open>,
     chat: Option<chat::Chat>,
     chat_name: Option<Box<chat_name::ChatName>>,
     task: Option<task::Task>,
@@ -378,6 +379,10 @@ pub enum Act {
     },
     Confirm,
     Cancel,
+    ToggleWorkRow {
+        project: u32,
+        task: u64,
+    },
     Go {
         address: Address,
     },
@@ -419,10 +424,16 @@ impl Pages {
             reads.stop_follows(out);
         }
     }
-    /// Left-off handles on a launchpad Home; each read is unknown until delivered.
+    pub(super) fn on_launchpad(&self) -> bool {
+        match &self.home {
+            Some(home) => home.launchpad,
+            None => false,
+        }
+    }
+    /// Brief's reads, once opened on the foreground launchpad.
     #[must_use]
-    pub const fn left_off(&self) -> Option<&launchpad::LeftOff> {
-        self.left_off.as_ref()
+    pub fn launchpad_brief(&self) -> Option<&launchpad::Brief> {
+        self.home.as_ref()?.brief.as_ref()
     }
     /// The look a person chose (client/pages/README.md, A chat's terminal).
     #[must_use]
@@ -452,11 +463,11 @@ impl Pages {
             inbox: None,
             home: None,
             chat_sheet: None,
+            work_status: None,
             quiet_looks: skein_lib::Set::with_capacity(u32::MAX),
             decided: decided::Store::new(),
             all_home: None,
             launchpad: false,
-            left_off: None,
             kept_launchpad: None,
             projects: launchpad::Projects::new(),
             row_close: None,
@@ -474,6 +485,7 @@ impl Pages {
             goals: None,
             milestones: None,
             has_goals: goals::HasGoals::new(),
+            work_rows: skein_lib::Map::uncapped(),
             chat: None,
             chat_name: None,
             task: None,
@@ -661,6 +673,10 @@ impl Pages {
         self.chat_sheet
     }
     #[must_use]
+    pub fn work_branch(&self) -> Option<&work::Branch> {
+        self.work_status.as_ref()?.branch()
+    }
+    #[must_use]
     pub const fn project_ways(&self) -> Option<&project_ways::ProjectWays> {
         self.project_ways.as_ref()
     }
@@ -757,6 +773,17 @@ impl Pages {
     #[must_use]
     pub fn ask_line(&self) -> &[u8] {
         &self.ask_line
+    }
+    #[must_use]
+    pub fn work_row_open(&self, task: u64) -> bool {
+        self.work_rows.contains_key(&task)
+    }
+    #[must_use]
+    pub fn work_goal_tasks(&self, task: u64) -> Option<&work::GoalTasks> {
+        match self.work_rows.get(&task)? {
+            work::expand::Open::Milestone => None,
+            work::expand::Open::Goal(goal) => Some(goal),
+        }
     }
     #[must_use]
     pub const fn project(&self) -> Option<u32> {
@@ -974,6 +1001,8 @@ fn step_with_approvals(
             }
         }
         Event::Left => {
+            work::expand::leave(pages, out);
+            leave_work_status(pages, out);
             launchpad::Kept::discard(pages, out);
             pages.root_pending = false;
             if let Some(mut reads) = pages.milestones.take() {
@@ -1451,6 +1480,11 @@ fn step_with_approvals(
                 | Address::Adopt { .. } => {}
             }
         }
+        Event::Act { act: Act::ToggleWorkRow { project, task } } => {
+            if !work::expand::toggle(pages, client, project, task, env.limits.client.domain.rows, out) {
+                return;
+            }
+        }
         Event::Act { act: Act::SignOut } => out.push(Request::Client(jig_client::Event::SignOut)),
         Event::Act { act: Act::Go { address } } => {
             if address != pages.address {
@@ -1649,9 +1683,6 @@ fn step_with_approvals(
         Link::SignedOut | Link::OutOfDate => None,
         Link::Starting | Link::Live | Link::Offline => me,
     };
-    if let Some(left_off) = &mut pages.left_off {
-        left_off.configure(me, &env.limits, out);
-    }
     let project = conversation_project(pages);
     let chats_offered = !rail_chats(&pages.address)
         || match (me, project) {
@@ -1666,7 +1697,7 @@ fn step_with_approvals(
     {
         goals.configure(work_me, project, client, &env.limits, out);
     }
-    let signed_in = me.is_some() && link != Link::SignedOut && link != Link::OutOfDate;
+    let signed_in = work_me.is_some();
     // Wait for me so the ways watch joins the opening batch, even with kept requests on reload.
     if signed_in
         && pages.project_ways.is_none()
@@ -1676,11 +1707,17 @@ fn step_with_approvals(
         pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env.limits.forge, out));
     }
     // Home's project watches join the opening batch after the hello, beside the lists.
-    if signed_in && let Some(home) = &mut pages.home {
-        home.watch_status(&mut pages.next, env.limits.forge, out);
-        if pages.left_off.is_none() {
-            home.watch_dashboard(&mut pages.next, out);
+    if let (Some(me), Some(home)) = (work_me, &mut pages.home) {
+        home.configure(me, &mut pages.next, &env.limits, out);
+    }
+    if signed_in {
+        if let Address::Work { project, .. } = pages.address
+            && pages.work_status.is_none()
+        {
+            pages.work_status = Some(work::status::BranchWatch::open(project, env.limits.forge, &mut pages.next, out));
         }
+    } else {
+        leave_work_status(pages, out);
     }
     launchpad::configure_projects(pages, env, client, out);
     launchpad::Kept::configure(pages, env, client, out);
@@ -1719,6 +1756,7 @@ fn step_with_approvals(
         inbox.configure(client, &env.limits, out);
         pages.next = pages.next.max(inbox.next);
     }
+    work::expand::reconcile(pages, client, out);
     needs::read_at(pages, out);
     fire_live_lists(pages, env.now, link, out);
     if let Some(task) = &mut pages.task {
@@ -1735,6 +1773,12 @@ fn step_with_approvals(
         pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
     }
 }
+fn leave_work_status(pages: &mut Pages, out: &mut Queue<Request>) {
+    if let Some(mut status) = pages.work_status.take() {
+        status.leave(out);
+    }
+}
+
 fn leave_project_needs(pages: &mut Pages, out: &mut Queue<Request>) {
     if let Some(project) = pages.needs.project.take() {
         project.leave(out);
@@ -1766,7 +1810,7 @@ fn configure_project_needs(
             let refused = pages.needs.project_too_large(client, project.number).is_some();
             goals.project_needs(project.ended, refused, latest);
         }
-        if pages.left_off.is_some() {
+        if pages.on_launchpad() {
             launchpad::configure_inbox(&mut pages.inbox, project, &mut pages.next, env, client, out);
         }
     } else if let Some(goals) = &mut pages.goals {
@@ -1815,6 +1859,9 @@ fn receive_project_needs(
     reason = "routes project deletion and launchpad replies beside their page watches without changing their order"
 )]
 fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
+    if work::expand::told(pages, client, &told, out) {
+        return true;
+    }
     if limit_settings::told(pages, &told, env.now, &env.limits) {
         return true;
     }
@@ -1849,11 +1896,6 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         return true;
     }
     if pages.needs.told(&told, client, env.now, env.limits.forge) {
-        return true;
-    }
-    if let Some(left_off) = &pages.left_off
-        && left_off.told(&told)
-    {
         return true;
     }
     if pages.projects.told(&told, client, env.limits.forge, out) {
@@ -1919,6 +1961,11 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     }
     if let Some(changes) = &mut pages.changes
         && changes.told(&told, client, env.limits.forge, out)
+    {
+        return true;
+    }
+    if let Some(status) = &mut pages.work_status
+        && status.told(&told, client, env.limits.forge, out)
     {
         return true;
     }
@@ -2033,6 +2080,7 @@ fn leave_tasks(pages: &mut Pages, out: &mut Queue<Request>) {
 }
 
 fn started(pages: &mut Pages, out: &mut Queue<Request>) {
+    work::expand::leave(pages, out);
     launchpad::Kept::discard(pages, out);
     leave_tasks(pages, out);
     if let Some(mut page) = pages.waits.take() {
@@ -2318,8 +2366,12 @@ fn went(
     out: &mut Queue<Request>,
 ) {
     pages.root_pending = false;
+    if work::expand::project_of(&address) != work::expand::project_of(&pages.address) {
+        work::expand::leave(pages, out);
+    }
     if returned || pages.address != address {
         pages.chat_sheet = None;
+        leave_work_status(pages, out);
     }
     if (returned
         || work_lists_project(&address, pages.launchpad).is_none()
@@ -3183,6 +3235,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::ClosedChats
         | Act::Filter { .. }
         | Act::OpenResult { .. }
+        | Act::ToggleWorkRow { .. }
         | Act::Go { .. } => unreachable!("only deciding acts routed here"),
     }
 }
@@ -3343,6 +3396,7 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
             }));
         }
         if pages.party != Some(me.party.number) {
+            work::expand::leave(pages, out);
             pages.seen = 0;
             pages.seeing = None;
             pages.choice = choice::Draft::default();
@@ -3401,6 +3455,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
     match link {
         Link::SignedOut | Link::OutOfDate => {
             pages.chat_sheet = None;
+            work::expand::leave(pages, out);
             launchpad::Kept::discard(pages, out);
             leave_task_detail(pages, out);
             if let Some(home) = &mut pages.home {
@@ -3437,7 +3492,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             }
             pages.accounts = accounts::Accounts::default();
             leave_project_needs(pages, out);
-            if pages.left_off.is_some()
+            if pages.on_launchpad()
                 && let Some(inbox) = pages.inbox.take()
             {
                 pages.next = pages.next.max(inbox.leave(out));
@@ -3922,9 +3977,6 @@ pub fn forge_ended(root: &mut dyn Routing, env: &Env<Limits>, number: u16) {
 
 fn leave_across(pages: &mut Pages, out: &mut Queue<Request>) {
     pages.projects.leave(out);
-    if let Some(reads) = pages.left_off.take() {
-        reads.leave(out);
-    }
     if let Some(reads) = pages.all_home.take() {
         reads.leave(out);
     }
