@@ -1130,6 +1130,18 @@ fn a_chat_watches_each_delegated_task_as_its_call_arrives() {
     assert!(f.chat.delegation(&f.client, 999).is_none(), "only held delegations are exposed");
 }
 #[test]
+fn a_chat_watches_the_task_a_start_call_made() {
+    let mut f = f::opened();
+    let mut call = f::delegate_call(DELEGATED);
+    call.tool = fixtures::acts::text(b"start");
+    let blocks = skein_lib::List::from_boxed(Box::new([c::Block::Call(call)]));
+    let handle = jig_client::Handle { asker: crate::owner::Owner::Pages.asker(), number: f.chat.next };
+    f::activity_blocks(&mut f, c::Speaker::Assistant, blocks, f::POSITION);
+    assert_eq!(watches(&mut f.out).as_ref(), [(handle, DELEGATED)]);
+    let entry = f.chat.delegations.get(0).expect("first watched delegate");
+    assert_eq!((entry.handle, entry.task), (handle, DELEGATED));
+}
+#[test]
 fn a_delegation_requested_by_another_owner_is_not_this_chats() {
     let mut f = f::opened();
     f::activity(&mut f, &[DELEGATED], f::POSITION);

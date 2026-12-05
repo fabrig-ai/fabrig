@@ -1,4 +1,4 @@
-//! A chat's delegation: the task a delegate call made, watched as a card (client/view.md, 5).
+//! A chat's delegates (temper/docs/design/client/view.md, 5; temper/docs/design/client/tui/pages/waiting.md, 3).
 use crate::Limits;
 use alloc::boxed::Box;
 use jig_client::{Handle, contract as c};
@@ -19,6 +19,47 @@ pub enum Kind {
     Verdict,
     Approval,
     Job,
+}
+/// What a delegate is, as a person reads it (waiting.md, 3, *Its tag*).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tag<'a> {
+    /// A work root's way name.
+    Way(&'a [u8]),
+    /// A person's task.
+    Question { party: u64 },
+    /// A document with neither a way nor a person.
+    Contract(Kind),
+    /// A line with neither a way nor a person; it carries no result contract.
+    Task,
+}
+#[must_use]
+pub fn tag(task: &c::Task) -> Tag<'_> {
+    named_tag(task.recipes.as_ref(), &task.chip.executor).unwrap_or(Tag::Contract(kind(&task.result_contract)))
+}
+#[must_use]
+pub fn line_tag(line: &c::TaskLine) -> Tag<'_> {
+    named_tag(line.recipes.as_ref(), &line.chip.executor).unwrap_or(Tag::Task)
+}
+fn named_tag<'a>(recipes: Option<&'a c::WorkRecipes>, executor: &c::ChipExecutor) -> Option<Tag<'a>> {
+    if let Some(recipes) = recipes {
+        return Some(Tag::Way(&recipes.name));
+    }
+    match executor {
+        c::ChipExecutor::Party { party } => Some(Tag::Question { party: *party }),
+        c::ChipExecutor::Agent { .. }
+        | c::ChipExecutor::Procedure { .. }
+        | c::ChipExecutor::Role { .. }
+        | c::ChipExecutor::Job { .. } => None,
+    }
+}
+fn kind(contract: &c::TaskContractDocument) -> Kind {
+    match contract {
+        c::TaskContractDocument::Change { .. } => Kind::Change,
+        c::TaskContractDocument::Report { .. } => Kind::Report,
+        c::TaskContractDocument::Verdict { .. } => Kind::Verdict,
+        c::TaskContractDocument::Job { .. } => Kind::Job,
+        c::TaskContractDocument::Approval { .. } => Kind::Approval,
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -50,13 +91,7 @@ pub struct Facts<'a> {
 }
 #[must_use]
 pub fn facts(task: &c::Task) -> Facts<'_> {
-    let kind = match task.result_contract {
-        c::TaskContractDocument::Change { .. } => Kind::Change,
-        c::TaskContractDocument::Report { .. } => Kind::Report,
-        c::TaskContractDocument::Verdict { .. } => Kind::Verdict,
-        c::TaskContractDocument::Job { .. } => Kind::Job,
-        c::TaskContractDocument::Approval { .. } => Kind::Approval,
-    };
+    let kind = kind(&task.result_contract);
     let ended = match &task.result {
         Some(c::TaskResult::Document(result)) => {
             let (state, value, reason) = ending(&result.ending);
@@ -175,6 +210,15 @@ pub fn delegated(call: &c::Call, into: &mut List<u64>) {
     {
         return;
     }
+    call_tasks(call, into);
+}
+/// The tasks a way's `start` call made, by the same objects or acknowledgement as `delegated`.
+pub fn started(call: &c::Call, into: &mut List<u64>) {
+    if !call.failed && call.tool.bytes() == b"start" {
+        call_tasks(call, into);
+    }
+}
+fn call_tasks(call: &c::Call, into: &mut List<u64>) {
     let mut named = false;
     for object in &call.objects {
         if let c::ObjectKey::Task(task) = object {

@@ -26,6 +26,11 @@ pub(crate) mod starting;
 pub(crate) mod welcome;
 pub(crate) mod work;
 pub use work::work_runs;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the waiting row, waits list and delegate start and end lines use these words")
+)]
+pub(crate) mod waiting;
 pub(crate) mod working;
 
 /// The box's binding, beside the look's BOX region.

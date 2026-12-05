@@ -27,3 +27,4 @@ mod welcome;
 mod work;
 
 mod talk;
+mod waiting;

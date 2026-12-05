@@ -961,7 +961,10 @@ impl Chat {
                 for block in message.blocks.iter().rev() {
                     called.clear();
                     match block {
-                        c::Block::Call(call) => delegation::delegated(call, &mut called),
+                        c::Block::Call(call) => {
+                            delegation::delegated(call, &mut called);
+                            delegation::started(call, &mut called);
+                        }
                         c::Block::Result { summary, .. } => delegation::results(summary.bytes(), &mut called),
                         c::Block::Text(_) | c::Block::Thinking(_) | c::Block::Opaque { .. } => continue,
                     }
