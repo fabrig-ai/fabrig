@@ -22,9 +22,13 @@ skein-forge.workspace = true
 skein-lib.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-limits.workspace = true
+temper-engine-domain-procedures.workspace = true
 temper-engine-domain-settings.workspace = true
 temper-engine-domain-translate.workspace = true
 [dev-dependencies]
+jig-domain-people.workspace = true
+jig-domain-tasks.workspace = true
+jig-test-profile.workspace = true
 temper-engine-step-kit.workspace = true
 
 [lints]

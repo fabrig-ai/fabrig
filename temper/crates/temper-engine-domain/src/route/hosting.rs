@@ -61,13 +61,15 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 }
                 core::reads::RunReadKind::Proposal => {
                     let answer = core::ProposalRead::from_read(*answer).expect("settings proposal answer");
-                    super::see::proposal::answered(domain, to, Box::new(answer));
+                    super::see::proposal_answered(domain, to, answer);
                 }
                 core::reads::RunReadKind::Settings => {
                     let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
                     super::host_route::settings(domain, to, Box::new(answer), settings);
                 }
-                core::reads::RunReadKind::Requester => super::see::person::answered(domain, to, *answer),
+                core::reads::RunReadKind::Requester => {
+                    super::see::person_answered(domain, to, temper_engine_domain_see::person::Part::Jig(*answer));
+                }
             }
         }
         Assemble::Effect { to, key, part } => {
