@@ -39,8 +39,8 @@ fn llm_run() {
                 Source::Demo { directories: directories() },
                 DEMO_KEY_PATH,
                 DEMO_KEY,
-                "I am the scripted model",
-                "I am the scripted model",
+                "I'm the playground's scripted model",
+                "I'm the playground's scripted model",
             )
         } else {
             (document, KEY_PATH, seeded.as_slice(), "hello from QA", "fallback")
@@ -71,10 +71,23 @@ fn llm_run() {
         let reply = run.request("POST", RESPONSES, &auth, &serde_json::to_vec(&other).expect("query"));
         reply.status(200);
         assert!(reply.text().contains(fallback), "{}", reply.text());
+        if demo {
+            for (request, first_read) in [
+                ("Snap shapes to a grid while dragging", "client/src/shapes/drag.ts"),
+                ("Add comments to boards", "client/src/sync/doc.ts"),
+            ] {
+                other["model"] = json!("demo");
+                other["input"][0]["content"][0]["text"] = json!(request);
+                let body = serde_json::to_vec(&other).expect("query");
+                let reply = run.request("POST", RESPONSES, &auth, &body);
+                reply.status(200);
+                assert!(reply.text().contains(first_read), "{}", reply.text());
+            }
+        }
         run.stop(&mut tree);
         assert_eq!(tree.snapshot(OBSERVATIONS.as_ref()), before, "files and modes retained after stop (demo: {demo})");
         assert_eq!(tree.bytes(path.as_ref()), if demo { [key, b"\n"].concat() } else { key.to_vec() });
-        assert_eq!(queries(&tree).len(), 3, "the three accepted queries were recorded");
+        assert_eq!(queries(&tree).len(), if demo { 5 } else { 3 }, "accepted queries were recorded");
     }
 }
 

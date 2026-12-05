@@ -142,7 +142,7 @@ pub fn probe_admin_handover(paths: &[std::path::PathBuf; 3], client: &Path, olde
 const CSV_REQUEST: &str = "Add CSV export to widget";
 
 pub(super) fn csv_scripts() -> Vec<Script> {
-    let template: Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("shipped template");
+    let template: Value = serde_json::from_slice(temper_fake::demo::WIDGET_SCRIPTS).expect("shipped template");
     let edit = &template["cued"][0]["turns"][1]["lines"][0]["arguments"]["edits"][0];
     let seed = std::str::from_utf8(temper_fake::forge::FILES[1].1).expect("widget source");
     let source = seed.replace(edit["old"].as_str().expect("old main"), edit["new"].as_str().expect("CSV main"));

@@ -76,8 +76,8 @@ pub(crate) fn playground(demo: &temper_fake::demo::Demo) -> temper_service::sett
     temper_service::settings::Demo {
         provider: demo.provider(),
         key_file: demo.llm().key().into(),
-        story: temper_engine_domain_forge::playground_story::Story::widget(),
-        wait_for_arrival: false,
+        story: demo.story().clone(),
+        wait_for_arrival: true,
         cues: demo.llm().asked().iter().map(|script| script.cue.clone()).collect(),
     }
 }

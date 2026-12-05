@@ -374,6 +374,10 @@ fn forge_run() {
     command.arg("1");
     let run = Running::command(command, Some(&dir.join("observations"))).unwrap_or_else(|why| panic!("{why}"));
     assert_eq!(run.address, listen, "ready on fake.listen");
+    let auth = format!("token {}", std::str::from_utf8(&token).expect("prepared token is hex"));
+    let reply = request(&run, listen, "GET", "/api/v1/repositories/1", &auth, b"");
+    assert!(reply.starts_with(b"HTTP/1.1 200"));
+    assert!(String::from_utf8_lossy(&reply).contains("playground/whiteboard"));
     run.stop();
     let meta = fs::metadata(&token_path).expect("prepared token kept at stop");
     assert!(meta.is_file());
@@ -462,7 +466,10 @@ fn llm_run() {
     assert_eq!(run.address, listen, "ready on the box's inherited scripted listener");
     let reply = request(&run, run.address, "POST", "/v1/responses", &format!("Bearer {key}"), &chat);
     assert!(reply.starts_with(b"HTTP/1.1 200"), "{}", String::from_utf8_lossy(&reply));
-    assert!(String::from_utf8_lossy(&reply).contains("I am the scripted model"));
+    let reply = String::from_utf8_lossy(&reply);
+    assert!(reply.contains("I'm the playground's scripted model"));
+    assert!(reply.contains("Snap shapes to a grid while dragging"));
+    assert!(reply.contains("Add comments to boards"));
     run.stop();
     scratch.remove();
 }

@@ -11,7 +11,7 @@ pub fn playground(deployment: &super::Configuration) -> Option<temper_service::s
     if deployment["world_settings"]["playground"] != true {
         return None;
     }
-    let scripts = temper_fake::demo::scripts().expect("binary scripts");
+    let scripts = temper_fake::demo::widget_scripts().expect("binary scripts");
     Some(temper_service::settings::Demo {
         provider: 1,
         key_file: b"/setup/demo/llm.key".as_slice().into(),

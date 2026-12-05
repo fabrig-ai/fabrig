@@ -297,7 +297,7 @@ fn story_as_task_bounds_hold_the_chat_owners_authority() {
 #[test]
 fn story_as_scripts_are_the_binarys() {
     let story: Value = serde_json::from_slice(A.llm).expect("story LLM");
-    let template: Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("binary scripts");
+    let template: Value = serde_json::from_slice(temper_fake::demo::WIDGET_SCRIPTS).expect("binary scripts");
     for scripts in ["asked", "cued"] {
         assert_eq!(story[scripts], template[scripts], "{scripts}");
     }
