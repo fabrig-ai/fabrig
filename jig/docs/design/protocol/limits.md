@@ -320,13 +320,15 @@
   reasonably large", a 10 kB paste refused at 8,192): what one message
   to an agent holds, so that whatever a person may type an agent takes.
   - *Its figure:* by default the deployment's message bound,
-    `tasks.message_bytes`, up to the formats' ceiling below: every
-    profile and derivation that sets the message bound sets
-    `people.words` with it unless the configuration names
-    `people.words` itself, `standard` 262,144 and a box from `temper-box
-    init` 106,462, its derived message bound. An override is never
-    above the message bound, as before: the start is refused, naming
-    both.
+    `tasks.message_bytes`, as it stands once the configuration's
+    overrides are read, up to the formats' ceiling below; a
+    configuration that names `people.words` keeps its own. So
+    `standard` takes 262,144, a box from `temper-box init` 106,462, its
+    derived message bound, and fabrig's own development, whose document
+    sets the message bound and names no `people.words`
+    (`temper-engine-service-vocabulary`'s `limits/development.rs`), that
+    bound. A named figure is never above the message bound, as before:
+    the start is refused, naming both.
   - *What it bounds,* as before: a person's opening words and a spec
     they write, a message, a question's reply, an escalation's
     rejection and a settings proposal's reason, each refused past it in
