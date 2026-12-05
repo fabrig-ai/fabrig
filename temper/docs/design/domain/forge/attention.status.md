@@ -17,9 +17,6 @@
 
 
 - **Not yet:** 5: a standing role's Decided rows for its person and Overturn waking it, held by no story (`../agent/standing.md`, section 3).
-- **Not yet:** 5, *The caller's person*: a builder of a change whose
-  requester is a chat holding a copy finds no person, so its `decided`
-  is answered ask with no reach [in flight: change 33879].
 
 
 - **Not yet:** 5: a call answered ask at the bound, with no row past

@@ -2,9 +2,6 @@
 
 2026-12-04. Where the tree's code lags or departs from [agents.md](agents.md).
 
-- **Not yet:** 2: a question owed by work a chat's offer started enters
-  its person's inbox as it is asked, not held for the chat's judgement
-  first [in flight: change 33879].
 
 
 - **Not yet:** 3, *What a document draws*: `chat.txt` and `drafter.txt`
