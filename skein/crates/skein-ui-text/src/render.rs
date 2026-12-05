@@ -656,7 +656,8 @@ fn states(n: &Node, out: &mut List<u8>) {
                     raw(out, if state == State::Pressed { b" (pressed)" } else { b" (selected)" });
                 }
             }
-            State::ShownFolded
+            State::Collapsed
+            | State::ShownFolded
             | State::FoldsAway
             | State::Continues
             | State::ToLogEnd
