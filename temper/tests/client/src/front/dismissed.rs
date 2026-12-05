@@ -106,6 +106,11 @@ impl Joint {
 
     /// Give the second person a member's role through the owner's real request.
     pub fn add_dismissal_member(&mut self, owner: ClientId, party: u64, project: u32) {
+        self.add_project_role(owner, party, project, people::Role::Member);
+    }
+
+    /// Admit a second person through the project's owner's real roster change.
+    pub fn add_project_role(&mut self, owner: ClientId, party: u64, project: u32, role: people::Role) {
         self.engine.send(engine::Event::Party(engine::PartyInput::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
@@ -117,7 +122,7 @@ impl Joint {
                 jig_domain_contract::ops::Op::SetRoles {
                     holdings: Box::new([
                         people::Holding { person: super::fixtures::PARTY, role: people::Role::Owner },
-                        people::Holding { person: party, role: people::Role::Member },
+                        people::Holding { person: party, role },
                     ]),
                 },
             )),

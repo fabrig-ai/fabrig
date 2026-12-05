@@ -171,8 +171,8 @@ pub enum Event {
     Recall { owner: Token, by: Recall, page: u32 },
     /// Write an entry, naming the revision this writer recalled, if any.
     Write { owner: Token, entry: New, recalled: Option<u32> },
-    /// Replace body lines, naming the revision this writer recalled.
-    WriteLines { owner: Token, entry: New, recalled: u32, range: LineRange },
+    /// Replace body lines, then optionally set the resulting first line.
+    WriteLines { owner: Token, entry: New, recalled: u32, range: LineRange, first_line: Option<Box<[u8]>> },
     /// Correct or delete an entry on a party's request.
     Edit { owner: Token, party: u64, name: u64, scope: Scope, change: Change },
     /// The parent could not load the requested store page.

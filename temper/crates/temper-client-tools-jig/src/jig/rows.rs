@@ -1436,8 +1436,8 @@ pub const ROLE_START: Tool = Tool {
 };
 pub const ROLE_LIST: Tool = Tool {
     name: b"role list",
-    line: b"List a project's live standing roles and their Now headlines",
-    prints: b"A line per role: its number, charter, state, budget left and Now's first line, or `no Now yet`; then a continuation or `no more`",
+    line: b"List a project's live standing roles and their status lines",
+    prints: b"A line per role: its number, charter, state, budget left and the first line of its status, or `no status yet`; then a continuation or `no more`",
     result: b"roles",
     forms: &[&[
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project"),
@@ -1445,20 +1445,20 @@ pub const ROLE_LIST: Tool = Tool {
     ]],
     keyed: Keyed::Never,
     area: 1,
-    notes: b"Reads live tasks labelled 3 and the note described now in each\nrole's own scope. The lowest-numbered matching note is its Now.\n",
+    notes: b"Reads live tasks labelled 3 and the note described `now` in each\nrole's own scope. The lowest-numbered matching note is its status.\n",
 };
 pub const ROLE_SHOW: Tool = Tool {
     name: b"role show",
-    line: b"Read a standing role's task document and its Now or weekly report whole",
-    prints: b"The task document, its open talk, then its whole Now or report with note number, revision and time, or `no Now yet` / `no report yet`", 
+    line: b"Read a standing role's task document and its status or weekly report whole",
+    prints: b"The task document, its open talk, then its whole status or report with note number, revision and time, or `no status yet` / `no report yet`",
     result: b"role",
     forms: &[&[
         positional(b"task", b"TASK", Kind::Number, Required, b"The role's task number"),
-        switch(b"report", b"Read its weekly report instead of its Now"),
+        switch(b"report", b"Read its weekly report instead of its status"),
     ]],
     keyed: Keyed::Never,
     area: 1,
-    notes: b"The Now or report is the lowest-numbered note described now or\nreport in the role's own task scope. A supplied cut body is marked.\n",
+    notes: b"The status or report is the lowest-numbered note described `now` or\n`report` in the role's own task scope. A supplied cut body is marked.\n",
 };
 
 pub const ROLE_TALK: Tool = Tool {

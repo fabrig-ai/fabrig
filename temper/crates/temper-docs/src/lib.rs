@@ -468,7 +468,7 @@ pub static PAGES: [Page; 85] = [
         name: "ctl-role",
         kind: Kind::Reference,
         title: "temper ctl role",
-        summary: "Standing roles: start, list, read their Now or report, and talk.",
+        summary: "Standing roles: start, list, read their status or report, and talk.",
         text: include_str!("../help/reference/ctl-role.md"),
     },
     Page {

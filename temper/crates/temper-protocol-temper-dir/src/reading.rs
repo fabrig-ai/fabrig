@@ -35,19 +35,20 @@ pub struct Reading {
     pub(crate) ci_tree: Option<Box<CiTree>>,
 }
 
-#[derive(Hash, Debug)]
+#[derive(Clone, Hash, Debug)]
 pub(crate) enum Kept {
     Directory { listed: bool, cut: bool },
     File { kind: Format, held: Held },
     Fault(Box<[u8]>),
 }
 
-#[derive(Hash, Debug)]
+#[derive(Clone, Hash, Debug)]
 pub(crate) enum Held {
     Pending,
-    Cut,
+    Cut(u32),
     Bytes(Box<[u8]>),
     OverBudget,
+    Missing,
 }
 
 #[derive(Clone, Copy, Hash, Debug)]
@@ -112,7 +113,9 @@ impl Reading {
         }
     }
 
-    pub(crate) fn from_files(files: &[(&[u8], &[u8])]) -> Self {
+    /// Rebuild the method portion of a tree from retained regular files.
+    #[must_use]
+    pub fn from_files(files: &[(&[u8], &[u8])]) -> Self {
         let count = u32::try_from(files.len()).expect("bounded revision files");
         let mut reading = Self::empty([0; 32], FILE_BYTES, count.saturating_add(2), Workflows::Forgejo);
         reading.keep_file_listing(ROOT, files, count);
@@ -154,6 +157,129 @@ impl Reading {
             entries.push(Entry { name: bytes::copy_of(name), kind }).expect("one entry per name");
         }
         self.keep_directory(parent, entries.as_slice(), false);
+    }
+
+    /// A known-absent way or charter file whose directory can hold an addition.
+    #[must_use]
+    pub fn can_compose(&self, path: &[u8]) -> bool {
+        let Some((directory, _)) = composed_kind(path) else { return false };
+        if self.has_entry(path) {
+            return false;
+        }
+        match self.entries.get(directory) {
+            Some(Kept::Directory { listed, cut }) => *listed && !*cut,
+            Some(Kept::File { .. } | Kept::Fault(_)) => false,
+            None => self.root_present.is_some() && !self.root_cut,
+        }
+    }
+
+    /// Add known-absent method files without losing any of the tree's forge evidence.
+    #[must_use]
+    pub fn with_composed_files(mut self, files: Box<[MethodFile]>) -> Self {
+        if files.is_empty() {
+            return self;
+        }
+        let extra = u32::try_from(files.len()).expect("bounded composed files");
+        // Stock can create the ways and charters directories as well as their files.
+        let capacity = self.entries.len().saturating_add(extra).saturating_add(2);
+        self.entries.raise(self.entries.capacity().max(capacity));
+        for file in files {
+            let Some((directory, kind)) = composed_kind(&file.path) else { continue };
+            if !self.can_compose(&file.path) {
+                continue;
+            }
+            if !self.has_entry(directory) {
+                let entry = Kept::Directory { listed: true, cut: false };
+                let _earlier = self.entries.insert(directory.into(), entry).expect("room for both directories");
+            }
+            let length = u32::try_from(file.bytes.len()).unwrap_or(u32::MAX);
+            let bound = kind.bound().min(self.answer_bytes);
+            let held = if length > bound { Held::Cut(bound) } else { Held::Bytes(file.bytes) };
+            let _earlier =
+                self.entries.insert(file.path, Kept::File { kind, held }).expect("room for the composed files");
+            self.root_present = Some(true);
+        }
+        self.rebound_files();
+        self
+    }
+
+    fn rebound_files(&mut self) {
+        // Added files can spend the budget before a file that the original read reached.
+        self.asked = 0;
+        self.bytes_read = 0;
+        let mut displaced = List::uncapped();
+        for (path, entry) in &self.entries {
+            let Kept::File { kind, held } = entry else { continue };
+            let next = if self.at_bound() {
+                match held {
+                    Held::Pending => None,
+                    Held::Missing | Held::Bytes(_) | Held::Cut(_) | Held::OverBudget => Some(Held::Pending),
+                }
+            } else {
+                self.asked = self.asked.saturating_add(1);
+                match held {
+                    Held::Cut(charge) => {
+                        self.bytes_read = self.bytes_read.saturating_add(*charge);
+                        None
+                    }
+                    Held::Bytes(body) => {
+                        let length = u32::try_from(body.len()).expect("one file's read is bounded");
+                        self.bytes_read = self.bytes_read.saturating_add(length);
+                        (self.bytes_read > TOTAL_BYTES).then_some(Held::OverBudget)
+                    }
+                    Held::OverBudget => {
+                        self.bytes_read = TOTAL_BYTES.saturating_add(1);
+                        None
+                    }
+                    Held::Pending | Held::Missing => None,
+                }
+            };
+            if let Some(held) = next {
+                displaced.push((path.clone(), Kept::File { kind: *kind, held })).expect("one update per file");
+            }
+        }
+        for (path, entry) in displaced.into_boxed() {
+            let _earlier = self.entries.insert(path, entry).expect("updating a listed file");
+        }
+        if self.ci().is_none() {
+            self.ci_tree = None;
+        }
+    }
+
+    /// Copy the evidence of a finished tree read so it can be composed and judged again.
+    ///
+    /// # Panics
+    /// The caller must pass a finished tree read.
+    #[must_use]
+    pub fn evidence(&self) -> Self {
+        assert!(self.pending().is_none(), "only a completed tree has whole evidence");
+        let mut entries = Map::with_capacity(self.entries.capacity());
+        for (path, entry) in &self.entries {
+            let _earlier = entries.insert(path.clone(), entry.clone()).expect("room for the original entries");
+        }
+        #[expect(clippy::manual_map, reason = "step code matches option variants instead of mapping a function")]
+        let ci_tree = match &self.ci_tree {
+            Some(ci) => Some(Box::new(ci.evidence())),
+            None => None,
+        };
+        Self {
+            head: self.head,
+            answer_bytes: self.answer_bytes,
+            root_present: self.root_present,
+            root_cut: self.root_cut,
+            delivery_hook: self.delivery_hook,
+            entries,
+            asked: self.asked,
+            bytes_read: self.bytes_read,
+            workflows: self.workflows,
+            ci_tree,
+        }
+    }
+
+    /// Commit whose immutable tree was read.
+    #[must_use]
+    pub const fn head(&self) -> Commit {
+        self.head
     }
 
     /// The next request, or nothing once the tree is read or its bounds are reached.
@@ -282,7 +408,17 @@ impl Reading {
     /// An unread or cut listing may not establish absence.
     #[must_use]
     pub fn ci_present(&self) -> Option<bool> {
-        if self.entries.contains_key(CI_TOML) {
+        self.present(CI_TOML)
+    }
+
+    /// Whether a complete listing establishes the presence or absence of `ways.toml`.
+    #[must_use]
+    pub fn ways_toml_present(&self) -> Option<bool> {
+        self.present(crate::WAYS_TOML)
+    }
+
+    fn present(&self, path: &[u8]) -> Option<bool> {
+        if self.has_entry(path) {
             Some(true)
         } else if self.root_present.is_some() && !self.root_cut {
             Some(false)
@@ -297,9 +433,16 @@ impl Reading {
         self.delivery_hook
     }
 
+    pub(crate) fn has_entry(&self, path: &[u8]) -> bool {
+        match self.entries.get(path) {
+            Some(Kept::File { held: Held::Missing, .. }) | None => false,
+            Some(Kept::File { .. } | Kept::Directory { .. } | Kept::Fault(_)) => true,
+        }
+    }
+
     pub(crate) fn has_method(&self) -> bool {
         for path in crate::METHOD {
-            if self.entries.contains_key(path) {
+            if self.has_entry(path) {
                 return true;
             }
         }
@@ -352,7 +495,7 @@ impl Reading {
                 Kept::Directory { .. }
                 | Kept::Fault(_)
                 | Kept::File { kind: Format::Hooks | Format::Ci, held: Held::Bytes(_) }
-                | Kept::File { held: Held::Pending | Held::Cut | Held::OverBudget, .. } => {}
+                | Kept::File { held: Held::Pending | Held::Cut(_) | Held::OverBudget | Held::Missing, .. } => {}
             }
         }
         kept.into_boxed()
@@ -384,7 +527,7 @@ impl Reading {
         for (path, entry) in &self.entries {
             match entry {
                 Kept::File { kind, held: Held::Pending } => return Some((path, *kind)),
-                Kept::File { held: Held::Bytes(_) | Held::Cut | Held::OverBudget, .. }
+                Kept::File { held: Held::Bytes(_) | Held::Cut(_) | Held::OverBudget | Held::Missing, .. }
                 | Kept::Directory { .. }
                 | Kept::Fault(_) => {}
             }
@@ -408,7 +551,12 @@ impl Reading {
                     return;
                 }
             }
-            Target::File(_) => self.asked = self.asked.saturating_add(1),
+            Target::File(kind) => {
+                self.asked = self.asked.saturating_add(1);
+                let slot = self.entries.get_mut(path).expect("the file was listed");
+                *slot = Kept::File { kind, held: Held::Missing };
+                return;
+            }
             Target::Workflows => return self.ci_tree_mut().no_workflows(),
             Target::Branch => return self.ci_tree_mut().finish_branch(false),
         }
@@ -446,7 +594,7 @@ impl Reading {
         let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
         self.bytes_read = self.bytes_read.saturating_add(length);
         let held = if cut || length > kind.bound().min(self.answer_bytes) {
-            Held::Cut
+            Held::Cut(length)
         } else if self.bytes_read > TOTAL_BYTES {
             Held::OverBudget
         } else {
@@ -464,6 +612,20 @@ impl Reading {
     fn ci_tree_mut(&mut self) -> &mut CiTree {
         self.ci_tree.as_deref_mut().expect("CI tree reads follow a parsed CI file")
     }
+}
+
+fn composed_kind(path: &[u8]) -> Option<(&[u8], Format)> {
+    if let Some(name) = path.strip_prefix(b".temper/ways/")
+        && is_name(name.strip_suffix(b".toml")?)
+    {
+        return Some((WAYS, Format::Way));
+    }
+    if let Some(name) = path.strip_prefix(b".temper/charters/")
+        && is_name(name.strip_suffix(b".md")?)
+    {
+        return Some((CHARTERS, Format::Charter));
+    }
+    None
 }
 
 fn classify(parent: &[u8], entry: &Entry) -> Option<Kept> {

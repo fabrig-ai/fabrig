@@ -115,22 +115,10 @@ fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out:
     match place {
         Place::Address(address) => went_address(root, env, address, returned, out),
         Place::Named { name, page } => {
-            if let Some(me) = crate::pages::accounts::current_me(&root.client) {
-                let address = crate::pages::resolve_name(me, &name, page);
-                let canonical = Request::Show { address: address.clone(), replace: true };
-                if let Address::InboxDetail { .. } = address {
-                    // A missing detail can replace this entry with its list while opening.
-                    out.push(canonical);
-                    went_address(root, env, address, returned, out);
-                } else {
-                    went_address(root, env, address, returned, out);
-                    out.push(canonical);
-                }
-            } else {
-                crate::playground::page(root, true);
-                pages(root, env, crate::pages::Event::Named { name, page }, out);
-                forge(root, env, forge::Event::Left, out);
-            }
+            crate::playground::page(root, true);
+            pages(root, env, crate::pages::Event::Named { name, page, returning: returned }, out);
+            crate::playground::navigated(root);
+            went_forge(root, env, out);
         }
         Place::Root | Place::Missing => {
             crate::playground::page(root, true);
@@ -152,6 +140,10 @@ fn went_address(root: &mut Domain, env: &Env<Limits>, address: Address, returned
         if returned { crate::pages::Event::Returned { address } } else { crate::pages::Event::Went { address } };
     pages(root, env, event, out);
     crate::playground::navigated(root);
+    went_forge(root, env, out);
+}
+
+fn went_forge(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     if let Address::Adopt { project } = *root.pages.address() {
         forge(root, env, forge::Event::Went { address: forge::Address::Adopt { project } }, out);
     } else {
@@ -192,9 +184,15 @@ pub(crate) fn pages(root: &mut Domain, env: &Env<Limits>, event: crate::pages::E
         false
     };
     let resolving_link = if let crate::pages::Event::Link { .. } = &event { root.pages.root_pending() } else { false };
+    #[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
+    let opening_dashboard = if let crate::pages::Event::Act { act: crate::pages::Act::OpenDashboard { .. } } = &event {
+        true
+    } else {
+        false
+    };
     let adopting = if let Address::Adopt { project } = root.pages.address() { Some(*project) } else { None };
     crate::pages::routed_step(&mut Routed { root, out }, env, event, &mut child);
-    if me_changed || resolving_link {
+    if me_changed || resolving_link || opening_dashboard {
         if let Address::Adopt { project } = *root.pages.address() {
             if adopting != Some(project) {
                 forge(root, env, forge::Event::Went { address: forge::Address::Adopt { project } }, out);
@@ -332,7 +330,6 @@ pub(crate) fn route_forge(
                     | Address::Role { .. }
                     | Address::Rule { .. }
                     | Address::Repositories { .. }
-                    | Address::Work { .. }
                     | Address::Goals { .. }
                     | Address::Waits { .. }
                     | Address::Tasks { .. }
@@ -634,8 +631,7 @@ fn page_needs_model(root: &Domain) -> bool {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. } => true,
-        Address::Work { .. }
-        | Address::Goals { .. }
+        Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Changes { .. }
@@ -697,8 +693,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
     let mut child = Queue::uncapped();
     let on_tab = match root.pages.address() {
         Address::Settings { .. } => true,
-        Address::Work { .. }
-        | Address::Goals { .. }
+        Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Changes { .. }
@@ -908,7 +903,6 @@ fn trials(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         | Address::Talk { .. }
         | Address::Task { .. }
         | Address::Home { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }

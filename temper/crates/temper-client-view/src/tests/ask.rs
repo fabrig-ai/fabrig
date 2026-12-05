@@ -779,7 +779,7 @@ fn settings_is_current_in_the_rail_and_phone_tabs() {
                 assert_eq!(current, [Some(b"Ask temper".as_slice())]);
                 if style == look::TABBAR {
                     let tabs = styled(view.tree(), style);
-                    assert_eq!(tabs.iter().filter(|node| node.role == Role::Link).count(), 4);
+                    assert_eq!(tabs.iter().filter(|node| node.role == Role::Link).count(), 3);
                     let ask = tabs
                         .iter()
                         .find(|node| node.role == Role::Link && node.name.as_deref() == Some(b"Ask temper"))
@@ -797,12 +797,10 @@ fn an_unlisted_ask_opens_home_in_both_shells() {
     let (root, _, _) = f::root_at(Address::Ask { project: UNKNOWN }, &f::domain_limits());
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
         assert_eq!(root.pages().address(), &Address::AllHome);
-        let node = named(view.tree(), Role::Link, b"Work").id;
+        let node = named(view.tree(), Role::Link, b"Home").id;
         assert_eq!(
             crate::act(&mut view, node, Act::Press),
-            Some(d::Action::Pages(pages::Act::Go {
-                address: Address::Work { project: f::PROJECT, filter: d::WorkFilter::All }
-            }))
+            Some(d::Action::Pages(pages::Act::Go { address: Address::AllHome }))
         );
         assert!(f::find(view.tree(), Role::TextArea, ENTRY).is_none());
         assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::STARTER)));

@@ -38,7 +38,30 @@ enum Listing {
     Cut,
 }
 
+fn copy_paths(paths: &Set<Box<[u8]>>) -> Set<Box<[u8]>> {
+    let mut copy = Set::with_capacity(paths.capacity());
+    for path in paths {
+        copy.insert(path.clone()).expect("room for the original paths");
+    }
+    copy
+}
+
 impl CiTree {
+    pub(crate) fn evidence(&self) -> Self {
+        let listing = match &self.listing {
+            Some(Listing::Files(files)) => Some(Listing::Files(copy_paths(files))),
+            Some(Listing::Cut) => Some(Listing::Cut),
+            None => None,
+        };
+        Self {
+            file: self.file.clone(),
+            workflows: self.workflows,
+            listing,
+            pending_branches: copy_paths(&self.pending_branches),
+            missing_branches: copy_paths(&self.missing_branches),
+        }
+    }
+
     pub(crate) fn new(file: CiFile, workflows: Workflows) -> Self {
         let bound = u32::try_from(file.tiers.len()).expect("the file bounds its tiers");
         let mut pending_branches = Set::with_capacity(bound);

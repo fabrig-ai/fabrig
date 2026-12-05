@@ -291,7 +291,7 @@ this judgement's, at its line. Missing, it is silent.
   at most 524,288 bytes in all. A listing or a file the forge cut is a
   fault, ``FILE: past what temper reads, 65,536 bytes``; past the files'
   or the bytes' count, ``.temper/: past what temper reads: 64 files``.
-- **One judgement, three callers:** the forge's read and the landing
+- **One judgement, four callers:** the forge's read and the landing
   check give it the same input for the same commit, the same tree it is
   laid on and the same deployment's charters, and get the same answer.
   The forge's read, and a revision judged again, lay a landing branch's
@@ -299,7 +299,10 @@ this judgement's, at its line. Missing, it is silent.
   below it (`../domain/forge/temper-dir.md`, 4). The read `WaysBatch`
   gives it a client's batch laid over the home's last good tree, so
   that what a page accepts is what lands
-  (`../domain/forge/temper-dir.md`, 4.1).
+  (`../domain/forge/temper-dir.md`, 4.1); a chat's copy gives it its
+  tree whole, composed as a batch is and laid on that last good tree,
+  so that what a chat shows is what would land
+  (`../domain/copies/ways.md`, 3).
 
 ### 8.1 The deployment's charters
 

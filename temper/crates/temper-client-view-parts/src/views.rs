@@ -1,9 +1,13 @@
 //! Views in committed replies and the chat document (temper/docs/design/client/pages/chat/conversation.md, 3).
 use crate::{
+    common::ways,
     look, paths,
     words::{Word, Words},
 };
-use skein_lib::{List, bytes::copy_of};
+use skein_lib::{
+    List,
+    bytes::{concat, copy_of},
+};
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
     pages::chat::{Chat, Shown},
@@ -52,7 +56,16 @@ fn failed(b: &mut Builder, address: &[u8], words: &Words) {
 
 fn drawn(b: &mut Builder, address: &[u8], view: &w::View, words: &Words) {
     match view {
-        w::View::Way(_) => {}
+        w::View::Way(value) => {
+            let heading = concat(&[&value.name, &words.way_suffix(value.current)]);
+            b.open(Role::Group);
+            b.name(&heading);
+            b.style(look::VIEW);
+            line(b, Role::Heading { level: 3 }, &heading);
+            line(b, Role::Paragraph, &value.line);
+            ways::rail(b, &value.path, words);
+            b.close();
+        }
         w::View::Path(value) => {
             let label = match &value.repository {
                 Some(repository) => words.say(

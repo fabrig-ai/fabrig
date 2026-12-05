@@ -103,6 +103,11 @@ pub fn with_delegate() -> Fixture {
     chip.task = DELEGATE;
     task.delegates.push(c::LiveDelegate { chip, takeover_budget: 0 }).expect("delegate");
     deliver(&mut fixture.client, fixture.watch, task);
+    confirm_me(&mut fixture);
+    while fixture.out.pop().is_some() {}
+    fixture
+}
+pub fn confirm_me(fixture: &mut Fixture) {
     let mut out = Queue::with_capacity(OUTPUTS);
     fixture.client.step_unlinked(
         Time::ZERO,
@@ -122,8 +127,6 @@ pub fn with_delegate() -> Fixture {
         },
         &mut out,
     );
-    while fixture.out.pop().is_some() {}
-    fixture
 }
 
 pub fn delegate_call(task: u64) -> c::Call {

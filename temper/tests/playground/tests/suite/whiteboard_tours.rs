@@ -10,7 +10,7 @@ use skein_lib::{Duration, Time};
 use skein_ui::{Act, NodeId, Role, State};
 use temper_client_domain::{
     Action, Address, Event,
-    address::{Filter, InboxDetail, NeedKey, TaskNeed, WorkFilter},
+    address::{Filter, InboxDetail, NeedKey, TaskNeed},
     pages::{self, needs},
 };
 use temper_client_view_words::look::PLAYGROUND_RING;
@@ -56,7 +56,7 @@ const COMMENTS_BRIEF: &[u8] = b"Comments on boards is complete: all four goals l
 const GUIDE_TAG: &[u8] = "Playground · scripted model, in-memory forge".as_bytes();
 const NEEDS_FILTER: Filter = Filter { project: Some(PROJECT), ..Filter::ALL };
 const NEEDS: Address = Address::Inbox { filter: NEEDS_FILTER };
-const WORK: Address = Address::Work { project: PROJECT, filter: WorkFilter::All };
+const HOME: Address = Address::Home { project: PROJECT };
 // The two arrival changes can each hold the main queue during three serial CI
 // jobs of up to 60 s on their updated head, alongside a seven-minute tour.
 const COMMENTS_WALK: Duration = Duration::from_secs(2 * 3 * 60 + 7 * 60);
@@ -242,8 +242,8 @@ fn expand_milestone(page: &mut Page<()>, milestone: u64) {
                 }
             }))
         })
-        .expect("Work has a disclosure for the accepted milestone");
-    page.act(toggle, Act::Press).expect("expand that milestone on Work");
+        .expect("Dashboard has a disclosure for the accepted milestone");
+    page.act(toggle, Act::Press).expect("expand that milestone on Dashboard");
 }
 
 fn comments(page: &mut Page<()>, milestone: u64, deadline: Time) {
@@ -256,7 +256,8 @@ fn comments(page: &mut Page<()>, milestone: u64, deadline: Time) {
     }
     let repository = domain.project_home(PROJECT).expect("project home").provider;
     press(page, b"Got it");
-    go(page, WORK);
+    go(page, HOME);
+    press(page, b"Dashboard");
     expand_milestone(page, milestone);
     page.until(page.now().saturating_add(BOUND), |page| {
         let domain = engine(page.world());

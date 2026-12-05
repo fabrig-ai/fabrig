@@ -22,7 +22,8 @@ fn each_line_is_within_its_bound() {
     for row in &names::NAMES {
         assert!(!row.line.is_empty() && row.line.len() <= LINE_BYTES, "{}: {}", row.name, row.line);
         assert!(row.line.ends_with('.'), "{}: {}", row.name, row.line);
-        assert_eq!(skein_lib::bytes::count(row.line.as_bytes(), b".", u32::MAX), 1, "{}: {}", row.name, row.line);
+        // A dotted setting name is not a sentence break.
+        assert_eq!(skein_lib::bytes::count(row.line.as_bytes(), b". ", 1), 0, "{}: {}", row.name, row.line);
         assert!(!row.line.contains(['\n', '\r']), "{}", row.name);
     }
 }

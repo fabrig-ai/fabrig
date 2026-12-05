@@ -17,7 +17,7 @@ use skein_lib::{List, Queue, Time, Token, Wall};
 use skein_ui::{Builder, Fraction, Role, State, Tree};
 
 use temper_client_domain::{
-    Action, Address, Domain, Event, GoalsFilter, Place, Request, WorkFilter,
+    Action, Address, Domain, Event, GoalsFilter, Place, Request,
     pages::{
         Act,
         work::{Card, Item, Landed, Work},
@@ -94,9 +94,14 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        Self::at(Address::Work { project: f::PROJECT, filter: WorkFilter::All })
+        let mut fixture = Self::at_with_dismissals(Address::Home { project: f::PROJECT }, &[f::PROJECT]);
+        fixture.event(Event::Act { action: Action::Pages(Act::OpenDashboard { project: f::PROJECT }) });
+        fixture
     }
     fn at(address: Address) -> Self {
+        Self::at_with_dismissals(address, &[])
+    }
+    fn at_with_dismissals(address: Address, dismissed: &[u32]) -> Self {
         let (mut root, me, _, _, _, forges, _, _) = f::root_at_with_values(
             Address::Models { project: f::PROJECT },
             &limits(),
@@ -104,7 +109,7 @@ impl Fixture {
             None,
             None,
             None,
-            Some(&[]),
+            Some(dismissed),
             true,
         );
         let mut frame = root.pages().me(root.client()).unwrap().clone();
@@ -487,7 +492,21 @@ impl Fixture {
         let mut b = Builder::new(&f::tree_limits());
         let mut bindings = Bindings::new(f::tree_limits().bindings);
         b.open(Role::Page);
-        work::main(&mut b, &self.root, words, &mut bindings, f::PROJECT, times);
+        assert_eq!(self.root.pages().address(), &Address::Home { project: f::PROJECT });
+        let project = f::PROJECT;
+        let limits = limits();
+        let client = limits.client.domain;
+        crate::pages::home::main(
+            &mut b,
+            &self.root,
+            words,
+            &mut bindings,
+            &mut crate::accounts::Bindings::new(client.accounts, limits.row_uses, client.rows),
+            project,
+            times,
+            40,
+            &crate::forge_sign_in::Forges::new(),
+        );
         b.close();
         (b.finish(), bindings)
     }
@@ -564,7 +583,6 @@ fn landed_day_names_the_piece_at_its_main_commit() {
     });
     let (tree, bindings) = page.tree(&f::words());
     assert!(has(&tree, "Landed, last 24 h · 1"), "counts main landings, not goal-branch changes");
-    assert!(has(&tree, "One landed in the last 24 hours."));
     assert_eq!(styled(&tree, look::WORK_DAY_ROW).len(), 1);
     assert!(has(&tree, "The whole piece"));
     assert!(!has(&tree, "Goal-branch implementation"));
@@ -674,13 +692,13 @@ fn the_heading_counts_sections_in_words_then_digits_and_leaves_zero_parts_out() 
 }
 
 #[test]
-fn work_omits_filters_and_the_other_pages_keep_their_current_filter() {
+fn dashboard_omits_filters_and_the_other_pages_keep_their_current_filter() {
     let mut page = Fixture::new();
     page.populate(true);
     let (tree, _) = page.tree(&f::browser_words());
     assert!(styled(&tree, look::WORK_FILTERS).is_empty());
     assert!(styled(&tree, look::WORK_CHIP).is_empty());
-    assert_eq!(styled(&tree, look::FLIGHT_LINE).len(), 3, "Work keeps its rows");
+    assert_eq!(styled(&tree, look::FLIGHT_LINE).len(), 3, "Dashboard keeps its rows");
     let pages: [(Address, &str, Draw); 2] = [
         (Address::Goals { project: f::PROJECT, filter: GoalsFilter::Ended }, "Goals · 1", crate::pages::goals::main),
         (Address::Changes { project: f::PROJECT }, "Changes · 4", crate::pages::changes::main),
@@ -708,15 +726,13 @@ type Draw = fn(&mut Builder, &Domain, &Words, &mut Bindings, u32, &mut Times);
 
 #[test]
 fn work_intro_has_no_lede_on_any_filter() {
-    let filters: [(Address, Draw); 3] = [
-        (Address::Work { project: f::PROJECT, filter: WorkFilter::All }, work::main),
+    let filters: [(Address, Draw); 2] = [
         (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, crate::pages::goals::main),
         (Address::Changes { project: f::PROJECT }, crate::pages::changes::main),
     ];
     let mut page = Fixture::new();
     page.populate(true);
     for (address, draw) in filters {
-        let controls = if let Address::Work { .. } = address { 0 } else { 1 };
         page.go(address);
         page.populate(true);
         for words in [f::browser_words(), f::words()] {
@@ -730,7 +746,7 @@ fn work_intro_has_no_lede_on_any_filter() {
             for style in [look::WORK_KICKER, look::WORK_HEADLINE, look::WORK_LANDING] {
                 assert_eq!(styled(&tree, style).len(), 1);
             }
-            assert_eq!(styled(&tree, look::WORK_FILTERS).len(), controls);
+            assert_eq!(styled(&tree, look::WORK_FILTERS).len(), 1);
         }
     }
 }
@@ -745,10 +761,10 @@ fn terminal_numbers_one_line_per_piece_without_detail_or_a_bar() {
     let printed = core::str::from_utf8(print.text.as_slice()).unwrap();
     let mut lines = printed.lines().skip_while(|line| !line.contains("campaign ["));
     for value in [
-        "campaign [1] Store shape · 2 reds · 2 / 8 · failed",
-        "fix [2] Fix my witness · 2 / 2 · repairing",
-        "mission [3] membership-handoff · 1 red · 6 / 9 · waiting",
-        "sign-off [4] Human check · moving",
+        "campaign [6] Store shape · 2 reds · 2 / 8 · failed",
+        "fix [7] Fix my witness · 2 / 2 · repairing",
+        "mission [8] membership-handoff · 1 red · 6 / 9 · waiting",
+        "sign-off [9] Human check · moving",
     ] {
         assert_eq!(lines.next().map(str::trim), Some(value), "one numbered line per piece");
     }
@@ -856,7 +872,10 @@ fn work_part(reds_owed: u32, attention: Option<w::Attention>, waiting_tasks: u32
 }
 
 fn compact_flight() -> (Fixture, [c::TaskLine; 6], [c::TaskLine; 2]) {
-    let mut page = Fixture::new();
+    compact_flight_at(Fixture::new())
+}
+
+fn compact_flight_at(mut page: Fixture) -> (Fixture, [c::TaskLine; 6], [c::TaskLine; 2]) {
     page.populate(false);
     let mut running = milestone_goal(21, b"C4 running");
     running.recipe = Some(b"goal".as_slice().into());
@@ -1114,12 +1133,14 @@ fn a_failed_work_part_does_not_replace_the_last_success() {
     let before = page.tree(&f::browser_words()).0;
     roots[0].parts = list(&[c::RowPart::Unknown]);
     page.live(page.roots, &roots);
-    assert_eq!(page.tree(&f::browser_words()).0.nodes(), before.nodes());
+    assert_eq!(section_trees(&page.tree(&f::browser_words()).0), section_trees(&before));
     roots[0].parts = list(&[work_part(0, None, 0)]);
     page.live(page.roots, &roots);
     let after = page.tree(&f::browser_words()).0;
-    assert!(!has(&after, "2 reds"));
-    assert!(!has(&after, "failed"));
+    let lines = f::nodes_text(flight_nodes(&after));
+    for stale in [b"2 reds".as_slice(), b"failed"] {
+        assert!(skein_lib::bytes::find(&lines, stale).is_none());
+    }
     assert!(page.out.is_empty());
 }
 
@@ -1219,8 +1240,13 @@ fn landed_delegate(task: u64, title: &[u8], branch_goal: u64) -> c::TaskLine {
 }
 
 #[test]
-fn bound_tags_open_and_fold_independently_across_equal_deliveries() {
-    let (mut page, roots, kids) = compact_flight();
+fn dashboard_tags_open_and_fold_independently_across_equal_deliveries() {
+    let fixture = Fixture::at_with_dismissals(Address::Home { project: f::PROJECT }, &[f::PROJECT]);
+    let (mut page, roots, kids) = compact_flight_at(fixture);
+    let mut status = f::home::status_parts();
+    status.read = Some(RECENT);
+    status.previous = None;
+    f::home::deliver_status(&mut page.root, page.status, &status);
     assert!(!has(&page.tree(&f::browser_words()).0, "C4 running"));
     page.press_tag(M, State::Collapsed);
     let (milestone_watch, milestone_read) = delegate_reads(&page, M);
@@ -1269,7 +1295,8 @@ fn bound_tags_open_and_fold_independently_across_equal_deliveries() {
     page.live(watch, &live);
     page.live(page.roots, &roots);
     assert!(page.out.is_empty());
-    assert_eq!(page.tree(&f::browser_words()).0.nodes(), tree.nodes(), "equal deliveries don't fold or displace rows");
+    let after = page.tree(&f::browser_words()).0;
+    assert!(flight_nodes(&after) == flight_nodes(&tree), "equal deliveries don't fold or displace rows");
     let terminal = page.tree(&f::words()).0;
     assert!(styled(&terminal, look::FLIGHT_DETAIL).is_empty(), "the terminal does not show web openings");
 
@@ -1291,6 +1318,16 @@ fn bound_tags_open_and_fold_independently_across_equal_deliveries() {
     let (tree, bindings) = page.tree(&f::browser_words());
     assert_eq!(toggle_tag(&tree, &bindings, M).states.as_slice(), [State::Collapsed]);
     assert!(styled(&tree, look::FLIGHT_DETAIL).is_empty());
+}
+
+fn flight_nodes(tree: &Tree) -> &[skein_ui::Node] {
+    for (at, node) in tree.nodes().iter().enumerate() {
+        if node.styles.as_slice().contains(&look::FLIGHT_ROWS) {
+            let end = at.checked_add(usize::try_from(node.size).unwrap()).unwrap();
+            return tree.nodes().get(at..end).expect("flight rows lie within the tree");
+        }
+    }
+    panic!("the Dashboard has flight rows");
 }
 
 fn queued_change(task: u64) -> w::ChangesQueued {
@@ -1616,24 +1653,24 @@ fn section_trees(tree: &Tree) -> List<List<skein_ui::Node>> {
     sections
 }
 
-fn answer_rank(page: &Fixture, up: &Up) -> u8 {
+fn answer_rank(page: &Fixture, up: &Up) -> Option<u8> {
     if let Up::FamilyDelivered { watch, .. } = up {
         if *watch == page.changes {
-            return 0;
+            return Some(0);
         }
         if *watch == page.ways {
-            return 1;
+            return Some(1);
         }
     }
     if let Up::Watched { watch, .. } = up {
         if *watch == page.roots {
-            return 2;
+            return Some(2);
         }
         if *watch == page.needs {
-            return 3;
+            return Some(3);
         }
     }
-    panic!("unexpected answer {up:?}");
+    None
 }
 
 #[test]
@@ -1643,7 +1680,9 @@ fn sections_wait_for_their_reads_in_both_shells() {
     source.populate(true);
     let mut answers = List::uncapped();
     for up in &source.answers {
-        answers.push((answer_rank(&source, up), up.clone())).unwrap();
+        if let Some(rank) = answer_rank(&source, up) {
+            answers.push((rank, up.clone())).unwrap();
+        }
     }
     let words = [f::browser_words(), f::words()];
     for last in 0_u8..4 {
@@ -1658,14 +1697,6 @@ fn sections_wait_for_their_reads_in_both_shells() {
         }
         let mut before = words.each_ref().map(|words| {
             let (initial, _) = page.tree(words);
-            let held = styled(&initial, look::WORK_HEADLINE);
-            assert_eq!(held.len(), usize::from(words.shell == crate::words::Shell::Browser));
-            if let Some(held) = held.first() {
-                assert!(held.name.is_none());
-                assert!(held.text.is_empty());
-                assert_eq!(held.role, Role::Heading { level: 1 });
-            }
-            assert!(has(&initial, "Shop · Work"));
             assert!(!has(&initial, "Everything on Shop"));
             assert!(styled(&initial, look::WORK_CHIP).is_empty());
             assert!(styled(&initial, look::WORK_FILTERS).is_empty());
@@ -1679,7 +1710,6 @@ fn sections_wait_for_their_reads_in_both_shells() {
                 assert!(after.as_slice().starts_with(before.as_slice()), "last={last}, answer={index}, rank={rank}");
                 if index + 1 < order.as_slice().len() {
                     assert!(after.is_empty());
-                    assert!(!has(&tree, "Three in flight,"));
                 }
                 *before = after;
             }
@@ -1687,7 +1717,6 @@ fn sections_wait_for_their_reads_in_both_shells() {
         for (words, before) in words.iter().zip(&before) {
             let (tree, _) = page.tree(words);
             assert_eq!(before.len(), 2);
-            assert!(has(&tree, "Three in flight, one landed in the last 24 hours."));
             assert!(styled(&tree, look::WORK_CHIP).is_empty());
             assert!(styled(&tree, look::WORK_FILTERS).is_empty());
             let landed = before.get(1).expect("Landed follows In flight");
@@ -1718,16 +1747,17 @@ fn work_lists_complete_roots_beyond_the_watch_head() {
 }
 
 #[test]
-fn work_head_reads_branch_age_before_the_queue_and_without_recent_landings() {
+fn dashboard_foot_reads_branch_age_without_recent_landings() {
     let mut page = Fixture::new();
     let words = f::browser_words();
     let (pending, _) = page.tree(&words);
     assert!(styled(&pending, look::WORK_FILTERS).is_empty());
-    assert!(styled(&pending, look::WORK_HEADLINE)[0].name.is_none());
+    assert!(styled(&pending, look::WORK_HEADLINE).is_empty());
     assert!(styled(&pending, look::WORK_LANDING).is_empty());
 
     let mut status = f::home::status_parts();
     status.branch = b"trunk".as_slice().into();
+    status.queued = 0;
     status.red = true;
     status.last_main = Some(NOW.as_nanos() - 120_000_000_000);
     status.recent_main = List::with_capacity(0);
@@ -1743,21 +1773,20 @@ fn work_head_reads_branch_age_before_the_queue_and_without_recent_landings() {
     let (status_only, _) = page.tree(&words);
     assert!(has(&status_only, "trunk last moved 2 min ago"));
     assert!(has(&status_only, "trunk red"));
-    assert!(!has(&status_only, "nothing queued"), "Changes is still pending");
+    assert!(has(&status_only, "nothing queued"), "the foot reads the status, not Changes");
     assert!(!has(&status_only, "nothing has landed yet"));
 
     page.populate(false);
     let (ready, _) = page.tree(&words);
-    assert!(has(&ready, "Nothing in flight yet."));
     assert!(has(&ready, "trunk last moved 2 min ago"));
     assert!(has(&ready, "nothing queued"));
-    assert_eq!(styled(&ready, look::CHANGES_RED).len(), 1);
-    assert!(styled(&ready, look::WORK_DAY_CHART).is_empty());
+    assert!(has(&ready, "trunk red"));
+    assert!(styled(&ready, look::WORK_DAY_ROW).is_empty());
 }
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the fixture inspects a semantic tree without rendering")]
-fn work_landing_chart_shifts_at_the_hour_and_folds_after_eight() {
+fn dashboard_landings_shift_at_the_hour_and_fold_after_eight() {
     const HOUR: u64 = 3_600_000_000_000;
     const HALF: u64 = HOUR / 2;
     const ZONE: i32 = 330;
@@ -1786,21 +1815,6 @@ fn work_landing_chart_shifts_at_the_hour_and_folds_after_eight() {
             .iter()
             .any(|node| node.role == Role::Region && node.name.as_deref() == Some("Landed, last 24 h · 11".as_bytes()))
     );
-    let bars = styled(&before, look::WORK_DAY_HOUR);
-    assert_eq!(bars.len(), 24);
-    for (hour, node) in bars.iter().enumerate() {
-        let count = match hour {
-            0 => 1,
-            23 => 10,
-            _ => 0,
-        };
-        assert_eq!(node.fraction, Some(Fraction { done: count, total: 10 }));
-    }
-    let labels = styled(&before, look::WORK_DAY_LABEL);
-    assert_eq!(labels.len(), 5);
-    for (node, label) in labels.iter().zip([b"14".as_slice(), b"20", b"02", b"08", b"now"]) {
-        assert_eq!(node.name.as_deref(), Some(label));
-    }
     let fold = styled(&before, look::WORK_DAY_FOLD)[0];
     assert_eq!(fold.role, Role::Disclosure);
     assert!(!fold.states.as_slice().contains(&State::Expanded));
@@ -1817,7 +1831,7 @@ fn work_landing_chart_shifts_at_the_hour_and_folds_after_eight() {
     let mut terminal = f::words();
     terminal.set_zone_minutes(ZONE);
     let (text, bindings) = page.tree_at(&terminal, &mut Times::new(Wall::from_nanos(NEXT - 1)));
-    assert!(styled(&text, look::WORK_DAY_HOUR).is_empty());
+    assert!(styled(&text, look::HOME_TILE_HOUR).is_empty());
     assert_eq!(styled(&text, look::WORK_DAY_ROW).len(), 11);
     assert!(
         text.nodes().iter().any(|n| n.link.is_some_and(|link| {
@@ -1828,13 +1842,13 @@ fn work_landing_chart_shifts_at_the_hour_and_folds_after_eight() {
     );
 
     let (after, _) = page.tree_at(&words, &mut Times::new(Wall::from_nanos(NEXT)));
-    let bars = styled(&after, look::WORK_DAY_HOUR);
-    assert_eq!(bars[0].fraction.unwrap().done, 0);
-    assert_eq!(bars[22].fraction.unwrap().done, 10);
-    assert_eq!(bars[23].fraction.unwrap().done, 1);
+    assert_eq!(styled(&after, look::WORK_DAY_ROW).len(), 11);
+    for row in styled(&after, look::WORK_DAY_TITLE) {
+        assert_ne!(subtree_text(&after, row).as_ref(), b"Landing 1");
+    }
     assert!(has(&after, "Landing 4"));
     let (empty, _) = page.tree_at(&words, &mut Times::new(Wall::from_nanos(NEXT + 24 * HOUR)));
-    assert!(!has(&empty, "Landed, last 24 h"));
+    assert!(styled(&empty, look::WORK_SECTION).is_empty());
     assert!(styled(&empty, look::WORK_DAY_ROW).is_empty());
 }
 

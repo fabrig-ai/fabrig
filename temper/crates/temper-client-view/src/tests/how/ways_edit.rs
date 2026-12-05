@@ -6,6 +6,8 @@ use w::Record;
 
 const CHANGE: &[u8] = b"change";
 const GOAL: &[u8] = b"goal";
+const GOAL_CHANGE_PROMPT: &[u8] =
+    b"Help me change the goal way in .temper/. Show it to me as it runs now and as you change it.";
 const MILESTONE: &[u8] = b"milestone";
 const REVIEW: &[u8] = b"Review the change";
 const VISIBLE_CHANGE: u64 = 81;
@@ -20,7 +22,6 @@ const WRITE_FAULT: &[u8] = b".temper/: the batch changes no file";
 struct World {
     root: d::Domain,
     watch: Token,
-    me: Token,
     panel: w::WaysPanel,
     limits: d::Limits,
 }
@@ -43,18 +44,26 @@ fn row(name: &[u8]) -> w::WayRow {
 
 impl World {
     fn open(written_default: Option<w::WrittenDefault>) -> Self {
-        Self::open_under(written_default, f::domain_limits())
+        Self::open_under(written_default, f::domain_limits(), None)
     }
 
-    fn open_under(written_default: Option<w::WrittenDefault>, limits: d::Limits) -> Self {
+    fn open_with_home(limits: d::Limits) -> Self {
+        Self::open_under(Some(w::WrittenDefault { key: None }), limits, Some(super::forges(true)))
+    }
+
+    fn open_under(
+        written_default: Option<w::WrittenDefault>,
+        limits: d::Limits,
+        forges: Option<List<w::ForgeRow>>,
+    ) -> Self {
         let address = Address::Settings { project: f::PROJECT };
-        let (mut root, me, ..) = f::root_at_with_values(
+        let (mut root, ..) = f::root_at_with_values(
             Address::Home { project: f::PROJECT },
             &limits,
             b"acme",
             None,
             None,
-            None,
+            forges,
             Some(&[]),
             false,
         );
@@ -88,7 +97,7 @@ impl World {
             written_default,
             classes: None,
         };
-        let mut world = Self { root, watch, me, panel, limits };
+        let mut world = Self { root, watch, panel, limits };
         world.publish_panel();
         world
     }
@@ -481,9 +490,7 @@ fn gallery(name: &[u8], kind: w::GalleryKind, needs: Option<&[u8]>) -> w::Galler
 fn catalogue_buttons_draw_their_bound_labels_once() {
     use pages::project_ways::Act as Edit;
     const HOTFIX: &[u8] = b"hotfix";
-    let mut world = World::open(Some(w::WrittenDefault { key: None }));
-    let offered = f::asking_me(world.root.pages().me(world.root.client()).unwrap().clone());
-    f::deliver_me(&mut world.root, world.me, offered);
+    let mut world = World::open_with_home(f::domain_limits());
     world.panel.offered.get_mut(0).unwrap().exit = Some(w::ExitKind::Landing);
     world.panel.gallery = List::from_boxed(Box::new([gallery(HOTFIX, w::GalleryKind::Way, None)]));
     world.publish_panel();
@@ -491,7 +498,7 @@ fn catalogue_buttons_draw_their_bound_labels_once() {
     for browser in [true, false] {
         let mut page = view(&world.root, browser);
         for (label, act) in [
-            (b"Change".as_slice(), Edit::Change { name: GOAL.into(), words: b"Help me change the goal way. Show its whole edited file in this chat's document and propose a change of its own.".as_slice().into() }),
+            (b"Change".as_slice(), Edit::Change { name: GOAL.into(), words: GOAL_CHANGE_PROMPT.into() }),
             (b"Remove", Edit::Remove { name: GOAL.into() }),
             (b"Add", Edit::Add { name: HOTFIX.into() }),
         ] {
@@ -499,7 +506,10 @@ fn catalogue_buttons_draw_their_bound_labels_once() {
             let id = button.id;
             // A named button already draws its name; an extra run also draws in the browser.
             assert_eq!(f::nodes_text(super::subtree(page.tree(), button)).as_ref(), b"", "{label:?}");
-            assert_eq!(crate::act(&mut page, id, Act::Press), Some(d::Action::Pages(pages::Act::WaysEdit { project: f::PROJECT, act })));
+            assert_eq!(
+                crate::act(&mut page, id, Act::Press),
+                Some(d::Action::Pages(pages::Act::WaysEdit { project: f::PROJECT, act }))
+            );
         }
         if !browser {
             let printed = super::super::home::printed(&page);
@@ -584,26 +594,22 @@ fn the_removed_way_keeps_its_tab_and_the_last_exit_has_a_named_guard() {
 }
 
 #[test]
-fn change_opens_the_ask_composer_without_sending_or_writing() {
-    let mut world = World::open_under(Some(w::WrittenDefault { key: None }), f::document::limits());
-    let offered = f::asking_me(world.root.pages().me(world.root.client()).unwrap().clone());
-    f::deliver_me(&mut world.root, world.me, offered);
+fn change_opens_a_new_chat_without_sending_or_writing() {
+    let mut limits = f::domain_limits();
+    limits.client.domain.long_text = u32::try_from(GOAL_CHANGE_PROMPT.len()).expect("the prompt fits the composer");
+    let mut world = World::open_with_home(limits);
     world.select(GOAL);
-    let out = world.press(b"Change");
-    let address = Address::Ask { project: f::PROJECT };
-    let mut showed = false;
+    let mut out = world.press(b"Change");
+    assert_eq!(out.pop(), Some(d::Request::Show { address: Address::NewChat, replace: false }));
+    assert!(out.is_empty(), "Change only requests navigation");
+    let out = world.step(d::Event::Went { place: d::Place::Address(Address::NewChat) });
     for request in &out {
-        if let d::Request::Show { address: shown, replace: false } = request {
-            showed = *shown == address;
-        }
         if let d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Send { .. } } } = request {
-            panic!("Change sent a request instead of prefilling the composer");
+            panic!("Opening NewChat sent a request instead of prefilling the composer");
         }
     }
-    assert!(showed);
-    world.step(d::Event::Went { place: d::Place::Address(address) });
     let chats = world.root.pages().chats().unwrap();
-    assert_eq!(chats.words.as_ref(), b"Help me change the goal way. Show its whole edited file in this chat's document and propose a change of its own.");
+    assert_eq!(chats.words.as_ref(), GOAL_CHANGE_PROMPT);
     assert!(chats.start.is_none());
 }
 
@@ -735,6 +741,7 @@ fn a_matching_preview_projects_its_selected_headline_line_and_path() {
         let drawing = figure.drawing.as_ref().expect("preview path draws a rail");
         let mut scene = skein_ui::scene::Scene::new(&view.limits().tree);
         assert!(crate::paths::draw_any(drawing.kind, &drawing.data, 720, 0, &mut scene));
+        assert_eq!((scene.width(), scene.height()), (Some(972), Some(186)));
         let band = (0..u32::try_from(scene.marks().len()).expect("scene size"))
             .find(|at| scene.styles(*at).contains(&crate::look::WAY_RAIL_BAND_WORDS))
             .expect("the batch's gathered band reaches the drawing");

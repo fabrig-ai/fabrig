@@ -13,11 +13,22 @@ use skein_lib::{List, Wall, length::len_u64};
 /// A thread line, oldest first. Other activity remains available whole.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Line<'a> {
-    Words { by: Option<&'a Party>, words: &'a [u8], state: Words, at: Option<Wall> },
-    Turn { name: TurnName, turn: &'a Turn, at: Wall },
-    Undecoded { name: TurnName, why: TurnProblem, at: Wall },
+    Words { by: Option<&'a Party>, words: &'a [u8], state: Words, at: Option<Wall>, request: Option<Key> },
+    Turn { name: TurnName, turn: &'a Turn, at: Wall, position: u64 },
+    Undecoded { name: TurnName, why: TurnProblem, at: Wall, position: u64 },
     Provisional { name: ProvisionalTurnName, text: &'a [u8], cut: bool },
     Activity { line: &'a DecodedActivityLine },
+}
+impl Line<'_> {
+    /// The committed activity position, where this line came from the window.
+    #[must_use]
+    pub fn position(&self) -> Option<u64> {
+        match self {
+            Self::Turn { position, .. } | Self::Undecoded { position, .. } => Some(*position),
+            Self::Activity { line } => Some(line.source.position),
+            Self::Words { .. } | Self::Provisional { .. } => None,
+        }
+    }
 }
 impl Thread {
     /// The thread has read as far as the task's document announces.
@@ -193,8 +204,12 @@ impl Thread {
             let row = self.lines.rows.get(at).expect("reverse row exists");
             let line = match &row.decoded {
                 Some(ArchivedTurn { name, turn, .. }) => match turn {
-                    TurnRead::Decoded(turn) => Line::Turn { name: *name, turn, at: row.source.at },
-                    TurnRead::Undecodable { why } => Line::Undecoded { name: *name, why: *why, at: row.source.at },
+                    TurnRead::Decoded(turn) => {
+                        Line::Turn { name: *name, turn, at: row.source.at, position: row.source.position }
+                    }
+                    TurnRead::Undecodable { why } => {
+                        Line::Undecoded { name: *name, why: *why, at: row.source.at, position: row.source.position }
+                    }
                 },
                 None => Line::Activity { line: row },
             };
@@ -215,7 +230,13 @@ impl Thread {
             }
             if !held {
                 lines
-                    .push(Line::Words { by: row.by.as_ref(), words: row.words.bytes(), state: row.state, at: None })
+                    .push(Line::Words {
+                        by: row.by.as_ref(),
+                        words: row.words.bytes(),
+                        state: row.state,
+                        at: None,
+                        request: row.request,
+                    })
                     .expect("word projection fits");
             }
         }

@@ -3600,6 +3600,22 @@ fn a_recipe_stop_encodes_without_a_client_capability() {
 }
 
 #[test]
+fn way_view_answers_preserve_each_field_on_the_wire() {
+    const NAME: &[u8] = b"change";
+    const LINE: &[u8] = b"Describe a change.";
+    let (path, expected) = ways_path();
+    for current in [false, true] {
+        let view = ways::View::Way(ways::WayView { name: NAME.into(), line: LINE.into(), path: path.clone(), current });
+        let record = family::forge_read(root::ForgeReadAnswer::View(Box::new(view)), &[], &w::CEILINGS)
+            .expect("encode the way view");
+        assert_eq!(
+            wire::decode_view_answer(&record, &w::CEILINGS).expect("decode the way view").view,
+            w::View::Way(w::WayView { name: NAME.into(), line: LINE.into(), path: expected.clone(), current })
+        );
+    }
+}
+
+#[test]
 fn ways_and_view_answers_preserve_paths_and_cards() {
     let (path, expected) = ways_path();
     let document = ways_document(&path);

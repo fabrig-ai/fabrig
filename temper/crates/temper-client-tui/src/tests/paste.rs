@@ -41,6 +41,22 @@ fn the_threshold_is_in_characters_and_keeps_a_long_pastes_trailing_breaks() {
 }
 
 #[test]
+fn a_hundred_kb_placeholder_expands_whole_within_one_box_message() {
+    const BOUND: u32 = 106_462;
+    let mut pastes = Pastes::empty();
+    let mut body = skein_lib::bytes::zeroed(100_000);
+    body.fill(b'x');
+    let edit = pastes.edit(b"", 0, &body, BOUND).unwrap().unwrap();
+    assert_eq!(&*edit.words, b"[Pasted text #1 +1 line]");
+    pastes.insert(edit.paste.unwrap());
+    assert_eq!(pastes.expand(&edit.words, BOUND).unwrap(), body);
+    let mut over = skein_lib::bytes::zeroed(skein_lib::usize_of(BOUND) + 1);
+    over.fill(b'x');
+    let Err(past) = pastes.edit(b"", 0, &over, BOUND) else { panic!("a paste past the bound is refused") };
+    assert_eq!(past, 1);
+}
+
+#[test]
 fn live_markers_expand_by_occurrence_and_reuse_slots_after_edits() {
     const BOUND: u32 = 1024;
     const TEXT: &[u8] = b"one\ntwo";

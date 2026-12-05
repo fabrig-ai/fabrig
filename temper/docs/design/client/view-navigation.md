@@ -18,8 +18,7 @@ navigation named by the open project, in this order:
   on a page across projects to *Needs you* across them, `Inbox` with no
   project, with the count of what needs the person there
   (`pages/needs-you.md`, 1, *What the client keeps*), omitted when zero
-  (*All projects,* below); "Work", to
-  `Work { project, filter: All }` (`pages/work.md`, 1, *Work*); "Team", while the rail's
+  (*All projects,* below); "Team", while the rail's
   parts show it (*The rail's parts,* below), to Team's page
   (`../draft/surfaces.md`, section 6); "Ask temper", to the person's newest
   Ask temper chat open in the project or else `Ask { project }` (`pages/ask-temper.md`, 1, *The
@@ -28,9 +27,8 @@ navigation named by the open project, in this order:
   `ask-temper-place`); a hairline, `div.temper-rail-sep`, named nothing;
   and "How work runs", to `Settings { project }` (`pages/settings.md`, 1).
   Kind 7's retired switches hide no entry of the rail or list
-  (`pages/work.md`, 1, *Work*). "Work" is current on `Work`, `Goals`, `Changes`, `Chats`,
-  `NewChat`, a `Chat` but an Ask temper chat's, and a `Task`; "Ask temper"
-  on `Ask` and an Ask temper chat; "How work runs" on `Settings`,
+  (`pages/work.md`, 1, *Work*). "Home" is current on Home in either mode;
+  "Ask temper" on `Ask` and an Ask temper chat; "How work runs" on `Settings`,
   `Repositories` and `Adopt`;
 - the new box, `div.temper-rail-new`, one dashed box, "+ New change", a link
   named "New change", to `NewChat` (`pages/chat/README.md`, 2), with no
@@ -111,7 +109,7 @@ and what is current is the view's. Its rules:
 | "Ask temper", in the rail and the tab bar | `me` lists template 5 for the project | `me`'s templates |
 | To begin's cut, above | `home::beginning` holds | `home::beginning(root, project, wall)` |
 | "Home", the hairline, "How work runs", "Deployment" | always | |
-| "Needs you", "Work" | always, To begin's cut aside | |
+| "Needs you" | always, To begin's cut aside | |
 
 "Forges", "Accounts" and "Adopt a repository" are no entries of the
 rail's navigation: they are Deployment's tabs and the Repositories tab's (`pages/README.md`).
@@ -128,14 +126,13 @@ rail's parts, which the browser draws from and decides nothing again:
 |---|---|---|
 | "Home" | always | as the rail's "Home" |
 | "Needs", with its count after it in the signal colour, "N+" where cut, named by its words, "Needs 2" | the rail's "Needs you" shows: its count while more than zero | as the rail's "Needs you" |
-| "Work" | the rail's "Work" shows | as the rail's "Work" |
 | "Ask", named "Ask temper" | the rail's "Ask temper" shows | as the rail's "Ask temper": Ask temper's page, an Ask temper chat and `Tell` |
-| "Deployment" | To begin's cut holds, the rail's "Work" not shown | as the rail's "Deployment" |
+| "Deployment" | To begin's cut holds | as the rail's "Deployment" |
 
 Each tab goes where its rail entry goes, so on a page across projects "Home"
 opens `AllHome` and "Needs" *Needs you* across them, with the rail's count
 (*All projects,* below).
-So four tabs in four columns as wide as their words, or To begin's three,
+So three tabs in columns as wide as their words, or To begin's three,
 "Home", "Ask" and "Deployment", equal, and one fewer while `me` offers no Ask
 temper. Team, How work runs and Deployment are reached by the switcher's "Team
 for PROJECT", "How work runs for PROJECT" and "Deployment" (below), the phone
@@ -191,8 +188,8 @@ with no address stay plain words.
 With no home known, "3 repositories" is the row's words; the stand-in
 leaves that state unreached until the client is given the home. In the
 terminal a row reads "PROJECT · work/hello", one run of words. Choosing
-a project keeps the page where it can (`pages/README.md`): on `Home`, `Work`, keeping its
-filter, `Goals`, its filter All, `Changes`, `Settings`, `Models`, `Builders`,
+a project keeps the page where it can (`pages/README.md`): on `Home`,
+`Goals`, its filter All, `Changes`, `Settings`, `Models`, `Builders`,
 `Repositories` and `Ask`, that project's page; on `AllHome`, that project's
 `Home`; on `Inbox`, across projects or on one, that project's `Inbox`, its
 filter's kind kept and its goal dropped, since a goal is one project's, but
@@ -219,7 +216,7 @@ the terminal; "Needs
 you" and the phone's "Needs" go to `Inbox` with no project, current on it,
 their count across the person's projects (`pages/needs-you.md`, 1, *What the
 client keeps*). The rail's other entries keep the open project, the one last
-open, so that "Work", "Team" and "How work runs" open on it, and the switcher
+open, so that "Team" and "How work runs" open on it, and the switcher
 names it again there; "Team" shows by that project's parts. Whether the page
 is across projects is one function,
 `temper_client_domain::pages::rail::across(root)`, which the rail's facts and

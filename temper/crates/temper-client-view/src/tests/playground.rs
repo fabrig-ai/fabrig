@@ -278,7 +278,7 @@ fn the_browser_tag_is_scoped_to_the_live_playground_project() {
     let mut view = f::view_of(f::browser_words());
     for (address, on_project) in [
         (HOME, true),
-        (Address::Work { project: f::PROJECT, filter: temper_client_domain::WorkFilter::All }, true),
+        (Address::Goals { project: f::PROJECT, filter: temper_client_domain::GoalsFilter::All }, true),
         (Address::Forges, true),
         (Address::Chats { filter: ChatsFilter::All }, true),
         (Address::Home { project: f::SECOND_PROJECT }, false),

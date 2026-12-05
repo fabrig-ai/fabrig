@@ -139,7 +139,7 @@
     {"accept":"dependencies","chat":"dependencies-chat"},
     {"chat":"offline-chat","request":"Plan offline mode","offer":"offline","way":"milestone","reads":[{"path":"docs/offline.md","cue":"# Working offline"}],"landed":"Offline mode landed. Boards can keep working when the connection drops."},
     {"accept":"offline","chat":"offline-chat"},
-    {"triager":"triager","words":"Triage Whiteboard's open issues","start":"cursor","read_issue":"Cursor jitters when zoomed past 400%","now":"#12: started the cursor jitter fix. #13 PDF export and #14 board sorting are left for you.","again":"#12: the cursor jitter fix is tracked. #13 PDF export and #14 board sorting are left for you."},
+    {"triager":"triager","words":"Triage Whiteboard's open issues","start":"cursor","read_issue":"Cursor jitters when zoomed past 400%","now":"#12: started the cursor jitter fix.\n#13 PDF export and #14 board sorting are left for you.","again":"#12: the cursor jitter fix is tracked.\n#13 PDF export and #14 board sorting are left for you."},
     {"chat":"japanese-chat","request":"Add Japanese translations","offer":"japanese","way":"land","reads":[{"path":"client/src/i18n/en.json","cue":"\"Share board\""}],"landed":"Japanese board labels landed on main."},
     {"await":["svg","viewers","undo","dependencies","queue","storage","backoff"]},
     {"accept":"japanese","chat":"japanese-chat"}
@@ -152,7 +152,7 @@
     ],"say":"I'll keep the drag offset in board units and snap the resulting position to the grid.\nA small test will check that the shape stays put within the same grid cell.","landed":"Grid snapping landed on main. Shapes now line up by their corners.","steps":[
       {"title":"Ask for it","words":"Send the request in the chat and follow the file reads.","when":"request"},
       {"title":"Accept the offer","words":"Accept the change offer on the chat's page.","when":"offer","points_at":"offer"},
-      {"title":"Watch it go","words":"Follow the change's card, or watch Work or the terminal. CI runs, review asks for corner snapping, and the repaired head runs through the checks again.","when":"accepted","points_at":"chat-work"},
+      {"title":"Watch it go","words":"Follow the change's card, or watch Home's Dashboard or the terminal. CI runs, review asks for corner snapping, and the repaired head runs through the checks again.","when":"accepted","points_at":"chat-work"},
       {"title":"Landed","words":"The change is in main. Look around or run a milestone next.","when":"landed","points_at":"chat-work"}
     ]},
     {"name":"milestone","title":"Run a milestone","length":"About seven minutes","request":"Add comments to boards","offer":"comments","way":"milestone","reads":[
@@ -160,9 +160,9 @@
       {"path":"client/src/canvas/render.ts","cue":"Paint the shapes in board order"}
     ],"landed":"The comments milestone ended: threads, pins, mentions and resolution are on main.","steps":[
       {"title":"Ask for it","words":"Send the request. The chat writes a four-goal plan alongside it.","when":"request"},
-      {"title":"Accept the offer","words":"Accept the milestone offer, then find it on Work.","when":"offer","points_at":"offer"},
+      {"title":"Accept the offer","words":"Accept the milestone offer, then find it on Home’s Dashboard.","when":"offer","points_at":"offer"},
       {"title":"Work starts","words":"The first goal starts on its own branch.","when":"accepted","points_at":"work"},
-      {"title":"Side by side","words":"The thread store landed. Watch pins and mentions run together on Work or in the terminal.","when":"concurrent-goals","points_at":"work"},
+      {"title":"Side by side","words":"The thread store landed. Watch pins and mentions run together on Home’s Dashboard or in the terminal.","when":"concurrent-goals","points_at":"work"},
       {"title":"A red","words":"A pin drifts from its shape when zoomed. The end-to-end job failed.","when":"ci-failed","points_at":"failed-check"},
       {"title":"Repaired","words":"The repair scales the pin offset with its shape. The checks are green again.","when":"ci-passed-again","points_at":"work"},
       {"title":"A question","words":"Choose who should stop seeing resolved comments on Needs you or in the terminal's /needs.","when":"question","points_at":"need"},

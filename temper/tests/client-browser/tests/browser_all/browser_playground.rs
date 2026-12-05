@@ -16,6 +16,7 @@ use temper_client_browser_world::{WITHIN, playground_setup};
 use temper_playground::{programs, story};
 
 const HOME: &[u8] = b"/whiteboard";
+const BRIEF: &[u8] = b"7 landed today, Offline mode is three fifths done, and one question waits for you.";
 const ARRIVAL: &[u8] = b"This is the playground";
 const TAG: &[u8] = "Playground · scripted model, in-memory forge".as_bytes();
 const PAIR: &[u8] = b"Pair on a change";
@@ -240,12 +241,12 @@ fn arrival() -> Part {
         },
         Step::Key(Key::Escape),
         gone(dialog(ARRIVAL)),
-        see(Find::exactly_named(Role::Link, b"Work")),
-        press(Find::exactly_named(Role::Link, b"Work")),
-        see(Find::text(b"Landed, last 24 h")),
-        see(Find::text(b"Offline mode")),
-        press(Find::exactly_named(Role::Link, b"Home")),
-        see(Find::text(b"7 landed today, Offline mode is three fifths done, and one question waits for you.")),
+        see(Find::text(BRIEF)),
+        press(button(b"Dashboard")),
+        see(Find::named(Role::Region, b"Landed, last 24 h")),
+        see(Find::named(Role::Link, b"Offline mode")),
+        press(button(b"Brief")),
+        see(Find::text(BRIEF)),
         Step::Viewport { width: PHONE, height: 900 },
     ])
 }
@@ -273,7 +274,7 @@ fn pair_steps() -> Part {
     let conversation = |find| within(find, Role::Log, b"Conversation");
     let offers = |find| within(find, Role::Region, b"Offers");
     let ask = b"Send the request in the chat and follow the file reads.";
-    let watch = b"Follow the change's card, or watch Work or the terminal. CI runs, review asks for corner snapping, and the repaired head runs through the checks again.";
+    let watch = b"Follow the change's card, or watch Home's Dashboard or the terminal. CI runs, review asks for corner snapping, and the repaired head runs through the checks again.";
     script(vec![
         // Read and dismiss the first step before the paced model can reach the offer.
         press(button("1×".as_bytes())),

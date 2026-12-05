@@ -13,6 +13,8 @@
 
 - **Not yet:** 2: the long-message and composer manual proof remains `../../view.status.md`, 4.
 
+
+
 - **Not yet:** 2: the whole-bound manual reading check remains `../../web/testing.status.md`, 3; the failed-head retry remains `skein/docs/design/ui/web/README.status.md`, 7.
 
 Section 2's *Opening history* has no known implementation gap in the
@@ -25,4 +27,5 @@ then reads. The browser's story 14 (`../../web/testing.md`, 6) checks it after
 landing; its later failures are `../../web/testing.status.md`'s, 3 and 6.
 
 - **Departs:** 2, *While a read is out*: the failed-head retry gap remains `skein/docs/design/ui/web/README.status.md`, 7.
+
 

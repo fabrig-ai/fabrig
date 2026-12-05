@@ -6,10 +6,7 @@ use skein_fake_person::{Face, Find, Found, Person, Step, TreeFace};
 use skein_lib::Wall;
 use skein_ui::{Act, Role};
 use skein_ui_web::{bridge, log};
-use temper_client_domain::{
-    Address, ChatsFilter,
-    address::{Filter, WorkFilter},
-};
+use temper_client_domain::{Address, ChatsFilter, address::Filter};
 use temper_client_walk_world::web::{Page, Walked};
 use temper_engine_domain::Domain;
 use temper_engine_domain_forge::{PlaygroundState, settings::AreaOwner};
@@ -186,6 +183,13 @@ fn see(page: &mut Page<()>, text: &[u8]) {
         .unwrap_or_else(|why| panic!("{}: {why:?}", String::from_utf8_lossy(text)));
 }
 
+fn press(page: &mut Page<()>, role: Role, name: &[u8]) {
+    let target = page
+        .wait(&Find::exactly_named(role, name), Some(&Act::Press), BOUND)
+        .unwrap_or_else(|why| panic!("{}: {why:?}", String::from_utf8_lossy(name)));
+    page.act(target, Act::Press).expect("press the visible control");
+}
+
 pub(super) fn read_home(page: &mut Page<()>) {
     page.wait(&Find::exactly_named(Role::Dialog, b"This is the playground"), None, BOUND)
         .expect("the welcome action opens the guide");
@@ -202,13 +206,13 @@ pub(super) fn read_home(page: &mut Page<()>) {
 }
 
 pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
-    go(page, Address::Work { project: PROJECT, filter: WorkFilter::All });
+    press(page, Role::Button, b"Dashboard");
     see(page, "In flight · 3".as_bytes());
     for title in [OFFLINE, CURSOR] {
         see(page, title);
     }
     see(page, b"3 / 5");
-    // Work groups those individual landings by piece and labels copy transfers by provenance.
+    // Dashboard groups those individual landings by piece and labels copy transfers by provenance.
     see(page, b"Landed, last 24 h");
     see(page, b"Export a board as SVG");
 

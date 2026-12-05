@@ -24,6 +24,7 @@ fn copy_host() -> (Host, u64) {
         })
         .expect("copy watch");
     let watch = watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT }));
+    let activity = read_exchange(&duties, "activity");
     let mut task = records::task_record();
     task.project = PROJECT;
     task.chip = chat_chip(CHAT, b"Try both changes");
@@ -33,6 +34,7 @@ fn copy_host() -> (Host, u64) {
     task.waits_on = w::WaitsOn::News;
     let duties = delivery(&mut host, watch, &w::DeliveryValue::Task(Box::new(task)));
     admit(&mut host, duties);
+    follow::read_activity(&mut host, activity, &[]);
     host.report(Report::Resize(Size { columns: 120, rows: 24 }));
     (host, copy.watch)
 }

@@ -5,11 +5,8 @@ use crate::column::unavailable;
 pub use crate::look::owner;
 use alloc::boxed::Box;
 use skein_ui::{Builder, Region, Role, Run};
+use temper_client_domain::pages::{rail, switcher};
 use temper_client_domain::{Address, Domain, pages::Act as PageAct};
-use temper_client_domain::{
-    WorkFilter,
-    pages::{rail, switcher},
-};
 #[must_use]
 pub fn link_region() -> Region {
     Region { owner: owner(), number: 0 }
@@ -196,7 +193,6 @@ fn all_projects(
         Address::AllHome
         | Address::Home { .. }
         | Address::Team { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
@@ -540,20 +536,10 @@ pub(crate) fn tabbar(
     b.open(Role::Navigation);
     b.style(crate::look::TABBAR);
     b.name(&w.say(Word::Sections, &[]));
-    action(b, Role::Link, &w.say(Word::RailHome, &[]), PageAct::Go { address: home }, current.home, bindings);
+    action(b, Role::Link, &w.say(Word::RailHome, &[]), PageAct::Go { address: home }, current == Shown::Home, bindings);
     if tabs.needs {
         let name = needs_name(w, tabs.count, tabs.cut, [Word::NeedsTab, Word::NeedsTabCount, Word::NeedsTabCountCut]);
-        needs_link(b, bindings, needs, &name, tabs.count, tabs.cut, current.inbox);
-    }
-    if tabs.work {
-        action(
-            b,
-            Role::Link,
-            &w.say(Word::RailWork, &[]),
-            PageAct::Go { address: Address::Work { project, filter: WorkFilter::All } },
-            current.work,
-            bindings,
-        );
+        needs_link(b, bindings, needs, &name, tabs.count, tabs.cut, current == Shown::Inbox);
     }
     if tabs.ask {
         if ask_current(root, project) {
@@ -573,36 +559,35 @@ fn targets(root: &Domain, project: u32) -> (Address, Option<u32>) {
     if rail::across(root) { (Address::AllHome, None) } else { (Address::Home { project }, Some(project)) }
 }
 
-#[expect(clippy::struct_excessive_bools, reason = "one current state per navigation entry")]
-struct Shown {
-    home: bool,
-    inbox: bool,
-    work: bool,
-    how: bool,
-    team: bool,
+#[derive(PartialEq, Eq)]
+enum Shown {
+    Home,
+    Inbox,
+    How,
+    Team,
+    None,
 }
-#[expect(clippy::match_like_matches_macro, reason = "the step crate excludes matches!; its address check uses if let")]
 fn shown(root: &Domain) -> Shown {
-    let (home, inbox, work, how) = match root.pages().address() {
-        Address::AllHome | Address::Home { .. } => (true, false, false, false),
-        Address::Inbox { .. } | Address::InboxDetail { .. } => (false, true, false, false),
-        Address::Work { .. }
-        | Address::Goals { .. }
-        | Address::Waits { .. }
-        | Address::Changes { .. }
-        | Address::Chats { .. }
-        | Address::NewChat
-        | Address::Task { .. } => (false, false, true, false),
-        Address::Chat { .. } | Address::Talk { .. } => (false, false, !crate::pages::chat::asking(root), false),
+    match root.pages().address() {
+        Address::AllHome | Address::Home { .. } => Shown::Home,
+        Address::Inbox { .. } | Address::InboxDetail { .. } => Shown::Inbox,
         Address::Settings { .. }
         | Address::Role { .. }
         | Address::Rule { .. }
         | Address::Repositories { .. }
-        | Address::Adopt { .. } => (false, false, false, true),
-        Address::Tasks { .. }
+        | Address::Adopt { .. } => Shown::How,
+        Address::Team { .. } => Shown::Team,
+        Address::Goals { .. }
+        | Address::Waits { .. }
+        | Address::Changes { .. }
+        | Address::Chats { .. }
+        | Address::NewChat
+        | Address::Task { .. }
+        | Address::Chat { .. }
+        | Address::Talk { .. }
+        | Address::Tasks { .. }
         | Address::Ask { .. }
         | Address::Tell { .. }
-        | Address::Team { .. }
         | Address::Accounts
         | Address::Forges
         | Address::Models { .. }
@@ -613,9 +598,8 @@ fn shown(root: &Domain) -> Shown {
         | Address::Limits
         | Address::ConnectForge { .. }
         | Address::ConnectModel { .. }
-        | Address::Welcome { .. } => (false, false, false, false),
-    };
-    Shown { home, inbox, work, how, team: if let Address::Team { .. } = root.pages().address() { true } else { false } }
+        | Address::Welcome { .. } => Shown::None,
+    }
 }
 fn entries(
     b: &mut Builder,
@@ -626,22 +610,19 @@ fn entries(
     parts: rail::Parts,
 ) {
     use crate::words::Word;
-    let Shown { home, inbox, work, how, team } = shown(root);
+    let current = shown(root);
     let (home_address, needs) = targets(root, project);
-    action(b, Role::Link, &w.say(Word::RailHome, &[]), PageAct::Go { address: home_address }, home, bindings);
+    action(
+        b,
+        Role::Link,
+        &w.say(Word::RailHome, &[]),
+        PageAct::Go { address: home_address },
+        current == Shown::Home,
+        bindings,
+    );
     if parts.needs_you {
         let name = needs_name(w, parts.count, parts.cut, [Word::NeedsYou, Word::NeedsYouCount, Word::NeedsYouCountCut]);
-        needs_link(b, bindings, needs, &name, parts.count, parts.cut, inbox);
-    }
-    if parts.work {
-        action(
-            b,
-            Role::Link,
-            &w.say(Word::RailWork, &[]),
-            PageAct::Go { address: Address::Work { project, filter: WorkFilter::All } },
-            work,
-            bindings,
-        );
+        needs_link(b, bindings, needs, &name, parts.count, parts.cut, current == Shown::Inbox);
     }
     if parts.team {
         action(
@@ -649,7 +630,7 @@ fn entries(
             Role::Link,
             &w.say(Word::TeamTitle, &[]),
             PageAct::Go { address: Address::Team { project, role: None } },
-            team,
+            current == Shown::Team,
             bindings,
         );
     }
@@ -665,7 +646,7 @@ fn entries(
             Role::Link,
             &w.say(Word::SettingsHowTab, &[]),
             PageAct::Go { address: Address::Settings { project } },
-            how,
+            current == Shown::How,
             bindings,
         );
     }
@@ -768,7 +749,6 @@ fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bind
         | Address::Home { .. }
         | Address::Inbox { .. }
         | Address::InboxDetail { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }

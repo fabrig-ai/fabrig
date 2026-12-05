@@ -135,74 +135,40 @@ fn web_opener_outcomes_choose_the_link_or_page_note() {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-enum Screen {
-    Home,
-    Chat,
-    Talk,
-}
-
-fn at(screen: Screen) -> Host {
-    match screen {
-        Screen::Home => one_chat_host(),
-        Screen::Chat => {
-            let mut host = home_host(false);
-            person_chat(&mut host);
-            host
-        }
-        Screen::Talk => talk::talk_host(true, false),
-    }
-}
-
 #[test]
 fn an_own_name_opens_its_empty_place() {
-    for (screen, command, prefix) in [
-        (Screen::Home, Own::Ask, None),
-        (Screen::Home, Own::Tell, None),
-        (Screen::Chat, Own::Tell, None),
-        (Screen::Talk, Own::Tell, None),
-    ] {
-        for sent in [false, true] {
-            let mut host = at(screen);
-            let name = core::str::from_utf8(command.name()).expect("command name");
-            key_words(&mut host, prefix.unwrap_or(name));
-            host.frame();
-            host.tell(Told::Picked { row: Some(Row::Chat { task: NEWEST }), in_list: true });
-            host.tell(Told::Walk { first: None });
-            let address = host.root.pages().address().clone();
-            if sent {
-                give(&mut host, Event::Send);
-            } else {
-                assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command }));
-                host.report(Report::Key(Key::Enter));
-            }
-            assert_eq!(host.state().place(), Some(command), "{screen:?}, sent={sent}");
-            assert_eq!(host.root.pages().address(), &address);
-            assert!(host.root.pages().tell().is_none());
-            assert_eq!(host.words(), b"");
-            assert_eq!(host.state().picked(), None);
-            assert!(host.state().walk().is_none());
-            assert!(text(&mut host).contains("or ← to go back."));
-            for character in "fix the README".chars() {
-                empty(&host.report(Report::Key(Key::Char(character))));
-            }
-            assert_eq!(host.words(), b"fix the README");
+    for sent in [false, true] {
+        let mut host = waiting_at(false);
+        let object = shared_question(&host);
+        let command = Own::Ask;
+        key_words(&mut host, "/ask");
+        host.frame();
+        host.tell(Told::Picked { row: Some(Row::Need { object }), in_list: true });
+        host.tell(Told::Walk { first: object });
+        let address = host.root.pages().address().clone();
+        if sent {
+            give(&mut host, Event::Send);
+        } else {
+            assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command }));
+            host.report(Report::Key(Key::Enter));
         }
+        assert_eq!(host.state().place(), Some(command), "sent={sent}");
+        assert_eq!(host.root.pages().address(), &address);
+        assert_eq!(host.words(), b"");
+        assert_eq!(host.state().picked(), None);
+        assert!(host.state().walk().is_none());
+        assert!(text(&mut host).contains("or ← to go back."));
+        for character in "fix the README".chars() {
+            empty(&host.report(Report::Key(Key::Char(character))));
+        }
+        assert_eq!(host.words(), b"fix the README");
     }
 }
 
 #[test]
 fn an_offered_name_with_only_whitespace_opens_its_empty_place() {
-    for (screen, words) in [
-        (Screen::Home, "/ask "),
-        (Screen::Home, "/ask\u{2003}"),
-        (Screen::Home, "/tell "),
-        (Screen::Chat, "/tell "),
-        (Screen::Talk, "/tell "),
-        (Screen::Chat, "/tell  \t"),
-        (Screen::Talk, "/tell\u{2003}"),
-    ] {
-        let mut host = at(screen);
+    for words in ["/ask ", "/ask  \t", "/ask\u{2003}"] {
+        let mut host = one_chat_host();
         typed(&mut host, words.as_bytes());
         host.frame();
         host.report(Report::Key(Key::End));
@@ -212,9 +178,8 @@ fn an_offered_name_with_only_whitespace_opens_its_empty_place() {
         host.frame();
         assert_eq!(host.event_of(&Key::Enter), Some(Event::Send));
         empty(&host.report(Report::Key(Key::Enter)));
-        assert_eq!(host.root.pages().address(), &address, "{screen:?}, {words:?}: no navigation");
-        assert!(host.root.pages().tell().is_none(), "no Tell");
-        assert!(host.words().is_empty(), "{screen:?}, {words:?}");
+        assert_eq!(host.root.pages().address(), &address, "{words:?}: no navigation");
+        assert!(host.words().is_empty(), "{words:?}");
         assert!(host.state().place().is_some());
         assert!(host.state().box_written() > written, "cleared the box");
         assert_eq!(host.state().notice(), None, "no notice");
@@ -336,14 +301,14 @@ fn first_words_start_the_places_chat_and_a_refusal_can_be_sent_again() {
 
 #[test]
 fn left_goes_back_from_a_place_and_escape_only_closes_its_list() {
-    for screen in [Screen::Home, Screen::Chat, Screen::Talk] {
-        let mut host = at(screen);
+    {
+        let mut host = one_chat_host();
         let address = host.root.pages().address().clone();
-        give(&mut host, Event::Own { command: Own::Tell });
+        give(&mut host, Event::Own { command: Own::Ask });
         for words in [b"".as_slice(), b" \t\xe2\x80\x83"] {
             typed(&mut host, words);
             empty(&give(&mut host, Event::Send));
-            assert_eq!(host.state().place(), Some(Own::Tell));
+            assert_eq!(host.state().place(), Some(Own::Ask));
             assert_eq!(host.root.pages().address(), &address);
         }
         typed(&mut host, b"words");
@@ -355,15 +320,15 @@ fn left_goes_back_from_a_place_and_escape_only_closes_its_list() {
         host.frame();
         assert_eq!(host.event_of(&Key::Escape), Some(Event::Dismiss));
         host.report(Report::Key(Key::Escape));
-        assert_eq!(host.state().place(), Some(Own::Tell));
+        assert_eq!(host.state().place(), Some(Own::Ask));
         host.frame();
         assert_eq!(host.event_of(&Key::Escape), None);
         empty(&host.report(Report::Key(Key::Escape)));
-        assert_eq!(host.state().place(), Some(Own::Tell));
+        assert_eq!(host.state().place(), Some(Own::Ask));
         assert_eq!(host.event_of(&Key::Left), Some(Event::Back));
         empty(&host.report(Report::Key(Key::Left)));
         assert_eq!(host.state().place(), None);
-        assert_eq!(host.root.pages().address(), &address, "{screen:?}: not Leave");
+        assert_eq!(host.root.pages().address(), &address);
         assert!(host.state().notice().is_none());
     }
     let mut host = one_chat_host();
@@ -398,41 +363,32 @@ fn commands_keep_the_place_but_navigation_and_sign_out_end_it() {
     host.report(Report::Key(Key::Enter));
     assert_eq!(host.state().place(), Some(Own::Ask));
     assert!(host.root.pages().listing().is_none());
-    typed(&mut host, b"/tell");
-    give(&mut host, Event::Send);
-    assert_eq!(host.state().place(), Some(Own::Tell));
     typed(&mut host, b"/new");
     give(&mut host, Event::Send);
     assert_eq!(host.state().place(), None);
     give(&mut host, Event::Own { command: Own::Ask });
     give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: NEWEST } } });
     assert_eq!(host.state().place(), None);
-    give(&mut host, Event::Own { command: Own::Tell });
+    give(&mut host, Event::Own { command: Own::Ask });
     host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::SignedOut }));
     assert_eq!(host.state().place(), None);
 }
 
 #[test]
 fn a_places_empty_box_has_no_launchpad_or_pane_keys() {
-    for screen in [Screen::Home, Screen::Chat] {
-        let mut host = match screen {
-            Screen::Home => waiting_at(false),
-            Screen::Chat => goal::host(true),
-            Screen::Talk => unreachable!(),
-        };
-        give(&mut host, Event::Own { command: Own::Tell });
-        for key in [Key::Up, Key::Down, Key::Control(b'o')] {
-            host.frame();
-            assert_eq!(host.event_of(&key), None, "{screen:?}, {key:?}");
-            empty(&host.report(Report::Key(key)));
-            assert_eq!(host.state().picked(), None);
-        }
-        key_words(&mut host, "n");
-        assert_eq!(host.words(), b"n");
-        assert!(host.state().walk().is_none());
-        assert!(!text(&mut host).contains("needs you · /needs"));
-        assert!(!text(&mut host).contains("Ctrl-o"));
+    let mut host = waiting_at(false);
+    give(&mut host, Event::Own { command: Own::Ask });
+    for key in [Key::Up, Key::Down, Key::Control(b'o')] {
+        host.frame();
+        assert_eq!(host.event_of(&key), None, "{key:?}");
+        empty(&host.report(Report::Key(key)));
+        assert_eq!(host.state().picked(), None);
     }
+    key_words(&mut host, "n");
+    assert_eq!(host.words(), b"n");
+    assert!(host.state().walk().is_none());
+    assert!(!text(&mut host).contains("needs you · Tab"));
+    assert!(!text(&mut host).contains("Ctrl-o"));
 }
 
 pub(super) fn picker_host() -> Host {
@@ -472,4 +428,114 @@ pub(super) fn picker_host_with_speeds(speeds: List<w::SettingSpeed>) -> Host {
     let duties = delivery(&mut host, watch, &w::DeliveryValue::Me(me));
     admit(&mut host, duties);
     host
+}
+
+#[test]
+fn new_sent_whole_returns_the_launchpad_to_its_empty_box() {
+    use temper_client_tui::Notice;
+    for (from, words) in [
+        ("Chats", "/new"),
+        ("Chats", "/new "),
+        ("Needs you with row picked", "/new"),
+        ("Ask", "/new\u{2003}"),
+        ("walk with reply aside", "/new"),
+    ] {
+        let mut host = waiting_at(false);
+        let object = shared_question(&host);
+        if from == "Ask" {
+            typed(&mut host, b"home draft");
+            give(&mut host, Event::Own { command: Own::Ask });
+        }
+        if from == "Needs you with row picked" || from == "walk with reply aside" {
+            give(&mut host, Event::Tab { tab: Tab::Needs });
+            give(&mut host, Event::Picked { row: Some(Row::Need { object }) });
+        }
+        if from == "walk with reply aside" {
+            give(&mut host, Event::WalkFrom { object });
+            give(&mut host, Event::Aside { object });
+        }
+        typed(&mut host, words.as_bytes());
+        host.frame();
+        if from == "Needs you with row picked" {
+            assert_eq!(host.state().picked(), Some((Row::Need { object }, false)));
+        }
+        if from == "walk with reply aside" {
+            assert!(host.state().walk().is_some());
+            // The walk's standing list owns Enter; exercise the send seam directly.
+            empty(&give(&mut host, Event::Send));
+        } else {
+            assert_eq!(host.event_of(&Key::Enter), Some(Event::Send));
+            empty(&host.report(Report::Key(Key::Enter)));
+        }
+        assert_eq!(host.root.pages().address(), &Address::Home { project: 3 }, "{from}");
+        assert_eq!(host.words(), b"", "{from}");
+        assert_eq!(host.root.pages().listing(), None, "{from}");
+        assert_eq!(host.state().place(), None, "{from}");
+        assert!(host.state().walk().is_none(), "{from}");
+        assert_eq!(host.state().tab(), Tab::Chats, "{from}");
+        assert_eq!(host.state().picked(), None, "{from}");
+        assert!(host.frame().cursor().is_some(), "{from}");
+        assert_eq!(host.state().notice(), Some(&Notice::NewChat), "{from}");
+        let frame = text(&mut host);
+        let line = frame.lines().find(|line| line.contains("Type here to start a new chat.")).expect("quiet notice");
+        assert!(line.contains("● Live"), "{from}: {line}");
+        assert!(!line.contains("needs you"), "{from}: the notice replaces the count");
+    }
+}
+
+#[test]
+fn new_and_its_prefix_never_open_a_command_list_on_the_launchpad() {
+    for words in ["/n", "/new", "new"] {
+        let mut host = one_chat_host();
+        key_words(&mut host, words);
+        assert!(skein_ui_screen::options::menu(host.tree(), host.view.box_node()).is_none(), "{words}");
+        empty(&host.report(Report::Key(Key::Tab)));
+        assert_eq!(host.words(), words.as_bytes(), "{words}: nothing completed");
+    }
+}
+
+#[test]
+fn removed_commands_are_unknown_on_the_launchpad_chat_and_talk() {
+    use temper_client_tui::Notice;
+    for (chat, talk) in [(false, false), (true, false), (false, true)] {
+        let mut host = if talk { talk::talk_host(true, false) } else { home_host(false) };
+        if chat {
+            person_chat(&mut host);
+        }
+        let address = host.root.pages().address().clone();
+        let notes = host.root.pages().notes().len();
+        for command in ["/brief", "/needs", "/chats", "/tell"] {
+            typed(&mut host, command.as_bytes());
+            host.frame();
+            assert_eq!(host.event_of(&Key::Enter), Some(Event::Send), "{address:?}: {command}");
+            empty(&host.report(Report::Key(Key::Enter)));
+            assert_eq!(host.root.pages().address(), &address);
+            assert_eq!(host.root.pages().listing(), None);
+            assert_eq!(host.root.pages().notes().len(), notes);
+            assert!(host.root.pages().tell().is_none());
+            assert!(host.state().walk().is_none());
+            assert_eq!(host.state().place(), None);
+            assert_eq!(host.words(), b"");
+            assert_eq!(host.state().notice(), Some(&Notice::Unknown { words: command.as_bytes().into() }));
+            let notice = format!("Unknown command {command} · /help lists them");
+            assert!(text(&mut host).lines().any(|line| line.contains("● Live") && line.contains(&notice)));
+        }
+    }
+}
+
+#[test]
+fn new_in_a_conversation_returns_to_the_launchpad_in_the_box() {
+    for talk in [false, true] {
+        let mut host = if talk { talk::talk_host(true, false) } else { home_host(false) };
+        if !talk {
+            person_chat(&mut host);
+        }
+        key_words(&mut host, "/new");
+        assert_eq!(host.event_of(&Key::Enter), Some(Event::Command { command: Command::New }));
+        host.report(Report::Key(Key::Enter));
+        assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
+        assert_eq!(host.state().place(), None);
+        assert_eq!(host.state().picked(), None);
+        assert!(host.frame().cursor().is_some());
+    }
 }

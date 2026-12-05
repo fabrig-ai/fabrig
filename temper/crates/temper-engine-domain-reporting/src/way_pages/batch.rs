@@ -1,6 +1,7 @@
 //! Draw a pending batch over the last good tree (temper/docs/design/domain/forge/temper-dir.md, 4.1).
 pub mod written;
 
+use super::composition::{Composition, Files, last_good, way_name};
 use super::{forge, project_ways, ways};
 use alloc::boxed::Box;
 use jig_domain_core::reads::ProjectFacts;
@@ -9,7 +10,7 @@ use skein_forge::api::Commit;
 use skein_lib::{List, Map, Set, bytes};
 use temper_engine_domain_boundary::{WaysBatchAnswer, WaysBatchRead};
 use temper_protocol_temper_dir as method;
-use temper_protocol_ways::{GalleryKind, batch_ways_toml, charter_names, gallery, judgement::way_path};
+use temper_protocol_ways::{batch_ways_toml, judgement::way_path};
 use ways::work::offers::{self, WAYS_TOML};
 
 const FAULTS: u32 = 16;
@@ -20,22 +21,12 @@ const FAULT_BYTES: usize = 1024;
 /// # Errors
 /// Returns a whole-batch refusal when the project has no home or its tree is unread.
 pub fn prepare(forge: &forge::Domain, batch: WaysBatchRead) -> Result<Prepared, WaysBatchAnswer> {
-    let project = batch.project;
-    let Some(home) = forge.home(project) else {
-        return Err(refused(b".temper/: this project has no home repository"));
-    };
-    let provider = home.provider;
-    let Some(last) = forge.temper_revision(project) else {
-        return Err(refused(b".temper/: the home's tree isn't read yet"));
-    };
-    if last.home != provider || last.number == 0 || last.commit.is_none() {
-        return Err(refused(b".temper/: the home's tree isn't read yet"));
+    match last_good(forge, batch.project) {
+        Ok(last) => Ok(overlay(last, batch)),
+        Err(words) => {
+            Err(WaysBatchAnswer { ways: Box::default(), faults: Box::new([words]), past: 0, exits: Box::default() })
+        }
     }
-    Ok(overlay(last, batch))
-}
-
-fn refused(words: &[u8]) -> WaysBatchAnswer {
-    WaysBatchAnswer { ways: Box::default(), faults: Box::new([words.into()]), past: 0, exits: Box::default() }
 }
 
 /// A pending batch overlaid on the retained tree, ready to be judged and drawn.
@@ -79,12 +70,10 @@ impl Composed {
     }
 }
 
-type Files = Map<Box<[u8]>, Box<[u8]>>;
-
 /// The retained, submitted and gallery files, before filling any charter still missing.
 #[derive(Debug)]
 pub struct Prepared {
-    tree: Files,
+    tree: Composition,
     batch: Composed,
 }
 
@@ -92,41 +81,16 @@ impl Prepared {
     /// Deployment charter names needed to finish this tree.
     #[must_use]
     pub fn missing_charters(&self) -> Set<Box<[u8]>> {
-        let mut names = Set::with_capacity(u32::MAX);
-        for (path, text) in &self.tree {
-            if let Some(name) = way_name(path)
-                && let Ok(way) = method::read_way(name, text)
-            {
-                for name in charter_names(&way).into_boxed() {
-                    if !self.tree.contains_key(charter_path(&name).as_ref()) {
-                        names.insert(name).expect("bounded charter names");
-                    }
-                }
-            }
-        }
-        names
+        self.tree.missing_charters()
     }
 
     /// Add the missing deployment texts, then finish the one tree for judging and writing.
     #[must_use]
     pub fn compose(mut self, charters: &[CharterBase]) -> Composed {
-        // If a name occurs twice, the last copyable charter in settings order wins.
-        for base in charters.iter().rev() {
-            let path = charter_path(&base.name);
-            if !self.tree.contains_key(path.as_ref())
-                && let Some(text) = temper_engine_domain_settings::stock_charters::copy(&base.instructions, &base.parts)
-            {
-                self.batch.stock.insert(path.clone()).expect("one entry per added stock file");
-                let _earlier = self.tree.insert(path, text).expect("one entry per stock file");
-            }
-        }
-        let mut files = List::with_capacity(self.tree.len());
-        for _ in 0..self.tree.len() {
-            let path = self.tree.first().expect("one step per file").0.clone();
-            let bytes = self.tree.remove(path.as_ref()).expect("the first file");
-            files.push(forge::DotTemperFile { path, bytes }).expect("one file per path");
-        }
-        self.batch.revision.files = files.into_boxed();
+        self.tree.fill_charters(charters);
+        let (files, stock) = self.tree.into_batch();
+        self.batch.revision.files = files;
+        self.batch.stock = stock;
         self.batch
     }
 }
@@ -147,8 +111,7 @@ fn overlay(last: &forge::DotTemperRevision, batch: WaysBatchRead) -> Prepared {
     }
     let _earlier = overlay.insert(WAYS_TOML.into(), text).expect("composed catalogue");
     let changed = lay_over(&mut overlay, last);
-    let mut stock = Set::with_capacity(u32::MAX);
-    stock_ways(&mut overlay, &offer, &mut stock);
+    let tree = Composition::prepare(overlay, &offer, None);
     let revision = forge::DotTemperRevision {
         project: last.project,
         number: last.number,
@@ -161,8 +124,15 @@ fn overlay(last: &forge::DotTemperRevision, batch: WaysBatchRead) -> Prepared {
         refused: None,
     };
     Prepared {
-        tree: overlay,
-        batch: Composed { revision, offer, first: old.is_none(), stock, changed, outside: outside.into_boxed() },
+        tree,
+        batch: Composed {
+            revision,
+            offer,
+            first: old.is_none(),
+            stock: Set::with_capacity(0),
+            changed,
+            outside: outside.into_boxed(),
+        },
     }
 }
 
@@ -183,33 +153,6 @@ fn lay_over(overlay: &mut Files, last: &forge::DotTemperRevision) -> Set<Box<[u8
     changed
 }
 
-fn stock_ways(tree: &mut Files, offer: &[Box<[u8]>], stock: &mut Set<Box<[u8]>>) {
-    for name in offer {
-        if tree.contains_key(way_path(name).as_ref()) {
-            continue;
-        }
-        for entry in gallery() {
-            if entry.kind == GalleryKind::Way && entry.name == name.as_ref() && entry.needs.is_none() {
-                for file in entry.files {
-                    add_stock(tree, file.path, file.text, stock);
-                }
-                break;
-            }
-        }
-    }
-}
-
-fn charter_path(name: &[u8]) -> Box<[u8]> {
-    bytes::concat(&[b".temper/charters/", name, b".md"])
-}
-
-fn add_stock(tree: &mut Files, path: &[u8], text: &[u8], stock: &mut Set<Box<[u8]>>) {
-    if !tree.contains_key(path) {
-        let _earlier = tree.insert(path.into(), text.into()).expect("one entry per stock file");
-        stock.insert(path.into()).expect("one entry per added stock file");
-    }
-}
-
 fn batch_file(path: &[u8]) -> bool {
     for (directory, extension) in [(b".temper/ways/".as_slice(), b".toml".as_slice()), (b".temper/charters/", b".md")] {
         if let Some(tail) = path.strip_prefix(directory)
@@ -221,41 +164,59 @@ fn batch_file(path: &[u8]) -> bool {
     false
 }
 
-struct Judged {
+pub(super) struct Judged {
     by_path: Map<Box<[u8]>, List<Box<[u8]>>>,
-    faults: List<Box<[u8]>>,
+    pub(super) faults: List<Box<[u8]>>,
     omitted: Set<Box<[u8]>>,
-    past: u32,
+    pub(super) past: u32,
+}
+
+impl Judged {
+    pub(super) fn new(offer: &[Box<[u8]>], verdict: method::Verdict, omitted: Set<Box<[u8]>>) -> Self {
+        let mut by_path = Map::<Box<[u8]>, List<Box<[u8]>>>::uncapped();
+        let mut faults = List::with_capacity(FAULTS);
+        for fault in verdict.faults {
+            let text = fault_text(&fault);
+            if !offered_file(offer, &fault.path) {
+                faults.push(text).expect("bounded judgement");
+                continue;
+            }
+            if !by_path.contains_key(fault.path.as_ref()) {
+                let _earlier = by_path.insert(fault.path.clone(), List::uncapped()).expect("bounded fault paths");
+            }
+            by_path.get_mut(fault.path.as_ref()).expect("fault path retained").push(text).expect("bounded faults");
+        }
+        Self { by_path, faults, omitted, past: verdict.more }
+    }
+
+    pub(super) fn omitted_names(&self, offer: &[Box<[u8]>]) -> Box<[Box<[u8]>]> {
+        let mut names = List::uncapped();
+        for name in offer {
+            let path = way_path(name);
+            if self.omitted.contains(path.as_ref()) && !self.by_path.contains_key(path.as_ref()) {
+                names.push(name.clone()).expect("one entry per offered way");
+            }
+        }
+        names.into_boxed()
+    }
 }
 
 fn judge(forge: &forge::Domain, composed: &Composed) -> Judged {
     let (verdict, omitted) = forge.judge_temper_revision_with_omissions(&composed.revision);
-    let mut by_path = Map::<Box<[u8]>, List<Box<[u8]>>>::uncapped();
-    let mut faults = List::with_capacity(FAULTS);
     let mut room = FAULTS.saturating_sub(u32::try_from(verdict.faults.len()).expect("bounded judgement"));
-    for fault in verdict.faults {
-        let text = fault_text(&fault);
-        if !offered_file(&composed.offer, &fault.path) {
-            faults.push(text).expect("bounded judgement");
-            continue;
-        }
-        if !by_path.contains_key(fault.path.as_ref()) {
-            let _earlier = by_path.insert(fault.path.clone(), List::uncapped()).expect("bounded fault paths");
-        }
-        by_path.get_mut(fault.path.as_ref()).expect("fault path retained").push(text).expect("bounded faults");
-    }
-    let mut past = verdict.more;
+    let mut judged = Judged::new(&composed.offer, verdict, omitted);
     for path in &composed.outside {
         if room == 0 {
-            past = past.saturating_add(1);
+            judged.past = judged.past.saturating_add(1);
         } else {
-            faults
+            judged
+                .faults
                 .push(bytes::concat(&[path, b": a batch holds ways' and charters' files alone"]))
                 .expect("checked batch fault room");
             room = room.saturating_sub(1);
         }
     }
-    Judged { by_path, faults, omitted, past }
+    judged
 }
 
 /// The same faults the preview draws: offered ways first, then the batch.
@@ -286,20 +247,36 @@ fn collect(into: &mut List<Box<[u8]>>, faults: &List<Box<[u8]>>) -> u32 {
 
 #[must_use]
 pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs, facts: &ProjectFacts) -> WaysBatchAnswer {
-    let Judged { by_path, faults, omitted, past } = judge(forge, &composed);
+    let judged = judge(forge, &composed);
     let Composed { revision, offer, .. } = composed;
-    let deployment = forge.deployment_charters();
     let catalogue = offers::file(&revision, WAYS_TOML).expect("composed catalogue");
     let defaults = method::read_ways_toml(&catalogue.bytes).ok();
     let files = forge::revision_files(&revision);
-    let charters = forge::project_charters(files.as_slice());
     let preview = project_ways::Preview { delivery_hook: revision.delivery_hook, facts: Some(facts) };
+    let (ways, exits) = draw_rows(forge, &offer, defaults.as_ref(), files.as_slice(), &judged, inputs, preview);
+    WaysBatchAnswer { ways, faults: judged.faults.into_boxed(), past: judged.past, exits }
+}
+
+pub(super) fn draw_rows(
+    forge: &forge::Domain,
+    offer: &[Box<[u8]>],
+    defaults: Option<&method::WaysToml>,
+    files: &[(&[u8], &[u8])],
+    judged: &Judged,
+    inputs: &ways::Inputs,
+    preview: project_ways::Preview<'_>,
+) -> (Box<[ways::WayRow]>, Box<[forge::CopyExitView]>) {
+    let deployment = forge.deployment_charters();
+    let charters = forge::project_charters(files);
     let mut ways = List::uncapped();
     let mut readable = List::uncapped();
-    for name in &offer {
+    for name in offer {
         let path = way_path(name);
-        let row_faults =
-            if let Some(found) = by_path.get(path.as_ref()) { found.clone().into_boxed() } else { Box::default() };
+        let row_faults = if let Some(found) = judged.by_path.get(path.as_ref()) {
+            found.clone().into_boxed()
+        } else {
+            Box::default()
+        };
         let mut row = ways::WayRow {
             name: name.clone(),
             headline: Box::default(),
@@ -309,12 +286,12 @@ pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs, fa
             path: None,
             faults: Box::default(),
         };
-        if let Some(file) = offers::file(&revision, &path)
-            && let Ok(way) = method::read_way(name, &file.bytes)
+        if let Some(text) = file_text(files, &path)
+            && let Ok(way) = method::read_way(name, text)
         {
-            if let Some(defaults) = &defaults
+            if let Some(defaults) = defaults
                 && row_faults.is_empty()
-                && !omitted.contains(path.as_ref())
+                && !judged.omitted.contains(path.as_ref())
             {
                 row = project_ways::way_row(&way, defaults, deployment.reviewer.as_ref(), &charters, inputs, preview);
             } else {
@@ -330,12 +307,16 @@ pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs, fa
         row.faults = row_faults;
         ways.push(row).expect("one row per offered name");
     }
-    WaysBatchAnswer {
-        ways: ways.into_boxed(),
-        faults: faults.into_boxed(),
-        past,
-        exits: offers::exit_views_from(method::exits(readable.as_slice())),
+    (ways.into_boxed(), offers::exit_views_from(method::exits(readable.as_slice())))
+}
+
+fn file_text<'a>(files: &[(&[u8], &'a [u8])], path: &[u8]) -> Option<&'a [u8]> {
+    for &(found, text) in files {
+        if found == path {
+            return Some(text);
+        }
     }
+    None
 }
 
 fn offered_file(offer: &[Box<[u8]>], path: &[u8]) -> bool {
@@ -347,10 +328,6 @@ fn offered_file(offer: &[Box<[u8]>], path: &[u8]) -> bool {
         }
     }
     false
-}
-
-fn way_name(path: &[u8]) -> Option<&[u8]> {
-    path.strip_prefix(b".temper/ways/")?.strip_suffix(b".toml")
 }
 
 fn fault_text(fault: &method::Fault) -> Box<[u8]> {

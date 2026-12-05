@@ -869,6 +869,24 @@ impl Joint {
     }
 
     pub(crate) fn offer_printed_link_with(&mut self, limits: client::Limits, config: &engine::Config) {
+        self.offer_printed_link_as(
+            limits,
+            config,
+            jig_domain_people::Identity {
+                key: temper_engine_domain_forge::user_key(1, 7_u64),
+                login: b"person".as_slice().into(),
+                name: b"Person".as_slice().into(),
+            },
+        );
+    }
+
+    /// Use a named person's printed link without replacing the engine.
+    pub fn offer_printed_link_as(
+        &mut self,
+        limits: client::Limits,
+        config: &engine::Config,
+        identity: jig_domain_people::Identity,
+    ) {
         for who in self.transport.clients() {
             if let Some(sign_in) = self.transport.sign_in(who) {
                 self.component.sign_out(who, sign_in);
@@ -884,11 +902,7 @@ impl Joint {
         self.component = crate::component::Composition::with_printed_link(
             config,
             limits.client.domain,
-            jig_domain_people::Identity {
-                key: temper_engine_domain_forge::user_key(1, 7_u64),
-                login: b"person".as_slice().into(),
-                name: b"Person".as_slice().into(),
-            },
+            identity,
             skein_lib::Secret::new(Box::new(PRINTED)),
         );
         self.pump_component();

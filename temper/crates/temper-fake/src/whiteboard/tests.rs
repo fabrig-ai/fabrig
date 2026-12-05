@@ -509,7 +509,7 @@ fn whiteboard_second_triager_wake_updates_now_without_starting_again() {
         (false, ""),
         (
             true,
-            "Note 31 revision 7: now\n#12: started the cursor jitter fix. #13 PDF export and #14 board sorting are left for you.\n",
+            "Note 31 revision 7: now\n#12: started the cursor jitter fix.\n#13 PDF export and #14 board sorting are left for you.\n",
         ),
     ] {
         if wake {

@@ -305,7 +305,6 @@ fn reads(root: &dyn Root) -> Option<&AllHome> {
         | crate::Address::Ask { .. }
         | crate::Address::NewChat
         | crate::Address::Chats { .. }
-        | crate::Address::Work { .. }
         | crate::Address::Told
         | crate::Address::Remembered
         | crate::Address::Members

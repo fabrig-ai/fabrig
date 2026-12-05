@@ -207,6 +207,9 @@ impl Chat {
                     return false;
                 }
                 copy.sync_changes(self.mode, &mut self.next, out);
+                if let Some(held) = copy.read.held() {
+                    self.views.copy_head(self.task, held.head, out);
+                }
                 true
             }
             Told::Page { handle, page } => {

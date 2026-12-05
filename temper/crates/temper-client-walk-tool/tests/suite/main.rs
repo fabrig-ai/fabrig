@@ -217,11 +217,11 @@ tui key enter
 tui see "report-format: text or table?"
 tui key paste "/new"
 tui key enter
-tui see "/needs"
+tui see "1 needs you \xc2\xb7 Tab"
 tui key tab
 tui see "Choose a report format: report-format"
 tui mark
-tui key paste "/needs"
+tui key down
 tui key enter
 tui see "Next"
 tui mark
@@ -290,10 +290,10 @@ tui mark
         ["01.html", "01.txt", "02.html", "02.txt", "03.html", "03.txt"]
     );
     let launchpad = String::from_utf8_lossy(&pages[Path::new("01.txt")]);
-    assert!(launchpad.contains("1 needs you · /needs"), "{launchpad}");
+    assert!(launchpad.contains("1 needs you · Tab"), "{launchpad}");
     let launchpad_html = String::from_utf8_lossy(&pages[Path::new("01.html")]);
     assert!(launchpad_html.contains("rel=\"next\" href=\"02.html\""), "{launchpad_html}");
-    assert!(!launchpad_html.contains("data-journey-key"), "the mark precedes typing /needs");
+    assert!(launchpad_html.contains("data-journey-key=\"down\" data-journey-next=\"02.html\""), "{launchpad_html}");
     let prompt = String::from_utf8_lossy(&pages[Path::new("02.txt")]);
     assert!(prompt.contains("report-format: text or table?"), "{prompt}");
     assert!(prompt.contains("suggests Text"), "{prompt}");
@@ -305,7 +305,7 @@ tui mark
     assert!(answered.contains("Nothing else needs you."), "{answered}");
     assert!(answered.contains("Needs you   Team"), "the tab no longer has a count: {answered}");
     assert!(answered.lines().any(|line| line.trim() == "Nothing needs you."), "the tab has no needs: {answered}");
-    assert!(!answered.contains("· /needs"), "{answered}");
+    assert!(!answered.contains("· Tab"), "{answered}");
     assert!(!String::from_utf8_lossy(&pages[Path::new("03.html")]).contains("data-journey-key"));
 }
 

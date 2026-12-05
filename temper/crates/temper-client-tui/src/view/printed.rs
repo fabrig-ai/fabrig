@@ -41,7 +41,7 @@ pub(crate) fn draw(b: &mut Builder, printed: &Printed, words: &Words) {
             text(b, Role::Paragraph, &words.view().say(Word::ViewFailed, &[Hole::Name(address.clone())]), None);
         }
         Printed::Drawn(view) => match view.as_ref() {
-            w::View::Way(_) => {}
+            w::View::Way(way) => print_way(b, way, words),
             w::View::Path(path) => print_path(b, path),
             w::View::Proposal(proposal) => {
                 b.open(Role::Group);
@@ -66,6 +66,22 @@ pub(crate) fn draw(b: &mut Builder, printed: &Printed, words: &Words) {
     }
     b.close();
 }
+fn print_way(b: &mut Builder, way: &w::WayView, words: &Words) {
+    b.open(Role::Group);
+    b.style(look::SPACED);
+    b.open(Role::Group);
+    b.open(Role::Paragraph);
+    text(b, Role::Text, &way.name, Some(look::NAME));
+    text(b, Role::Text, &words.view().way_suffix(way.current), Some(look::HINT));
+    b.close();
+    text(b, Role::Paragraph, &way.line, Some(look::HINT));
+    b.close();
+    b.open(Role::Group);
+    print_path(b, &way.path);
+    b.close();
+    b.close();
+}
+
 fn print_path(b: &mut Builder, path: &w::BranchPath) {
     for stop in &path.stops {
         let (mark, mark_style, word_style, indented) = match &stop.actor {

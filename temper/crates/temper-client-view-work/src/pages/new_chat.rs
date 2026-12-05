@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    pages::{Act, home::Repository},
+    pages::{Act, home},
 };
 
 /// Enter and Send share the model, playground and in-flight start readiness.
@@ -122,31 +122,19 @@ pub fn main(
 }
 
 fn repository_line(root: &Domain, project: Option<u32>, w: &Words) -> Box<[u8]> {
-    let repository = match project {
-        Some(project) => temper_client_domain::pages::home::repository(root, project),
-        None => Repository::None,
-    };
-    match repository {
-        Repository::In { owner, name } => w.say(Word::NewChatIn, &[Hole::Name(owner), Hole::Name(name)]),
-        Repository::Unknown
-        | Repository::Copying { .. }
-        | Repository::CopiesIn { .. }
-        | Repository::CopyOffer { .. }
-        | Repository::Add { .. }
-        | Repository::Adopting(_)
-        | Repository::Offer { .. }
-        | Repository::GitHub { .. }
-        | Repository::None => {
-            let name = match project {
-                Some(project) => match super::project_name(root.pages().me(root.client()), project) {
-                    Some(name) => name,
-                    None => w.say(Word::Project, &[Hole::Number(u64::from(project))]),
-                },
-                None => w.say(Word::ProjectPane, &[]),
-            };
-            w.say(Word::NewChatNoRepository, &[Hole::Name(name)])
-        }
+    if let Some(project) = project
+        && let Some((owner, name)) = home::chat_repository(root, project)
+    {
+        return w.say(Word::NewChatIn, &[Hole::Name(owner), Hole::Name(name)]);
     }
+    let name = match project {
+        Some(project) => match super::project_name(root.pages().me(root.client()), project) {
+            Some(name) => name,
+            None => w.say(Word::Project, &[Hole::Number(u64::from(project))]),
+        },
+        None => w.say(Word::ProjectPane, &[]),
+    };
+    w.say(Word::NewChatNoRepository, &[Hole::Name(name)])
 }
 
 fn composer(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, text_limit: u32) {

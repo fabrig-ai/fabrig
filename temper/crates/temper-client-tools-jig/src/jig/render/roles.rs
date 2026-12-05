@@ -144,7 +144,7 @@ fn list_text(tasks: &c::TaskPage, reading: &Reading, out: &mut Text) {
         out.put(b" \xc2\xb7 ");
         match selected(reading.pages.get(&slot(index))) {
             Some(now) => out.put(first_line(now.body.bytes())),
-            None => out.put(b"no Now yet"),
+            None => out.put(b"no status yet"),
         }
         out.put(b"\n");
     }
@@ -210,7 +210,7 @@ pub(crate) fn show(document: Printed, reading: &Reading, me: Option<&c::Me>, lim
         return document;
     }
     let Some(page) = page(read) else {
-        return super::failure(if report { b"report could not be read" } else { b"Now could not be read" }, json, 1);
+        return super::failure(if report { b"report could not be read" } else { b"status could not be read" }, json, 1);
     };
     let now = note(page, if report { b"report" } else { b"now" });
     let suffix = if json {
@@ -250,14 +250,14 @@ fn talk_text(talk: Option<c::Talk>, me: Option<&c::Me>, out: &mut Text) {
 }
 fn now_text(now: Option<&c::Note>, report: bool, out: &mut Text) {
     let Some(now) = now else {
-        out.put(if report { b"no report yet\n" } else { b"no Now yet\n" });
+        out.put(if report { b"no report yet\n" } else { b"no status yet\n" });
         return;
     };
-    out.put(if report { b"report: note " } else { b"Now: note " });
+    out.put(if report { b"report: note " } else { b"Status: note " });
     out.number(now.number);
     out.put(b" revision ");
     out.number(now.revision.value);
-    out.put(b" written ");
+    out.put(if report { b" written " } else { b" updated " });
     match now.changed {
         Some(at) => super::document::clock::deadline(at, out),
         None => out.put(b"unknown"),
@@ -268,7 +268,7 @@ fn now_text(now: Option<&c::Note>, report: bool, out: &mut Text) {
         out.put(b"\n");
     }
     if now.body.cut {
-        out.put(if report { b"report body cut; report it\n" } else { b"Now body cut; report it\n" });
+        out.put(if report { b"report body cut; report it\n" } else { b"status body cut; report it\n" });
     }
 }
 fn encode_now(now: Option<&c::Note>, out: &mut Encoder) {

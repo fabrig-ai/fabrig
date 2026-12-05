@@ -37,8 +37,6 @@ fn web_is_offered_only_on_a_running_fronts_pages() {
         ("chat", &chat, None, true),
         ("talk", &talk, None, true),
         ("place over home", &home, Some(Own::Ask), true),
-        ("place over chat", &chat, Some(Own::Tell), true),
-        ("place over talk", &talk, Some(Own::Tell), true),
         ("sign in", &signed_out, None, false),
     ] {
         let mut tui = front();

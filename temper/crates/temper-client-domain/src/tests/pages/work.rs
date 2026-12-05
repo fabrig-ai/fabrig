@@ -444,7 +444,7 @@ fn whole_project() -> Case {
     }
 }
 
-use crate::{Address, Domain, Event, Place, Request, WorkFilter, tests::fixtures as f};
+use crate::{Address, Domain, Event, Place, Request, tests::fixtures as f};
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
 use skein_lib::{Queue, Token};
 use temper_client_protocol_wire::{
@@ -1213,8 +1213,32 @@ fn row_part(bytes: Box<[u8]>) -> c::RowPart {
     c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes })
 }
 
-fn expansion() -> Fixture {
-    let mut f = Fixture::at(true, Address::Work { project: f::PROJECT, filter: WorkFilter::All });
+fn dashboard() -> Fixture {
+    let mut f = expansion_at(Address::Home { project: f::PROJECT });
+    let subject = crate::forge::status::watch(f::PROJECT, &work_limits().forge).unwrap();
+    let mut status_watch = None;
+    for request in &wire_requests(&f.out) {
+        if let Down::Open { watch, subject: opened, .. } = request
+            && *opened == subject
+        {
+            status_watch = Some(*watch);
+        }
+    }
+    let watch = status_watch.expect("Home watches status");
+    let mut document = f::status::document(3, 1, Some(2));
+    document.read = Some(200); // After the previous look and the brief, before the third landing.
+    document.read_main = 2;
+    f.up(Up::FamilyDelivered { watch, record: f::status::record(&document), digest: [0; 32] });
+    f.out = Queue::uncapped();
+    f
+}
+
+fn home_act(f: &mut Fixture, act: crate::pages::home::Act) -> Queue<Request> {
+    super::welcome::event(&mut f.root, Event::Act { action: crate::Action::Pages(crate::pages::Act::Home(act)) })
+}
+
+fn expansion_at(address: Address) -> Fixture {
+    let mut f = Fixture::at(true, address);
     f.panel();
     f.up(Up::WatchEnded { watch: f.needs, end: c::WatchEnd::NotAllowed });
     f.up(Up::FamilyDelivered {
@@ -1248,7 +1272,6 @@ fn expansion() -> Fixture {
         f.roots.unwrap(),
         &[milestone, piece(OPEN_GOAL, None), piece(OTHER_GOAL, None), piece(NESTED_GOAL, Some(OPEN_MILESTONE))],
     );
-    f.out = Queue::uncapped();
     f
 }
 
@@ -1381,9 +1404,9 @@ fn shown_tasks(fixture: &Fixture, task: u64) -> List<(u64, work::DirectTaskState
 }
 
 #[test]
-fn work_delegates_open_independently_and_merge_by_number() {
+fn dashboard_delegates_open_independently_and_merge_by_number() {
     use work::DirectTaskState::{Closed, Done, Landed, Running, Waiting};
-    let mut f = expansion();
+    let mut f = dashboard();
     open_goal(&mut f, OPEN_MILESTONE);
     assert!(f.root.pages().work_row_open(OPEN_MILESTONE));
     assert!(f.root.pages().work_direct_tasks(OPEN_MILESTONE).is_some());
@@ -1478,9 +1501,9 @@ fn work_delegates_open_independently_and_merge_by_number() {
 }
 
 #[test]
-fn work_removal_fences_the_old_delegate_answers() {
+fn dashboard_removal_fences_the_old_delegate_answers() {
     use work::DirectTaskState::Done;
-    let mut f = expansion();
+    let mut f = dashboard();
     let (old_watch, old_read) = open_goal(&mut f, OPEN_GOAL);
     f.live(old_watch, &[]);
     f.live(f.roots.unwrap(), &[piece(OTHER_GOAL, None)]);
@@ -1499,14 +1522,14 @@ fn work_removal_fences_the_old_delegate_answers() {
 }
 
 #[test]
-fn work_expansion_ends_at_address_and_identity_boundaries() {
+fn dashboard_expansion_ends_at_address_and_identity_boundaries() {
     enum Boundary {
         Leave,
         Project,
         Identity,
     }
     for boundary in [Boundary::Leave, Boundary::Project, Boundary::Identity] {
-        let mut f = expansion();
+        let mut f = dashboard();
         toggle(&mut f, f::PROJECT, OPEN_MILESTONE);
         let (watch, _) = open_goal(&mut f, OPEN_GOAL);
         f.live(watch, &[]);
@@ -1515,12 +1538,17 @@ fn work_expansion_ends_at_address_and_identity_boundaries() {
                 &mut f.root,
                 Event::Went { place: Place::Address(Address::Changes { project: f::PROJECT }) },
             ),
-            Boundary::Project => super::welcome::event(
-                &mut f.root,
-                Event::Went {
-                    place: Place::Address(Address::Work { project: OTHER_PROJECT, filter: WorkFilter::All }),
-                },
-            ),
+            Boundary::Project => {
+                let mut me = f.root.pages().me(f.root.client()).unwrap().clone();
+                let primary = me.projects.get(0).expect("first project").clone();
+                let other = c::MeProject { project: OTHER_PROJECT, ..primary.clone() };
+                me.projects = list(&[primary, other]);
+                super::welcome::deliver(&mut f.root, f.me, c::Delivery::Me(Box::new(me)));
+                super::welcome::event(
+                    &mut f.root,
+                    Event::Went { place: Place::Address(Address::Home { project: OTHER_PROJECT }) },
+                )
+            }
             Boundary::Identity => {
                 let mut me = f.root.pages().me(f.root.client()).unwrap().clone();
                 me.party.number += 1;
@@ -1534,6 +1562,35 @@ fn work_expansion_ends_at_address_and_identity_boundaries() {
 }
 
 #[test]
+fn brief_and_refresh_leave_dashboard_delegate_reads_closed() {
+    use crate::pages::home::{Act, Mode};
+    let mut f = dashboard();
+    let (milestone, _) = open_goal(&mut f, OPEN_MILESTONE);
+    let (goal, _) = open_goal(&mut f, OPEN_GOAL);
+    f.live(milestone, &[]);
+    f.live(goal, &[]);
+    let closed = wire_requests(&home_act(&mut f, Act::Choose(Mode::Brief)));
+    assert_eq!(closed.len(), 2);
+    for (watch, task) in [(milestone, OPEN_MILESTONE), (goal, OPEN_GOAL)] {
+        assert!(closed.as_slice().contains(&Down::Close { watch }));
+        assert!(!f.root.pages().work_row_open(task));
+        assert!(toggle(&mut f, f::PROJECT, task).is_empty(), "a Brief cannot open dashboard detail");
+    }
+    let refreshed = wire_requests(&home_act(&mut f, Act::Refresh));
+    let [Down::Save { .. }, Down::Send { request, .. }] = refreshed.as_slice() else {
+        panic!("Refresh keeps and sends one act, with no reads");
+    };
+    assert_eq!(
+        Some(request.clone()),
+        crate::forge::status::ask_act(f::PROJECT, w::LookAct::Refresh, &work_limits().forge)
+    );
+    home_act(&mut f, Act::Choose(Mode::Dashboard));
+    assert!(!f.root.pages().work_row_open(OPEN_MILESTONE) && !f.root.pages().work_row_open(OPEN_GOAL));
+    let (new, _) = open_goal(&mut f, OPEN_GOAL);
+    assert_ne!(new, goal);
+}
+
+#[test]
 fn folded_work_uses_whole_direct_progress_without_reads() {
     fn progress(f: &Fixture, task: u64) -> Option<work::Progress> {
         let flight = work::flight(&f.root, f::PROJECT).unwrap();
@@ -1544,7 +1601,7 @@ fn folded_work_uses_whole_direct_progress_without_reads() {
         }
         panic!("missing piece {task}");
     }
-    let mut f = expansion();
+    let mut f = dashboard();
     assert_eq!(progress(&f, OPEN_GOAL), Some(work::Progress { total: 7, done: 2, live: 3, waiting: 0 }));
     assert_eq!(progress(&f, OPEN_MILESTONE), Some(work::Progress { total: 9, done: 2, live: 2, waiting: 3 }));
     let mut no_children = piece(OPEN_GOAL, None);

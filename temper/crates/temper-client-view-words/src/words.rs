@@ -373,6 +373,8 @@ pub enum Word {
     ViewFailed,
     ViewPath,
     ViewRepositoryPath,
+    ViewWayCurrent,
+    ViewWayUnlanded,
     ViewBefore,
     ViewAfter,
     NightMode,
@@ -932,11 +934,8 @@ pub enum Word {
     WorkChangesFilter,
     WorkChatsFilter,
     WorkFlightSection,
-    WorkLandedSection,
-    WorkDayCount,
     WorkDaySection,
     WorkDayMore,
-    WorkDayNow,
     WorkNewest,
     WorkGoalTag,
     WorkChangeTag,
@@ -1341,8 +1340,6 @@ pub enum Word {
     HomeProgressDone,
     HomeGrouped,
     HomeBeingGrouped,
-    HomeLatest,
-    HomeLatestStarted,
     HomeUnpaid,
     HomeTryStopped,
     HomeLanding,
@@ -2608,10 +2605,11 @@ pub enum Word {
     CatalogueRestore,
     CatalogueLastExit,
     CatalogueChange,
-    CatalogueAsk,
+    CatalogueChangePrompt,
     CatalogueYourOwn,
     CatalogueDescribeLine,
     CatalogueDescribe,
+    CatalogueDescribePrompt,
     CatalogueGallery,
     CatalogueGalleryLine,
     CatalogueDefaults,
@@ -2758,7 +2756,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3330;
+const PHRASES: u32 = 3328;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2798,10 +2796,10 @@ const PHRASES: u32 = 3330;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6205;
+const SEGMENTS: u32 = 6201;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 77062;
-const ALL: [Word; 2566] = [
+const ENGLISH_BYTES: u32 = 77172;
+const ALL: [Word; 2564] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3123,6 +3121,8 @@ const ALL: [Word; 2566] = [
     Word::ViewFailed,
     Word::ViewPath,
     Word::ViewRepositoryPath,
+    Word::ViewWayCurrent,
+    Word::ViewWayUnlanded,
     Word::ViewBefore,
     Word::ViewAfter,
     Word::NightMode,
@@ -3674,11 +3674,8 @@ const ALL: [Word; 2566] = [
     Word::WorkChangesFilter,
     Word::WorkChatsFilter,
     Word::WorkFlightSection,
-    Word::WorkLandedSection,
-    Word::WorkDayCount,
     Word::WorkDaySection,
     Word::WorkDayMore,
-    Word::WorkDayNow,
     Word::WorkNewest,
     Word::WorkGoalTag,
     Word::WorkChangeTag,
@@ -4077,8 +4074,6 @@ const ALL: [Word; 2566] = [
     Word::HomeProgressDone,
     Word::HomeGrouped,
     Word::HomeBeingGrouped,
-    Word::HomeLatest,
-    Word::HomeLatestStarted,
     Word::HomeUnpaid,
     Word::HomeTryStopped,
     Word::HomeLanding,
@@ -5308,10 +5303,11 @@ const ALL: [Word; 2566] = [
     Word::CatalogueRestore,
     Word::CatalogueLastExit,
     Word::CatalogueChange,
-    Word::CatalogueAsk,
+    Word::CatalogueChangePrompt,
     Word::CatalogueYourOwn,
     Word::CatalogueDescribeLine,
     Word::CatalogueDescribe,
+    Word::CatalogueDescribePrompt,
     Word::CatalogueGallery,
     Word::CatalogueGalleryLine,
     Word::CatalogueDefaults,
@@ -5377,6 +5373,8 @@ impl Word {
             Self::ViewFailed => 4251,
             Self::ViewPath => 4254,
             Self::ViewRepositoryPath => 4255,
+            Self::ViewWayCurrent => 11470,
+            Self::ViewWayUnlanded => 11471,
             Self::ViewBefore => 4256,
             Self::ViewAfter => 4257,
             Self::NightMode => 4180,
@@ -6163,11 +6161,8 @@ impl Word {
             Self::WorkChangesFilter => 4662,
             Self::WorkChatsFilter => 4663,
             Self::WorkFlightSection => 4664,
-            Self::WorkLandedSection => 4666,
-            Self::WorkDayCount => 10416,
             Self::WorkDaySection => 10417,
             Self::WorkDayMore => 10418,
-            Self::WorkDayNow => 10419,
             Self::WorkNewest => 4667,
             Self::WorkGoalTag => 4669,
             Self::WorkChangeTag => 4670,
@@ -6694,8 +6689,6 @@ impl Word {
             Self::HomeProgressDone => 10242,
             Self::HomeGrouped => 10217,
             Self::HomeBeingGrouped => 10260,
-            Self::HomeLatest => 10218,
-            Self::HomeLatestStarted => 10219,
             Self::HomeUnpaid => 4540,
             Self::HomeTryStopped => 3876,
             Self::HomeLanding => 3625,
@@ -7919,10 +7912,11 @@ impl Word {
             Self::CatalogueRestore => 4573,
             Self::CatalogueLastExit => 4574,
             Self::CatalogueChange => 4575,
-            Self::CatalogueAsk => 4576,
+            Self::CatalogueChangePrompt => 4576,
             Self::CatalogueYourOwn => 4577,
             Self::CatalogueDescribeLine => 4578,
             Self::CatalogueDescribe => 4579,
+            Self::CatalogueDescribePrompt => 11460,
             Self::CatalogueGallery => 4580,
             Self::CatalogueGalleryLine => 4581,
             Self::CatalogueDefaults => 4582,
@@ -8689,6 +8683,12 @@ impl Words {
     pub const fn book(&self) -> &Phrasebook {
         &self.book
     }
+    /// The status after a way view's name, shared by the browser and the TUI.
+    #[must_use]
+    pub fn way_suffix(&self, current: bool) -> Box<[u8]> {
+        self.say(if current { Word::ViewWayCurrent } else { Word::ViewWayUnlanded }, &[])
+    }
+
     #[must_use]
     pub fn say(&self, word: Word, holes: &[Hole]) -> Box<[u8]> {
         self.book().say(self.language, word.id(self.connector), holes).expect("checked forge phrase").text
@@ -8822,6 +8822,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ViewRepositoryPath => (
             &[b"The way a change lands on ", b" in ", b""], &[Name, Name]
         ),
+        Word::ViewWayCurrent => (&[b" \xc2\xb7 as it runs now"], &[]),
+        Word::ViewWayUnlanded => (&[b" \xc2\xb7 not landed yet"], &[]),
         Word::ViewBefore => (&[b"Before"], &[]),
         Word::ViewAfter => (&[b"After"], &[]),
         Word::NightMode => (&[b"Night mode"], &[]),
@@ -9136,11 +9138,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkChangesFilter => (&[b"Changes \xc2\xb7 ", b""], &[Number]),
         Word::WorkChatsFilter => (&[b"Chats \xc2\xb7 ", b""], &[Number]),
         Word::WorkFlightSection => (&[b"In flight \xc2\xb7 ", b""], &[Number]),
-        Word::WorkLandedSection => (&[b"Landed this week \xc2\xb7 ", b""], &[Number]),
-        Word::WorkDayCount => (&[b"", b" landed in the last 24 hours"], &[Name]),
         Word::WorkDaySection => (&[b"Landed, last 24 h \xc2\xb7 ", b""], &[Number]),
         Word::WorkDayMore => (&[b"", b" more in the last 24 hours"], &[Number]),
-        Word::WorkDayNow => (&[b"now"], &[]),
         Word::WorkNewest => (&[b"what needs attention first, then newest started"], &[]),
         Word::WorkGoalTag => (&[b"goal"], &[]),
         Word::WorkChangeTag => (&[b"change"], &[]),
@@ -9619,10 +9618,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::CatalogueRestore => (&[b"Put back"], &[]),
         Word::CatalogueLastExit => (&[b"A chat needs at least one way to offer"], &[]),
         Word::CatalogueChange => (&[b"Change"], &[]),
-        Word::CatalogueAsk => (&[b"Help me change the ", b" way. Show its whole edited file in this chat's document and propose a change of its own."], &[Name]),
+        Word::CatalogueChangePrompt => (&[b"Help me change the ", b" way in .temper/. Show it to me as it runs now and as you change it."], &[Name]),
         Word::CatalogueYourOwn => (&[b"Your own"], &[]),
-        Word::CatalogueDescribeLine => (&[b"Describe how you want a kind of work to run. Ask temper knows every part a way is made of, and proposes its file."], &[]),
+        Word::CatalogueDescribeLine => (&[b"Describe how you want a kind of work to run. A chat in its own copy of ", b"/", b" writes its files, shows you the way, and offers the change for you to land."], &[Name, Name]),
         Word::CatalogueDescribe => (&[b"Describe a way"], &[]),
+        Word::CatalogueDescribePrompt => (&[b"Help me add a way of working to .temper/, and show it to me before it lands. Here is how I want work to run: "], &[]),
         Word::CatalogueGallery => (&[b"From the gallery"], &[]),
         Word::CatalogueGalleryLine => (&[b"ways shipped with temper; each can be changed after"], &[]),
         Word::CatalogueDefaults => (&[b"sets defaults"], &[]),
@@ -9944,8 +9944,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeProgressDone => (&[b"done"], &[]),
         Word::HomeGrouped => (&[b"Grouped by the status agent at ", b""], &[Name]),
         Word::HomeBeingGrouped => (&[b"Being grouped"], &[]),
-        Word::HomeLatest => (&[b"Latest"], &[]),
-        Word::HomeLatestStarted => (&[b"started ", b""], &[Name]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
         Word::HomeLanding => (&[b"Landing: "], &[]),
         Word::HomeChatsSentence => (&[b"A chat suits one change."], &[]),
@@ -10349,7 +10347,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ModelApiKey => (&[b"your API key"], &[]),
         Word::ModelEffort | Word::UpdateTime => (&[b"", b" \xc2\xb7 ", b""], &[Name, Name]),
         Word::WaitRefused => (&[b"Next run refused \xc2\xb7 ", b""], &[Name]),
-        Word::NowWritten => (&[b"Wrote its Now: "], &[]),
+        Word::NowWritten => (&[b"Updated its status: "], &[]),
         Word::TalkOpened => (&[b"Talk opened by party "], &[Number]),
         Word::TalkEnded => (&[b"Talk ended"], &[]),
         Word::TalkLapsed => (&[b"Talk lapsed"], &[]),
@@ -11023,7 +11021,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TeamAreasFrom => (&[b"These areas come from .temper/areas.toml at ", b": a landing changes them."], &[Name]),
         Word::TeamArea => (&[b"Area"], &[]),
         Word::TeamCovers => (&[b"What it covers"], &[]),
-        Word::TeamTheirNow => (&[b"Their Now"], &[]),
+        Word::TeamTheirNow => (&[b"Their status"], &[]),
         Word::TeamThisWeek => (&[b"This week"], &[]),
         Word::TeamAnythingElse => (&[b"Anything else"], &[]),
         Word::TeamFitsNone => (&[b"What fits none of these"], &[]),
@@ -11051,8 +11049,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TeamRolesCut => (&[b"Only the first 16 are shown."], &[]),
         Word::TeamSpend => (&[b"", b" of ", b""], &[Number, Number]),
         Word::TeamSince => (&[b"A standing role \xc2\xb7 since ", b" \xc2\xb7 started by ", b""], &[Name, Name]),
-        Word::TeamNowAt => (&[b"Its Now \xc2\xb7 written at ", b""], &[Name]),
-        Word::TeamNow => (&[b"Its Now"], &[]),
+        Word::TeamNowAt => (&[b"Status \xc2\xb7 updated at ", b""], &[Name]),
+        Word::TeamNow => (&[b"Status"], &[]),
         Word::TeamReportAt => (&[b"Its weekly report \xc2\xb7 written ", b""], &[Name]),
         Word::TeamReport => (&[b"Its weekly report"], &[]),
         Word::TeamFollows => (&[b"Follows"], &[]),
@@ -11064,7 +11062,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TeamStartedDeployment => (&[b"deployment ", b""], &[Number]),
         Word::TeamSessions => (&[b"Sessions this week"], &[]),
         Word::TeamSessionLine => (&[b"", b" \xc2\xb7 ", b""], &[Name, Name]),
-        Word::TeamSessionClosing => (&[b"Each session starts fresh from its rules, its Now and what woke it, and ends by writing its Now."], &[]),
+        Word::TeamSessionClosing => (&[b"Each session starts fresh from its rules, its status and what woke it, and ends by updating its status."], &[]),
         Word::TeamSessionRunning => (&[b"running"], &[]),
 
         Word::TeamKicker => (&[b"", b" \xc2\xb7 Team"], &[Name]),
@@ -11408,7 +11406,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TalkNote => (&[b"Talk with ", b" \xc2\xb7 it answers here, and the talk stays open until you leave or 30 minutes pass with nothing said."], &[Name]),
         Word::TalkTerminal => (&[b"Or in a terminal: temper ctl DIR role talk ", b" TEXT --key KEY"], &[Number]),
         Word::LeaveTalk => (&[b"Leave"], &[]),
-        Word::LeftTalk => (&[b"Left: its next session starts fresh from its Now."], &[]),
+        Word::LeftTalk => (&[b"Left: its next session starts fresh from its status."], &[]),
         Word::SteerNote => (&[b"Steer this task \xc2\xb7 words reach its live run at the next turn."], &[]),
         Word::Amend => (&[b"Amend"], &[]),
         Word::AmendTask => (&[b"Amend task ", b""], &[Number]),

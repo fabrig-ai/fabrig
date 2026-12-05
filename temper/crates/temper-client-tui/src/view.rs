@@ -708,7 +708,6 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 | Address::ConnectModel { .. }
                 | Address::Welcome { .. }
                 | Address::Task { .. }
-                | Address::Work { .. }
                 | Address::Goals { .. }
                 | Address::Waits { .. }
                 | Address::Tasks { .. }
@@ -1076,12 +1075,11 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
     for command in Command::ALL {
         let screen = match command {
             Command::Model | Command::Effort | Command::Speed => project && picker,
-            Command::Pause => chat,
+            Command::Pause | Command::New => chat,
             Command::Close => chat && (no_delegate || in_copy),
             Command::StartOver => chat && no_delegate && !in_copy,
-            Command::New | Command::Chats => project,
             Command::Help | Command::Exit => true,
-            Command::Draft | Command::Font | Command::Theme => false,
+            Command::Draft | Command::Chats | Command::Font | Command::Theme => false,
         };
         if screen && temper_client_view_parts::shared::offered(root, task, command) {
             commands.push(command).expect("at most Command::ALL commands");
@@ -1247,13 +1245,6 @@ fn page_address(root: &Domain, origin: &crate::Origin, page: &Address) -> Box<[u
         None => crate::origin::page(origin, b"/"),
     }
 }
-fn has_needs(root: &Domain) -> bool {
-    let Address::Home { project } = *root.pages().address() else { return false };
-    let Some(inbox) = root.pages().inbox() else { return false };
-    inbox.filter.project == Some(project)
-        && inbox.too_large(root.client()).is_none()
-        && !root.pages().needs().needs(inbox, root.forge().approvals()).is_empty()
-}
 /// The whole web address of the displayed focus (client/tui/pages/README.md).
 #[must_use]
 pub fn focus(view: &View) -> Option<&[u8]> {
@@ -1331,22 +1322,16 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         if web {
             commands.push(Own::Web).expect("web counted");
         }
-        commands.push(Own::Tell).expect("chat commands counted");
     } else if let Some(project) = root.pages().project() {
-        let no_list = root.pages().listing().is_none()
-            && temper_client_view_parts::shared::confirmation(root).is_none()
-            && !tui.quitting();
         for command in Own::ALL {
             let offered = match command {
-                Own::Ask | Own::Open | Own::Tell => true,
+                Own::Ask | Own::Open => true,
                 Own::Rename => rename_target(root, tui).is_some(),
                 Own::Close => picked_closable_chat(root, tui).is_some(),
                 Own::Talk => talk::available(root, project),
                 Own::Project => foot::lists::other_projects(root, tui).is_some(),
                 Own::Theme | Own::Waiting => false,
                 Own::Web => web,
-                Own::Brief => tui.place().is_none() && root.client().link().state != Link::OutOfDate,
-                Own::Needs => no_list && has_needs(root),
             };
             if offered {
                 commands.push(command).expect("at most Own::ALL commands");

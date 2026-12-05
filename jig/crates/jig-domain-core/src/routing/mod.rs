@@ -343,7 +343,8 @@ impl Core {
 #[derive(Hash, Debug)]
 pub(crate) enum NoteRoute {
     Deletion { project: u32 },
-    Call { to: ReplyTo, key: CallKey, records: Box<[u64]> },
+    Call { to: ReplyTo, key: CallKey, records: Box<[u64]>, is_now: bool },
+    CheckNow { to: ReplyTo, key: CallKey, write: Box<run::now::Write> },
     Person { request: Token },
     Brief { task: u64 },
     Preferences { task: u64 },

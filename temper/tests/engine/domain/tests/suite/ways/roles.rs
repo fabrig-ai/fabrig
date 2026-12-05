@@ -220,7 +220,7 @@ fn roles_append_live_standing_charters_once_and_no_follows() {
     assert_eq!(initial.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 4, 9, 13]);
     assert_eq!(initial[3].1, "Status agent");
     assert_eq!(initial[4].1, "Standing role");
-    assert_eq!(initial[4].2, "For each standing role: owns its work for the project's life and keeps its Now");
+    assert_eq!(initial[4].2, "For each standing role: owns its work for the project's life and keeps its status");
 
     cancel(&mut driver, session, 51, role);
     // Task number order is the opposite of charter order.

@@ -24,7 +24,6 @@ pub struct Parts {
     pub needs_you: bool,
     pub count: u32,
     pub cut: bool,
-    pub work: bool,
     pub team: bool,
     pub ask: bool,
     pub how: bool,
@@ -52,7 +51,6 @@ pub fn parts(facts: &Facts) -> Parts {
         needs_you: !facts.beginning,
         count: facts.needs,
         cut: facts.needs_cut,
-        work: !facts.beginning,
         team: !facts.beginning && (members || standing_roles),
         ask: facts.asking,
         how: true,
@@ -64,18 +62,16 @@ pub fn parts(facts: &Facts) -> Parts {
 /// (temper/docs/design/client/view-navigation.md, 1, On a phone). "Home" always
 /// shows, first; the others in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[expect(clippy::struct_excessive_bools, reason = "one switch per tab")]
+#[expect(clippy::struct_excessive_bools, reason = "tab visibility and the needs count cut are independent facts")]
 pub struct Tabs {
     /// "Needs", while the rail's "Needs you" shows.
     pub needs: bool,
     /// Its count, drawn after "Needs" while more than zero, and "+" while cut.
     pub count: u32,
     pub cut: bool,
-    /// "Work", while the rail's "Work" shows.
-    pub work: bool,
     /// "Ask", while the rail's "Ask temper" shows.
     pub ask: bool,
-    /// "Deployment", To begin's cut: while the rail's "Work" does not show.
+    /// "Deployment", while the rail is in To begin.
     pub deployment: bool,
 }
 
@@ -85,9 +81,8 @@ pub fn tabs(parts: &Parts) -> Tabs {
         needs: parts.needs_you,
         count: parts.count,
         cut: parts.cut,
-        work: parts.work,
         ask: parts.ask,
-        deployment: !parts.work,
+        deployment: parts.new == New::Chat,
     }
 }
 

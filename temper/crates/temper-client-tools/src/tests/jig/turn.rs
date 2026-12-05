@@ -22,6 +22,34 @@ fn a_large_page_turn_prints_its_read_call() {
         &fixtures::golden("activity_turn")));
 }
 #[test]
+fn activity_calls_a_now_write_a_status_update_in_text_only() {
+    use jig_client::contract as c;
+    use skein_lib::{List, Wall, bytes};
+
+    let line = c::Text::new(b"Waiting for CI".as_slice().into(), 512).expect("bounded headline");
+    let page = ReadResult::Value(ReadValue::Activity(Box::new(c::ActivityPage {
+        cut: false,
+        rows: List::from_boxed(Box::new([c::DecodedActivityLine {
+            source: Box::new(c::ActivityLine {
+                task: fixtures::TASK,
+                position: 1,
+                at: Wall::EPOCH,
+                line: c::Activity::NowWritten { attempt: 3, line },
+            }),
+            decoded: None,
+        }])),
+        before: None,
+        after: None,
+    })));
+    let printed = fixtures::read_answer(fixtures::ACTIVITY_CALL, page.clone());
+    assert_eq!(printed.status, 0);
+    assert!(bytes::find(&printed.stdout, b"Updated its status: Waiting for CI\n").is_some(), "{printed:?}");
+    let argv = fixtures::extended(fixtures::ACTIVITY_CALL, &["--json"]);
+    let printed = fixtures::read_answer(argv.as_slice(), page);
+    assert_eq!(printed.status, 0);
+    assert!(bytes::find(&printed.stdout, br#""now_written":{"attempt":3,"line":"Waiting for CI"}"#).is_some());
+}
+#[test]
 fn a_page_turn_that_fits_prints_whole() {
     // The supplied answer kind adds no words to the text form.
     let printed = fixtures::read_answer(fixtures::ACTIVITY_CALL, activity_with_turn(fixtures::turn_call(None)));

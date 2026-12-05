@@ -92,19 +92,26 @@ fn how_work_runs_fits_the_phone_column() {
 }
 
 #[test]
-fn catalogue_names_ellipsize_beside_and_above_the_pane() {
+fn catalogue_tabs_wrap_above_the_pane_at_every_width() {
     let layout = ".temper-catalogue-layout";
-    let columns = "grid-template-columns";
-    assert_eq!(property_values(layout, columns), ["260px minmax(0, 1fr)", "minmax(0, 1fr)"]);
-    let narrow = media_blocks("@container (width < 884px)")
-        .into_iter()
-        .find(|body| body.contains(layout))
-        .expect("catalogue stacks by available width");
-    assert_eq!(property_values_in(narrow, layout, columns), ["minmax(0, 1fr)"]);
-    assert_eq!(property_values(".temper-catalogue-tabs", columns), ["minmax(0, 1fr)"]);
+    assert_eq!(property_values(layout, "display"), ["grid"]);
+    assert_eq!(property_values(layout, "grid-template-columns"), ["minmax(0, 1fr)"]);
+    assert_eq!(property_values(layout, "gap"), ["10px"]);
+    let tabs = ".temper-catalogue-tabs";
+    assert_eq!(property_values(tabs, "display"), ["flex"]);
+    assert_eq!(property_values(tabs, "flex-wrap"), ["wrap"]);
+    assert_eq!(property_values(tabs, "gap"), ["4px"]);
+}
+
+#[test]
+fn catalogue_names_ellipsize_without_hiding_the_removed_pill() {
+    let slot = ".temper-catalogue-tabs > *";
+    assert_eq!(property_values(slot, "min-width"), ["0"]);
+    assert_eq!(property_values(slot, "max-width"), ["100%"]);
     for (property, value) in [
         ("display", "block"),
         ("min-width", "0"),
+        ("padding", "6px 14px"),
         ("white-space", "nowrap"),
         ("overflow", "hidden"),
         ("text-overflow", "ellipsis"),
@@ -118,6 +125,35 @@ fn catalogue_names_ellipsize_beside_and_above_the_pane() {
     let pill = ".temper-catalogue-tab > .temper-catalogue-pill";
     assert_eq!(property_values(pill, "position"), ["absolute"]);
     assert_eq!(property_values(pill, "inset-inline-end"), ["12px"]);
+}
+
+#[test]
+fn the_selected_catalogue_tab_and_pane_share_the_hover_fill() {
+    for selector in [".temper-catalogue-tab:hover", ".temper-catalogue-selected", ".temper-catalogue-pane"] {
+        assert_eq!(property_values(selector, "background"), ["var(--gf-hover)"], "{selector}");
+    }
+}
+
+#[test]
+fn ways_rail_has_a_bundled_plex_mono_semibold_face() {
+    const FAMILY: &str = "font-family: 'IBM Plex Mono';";
+    const SEMIBOLD: &[u8] = include_bytes!("../../files/fonts/ibm-plex-mono-latin-600-normal.woff2");
+    // The pinned @fontsource 5.0.8 asset (files/fonts/README.txt).
+    const SEMIBOLD_BYTES: usize = 15_704;
+    assert!(
+        media_blocks("@font-face").windows(2).any(|faces| {
+            let [medium, semibold] = faces else { return false };
+            medium.contains(FAMILY)
+                && medium.contains("font-weight: 500;")
+                && semibold.contains(FAMILY)
+                && semibold.contains("font-style: normal;")
+                && semibold.contains("font-weight: 600;")
+                && semibold.contains("src: url(files/fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2');")
+        }),
+        "the local normal 600 face follows Plex Mono 500"
+    );
+    assert_eq!(SEMIBOLD.len(), SEMIBOLD_BYTES);
+    assert!(SEMIBOLD.starts_with(b"wOF2"));
 }
 
 #[test]
@@ -352,8 +388,8 @@ fn each_phone_target_stands_44_pixels() {
         "#app > :is(.temper-home, .temper-needs) .temper-answered-undo::after",
         "#app > .temper-need-detail .temper-tasks-detail-body > .temper-work-kicker::after",
         "#app > .temper-work-page .temper-work-chip::after",
-        "#app > .temper-work-page button.temper-flight-tag::after",
-        "#app > .temper-work-page .temper-work-section-head > a::after",
+        "#app > .temper-home .temper-home-list button.temper-flight-tag::after",
+        "#app > .temper-home .temper-home-list .temper-work-section-head > a::after",
         "#app > .temper-settings .temper-settings-row :is(button, a)",
     ] {
         assert!(
@@ -512,7 +548,7 @@ fn phone_tell_rules_keep_the_controls_usable() {
 
 #[test]
 fn home_modes_share_kept_cells_and_the_switch_draws_in_ink() {
-    let cell = ":is(.temper-home-top-states, .temper-home-area, .temper-home-list)";
+    let cell = ":is(.temper-home-top-states, .temper-home-area)";
     assert_eq!(property_values(cell, "display"), ["grid"]);
     assert_eq!(property_values(&format!("{cell} > *"), "grid-area"), ["1 / 1"]);
     assert_eq!(property_values(".temper-home-hidden", "visibility"), ["hidden"]);
@@ -566,7 +602,7 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
         property_values_in(body, wide_only, "display") == ["none"]
             && property_values_in(body, narrow_only, "display") == ["block"]
     }));
-    let tile = ".temper-home-tiles > a";
+    let tile = ".temper-home-tiles .temper-home-tile";
     for (property, value) in [
         ("display", "flex"),
         ("flex-direction", "column"),
@@ -664,7 +700,7 @@ fn dashboard_tiles_use_semantic_selectors() {
 
 #[test]
 fn dashboard_work_styles_its_states_without_borrowing_kind_marks_or_geometry() {
-    let accent = ".temper-home-tiles > a.temper-home-tile-work-accent";
+    let accent = ".temper-home-tiles .temper-home-tile-work-accent";
     assert_eq!(property_values(accent, "border-color"), ["var(--gf-signal-line)"]);
     for child in ["label", "number"] {
         let selector = format!(".temper-home-tile-work-accent > .temper-home-tile-{child}");
@@ -794,26 +830,17 @@ fn dashboard_fits_both_full_cuts_in_the_stock_tiles() {
 }
 
 #[test]
-fn latest_rows_keep_three_columns_and_the_empty_row_rhythm() {
-    let row = ".temper-home-latest-row";
-    assert_eq!(property_values(row, "display"), ["grid"]);
-    assert_eq!(property_values(row, "grid-template-columns"), ["1em minmax(0, 1fr) auto"]);
+fn home_lists_use_the_shown_content_height() {
+    let list = ".temper-home-list";
+    assert_eq!(property_values(list, "display"), ["flex"]);
+    assert_eq!(property_values(list, "flex-direction"), ["column"]);
+    assert_eq!(property_values(list, "gap"), ["60px", "32px"]);
+    for property in ["block-size", "min-block-size", "grid-template-rows"] {
+        assert!(property_values(list, property).is_empty(), "the shown rows size the list: {property}");
+    }
     let empty = ".temper-home-empty-row";
-    for selector in [row, empty] {
-        assert_eq!(property_values(selector, "min-block-size"), ["39px", "52px"], "{selector}");
-    }
-    assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
-    assert!(property_values(empty, "border-bottom").is_empty(), "empty rows are unruled");
-    for (property, value) in [("white-space", "nowrap"), ("overflow", "hidden"), ("text-overflow", "ellipsis")] {
-        assert_eq!(property_values(".temper-home-latest-name", property), [value]);
-    }
-    let time = ".temper-home-latest-time";
-    assert_eq!(property_values(time, "white-space"), ["nowrap"]);
-    assert_eq!(property_values(time, "min-inline-size"), ["13ch"]); // "started 18:07"
-    assert!(property_values(time, "inline-size").is_empty(), "the time can widen");
-    assert_eq!(property_values(time, "font"), ["12px/1.5 var(--gf-mono)"]);
-    assert_eq!(property_values(time, "color"), ["var(--gf-muted)"]);
-    assert_eq!(property_values(".temper-home-latest-landed", "color"), ["var(--gf-good)"]);
+    assert_eq!(property_values(empty, "min-block-size"), ["39px", "52px"]);
+    assert!(property_values(empty, "border-bottom").is_empty(), "empty Progress rows are unruled");
 }
 
 #[test]
@@ -974,7 +1001,30 @@ fn settings_rail_hides_on_phones_and_leaves_a_whole_trail_without_motion() {
 }
 
 #[test]
-fn phone_keeps_the_work_landing_chart_time_and_title_but_hides_the_suffix_and_commit() {
+fn phone_way_views_show_only_the_readable_stop_list() {
+    let phone = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .find(|body| body.contains(".temper-way-rail {"))
+        .expect("the ways rail phone cut");
+    assert_eq!(property_values_in(phone, ".temper-view .temper-way-rail", "display"), ["block"]);
+    for selector in [".temper-view .temper-way-rail-figure > svg", ".temper-view .temper-way-rail-key"] {
+        assert_eq!(property_values_in(phone, selector, "display"), ["none"]);
+    }
+    let list = ".temper-view .temper-way-rail-figure[data-drawn] > .temper-way-rail-stops";
+    for (property, value) in [
+        ("position", "static"),
+        ("width", "auto"),
+        ("height", "auto"),
+        ("overflow", "visible"),
+        ("clip-path", "none"),
+        ("white-space", "normal"),
+    ] {
+        assert_eq!(property_values_in(phone, list, property), [value], "{property}");
+    }
+}
+
+#[test]
+fn phone_keeps_the_dashboard_landing_time_and_title_but_hides_the_suffix_and_commit() {
     let phone = media_blocks("@media (width < 760px)")
         .into_iter()
         .find(|body| body.contains(".temper-work-day-row"))
@@ -983,13 +1033,9 @@ fn phone_keeps_the_work_landing_chart_time_and_title_but_hides_the_suffix_and_co
     for suffix in [".temper-work-day-inside", ".temper-work-day-commit"] {
         assert_eq!(property_values_in(phone, suffix, "display"), ["none"]);
     }
-    for kept in [".temper-work-day-chart", ".temper-work-day-hours", ".temper-work-day-time", ".temper-work-day-title"]
-    {
+    for kept in [".temper-work-day-time", ".temper-work-day-title"] {
         assert!(!property_values_in(phone, kept, "display").contains(&"none"));
     }
-    assert_eq!(property_values(".temper-work-day-hours", "grid-template-columns"), ["repeat(24, minmax(0, 1fr))"]);
-    assert_eq!(property_values(".temper-work-day-hours", "block-size"), ["36px"]);
-    assert_eq!(property_values(".temper-work-day-hour::before", "min-block-size"), ["2px"]);
 }
 
 #[test]

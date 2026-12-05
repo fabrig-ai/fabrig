@@ -1,8 +1,8 @@
-//! The whole story's Work and Deployment deliveries (temper/docs/design/client/web/gallery.md, 2).
+//! The whole story's Dashboard and Deployment deliveries (temper/docs/design/client/web/gallery-project-states.md, 1).
 use super::{Reference, Then, answer, base_frame, base_task, c, deliver, doc, step};
 use jig_client::{Down, Readable, Up, Watchable};
 use skein_lib::{List, Queue, Token, Wall};
-use temper_client_domain::{Address, Domain, Event, Place, Request, WorkFilter};
+use temper_client_domain::{Action, Address, Domain, Event, Place, Request, pages::Act};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 pub(super) const NOW: Wall = Wall::from_nanos(1_794_123_120_000_000_000);
@@ -29,14 +29,16 @@ impl Work {
 pub(super) fn world(name: &str, address: Address) -> Domain {
     let work = Work::of(name);
     // Deployment and the across-project page retain the project opened before them.
-    let start = Address::Work { project: 1, filter: WorkFilter::All };
-    let (mut root, mut out) = super::started(start.clone());
+    let start = Address::Home { project: 1 };
+    let (mut root, mut out) = super::started(start);
     deliver(&mut root, Token::new(0), c::Delivery::Me(Box::new(frame(work, name))), &mut out);
     settle(&mut root, &mut out, work, name);
-    if address != start {
-        step(&mut root, Event::Went { place: Place::Address(address) }, &mut out);
-        settle(&mut root, &mut out, work, name);
-    }
+    let event = match address {
+        Address::Home { project } => Event::Act { action: Action::Pages(Act::OpenDashboard { project }) },
+        address => Event::Went { place: Place::Address(address) },
+    };
+    step(&mut root, event, &mut out);
+    settle(&mut root, &mut out, work, name);
     root
 }
 fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
@@ -58,6 +60,7 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
                             more: false,
                         })))
                     }
+                    c::Subject::Summary { .. } => Some(c::Delivery::Summary(summary(work))),
                     c::Subject::Inbox { .. } => Some(c::Delivery::Inbox(Box::new(inbox(name)))),
                     c::Subject::Settings => Some(c::Delivery::Settings(Box::new(c::SettingsDocument {
                         newest: 0,
@@ -130,12 +133,14 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
             }
         }
     }
-    assert!(out.is_empty(), "rail, Work and Deployment sample settled");
+    assert!(out.is_empty(), "rail, Dashboard and Deployment sample settled");
 }
 fn watch_family(root: &mut Domain, watch: Token, record: &jig_client::Family, work: Work, out: &mut Queue<Request>) {
     let decoded = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("gallery watch");
     if let w::Watch::Changes(_) = &decoded.watch {
         family(root, watch, wire::changes_panel(&changes(work)), out);
+    } else if let w::Watch::Status(status) = &decoded.watch {
+        family(root, watch, wire::project_status(&project_status(work, status.project)), out);
     } else if let w::Watch::Ways(ways) = &decoded.watch {
         let panel = temper_fixtures::client_documents::offered_ways(ways.project, &[b"goal", b"change"]);
         family(root, watch, wire::ways_panel(&panel), out);
@@ -235,6 +240,45 @@ fn frame(work: Work, name: &str) -> c::Me {
     }
     me
 }
+fn summary(work: Work) -> c::ProjectSummary {
+    let mut summary = super::empty_summary();
+    let (count, waiting) = match work {
+        Work::Whole => (3, 2),
+        Work::Pair => (2, 1),
+        Work::Empty => return summary,
+    };
+    summary.names = List::from_boxed(Box::new([c::SummaryName { name: b"agent".as_slice().into(), count, mark: 0 }]));
+    summary.waiting = waiting;
+    summary
+}
+
+fn project_status(work: Work, project: u32) -> w::ProjectStatus {
+    let panel = changes(work);
+    let landed = u64::from(panel.landed_default.len());
+    let last_main = panel.landed_default.iter().map(|row| row.at).max();
+    w::ProjectStatus {
+        project,
+        landed,
+        main: landed,
+        seen: 0,
+        seen_main: 0,
+        queued: panel.queues.get(0).map_or(0, |queue| queue.waiting),
+        red: false,
+        previous: Some(at(-540).as_nanos()),
+        last_landed: last_main,
+        last_main,
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: List::with_capacity(0),
+        writing_since: None,
+        brief_deferred: false,
+        brief: None,
+        branch: panel.landing,
+        unpaid: false,
+    }
+}
+
 const REPORTS: [(u64, &str, &str, u32, u32, u64, u64); 2] = [
     (
         80,
@@ -412,8 +456,8 @@ fn changes(work: Work) -> w::ChangesPanel {
         }
         queues
             .push(w::ChangesQueue {
-                waiting: 0,
-                home: false,
+                waiting: changes.len(),
+                home: true,
                 way: w::Way::Queue,
                 in_flight: None,
                 repository: b"work/project".as_slice().into(),

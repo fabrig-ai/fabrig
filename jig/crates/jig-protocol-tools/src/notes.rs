@@ -55,6 +55,10 @@ pub(crate) fn new(value: Node<'_>) -> Result<Op, Problem> {
         Some(value) => numbers(value, b"records")?.into_boxed(),
         None => Box::new([]),
     };
+    let headline = match value.field(b"headline")? {
+        Some(value) => Some(value.text()?),
+        None => None,
+    };
     let entry = notes::New {
         name,
         scope: scope(value.required(b"scope")?)?,
@@ -64,8 +68,10 @@ pub(crate) fn new(value: Node<'_>) -> Result<Op, Problem> {
         author: notes::Author::Task { task: 0, attempt: 0 },
     };
     Ok(match range {
-        Some(range) => Op::NoteLines { entry, recalled: recalled.expect("range names its revision"), range, records },
-        None => Op::Note { entry, recalled, records },
+        Some(range) => {
+            Op::NoteLines { entry, headline, recalled: recalled.expect("range names its revision"), range, records }
+        }
+        None => Op::Note { entry, headline, recalled, records },
     })
 }
 

@@ -12,7 +12,7 @@ use temper_client_domain::{
     },
 };
 
-pub(super) struct Rows<'a> {
+pub(in crate::pages) struct Rows<'a> {
     pub root: &'a Domain,
     pub words: &'a Words,
     pub bindings: &'a mut Bindings,

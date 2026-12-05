@@ -909,7 +909,7 @@ fn append(out: &mut Queue<Request>, mut more: Queue<Request>) {
         out.push(request);
     }
 }
-fn accounts(usable: bool) -> c::Accounts {
+pub(super) fn accounts(usable: bool) -> c::Accounts {
     let mut accounts = List::with_capacity(1);
     if usable {
         accounts

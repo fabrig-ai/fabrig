@@ -1,5 +1,14 @@
 //! The shell's focus and caret (skein/docs/design/ui/screen.md, 5.4).
 
+/// A keyed body's item and the row shown within it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Anchor {
+    pub(crate) key: skein_ui::Key,
+    pub(crate) offset: u32,
+    // A changed scroll is a new request, not the place from the last frame.
+    pub(crate) scroll: u32,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Focus {
     pub node: Option<skein_ui::NodeId>,
@@ -7,6 +16,8 @@ pub struct Focus {
     pub caret: u32,
     /// The body's first content row shown, below the pinned row when present.
     pub scroll: u32,
+    /// The place held by the last frame while not following the end.
+    pub anchor: Option<Anchor>,
     /// The last focus request honoured.
     pub honoured: u64,
     /// The options menu's active item while its field keeps the focus.

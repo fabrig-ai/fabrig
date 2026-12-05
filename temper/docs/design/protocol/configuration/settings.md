@@ -300,13 +300,13 @@ settings, changed as any setting is.
   the reader may change the project's settings, and the ways the project
   offers and the gallery's entries, each with its path
   (`../../domain/forge/change/branch-path.md`, 2.1, *A way offered*).
-- **`way NAME`,** the address that drew a preset by its name
-  (`../../client/pages/chat/conversation.md`, *The addresses*), is
-  retired: the engine serves it no more, refusing it as an address it
-  doesn't serve, and Ask temper's instructions name it no more. Its
-  view's variant stays declared on the wire, sent by nothing, since a
-  variant has no tombstone (skein's `docs/design/data/codec/README.md`,
-  3).
+- **`way NAME`** draws no preset: it names a way the project offers, as
+  it runs now, and `way NAME tN` one a chat's copy holds
+  (`../../client/pages/chat/conversation.md`, *The addresses*;
+  `../../domain/copies/ways.md`, 4). Its view's variant stayed declared
+  on the wire while nothing sent it, since a variant has no tombstone
+  (skein's `docs/design/data/codec/README.md`, 3), and carries their
+  answers.
 - **A project whose `.temper/` names no classes** has Agents review's
   table, the stock's (`../../domain/forge/attention.md`, 6), no longer
   named for a preset. A table no reader but a preset's needs goes with

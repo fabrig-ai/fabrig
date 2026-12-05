@@ -28,7 +28,7 @@ fn bare_words_list_only_enabled_matching_commands() {
     let mut talk = list_home();
     let mut speed = super::super::commands::launchpad_with_speeds();
     for (root, value, names) in [
-        (&mut talk, b"t".as_slice(), [b"/talk".as_slice(), b"/tell", b"/theme"].as_slice()),
+        (&mut talk, b"t".as_slice(), [b"/talk".as_slice(), b"/theme"].as_slice()),
         (&mut speed, b"sp".as_slice(), [b"/speed".as_slice()].as_slice()),
     ] {
         let view = with_words(root, value);
@@ -69,14 +69,12 @@ fn nonmatching_or_whitespace_words_leave_the_quiet_line() {
 #[test]
 fn slash_prefix_keeps_all_offered_rows_in_place() {
     let view = with_words(&mut list_home(), b"/t");
-    let names = [
-        "/talk", "/ask", "/new", "/chats", "/project", "/brief", "/needs", "/open", "/tell", "/theme", "/help", "/quit",
-    ];
+    let names = ["/talk", "/ask", "/project", "/open", "/theme", "/help", "/quit"];
     let mut rows = commands(&view);
     for name in names {
         let item = rows.next().expect("all offered commands stay in place");
         assert_eq!(item.name.as_deref(), Some(name.as_bytes()));
-        let matching = ["/talk", "/tell", "/theme"].contains(&name);
+        let matching = ["/talk", "/theme"].contains(&name);
         assert_eq!(item.styles.as_slice(), [if matching { look::COMMAND } else { look::FAINT }]);
         assert_eq!(item.states.as_slice().contains(&State::Disabled), !matching);
     }

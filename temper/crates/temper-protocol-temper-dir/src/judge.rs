@@ -27,15 +27,7 @@ pub fn judge_files_with_omissions(
 ) -> (Verdict, Set<Box<[u8]>>) {
     let reading = Reading::from_files(files);
     let below = Reading::from_files(laid_on);
-    let (verdict, omitted) = reading.judge_report(
-        Home::Here,
-        deployment,
-        way_faults,
-        reading.ci_faults(),
-        Some(&below),
-        Report::tracking_omissions(),
-    );
-    (verdict, omitted.expect("this report tracks omitted fault paths"))
+    reading.judge_with_omissions(Home::Here, deployment, way_faults, reading.ci_format_faults(), Some(&below))
 }
 
 impl Reading {
@@ -55,10 +47,12 @@ impl Reading {
         faults: &[Fault],
         laid_on: Option<&Reading>,
     ) -> Verdict {
-        self.judge_with_ci_faults(home, deployment, faults, self.ci_faults(), laid_on)
+        self.judge_with_ci_faults(home, deployment, faults, self.ci_format_faults(), laid_on)
     }
 
-    fn ci_faults(&self) -> Box<[Fault]> {
+    /// Format faults for a whole CI file that did not parse.
+    #[must_use]
+    pub fn ci_format_faults(&self) -> Box<[Fault]> {
         let ci = if self.ci_tree.is_none() { self.ci() } else { None };
         match ci {
             Some(bytes) => read_ci(bytes).err().unwrap_or_default(),
@@ -80,6 +74,21 @@ impl Reading {
         self.judge_report(home, deployment, faults, ci_faults, laid_on, Report::bounded()).0
     }
 
+    /// Give the same verdict, also naming the paths of faults beyond its first sixteen.
+    #[must_use]
+    pub fn judge_with_omissions(
+        &self,
+        home: Home,
+        deployment: &DeploymentCharters,
+        faults: &[Fault],
+        ci_faults: Box<[Fault]>,
+        laid_on: Option<&Reading>,
+    ) -> (Verdict, Set<Box<[u8]>>) {
+        let (verdict, omitted) =
+            self.judge_report(home, deployment, faults, ci_faults, laid_on, Report::tracking_omissions());
+        (verdict, omitted.expect("this report tracks omitted fault paths"))
+    }
+
     fn judge_report(
         &self,
         home: Home,
@@ -96,6 +105,7 @@ impl Reading {
         let mut charters = 0_u32;
         for (path, entry) in &self.entries {
             match entry {
+                Kept::File { held: Held::Missing, .. } => {}
                 Kept::File { kind: Format::Charter, .. } => charters = charters.saturating_add(1),
                 Kept::Fault(why) => report.add(path, 0, why.clone()),
                 Kept::Directory { cut: true, .. } => report.add(path, 0, cut_words()),
@@ -109,7 +119,7 @@ impl Reading {
         let mut missing_landing = false;
         for (path, entry) in &self.entries {
             match entry {
-                Kept::File { held: Held::Cut, .. } => report.add(path, 0, cut_words()),
+                Kept::File { held: Held::Cut(_), .. } => report.add(path, 0, cut_words()),
                 Kept::File { kind, held: Held::Bytes(body) } => match kind {
                     Format::Offers => missing_landing = way_judgement::check_ways(self, body, deployment, &mut report),
                     Format::Way => {
@@ -138,13 +148,14 @@ impl Reading {
                         }
                     }
                 },
-                Kept::File { held: Held::Pending | Held::OverBudget, .. } | Kept::Directory { .. } | Kept::Fault(_) => {
-                }
+                Kept::File { held: Held::Pending | Held::OverBudget | Held::Missing, .. }
+                | Kept::Directory { .. }
+                | Kept::Fault(_) => {}
             }
         }
         charter::check_count(charters, deployment, &mut report);
         for path in METHOD {
-            if self.entries.contains_key(path)
+            if self.has_entry(path)
                 && let Some(why) = home_words(&home, path)
             {
                 report.add(path, 0, why);
@@ -152,7 +163,7 @@ impl Reading {
         }
         let omitted = report.take_omissions();
         let (faults, more) = report.into_parts();
-        (Verdict { method: self.has_method(), ci: self.entries.contains_key(CI_TOML), faults, more }, omitted)
+        (Verdict { method: self.has_method(), ci: self.has_entry(CI_TOML), faults, more }, omitted)
     }
 }
 

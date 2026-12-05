@@ -40,7 +40,6 @@ pub enum Address {
     Ask { project: u32 },
     Tell { project: u32 },
     Adopt { project: u32 },
-    Work { project: u32, filter: WorkFilter },
     Members,
     Remembered,
     Told,
@@ -58,7 +57,6 @@ impl Address {
     pub const fn project(&self) -> Option<u32> {
         match self {
             Self::Home { project }
-            | Self::Work { project, .. }
             | Self::Tasks { project, .. }
             | Self::Goals { project, .. }
             | Self::Waits { project, .. }
@@ -98,20 +96,42 @@ impl Address {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProjectPage {
     Home,
-    Inbox { kind: Option<Kind>, goal: Option<u64>, detail: Option<InboxDetail> },
-    Work,
-    Tasks { task: Option<u64>, view: TasksView, raw: bool },
-    Goals { filter: GoalsFilter },
-    Waits { filter: WaitsFilter },
-    Team { role: Option<u64> },
-    Talk { task: u64 },
+    /// A link's entry hint, not a separate page address.
+    Dashboard,
+    Inbox {
+        kind: Option<Kind>,
+        goal: Option<u64>,
+        detail: Option<InboxDetail>,
+    },
+    Tasks {
+        task: Option<u64>,
+        view: TasksView,
+        raw: bool,
+    },
+    Goals {
+        filter: GoalsFilter,
+    },
+    Waits {
+        filter: WaitsFilter,
+    },
+    Team {
+        role: Option<u64>,
+    },
+    Talk {
+        task: u64,
+    },
     Changes,
     Settings,
     Repositories,
     Models,
     Builders,
-    Role { charter: u32 },
-    Rule { kind: u32, number: u32 },
+    Role {
+        charter: u32,
+    },
+    Rule {
+        kind: u32,
+        number: u32,
+    },
     Ask,
     Tell,
     Adopt,
@@ -121,7 +141,7 @@ impl ProjectPage {
     #[must_use]
     pub fn at(self, project: u32) -> Option<Address> {
         Some(match self {
-            Self::Home => Address::Home { project },
+            Self::Home | Self::Dashboard => Address::Home { project },
             Self::Inbox { kind, goal, detail } => {
                 let filter = Filter { project: Some(project), kind, goal };
                 match detail {
@@ -129,7 +149,6 @@ impl ProjectPage {
                     Some(detail) => Address::InboxDetail { filter, detail: detail.within(filter.project)? },
                 }
             }
-            Self::Work => Address::Work { project, filter: WorkFilter::All },
             Self::Tasks { task, view, raw } => Address::Tasks { project, task, view, raw },
             Self::Goals { filter } => Address::Goals { project, filter },
             Self::Waits { filter } => Address::Waits { project, filter },
@@ -205,11 +224,6 @@ pub enum GoalsFilter {
     Needs,
     Live,
     Ended,
-}
-/// Work's own filters; Goals and Changes have their own addresses (temper/docs/design/client/web/addresses.md, 1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WorkFilter {
-    All,
 }
 /// A project's live waits (temper/docs/design/client/pages/waits.md, 1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -299,7 +313,6 @@ pub fn print(address: &Address, me: Option<&Me>) -> Option<Box<[u8]>> {
         Address::Task { task } => concat(&[b"/tasks/", Decimal::of(*task).as_bytes()]),
         Address::Talk { task, .. } => concat(&[b"/", name, b"/talk/", Decimal::of(*task).as_bytes()]),
         Address::Home { .. } => concat(&[b"/", name]),
-        Address::Work { .. } => concat(&[b"/", name, b"/work"]),
         Address::Tasks { task, view, raw, .. } => tasks::print(name, *task, view, *raw),
         Address::Goals { filter, .. } => {
             let query = match filter {
@@ -351,6 +364,15 @@ fn name_in_shape(name: &[u8]) -> bool {
         Ok(name) => name_rule(name, &[]).is_none(),
         Err(_) => false,
     }
+}
+
+const DASHBOARD_FIELD: &[u8] = b"view=dashboard";
+
+/// The link that opens Home on Dashboard (client/web/addresses.md, 1).
+#[must_use]
+pub fn print_dashboard(project: u32, me: Option<&Me>) -> Option<Box<[u8]>> {
+    let name = project_name(me?, project)?;
+    Some(concat(&[b"/", name, b"?", DASHBOARD_FIELD]))
 }
 
 /// The whole project name to print for this number, if `me` lists it.
@@ -455,10 +477,11 @@ pub fn parse(path: &[u8]) -> Place {
 
 fn parse_project(tail: &[u8], fields: &[u8]) -> Option<ProjectPage> {
     Some(match tail {
+        b"" if has_dashboard_field(fields) => ProjectPage::Dashboard,
         b"" => ProjectPage::Home,
+        b"work" => ProjectPage::Dashboard,
         b"needs" => inbox::parse_named(b"", fields)?,
         tail if tail.starts_with(b"needs/") => inbox::parse_named(tail.strip_prefix(b"needs/")?, fields)?,
-        b"work" => ProjectPage::Work,
         b"tasks" => tasks::parse(number_field(fields, b"task="), fields),
         tail if tail.starts_with(b"tasks/") => tasks::parse(Some(decimal(tail.strip_prefix(b"tasks/")?)?), fields),
         b"goals" => ProjectPage::Goals { filter: parse_goals(fields) },
@@ -486,6 +509,20 @@ fn parse_project(tail: &[u8], fields: &[u8]) -> Option<ProjectPage> {
         b"adopt" => ProjectPage::Adopt,
         _ => return None,
     })
+}
+
+fn has_dashboard_field(query: &[u8]) -> bool {
+    let mut rest = query;
+    for _ in 0..query.len() {
+        let end = skein_lib::bytes::find(rest, b"&").unwrap_or(rest.len());
+        let (field, next) = rest.split_at_checked(end).expect("separator in query");
+        if field == DASHBOARD_FIELD {
+            return true;
+        }
+        let Some(next) = next.strip_prefix(b"&") else { return false };
+        rest = next;
+    }
+    false
 }
 
 fn parse_chats(query: &[u8]) -> ChatsFilter {

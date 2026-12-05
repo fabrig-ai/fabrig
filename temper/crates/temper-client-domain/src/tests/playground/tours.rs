@@ -1,6 +1,6 @@
 use super::{CSV, CUE, act, answer, event, f, with_model};
 use crate::tests::{connect::reply, deployment::reads, forges::forges_document_at};
-use crate::{Action, Address, Domain, Event, Place, PlaygroundAct, Request, Step, WorkFilter, forge, pages::Act};
+use crate::{Action, Address, Domain, Event, Place, PlaygroundAct, Request, Step, forge, pages::Act};
 use jig_client::{Ask, Down, Readout, UnlinkedRequest, Up, contract as c};
 use skein_lib::{List, Queue, Token};
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -20,7 +20,6 @@ const ONE: usize = 1; // One command or replacement read per act or invalidation
 const NO_SHOW: &[&Address] = &[];
 const HOME: Address = Address::Home { project: f::PROJECT };
 const OTHER_HOME: Address = Address::Home { project: OTHER };
-const WORK: Address = Address::Work { project: f::PROJECT, filter: WorkFilter::All };
 
 struct Session {
     root: Domain,
@@ -155,12 +154,14 @@ fn start_chat_words(out: &Queue<Request>) -> (u32, Box<[u8]>) {
 
 #[test]
 fn a_tour_read_features_mapped_progress_without_redirecting() {
-    let mut session = opened(WORK);
+    let mut session = opened(HOME);
+    act(&mut session.root, Act::OpenDashboard { project: f::PROJECT });
     let read = read_in(&forges(&mut session, NEXT_REACHED, false));
     let out = deliver(&mut session.root, read, Some(record(Some(NEXT_REACHED), Some(FIRST_REACHED))));
     let root = &session.root;
     assert_eq!(shows(&out).as_slice(), NO_SHOW);
-    assert_eq!(root.pages().address(), &WORK);
+    assert_eq!(root.pages().address(), &HOME);
+    assert_eq!(root.pages().home().unwrap().mode(), crate::pages::home::Mode::Dashboard);
     assert!(root.playground_guide_open());
     assert_eq!(
         root.playground_tour(),

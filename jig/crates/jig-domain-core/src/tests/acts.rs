@@ -488,11 +488,15 @@ fn procedure_with_question(direct_answers: bool) -> (Core, Limits) {
 
 #[test]
 fn a_procedures_requester_can_answer_only_its_open_question_with_direct_answers_on() {
+    const MESSAGE_BYTES: u32 = 106_462;
     let subject = Subject::Question { task: PROCEDURE_TASK, message: PROCEDURE_QUESTION };
     let target = Subject::Task { task: PROCEDURE_TASK };
     let scope = jig_domain_contract::requests::ApplicationScope::Project(1);
     for direct_answers in [false, true] {
-        let (mut core, limits) = procedure_with_question(direct_answers);
+        let (mut core, mut limits) = procedure_with_question(direct_answers);
+        limits.people.words = MESSAGE_BYTES;
+        limits.tasks.message_bytes = MESSAGE_BYTES;
+        limits.tasks.inbox_bytes = MESSAGE_BYTES;
         people::step(
             &mut core.people,
             &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
@@ -513,11 +517,12 @@ fn a_procedures_requester_can_answer_only_its_open_question_with_direct_answers_
         );
         let expected = if direct_answers { Admission::Allowed } else { refusal };
         assert_eq!(offers::admit(&core, &limits, 1, Act::Answer, &subject, Wall::EPOCH), expected);
-        let words = b"Use the shorter form";
+        let mut words = skein_lib::bytes::zeroed(100_000);
+        words.fill(b'a');
         let request = |kind| {
             jig_domain_people::PartyIntent::one(
                 scope,
-                ops::Op::Message { task: PROCEDURE_TASK, words: words.as_slice().into(), kind },
+                ops::Op::Message { task: PROCEDURE_TASK, words: words.clone(), kind },
             )
         };
         assert_eq!(
@@ -537,7 +542,7 @@ fn a_procedures_requester_can_answer_only_its_open_question_with_direct_answers_
             let [word] = row.inbox.as_ref() else { panic!("one answer word: {:?}", row.inbox) };
             assert_eq!(
                 (word.number, word.from, word.words.as_ref()),
-                (message, tasks::Party::Person(1), words.as_slice())
+                (message, tasks::Party::Person(1), words.as_ref())
             );
         } else {
             assert_eq!(outcome, people::Outcome::refused(people::Refusal::NotOffered));

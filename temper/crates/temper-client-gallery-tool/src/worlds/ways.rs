@@ -514,6 +514,10 @@ fn branch(stops: Vec<w::Stop>) -> w::BranchPath {
         stops: List::from_boxed(stops.into_boxed_slice()),
     }
 }
+pub(super) fn land_path() -> w::BranchPath {
+    path(0)
+}
+
 fn path(index: usize) -> w::BranchPath {
     use w::PathStep::{
         Approve, Ask, Branch, Check, Conflict, Draft, Merge, Plan, Produce, ProduceMany, Repair, Resolve, Review,
