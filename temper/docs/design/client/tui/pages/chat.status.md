@@ -14,11 +14,4 @@
   conversation as Codex's does in a terminal's normal screen, whose
   scrollback takes it away too. The goal's designer's choice,
   2026-12-04.
-- **Not yet:** 1, *a run's end without a reply* and *The foot*: no run
-  end draws a line, and the placeholder never says "Send anything to
-  carry on". [in flight: change 35473]
-- **Not yet:** 1, *a turn's thinking*, and *While the agent works*'s
-  heading: no thinking is drawn. [in flight: change 35483]
-- **Not yet:** 1, *While it waits on its own command*: the row says
-  "Working" while a background command runs. [in flight: change 35487]
 

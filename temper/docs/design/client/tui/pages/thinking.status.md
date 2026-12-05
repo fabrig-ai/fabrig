@@ -10,5 +10,3 @@
   working row's words; the row keeps its moving star, since only its
   words change ("in place of Working"), as `chat.md`, 1, *Its mark
   moves* draws it. The goal's designer's choice, 2026-12-05.
-- **Not yet:** 1 and 2: no thinking in the conversation or the working
-  row. [in flight: change 35483]

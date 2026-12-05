@@ -11,7 +11,3 @@
   bound and the commands it cut short, but not that no reply came,
   which only a conversation knows. The goal's designer's choice,
   2026-12-05.
-- **Not yet:** 1, 2 and 3: no run end's line, placeholder or run log
-  words. [in flight: change 35473]
-- **Not yet:** 1, *At a bound*, and the commands cut short, in the
-  conversation and on the web. [in flight: change 35488]

@@ -2,8 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [stock.md](stock.md).
 
-- **Not yet:** 3, *Charter 17, the chat's*: its run is 800 turns and
-  28,800 s, not of no bound. [in flight: change 35481]
 - **Design departs:** 3, *Charter 17, the chat's*: the request asks a
   chat's run be unbounded in turns and time, its reserve and wind-down
   applying only where a bound is set; jig's none gives the run its

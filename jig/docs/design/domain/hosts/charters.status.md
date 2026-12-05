@@ -2,8 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [charters.md](charters.md).
 
-- **Not yet:** 3, *A run's turns and time are each a bound or none*: 0
-  turns or time is refused, never none. [in flight: change 35481]
 
 - **Not yet:**  the inline capability remains `README.status.md`, 3, 5.2 and 9.  held-assignment answers remain `README.status.md`, 4.
    the whole document: the reference service puts a task's message

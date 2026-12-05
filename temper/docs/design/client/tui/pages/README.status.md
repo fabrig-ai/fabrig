@@ -2,8 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 2, *`/help`'s note*: no "5 opens Config, your
-  preferences". [in flight: change 35472]
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].
