@@ -707,6 +707,7 @@ fn role_pages_read_the_named_view_once_and_keep_the_answer() {
             Address::Rule { .. } => w::View::Rule(w::RuleView { kind: 2, number: 1, card }),
             Address::AllHome
             | Address::Inbox { .. }
+            | Address::InboxDetail { .. }
             | Address::Chats { .. }
             | Address::NewChat
             | Address::Work { .. }

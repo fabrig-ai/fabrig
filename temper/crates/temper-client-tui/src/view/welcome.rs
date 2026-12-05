@@ -55,6 +55,7 @@ pub(crate) fn shown(root: &Domain, tui: &Tui) -> bool {
         | Address::Talk { .. }
         | Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Ask { .. }

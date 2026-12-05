@@ -122,13 +122,12 @@ This document holds home on All projects, split from [`home.md`](home.md).
     - *an approval's size,* under its question, its row of chips as on
       *Needs you* (`../forge/README.md`, 4.1, *Its size*), as
       `pair/home.html` draws it; none without one;
-    - *its reason line,* under the question, as *Needs you*'s on the
-      signal ground (`needs-you.md`, 1, *Why it reached you*), but where it is said
+    - *its reason line,* under the question on the signal ground (`needs-you.md`, 1, *Why it reached you*), but where it is said
       once for every card drawn (*Needs you, across projects*, above);
     - *its acts* in a row, min-height 40, the recommended one first and
       primary, the others quiet: a question's choices, the recommended
       one first as *Needs you* orders them, then "Tell it something
-      else", a link that opens *Needs you* at that card (`needs-you.md`, 1, *At*);
+      else", a link that opens that need’s page (`needs-you-state.md`, 1, *At*);
       a proposal's Accept and Reject, a held task's and a funds card's
       Release and Leave held, through the confirmation they have
       (`../root.md`, 1.6); an approval's "Review on FORGE ↗" (`needs-you.md`, 1, *An
@@ -139,7 +138,7 @@ This document holds home on All projects, split from [`home.md`](home.md).
     - *On a phone* (the whole story's `phone-home.html`) a card keeps its
       from line and its question; its recommended act is a full-width
       button, at least 44 pixels tall, then "More", quiet, which opens
-      *Needs you* at that card; an approval's recommended act is its
+      that need’s page; an approval's recommended act is its
       "Review on FORGE ↗". An approval's size reads as
       `pair/phone-home.html` has it, "+A -D" alone, small and muted, with
       no chip's border or ground, its files' words, " in N files", in an

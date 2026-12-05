@@ -102,3 +102,10 @@ mod person_task_tools;
 mod service_party;
 
 mod ways;
+
+fn need_link(question: &[u8]) -> skein_fake_person::Find {
+    use skein_fake_person::{Find, Target};
+    use skein_ui::Role;
+    Find::named(Role::Link, question)
+        .within(Box::new([Target::Role { role: Role::Region, name: "Needs you · ".as_bytes().into() }]))
+}

@@ -1,16 +1,18 @@
-//! Closed rows, the open sheet and the phone's pager (temper/docs/design/client/pages/needs-you.md, 1).
+//! The browser list and addressed need pages (temper/docs/design/client/pages/needs-you.md, 1).
 #[cfg(test)]
 mod limit_tests;
+mod lines;
 use super::{ask, follow_need};
 use crate::{
     bindings::Bindings,
     look,
-    words::{Times, Word, Words},
+    words::{TimeForm, Times, Word, Words},
 };
 use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
+    address::{Filter, InboxDetail},
     forge::approvals::Approvals,
     pages::{
         Act,
@@ -30,65 +32,76 @@ pub fn main(
     times: &mut Times,
     sign_in: &crate::forge_sign_in::Forges,
 ) {
+    if let Address::InboxDetail { filter, detail } = root.pages().address() {
+        match detail {
+            InboxDetail::Need(_) => detail_page(b, root, w, bindings, times, rows, sign_in, *filter),
+            InboxDetail::Decided { project, number } => {
+                super::decided::detail(b, root, w, bindings, times, *filter, *project, *number);
+            }
+        }
+    } else {
+        let filter = root.pages().address().inbox_filter().unwrap_or(Filter::ALL);
+        list(b, root, w, bindings, times, rows, filter);
+    }
+}
+
+fn approvals(root: &Domain) -> Option<&Approvals> {
+    root.forge().approvals_too_large(root.client()).is_none().then_some(root.forge().approvals())
+}
+
+fn list(
+    b: &mut Builder,
+    root: &Domain,
+    w: &Words,
+    bindings: &mut Bindings,
+    times: &mut Times,
+    rows: u32,
+    filter: Filter,
+) {
     b.open(Role::Main);
     b.style(look::MAIN);
+    b.style(look::WORK_PAGE);
     b.style(look::NEEDS);
     let facts = parts::needs_facts(root, times.now);
     let parts = parts::needs(&facts);
     let inbox = root.pages().inbox();
     let session = root.pages().needs();
-    let project = match inbox {
-        Some(inbox) => inbox.filter.project,
-        None => None,
-    };
-    let lines = recent(session, times, project);
-    let approvals_refused = root.forge().approvals_too_large(root.client());
+    let project = filter.project;
+    let answered = recent(session, times, project);
     let empty = Approvals::default();
-    let approvals = if approvals_refused.is_some() { &empty } else { root.forge().approvals() };
-    let too_large = match inbox {
-        Some(inbox) => inbox.too_large(root.client()),
-        None => None,
-    };
-    if let Some(refused) = too_large {
-        let heading = w.say(Word::NeedsYou, &[]);
-        b.open(Role::Region);
-        b.name(&heading);
-        ask::text(b, Role::Heading { level: 1 }, &heading, look::HOME_HEAD);
-        crate::common::too_large::part(b, w, &heading, refused);
-        b.close();
-        ask::answered_lines(b, &lines, w, bindings);
-    } else if parts.list
-        && let Some(inbox) = inbox
-        && let Some(shown) = session.shown_all(inbox, approvals)
+    let approvals = approvals(root).unwrap_or(&empty);
+    let heading = w.say(Word::NeedsYou, &[]);
+    if let Some(inbox) = inbox
+        && let Some(refused) = inbox.too_large(root.client())
     {
-        flow(b, root, w, bindings, times, inbox, &lines, rows, sign_in, approvals, shown);
-    } else if approvals_refused.is_some() {
-        let heading = w.say(Word::NeedsYou, &[]);
-        ask::text(b, Role::Heading { level: 1 }, &heading, look::HOME_HEAD);
-        ask::answered_lines(b, &lines, w, bindings);
-    } else if parts.done {
-        b.open(Role::Slot);
-        b.style(look::NEEDS_INTRO);
-        ask::text(b, Role::Paragraph, &w.say(Word::NeedsYou, &[]), look::HOME_KICKER);
-        ask::text(b, Role::Heading { level: 1 }, &w.say(Word::InboxNeedsEmpty, &[]), look::FLOW_Q);
-        ask::text(b, Role::Paragraph, &w.say(Word::NeedsDone, &[]), look::HOME_LEDE);
-        b.close();
-        ask::answered_lines(b, &lines, w, bindings);
-        if let Some(address) = home_address(root) {
-            b.open(Role::Paragraph);
-            crate::bindings::link(b, &w.say(Word::RailHome, &[]), bindings.insert(Act::Go { address }));
-            b.style(look::NEEDS_HOME);
-            b.text(Run::Plain, &w.say(Word::RailHome, &[]));
-            b.close();
-            b.close();
+        intro(b, root, w, filter, &heading, false);
+        crate::common::too_large::part(b, w, &heading, refused);
+    } else if let Some(inbox) = inbox
+        && inbox.known()
+    {
+        let counted = session.counted(inbox, approvals);
+        let done = parts.done;
+        let sentence =
+            if done { w.say(Word::HomeNeedsNone, &[]) } else { super::home::needs_sentence(w, counted, &heading) };
+        let sentence = with_decisions(w, sentence, facts.showing);
+        intro(b, root, w, filter, &sentence, done);
+        if parts.list {
+            open_rows(b, root, w, bindings, times, inbox, approvals);
+        }
+        if done
+            && answered.is_empty()
+            && let Some(address) = home_address(root)
+        {
+            link(b, bindings, &w.say(Word::RailHome, &[]), address, look::NEEDS_HOME);
         }
     }
-    if let Some(refused) = approvals_refused {
-        crate::common::too_large::part(b, w, &w.say(Word::NeedsYou, &[]), refused);
+    if !answered.is_empty() {
+        answered_section(b, root, w, bindings, times, &answered);
     }
-    if let Some(inbox) = inbox {
-        super::findings::refused_list(b, root, w, inbox.filter);
+    if let Some(refused) = root.forge().approvals_too_large(root.client()) {
+        crate::common::too_large::part(b, w, &heading, refused);
     }
+    super::findings::refused_list(b, root, w, filter);
     if parts.only {
         super::only_you::main(b, root, w, bindings);
     }
@@ -161,55 +174,23 @@ fn home_address(root: &Domain) -> Option<Address> {
     )
 }
 
-#[expect(clippy::too_many_arguments, reason = "the flow passes the view's row bound to its card facts")]
-fn flow(
+fn open_rows(
     b: &mut Builder,
     root: &Domain,
     w: &Words,
     bindings: &mut Bindings,
     times: &mut Times,
     inbox: &Inbox,
-    lines: &[&needs::Answered],
-    rows: u32,
-    sign_in: &crate::forge_sign_in::Forges,
     approvals: &Approvals,
-    shown: MergedNeed<'_>,
 ) {
     let session = root.pages().needs();
-    let open = session.all(inbox, approvals);
-    let opened = session.open_all(inbox, approvals);
-    let counted = session.counted(inbox, approvals);
-    let (count, cut) = super::home::needs_count(counted);
-    let open_count = match counted {
-        temper_client_domain::pages::home::Needs::Count { count, .. } => count,
-        temper_client_domain::pages::home::Needs::Unknown => 0,
-    };
-    let total = lines
-        .len()
-        .checked_add(usize::try_from(open_count).expect("bounded needs"))
-        .expect("bounded session and inbox");
-    let position = position(&open, shown);
-    let at = lines.len().checked_add(position).expect("bounded session").checked_add(1).expect("bounded session");
-    let head = w.say(
-        if cut { Word::NeedsProgressCut } else { Word::NeedsProgress },
-        &[
-            Hole::Number(u64::try_from(at).expect("bounded count")),
-            Hole::Number(u64::try_from(total).expect("bounded count")),
-        ],
-    );
-    b.open(Role::Slot);
-    b.style(look::NEEDS_BAR);
-    if let Some(address) = home_address(root) {
-        ask::link(b, bindings, &w.say(Word::NeedsYou, &[]), address);
-    }
-    ask::text(b, Role::Text, &head, look::NEEDS_BAR_AT);
-    b.close();
-    intro(b, root, w, counted, times.now);
-    b.open(Role::Slot);
-    b.style(look::NEEDS_HEAD);
+    let (count, cut) = super::home::needs_count(session.counted(inbox, approvals));
     let heading = w.say(if cut { Word::NeedsHeadCut } else { Word::HomeNeedsCount }, &[Hole::Number(u64::from(count))]);
+    b.open(Role::Region);
+    b.name(&heading);
+    b.open(Role::Slot);
+    b.style(look::WORK_SECTION_HEAD);
     b.open(Role::Heading { level: 2 });
-    b.style(look::HOME_HEAD);
     b.name(&heading);
     b.text(Run::Plain, &skein_lib::bytes::concat(&[&w.say(Word::NeedsYou, &[]), &w.say(Word::ToolSeparator, &[])]));
     b.text(Run::Strong, skein_lib::Decimal::of(u64::from(count)).as_bytes());
@@ -217,139 +198,179 @@ fn flow(
         b.text(Run::Strong, b"+");
     }
     b.close();
-    ask::text(b, Role::Text, &w.say(Word::NeedsOldest, &[]), look::HOME_KICKER);
+    ask::text(b, Role::Paragraph, &w.say(Word::NeedsOldest, &[]), look::WORK_BYLINE);
     b.close();
-    for need in &open {
-        closed_row(b, root, *need, w, bindings, times);
+    for need in &session.all(inbox, approvals) {
+        lines::row(b, root, w, bindings, times, inbox.filter, *need);
     }
-    if shown.ready(root) {
-        let corner = if opened.is_some() {
-            Some(Corner {
-                place: &head,
-                escape: !confirmation_takes_escape(root, inbox),
-                previous: match position.checked_sub(1) {
-                    Some(i) => open.get(i).copied(),
-                    None => None,
-                },
-                next: open.get(position.checked_add(1).expect("bounded open needs")).copied(),
-            })
-        } else {
-            None
-        };
-        match shown {
-            MergedNeed::Existing(needs::Need::Card(card)) => {
-                card_main(b, root, w, bindings, times, card, rows, corner);
-            }
-            MergedNeed::Existing(needs::Need::Approval(row)) => {
-                approval(b, root, row, w, bindings, times, sign_in, corner);
-            }
-            MergedNeed::Existing(need @ needs::Need::Follow { row, .. }) => {
-                follow(b, root, need, row, w, bindings, times, corner);
-            }
-            MergedNeed::Finding(card) => {
-                open_card(b, w, bindings, &card.row.title, corner);
-                super::findings::body(b, root, card, w, bindings, times);
-                b.close();
-            }
-            MergedNeed::Row(_) => {}
-        }
-    }
-    if !lines.is_empty() {
-        b.open(Role::Slot);
-        b.style(look::ANSWERED_SECTION);
-        ask::text(b, Role::Heading { level: 2 }, &w.say(Word::NeedsAnswered, &[]), look::HOME_HEAD);
-        ask::answered_lines(b, lines, w, bindings);
-        b.close();
-    }
+    b.close();
 }
 
-fn position(open: &[MergedNeed<'_>], shown: MergedNeed<'_>) -> usize {
-    for (i, need) in open.iter().enumerate() {
-        if need.same(shown) {
-            return i;
-        }
-    }
-    unreachable!("shown need is in the list")
-}
-
-fn closed_row(
+fn answered_section(
     b: &mut Builder,
     root: &Domain,
-    need: temper_client_domain::pages::findings::Need<'_>,
     w: &Words,
     bindings: &mut Bindings,
     times: &mut Times,
+    lines: &[&needs::Answered],
 ) {
-    b.open(Role::Button);
-    b.style(look::NEED_ROW);
-    b.bind(bindings.insert(need.open()));
-    from_all(b, root, need, w, bindings, times);
-    let question = match need {
-        temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)) => {
-            let budgets = crate::shared::budgets(root);
-            let asked = ask::bounded(card, w, budgets);
-            match asked.kind {
-                ask::Kind::Held => Some(crate::shared::hold_sentence(card.document(), w, budgets)),
-                ask::Kind::PersonTask => None,
-                ask::Kind::Question if ask::title_in_from(card) => None,
-                ask::Kind::Words | ask::Kind::Question | ask::Kind::Funds { .. } | ask::Kind::Proposal => {
-                    Some(asked.short)
-                }
-            }
+    let heading =
+        w.say(Word::NeedsAnsweredCount, &[Hole::Number(u64::try_from(lines.len()).expect("bounded answers"))]);
+    b.open(Role::Region);
+    b.name(&heading);
+    b.open(Role::Slot);
+    b.style(look::WORK_SECTION_HEAD);
+    ask::text(b, Role::Heading { level: 2 }, &heading, look::HOME_HEAD);
+    if let Some(address) = home_address(root) {
+        ask::link(b, bindings, &w.say(Word::RailHome, &[]), address);
+    }
+    b.close();
+    for line in lines {
+        b.open(Role::Slot);
+        b.style(look::DECISION_ROW);
+        ask::text(b, Role::Text, &times.say(w, TimeForm::Clock, line.at), look::DECISION_TIME);
+        b.open(Role::Slot);
+        b.style(look::DECISION_WORDS);
+        let title = ask::answered_title(w, line);
+        ask::text(b, Role::Text, &title, look::DECISION_QUESTION);
+        ask::text(b, Role::Text, &ask::answered_label(w, &line.label), look::DECISION_TOOK);
+        b.close();
+        b.open(Role::Slot);
+        b.style(look::NEED_ANSWERED_STATUS);
+        if line.held() {
+            ask::button(
+                b,
+                bindings,
+                &w.say(Word::ToastUndo, &[]),
+                Act::Needs(needs::Act::Undo { subject: line.subject }),
+                look::ANSWERED_UNDO,
+            );
         }
-        temper_client_domain::pages::findings::Need::Existing(needs::Need::Approval(row)) => {
-            Some(super::approval::question(row, w))
-        }
-        temper_client_domain::pages::findings::Need::Existing(needs::Need::Follow { row, .. }) => {
-            Some(follow_need::question(row, w))
-        }
-        temper_client_domain::pages::findings::Need::Finding(card) => Some(card.row.title.clone()),
-        temper_client_domain::pages::findings::Need::Row(_) => None,
+        b.open(Role::Text);
+        b.style(look::DECISION_STATUS);
+        b.style(look::DECISION_LANDED);
+        b.name(&w.say(Word::NeedsAnswered, &[]));
+        b.text(Run::Plain, "✓".as_bytes());
+        b.close();
+        b.close();
+        b.close();
+    }
+    b.close();
+}
+
+pub(super) fn address(filter: Filter, need: MergedNeed<'_>) -> Option<Address> {
+    Some(Address::InboxDetail { filter, detail: InboxDetail::Need(need.key()?) })
+}
+
+pub(super) fn link(b: &mut Builder, bindings: &mut Bindings, title: &[u8], address: Address, style: skein_ui::Style) {
+    crate::bindings::link(b, title, bindings.insert(Act::Go { address }));
+    b.style(style);
+    b.text(Run::Plain, title);
+    b.close();
+}
+
+pub(super) fn kicker(root: &Domain, w: &Words, filter: Filter) -> Box<[u8]> {
+    if let Some(project) = filter.project {
+        w.say(Word::NeedsProject, &[Hole::Name(lines::project_name(root, w, project))])
+    } else {
+        w.say(Word::NeedsAcross, &[])
+    }
+}
+
+#[expect(clippy::too_many_arguments, reason = "the detail passes on the view row bound, forge addresses and filter")]
+fn detail_page(
+    b: &mut Builder,
+    root: &Domain,
+    w: &Words,
+    bindings: &mut Bindings,
+    times: &mut Times,
+    rows: u32,
+    sign_in: &crate::forge_sign_in::Forges,
+    filter: Filter,
+) {
+    let inbox = root.pages().inbox();
+    let session = root.pages().needs();
+    let empty = Approvals::default();
+    let approvals = approvals(root).unwrap_or(&empty);
+    let selected = match inbox {
+        Some(inbox) => session.open_all(inbox, approvals),
+        None => None,
     };
-    if let Some(question) = question {
-        ask::text(b, Role::Text, &question, look::ASK_QUESTION);
+    let ready = match selected {
+        Some(need) => need.ready(root),
+        None => false,
+    };
+    b.open(Role::Main);
+    b.style(look::MAIN);
+    b.style(look::WORK_PAGE);
+    b.style(look::NEED_DETAIL);
+    if !ready {
+        b.state(State::Busy);
     }
-    if let temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)) = need
-        && let Some(outcome) = root.pages().needs().refused(card.object)
+    b.open(Role::Slot);
+    b.style(look::TASKS_DETAIL_BODY);
+    let kicker = kicker(root, w, filter);
+    crate::bindings::link(b, &kicker, bindings.insert(Act::Go { address: Address::Inbox { filter } }));
+    b.style(look::WORK_KICKER);
+    let confirmation = match inbox {
+        Some(inbox) => confirmation_takes_escape(root, inbox),
+        None => false,
+    };
+    if !confirmation {
+        b.shortcut(Shortcut::ESCAPE);
+    }
+    b.text(Run::Plain, &kicker);
+    b.close();
+    b.open(Role::Slot);
+    b.style(look::NEED_BOX);
+    if let (Some(inbox), Some(need)) = (inbox, selected) {
+        let line = lines::Line::read(root, need, w, times);
+        b.open(Role::Slot);
+        b.style(look::NEED_HEAD);
+        let kind = line.kind_with_task(w);
+        ask::text(b, Role::Text, &kind, look::NEED_KIND);
+        let open = session.all(inbox, approvals);
+        if let Some(position) = position(&open, need) {
+            let answered = recent(session, times, filter.project).len();
+            let (_, cut) = super::home::needs_count(session.counted(inbox, approvals));
+            nav(b, w, bindings, &open, position, answered, cut);
+        }
+        b.close();
+        let text = if ready { &line.question } else { &line.pending_title };
+        ask::text(b, Role::Heading { level: 1 }, text, look::FLOW_Q);
+        line.facts(b, root, w, bindings, times, filter);
+        if ready {
+            b.open(Role::Slot);
+            b.style(look::NEED_BODY);
+            match need {
+                MergedNeed::Existing(needs::Need::Card(card)) => card_body(b, root, w, bindings, times, card, rows),
+                MergedNeed::Existing(needs::Need::Approval(row)) => approval(b, root, row, w, bindings, sign_in),
+                MergedNeed::Existing(needs::Need::Follow { row, .. }) => {
+                    follow_need::context(b, row, w);
+                    follow_need::acts(b, row, w, bindings);
+                }
+                MergedNeed::Finding(card) => super::findings::body(b, root, card, w, bindings),
+                MergedNeed::Row(_) => {}
+            }
+            b.close();
+        } else {
+            ask::text(b, Role::Status, &w.say(Word::NeedsReading, &[]), look::WORK_BYLINE);
+        }
+    } else {
+        ask::text(b, Role::Status, &w.say(Word::NeedsReading, &[]), look::WORK_BYLINE);
+    }
+    if let Some(inbox) = inbox
+        && let Some(refused) = inbox.too_large(root.client())
     {
-        let line = crate::shared::answer_feedback(outcome, w).words();
-        ask::text(b, Role::Text, &line, look::REFUSAL);
+        crate::common::too_large::part(b, w, &kicker, refused);
     }
-    b.close();
-}
-
-fn row_from(b: &mut Builder, root: &Domain, row: &jig_client::contract::InboxEntry, w: &Words, times: &mut Times) {
-    let title = super::inbox::row_title(row, w);
-    let when = super::inbox::row_when(row, w, times);
-    let later =
-        if root.pages().needs().later(row.card_key()) { w.say(Word::NeedsLaterMeta, &[]) } else { Box::default() };
-    let suffix = skein_lib::bytes::concat(&[&w.say(Word::ToolSeparator, &[]), &when]);
-    let overdue = super::inbox::overdue(Some(row), times);
-    b.open(Role::Text);
-    b.style(look::ASK_META);
-    if root.pages().inbox().expect("row inbox").filter.project.is_none()
-        && let Some(project) = row.project
-        && let Some(name) = super::project_name(root.pages().me(root.client()), project)
-    {
-        ask::text(b, Role::Text, &name, look::CHIP);
+    if let Some(refused) = root.forge().approvals_too_large(root.client()) {
+        crate::common::too_large::part(b, w, &kicker, refused);
     }
-    b.open(Role::Text);
-    b.run(Run::Plain, &title);
-    b.run(Run::Plain, &suffix);
-    if overdue {
-        overdue_text(b, &super::inbox::overdue_words(w));
-    }
-    if !later.is_empty() {
-        b.text(Run::Plain, &later);
-    }
+    super::findings::refused_list(b, root, w, filter);
     b.close();
     b.close();
-}
-
-fn overdue_text(b: &mut Builder, words: &[u8]) {
-    b.open(Role::Text);
-    b.style(look::NEED_OVERDUE);
-    b.text(Run::Plain, words);
+    crate::confirm::main(b, root, w, bindings, rows);
     b.close();
 }
 
@@ -364,37 +385,53 @@ fn confirmation_takes_escape(root: &Domain, inbox: &Inbox) -> bool {
     false
 }
 
-struct Corner<'a> {
-    place: &'a [u8],
-    escape: bool,
-    previous: Option<MergedNeed<'a>>,
-    next: Option<MergedNeed<'a>>,
+fn position(open: &[MergedNeed<'_>], selected: MergedNeed<'_>) -> Option<usize> {
+    for (i, need) in open.iter().enumerate() {
+        if need.same(selected) {
+            return Some(i);
+        }
+    }
+    None
 }
 
-impl Corner<'_> {
-    fn draw(&self, b: &mut Builder, w: &Words, bindings: &mut Bindings) {
-        b.open(Role::Group);
-        b.style(look::NEED_NAV);
-        step(b, bindings, &w.say(Word::NeedsPreviousNeed, &[]), Shortcut::LEFT, self.previous);
-        b.text(Run::Plain, self.place);
-        step(b, bindings, &w.say(Word::NeedsNextNeed, &[]), Shortcut::RIGHT, self.next);
-        b.open(Role::Button);
-        b.name(&w.say(Word::Close, &[]));
-        b.style(look::NEED_CLOSE);
-        b.bind(bindings.insert(Act::Needs(needs::Act::Close)));
-        if self.escape {
-            b.shortcut(Shortcut::ESCAPE);
-        }
-        b.close();
-        b.close();
-    }
+fn nav(
+    b: &mut Builder,
+    w: &Words,
+    bindings: &mut Bindings,
+    open: &[MergedNeed<'_>],
+    position: usize,
+    answered: usize,
+    cut: bool,
+) {
+    let next = position.checked_add(1).expect("bounded needs");
+    let place = w.say(
+        if cut { Word::NeedsProgressCut } else { Word::NeedsProgress },
+        &[
+            Hole::Number(u64::try_from(answered.checked_add(next).expect("bounded needs")).expect("bounded count")),
+            Hole::Number(
+                u64::try_from(answered.checked_add(open.len()).expect("bounded needs")).expect("bounded count"),
+            ),
+        ],
+    );
+    b.open(Role::Group);
+    b.style(look::NEED_NAV);
+    let previous = match position.checked_sub(1) {
+        Some(i) => open.get(i).copied(),
+        None => None,
+    };
+    step(b, bindings, &w.say(Word::NeedsPreviousNeed, &[]), Shortcut::LEFT, previous);
+    b.text(Run::Plain, &place);
+    step(b, bindings, &w.say(Word::NeedsNextNeed, &[]), Shortcut::RIGHT, open.get(next).copied());
+    b.close();
 }
 
 fn step(b: &mut Builder, bindings: &mut Bindings, name: &[u8], shortcut: Shortcut, need: Option<MergedNeed<'_>>) {
     b.open(Role::Button);
     b.name(name);
-    if let Some(need) = need {
-        b.bind(bindings.insert(need.open()));
+    if let Some(need) = need
+        && let Some(key) = need.key()
+    {
+        b.bind(bindings.insert(Act::StepNeed { key }));
         b.shortcut(shortcut);
     } else {
         b.state(State::Disabled);
@@ -402,22 +439,7 @@ fn step(b: &mut Builder, bindings: &mut Bindings, name: &[u8], shortcut: Shortcu
     b.close();
 }
 
-fn open_card(b: &mut Builder, w: &Words, bindings: &mut Bindings, name: &[u8], corner: Option<Corner<'_>>) {
-    if let Some(corner) = corner {
-        b.open(Role::Form);
-        b.name(name);
-        b.state(State::FoldsAway);
-        b.style(look::ASK);
-        corner.draw(b, w, bindings);
-    } else {
-        b.open(Role::Slot);
-        b.style(look::ASK);
-        b.style(look::ASK_PAGER);
-    }
-}
-
-#[expect(clippy::too_many_arguments, reason = "the card takes its sheet corner and the view's row bound")]
-fn card_main(
+fn card_body(
     b: &mut Builder,
     root: &Domain,
     w: &Words,
@@ -425,26 +447,15 @@ fn card_main(
     times: &mut Times,
     card: &temper_client_domain::pages::inbox::Card,
     rows: u32,
-    corner: Option<Corner<'_>>,
 ) {
     let session = root.pages().needs();
-    let budgets = crate::shared::budgets(root);
-    let mut asked = ask::read(card, w, budgets);
+    let mut asked = ask::read(card, w, crate::shared::budgets(root));
     ask::primary_first(&mut asked);
-    let group =
-        session.findings().group(temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)));
-    let question = ask::question(&asked, w, budgets);
-    let name = match question.as_deref() {
-        Some(line) if !line.is_empty() => line,
-        Some(_) | None => &asked.title,
-    };
-    open_card(b, w, bindings, name, corner);
-    from(b, root, needs::Need::Card(card), w, bindings, times, true);
-    if let Some(question) = question {
-        ask::text(b, Role::Heading { level: 1 }, &question, look::FLOW_Q);
-    }
-    path_line(b, root, w, needs::Need::Card(card));
+    let group = session.findings().group(MergedNeed::Existing(needs::Need::Card(card)));
     if let Some(group) = &group {
+        b.open(Role::Paragraph);
+        super::findings::group_from(b, root, group, w, times, false);
+        b.close();
         super::findings::group_rows(b, group, w, bindings, times);
     } else {
         let need = temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card));
@@ -452,7 +463,6 @@ fn card_main(
     }
     context(b, root, &asked, w, rows);
     ask::whole_parts(b, &asked, w, bindings);
-    why_line(b, root, w, needs::Need::Card(card));
     limit_hold(b, root, w, bindings, card);
     if let Some(outcome) = session.refused(card.object) {
         crate::confirm::answer_refusal(b, w, outcome);
@@ -463,7 +473,6 @@ fn card_main(
         card_acts(b, root, &asked, w, bindings);
     }
     ask::held_output(b, card, w, bindings);
-    b.close();
 }
 
 fn card_acts(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, bindings: &mut Bindings) {
@@ -607,118 +616,14 @@ fn tell(
     b.close();
 }
 
-fn from(
-    b: &mut Builder,
-    root: &Domain,
-    need: needs::Need<'_>,
-    w: &Words,
-    bindings: &mut Bindings,
-    times: &mut Times,
-    linked: bool,
-) {
-    let budgets = crate::shared::budgets(root);
-    let (row, overdue) = match need {
-        needs::Need::Card(card) => {
-            let row = super::inbox::need_row(root, card.object);
-            (row, super::inbox::overdue(row, times))
-        }
-        needs::Need::Approval(row) => (None, super::inbox::overdue_at(row.bound, times)),
-        needs::Need::Follow { row, .. } => (None, super::inbox::overdue_at(Some(row.bound), times)),
-    };
-    let overdue = if overdue { super::inbox::overdue_words(w) } else { Box::default() };
-    if linked
-        && let Some(group) =
-            root.pages().needs().findings().group(temper_client_domain::pages::findings::Need::Existing(need))
-    {
-        b.open(Role::Paragraph);
-        b.style(look::NEED_FROM);
-        super::findings::group_from(
-            b,
-            root,
-            &group,
-            w,
-            times,
-            root.pages().inbox().expect("from inbox").filter.project.is_none(),
-        );
-        if !overdue.is_empty() {
-            overdue_text(b, &overdue);
-        }
-        if let needs::Need::Card(card) = need {
-            let asked = ask::read(card, w, budgets);
-            b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
-            if let Some(task) = asked.source {
-                ask::link(b, bindings, &asked.title, Address::Task { task });
-            } else {
-                b.text(Run::Plain, &asked.title);
-            }
-        }
-        if root.pages().needs().later(need.object()) {
-            b.text(Run::Plain, &w.say(Word::NeedsLaterMeta, &[]));
-        }
-        b.close();
-        return;
-    }
-    let (title, source, project, when) = match need {
-        needs::Need::Card(card) => {
-            let asked = ask::read(card, w, budgets);
-            (asked.title, asked.source, card.project, ask::need_when_at(card, row, w, times, budgets))
-        }
-        needs::Need::Approval(row) => {
-            (row.title.clone(), Some(row.task), Some(row.project), super::approval::when(row, w, times))
-        }
-        needs::Need::Follow { row, .. } => {
-            (row.title.clone(), row.task, Some(row.project), follow_need::when(row, w, times))
-        }
-    };
-    let later =
-        if root.pages().needs().later(need.object()) { w.say(Word::NeedsLaterMeta, &[]) } else { Box::default() };
-    let suffix = skein_lib::bytes::concat(&[&w.say(Word::ToolSeparator, &[]), &when]);
-    let project = if root.pages().inbox().expect("from inbox").filter.project.is_none() {
-        match project {
-            Some(project) => super::project_name(root.pages().me(root.client()), project),
-            None => None,
-        }
-    } else {
-        None
-    };
-    let prefix = match &project {
-        Some(name) => skein_lib::bytes::concat(&[name, &w.say(Word::ToolSeparator, &[])]),
-        None => Box::default(),
-    };
-    b.open(Role::Text);
-    b.style(look::ASK_META);
-    b.name(&skein_lib::bytes::concat(&[&prefix, &ask::from_name(need, &title), &suffix, &overdue, &later]));
-    if let Some(name) = project {
-        ask::text(b, Role::Text, &name, look::CHIP);
-    }
-    ask::from_title(b, need, &title, source, bindings, linked);
-    b.open(Role::Text);
-    b.text(Run::Plain, &suffix);
-    if !overdue.is_empty() {
-        overdue_text(b, &overdue);
-    }
-    if !later.is_empty() {
-        b.text(Run::Plain, &later);
-    }
-    b.close();
-    b.close();
-}
-
-#[expect(clippy::too_many_arguments, reason = "the approval card takes its sheet corner and forge addresses")]
 fn approval(
     b: &mut Builder,
     root: &Domain,
     row: &temper_client_domain::forge::approvals::Row,
     w: &Words,
     bindings: &mut Bindings,
-    times: &mut Times,
     sign_in: &crate::forge_sign_in::Forges,
-    corner: Option<Corner<'_>>,
 ) {
-    let question = super::approval::question(row, w);
-    open_card(b, w, bindings, &question, corner);
-    from(b, root, needs::Need::Approval(row), w, bindings, times, true);
-    ask::text(b, Role::Heading { level: 1 }, &question, look::FLOW_Q);
     for line in &super::approval::sentences(row, super::approval::viewer(root), w) {
         ask::text(b, Role::Paragraph, line, look::ASK_CONTEXT);
     }
@@ -744,50 +649,10 @@ fn approval(
         Act::Go { address: Address::Task { task: row.task } },
         look::ASK_QUIET,
     );
-    b.close();
 }
 
-#[expect(clippy::too_many_arguments, reason = "the follow card takes its sheet corner and its need identity")]
-fn follow(
-    b: &mut Builder,
-    root: &Domain,
-    need: needs::Need<'_>,
-    row: &temper_client_domain::forge::approvals::FollowNeed,
-    w: &Words,
-    bindings: &mut Bindings,
-    times: &mut Times,
-    corner: Option<Corner<'_>>,
-) {
-    let question = follow_need::question(row, w);
-    open_card(b, w, bindings, &question, corner);
-    from(b, root, need, w, bindings, times, true);
-    ask::text(b, Role::Heading { level: 1 }, &question, look::FLOW_Q);
-    follow_need::context(b, row, w);
-    follow_need::acts(b, row, w, bindings);
-    b.close();
-}
-
-fn intro(
-    b: &mut Builder,
-    root: &Domain,
-    w: &Words,
-    counted: temper_client_domain::pages::home::Needs,
-    now: skein_lib::Wall,
-) {
-    let inbox = root.pages().inbox().expect("intro inbox");
-    let kicker = match inbox.filter.project {
-        Some(project) => {
-            let name = match super::project_name(root.pages().me(root.client()), project) {
-                Some(name) => name,
-                None => w.say(Word::Project, &[Hole::Number(u64::from(project))]),
-            };
-            w.say(Word::NeedsProject, &[Hole::Name(name)])
-        }
-        None => w.say(Word::NeedsAcross, &[]),
-    };
-    let sentence = super::home::needs_sentence(w, counted, b"");
-    let showing = parts::needs_facts(root, now).showing;
-    let sentence = if showing > 0 {
+fn with_decisions(w: &Words, sentence: Box<[u8]>, showing: u32) -> Box<[u8]> {
+    if showing > 0 {
         let decided = if showing == 1 {
             w.say(Word::NeedsDecidedOne, &[])
         } else {
@@ -800,11 +665,17 @@ fn intro(
         crate::accounts::words::join(&[&sentence, b" ", &decided])
     } else {
         sentence
-    };
+    }
+}
+
+fn intro(b: &mut Builder, root: &Domain, w: &Words, filter: Filter, sentence: &[u8], done: bool) {
     b.open(Role::Slot);
-    b.style(look::NEEDS_INTRO);
-    ask::text(b, Role::Paragraph, &kicker, look::HOME_KICKER);
-    ask::text(b, Role::Heading { level: 1 }, &sentence, look::HOME_HEAD);
+    b.style(look::WORK_INTRO);
+    ask::text(b, Role::Paragraph, &kicker(root, w, filter), look::WORK_KICKER);
+    ask::text(b, Role::Heading { level: 1 }, sentence, look::WORK_HEADLINE);
+    if done {
+        ask::text(b, Role::Paragraph, &w.say(Word::NeedsDone, &[]), look::WORK_LANDING);
+    }
     b.close();
 }
 
@@ -901,20 +772,5 @@ pub(crate) fn path_line(b: &mut Builder, root: &Domain, w: &Words, need: needs::
 pub(crate) fn why_line(b: &mut Builder, root: &Domain, w: &Words, need: needs::Need<'_>) {
     if let Some(why) = crate::shared::why(root, w, need) {
         ask::text(b, Role::Paragraph, &why, look::WHY);
-    }
-}
-
-fn from_all(
-    b: &mut Builder,
-    root: &Domain,
-    need: temper_client_domain::pages::findings::Need<'_>,
-    w: &Words,
-    bindings: &mut Bindings,
-    times: &mut Times,
-) {
-    match need {
-        temper_client_domain::pages::findings::Need::Existing(need) => from(b, root, need, w, bindings, times, false),
-        temper_client_domain::pages::findings::Need::Finding(card) => super::findings::from(b, root, card, w, times),
-        temper_client_domain::pages::findings::Need::Row(row) => row_from(b, root, row, w, times),
     }
 }

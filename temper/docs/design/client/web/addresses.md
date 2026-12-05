@@ -10,6 +10,8 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | Page | Path |
   |---|---|
   | `Inbox { filter }` | `/needs`, and its filter's query |
+  | Open need | `/needs/<task>` or a non-task need's key below, and the list's filter |
+  | Decided for you detail | `/needs/decided/<number>`, and the list's filter |
   | `Home { project }` | `/<project>` |
   | `AllHome` | `/home` (`../pages/README.md`, *Home on All projects*) |
   | `Changes { project }` | `/<project>/changes` |
@@ -113,6 +115,29 @@ The browser's addresses and navigation are split from [the browser overview](REA
   `Authorize`'s query, kept as it came and never printed again, alone
   are in an address, and another page's query is dropped, `/chats/7?x=1`
   replaced with `/chats/7`.
+- **A need's address names its open card,** not its position in the list
+  (`../pages/needs-you-state.md`, 1, *At*). A task link prints `/needs/<task>`
+  with `at=question-N`, `at=words-N`, `at=proposal-N`, `at=held`, or
+  `at=person-task` after the list's filter. A question, message and proposal
+  use their own number N: a task can have several needs at once. `/needs/<task>`
+  without `at` opens only an unambiguous live need of that task. Other keys
+  print `/needs/approval/<change>`, `/needs/finding/<project>/<number>`,
+  `/needs/proposal/<party>/<number>`, and
+  `/needs/follow/<project>/<follow>/<after>`, where `after` is the queue
+  entry's 64 lowercase hex digits. These use the decimal keys of the
+  existing open cards and keep the list's filter. An explicit key that
+  doesn't name an open card never falls through to another card.
+- **A decision's number is local to its project.** `/needs/decided/<number>`
+  with a `project` filter names that project's number. A link from an
+  unfiltered list prints `in=<project>` after the filter; `in` identifies
+  the decision without filtering the list on return. If both fields name
+  the same project, print just the filter; if they name different projects,
+  the explicit key is malformed. A number alone with
+  neither field opens only an unambiguous match; never choose the first of
+  several projects or infer uniqueness from a partial read. The usual
+  decimal and filter rules apply. A malformed detail path or explicit key
+  is no page; an absent or ambiguous card, once known, returns to the
+  filtered list by replacement.
 - **Work's one filter is All,** with no query: `/<project>/work`
   is Work whole, and a query, `?show=drafts` among them, is dropped, the
   address replaced with the printed one (`../pages/work.md`, 1). Work's other
@@ -221,6 +246,11 @@ The browser's addresses and navigation are split from [the browser overview](REA
   transcript mode replaces the entry and keeps its viewport and reads;
   a canonical replacement during a history traversal still restores
   the destination entry's scroll.
+- **Needs you:** opening from a list pushes the detail entry. Back and
+  Forward restore each entry's scroll. Steps between needs and the move
+  after holding an answer replace the current entry, as does a detail
+  whose card has gone. List and detail keep the same reads at the same
+  filter; reload resolves the key against the new client's reads.
 - **A heading drawn after its page** (the answer of 2026-11-06 to the
   `ui-composer-focus` task `composer-focus`): a new entry whose level-1 heading
   isn't drawn yet, as a chat's isn't until its task is read, has the focus on the

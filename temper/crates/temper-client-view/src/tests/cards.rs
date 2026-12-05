@@ -72,13 +72,18 @@ fn proposal_titles_head_the_cards_and_funding_is_said_once_in_both_pages() {
 fn proposal_cards_leave_no_budget_row_when_budgets_are_off() {
     use skein_ui::Role;
     const LABELS: u32 = 4; // Why, Goal, Landing and, only when on, Budget.
-    let page = batch_proposal();
-    let c::ReadValue::Proposal(proposal) = &page else { panic!("batch proposal") };
-    let key = proposal.key;
-    let mut root = fixtures::needs::kinds(&[(c::ObjectKey::Proposal(key), c::Read::Proposal { proposal: key }, page)]);
-    for (budgets, funds) in [(c::Budgets::On, true), (c::Budgets::Off, false)] {
-        fixtures::set_fixture_budgets(&mut root, budgets);
-        for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+    for browser in [false, true] {
+        let page = batch_proposal();
+        let c::ReadValue::Proposal(proposal) = &page else { panic!("batch proposal") };
+        let key = proposal.key;
+        let object = c::ObjectKey::Proposal(key);
+        let mut root = fixtures::needs::kinds(&[(object, c::Read::Proposal { proposal: key }, page)]);
+        if browser {
+            super::needs::open(&mut root, object);
+        }
+        for (budgets, funds) in [(c::Budgets::On, true), (c::Budgets::Off, false)] {
+            fixtures::set_fixture_budgets(&mut root, budgets);
+            let view = if browser { fixtures::browser_page_view(&root) } else { fixtures::page_view(&root) };
             let tree = view.tree();
             let facts = super::inbox::subtree(tree, super::inbox::styled(tree, crate::look::PROPOSAL_FACTS));
             let mut labels = List::with_capacity(LABELS);
@@ -241,7 +246,8 @@ fn a_settings_proposal_draws_its_title_lines_and_items() {
             owned == Some(true),
             "owned_approval={owned:?}"
         );
-        let inbox = super::needs::settings_owned(settings_page(&items, true), owned);
+        let mut inbox = super::needs::settings_owned(settings_page(&items, true), owned);
+        super::needs::open(&mut inbox, c::ObjectKey::Proposal(SETTINGS_KEY));
         let view = fixtures::browser_page_view(&inbox);
         assert_eq!(
             skein_lib::bytes::find(&fixtures::main_text(view.tree()), sentence).is_some(),

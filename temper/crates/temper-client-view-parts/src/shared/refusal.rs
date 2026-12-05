@@ -198,6 +198,7 @@ pub fn composer_refusals(root: &Domain, w: &Words) -> List<Feedback> {
             | Address::Talk { .. }
             | Address::AllHome
             | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
             | Address::Chats { .. }
             // page-view: draw Remembered.
             | Address::Told

@@ -92,11 +92,16 @@ fn an_owner_withdraws_their_amendment_of_another_partys_task_from_its_card() {
         ),
     );
     let p::Outcome::Proposed { proposal, to: 0 } = proposed else { panic!("amendment proposed: {proposed:?}") };
+    let row = super::need_link(b"Widen the task");
     world.person(
         person,
         vec![
-            Step::See { find: Find::named(Role::Button, b"a proposal"), within: fixtures::WITHIN },
-            Step::Press { find: Find::named(Role::Button, b"a proposal") },
+            Step::See { find: row.clone(), within: fixtures::WITHIN },
+            Step::Press { find: row.clone() },
+            Step::See {
+                find: Find::exactly_named(Role::Heading { level: 1 }, b"Widen the task"),
+                within: fixtures::WITHIN,
+            },
             Step::See { find: Find::text(format!("Amend task {task}").as_bytes()), within: fixtures::WITHIN },
             Step::See { find: Find::text(b"More room for this task"), within: fixtures::WITHIN },
             Step::See { find: Find::text(b"Authority before"), within: fixtures::WITHIN },
@@ -109,7 +114,12 @@ fn an_owner_withdraws_their_amendment_of_another_partys_task_from_its_card() {
                     name: b"Withdraw this proposal?".as_slice().into(),
                 }])),
             },
+            Step::See {
+                find: Find::exactly_named(Role::Paragraph, "All projects · Needs you".as_bytes()),
+                within: fixtures::WITHIN,
+            },
             Step::Gone { find: Find::text(format!("Amend task {task}").as_bytes()), within: fixtures::WITHIN },
+            Step::Gone { find: row, within: fixtures::WITHIN },
         ],
     );
     assert_eq!(world.run(Until::Done).verdict, skein_world::domain::Verdict::Passed);
@@ -117,7 +127,9 @@ fn an_owner_withdraws_their_amendment_of_another_partys_task_from_its_card() {
         proposer: jig_client::contract::Proposer::Party(fixtures::PARTY),
         number: proposal,
     });
-    let inbox = world.root(person).person().pages().inbox().unwrap();
+    let pages = world.root(person).person().pages();
+    assert_eq!(pages.address(), &fixtures::inbox(), "withdrawal returns to the list");
+    let inbox = pages.inbox().unwrap();
     assert!(!inbox.rows.iter().any(|row| row.card_key() == key));
     assert!(!inbox.cards.iter().any(|card| card.object == key));
     let front = world.front();

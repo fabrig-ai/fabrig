@@ -63,6 +63,7 @@ pub fn banner(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings
             | Address::ConnectForge { .. }
             | Address::AllHome
             | Address::Inbox { .. }
+            | Address::InboxDetail { .. }
             | Address::Chats { .. }
             | Address::NewChat
             | Address::Chat { .. }

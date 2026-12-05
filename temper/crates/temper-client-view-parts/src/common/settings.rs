@@ -173,6 +173,7 @@ fn intro(b: &mut Builder, root: &Domain, w: &Words, project: u32, tab: Tab) {
         Address::Role { .. } | Address::Rule { .. } => return,
         Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Work { .. }

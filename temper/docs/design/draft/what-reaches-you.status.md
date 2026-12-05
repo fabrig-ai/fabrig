@@ -71,12 +71,17 @@ files'.
 - **Design departs:** 6, decided by the client's designer for
   `ui-reaches` on 2026-11-08 (the request leaves such calls to
   temper/ui): Needs you's unfiltered page reads the rows of at most four
-  projects, the shown card's first, the count marked "+" past them, where
+  projects, the open detail's first (the first need's on the list), the
+  count marked "+" past them, where
   this section lists every project's, since each project's rows are a
   watch of their own within the client's room
   (`../client/pages/README.md`, *Decided for you*, and `../client/README.md`, section 5's open
   question, default four); and a page draws at most seven rows, the
   newest, counting the rest in its heading, as Home has since `ui-away`.
+- **Design departs:** 6: compact browser decision links put Allowed and
+  Overturn on the decision's detail; the lifetime and Overturn stay.
+  Requested by Free Ekanayaka, 2026-12-05
+  (`../client/pages/home-decisions.md`, 1).
 - **Design departs:** 2, decided by the cut of `ui-reaches` on
   2026-11-08 (the request leaves such calls to temper/ui): a path set's
   patterns match the paths of any of the project's repositories, where

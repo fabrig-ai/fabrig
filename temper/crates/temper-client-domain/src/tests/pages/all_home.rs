@@ -207,7 +207,7 @@ fn across_parts_use_counts_and_fresh_briefs() {
 
 use crate::{
     Action, Address, Domain, Event, Place, Request,
-    address::Filter,
+    address::{Filter, InboxDetail},
     forge,
     pages::{self, Act, needs},
     tests::fixtures as f,
@@ -596,21 +596,95 @@ fn decisions_keep_the_newest_seven_across_projects_without_reads() {
     );
     assert!(task_reads(&unchanged).is_empty(), "unchanged rows also use their facts");
 }
+fn decision_page(filter: Filter, project: Option<u32>, number: u32) -> Address {
+    Address::InboxDetail { filter, detail: InboxDetail::Decided { number, project } }
+}
+
+fn decision_returns(out: &Queue<Request>) -> Box<[Address]> {
+    let mut addresses = List::uncapped();
+    for request in out {
+        if let Request::Show { address, replace: true } = request {
+            addresses.push(address.clone()).unwrap();
+        }
+    }
+    addresses.into_boxed()
+}
+
 #[test]
-fn overturn_uses_the_displayed_rows_project_on_wide_pages() {
+fn a_decision_detail_waits_for_its_project_and_keeps_an_unfiltered_return() {
+    let mut fixture = Across::new(&[FIRST, SECOND], Address::AllHome);
+    let filter = Filter::ALL;
+    let mut first = crate::tests::decided::decision(1, 0);
+    first.question = b"First project's question?".as_slice().into();
+    let mut second = first.clone();
+    second.question = b"Second project's question?".as_slice().into();
+    fixture.decisions(FIRST, &[first.clone()]);
+
+    let out = fixture.go(decision_page(filter, None, 1));
+    assert!(decision_returns(&out).is_empty());
+    assert!(fixture.root.pages().decision_at(filter, None, 1, Wall::EPOCH).is_none());
+    let out = fixture.family(
+        fixture.decided_watch(SECOND),
+        wire::decisions(&w::Decisions {
+            project: SECOND,
+            rows: List::with_capacity(0),
+            asked: List::with_capacity(0),
+            cut: true,
+        }),
+    );
+    assert!(decision_returns(&out).is_empty());
+    assert!(
+        fixture.root.pages().decision_at(filter, None, 1, Wall::EPOCH).is_none(),
+        "a cut is not proof of uniqueness"
+    );
+    fixture.decisions(SECOND, &[]);
+    assert_eq!(fixture.root.pages().decision_at(filter, None, 1, Wall::EPOCH).unwrap().project, FIRST);
+    // The later explicit route waits only on that project, including after a fresh start.
+    let mut fixture = Across::new(&[FIRST, SECOND], Address::AllHome);
+    fixture.decisions(FIRST, &[first.clone()]);
+    let out = fixture.go(decision_page(filter, Some(SECOND), 1));
+    assert!(decision_returns(&out).is_empty());
+    assert!(task_reads(&out).is_empty());
+    assert!(fixture.root.pages().decision_waiting(filter, Some(SECOND), 1, Wall::EPOCH));
+    let out = fixture.decisions(SECOND, &[second.clone()]);
+    assert!(decision_returns(&out).is_empty());
+    assert!(task_reads(&out).is_empty());
+    for (project, expected) in [(SECOND, second), (FIRST, first)] {
+        fixture.go(decision_page(filter, Some(project), 1));
+        let row = fixture.root.pages().decision_at(filter, Some(project), 1, Wall::EPOCH).unwrap();
+        assert_eq!((row.project, row.question), (project, expected.question));
+    }
+    let out = fixture.go(decision_page(filter, None, 1));
+    assert_eq!(decision_returns(&out).as_ref(), [Address::Inbox { filter }]);
+    fixture.go(decision_page(filter, Some(SECOND), 1));
+    let out = fixture.decisions(SECOND, &[]);
+    assert_eq!(decision_returns(&out).as_ref(), [Address::Inbox { filter }]);
+}
+
+#[test]
+fn overturn_uses_the_selected_rows_project_on_wide_pages() {
     for address in [
         Address::AllHome,
         Address::Inbox { filter: Filter::ALL },
+        decision_page(Filter::ALL, Some(SECOND), FIRST),
         Address::Inbox { filter: Filter { project: Some(SECOND), ..Filter::ALL } },
     ] {
         let mut fixture = Across::new(&[FIRST, SECOND], address.clone());
         fixture.decisions(SECOND, &[crate::tests::decided::decision(FIRST, 0)]);
+        if let Address::InboxDetail { .. } = address {
+            fixture.decisions(FIRST, &[crate::tests::decided::decision(FIRST, 0)]);
+            for (project, number) in [(FIRST, FIRST), (SECOND, FIRST + 1)] {
+                let wrong = fixture.act(Act::Decided(pages::decided::Act::Overturn { project, number }));
+                assert!(sends(&wrong).is_empty(), "the act must match the open decision");
+            }
+        }
         let out = fixture.act(Act::Decided(pages::decided::Act::Overturn { project: SECOND, number: FIRST }));
         assert_eq!(
             sends(&out).as_ref(),
             [forge::decided::overturn(SECOND, FIRST, &fixture.limits.forge).unwrap()],
             "{address:?}"
         );
+        assert!(task_reads(&out).is_empty());
         let key = last_key(&fixture);
         let out = fixture.told(key, family_answer(w::Outcome::Overturned));
         assert_eq!(
@@ -626,7 +700,9 @@ fn overturn_uses_the_displayed_rows_project_on_wide_pages() {
             }))],
             "{address:?}: message"
         );
-        assert!(all_home::decided(&fixture.root, Wall::EPOCH)[0].line.overturned, "{address:?}");
+        assert!(task_reads(&out).is_empty());
+        let row = fixture.root.pages().decision_at(Filter::ALL, Some(SECOND), FIRST, Wall::EPOCH).unwrap();
+        assert!(row.overturned, "{address:?}");
         let key = last_key(&fixture);
         fixture.told(
             key,

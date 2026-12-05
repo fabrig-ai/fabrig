@@ -1129,7 +1129,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-reserved-317",
         b"temper-answered-section",
         b"temper-needs-home",
-        b"temper-needs-intro",
+        b"temper-reserved-320",
         b"temper-thread-inner",
         b"temper-typing",
         b"temper-by-delegate",
@@ -1532,7 +1532,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-team-role",
         b"temper-team-line",
         b"temper-needs-bar",
-        b"temper-needs-bar-at",
+        b"temper-reserved-722",
         b"temper-tabbar-ask",
         b"temper-remembered-rows",
         b"temper-remembered-acts",
@@ -1731,7 +1731,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-branch",
         b"temper-home-tile-caption",
         b"temper-need-nav",
-        b"temper-need-close",
+        b"temper-reserved-921",
         b"temper-ask-pager",
         b"temper-home-tile-work-accent",
         b"temper-home-tile-work-state",
@@ -1812,24 +1812,24 @@ pub const NAMES: Names<'static> = Names {
         b"temper-new-chat-foot",
         b"temper-how-optional",
         b"temper-how-kicker",
-        b"temper-reserved-1002",
-        b"temper-reserved-1003",
-        b"temper-reserved-1004",
-        b"temper-reserved-1005",
-        b"temper-reserved-1006",
-        b"temper-reserved-1007",
-        b"temper-reserved-1008",
-        b"temper-reserved-1009",
-        b"temper-reserved-1010",
-        b"temper-reserved-1011",
-        b"temper-reserved-1012",
-        b"temper-reserved-1013",
-        b"temper-reserved-1014",
-        b"temper-reserved-1015",
-        b"temper-reserved-1016",
-        b"temper-reserved-1017",
-        b"temper-reserved-1018",
-        b"temper-reserved-1019",
+        b"temper-decision-row",
+        b"temper-decision-time",
+        b"temper-decision-words",
+        b"temper-decision-question",
+        b"temper-decision-status",
+        b"temper-decision-detail-kind",
+        b"temper-decision-fact-wide",
+        b"temper-decision-act",
+        b"temper-need-detail",
+        b"temper-need-box",
+        b"temper-need-head",
+        b"temper-need-kind",
+        b"temper-need-row-words",
+        b"temper-need-row-title",
+        b"temper-need-row-source",
+        b"temper-need-unread",
+        b"temper-need-age",
+        b"temper-need-fact-wide",
         b"temper-catalogue-layout",
         b"temper-catalogue-tabs",
         b"temper-catalogue-tab",
@@ -1851,8 +1851,8 @@ pub const NAMES: Names<'static> = Names {
         b"temper-catalogue-status",
         b"temper-catalogue-note",
         b"temper-catalogue-guard",
-        b"temper-reserved-1041",
-        b"temper-reserved-1042",
+        b"temper-need-body",
+        b"temper-need-answered-status",
         b"temper-reserved-1043",
         b"temper-reserved-1044",
         b"temper-reserved-1045",
@@ -1982,6 +1982,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-flight-way-other",
         b"temper-flight-recipe",
         b"temper-catalogue-move",
+        b"temper-tell-foot",
     ],
     regions: &[b"temper-link"],
 };
@@ -1991,12 +1992,12 @@ pub const NEED_PATH: Style = Style { owner: owner(), token: 690 };
 
 /// Needs you (temper/docs/design/client/pages/README.md).
 pub const NEEDS: Style = Style { owner: owner(), token: 301 };
-/// The sheet's corner (temper/docs/design/client/pages/needs-you.md, 1).
+/// The need page's previous and next controls (temper/docs/design/client/pages/needs-you.md, 1).
 pub const NEED_NAV: Style = Style { owner: owner(), token: 920 };
-/// The sheet's close button (temper/docs/design/client/pages/needs-you.md, 1).
-pub const NEED_CLOSE: Style = Style { owner: owner(), token: 921 };
-/// The phone's card with no sheet open (temper/docs/design/client/pages/needs-you.md, 1).
+// These tokens are still named by the gallery's fixtures.
 pub const ASK_PAGER: Style = Style { owner: owner(), token: 922 };
+pub const NEEDS_HEAD: Style = Style { owner: owner(), token: 693 };
+pub const NEEDS_BAR: Style = Style { owner: owner(), token: 721 };
 /// An overdue need's from line (client/pages/needs-you.md, 1).
 pub const NEED_OVERDUE: Style = Style { owner: owner(), token: 861 };
 
@@ -2038,9 +2039,6 @@ pub const ANSWERED_SECTION: Style = Style { owner: owner(), token: 318 };
 
 /// Needs you (temper/docs/design/client/pages/README.md).
 pub const NEEDS_HOME: Style = Style { owner: owner(), token: 319 };
-
-/// Done’s intro (temper/docs/design/client/pages/README.md).
-pub const NEEDS_INTRO: Style = Style { owner: owner(), token: 320 };
 
 /// Settings proposal cards (temper/docs/design/client/pages/settings.md, 2).
 pub const SETTINGS_PROPOSAL: Style = Style { owner: owner(), token: 326 };
@@ -2131,6 +2129,14 @@ pub const CHAT_GOAL: Style = Style { owner: owner(), token: 436 };
 /// Decision rows (temper/docs/design/client/pages/home-decisions.md, 1).
 pub const DECIDED: Style = Style { owner: owner(), token: 441 };
 pub const DECISION: Style = Style { owner: owner(), token: 442 };
+pub const DECISION_ROW: Style = Style { owner: owner(), token: 1002 };
+pub const DECISION_TIME: Style = Style { owner: owner(), token: 1003 };
+pub const DECISION_WORDS: Style = Style { owner: owner(), token: 1004 };
+pub const DECISION_QUESTION: Style = Style { owner: owner(), token: 1005 };
+pub const DECISION_STATUS: Style = Style { owner: owner(), token: 1006 };
+pub const DECISION_DETAIL_KIND: Style = Style { owner: owner(), token: 1007 };
+pub const DECISION_FACT_WIDE: Style = Style { owner: owner(), token: 1008 };
+pub const DECISION_ACT: Style = Style { owner: owner(), token: 1009 };
 pub const DECISION_TOOK: Style = Style { owner: owner(), token: 443 };
 pub const DECISION_LATE: Style = Style { owner: owner(), token: 445 };
 pub const DECISION_OVERTURNED: Style = Style { owner: owner(), token: 446 };
@@ -2435,7 +2441,6 @@ pub const HOW_EMPTY: Style = Style { owner: owner(), token: 741 };
 /// Needs you's list, reply and project identity (client/pages/README.md).
 pub const NEED_ROW: Style = Style { owner: owner(), token: 691 };
 pub const NEED_TELL: Style = Style { owner: owner(), token: 692 };
-pub const NEEDS_HEAD: Style = Style { owner: owner(), token: 693 };
 pub const CHIP: Style = Style { owner: owner(), token: 694 };
 
 /// Home on All projects and its phone form (client/pages/README.md).
@@ -2471,11 +2476,6 @@ pub const WAYS_FADE_AGENT: Style = Style { owner: owner(), token: 711 };
 pub const WAYS_FADE_AGENT_FAINT: Style = Style { owner: owner(), token: 712 };
 pub const WAYS_FADE_BASE: Style = Style { owner: owner(), token: 713 };
 pub const WAYS_KIND_MAYBE: Style = Style { owner: owner(), token: 714 };
-
-/// Needs you's phone bar (temper/docs/design/client/pages/README.md).
-pub const NEEDS_BAR: Style = Style { owner: owner(), token: 721 };
-/// Its place in the open cards (temper/docs/design/client/pages/README.md).
-pub const NEEDS_BAR_AT: Style = Style { owner: owner(), token: 722 };
 
 /// The phone's Ask tab (temper/docs/design/client/view-navigation.md, 1).
 pub const TABBAR_ASK: Style = Style { owner: owner(), token: 723 };
@@ -2531,7 +2531,7 @@ pub const STATUS_STAR: Style = Style { owner: owner(), token: 768 };
 pub const STATUS_WORKING: Style = Style { owner: owner(), token: 769 };
 pub const DOC_ACTS: Style = Style { owner: owner(), token: 770 };
 pub const DOC_WRITE_UP: Style = Style { owner: owner(), token: 771 };
-/// Tell temper (client/pages/needs-you.md, 1).
+/// Tell temper (temper/docs/design/client/pages/needs-you-tell.md, 1).
 pub const TELL: Style = Style { owner: owner(), token: 772 };
 pub const TELL_PAGE: Style = Style { owner: owner(), token: 773 };
 pub const TELL_TOP: Style = Style { owner: owner(), token: 774 };
@@ -2542,6 +2542,7 @@ pub const TELL_META: Style = Style { owner: owner(), token: 778 };
 pub const TELL_ACTS: Style = Style { owner: owner(), token: 779 };
 pub const TELL_LINK: Style = Style { owner: owner(), token: 780 };
 pub const TELL_CONTEXT: Style = Style { owner: owner(), token: 781 };
+pub const TELL_FOOT: Style = Style { owner: owner(), token: 1171 };
 
 /// A finding list on Home.
 pub const FINDING_ROWS: Style = Style { owner: owner(), token: 487 };
@@ -2786,6 +2787,19 @@ pub const FLIGHT_WAY_5: Style = Style { owner: owner(), token: 1166 };
 pub const FLIGHT_WAY_6: Style = Style { owner: owner(), token: 1167 };
 pub const FLIGHT_WAY_OTHER: Style = Style { owner: owner(), token: 1168 };
 pub const FLIGHT_RECIPE: Style = Style { owner: owner(), token: 1169 };
+
+pub const NEED_DETAIL: Style = Style { owner: owner(), token: 1010 };
+pub const NEED_BOX: Style = Style { owner: owner(), token: 1011 };
+pub const NEED_HEAD: Style = Style { owner: owner(), token: 1012 };
+pub const NEED_KIND: Style = Style { owner: owner(), token: 1013 };
+pub const NEED_ROW_WORDS: Style = Style { owner: owner(), token: 1014 };
+pub const NEED_ROW_TITLE: Style = Style { owner: owner(), token: 1015 };
+pub const NEED_ROW_SOURCE: Style = Style { owner: owner(), token: 1016 };
+pub const NEED_UNREAD: Style = Style { owner: owner(), token: 1017 };
+pub const NEED_AGE: Style = Style { owner: owner(), token: 1018 };
+pub const NEED_FACT_WIDE: Style = Style { owner: owner(), token: 1019 };
+pub const NEED_BODY: Style = Style { owner: owner(), token: 1041 };
+pub const NEED_ANSWERED_STATUS: Style = Style { owner: owner(), token: 1042 };
 
 #[cfg(test)]
 mod tests {

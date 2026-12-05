@@ -130,10 +130,11 @@ fn only_you_follows_the_answered_inbox_and_links_its_sources_to_accounts() {
         let main = inbox::subtree(tree, tree.nodes().iter().position(|n| n.role == Role::Main).unwrap());
         let before = main.iter().position(|n| n.styles.as_slice().contains(&look::ONLY)).unwrap();
         if open {
-            let last_card = main.iter().rposition(|n| n.styles.as_slice().contains(&look::ASK)).unwrap();
+            let last_card = main.iter().rposition(|n| n.styles.as_slice().contains(&look::NEED_ROW)).unwrap();
             assert!(last_card + usize::try_from(main[last_card].size).unwrap() <= before, "{name}");
         } else {
-            assert!(f::find(tree, Role::Heading { level: 1 }, b"Nothing needs you.").is_some());
+            assert!(main.iter().any(|node| node.role == (Role::Heading { level: 1 })
+                && node.name.as_deref().is_some_and(|name| name.starts_with(b"Nothing needs you."))));
             assert!(
                 main.iter().position(|n| n.role == Role::Link && n.name.as_deref() == Some(b"Home")).unwrap() < before
             );

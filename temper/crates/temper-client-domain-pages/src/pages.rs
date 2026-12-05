@@ -388,6 +388,9 @@ pub enum Act {
         project: u32,
         task: u64,
     },
+    StepNeed {
+        key: crate::address::NeedKey,
+    },
     Go {
         address: Address,
     },
@@ -912,7 +915,9 @@ fn step_with_approvals(
         | Event::Told { .. }
         | Event::Link { .. } => false,
     };
+    let resolve_need = resolves_need(&event);
     match event {
+        Event::Act { act: Act::StepNeed { key } } => needs::step_need(pages, approvals, key, out),
         Event::Act { act: Act::Decided(_) } => {}
         Event::Act { act: Act::SetDial { project, position } } => how::set_dial(pages, client, project, position, out),
         Event::Push(report) => pages.told.report(report, &mut pages.serial, env.limits.forge, out),
@@ -1087,7 +1092,7 @@ fn step_with_approvals(
                     Address::Home { project } | Address::Team { project, .. } | Address::Tell { project } => {
                         Some(project)
                     }
-                    Address::Inbox { filter } => filter.project,
+                    Address::Inbox { filter } | Address::InboxDetail { filter, .. } => filter.project,
                     Address::AllHome => match pages.project {
                         Some(project) => Some(project),
                         None => match pages.me(client) {
@@ -1458,7 +1463,7 @@ fn step_with_approvals(
                 Address::Ask { .. } => out.push(Request::Show { address: Address::Ask { project } }),
                 Address::Tell { .. } => out.push(Request::Show { address: Address::Tell { project } }),
                 Address::AllHome => out.push(Request::Show { address: Address::Home { project } }),
-                Address::Inbox { filter } => {
+                Address::Inbox { filter } | Address::InboxDetail { filter, .. } => {
                     let goal = if filter.project == Some(project) { filter.goal } else { None };
                     out.push(Request::Show {
                         address: Address::Inbox {
@@ -1659,6 +1664,7 @@ fn step_with_approvals(
             | Address::Team { .. }
             | Address::AllHome
             | Address::Inbox { .. }
+            | Address::InboxDetail { .. }
             | Address::Chats { .. }
             | Address::NewChat
             | Address::Chat { .. }
@@ -1779,6 +1785,9 @@ fn step_with_approvals(
     }
     work::expand::reconcile(pages, client, out);
     needs::read_at(pages, out);
+    if resolve_need {
+        needs::reconcile_address(pages, client, approvals, out);
+    }
     fire_live_lists(pages, env.now, link, out);
     if let Some(task) = &mut pages.task {
         task.next = task.next.max(pages.next);
@@ -2240,6 +2249,7 @@ fn fire_live_lists(pages: &mut Pages, now: Time, link: Link, out: &mut Queue<Req
 }
 
 pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+    decided::fire(pages, client, env.wall, out);
     fire_live_lists(pages, env.now, client.link().state, out);
     if let Some(at) = pages.limit_settings.next_deadline()
         && at <= env.now
@@ -2427,6 +2437,7 @@ fn rail_chats(address: &Address) -> bool {
         | Address::Welcome { .. } => false,
         Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Told
         | Address::Remembered
         | Address::Members
@@ -2499,6 +2510,16 @@ fn open(
     if let Some(project) = address_project(&pages.address) {
         choose_project(pages, client, project);
     }
+}
+
+#[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
+fn is_inbox_detail(address: &Address) -> bool {
+    if let Address::InboxDetail { .. } = address { true } else { false }
+}
+
+#[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
+fn resolves_need(event: &Event) -> bool {
+    if let Event::Went { .. } | Event::Returned { .. } | Event::Told { .. } = event { true } else { false }
 }
 
 #[expect(clippy::too_many_lines, reason = "one navigation transition releases page reads and opens its destination")]
@@ -2614,6 +2635,22 @@ fn went(
     }
     pages.needs.went(&pages.address, &address, returned);
     pages.switcher.went(&address);
+    if let Some(filter) = address.inbox_filter()
+        && pages.address.inbox_filter() == Some(filter)
+        && let Some(inbox) = &mut pages.inbox
+        && inbox.filter == filter
+        && (inbox.detail.is_some() || is_inbox_detail(&address))
+    {
+        if changing {
+            inbox.detail_at(&address);
+            pages.choice = choice::Draft::default();
+            pages.confirm = None;
+            pages.row_close = None;
+            pages.deleting = None;
+        }
+        pages.address = address;
+        return;
+    }
     if !returned
         && let (Address::Chats { .. } | Address::NewChat, Address::Chats { .. } | Address::NewChat, Some(page)) =
             (&pages.address, &address, &mut pages.chats)
@@ -2675,6 +2712,7 @@ fn went(
             | Address::Role { .. }
             | Address::Rule { .. }
             | Address::Inbox { .. }
+            | Address::InboxDetail { .. }
             | Address::Chats { .. }
             | Address::NewChat
             | Address::Told
@@ -2706,6 +2744,7 @@ fn went(
             Address::Settings { .. } | Address::Role { .. } | Address::Rule { .. } => true,
             Address::AllHome
             | Address::Inbox { .. }
+            | Address::InboxDetail { .. }
             | Address::Chats { .. }
             | Address::NewChat
             | Address::Work { .. }
@@ -2861,9 +2900,11 @@ fn went(
         if address == Address::AllHome {
             pages.all_home = Some(all_home::AllHome::new(true, None, env.limits.forge));
         }
-        if let Address::Inbox { filter } = address {
+        if let Some(filter) = address.inbox_filter() {
             pages.needs_decided = Some(all_home::AllHome::new(false, filter.project, env.limits.forge));
-            pages.inbox = Some(inbox::Inbox::new(filter, pages.next, &env.limits, out));
+            let mut inbox = inbox::Inbox::new(filter, pages.next, &env.limits, out);
+            inbox.detail_at(&address);
+            pages.inbox = Some(inbox);
         }
         pages.choice = choice::Draft::default();
         pages.confirm = None;
@@ -2880,6 +2921,7 @@ fn went(
             }
             Address::AllHome
             | Address::Inbox { .. }
+            | Address::InboxDetail { .. }
             | Address::Chats { .. }
             | Address::NewChat
             | Address::Told
@@ -3380,6 +3422,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::TasksRaw
         | Act::ChatFilter { .. }
         | Act::ClosedChats
+        | Act::StepNeed { .. }
         | Act::Filter { .. }
         | Act::OpenResult { .. }
         | Act::ToggleWorkRow { .. }
@@ -3728,6 +3771,7 @@ fn returned(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
         }
         Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Told

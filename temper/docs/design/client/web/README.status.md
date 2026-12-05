@@ -13,20 +13,6 @@
   chat's bar and composer and the opening's tabs, acts and zoom link
   alone (`each_phone_target_stands_44_pixels`).
 
-`look.md`'s phone paragraph and *What a phone presses* have no other
-known implementation gap, by plan `ui-p5a-phone`: the tab bar's
-"Needs", the Ask tab's tabs kept under Ask temper's page and an Ask
-temper chat by `temper-tabbar-ask`, Needs you's open card under its own
-bar, `temper-needs-bar`, the rail's switcher not drawn
-there, and at 44 px to a press the top bar's switcher and
-night switch, each tab, and the controls of Home, Needs you, Work and
-every chat's bar and composer, the mockups' smaller drawings kept inside
-a transparent target. `each_phone_target_stands_44_pixels` reads them
-from the stylesheet, and the gallery's `needs-list`, `ask-chat` and
-`rail-new-change` prints hold the bar, the Ask tab and "Needs". Their
-render check follows landing (`../README.md`, section 5, *The phone after
-landing*).
-
 - **Design departs:** `public.md`, 3, from the request `ui-public-2` of 2026-11-06:
   ended rows say how long ago they ended, where the request says "for how
   long", because "landed for 2 hours" would not describe the ending. The

@@ -107,6 +107,7 @@ impl Sample {
     pub fn open_disclosure(&self) -> Option<&[u8]> {
         match self.name {
             "sheet-few" => Some(b"More"),
+            "needs-saw-open" => Some(b"What the agent saw"),
             "rail-all-projects" => Some(b"vsr"),
             "rail-across" => Some(b"All projects"),
             "chat-model-open"
@@ -144,6 +145,7 @@ fn task(task: u64) -> Address {
 #[expect(clippy::too_many_lines, reason = "one table keeps every named gallery state in its promised order")]
 #[expect(clippy::large_stack_arrays, reason = "the gallery returns its bounded named-state table as a fixed array")]
 pub fn samples() -> [Sample; N] {
+    use crate::needs::{APPROVAL_PAGE, FINDING_PAGE, HELD_PAGE, PROJECT as NEEDS_PROJECT, PROPOSAL_PAGE, question};
     let mut samples = [
         Sample {
             name: "tell-area",
@@ -803,14 +805,9 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "forges-in-settings", world: Solo, address: Address::Forges, then: Shown },
         Sample { name: "accounts-in-settings", world: Solo, address: Address::Accounts, then: Shown },
         Sample { name: "needs-list", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
-        Sample { name: "needs-list-second", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
-        Sample { name: "needs-tell", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
-        Sample {
-            name: "needs-approval-first",
-            world: Solo,
-            address: Address::Inbox { filter: Filter::ALL },
-            then: Shown,
-        },
+        Sample { name: "needs-list-second", world: Solo, address: question(Filter::ALL, 1), then: Shown },
+        Sample { name: "needs-tell", world: Solo, address: question(Filter::ALL, 1), then: Shown },
+        Sample { name: "needs-approval-first", world: Solo, address: APPROVAL_PAGE, then: Shown },
         Sample { name: "night-needs", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
         Sample {
             name: "night-needs-only-you",
@@ -818,113 +815,28 @@ pub fn samples() -> [Sample; N] {
             address: Address::Inbox { filter: Filter::ALL },
             then: Shown,
         },
-        Sample {
-            name: "needs-one",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-saw-open",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-reply-open",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-second-answered",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-later",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-last",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-done",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-sign-off-part",
-            world: Solo,
-            address: Address::Inbox { filter: Filter::ALL },
-            then: Shown,
-        },
-        Sample { name: "needs-approval", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
-        Sample {
-            name: "needs-approval-path",
-            world: Solo,
-            address: Address::Inbox { filter: Filter::ALL },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-approval-no-account",
-            world: Solo,
-            address: Address::Inbox { filter: Filter::ALL },
-            then: Shown,
-        },
-        Sample { name: "needs-finding", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
-        Sample {
-            name: "needs-finding-hand",
-            world: Solo,
-            address: Address::Inbox { filter: Filter::ALL },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-finding-route",
-            world: Solo,
-            address: Address::Inbox { filter: Filter::ALL },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-finding-drop",
-            world: Solo,
-            address: Address::Inbox { filter: Filter::ALL },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-finding-refused",
-            world: Solo,
-            address: Address::Inbox { filter: Filter::ALL },
-            then: Shown,
-        },
-        Sample { name: "needs-proposal", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
-        Sample {
-            name: "needs-why",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample {
-            name: "needs-path",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
-        Sample { name: "needs-held", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
-        Sample { name: "needs-funds", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
-        Sample {
-            name: "needs-plain-words",
-            world: Solo,
-            address: Address::Inbox { filter: Filter { project: Some(1), ..Filter::ALL } },
-            then: Shown,
-        },
+        Sample { name: "needs-one", world: Solo, address: question(NEEDS_PROJECT, 2), then: Shown },
+        Sample { name: "needs-saw-open", world: Solo, address: question(NEEDS_PROJECT, 1), then: Shown },
+        Sample { name: "needs-reply-open", world: Solo, address: question(NEEDS_PROJECT, 2), then: Shown },
+        Sample { name: "needs-second-answered", world: Solo, address: question(NEEDS_PROJECT, 1), then: Shown },
+        Sample { name: "needs-later", world: Solo, address: Address::Inbox { filter: NEEDS_PROJECT }, then: Shown },
+        Sample { name: "needs-last", world: Solo, address: question(NEEDS_PROJECT, 3), then: Shown },
+        Sample { name: "needs-done", world: Solo, address: Address::Inbox { filter: NEEDS_PROJECT }, then: Shown },
+        Sample { name: "needs-sign-off-part", world: Solo, address: APPROVAL_PAGE, then: Shown },
+        Sample { name: "needs-approval", world: Solo, address: APPROVAL_PAGE, then: Shown },
+        Sample { name: "needs-approval-path", world: Solo, address: APPROVAL_PAGE, then: Shown },
+        Sample { name: "needs-approval-no-account", world: Solo, address: APPROVAL_PAGE, then: Shown },
+        Sample { name: "needs-finding", world: Solo, address: FINDING_PAGE, then: Shown },
+        Sample { name: "needs-finding-hand", world: Solo, address: FINDING_PAGE, then: Shown },
+        Sample { name: "needs-finding-route", world: Solo, address: FINDING_PAGE, then: Shown },
+        Sample { name: "needs-finding-drop", world: Solo, address: FINDING_PAGE, then: Shown },
+        Sample { name: "needs-finding-refused", world: Solo, address: FINDING_PAGE, then: Shown },
+        Sample { name: "needs-proposal", world: Solo, address: PROPOSAL_PAGE, then: Shown },
+        Sample { name: "needs-why", world: Solo, address: question(NEEDS_PROJECT, 1), then: Shown },
+        Sample { name: "needs-path", world: Solo, address: question(NEEDS_PROJECT, 1), then: Shown },
+        Sample { name: "needs-held", world: Solo, address: HELD_PAGE, then: Shown },
+        Sample { name: "needs-funds", world: Solo, address: HELD_PAGE, then: Shown },
+        Sample { name: "needs-plain-words", world: Solo, address: question(NEEDS_PROJECT, 1), then: Shown },
         Sample { name: "goal-amending", world: Reference, address: task(108), then: Shown },
         Sample { name: "goal-closing", world: Reference, address: task(108), then: Shown },
         Sample { name: "goal-toast", world: Reference, address: task(108), then: Shown },
@@ -1489,7 +1401,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         Address::NewChat => return Some("chat.html?id=new".to_owned()),
         Address::Chats { .. } => ("chats", None),
         Address::Chat { task } => ("chat", Some(task)),
-        Address::AllHome | Address::Inbox { .. } => ("inbox", None),
+        Address::AllHome | Address::Inbox { .. } | Address::InboxDetail { .. } => ("inbox", None),
         Address::Told | Address::Remembered | Address::Members | Address::Limits | Address::Accounts => {
             ("accounts", None)
         }
@@ -1528,6 +1440,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         }
         Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Told
@@ -1827,7 +1740,7 @@ pub fn domain(sample: &Sample) -> Domain {
         return home_domain(sample.name);
     }
     if sample.name.starts_with("needs-") {
-        return crate::needs::domain(sample.name);
+        return crate::needs::domain(sample);
     }
     if sample.name.starts_with("changes") {
         return crate::worlds::changes_world(sample.name);

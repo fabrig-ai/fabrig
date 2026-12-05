@@ -1,18 +1,26 @@
 //! Needs you's question states, through public documents and acts (client/web/gallery.md, 2).
 use crate::{
     driver,
-    samples::{Then, World},
+    samples::{Sample, Then, World},
     worlds,
 };
 use jig_client::contract as c;
 use skein_lib::{Duration, Env, List, Queue, Time, Wall};
 use temper_client_domain::{
     Action, Address, Domain, Event, Request,
-    address::Filter,
-    pages::{Act, needs},
+    address::{Filter, InboxDetail, NeedKey, TaskNeed},
+    pages::{Act, findings, needs},
 };
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_fixtures::client_documents as documents;
+pub(super) const PROJECT: Filter = Filter { project: Some(1), ..Filter::ALL };
+const APPROVAL: u64 = 81;
+const FINDING: findings::Id = findings::Id { project: 1, number: 7 };
+pub(super) const APPROVAL_PAGE: Address = detail(Filter::ALL, NeedKey::Approval(APPROVAL));
+pub(super) const FINDING_PAGE: Address = detail(PROJECT, NeedKey::Finding(FINDING));
+pub(super) const PROPOSAL_PAGE: Address = detail(PROJECT, NeedKey::Task { task: 1, at: Some(TaskNeed::Proposal(1)) });
+pub(super) const HELD_PAGE: Address = detail(PROJECT, NeedKey::Task { task: 1, at: Some(TaskNeed::Held) });
+const REPLY: &[u8] = b"Keep the fix in the store, with a regression test.";
 const PATH_CHAT: u64 = 1;
 const PATH_CHANGE: u64 = 2;
 const PATH_BUILD: u64 = 3;
@@ -21,6 +29,13 @@ const PATH_HEAD: &str = "Which checksum should it use?";
 const FIRST: &str = "Fix the dropped watch in jig’s store, or keep it alive in temper serve?\n\nMakeProject answers after the client’s watch drops. jig’s fix changes a stored record; serve’s fix is local but leaves jig’s behaviour as it is.\n\nSaw: The box test reproduces it every time: the store’s write lands, then the watch closes before the answer comes. The test and its log are on the goal.\nChoice: In jig’s store (recommended)\nChoice: In temper serve";
 const SECOND: &str = "The “connect your deployment” help page isn’t written. Link the server help on GitHub for now, or hide the link until the page exists?\n\nThe welcome’s design names the link a placeholder.\nChoice: Link the GitHub page (recommended)\nChoice: Hide the link";
 const THIRD: &str = "The repository has no license. Name one in the README?\n\nThe README is written apart from this line.\nChoice: MIT (recommended)\nChoice: Apache-2.0\nChoice: No license line";
+pub(super) const fn question(filter: Filter, task: u64) -> Address {
+    detail(filter, NeedKey::Task { task, at: Some(TaskNeed::Question(1)) })
+}
+const fn detail(filter: Filter, key: NeedKey) -> Address {
+    Address::InboxDetail { filter, detail: InboxDetail::Need(key) }
+}
+
 fn text(words: &str) -> c::DocumentText {
     c::DocumentText::complete(c::Text::new(words.as_bytes().into(), 4096).expect("fixture words"))
 }
@@ -34,24 +49,33 @@ fn first_object(name: &str) -> c::ObjectKey {
         _ => object(1),
     }
 }
-fn list(name: &str) -> bool {
+fn list_fixture(name: &str) -> bool {
     matches!(name, "needs-list" | "needs-list-second" | "needs-tell" | "needs-approval-first")
 }
 fn is_approval(name: &str) -> bool {
     name.starts_with("needs-approval") || name == "needs-sign-off-part"
+}
+fn asked_at(task: u64) -> Wall {
+    let minutes = match task {
+        1 => 40,
+        2 => 180,
+        _ => 4,
+    };
+    Wall::from_nanos(worlds::now(World::Solo).as_nanos().saturating_sub(Duration::from_secs(minutes * 60).as_nanos()))
+}
+fn entry(key: c::ObjectKey, project: u32, position: u64) -> c::InboxEntry {
+    let at = if let c::ObjectKey::Question { task, .. } = key { asked_at(task) } else { Wall::EPOCH };
+    documents::entry(key, project, position, at, None)
 }
 fn entries(name: &str) -> List<c::InboxEntry> {
     if name == "needs-only-you-done" || name.starts_with("needs-finding") {
         return List::with_capacity(0);
     }
     if matches!(name, "needs-only-you" | "needs-path") {
-        return List::from_boxed(Box::new([documents::entry(object(1), 1, 1, Wall::EPOCH, None)]));
+        return List::from_boxed(Box::new([entry(object(1), 1, 1)]));
     }
-    if list(name) {
-        return List::from_boxed(Box::new([
-            documents::entry(object(1), 1, 1, Wall::EPOCH, None),
-            documents::entry(c::ObjectKey::Escalation(2), 2, 2, Wall::EPOCH, None),
-        ]));
+    if list_fixture(name) {
+        return List::from_boxed(Box::new([entry(object(1), 1, 1), entry(c::ObjectKey::Escalation(2), 2, 2)]));
     }
     if is_approval(name) {
         return List::with_capacity(0);
@@ -59,13 +83,7 @@ fn entries(name: &str) -> List<c::InboxEntry> {
     let mut entries = List::with_capacity(3);
     for task in 1..=3 {
         entries
-            .push(documents::entry(
-                if task == 1 { first_object(name) } else { object(task) },
-                1,
-                task,
-                Wall::EPOCH,
-                None,
-            ))
+            .push(entry(if task == 1 { first_object(name) } else { object(task) }, 1, task))
             .expect("three questions");
     }
     entries
@@ -73,14 +91,14 @@ fn entries(name: &str) -> List<c::InboxEntry> {
 fn act(root: &mut Domain, act: needs::Act, out: &mut Queue<Request>) {
     driver::step(root, Event::Act { action: Action::Pages(Act::Needs(act)) }, out);
 }
-#[expect(clippy::too_many_lines, reason = "one fixture answers each card kind through the domain's read requests")]
-pub fn domain(name: &str) -> Domain {
+pub fn domain(sample: &Sample) -> Domain {
+    let name = sample.name;
     let source = worlds::world(World::Solo, Address::Inbox { filter: Filter::ALL }, Then::Shown).0;
     let mut me = source.pages().me(source.client()).expect("fixture me").clone();
     me.projects.get_mut(0).expect("project").name = text("fabrig");
     me.projects.get_mut(0).expect("project").role =
         if name == "needs-sign-off-part" { c::HeldRole::Member } else { c::HeldRole::Owner };
-    if list(name) {
+    if list_fixture(name) {
         let mut second = me.projects.get(0).expect("first project").clone();
         second.project = 2;
         second.name = text("vsr-rs");
@@ -90,7 +108,7 @@ pub fn domain(name: &str) -> Domain {
         1
     } else if name == "needs-only-you-done" {
         0
-    } else if list(name) {
+    } else if list_fixture(name) {
         2
     } else if is_approval(name) {
         0
@@ -100,7 +118,7 @@ pub fn domain(name: &str) -> Domain {
     me.needs = c::Needs {
         questions: if name.starts_with("needs-only-you") || name == "needs-path" {
             me.needs_total
-        } else if list(name) {
+        } else if list_fixture(name) {
             1
         } else if is_approval(name) {
             0
@@ -110,7 +128,7 @@ pub fn domain(name: &str) -> Domain {
             3
         },
         proposals: u32::from(name == "needs-proposal"),
-        escalations: u32::from(list(name) || name == "needs-held" || name == "needs-funds"),
+        escalations: u32::from(list_fixture(name) || name == "needs-held" || name == "needs-funds"),
         person_tasks: 0,
         words: 0,
     };
@@ -127,12 +145,10 @@ pub fn domain(name: &str) -> Domain {
     driver::step(
         &mut root,
         Event::Start {
-            address: Address::Inbox {
-                filter: if list(name) || is_approval(name) || name.starts_with("needs-only-you") {
-                    Filter::ALL
-                } else {
-                    Filter { project: Some(1), ..Filter::ALL }
-                },
+            address: match name {
+                "needs-list-second" => Address::Inbox { filter: Filter::ALL },
+                "needs-second-answered" | "needs-last" | "needs-done" => question(PROJECT, 2),
+                _ => sample.address.clone(),
             },
             kept: List::with_capacity(0),
             with: None,
@@ -147,290 +163,216 @@ pub fn domain(name: &str) -> Domain {
         driver::step(&mut root, Event::Client { event }, &mut out);
     }
 
-    driver::deliver(&mut root, skein_lib::Token::new(0), c::Delivery::Me(Box::new(me.clone())), &mut out);
-
-    while let Some(request) = out.pop() {
-        let Some(down) = driver::down(request) else { continue };
-        match down {
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Accounts), .. }
-                if name.starts_with("needs-only-you") =>
-            {
-                driver::deliver(
-                    &mut root,
-                    watch,
-                    c::Delivery::Accounts(Box::new(worlds::accounts(World::Reference, Then::Shown))),
-                    &mut out,
-                );
-                crate::samples::account_states(&mut root, name, Some(watch), &mut out);
-            }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. }
-                if name.starts_with("needs-finding")
-                    && matches!(
-                        &temper_client_protocol_wire::decode_watching(
-                            &record.bytes,
-                            &temper_client_protocol_wire::v1::CEILINGS
-                        )
-                        .expect("finding watch")
-                        .watch,
-                        temper_client_protocol_wire::v1::Watch::Findings(_)
-                    ) =>
-            {
-                use temper_client_protocol_wire as wire;
-                driver::step(
-                    &mut root,
-                    Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::FamilyDelivered {
-                                watch,
-                                record: jig_client::Family {
-                                    family: wire::FORGE,
-                                    version: wire::CLIENT_VERSION,
-                                    bytes: wire::findings(&finding()),
-                                },
-                                digest: [0; 32],
-                            },
-                        },
-                    },
-                    &mut out,
-                );
-            }
-
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. }
-                if (list(name) || is_approval(name))
-                    && temper_client_protocol_wire::decode_watching(
-                        &record.bytes,
-                        &temper_client_protocol_wire::v1::CEILINGS,
-                    )
-                    .is_some_and(|watching| watching.watch == temper_client_protocol_wire::v1::Watch::Approvals) =>
-            {
-                let document = approval(name, me.party.number);
-                driver::step(
-                    &mut root,
-                    Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::FamilyDelivered {
-                                watch,
-                                record: jig_client::Family {
-                                    family: temper_client_protocol_wire::FORGE,
-                                    version: temper_client_protocol_wire::CLIENT_VERSION,
-                                    bytes: temper_client_protocol_wire::approvals(&document),
-                                },
-                                digest: [0; 32],
-                            },
-                        },
-                    },
-                    &mut out,
-                );
-            }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. }
-                if list(name)
-                    && matches!(
-                        temper_client_protocol_wire::decode_watching(
-                            &record.bytes,
-                            &temper_client_protocol_wire::v1::CEILINGS
-                        )
-                        .expect("Needs you watch")
-                        .watch,
-                        temper_client_protocol_wire::v1::Watch::Decided(_)
-                    ) =>
-            {
-                let watching = temper_client_protocol_wire::decode_watching(
-                    &record.bytes,
-                    &temper_client_protocol_wire::v1::CEILINGS,
-                )
-                .expect("Needs you decisions");
-                let temper_client_protocol_wire::v1::Watch::Decided(project) = &watching.watch else {
-                    unreachable!("decisions watch")
-                };
-                driver::step(
-                    &mut root,
-                    Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::FamilyDelivered {
-                                watch,
-                                record: jig_client::Family {
-                                    family: temper_client_protocol_wire::FORGE,
-                                    version: temper_client_protocol_wire::CLIENT_VERSION,
-                                    bytes: worlds::whole_story::needs_decisions(project.project),
-                                },
-                                digest: [0; 32],
-                            },
-                        },
-                    },
-                    &mut out,
-                );
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Task { task }) } if list(name) => {
-                driver::answer(
-                    &mut root,
-                    read,
-                    c::ReadValue::Task(Box::new(worlds::whole_story::needs_task(task))),
-                    &mut out,
-                );
-            }
-            jig_client::Down::Open {
-                watch,
-                subject: jig_client::Watchable::Jig(c::Subject::Inbox { parts, .. }),
-                ..
-            } => {
-                let mut entries = entries(name);
-                if name == "needs-path" && !parts.is_empty() {
-                    let row = entries.get_mut(0).expect("the chat's question");
-                    let mut chat = prototype.task.clone();
-                    chat.task = PATH_CHAT;
-                    chat.title = text("Export checksums");
-                    row.task = c::TaskLink::Live(chat);
-                    row.parts = List::from_boxed(Box::new([documents::need_path(&documents::dependency_path(
-                        PATH_BUILD,
-                        PATH_CHANGE,
-                        PATH_CHAT,
-                    ))]));
-                }
-                driver::deliver(
-                    &mut root,
-                    watch,
-                    c::Delivery::Inbox(Box::new(documents::inbox(
-                        entries,
-                        if name.starts_with("needs-only-you") || name == "needs-path" {
-                            me.needs_total
-                        } else if list(name) {
-                            2
-                        } else if is_approval(name) {
-                            0
-                        } else {
-                            3
-                        },
-                        c::Count { value: 0, limited: false },
-                        0,
-                        false,
-                    ))),
-                    &mut out,
-                );
-            }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. }
-                if (list(name) || is_approval(name))
-                    && temper_client_protocol_wire::decode_watching(
-                        &record.bytes,
-                        &temper_client_protocol_wire::v1::CEILINGS,
-                    )
-                    .is_some_and(|watching| watching.watch == temper_client_protocol_wire::v1::Watch::Approvals) =>
-            {
-                let document = approval(name, me.party.number);
-                driver::step(
-                    &mut root,
-                    Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::FamilyDelivered {
-                                watch,
-                                record: jig_client::Family {
-                                    family: temper_client_protocol_wire::FORGE,
-                                    version: temper_client_protocol_wire::CLIENT_VERSION,
-                                    bytes: temper_client_protocol_wire::approvals(&document),
-                                },
-                                digest: [0; 32],
-                            },
-                        },
-                    },
-                    &mut out,
-                );
-            }
-            jig_client::Down::Open { watch, subject, .. }
-                if Some(&subject)
-                    == temper_client_domain::forge::decided::watch(1, &driver::limits().forge).as_ref() =>
-            {
-                let mut asked = List::with_capacity(1);
-                if let Some(row) = asked_row(name, &prototype) {
-                    asked.push(row).expect("one asked row");
-                }
-                let document = w::Decisions { project: 1, rows: List::with_capacity(0), asked, cut: false };
-                driver::step(
-                    &mut root,
-                    Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::FamilyDelivered {
-                                watch,
-                                record: jig_client::Family {
-                                    family: wire::FORGE,
-                                    version: wire::CLIENT_VERSION,
-                                    bytes: wire::decisions(&document),
-                                },
-                                digest: [0; 32],
-                            },
-                        },
-                    },
-                    &mut out,
-                );
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Inbox { group, .. }) } => {
-                let rows = if group == c::InboxReadGroup::Needs { entries(name) } else { List::with_capacity(0) };
-                driver::answer(
-                    &mut root,
-                    read,
-                    c::ReadValue::Inbox(Box::new(c::InboxPage {
-                        selection: None,
-                        before: None,
-                        rows,
-                        after: None,
-                        cut: false,
-                    })),
-                    &mut out,
-                );
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, .. }) } => {
-                let mut q = prototype.clone();
-                let (title, words, minutes) = match task {
-                    1 => ("welcome-stall", FIRST, 40),
-                    2 => ("forge-cards", SECOND, 180),
-                    _ => ("Add a README", THIRD, 4),
-                };
-                q.task.task = task;
-                q.task.title = text(title);
-                q.message = 1;
-                q.words = text(if name == "needs-path" {
-                    q.task.title = text("Export checksums");
-                    q.from = Some(c::Requester::Task(PATH_CHANGE));
-                    q.message = PATH_QUESTION;
-                    PATH_HEAD
-                } else if name == "needs-plain-words" && task == 1 {
-                    "Fix the dropped watch in jig’s store, or keep it alive in temper serve?\n\nMakeProject answers after the client’s watch drops."
-                } else {
-                    words
-                });
-                q.since = Wall::from_nanos(
-                    worlds::now(World::Solo).as_nanos().saturating_sub(Duration::from_secs(minutes * 60).as_nanos()),
-                );
-                driver::answer(&mut root, read, c::ReadValue::Question(Box::new(q)), &mut out);
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Proposal { .. }) } => {
-                let mut p = source
-                    .pages()
-                    .inbox()
-                    .expect("source inbox")
-                    .cards
-                    .iter()
-                    .find_map(|card| {
-                        if let Some(c::ReadValue::Proposal(p)) = &card.page { Some(p.as_ref().clone()) } else { None }
-                    })
-                    .expect("source proposal");
-                p.key = c::ProposalKey { proposer: c::Proposer::Task(1), number: 1 };
-                p.reason = text("Accept how temper will run your work. New work follows this plan.");
-                driver::answer(&mut root, read, c::ReadValue::Proposal(Box::new(p)), &mut out);
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Escalation { .. }) } => {
-                let mut held = escalation(if list(name) { "needs-funds" } else { name });
-                if list(name) {
-                    held.task.chip.task = 2;
-                }
-                driver::answer(&mut root, read, c::ReadValue::Escalation(Box::new(held)), &mut out);
-            }
-            _ => {}
-        }
-    }
-    actions(&mut root, name, &mut out);
-    if name.starts_with("needs-finding") {
-        finding_actions(&mut root, name, &mut out);
-    }
+    let party = me.party.number;
+    let total = me.needs_total;
+    driver::deliver(&mut root, skein_lib::Token::new(0), c::Delivery::Me(Box::new(me)), &mut out);
+    let fixture = Deliveries { name, source, prototype, party, total };
+    fixture.pump(&mut root, &mut out);
+    actions(&mut root, sample, &fixture, &mut out);
+    assert_eq!(root.pages().address(), &sample.address, "{name}: final address");
     root
+}
+
+struct Deliveries<'a> {
+    name: &'a str,
+    source: Domain,
+    prototype: c::Question,
+    party: u64,
+    total: u32,
+}
+
+impl Deliveries<'_> {
+    #[expect(clippy::too_many_lines, reason = "one fixture answers each card kind through the domain's read requests")]
+    fn pump(&self, root: &mut Domain, out: &mut Queue<Request>) -> Option<(Address, bool)> {
+        let name = self.name;
+        let prototype = &self.prototype;
+        let mut shown = None;
+        while let Some(request) = out.pop() {
+            if let Request::Show { address, replace } = request {
+                driver::step(root, Event::Went { place: temper_client_domain::Place::Address(address.clone()) }, out);
+                shown = Some((address, replace));
+                continue;
+            }
+            let Some(down) = driver::down(request) else { continue };
+            match down {
+                jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Accounts), .. }
+                    if name.starts_with("needs-only-you") =>
+                {
+                    driver::deliver(
+                        root,
+                        watch,
+                        c::Delivery::Accounts(Box::new(worlds::accounts(World::Reference, Then::Shown))),
+                        out,
+                    );
+                    crate::samples::account_states(root, name, Some(watch), out);
+                }
+                jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. } => {
+                    let watching = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("Needs you watch");
+                    let bytes = match watching.watch {
+                        w::Watch::Findings(_) if name.starts_with("needs-finding") => wire::findings(&finding()),
+                        w::Watch::Approvals if list_fixture(name) || is_approval(name) => {
+                            wire::approvals(&approval(name, self.party))
+                        }
+                        w::Watch::Decided(project) if list_fixture(name) => {
+                            worlds::whole_story::needs_decisions(project.project)
+                        }
+                        w::Watch::Decided(project) if project.project == 1 => {
+                            let mut asked = List::with_capacity(1);
+                            if let Some(row) = asked_row(name, prototype) {
+                                asked.push(row).expect("one asked row");
+                            }
+                            wire::decisions(&w::Decisions {
+                                project: 1,
+                                rows: List::with_capacity(0),
+                                asked,
+                                cut: false,
+                            })
+                        }
+                        _ => continue,
+                    };
+                    driver::step(
+                        root,
+                        Event::Client {
+                            event: jig_client::Event::Up {
+                                up: jig_client::Up::FamilyDelivered {
+                                    watch,
+                                    record: jig_client::Family {
+                                        family: wire::FORGE,
+                                        version: wire::CLIENT_VERSION,
+                                        bytes,
+                                    },
+                                    digest: [0; 32],
+                                },
+                            },
+                        },
+                        out,
+                    );
+                }
+                jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Task { task }) }
+                    if list_fixture(name) =>
+                {
+                    driver::answer(
+                        root,
+                        read,
+                        c::ReadValue::Task(Box::new(worlds::whole_story::needs_task(task))),
+                        out,
+                    );
+                }
+                jig_client::Down::Open {
+                    watch,
+                    subject: jig_client::Watchable::Jig(c::Subject::Inbox { parts, .. }),
+                    ..
+                } => {
+                    let mut entries = entries(name);
+                    if name == "needs-path" && !parts.is_empty() {
+                        let row = entries.get_mut(0).expect("the chat's question");
+                        let mut chat = prototype.task.clone();
+                        chat.task = PATH_CHAT;
+                        chat.title = text("Export checksums");
+                        row.task = c::TaskLink::Live(chat);
+                        row.parts = List::from_boxed(Box::new([documents::need_path(&documents::dependency_path(
+                            PATH_BUILD,
+                            PATH_CHANGE,
+                            PATH_CHAT,
+                        ))]));
+                    }
+                    driver::deliver(
+                        root,
+                        watch,
+                        c::Delivery::Inbox(Box::new(documents::inbox(
+                            entries,
+                            self.total,
+                            c::Count { value: 0, limited: false },
+                            0,
+                            false,
+                        ))),
+                        out,
+                    );
+                }
+                jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Inbox { group, .. }) } => {
+                    let rows = if group == c::InboxReadGroup::Needs { entries(name) } else { List::with_capacity(0) };
+                    driver::answer(
+                        root,
+                        read,
+                        c::ReadValue::Inbox(Box::new(c::InboxPage {
+                            selection: None,
+                            before: None,
+                            rows,
+                            after: None,
+                            cut: false,
+                        })),
+                        out,
+                    );
+                }
+                jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, .. }) } => {
+                    let mut q = prototype.clone();
+                    let (title, words) = match task {
+                        1 => ("welcome-stall", FIRST),
+                        2 => ("forge-cards", SECOND),
+                        _ => ("Add a README", THIRD),
+                    };
+                    q.task.task = task;
+                    q.task.title = text(title);
+                    q.message = 1;
+                    q.words = text(if name == "needs-path" {
+                        q.task.title = text("Export checksums");
+                        q.from = Some(c::Requester::Task(PATH_CHANGE));
+                        q.message = PATH_QUESTION;
+                        PATH_HEAD
+                    } else if name == "needs-plain-words" && task == 1 {
+                        "Fix the dropped watch in jig’s store, or keep it alive in temper serve?\n\nMakeProject answers after the client’s watch drops."
+                    } else {
+                        words
+                    });
+                    q.since = asked_at(task);
+                    driver::answer(root, read, c::ReadValue::Question(Box::new(q)), out);
+                }
+                jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Proposal { .. }) } => {
+                    let mut p = self
+                        .source
+                        .pages()
+                        .inbox()
+                        .expect("source inbox")
+                        .cards
+                        .iter()
+                        .find_map(|card| {
+                            if let Some(c::ReadValue::Proposal(p)) = &card.page {
+                                Some(p.as_ref().clone())
+                            } else {
+                                None
+                            }
+                        })
+                        .expect("source proposal");
+                    p.key = c::ProposalKey { proposer: c::Proposer::Task(1), number: 1 };
+                    p.reason = text("Accept how temper will run your work. New work follows this plan.");
+                    driver::answer(root, read, c::ReadValue::Proposal(Box::new(p)), out);
+                }
+                jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Escalation { .. }) } => {
+                    let mut held = escalation(if list_fixture(name) { "needs-funds" } else { name });
+                    if list_fixture(name) {
+                        held.task.chip.task = 2;
+                    }
+                    driver::answer(root, read, c::ReadValue::Escalation(Box::new(held)), out);
+                }
+                jig_client::Down::Open {
+                    watch,
+                    subject: jig_client::Watchable::Jig(c::Subject::Tasks { window, .. }),
+                    ..
+                } if name.starts_with("needs-finding") => driver::deliver(
+                    root,
+                    watch,
+                    c::Delivery::Tasks(Box::new(worlds::goal_window(World::Solo, window, None))),
+                    out,
+                ),
+                jig_client::Down::Send { attempt, .. } if name == "needs-finding-refused" => {
+                    let refused = w::FindingRefused { reason: w::FindingRefusal::NoGoal };
+                    worlds::sample_forge_answer(root, attempt, w::Outcome::FindingRefused(refused), out);
+                }
+                _ => {}
+            }
+        }
+        shown
+    }
 }
 
 fn asked_row(name: &str, prototype: &c::Question) -> Option<w::Asked> {
@@ -466,64 +408,71 @@ fn asked_row(name: &str, prototype: &c::Question) -> Option<w::Asked> {
     Some(w::Asked { number: 1, task, at: 0, reach: reach_record(&reach), answered, suggestion })
 }
 
-fn actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
-    match name {
-        "needs-list-second" | "needs-tell" => {
-            if name == "needs-tell" {
-                act(root, needs::Act::Open { object: object(1) }, out);
-            }
-            let sample = crate::samples::Sample {
-                name: "needs-list",
-                world: World::Solo,
-                address: Address::Inbox { filter: Filter::ALL },
-                then: Then::Shown,
-            };
-            let (mut view, _, _) = crate::built_root(&sample, crate::ViewInputs::new(), root);
-            let node = if name == "needs-list-second" {
-                view.tree()
-                    .nodes()
-                    .iter()
-                    .filter(|n| n.styles.as_slice().contains(&temper_client_view::look::NEED_ROW))
-                    .nth(1)
-                    .expect("second row")
-                    .id
-            } else {
-                view.tree()
-                    .nodes()
-                    .iter()
-                    .find(|n| {
-                        n.role == skein_ui::Role::TextArea && n.name.as_deref() == Some(b"Or tell it something else")
-                    })
-                    .expect("tell field")
-                    .id
-            };
-            let input = if name == "needs-list-second" {
-                skein_ui::Act::Press
-            } else {
-                skein_ui::Act::Input { value: b"Keep the fix in the store, with a regression test.".as_slice().into() }
-            };
-            let action = temper_client_view::act(&mut view, node, input).expect("page binding");
-            driver::step(root, Event::Act { action }, out);
+fn control(
+    root: &mut Domain,
+    sample: &Sample,
+    role: skein_ui::Role,
+    name: &[u8],
+    input: skein_ui::Act,
+    out: &mut Queue<Request>,
+) {
+    let (mut view, _, _) = crate::built_root(sample, crate::ViewInputs::new(), root);
+    let mut matching = view.tree().nodes().iter().filter(|n| n.role == role && n.name.as_deref() == Some(name));
+    let node = matching.next().expect("named gallery control").id;
+    assert!(matching.next().is_none(), "one named gallery control");
+    let action = temper_client_view::act(&mut view, node, input).expect("page binding");
+    driver::step(root, Event::Act { action }, out);
+}
+
+fn actions(root: &mut Domain, sample: &Sample, fixture: &Deliveries<'_>, out: &mut Queue<Request>) {
+    match sample.name {
+        "needs-list-second" => {
+            let question = FIRST.lines().next().expect("question heading");
+            control(root, sample, skein_ui::Role::Link, question.as_bytes(), skein_ui::Act::Press, out);
+            assert_eq!(
+                fixture.pump(root, out),
+                Some((sample.address.clone(), false)),
+                "the second link pushes its detail"
+            );
         }
-        "needs-approval-first" => act(root, needs::Act::Open { object: c::ObjectKey::Task(81) }, out),
-        "needs-plain-words" | "needs-proposal" | "needs-saw-open" | "needs-why" | "needs-path" => {
-            act(root, needs::Act::Open { object: first_object(name) }, out);
-        }
+        "needs-tell" => control(
+            root,
+            sample,
+            skein_ui::Role::TextArea,
+            b"Or tell it something else",
+            skein_ui::Act::Input { value: REPLY.into() },
+            out,
+        ),
         "needs-reply-open" => act(root, needs::Act::OpenReply { object: object(2) }, out),
-        "needs-second-answered" => {
-            act(root, needs::Act::Choose { object: object(2), words: b"Link the GitHub page".as_slice().into() }, out);
-        }
-        "needs-later" => act(root, needs::Act::Later { object: object(2) }, out),
-        "needs-last" | "needs-done" => {
-            for (task, words) in [(1, "In jig’s store"), (2, "Link the GitHub page")] {
-                act(root, needs::Act::Choose { object: object(task), words: words.as_bytes().into() }, out);
+        "needs-second-answered" | "needs-last" | "needs-done" => {
+            let answers = [
+                (b"Link the GitHub page".as_slice(), question(PROJECT, 1)),
+                ("In jig’s store".as_bytes(), question(PROJECT, 3)),
+                (b"MIT".as_slice(), Address::Inbox { filter: PROJECT }),
+            ];
+            for (words, next) in answers {
+                control(root, sample, skein_ui::Role::Button, words, skein_ui::Act::Press, out);
+                assert_eq!(fixture.pump(root, out), Some((next.clone(), true)), "a held answer replaces its detail");
+                if next == sample.address {
+                    break;
+                }
             }
-            if name == "needs-done" {
-                act(root, needs::Act::Choose { object: object(3), words: b"MIT".as_slice().into() }, out);
+        }
+        // Later remains a session act but is not a browser control.
+        "needs-later" => act(root, needs::Act::Later { object: object(2) }, out),
+        name if name.starts_with("needs-finding") => {
+            finding_actions(root, name, out);
+            let shown = fixture.pump(root, out);
+            if name == "needs-finding-refused" {
+                // The held Backlog returned to the list; its refusal makes the link available again.
+                assert_eq!(shown, Some((Address::Inbox { filter: PROJECT }, true)));
+                control(root, sample, skein_ui::Role::Link, b"The phone card is clipped", skein_ui::Act::Press, out);
+                assert_eq!(fixture.pump(root, out), Some((sample.address.clone(), false)));
             }
         }
         _ => {}
     }
+    fixture.pump(root, out);
 }
 
 fn escalation(name: &str) -> c::Escalation {
@@ -559,15 +508,15 @@ fn approval(name: &str, me: u64) -> temper_client_protocol_wire::v1::Approvals {
     let no_account = name == "needs-approval-no-account";
     let part = name == "needs-sign-off-part";
     let row = w::ApprovalRow {
-        task: 81,
+        task: APPROVAL,
         project: 1,
         goal: None,
         forge: 3,
-        kind: if no_account || list(name) { w::Kind::Github } else { w::Kind::Forgejo },
+        kind: if no_account || list_fixture(name) { w::Kind::Github } else { w::Kind::Forgejo },
         owner: Box::from(*b"work"),
         name: Box::from(*b"hello"),
         pull: 24,
-        address: if no_account || list(name) {
+        address: if no_account || list_fixture(name) {
             Box::from(b"https://github.com/work/hello/pull/24/files".as_slice())
         } else {
             Box::from(b"https://forge.example/work/hello/pulls/24/files".as_slice())
@@ -606,7 +555,7 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
     use temper_client_protocol_wire::v1 as w;
     let holder = w::Holder::Party(w::HolderParty { number: 1 });
     let row = w::FindingRow {
-        number: 7,
+        number: FINDING.number,
         kind: w::FindingKind::Feedback,
         severity: w::Severity::High,
         area: None,
@@ -629,7 +578,7 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
         holder: Some(holder.clone()),
     };
     w::Findings {
-        project: 1,
+        project: FINDING.project,
         rows: List::from_boxed(Box::new([row])),
         areas: List::from_boxed(Box::new([area])),
         triager: None,
@@ -639,21 +588,18 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
     }
 }
 fn finding_actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
-    use temper_client_domain::pages::findings::{Act as F, Id, Mode};
-    const ID: Id = Id { project: 1, number: 7 };
+    use findings::{Act as F, Mode};
     let mode = match name {
         "needs-finding-hand" => Mode::Hand,
         "needs-finding-route" => Mode::Route,
         "needs-finding-drop" => Mode::Drop,
         _ => Mode::Closed,
     };
-    for act in [F::Open { id: ID }, F::Show { id: ID, mode }] {
-        driver::step(root, Event::Act { action: Action::Pages(Act::Finding(act)) }, out);
-    }
+    driver::step(root, Event::Act { action: Action::Pages(Act::Finding(F::Show { id: FINDING, mode })) }, out);
     if mode == Mode::Hand {
         for act in [
-            F::Area { id: ID, words: b"view".as_slice().into() },
-            F::Why { id: ID, words: b"This belongs to the view".as_slice().into() },
+            F::Area { id: FINDING, words: b"view".as_slice().into() },
+            F::Why { id: FINDING, words: b"This belongs to the view".as_slice().into() },
         ] {
             driver::step(root, Event::Act { action: Action::Pages(Act::Finding(act)) }, out);
         }
@@ -662,13 +608,16 @@ fn finding_actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
         driver::step(
             root,
             Event::Act {
-                action: Action::Pages(Act::Finding(F::Reason { id: ID, words: b"Duplicate report".as_slice().into() })),
+                action: Action::Pages(Act::Finding(F::Reason {
+                    id: FINDING,
+                    words: b"Duplicate report".as_slice().into(),
+                })),
             },
             out,
         );
     }
     if name == "needs-finding-refused" {
-        driver::step(root, Event::Act { action: Action::Pages(Act::Finding(F::Backlog { id: ID })) }, out);
+        driver::step(root, Event::Act { action: Action::Pages(Act::Finding(F::Backlog { id: FINDING })) }, out);
         temper_client_domain::fire(
             root,
             &Env {
@@ -678,26 +627,6 @@ fn finding_actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
             },
             out,
         );
-    }
-    while let Some(request) = out.pop() {
-        match driver::down(request) {
-            Some(jig_client::Down::Open {
-                watch,
-                subject: jig_client::Watchable::Jig(c::Subject::Tasks { window, .. }),
-                ..
-            }) => driver::deliver(
-                root,
-                watch,
-                c::Delivery::Tasks(Box::new(worlds::goal_window(World::Solo, window, None))),
-                out,
-            ),
-            Some(jig_client::Down::Send { attempt, .. }) if name == "needs-finding-refused" => {
-                use temper_client_protocol_wire::v1 as w;
-                let refused = w::FindingRefused { reason: w::FindingRefusal::NoGoal };
-                worlds::sample_forge_answer(root, attempt, w::Outcome::FindingRefused(refused), out);
-            }
-            _ => {}
-        }
     }
 }
 

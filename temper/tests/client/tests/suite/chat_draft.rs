@@ -337,7 +337,7 @@ fn a_goal_asks_its_person_and_the_answer_under_needs_you_wakes_it() {
 fn answer_person_task(front: &mut Joint, goal: u64, probe: &mut Probe) {
     use jig_client::contract::ObjectKey;
     use jig_domain_tasks as tasks;
-    use temper_client_domain::{Address, address::Filter, pages::needs};
+    use temper_client_domain::pages::needs;
     use temper_engine_domain as engine;
     // The note's host tool defers rendering; typed driver calls render their own replies.
     front.engine.protocol.defer_render = false;
@@ -366,30 +366,8 @@ fn answer_person_task(front: &mut Joint, goal: u64, probe: &mut Probe) {
     let child = children[0].task;
     front.engine.answer(WORKER, goal, attempt, 0, tasks::End::Parked, engine::Parts::none());
     front.engine.settle();
-    Temper::step(&mut probe.0, &env(), Temper::went(Address::Inbox { filter: Filter::ALL }), &mut probe.1);
-    pump(front, probe);
-    let root = probe.0.person();
-    let temper_client_domain::pages::needs::Need::Card(card) = root
-        .pages()
-        .needs()
-        .shown(root.pages().inbox().expect("inbox"), root.forge().approvals())
-        .expect("person question")
-    else {
-        panic!("inbox card")
-    };
+    let mut view = open_person_need(front, probe, child);
     let object = ObjectKey::PersonTask(child);
-    assert_eq!(card.object, object);
-    let Some(jig_client::contract::ReadValue::PersonTask(person)) = &card.page else { panic!("person question") };
-    assert!(person.spec.specification.words.cut, "the engine bounded the document's words");
-    let limits = limits();
-    let words = temper_client_view::words::Words::english(
-        fixtures::FORGE,
-        limits.client.domain.text,
-        temper_client_view::words::Shell::Browser,
-    )
-    .expect("browser words fit");
-    let bounds = fixtures::view_bounds(&limits, &words);
-    let mut view = temper_client_view::View::new(&bounds, &limits, words, fixtures::FORGE);
     let mut blue = None;
     for _ in 0..ROUNDS {
         temper_client_view::build(&mut view, probe.0.person(), env().wall, &mut Queue::uncapped());
@@ -432,4 +410,44 @@ fn answer_person_task(front: &mut Joint, goal: u64, probe: &mut Probe) {
         "goal wake: {:?}",
         resumed.messages
     );
+}
+
+fn open_person_need(front: &mut Joint, probe: &mut Probe, child: u64) -> temper_client_view::View {
+    use jig_client::contract::{ObjectKey, ReadValue};
+    use skein_fake_person::{Face, Found, TreeFace};
+    use temper_client_domain::{
+        Address,
+        address::{Filter, InboxDetail, NeedKey, TaskNeed},
+        pages::{findings, needs},
+    };
+    Temper::step(&mut probe.0, &env(), Temper::went(Address::Inbox { filter: Filter::ALL }), &mut probe.1);
+    pump(front, probe);
+    let limits = limits();
+    let words = temper_client_view::words::Words::english(
+        fixtures::FORGE,
+        limits.client.domain.text,
+        temper_client_view::words::Shell::Browser,
+    )
+    .expect("browser words fit");
+    let bounds = fixtures::view_bounds(&limits, &words);
+    let mut view = temper_client_view::View::new(&bounds, &limits, words, fixtures::FORGE);
+    temper_client_view::build(&mut view, probe.0.person(), env().wall, &mut Queue::uncapped());
+    let Found::Node(row) = TreeFace::new(view.tree()).find(&super::need_link(b"Which colour?")) else {
+        panic!("person question has a link in Needs you")
+    };
+    let action = temper_client_view::act(&mut view, row, skein_ui::Act::Press).expect("bound person task link");
+    Temper::step(&mut probe.0, &env(), Event::Act { action }.into(), &mut probe.1);
+    pump(front, probe);
+    let root = probe.0.person();
+    let detail = InboxDetail::Need(NeedKey::Task { task: child, at: Some(TaskNeed::PersonTask) });
+    assert_eq!(*root.pages().address(), Address::InboxDetail { filter: Filter::ALL, detail });
+    let Some(findings::Need::Existing(needs::Need::Card(card))) =
+        root.pages().needs().open_all(root.pages().inbox().expect("inbox"), root.forge().approvals())
+    else {
+        panic!("open person question")
+    };
+    assert_eq!(card.object, ObjectKey::PersonTask(child));
+    let Some(ReadValue::PersonTask(person)) = &card.page else { panic!("person question") };
+    assert!(person.spec.specification.words.cut, "the engine bounded the document's words");
+    view
 }

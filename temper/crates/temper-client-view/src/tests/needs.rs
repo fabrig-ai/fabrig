@@ -17,40 +17,42 @@ use jig_client::contract as c;
 use skein_lib::{Env, List, Queue, Time, Wall};
 
 use skein_ui::{Act, Role, Shortcut};
+use temper_client_protocol_wire::v1 as w;
 
 use temper_client_domain::{
     self as d, Address, Event,
+    address::{Filter, InboxDetail, NeedKey, TaskNeed},
     pages::{self, needs},
 };
 
 pub(super) use super::fixtures::needs::{
-    QUESTION, approval_row, approvals, check_size, decided_fixture, deliver_asked, event, fixture, fixture_role,
-    fixture_title, fixture_watched, held, kinds, kinds_read, limits, object, offers, person, proposal, settings_owned,
-    size_cases, words,
+    QUESTION, approval_row, approvals, check_size, decided_fixture, deliver_asked, event, fixture, fixture_title,
+    fixture_watched, held, kinds, kinds_read, limits, object, offers, person, proposal, settings_owned, size_cases,
+    words,
 };
 
 #[test]
 fn group_open_card_adds_findings_but_keeps_question_controls_and_terminal_words() {
     for project in [Some(f::groups::PROJECT), None] {
-        let root = f::groups::at(
+        let mut root = f::groups::at(
             &[f::groups::QUESTION],
             &f::groups::bugs(),
             &[],
             false,
-            Address::Inbox { filter: d::address::Filter { project, ..d::address::Filter::ALL } },
+            Address::Inbox { filter: Filter { project, ..Filter::ALL } },
         );
+        let terminal = super::home::group_view(&root, false);
+        open(&mut root, object(1));
         let mut view = super::home::group_view(&root, true);
         let tree = view.tree();
-        let from = card_part(&view, look::NEED_FROM);
-        let text = f::nodes_text(from);
-        let expected = if project.is_none() {
-            "Shop 3 bugs in temper · the oldest 1 d · Triager"
-        } else {
-            "3 bugs in temper · the oldest 1 d · Triager"
-        };
-        assert_eq!(text.as_ref(), expected.as_bytes());
-        assert!(from.iter().any(|n| n.styles.as_slice().contains(&look::CHIP_HIGH)));
-        let task = from.iter().find(|n| n.role == Role::Link).unwrap();
+        assert!(has(&view, "3 bugs in temper · the oldest 1 d".as_bytes()));
+        assert!(detail(&view).iter().any(|n| n.styles.as_slice().contains(&look::CHIP_HIGH)));
+        let from = card_part(&view, look::NEED_FACT_WIDE);
+        assert_eq!(
+            f::nodes_text(from).as_ref(),
+            if project.is_none() { "InShop › Triager".as_bytes() } else { b"InTriager" }
+        );
+        let task = from.iter().find(|n| n.role == Role::Link && n.name.as_deref() == Some(b"Triager")).unwrap();
         assert_eq!(task.name.as_deref(), Some(b"Triager".as_slice()));
         let rows = super::inbox::subtree(tree, super::inbox::styled(tree, look::FINDING_ROWS));
         assert_eq!(rows.iter().filter(|n| n.role == Role::Item).count(), 3);
@@ -73,7 +75,6 @@ fn group_open_card_adds_findings_but_keeps_question_controls_and_terminal_words(
                 words: b"A goal for each".as_slice().into(),
             })))
         );
-        let terminal = super::home::group_view(&root, false);
         let text = f::main_text(terminal.tree());
         assert!(skein_lib::bytes::find(&text, b"Findings: 2/2 2/8 2/10").is_some());
         assert!(skein_lib::bytes::find(&text, "Group: bugs · in temper".as_bytes()).is_some());
@@ -85,21 +86,18 @@ fn group_open_card_adds_findings_but_keeps_question_controls_and_terminal_words(
 fn standing_person_group_draws_requester_title_rows_choices_and_terminal_question() {
     const WORDS: &str = "Start goals?\nFindings: 2/2 2/8\nGroup: bugs · in temper\nChoice: Backlog them\nChoice: A goal for each (recommended)";
     let rows = f::groups::bugs();
-    let root = f::groups::standing_person(WORDS, &rows[..2]);
+    let root = at_first(f::groups::standing_person(WORDS, &rows[..2]));
     let mut view = super::home::group_view(&root, true);
     let tree = view.tree();
-    let from = card_part(&view, look::NEED_FROM);
-    assert_eq!(f::nodes_text(from).as_ref(), "Shop 2 bugs in temper · the oldest 1 d · Standing triager".as_bytes());
-    assert!(from.iter().any(|node| node.styles.as_slice().contains(&look::CHIP_HIGH)));
+    let from = card_part(&view, look::NEED_FACT_WIDE);
+    assert_eq!(f::nodes_text(from).as_ref(), "InShop › Standing triager".as_bytes());
+    assert!(has(&view, "2 bugs in temper · the oldest 1 d".as_bytes()));
+    assert!(detail(&view).iter().any(|node| node.styles.as_slice().contains(&look::CHIP_HIGH)));
     let links: Vec<_> = from.iter().filter(|node| node.role == Role::Link).collect();
-    assert!(
-        from.iter().any(
-            |node| node.styles.as_slice().contains(&look::CHIP) && node.name.as_deref() == Some(b"Shop".as_slice())
-        )
-    );
-    assert_eq!(links.len(), 1, "standing requester only, no goal or milestone");
-    assert_eq!(links[0].name.as_deref(), Some(b"Standing triager".as_slice()));
-    let requester = links[0].id;
+    assert!(from.iter().any(|node| node.role == Role::Link && node.name.as_deref() == Some(b"Shop".as_slice())));
+    assert_eq!(links.len(), 2, "standing requester only, no goal or milestone");
+    assert_eq!(links[1].name.as_deref(), Some(b"Standing triager".as_slice()));
+    let requester = links[1].id;
     let findings = super::inbox::subtree(tree, super::inbox::styled(tree, look::FINDING_ROWS));
     assert_eq!(findings.iter().filter(|node| node.role == Role::Item).count(), 2);
     assert!(!findings.iter().any(|node| node.role == Role::Link || node.binding.is_some()));
@@ -140,7 +138,10 @@ fn deliver_decided(
     kind: temper_protocol_reaches::Kind,
     words: Option<&[u8]>,
 ) {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
+    deliver_decision_rows(root, watch, &[decision_record(kind, words)]);
+}
+
+fn decision_record(kind: temper_protocol_reaches::Kind, words: Option<&[u8]>) -> w::Decision {
     let reach = temper_protocol_reaches::Reach {
         kind,
         class: temper_protocol_reaches::Class::Decide,
@@ -151,7 +152,7 @@ fn deliver_decided(
         dial: temper_protocol_reaches::Dial::AsSet,
         words: words.and_then(skein_lib::Name::from_checked),
     };
-    let row = w::Decision {
+    w::Decision {
         goal: None,
         goal_title: None,
         number: 1,
@@ -164,10 +165,14 @@ fn deliver_decided(
         reach: temper_protocol_reaches::reach_record(&reach),
         facts: None,
         answered: None,
-    };
+    }
+}
+
+fn deliver_decision_rows(root: &mut d::Domain, watch: skein_lib::Token, rows: &[w::Decision]) {
+    use temper_client_protocol_wire as wire;
     let document = w::Decisions {
         project: f::PROJECT,
-        rows: List::from_boxed(Box::new([row])),
+        rows: List::from_boxed(rows.into()),
         asked: List::with_capacity(0),
         cut: false,
     };
@@ -192,7 +197,7 @@ fn deliver_decided(
 }
 
 fn root() -> d::Domain {
-    fixture(QUESTION, false, 3, false, d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL })
+    fixture(QUESTION, false, 3, false, Filter { project: Some(f::PROJECT), ..Filter::ALL })
 }
 
 fn act(root: &mut d::Domain, act: needs::Act) {
@@ -210,9 +215,6 @@ fn main(view: &crate::View) -> &[skein_ui::Node] {
 }
 
 fn styled(view: &crate::View, style: skein_ui::Style) -> &skein_ui::Node {
-    if style == look::ASK_META {
-        return &card_part(view, style)[0];
-    }
     main(view).iter().find(|n| n.styles.as_slice().contains(&style)).expect("styled part")
 }
 
@@ -261,9 +263,10 @@ fn home_parts(root: &d::Domain, object: c::ObjectKey) {
     for words in [b"MakeProject answers".as_slice(), b"The box test reproduces"] {
         assert!(skein_lib::bytes::find(&text, words).is_none());
     }
-    for name in ["In jig’s store".as_bytes(), b"In temper serve", b"Tell it something else"] {
+    for name in ["In jig’s store".as_bytes(), b"In temper serve"] {
         assert!(f::find(&home, Role::Button, name).is_some());
     }
+    assert!(f::find(&home, Role::Link, b"Tell it something else").is_some());
     let choice = home
         .nodes()
         .iter()
@@ -277,7 +280,7 @@ fn home_parts(root: &d::Domain, object: c::ObjectKey) {
 
 #[test]
 fn example_parts_are_in_order_and_choices_keep_their_names_and_acts() {
-    for (root, object, title, task, question_shown) in [
+    for (mut root, object, title, task, _) in [
         (Box::new(root()), object(1), b"welcome-stall".as_slice(), f::INBOX_TASK, true),
         (
             Box::new(word_person(QUESTION, false, false, c::Requester::Task(42))),
@@ -306,39 +309,28 @@ fn example_parts_are_in_order_and_choices_keep_their_names_and_acts() {
                 b"Fix the dropped watch"
             );
         }
+        open(&mut root, object);
         let mut view = f::browser_page_view(&root);
         let styles = [
-            look::NEEDS_BAR,
-            look::ASK_META,
+            look::WORK_KICKER,
+            look::NEED_KIND,
             look::FLOW_Q,
+            look::TASKS_DETAIL_FACTS,
             look::ASK_CONTEXT,
             look::ASK_SAW,
-            look::WHY,
             look::ASK_CHOICES,
             look::NEED_TELL,
         ];
-        let order: Vec<_> = styles
-            .iter()
-            .filter(|s| **s != look::FLOW_Q || question_shown)
-            .map(|s| main(&view).iter().position(|n| n.styles.as_slice().contains(s)).unwrap())
-            .collect();
+        let order: Vec<_> =
+            styles.iter().map(|s| main(&view).iter().position(|n| n.styles.as_slice().contains(s)).unwrap()).collect();
         assert!(order.windows(2).all(|p| p[0] < p[1]));
-        if question_shown {
+        {
             assert_eq!(styled(&view, look::FLOW_Q).role, Role::Heading { level: 1 });
             assert_eq!(
                 styled(&view, look::FLOW_Q).name.as_deref(),
                 Some("Fix the dropped watch in jig’s store, or keep it alive in temper serve?".as_bytes())
             );
-        } else {
-            assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::FLOW_Q)));
         }
-        assert!(
-            styled(&view, look::ASK_META)
-                .name
-                .as_ref()
-                .unwrap()
-                .ends_with(&skein_lib::bytes::concat(&[title, " · a question · under 1 min".as_bytes()]))
-        );
         let title = f::find(view.tree(), Role::Link, title).unwrap();
         assert_eq!(
             crate::act(&mut view, title, Act::Press),
@@ -381,7 +373,7 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         ("Where?\nChoice: First\nChoice: Second", b"First".as_slice(), false),
         ("Where?\nChoice: First\nChoice: Second (recommended)", b"Second".as_slice(), true),
     ] {
-        let root = fixture(words, false, 1, false, d::address::Filter::ALL);
+        let root = at_first(fixture(words, false, 1, false, Filter::ALL));
         let view = f::browser_page_view(&root);
         assert_eq!(styled(&view, look::RECOMMENDED).name.as_deref(), Some(primary));
         assert_eq!(main(&view).iter().any(|n| n.styles.as_slice().contains(&look::REC)), rec);
@@ -447,15 +439,15 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         (Reach { reason: Reason::Always, ..base }, true, "Reached you because its goal always asks you.".into()),
     ]);
     for (reach, read, expected) in cases {
-        let filter = if read {
-            d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL }
-        } else {
-            d::address::Filter::ALL
-        };
+        let filter = if read { Filter { project: Some(f::PROJECT), ..Filter::ALL } } else { Filter::ALL };
         let (mut root, _, watch) = fixture_watched(QUESTION, false, 1, false, filter, None);
         deliver_asked(&mut root, watch, Some(reach));
+        open_first(&mut root);
         let view = f::browser_page_view(&root);
-        assert_eq!(styled(&view, look::WHY).name.as_deref(), Some(expected.as_bytes()), "{reach:?}");
+        let fact = expected.strip_prefix("Reached you because ").unwrap().strip_suffix('.').unwrap();
+        assert!(has(&view, fact.as_bytes()), "{reach:?}: missing {fact}");
+        let (home, _) = home_card(&root, &f::browser_words());
+        assert!(f::find(&home, Role::Paragraph, expected.as_bytes()).is_some());
     }
 }
 
@@ -464,9 +456,9 @@ fn tell_with_choices_folds_as_the_last_choice_and_reopens_with_an_undone_draft()
     const SUMMARY: &[u8] = b"Tell it something else";
     const FIELD: &[u8] = b"Or tell it something else";
     const DRAFT: &[u8] = b"Try both first";
-    let mut root = root();
+    let mut root = at_first(root());
     let object = object(1);
-    act(&mut root, needs::Act::Open { object });
+    open(&mut root, object);
     let mut view = f::browser_page_view(&root);
     let tree = view.tree();
     let choices = super::inbox::subtree(tree, super::inbox::styled(tree, look::ASK_CHOICES));
@@ -493,7 +485,7 @@ fn tell_with_choices_folds_as_the_last_choice_and_reopens_with_an_undone_draft()
     let action = press(&mut view, b"Send");
     f::root_event(&mut root, Event::Act { action });
     act(&mut root, needs::Act::Undo { subject: needs::Subject::Object(object) });
-    act(&mut root, needs::Act::Open { object });
+    open(&mut root, object);
 
     assert!(!root.pages().needs().replying(object), "Undo restored words without opening a reply session");
     let view = f::browser_page_view(&root);
@@ -507,7 +499,7 @@ fn tell_field_keeps_words_and_sends_only_a_nonblank_reply() {
     for (words, send) in
         [("", false), ("  ", false), ("My reply", true), ("A reply longer than the ordinary card text bound.", true)]
     {
-        let mut root = root();
+        let mut root = at_first(root());
         let mut view = f::browser_page_view(&root);
         let field = f::find(view.tree(), Role::TextArea, b"Or tell it something else").unwrap();
         let input = crate::act(&mut view, field, Act::Input { value: words.as_bytes().into() }).unwrap();
@@ -529,14 +521,12 @@ fn tell_field_keeps_words_and_sends_only_a_nonblank_reply() {
         if send {
             let action = press(&mut view, b"Send");
             assert_eq!(action, expected(needs::Act::SendReply { object: object(1) }));
-            event(&mut root, Event::Act { action }, &mut Queue::uncapped());
+            let mut out = Queue::uncapped();
+            event(&mut root, Event::Act { action }, &mut out);
             let lines = root.pages().needs().answered(f::NOW, needs::ANSWERED_ON_NEEDS, None);
             assert_eq!(lines[0].label, needs::Label::Reply(words.as_bytes().into()));
             assert_eq!(lines[0].subject, needs::Subject::Object(object(1)));
-            assert_eq!(
-                root.pages().needs().shown(root.pages().inbox().unwrap(), root.forge().approvals()).unwrap().object(),
-                object(2)
-            );
+            assert_eq!(requested(&out), [(need_address(filter(&root), question_key(2)), true)]);
         }
     }
 }
@@ -548,8 +538,8 @@ fn plain_and_cut_words_have_no_choices_or_saw() {
         ("A plain question?\nA second line.\n\nSome context.", false),
         (QUESTION, true),
     ] {
-        for (root, short) in [
-            (Box::new(fixture(words, cut, 1, false, d::address::Filter::ALL)), cut),
+        for (mut root, short) in [
+            (Box::new(fixture(words, cut, 1, false, Filter::ALL)), cut),
             (Box::new(word_person(words, cut, false, c::Requester::Task(42))), false),
             (
                 Box::new(word_person_read(
@@ -562,6 +552,7 @@ fn plain_and_cut_words_have_no_choices_or_saw() {
                 cut,
             ),
         ] {
+            open_first(&mut root);
             let view = f::browser_page_view(&root);
             assert!(
                 !main(&view).iter().any(|n| n.styles.as_slice().contains(&look::ASK_CHOICES)
@@ -593,81 +584,6 @@ fn plain_and_cut_words_have_no_choices_or_saw() {
     }
 }
 
-#[test]
-fn phone_bar_links_home_and_counts_answered_including_cut() {
-    for (projects, project, address) in [
-        (1_u32, None, Address::Home { project: f::PROJECT }),
-        (1, Some(f::PROJECT), Address::Home { project: f::PROJECT }),
-        (2, None, Address::AllHome),
-        (2, Some(f::PROJECT), Address::AllHome),
-    ] {
-        for more in [false, true] {
-            let filter = d::address::Filter { project, ..d::address::Filter::ALL };
-            let (mut root, _, decided) = fixture_role(QUESTION, false, 3, more, filter, None, false, projects);
-            deliver_asked(&mut root, decided, None);
-            let mut view = f::browser_page_view(&root);
-            assert!(
-                main(&view).iter().any(|node| node.styles.as_slice().contains(&look::NEEDS_BAR)),
-                "bar for {projects} projects, filter {project:?}, more {more}: {:?}",
-                root.pages().inbox()
-            );
-            let bar = styled(&view, look::NEEDS_BAR);
-            assert_eq!(bar.role, Role::Slot);
-            assert_eq!(main(&view)[1].id, bar.id, "the bar precedes the page");
-            let nodes = main(&view);
-            let start = nodes.iter().position(|node| node.id == bar.id).unwrap();
-            let link = &nodes[start + 1];
-            assert_eq!(link.role, Role::Link);
-            assert_eq!(link.name.as_deref(), Some(b"Needs you".as_slice()));
-            let place = &nodes[start + 1 + usize::try_from(link.size).unwrap()];
-            assert!(place.styles.as_slice().contains(&look::NEEDS_BAR_AT), "the place follows the link");
-            let link = link.id;
-            assert_eq!(
-                crate::act(&mut view, link, Act::Press),
-                Some(d::Action::Pages(pages::Act::Go { address: address.clone() }))
-            );
-            assert_eq!(styled(&view, look::NEEDS_BAR_AT).role, Role::Text);
-            assert_eq!(
-                styled(&view, look::NEEDS_BAR_AT).name.as_deref(),
-                Some(if more { b"1 of 3+".as_slice() } else { b"1 of 3" })
-            );
-            for name in
-                [b"temper-flow-head".as_slice(), b"temper-dots", b"temper-dot", b"temper-dot-done", b"temper-next-up"]
-            {
-                assert!(
-                    !main(&view).iter().any(|node| node
-                        .styles
-                        .as_slice()
-                        .iter()
-                        .any(|style| look::NAMES.style(*style) == Some(name)))
-                );
-            }
-            assert!(!main(&view).iter().any(|node| node.role == Role::Figure));
-            assert!(!has(&view, b"Next:"));
-            assert!(!has(&view, b"The last one"));
-            choose(&mut root, 1);
-            let view = f::browser_page_view(&root);
-            assert_eq!(
-                styled(&view, look::NEEDS_BAR_AT).name.as_deref(),
-                Some(if more { b"2 of 3+".as_slice() } else { b"2 of 3" })
-            );
-            choose(&mut root, 2);
-            choose(&mut root, 3);
-            let mut view = f::browser_page_view(&root);
-            assert!(!main(&view).iter().any(|node| node.styles.as_slice().contains(&look::NEEDS_BAR)));
-            let home = main(&view)
-                .iter()
-                .find(|node| node.role == Role::Link && node.name.as_deref() == Some(b"Home"))
-                .unwrap()
-                .id;
-            assert_eq!(
-                crate::act(&mut view, home, Act::Press),
-                Some(d::Action::Pages(pages::Act::Go { address: address.clone() }))
-            );
-        }
-    }
-}
-
 pub(super) fn milestone_task(change: bool) -> c::Task {
     let mut task = f::task::document();
     task.chip.task = f::INBOX_TASK;
@@ -694,15 +610,15 @@ pub(super) fn milestone_task(change: bool) -> c::Task {
 fn from_line_names_the_milestone_goal_and_change_with_task_links() {
     for change in [false, true] {
         let task = milestone_task(change);
-        let root = f::needs::with_task(task, d::address::Filter::ALL);
+        let root = at_first(f::needs::with_task(task, Filter::ALL));
         let mut view = f::browser_page_view(&root);
         let expected = if change {
-            "Shop · Store shape › S7 history in task logs › Keep task history · a question · under 1 min"
+            "InShop › Store shape › S7 history in task logs › Keep task history"
         } else {
-            "Shop · Store shape › S7 history in task logs · a question · under 1 min"
+            "InShop › Store shape › S7 history in task logs"
         };
-        assert_eq!(styled(&view, look::ASK_META).name.as_deref(), Some(expected.as_bytes()));
-        let link = styled(&view, look::MS_FROM).id;
+        assert_eq!(f::nodes_text(card_part(&view, look::NEED_FACT_WIDE)).as_ref(), expected.as_bytes());
+        let link = f::find(view.tree(), Role::Link, b"Store shape").unwrap();
         assert_eq!(
             crate::act(&mut view, link, Act::Press),
             Some(d::Action::Pages(pages::Act::Go { address: Address::Task { task: 700 } }))
@@ -721,34 +637,31 @@ fn from_line_names_the_milestone_goal_and_change_with_task_links() {
 
 #[test]
 fn opened_card_and_later_order() {
-    let (mut root, _, decided) = fixture_watched(
-        QUESTION,
-        false,
-        3,
-        false,
-        d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
-        None,
-    );
+    let (mut root, _, decided) =
+        fixture_watched(QUESTION, false, 3, false, Filter { project: Some(f::PROJECT), ..Filter::ALL }, None);
     deliver_decided(&mut root, decided, temper_protocol_reaches::Kind::Tests, None);
     let view = f::browser_page_view(&root);
     assert!(!has(&view, b"Next:"));
-    act(&mut root, needs::Act::Open { object: object(3) });
+    open(&mut root, object(3));
     assert!(has(&f::browser_page_view(&root), b"third"));
-    assert_eq!(
-        styled(&f::browser_page_view(&root), look::ASK_META).name.as_deref(),
-        Some(b"third \xc2\xb7 a question \xc2\xb7 under 1 min".as_slice())
-    );
+    let view = f::browser_page_view(&root);
+    assert_eq!(styled(&view, look::NEED_KIND).name.as_deref(), Some("question · Task 9".as_bytes()));
     act(&mut root, needs::Act::Later { object: object(3) });
+    let list = Address::Inbox { filter: filter(&root) };
+    went(&mut root, list);
     choose(&mut root, 1);
     choose(&mut root, 2);
     let view = f::browser_page_view(&root);
     assert!(!has(&view, b"The last one"));
-    assert!(has(&view, b"later"));
+    assert!(root.pages().needs().later(object(3)));
     assert!(has(&view, "Decided for you · 1".as_bytes()));
     assert!(!has(&view, b"for 24 hours, then in each task's history"));
-    assert!(f::find(view.tree(), Role::Button, b"Limits").is_some());
+    assert!(f::find(view.tree(), Role::Link, b"Limits").is_some());
     let nodes = main(&view);
-    let answered = nodes.iter().position(|node| node.styles.as_slice().contains(&look::ANSWERED_SECTION)).unwrap();
+    let answered = nodes
+        .iter()
+        .position(|node| node.role == Role::Region && node.name.as_deref() == Some("Answered · 2".as_bytes()))
+        .unwrap();
     let decided = nodes
         .iter()
         .position(|node| node.role == Role::Region && node.name.as_deref() == Some("Decided for you · 1".as_bytes()))
@@ -757,7 +670,7 @@ fn opened_card_and_later_order() {
 }
 
 #[test]
-fn answered_lines_have_links_labels_and_undo_only_during_hold() {
+fn answered_lines_have_titles_labels_and_undo_only_during_hold() {
     for (reply, label) in [(false, "In the store"), (true, "Replied: “My words”")] {
         let mut root = root();
         if reply {
@@ -777,13 +690,10 @@ fn answered_lines_have_links_labels_and_undo_only_during_hold() {
         }
         let mut view = f::browser_page_view(&root);
         assert!(has(&view, b"Answered"));
-        assert!(has(&view, b"welcome-stall:"));
+        assert!(has(&view, b"welcome-stall"));
         assert!(has(&view, label.as_bytes()));
-        let title = f::find(view.tree(), Role::Link, b"welcome-stall").unwrap();
-        assert_eq!(
-            crate::act(&mut view, title, Act::Press),
-            Some(d::Action::Pages(pages::Act::Go { address: Address::Task { task: f::INBOX_TASK } }))
-        );
+        let line = styled_nodes(&view, look::DECISION_ROW);
+        assert!(line.iter().all(|n| n.role != Role::Link));
         assert!(main(&view).iter().any(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Undo")));
         assert_eq!(
             press(&mut view, b"Undo"),
@@ -813,19 +723,27 @@ fn finding_backlog_has_a_plain_title_and_undo_while_held() {
     let mut env = Env { now: Time::ZERO, wall: f::groups::NOW, limits: f::domain_limits() };
     let mut out = Queue::uncapped();
     for undone in [true, false] {
+        let address = need_address(filter(&root), NeedKey::Finding(id));
+        went(&mut root, address);
         let mut view = f::browser_page_view(&root);
         let action = press(&mut view, b"Backlog");
         assert_eq!(action, backlog);
         d::step(&mut root, &env, Event::Act { action }, &mut out);
-        assert!(out.is_empty());
+        let list = Address::Inbox { filter: filter(&root) };
+        assert_eq!(requested(&out), [(list.clone(), true)]);
+        out.clear();
+        went(&mut root, list.clone());
 
         let mut view = f::browser_page_view(&root);
         assert!(f::find(view.tree(), Role::Heading { level: 1 }, b"Nothing needs you.").is_some());
         let tree = view.tree();
         let toast = super::inbox::subtree(tree, super::inbox::styled(tree, look::TOAST));
         assert_eq!(f::nodes_text(toast).as_ref(), b"Answered: Backlog");
-        let line = super::inbox::subtree(tree, super::inbox::styled(tree, look::ANSWERED));
-        assert_eq!(f::nodes_text(line).as_ref(), b"The model picker keeps a later choice:Backlog");
+        let line = super::inbox::subtree(tree, super::inbox::styled(tree, look::DECISION_ROW));
+        assert!(
+            skein_lib::bytes::find(&f::nodes_text(line), "The model picker keeps a later choiceBacklog✓".as_bytes())
+                .is_some()
+        );
         assert!(f::find(tree, Role::Link, title).is_none());
         let button =
             line.iter().find(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Undo")).unwrap().id;
@@ -835,7 +753,8 @@ fn finding_backlog_has_a_plain_title_and_undo_while_held() {
             d::step(&mut root, &env, Event::Act { action }, &mut out);
             assert!(out.is_empty());
             let view = f::browser_page_view(&root);
-            assert!(f::find(view.tree(), Role::Heading { level: 1 }, title).is_some());
+            assert_eq!(root.pages().address(), &list);
+            assert!(f::find(view.tree(), Role::Link, title).is_some());
             assert!(!view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::TOAST)));
             assert!(f::find(view.tree(), Role::Button, b"Undo").is_none());
         }
@@ -845,8 +764,11 @@ fn finding_backlog_has_a_plain_title_and_undo_while_held() {
     let _attempt = f::goal::sent_attempt(out);
     let view = f::browser_page_view(&root);
     let tree = view.tree();
-    let line = super::inbox::subtree(tree, super::inbox::styled(tree, look::ANSWERED));
-    assert_eq!(f::nodes_text(line).as_ref(), b"The model picker keeps a later choice:Backlog");
+    let line = super::inbox::subtree(tree, super::inbox::styled(tree, look::DECISION_ROW));
+    assert!(
+        skein_lib::bytes::find(&f::nodes_text(line), "The model picker keeps a later choiceBacklog✓".as_bytes())
+            .is_some()
+    );
     assert!(f::find(tree, Role::Link, title).is_none());
     assert!(f::find(tree, Role::Button, b"Undo").is_none());
     assert!(f::find(tree, Role::Button, b"Backlog").is_none());
@@ -855,8 +777,7 @@ fn finding_backlog_has_a_plain_title_and_undo_while_held() {
 #[test]
 fn done_with_and_without_lines_and_home_project() {
     for (answered, decided_rows) in [(false, false), (true, false), (false, true), (true, true)] {
-        let (mut root, _, decided) =
-            fixture_watched(QUESTION, false, u32::from(answered), false, d::address::Filter::ALL, None);
+        let (mut root, _, decided) = fixture_watched(QUESTION, false, u32::from(answered), false, Filter::ALL, None);
         if decided_rows {
             deliver_decided(&mut root, decided, temper_protocol_reaches::Kind::Tests, None);
         }
@@ -864,13 +785,25 @@ fn done_with_and_without_lines_and_home_project() {
             choose(&mut root, 1);
         }
         let mut view = f::browser_page_view(&root);
-        assert!(f::find(view.tree(), Role::Heading { level: 1 }, b"Nothing needs you.").is_some());
+        assert!(
+            f::find(
+                view.tree(),
+                Role::Heading { level: 1 },
+                if decided_rows { b"Nothing needs you. One was decided for you." } else { b"Nothing needs you." }
+            )
+            .is_some()
+        );
         assert!(has(&view, b"Every question is answered. Work carries on; Home tells you what changed."));
-        assert_eq!(main(&view).iter().any(|n| n.styles.as_slice().contains(&look::ANSWERED)), answered);
+        assert_eq!(
+            main(&view).iter().any(|n| n.styles.as_slice().contains(&look::DECISION_QUESTION)
+                && n.name.as_deref() == Some(b"welcome-stall")),
+            answered
+        );
         assert_eq!(has(&view, "Decided for you · 1".as_bytes()), decided_rows);
         if decided_rows {
-            assert!(has(&view, "Shop · Task 99 · 00:00".as_bytes()));
-            assert!(f::find(view.tree(), Role::Button, b"Limits").is_none());
+            assert!(f::find(view.tree(), Role::Link, b"Which tests?").is_some());
+            let limits = f::find(view.tree(), Role::Link, b"Limits").unwrap();
+            assert_eq!(crate::href(&mut view, limits, None).as_deref(), Some(b"/deployment/limits".as_slice()));
             let nodes = main(&view);
             let region = nodes
                 .iter()
@@ -882,7 +815,7 @@ fn done_with_and_without_lines_and_home_project() {
                 nodes.iter().position(|node| node.role == Role::Link && node.name.as_deref() == Some(b"Home")).unwrap();
             assert!(region > home);
         }
-        assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::NEEDS_BAR)));
+        assert_list(&view);
         let home = main(&view).iter().find(|n| n.role == Role::Link && n.name.as_deref() == Some(b"Home")).unwrap().id;
         assert_eq!(
             crate::act(&mut view, home, Act::Press),
@@ -892,19 +825,131 @@ fn done_with_and_without_lines_and_home_project() {
 }
 
 #[test]
-fn decided_rows_draw_their_recorded_rule() {
+fn a_decision_detail_and_terminal_draw_the_recorded_rule() {
     use temper_protocol_reaches::Kind;
     for (kind, words, expected) in [
-        (Kind::Findings, Some(b"routine repairs after landing".as_slice()), "Allowed: routine repairs after landing."),
-        (Kind::Findings, None, "Allowed: starting work on findings."),
-        (Kind::Tests, Some(b"snapshots only".as_slice()), "Allowed: test-only changes under “snapshots only”."),
+        (Kind::Findings, Some(b"routine repairs after landing".as_slice()), "routine repairs after landing."),
+        (Kind::Findings, None, "starting work on findings."),
+        (Kind::Tests, Some(b"snapshots only".as_slice()), "test-only changes under “snapshots only”."),
     ] {
-        let (mut root, _, watch) = fixture_watched(QUESTION, false, 0, false, d::address::Filter::ALL, None);
+        let filter = Filter::ALL;
+        let (mut root, _, watch) = fixture_watched(QUESTION, false, 0, false, filter, None);
         deliver_decided(&mut root, watch, kind, words);
-        for view in [f::browser_page_view(&root), f::page_view(&root)] {
-            assert!(has(&view, expected.as_bytes()), "{expected}");
-        }
+        let terminal = f::page_view(&root);
+        assert!(has(&terminal, &skein_lib::bytes::concat(&[b"Allowed: ", expected.as_bytes()])));
+        let address =
+            Address::InboxDetail { filter, detail: InboxDetail::Decided { project: Some(f::PROJECT), number: 1 } };
+        f::root_event(&mut root, Event::Went { place: d::Place::Address(address) });
+        let detail = f::browser_page_view(&root);
+        let allowed =
+            super::inbox::subtree(detail.tree(), super::inbox::styled(detail.tree(), look::DECISION_FACT_WIDE));
+        assert_eq!(
+            f::nodes_text(allowed).as_ref(),
+            skein_lib::bytes::concat(&[b"Allowed", expected.as_bytes()]).as_ref()
+        );
     }
+}
+
+#[test]
+fn browser_decision_rows_link_the_full_question_with_time_choice_and_status() {
+    const QUESTION_TEXT: &[u8] = b"Which tests should be run before we check the rest of the narrow paths?";
+    let filter = Filter { project: Some(f::PROJECT), kind: Some(d::address::Kind::Question), goal: None };
+    let (mut root, _, watch) = fixture_watched(QUESTION, false, 0, false, filter, None);
+    for (done, overturned, expected) in
+        [(false, false, b"".as_slice()), (true, false, "✓ landed".as_bytes()), (true, true, b"overturned".as_slice())]
+    {
+        let mut row = decision_record(temper_protocol_reaches::Kind::Tests, None);
+        row.at = 12 * 60_000_000_000;
+        row.question = QUESTION_TEXT.into();
+        row.facts = Some(w::DecidedTask {
+            title: b"A named asker".as_slice().into(),
+            milestone: None,
+            ended: if done { Some(w::DecidedEnd { at: row.at, done: true }) } else { None },
+        });
+        row.overturned = overturned;
+        deliver_decision_rows(&mut root, watch, &[row]);
+        let mut view = f::browser_page_view(&root);
+        let tree = view.tree();
+        let nodes = super::inbox::subtree(tree, super::inbox::styled(tree, look::DECISION_ROW));
+        assert_eq!(nodes[0].role, Role::Link);
+        assert_eq!(nodes[0].name.as_deref(), Some(QUESTION_TEXT));
+        assert_eq!(
+            f::nodes_text(nodes).as_ref(),
+            skein_lib::bytes::concat(&[b"00:12", QUESTION_TEXT, b"The focused suite", expected]).as_ref()
+        );
+        assert!(nodes.iter().all(|node| node.role != Role::Button));
+        assert_eq!(
+            nodes.iter().any(|node| node.styles.as_slice().contains(&look::DECISION_LANDED)),
+            done && !overturned
+        );
+        let link = nodes[0].id;
+        let detail = InboxDetail::Decided { project: None, number: 1 };
+        assert_eq!(
+            crate::act(&mut view, link, Act::Press),
+            Some(d::Action::Pages(pages::Act::Go { address: Address::InboxDetail { filter, detail } }))
+        );
+        assert_eq!(
+            crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+            Some(b"/needs/decided/1?project=1&kind=question".as_slice())
+        );
+    }
+}
+
+#[test]
+fn decision_detail_opens_without_a_card_overlay_and_owns_overturn() {
+    let filter = Filter::ALL;
+    let (mut root, _, watch) = fixture_watched(QUESTION, false, 1, false, filter, None);
+    let mut row = decision_record(temper_protocol_reaches::Kind::Tests, None);
+    row.facts = Some(w::DecidedTask {
+        title: b"A named asker".as_slice().into(),
+        milestone: Some(w::ChangeFrom { task: 3, title: b"Milestone title".as_slice().into() }),
+        ended: None,
+    });
+    row.goal = Some(47);
+    row.goal_title = Some(b"Repair tests".as_slice().into());
+    deliver_decision_rows(&mut root, watch, &[row.clone()]);
+    let detail = InboxDetail::Decided { project: Some(f::PROJECT), number: row.number };
+    f::root_event(&mut root, Event::Went { place: d::Place::Address(Address::InboxDetail { filter, detail }) });
+    let mut view = f::browser_page_view(&root);
+    assert!(f::find(view.tree(), Role::Heading { level: 1 }, &row.question).is_some());
+    for words in [
+        "decided for you · Task 99",
+        "Took",
+        "The focused suite",
+        "Started",
+        "Asked by",
+        "Shop · Milestone title › A named asker",
+        "When",
+        "today at 00:00",
+        "Allowed",
+        "test-only changes.",
+        "asks it again under Needs you and tells the asker",
+    ] {
+        assert!(has(&view, words.as_bytes()), "{words}");
+    }
+    let list = f::find(view.tree(), Role::Link, "All projects · Needs you".as_bytes()).unwrap();
+    assert_eq!(crate::href(&mut view, list, None).as_deref(), Some(b"/needs".as_slice()));
+    let goal = f::find(view.tree(), Role::Link, b"Repair tests").unwrap();
+    assert_eq!(crate::href(&mut view, goal, None).as_deref(), Some(b"/tasks/47".as_slice()));
+    assert_eq!(
+        press(&mut view, b"Overturn"),
+        d::Action::Pages(pages::Act::Decided(pages::decided::Act::Overturn {
+            project: f::PROJECT,
+            number: row.number,
+        }))
+    );
+    assert!(main(&view).iter().all(|node| !node.styles.as_slice().contains(&look::NEED_CARD)));
+    row.facts.as_mut().unwrap().ended = Some(w::DecidedEnd { at: 12 * 60_000_000_000, done: true });
+    deliver_decision_rows(&mut root, watch, &[row.clone()]);
+    let ended = f::browser_page_view(&root);
+    assert!(has(&ended, b"Landedtoday at 00:12"));
+    assert!(f::find(ended.tree(), Role::Button, b"Overturn").is_none());
+    row.overturned = true;
+    deliver_decision_rows(&mut root, watch, &[row]);
+    let view = f::browser_page_view(&root);
+    assert!(f::find(view.tree(), Role::Status, b"Overturned").is_some());
+    assert!(f::find(view.tree(), Role::Button, b"Overturn").is_none());
+    assert!(!has(&view, b"asks it again under Needs you and tells the asker"));
 }
 
 #[test]
@@ -919,10 +964,11 @@ fn decided_head_and_rows_follow_the_project_filter() {
         (true, 4, Some(f::PROJECT), 2),
         (false, 4, Some(f::SECOND_PROJECT), 2),
     ] {
-        let root = decided_fixture(d::address::Filter { project, ..d::address::Filter::ALL }, count, open);
+        let mut root = decided_fixture(Filter { project, ..Filter::ALL }, count, open);
         for (mut view, browser) in [(f::browser_page_view(&root), true), (f::page_view(&root), false)] {
             let nodes = main(&view);
-            assert_eq!(nodes.iter().filter(|n| n.styles.as_slice().contains(&look::DECISION)).count(), showing);
+            let style = if browser { look::DECISION_ROW } else { look::DECISION };
+            assert_eq!(nodes.iter().filter(|n| n.styles.as_slice().contains(&style)).count(), showing);
             let heading = format!("Decided for you · {showing}");
             assert_eq!(f::find(view.tree(), Role::Region, heading.as_bytes()).is_some(), showing > 0);
             if showing == 0 {
@@ -933,14 +979,17 @@ fn decided_head_and_rows_follow_the_project_filter() {
                 f::find(view.tree(), Role::Heading { level: 2 }, format!("Decided for you · {showing}").as_bytes())
                     .is_some()
             );
-            assert_eq!(has(&view, b"for 24 hours, then in each task's history"), project.is_none());
-            assert_eq!(f::find(view.tree(), Role::Button, b"Limits").is_some(), project.is_some());
+            assert_eq!(has(&view, b"for 24 hours, then in each task's history"), project.is_none() && !browser);
+            assert_eq!(f::find(view.tree(), Role::Link, b"Limits").is_some(), browser);
+            assert_eq!(f::find(view.tree(), Role::Button, b"Limits").is_some(), project.is_some() && !browser);
             assert!(has(&view, b"Which approach?"));
             assert!(has(&view, b"Fixed the harness."));
-            assert!(has(&view, b"Allowed: test-only changes."));
+            assert_eq!(has(&view, b"Allowed: test-only changes."), !browser);
             assert!(!has(&view, b"Tests are its area."));
             let name = if project == Some(f::SECOND_PROJECT) { "Second" } else { "Shop" };
-            if project.is_some() {
+            if browser {
+                assert!(!has(&view, b"Decided task"));
+            } else if project.is_some() {
                 assert!(has(&view, "Decided task · 01:05".as_bytes()));
                 assert!(!has(&view, "Shop ·".as_bytes()));
                 assert!(!has(&view, "Second ·".as_bytes()));
@@ -965,16 +1014,32 @@ fn decided_head_and_rows_follow_the_project_filter() {
             let done_or_list = nodes.iter().position(|n| n.role == Role::Heading { level: 1 }).unwrap();
             assert!(region > done_or_list);
             if let Some(project) = project {
-                let limits = f::find(view.tree(), Role::Button, b"Limits").unwrap();
-                let (node, action) = if browser {
-                    (limits, Act::Press)
+                let expected = d::Action::Pages(pages::Act::Decided(pages::decided::Act::Limits { project }));
+                if browser {
+                    let limits = f::find(view.tree(), Role::Link, b"Limits").unwrap();
+                    let me = root.pages().me(root.client());
+                    assert_eq!(
+                        crate::href(&mut view, limits, me),
+                        d::address::print(&Address::Settings { project }, me)
+                    );
+                    let action = crate::act(&mut view, limits, Act::Press).unwrap();
+                    assert_eq!(action, expected);
+                    let before = root.pages().limits_focus();
+                    let mut out = Queue::uncapped();
+                    event(&mut root, Event::Act { action }, &mut out);
+                    assert_eq!(root.pages().limits_focus(), before + 1);
+                    assert!(out.iter().any(|request| *request
+                        == d::Request::Show { address: Address::Settings { project }, replace: false }));
                 } else {
-                    f::terminal_command(view.tree(), &view.limits().tree, limits, b"Limits", heading.as_bytes())
-                };
-                assert_eq!(
-                    crate::act(&mut view, node, action),
-                    Some(d::Action::Pages(pages::Act::Decided(pages::decided::Act::Limits { project })))
-                );
+                    let limits = f::find(view.tree(), Role::Button, b"Limits").unwrap();
+                    let (node, act) =
+                        f::terminal_command(view.tree(), &view.limits().tree, limits, b"Limits", heading.as_bytes());
+                    assert_eq!(crate::act(&mut view, node, act), Some(expected));
+                }
+            }
+            if browser {
+                assert!(f::find(view.tree(), Role::Button, b"Overturn").is_none());
+                continue;
             }
             let over = f::find(view.tree(), Role::Button, b"Overturn").unwrap();
             assert_eq!(
@@ -995,10 +1060,9 @@ fn closed_rows_say_short_without_repeating_the_title() {
         false,
         2,
         false,
-        d::address::Filter::ALL,
+        Filter::ALL,
         Some(b"triager"),
     );
-    act(&mut questions, needs::Act::Open { object: object(1) });
     approvals(&mut questions, &[approval_row()], 0);
 
     let mut proposal = proposal(c::Proposer::Task(9));
@@ -1006,45 +1070,75 @@ fn closed_rows_say_short_without_repeating_the_title() {
     let mut funds = held(Some(c::HoldCategory::Budget));
     funds.task.chip.task = 11;
     funds.task.chip.title = words("Build the runner");
+    let mut escalation = held(Some(c::HoldCategory::Stalled));
+    escalation.task.chip.task = 12;
+    escalation.task.chip.title = words("Ready page");
     let person = person();
     let person_task = person.task.task;
     let person_object = c::ObjectKey::PersonTask(person_task);
-    let mut other = kinds(&[
+    let proposal_number = proposal.key.number;
+    let other = kinds(&[
         (person_object, c::Read::PersonTask { task: person_task }, c::ReadValue::PersonTask(Box::new(person))),
         proposal_row(proposal),
         held_row(funds),
+        held_row(escalation),
     ]);
-    act(&mut other, needs::Act::Open { object: person_object });
-
     for (root, expected) in [
         (
             &questions,
-            &[("triager", "Should a goal take both findings?"), ("A change", "Approve A change on Forgejo")][..],
+            &[
+                ("question", "Should a goal take both findings?", "triager", question_key(1)),
+                ("approval", "Approve A change on Forgejo", "A change", NeedKey::Approval(approval_row().task)),
+            ][..],
         ),
-        (&other, &[("Task 9", "Accept the plan."), ("Build the runner", "31 of 40 used")][..]),
+        (
+            &other,
+            &[
+                (
+                    "proposal",
+                    "Accept the plan.",
+                    "Task 9",
+                    NeedKey::Task { task: 9, at: Some(TaskNeed::Proposal(proposal_number)) },
+                ),
+                (
+                    "held",
+                    "The Ready page waits for this decision.",
+                    "Ready page",
+                    NeedKey::Task { task: 12, at: Some(TaskNeed::Held) },
+                ),
+                ("funds", "31 of 40 used", "Build the runner", NeedKey::Task { task: 11, at: Some(TaskNeed::Held) }),
+                (
+                    "person task",
+                    "Review the plan",
+                    "Shop",
+                    NeedKey::Task { task: person_task, at: Some(TaskNeed::PersonTask) },
+                ),
+            ][..],
+        ),
     ] {
-        let view = f::browser_page_view(root);
-        let tree = view.tree();
-        let rows: Vec<_> = tree
-            .nodes()
-            .iter()
-            .enumerate()
-            .filter(|(_, n)| n.styles.as_slice().contains(&look::NEED_ROW))
-            .map(|(at, _)| super::inbox::subtree(tree, at))
-            .collect();
-        for (title, short) in expected {
-            let row = rows
+        let mut view = f::browser_page_view(root);
+        for (kind, short, source, key) in expected {
+            let tree = view.tree();
+            let start = tree
+                .nodes()
                 .iter()
-                .find(|row| {
-                    row.iter().any(|n| {
-                        n.styles.as_slice().contains(&look::ASK_META)
-                            && skein_lib::bytes::find(n.name.as_deref().unwrap_or_default(), title.as_bytes()).is_some()
-                    })
+                .position(|node| {
+                    node.styles.as_slice().contains(&look::NEED_ROW)
+                        && node.name.as_deref()
+                            == Some(if *kind == "funds" { b"31 of 40 used." } else { short.as_bytes() })
                 })
-                .expect("closed row's from line");
-            let question =
-                row.iter().find(|n| n.styles.as_slice().contains(&look::ASK_QUESTION)).expect("closed row's SHORT");
-            assert_eq!(question.name.as_deref(), Some(short.as_bytes()), "{title}");
+                .unwrap_or_else(|| panic!("missing {kind} {short}: {}", String::from_utf8_lossy(&f::main_text(tree))));
+            let row = super::inbox::subtree(tree, start);
+            let property = |style| row.iter().find(|node| node.styles.as_slice().contains(&style)).unwrap();
+            assert_eq!(property(look::NEED_KIND).name.as_deref(), Some(kind.as_bytes()));
+            assert_eq!(property(look::NEED_ROW_TITLE).name.as_deref(), Some(short.as_bytes()));
+            assert!(property(look::NEED_ROW_SOURCE).name.as_deref().unwrap().ends_with(source.as_bytes()));
+            let age = property(look::NEED_AGE).id;
+            let at = tree.nodes().iter().position(|node| node.id == age).unwrap();
+            assert_eq!(f::node_text(tree, at).as_ref(), b"0 s");
+            assert!(row.iter().all(|node| !node.styles.as_slice().contains(&look::NEED_OVERDUE)));
+            let id = row[0].id;
+            check_link(&mut view, root, id, &need_address(filter(root), *key));
         }
     }
 }
@@ -1055,172 +1149,295 @@ fn styled_nodes(view: &crate::View, style: skein_ui::Style) -> &[skein_ui::Node]
 }
 
 fn card_part(view: &crate::View, style: skein_ui::Style) -> &[skein_ui::Node] {
-    let card = styled_nodes(view, look::ASK);
-    let node = card.iter().find(|n| n.styles.as_slice().contains(&style)).expect("styled card part");
+    let node = detail(view).iter().find(|n| n.styles.as_slice().contains(&style)).expect("styled card part");
     let tree = view.tree();
     let at = tree.nodes().iter().position(|n| n.id == node.id).unwrap();
     super::inbox::subtree(tree, at)
 }
 
-fn assert_no_sheet(view: &crate::View) {
-    assert!(
-        !main(view).iter().any(|n| n.role == Role::Form && n.states.as_slice().contains(&skein_ui::State::FoldsAway))
-    );
-    assert!(!main(view).iter().any(|n| n.styles.as_slice().contains(&look::NEED_NAV)));
+fn assert_list(view: &crate::View) {
+    assert!(main(view)[0].styles.as_slice().contains(&look::NEEDS));
+    assert!(main(view)[0].styles.as_slice().contains(&look::WORK_PAGE));
+    assert!(!main(view).iter().any(|n| n.styles.as_slice().contains(&look::NEED_BOX)));
 }
 
-fn assert_pager(view: &crate::View, title: &[u8]) {
-    assert_no_sheet(view);
-    let pager = styled_nodes(view, look::ASK_PAGER);
-    assert_eq!(pager[0].role, Role::Slot);
-    assert!(skein_lib::bytes::find(&f::nodes_text(pager), title).is_some());
-}
-
-fn sheet(view: &crate::View) -> &[skein_ui::Node] {
-    let card = styled_nodes(view, look::ASK);
-    assert_eq!(card[0].role, Role::Form);
-    assert!(card[0].states.as_slice().contains(&skein_ui::State::FoldsAway));
-    assert!(card[0].styles.as_slice().contains(&look::ASK));
-    assert!(!main(view).iter().any(|n| n.styles.as_slice().contains(&look::ASK_PAGER)));
-    assert_eq!(card[1].role, Role::Group);
-    assert!(card[1].styles.as_slice().contains(&look::NEED_NAV));
+fn detail(view: &crate::View) -> &[skein_ui::Node] {
+    assert!(main(view)[0].styles.as_slice().contains(&look::NEED_DETAIL));
+    assert!(main(view)[0].styles.as_slice().contains(&look::WORK_PAGE));
+    assert_eq!(closed_rows(view), []);
+    let card = styled_nodes(view, look::NEED_BOX);
+    assert_eq!(card[0].role, Role::Slot);
+    assert!(card.iter().all(|n| !n.states.as_slice().contains(&skein_ui::State::FoldsAway)));
+    assert!(f::find(view.tree(), Role::Button, b"Close").is_none());
     card
 }
 
 fn assert_place(view: &crate::View, place: &[u8]) {
-    assert_eq!(styled(view, look::NEEDS_BAR_AT).name.as_deref(), Some(place));
-    let corner = styled_nodes(view, look::NEED_NAV);
-    let at = usize::try_from(corner[1].size).unwrap().checked_add(1).unwrap();
-    assert_eq!(corner[at].role, Role::Text);
-    assert_eq!(f::nodes_text(&corner[at..=at]).as_ref(), place);
+    let nav = styled_nodes(view, look::NEED_NAV);
+    let at = usize::try_from(nav[1].size).unwrap().checked_add(1).unwrap();
+    assert_eq!(nav[at].role, Role::Text);
+    assert_eq!(f::nodes_text(&nav[at..=at]).as_ref(), place);
 }
 
 fn closed_rows(view: &crate::View) -> Vec<skein_ui::NodeId> {
     main(view).iter().filter(|n| n.styles.as_slice().contains(&look::NEED_ROW)).map(|n| n.id).collect()
 }
 
+fn need_address(filter: Filter, key: NeedKey) -> Address {
+    Address::InboxDetail { filter, detail: InboxDetail::Need(key) }
+}
+
+fn question_key(message: u64) -> NeedKey {
+    NeedKey::Task { task: f::INBOX_TASK, at: Some(TaskNeed::Question(message)) }
+}
+
+fn went(root: &mut d::Domain, address: Address) {
+    f::root_event(root, Event::Went { place: d::Place::Address(address) });
+}
+
+fn filter(root: &d::Domain) -> Filter {
+    root.pages().address().inbox_filter().expect("inbox address")
+}
+
+fn addressed_object(root: &d::Domain, object: c::ObjectKey) -> Address {
+    let inbox = root.pages().inbox().unwrap();
+    let all = root.pages().needs().all(inbox, root.forge().approvals());
+    let need = all
+        .iter()
+        .copied()
+        .find(|need| match need {
+            pages::findings::Need::Existing(need) => need.object() == object,
+            pages::findings::Need::Row(row) => row.card_key() == object,
+            pages::findings::Need::Finding(_) => false,
+        })
+        .expect("standing need");
+    need_address(inbox.filter, need.key().unwrap())
+}
+
+pub(super) fn open(root: &mut d::Domain, object: c::ObjectKey) {
+    let address = addressed_object(root, object);
+    went(root, address);
+}
+
+fn open_first(root: &mut d::Domain) {
+    let inbox = root.pages().inbox().unwrap();
+    let all = root.pages().needs().all(inbox, root.forge().approvals());
+    let address = need_address(inbox.filter, all[0].key().unwrap());
+    went(root, address);
+}
+
+fn at_first(mut root: d::Domain) -> d::Domain {
+    open_first(&mut root);
+    root
+}
+
+fn go(address: Address) -> d::Action {
+    d::Action::Pages(pages::Act::Go { address })
+}
+
+fn check_link(view: &mut crate::View, root: &d::Domain, id: skein_ui::NodeId, address: &Address) {
+    let me = root.pages().me(root.client());
+    assert_eq!(view.tree().find(id).unwrap().role, Role::Link);
+    assert_eq!(crate::href(view, id, me), d::address::print(address, me));
+    assert_eq!(crate::act(view, id, Act::Press), Some(go(address.clone())));
+}
+
+fn requested(out: &Queue<d::Request>) -> Vec<(Address, bool)> {
+    out.iter()
+        .filter_map(|request| {
+            if let d::Request::Show { address, replace } = request { Some((address.clone(), *replace)) } else { None }
+        })
+        .collect()
+}
+
 #[test]
-fn list_arrives_closed_with_a_phone_pager_and_opens_any_row_in_a_sheet() {
-    for (filter, kicker, chips) in [
-        (d::address::Filter::ALL, "Needs you · all projects", &["Shop", "Second", "Shop"][..]),
-        (d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL }, "Needs you · Shop", &[][..]),
+fn needs_arrives_as_work_rows_and_links_keep_the_list_filter() {
+    for (filter, kicker, sources) in [
+        (
+            Filter::ALL,
+            "All projects · Needs you",
+            ["in Shop › welcome-stall", "in Second › forge-cards", "in Shop › third"],
+        ),
+        (
+            Filter { project: Some(f::PROJECT), kind: Some(d::address::Kind::Question), ..Filter::ALL },
+            "Shop · Needs you",
+            ["in welcome-stall", "in forge-cards", "in third"],
+        ),
     ] {
         let mut root = fixture(QUESTION, false, 3, false, filter);
-        let address = root.pages().address().clone();
         let mut view = f::browser_page_view(&root);
-        assert!(f::find(view.tree(), Role::Paragraph, kicker.as_bytes()).is_some());
-        assert!(f::find(view.tree(), Role::Heading { level: 1 }, b"Three things need you.").is_some());
-        assert!(f::find(view.tree(), Role::Heading { level: 2 }, "Needs you · 3".as_bytes()).is_some());
-        assert!(f::find(view.tree(), Role::Text, b"oldest first").is_some());
-        assert_pager(&view, b"welcome-stall");
-        assert_eq!(styled(&view, look::NEEDS_BAR_AT).name.as_deref(), Some(b"1 of 3".as_slice()));
+        assert_list(&view);
+        assert_eq!(styled(&view, look::WORK_KICKER).name.as_deref(), Some(kicker.as_bytes()));
+        assert_eq!(styled(&view, look::WORK_HEADLINE).name.as_deref(), Some(b"Three things need you.".as_slice()));
+        let head = styled_nodes(&view, look::WORK_SECTION_HEAD);
+        assert_eq!(head[1].name.as_deref(), Some("Needs you · 3".as_bytes()));
+        assert!(
+            head.iter()
+                .flat_map(|node| node.text.iter())
+                .any(|run| run.run == skein_ui::Run::Strong && run.text.as_ref() == b"3")
+        );
+        assert!(head.iter().any(|n| n.name.as_deref() == Some(b"oldest first")));
+        assert!(f::find(view.tree(), Role::Button, b"In temper serve").is_none());
         let rows = closed_rows(&view);
         assert_eq!(rows.len(), 3);
-        assert!(
-            main(&view).iter().position(|n| n.id == rows[2]).unwrap()
-                < main(&view).iter().position(|n| n.styles.as_slice().contains(&look::ASK_PAGER)).unwrap()
-        );
-        for (index, (id, name)) in rows.iter().zip(["welcome-stall", "forge-cards", "third"]).enumerate() {
+        for (i, id) in rows.iter().enumerate() {
             let at = view.tree().nodes().iter().position(|n| n.id == *id).unwrap();
             let row = super::inbox::subtree(view.tree(), at);
-            let actual: Vec<_> = row
-                .iter()
-                .filter(|n| n.styles.as_slice().contains(&look::CHIP))
-                .map(|n| core::str::from_utf8(n.name.as_deref().unwrap()).unwrap())
-                .collect();
-            let expected_chips = if chips.is_empty() { &[][..] } else { &chips[index..=index] };
-            assert_eq!(actual, expected_chips);
-            let text = f::nodes_text(row);
-            assert!(skein_lib::bytes::find(&text, name.as_bytes()).is_some());
-            assert!(skein_lib::bytes::find(&text, b"a question").is_some());
-            assert!(skein_lib::bytes::find(&text, QUESTION.lines().next().unwrap().as_bytes()).is_some());
-            assert_eq!(
-                crate::act(&mut view, *id, Act::Press),
-                Some(expected(needs::Act::Open {
-                    object: object(u64::try_from(index).unwrap().checked_add(1).unwrap()),
-                }))
-            );
-        }
-        let action = crate::act(&mut view, rows[1], Act::Press).unwrap();
-        let mut out = Queue::uncapped();
-        event(&mut root, Event::Act { action }, &mut out);
-        for request in &out {
-            if let d::Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { .. } },
-            } = request
-            {
-                panic!("opening a card sends no operation");
+            let question = QUESTION.lines().next().unwrap().as_bytes();
+            assert_eq!(row[0].name.as_deref(), Some(question));
+            for (style, words) in [
+                (look::NEED_KIND, b"question".as_slice()),
+                (look::NEED_ROW_TITLE, question),
+                (look::NEED_ROW_SOURCE, sources[i].as_bytes()),
+            ] {
+                assert!(row.iter().any(|n| n.styles.as_slice().contains(&style) && n.name.as_deref() == Some(words)));
             }
+            check_link(&mut view, &root, *id, &need_address(filter, question_key(u64::try_from(i + 1).unwrap())));
         }
-        assert_eq!(root.pages().address(), &address);
-        let view = f::browser_page_view(&root);
-        assert!(skein_lib::bytes::find(&f::nodes_text(sheet(&view)), b"forge-cards").is_some());
-        assert_eq!(closed_rows(&view).len(), 3);
-        assert_place(&view, b"2 of 3");
-        assert!(!has(&view, b"Next:"));
-    }
-}
-
-#[test]
-fn the_sheet_from_home_names_its_controls_and_close_restores_the_pager() {
-    for (more, place) in [(false, b"2 of 3".as_slice()), (true, b"2 of 3+")] {
-        let mut root = f::needs::from_home(3, more, 2);
+        let target = need_address(filter, question_key(2));
+        let mut out = Queue::uncapped();
+        let action = crate::act(&mut view, rows[1], Act::Press).unwrap();
+        event(&mut root, Event::Act { action }, &mut out);
+        assert_eq!(requested(&out), [(target.clone(), false)]);
+        went(&mut root, target.clone());
         let mut view = f::browser_page_view(&root);
-        let card = sheet(&view);
-        assert_eq!(card[0].name.as_deref(), Some(QUESTION.lines().next().unwrap().as_bytes()));
-        assert!(skein_lib::bytes::find(&f::nodes_text(card), b"forge-cards").is_some());
-        assert_eq!(closed_rows(&view).len(), 3);
-        assert_place(&view, place);
-        let corner = styled_nodes(&view, look::NEED_NAV);
-        let buttons: Vec<_> = corner.iter().filter(|node| node.role == Role::Button).collect();
-        for (button, (name, shortcut)) in buttons.iter().zip([
-            ("Previous need", Shortcut::LEFT),
-            ("Next need", Shortcut::RIGHT),
-            ("Close", Shortcut::ESCAPE),
-        ]) {
-            assert_eq!(button.name.as_deref(), Some(name.as_bytes()));
-            let at = view.tree().nodes().iter().position(|n| n.id == button.id).unwrap();
-            assert!(f::node_text(view.tree(), at).is_empty(), "the web look draws the glyph for {name}");
-            assert_eq!(button.shortcut, Some(shortcut));
-        }
-        assert_eq!(buttons.len(), 3);
-        assert!(buttons[2].styles.as_slice().contains(&look::NEED_CLOSE));
-        let action = press(&mut view, b"Close");
-        assert_eq!(action, expected(needs::Act::Close));
-        f::root_event(&mut root, Event::Act { action });
-        let view = f::browser_page_view(&root);
-        assert_pager(&view, b"welcome-stall");
-        assert_eq!(closed_rows(&view).len(), 3);
+        detail(&view);
+        assert!(has(&view, b"forge-cards"));
+        assert_place(&view, b"2 of 3");
+        let back = styled(&view, look::WORK_KICKER).id;
+        assert_eq!(view.tree().find(back).unwrap().shortcut, Some(Shortcut::ESCAPE));
+        check_link(&mut view, &root, back, &Address::Inbox { filter });
+        assert_eq!(root.pages().address(), &target);
     }
 }
 
 #[test]
-fn the_sheet_steps_in_list_order_without_wrapping() {
-    let mut root = root();
-    act(&mut root, needs::Act::Open { object: object(2) });
+fn need_facts_name_the_unjudged_chat_and_keep_the_clocks_and_home_path() {
+    const MINUTE: u64 = 60_000_000_000;
+    const ASKED: Wall = Wall::from_nanos((9 * 60 + 7) * MINUTE);
+    const NOW: Wall = Wall::from_nanos((9 * 60 + 55) * MINUTE);
+    let filter = Filter::ALL;
+    let title = b"A chat about reports";
+    let (mut root, watch, decisions) = fixture_watched(QUESTION, false, 1, false, filter, Some(title));
+    deliver_asked(&mut root, decisions, None);
+    let mut me = root.pages().me(root.client()).unwrap().clone();
+    me.projects.get_mut(0).unwrap().name = words("fabrig");
+    f::deliver_me(&mut root, skein_lib::Token::new(0), me);
+    let mut row = documents::entry(object(1), f::PROJECT, 1, ASKED, None);
+    row.bound = Some(c::waits::Bound::At { at: NOW, then: c::AtBound::Overdue });
+    let path = List::from_boxed(Box::new([
+        w::NeedNode { task: 71, kind: w::NeedNodeKind::Change },
+        w::NeedNode { task: f::INBOX_TASK, kind: w::NeedNodeKind::Chat },
+    ]));
+    row.parts = List::from_boxed(Box::new([documents::need_part(&w::NeedPart {
+        requester: Some(w::ChangeFrom { task: 71, title: b"Adjust the reports".as_slice().into() }),
+        milestone: Some(w::ChangeFrom { task: 72, title: b"Report formats".as_slice().into() }),
+        goal: Some(w::ChangeFrom { task: 73, title: b"Bundle".as_slice().into() }),
+        path,
+    })]));
+    let doc = documents::inbox(List::from_boxed(Box::new([row])), 1, c::Count { value: 0, limited: false }, 0, false);
+    let mut out = Queue::uncapped();
+    f::needs::deliver_inbox(&mut root, watch, doc, &mut out);
     let mut view = f::browser_page_view(&root);
-    let action = press(&mut view, b"Next need");
-    assert_eq!(action, expected(needs::Act::Open { object: object(3) }));
-    f::root_event(&mut root, Event::Act { action });
-    let mut view = f::browser_page_view(&root);
-    assert!(skein_lib::bytes::find(&f::nodes_text(sheet(&view)), b"third").is_some());
-    assert_place(&view, b"3 of 3");
-    assert_step_disabled(&mut view, b"Next need");
+    crate::build(&mut view, &root, NOW, &mut Queue::uncapped());
+    assert_eq!(styled(&view, look::NEED_ROW_SOURCE).name.as_deref(), Some("in fabrig › Bundle".as_bytes()));
+    assert_eq!(f::nodes_text(styled_nodes(&view, look::NEED_AGE)).as_ref(), b"48 minOverdue");
+    open(&mut root, object(1));
+    crate::build(&mut view, &root, NOW, &mut Queue::uncapped());
+    let facts = card_part(&view, look::TASKS_DETAIL_FACTS);
+    let text = f::nodes_text(facts);
+    for words in [
+        "ThroughA chat about reports · your chat, which didn't judge it",
+        "Asked48 min ago, at 09:07Overdue",
+        "Why youasked of you directly",
+    ] {
+        assert!(
+            skein_lib::bytes::find(&text, words.as_bytes()).is_some(),
+            "{words}: {}",
+            String::from_utf8_lossy(&text)
+        );
+    }
+    for (name, task) in
+        [("Report formats", 72), ("Bundle", 73), ("Adjust the reports", 71), ("A chat about reports", f::INBOX_TASK)]
+    {
+        let link = f::find(view.tree(), Role::Link, name.as_bytes()).unwrap();
+        check_link(&mut view, &root, link, &Address::Task { task });
+    }
+    let (home, _) = home_card(&root, &f::browser_words());
+    assert!(f::find(&home, Role::Paragraph, "change 71 → your chat 9: didn't judge it".as_bytes()).is_some());
+}
 
-    act(&mut root, needs::Act::Open { object: object(2) });
-    let mut view = f::browser_page_view(&root);
-    let action = press(&mut view, b"Previous need");
-    assert_eq!(action, expected(needs::Act::Open { object: object(1) }));
-    f::root_event(&mut root, Event::Act { action });
-    let mut view = f::browser_page_view(&root);
-    assert!(skein_lib::bytes::find(&f::nodes_text(sheet(&view)), b"welcome-stall").is_some());
-    assert_place(&view, b"1 of 3");
-    assert_step_disabled(&mut view, b"Previous need");
+#[test]
+fn home_need_opening_controls_are_canonical_links() {
+    for (across, project, href) in [
+        (false, Some(f::PROJECT), b"/needs/9?project=1&at=question-1".as_slice()),
+        (true, None, b"/needs/9?at=question-1"),
+    ] {
+        let root = root();
+        let mut builder = skein_ui::Builder::new(&f::tree_limits());
+        let mut bindings = crate::frame::Bindings::new(128);
+        crate::pages::home_cards::cards(
+            &mut builder,
+            &root,
+            &[needs::Need::Card(open_card(&root))],
+            across,
+            &f::browser_words(),
+            &mut bindings,
+            &mut crate::words::Times::new(f::NOW),
+        );
+        let tree = builder.finish();
+        let me = root.pages().me(root.client());
+        for name in [b"Tell it something else".as_slice(), b"More"] {
+            let node = tree
+                .nodes()
+                .iter()
+                .find(|node| node.role == Role::Link && node.name.as_deref() == Some(name))
+                .expect("Home link");
+            let address = need_address(Filter { project, ..Filter::ALL }, question_key(1));
+            let link = node.link.expect("a link with an href");
+            assert_eq!(node.binding, Some(link));
+            assert_eq!(bindings.decode(link.token, Act::Press), Some(go(address.clone())));
+            let url = d::address::print(&address, me).unwrap();
+            assert_eq!(url.as_ref(), href);
+            assert_eq!(d::address::parse(&url), d::Place::Address(address));
+        }
+    }
+}
+
+#[test]
+fn need_arrows_replace_in_list_order_without_wrapping() {
+    let mut root = root();
+    let filter = filter(&root);
+    let mut out = Queue::uncapped();
+    for (current, name, shortcut, next) in [
+        (1, b"Next need".as_slice(), Shortcut::RIGHT, 2),
+        (2, b"Next need", Shortcut::RIGHT, 3),
+        (3, b"Previous need", Shortcut::LEFT, 2),
+        (2, b"Previous need", Shortcut::LEFT, 1),
+    ] {
+        open(&mut root, object(current));
+        let mut view = f::browser_page_view(&root);
+        detail(&view);
+        if current == 1 {
+            assert_step_disabled(&mut view, b"Previous need");
+        }
+        if current == 3 {
+            assert_step_disabled(&mut view, b"Next need");
+        }
+        let id = f::find(view.tree(), Role::Button, name).unwrap();
+        assert_eq!(view.tree().find(id).unwrap().shortcut, Some(shortcut));
+        let action = press(&mut view, name);
+        assert_eq!(action, d::Action::Pages(pages::Act::StepNeed { key: question_key(next) }));
+        out.clear();
+        event(&mut root, Event::Act { action }, &mut out);
+        assert_eq!(requested(&out), [(need_address(filter, question_key(next)), true)]);
+    }
 }
 
 fn assert_step_disabled(view: &mut crate::View, name: &[u8]) {
     let button = styled_nodes(view, look::NEED_NAV).iter().find(|node| node.name.as_deref() == Some(name)).unwrap();
     assert!(button.states.as_slice().contains(&skein_ui::State::Disabled));
+    assert!(button.shortcut.is_none());
     let id = button.id;
     assert_eq!(crate::act(view, id, Act::Press), None);
 }
@@ -1231,44 +1448,97 @@ fn a_finding_neighbour_opens_as_a_finding() {
     let finding = &rows[0];
     let id = pages::findings::Id { project: f::groups::PROJECT, number: finding.number };
     let mut root = f::groups::fixture(&[QUESTION], &[], &rows[..1], false);
-    act(&mut root, needs::Act::Open { object: object(1) });
+    let key = NeedKey::Finding(id);
+    let list_view = f::browser_page_view(&root);
+    let index = list_view
+        .tree()
+        .nodes()
+        .iter()
+        .position(|n| n.role == Role::Link && n.name.as_deref() == Some(&finding.title))
+        .unwrap();
+    let row = super::inbox::subtree(list_view.tree(), index);
+    assert!(row[0].styles.as_slice().contains(&look::NEED_ROW));
+    assert!(
+        row.iter().any(|n| n.styles.as_slice().contains(&look::NEED_KIND) && n.name.as_deref() == Some(b"finding"))
+    );
+    let link = row[0].id;
+    let address = need_address(filter(&root), key);
+    check_link(&mut { list_view }, &root, link, &address);
+    open(&mut root, object(1));
     let all = root.pages().needs().all(root.pages().inbox().unwrap(), root.forge().approvals());
     assert_eq!(all.len(), 2);
-    let opened = expected(needs::Act::Open { object: object(1) });
-    let direction = if d::Action::Pages(all[0].open()) == opened { b"Next need".as_slice() } else { b"Previous need" };
+    let direction = if all[0].key() == Some(key) { b"Previous need".as_slice() } else { b"Next need" };
     drop(all);
     let mut view = f::browser_page_view(&root);
     let action = press(&mut view, direction);
-    assert_eq!(action, d::Action::Pages(pages::Act::Finding(pages::findings::Act::Open { id })));
-    f::root_event(&mut root, Event::Act { action });
+    assert_eq!(action, d::Action::Pages(pages::Act::StepNeed { key }));
+    let mut out = Queue::uncapped();
+    event(&mut root, Event::Act { action }, &mut out);
+    assert_eq!(requested(&out), [(address.clone(), true)]);
+    went(&mut root, address);
     let view = f::browser_page_view(&root);
-    assert_eq!(sheet(&view)[0].name.as_deref(), Some(finding.title.as_ref()));
-    assert_eq!(closed_rows(&view).len(), 2);
+    detail(&view);
+    assert_eq!(styled(&view, look::FLOW_Q).name.as_deref(), Some(finding.title.as_ref()));
 }
 
 #[test]
-fn choices_advance_the_sheet_then_close_it_after_the_last_need() {
-    let mut root = root();
-    act(&mut root, needs::Act::Open { object: object(2) });
-    for message in [2, 3] {
+fn held_choices_replace_with_the_successor_then_the_list_and_undo_stays_there() {
+    let mut root = fixture(QUESTION, false, 3, true, Filter::ALL);
+    open(&mut root, object(2));
+    assert_place(&f::browser_page_view(&root), b"2 of 3+");
+    for (message, address) in
+        [(2, need_address(Filter::ALL, question_key(3))), (3, Address::Inbox { filter: Filter::ALL })]
+    {
         let mut view = f::browser_page_view(&root);
-        sheet(&view);
-        let choice = "In jig’s store".as_bytes();
-        let action = press(&mut view, choice);
-        assert_eq!(action, expected(needs::Act::Choose { object: object(message), words: choice.into() }));
-        f::root_event(&mut root, Event::Act { action });
+        let action = press(&mut view, b"In temper serve");
+        assert_eq!(
+            action,
+            expected(needs::Act::Choose { object: object(message), words: b"In temper serve".as_slice().into() })
+        );
+        let mut out = Queue::uncapped();
+        event(&mut root, Event::Act { action }, &mut out);
+        assert_eq!(requested(&out), [(address.clone(), true)]);
+        went(&mut root, address.clone());
+        let mut view = f::browser_page_view(&root);
+        if message == 2 {
+            assert_place(&view, b"3 of 3+");
+        } else {
+            assert_list(&view);
+            assert!(has(&view, "Answered · 1".as_bytes()));
+            let line = styled_nodes(&view, look::DECISION_ROW);
+            assert_eq!(line[0].role, Role::Slot);
+            assert_eq!(styled(&view, look::DECISION_TIME).name.as_deref(), Some(b"00:00".as_slice()));
+            assert!(line.iter().all(|n| n.role != Role::Link));
+            for style in [
+                look::DECISION_TIME,
+                look::DECISION_WORDS,
+                look::DECISION_QUESTION,
+                look::DECISION_TOOK,
+                look::DECISION_STATUS,
+                look::DECISION_LANDED,
+            ] {
+                assert!(
+                    line.iter().any(|n| n.styles.as_slice().contains(&style)),
+                    "missing decision row part {style:?}"
+                );
+            }
+            assert!(skein_lib::bytes::find(&f::nodes_text(line), "thirdIn temper serve✓".as_bytes()).is_some());
+        }
+        let undo = press(&mut view, b"Undo");
+        assert_eq!(undo, expected(needs::Act::Undo { subject: needs::Subject::Object(object(message)) }));
+        out.clear();
+        event(&mut root, Event::Act { action: undo }, &mut out);
+        assert!(out.is_empty());
+        assert_eq!(root.pages().address(), &address);
     }
-    let view = f::browser_page_view(&root);
-    assert_pager(&view, b"welcome-stall");
-    assert_eq!(closed_rows(&view).len(), 1);
 }
 
 #[test]
 fn empty_column_until_delivered_and_terminal_keeps_its_list() {
-    let (pending, _, _) = f::root_at(Address::Inbox { filter: d::address::Filter::ALL }, &f::domain_limits());
+    let (pending, _, _) = f::root_at(Address::Inbox { filter: Filter::ALL }, &f::domain_limits());
     let view = f::browser_page_view(&pending);
     assert_eq!(main(&view).len(), 1);
-    let mut pending = f::ReadPage::new(Address::Inbox { filter: d::address::Filter::ALL });
+    let mut pending = f::ReadPage::new(Address::Inbox { filter: Filter::ALL });
     let row = documents::entry(object(f::INBOX_QUESTION), f::PROJECT, f::INBOX_POSITION, Wall::EPOCH, None);
     let rows = List::from_boxed(Box::new([row]));
     let count = rows.len();
@@ -1284,16 +1554,16 @@ fn empty_column_until_delivered_and_terminal_keeps_its_list() {
     });
     let view = f::browser_page_view(&pending.root);
     assert_eq!(main(&view).len(), 1);
-    let (mut root, _, decided) = fixture_watched(QUESTION, false, 1, false, d::address::Filter::ALL, None);
+    let (mut root, _, decided) = fixture_watched(QUESTION, false, 1, false, Filter::ALL, None);
     let view = f::browser_page_view(&root);
     assert_eq!(closed_rows(&view).len(), 1, "the row is kept while the card gets its reach");
-    assert_no_sheet(&view);
-    assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::ASK_PAGER)));
+    assert_list(&view);
     let terminal = f::page_view(&root);
     assert!(has(&terminal, b"Fix the dropped watch"));
     assert!(!has(&terminal, b"Reached you because"));
     deliver_asked(&mut root, decided, None);
-    assert!(has(&f::browser_page_view(&root), b"Reached you because it was asked of you directly."));
+    open_first(&mut root);
+    assert!(has(&f::browser_page_view(&root), b"asked of you directly"));
     let view = f::page_view(&root);
     assert!(f::find(view.tree(), Role::Heading { level: 1 }, b"Inbox").is_some());
     assert!(main(&view).iter().any(|n| n.styles.as_slice().contains(&look::FILTERS)));
@@ -1311,10 +1581,10 @@ fn answered_lines_expire_and_schedule_the_oldest_end() {
         Wall::from_nanos(deadline.as_nanos().checked_sub(1).unwrap()),
         &mut Queue::uncapped(),
     );
-    assert!(main(&view).iter().any(|n| n.styles.as_slice().contains(&look::ANSWERED)));
+    assert!(main(&view).iter().any(|n| n.styles.as_slice().contains(&look::DECISION_ROW)));
     assert_eq!(view.next_change(), Some(deadline));
     crate::build(&mut view, &root, deadline, &mut Queue::uncapped());
-    assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::ANSWERED)));
+    assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::DECISION_ROW)));
 }
 
 fn report_row(task: u64, bound: u32) -> (c::ObjectKey, c::Read, c::ReadValue) {
@@ -1333,7 +1603,7 @@ const REPORT_REFUSAL: &[u8] = b"Limit reached: words are at most 1 bytes";
 fn a_choice_past_the_report_bound_stays_on_the_card_and_opens_its_reply() {
     let row = report_row(f::INBOX_TASK, 1);
     let object = row.0;
-    let mut root = kinds(&[row]);
+    let mut root = at_first(kinds(&[row]));
     let mut browser = f::browser_page_view(&root);
     let action = press(&mut browser, b"Drop it");
     assert_eq!(
@@ -1355,7 +1625,7 @@ fn a_report_reply_draws_its_excess_and_disables_sending() {
     const OVER: &[u8] = b"That's 1 character over what one message holds.";
     let row = report_row(f::INBOX_TASK, 1);
     let object = row.0;
-    let mut root = kinds(&[row]);
+    let mut root = at_first(kinds(&[row]));
     for (draft, excess) in [("é", true), ("x", false)] {
         f::root_event(
             &mut root,
@@ -1382,13 +1652,15 @@ fn a_report_contract_refusal_is_said_on_the_closed_row() {
     act(&mut root, needs::Act::Choose { object, words: b"x".as_slice().into() });
     let env = Env { now: Time::ZERO.saturating_add(needs::HOLD), wall: f::NOW, limits: limits() };
     let attempt = super::toast::sent_answer(&mut root, &env);
-    act(&mut root, needs::Act::Open { object: next });
+    open(&mut root, next);
     super::toast::refuse_answer(
         &mut root,
         &env,
         attempt,
         c::Refusal::Limit { which: c::Limit::Admission { which: c::AdmissionLimit::Contract } },
     );
+    let list = Address::Inbox { filter: filter(&root) };
+    went(&mut root, list);
     let view = f::browser_page_view(&root);
     let row = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::NEED_ROW));
     assert!(f::nodes_text(row).ends_with(REPORT_REFUSAL));
@@ -1399,7 +1671,7 @@ fn a_report_contract_refusal_is_said_on_the_closed_row() {
             "Not answered: “Drop the flaky test?”. Limit reached: words are at most 1 bytes".as_bytes()
         );
     }
-    act(&mut root, needs::Act::Open { object });
+    open(&mut root, object);
     for view in [f::browser_page_view(&root), f::page_view(&root)] {
         assert!(f::find(view.tree(), Role::Status, REPORT_REFUSAL).is_some(), "opening does not clear a refusal");
     }
@@ -1428,6 +1700,7 @@ fn refused_answers_reopen_with_the_engines_words_on_the_card() {
     let env = Env { now: Time::ZERO.saturating_add(needs::HOLD), wall: f::NOW, limits: limits() };
     let attempt = super::toast::sent_answer(&mut root, &env);
     super::toast::refuse_answer(&mut root, &env, attempt, c::Refusal::NotOffered);
+    open(&mut root, object(1));
     let view = f::browser_page_view(&root);
     assert!(has(&view, b"welcome-stall"));
     assert!(has(&view, b"not offered"));
@@ -1441,17 +1714,14 @@ fn refused_answers_reopen_with_the_engines_words_on_the_card() {
 
 #[test]
 fn unnamed_cards_and_answered_lines_use_task_number() {
-    let mut root = fixture_title(QUESTION, false, 1, false, d::address::Filter::ALL, Some(b""));
+    let mut root = fixture_title(QUESTION, false, 1, false, Filter::ALL, Some(b""));
+    open(&mut root, object(1));
     let view = f::browser_page_view(&root);
-    assert!(has(&view, b"Task 9"));
-    assert_eq!(
-        styled(&view, look::ASK_META).name.as_deref(),
-        Some(b"Shop \xc2\xb7 Task 9 \xc2\xb7 a question \xc2\xb7 under 1 min".as_slice())
-    );
-    choose(&mut root, 1);
-    let view = f::browser_page_view(&root);
-    assert!(has(&view, b"Task 9:"));
     assert!(f::find(view.tree(), Role::Link, b"Task 9").is_some());
+    choose(&mut root, 1);
+    went(&mut root, Address::Inbox { filter: Filter::ALL });
+    let view = f::browser_page_view(&root);
+    assert_eq!(styled(&view, look::DECISION_QUESTION).name.as_deref(), Some(b"Task 9".as_slice()));
 }
 
 fn word_person(words: &str, words_cut: bool, document_cut: bool, requester: c::Requester) -> d::Domain {
@@ -1524,14 +1794,15 @@ fn from_lines_cut_each_task_title_and_keep_eighty_characters() {
         for chip in task.lineage_chips.iter_mut() {
             chip.title = words(&title);
         }
-        let root = f::needs::with_task(task, d::address::Filter::ALL);
+        let root = at_first(f::needs::with_task(task, Filter::ALL));
         let view = f::browser_page_view(&root);
         assert_eq!(
-            styled(&view, look::ASK_META).name.as_deref(),
-            Some(format!("Shop · {expected} › {expected} › {expected} · a question · under 1 min").as_bytes())
+            f::nodes_text(card_part(&view, look::NEED_FACT_WIDE)).as_ref(),
+            format!("InShop › {expected} › {expected} › {expected}").as_bytes()
         );
-        let from = card_part(&view, look::ASK_META);
-        let links: Vec<_> = from.iter().filter(|n| n.role == Role::Link).collect();
+        let from = card_part(&view, look::NEED_FACT_WIDE);
+        let links: Vec<_> =
+            from.iter().filter(|n| n.role == Role::Link && n.name.as_deref() != Some(b"Shop")).collect();
         assert_eq!(links.len(), 3);
         for link in links {
             assert_eq!(link.name.as_deref(), Some(expected.as_bytes()));
@@ -1567,13 +1838,15 @@ fn held_person_and_funds_cards_cut_titles_before_joining_lines() {
         ),
     ] {
         let number = crate::pages::inbox::source_task(row.0).unwrap();
-        let root = kinds(&[row]);
+        let root = at_first(kinds(&[row]));
         let view = f::browser_page_view(&root);
         assert_eq!(
             main(&view).iter().find(|n| n.styles.as_slice().contains(&look::FLOW_Q)).and_then(|n| n.name.as_deref()),
-            heading.map(str::as_bytes)
+            Some(heading.unwrap_or(&cut).as_bytes())
         );
-        assert!(f::find(view.tree(), Role::Link, cut.as_bytes()).is_some());
+        if heading.is_some() {
+            assert!(f::find(view.tree(), Role::Link, cut.as_bytes()).is_some());
+        }
         assert!(!has(&view, long.as_bytes()));
         let terminal = f::page_view(&root);
         assert!(has(&terminal, format!("T{number} {cut}").as_bytes()));
@@ -1649,7 +1922,7 @@ fn person_card_words(written: &str, cut: bool, drawn: bool) {
 }
 
 fn card_words(row: (c::ObjectKey, c::Read, c::ReadValue), written: &str, cut: bool, drawn: bool) {
-    let root = kinds(&[row]);
+    let root = at_first(kinds(&[row]));
     for (view, browser) in [(f::browser_page_view(&root), true), (f::page_view(&root), false)] {
         let paragraphs: Vec<_> = view
             .tree()
@@ -1679,7 +1952,7 @@ fn a_reasonless_batch_uses_the_cut_title_without_cutting_reasons() {
         proposal.reason = words(reason);
         let c::ProposalAction::Batch(tasks) = &mut proposal.action else { panic!("batch") };
         tasks.get_mut(0).unwrap().spec.specification.words = words(&long);
-        let root = kinds(&[proposal_row(proposal)]);
+        let root = at_first(kinds(&[proposal_row(proposal)]));
         let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
         for w in [f::browser_words(), f::words()] {
             assert_eq!(crate::shared::proposal_line(card, &w).as_deref(), Some(cut.as_bytes()));
@@ -1697,34 +1970,24 @@ fn a_reasonless_batch_uses_the_cut_title_without_cutting_reasons() {
 fn answered_lines_cut_titles_not_answers_or_task_addresses() {
     let long = "abcd ".repeat(20).trim_end().to_owned();
     let cut = format!("{}…", vec!["abcd"; 16].join(" "));
-    let mut root = fixture_title(QUESTION, false, 1, false, d::address::Filter::ALL, Some(long.as_bytes()));
+    let mut root = fixture_title(QUESTION, false, 1, false, Filter::ALL, Some(long.as_bytes()));
     choose(&mut root, 1);
-    for w in [f::browser_words(), f::words()] {
-        let mut builder = skein_ui::Builder::new(&f::tree_limits());
-        let mut bindings = crate::frame::Bindings::new(128);
-        crate::pages::needs::main(
-            &mut builder,
-            &root,
-            &w,
-            &mut bindings,
-            4,
-            &mut crate::words::Times::new(f::NOW),
-            &crate::forge_sign_in::Forges::new(),
-        );
-        let tree = builder.finish();
-        let nodes = super::inbox::subtree(&tree, super::inbox::styled(&tree, look::ANSWERED));
-        let link = nodes.iter().find(|n| n.role == Role::Link).unwrap();
-        assert_eq!(link.name.as_deref(), Some(cut.as_bytes()));
-        assert!(skein_lib::bytes::find(&f::nodes_text(nodes), b"In the store").is_some());
-        assert_eq!(
-            bindings.decode(link.binding.unwrap().token, Act::Press),
-            Some(d::Action::Pages(pages::Act::Go { address: Address::Task { task: f::INBOX_TASK } }))
-        );
-    }
+    let browser = f::browser_page_view(&root);
+    let row = styled_nodes(&browser, look::DECISION_ROW);
+    assert!(row.iter().all(|n| n.role != Role::Link));
+    assert_eq!(styled(&browser, look::DECISION_QUESTION).name.as_deref(), Some(cut.as_bytes()));
+    assert_eq!(styled(&browser, look::DECISION_TOOK).name.as_deref(), Some(b"In the store".as_slice()));
+    let mut terminal = f::page_view(&root);
+    let nodes = styled_nodes(&terminal, look::ANSWERED);
+    let link = nodes.iter().find(|n| n.role == Role::Link).unwrap();
+    assert_eq!(link.name.as_deref(), Some(cut.as_bytes()));
+    assert!(skein_lib::bytes::find(&f::nodes_text(nodes), b"In the store").is_some());
+    let id = link.id;
+    assert_eq!(crate::act(&mut terminal, id, Act::Press), Some(go(Address::Task { task: f::INBOX_TASK })));
 }
 
 fn ordered(view: &crate::View) {
-    let positions: Vec<_> = [look::ASK_META, look::FLOW_Q, look::ASK_CONTEXT, look::ASK_CHOICES]
+    let positions: Vec<_> = [look::NEED_KIND, look::FLOW_Q, look::ASK_CONTEXT, look::ASK_CHOICES]
         .iter()
         .filter_map(|style| main(view).iter().position(|node| node.styles.as_slice().contains(style)))
         .collect();
@@ -1736,12 +1999,9 @@ fn proposal_parts_accept_reject_and_task_open() {
     for proposer in [c::Proposer::Task(f::INBOX_TASK), c::Proposer::Party(73)] {
         let p = proposal(proposer);
         let object = c::ObjectKey::Proposal(p.key);
-        let root = kinds(&[proposal_row(p)]);
+        let root = at_first(kinds(&[proposal_row(p)]));
         let mut view = f::browser_page_view(&root);
-        assert_eq!(
-            styled(&view, look::WHY).name.as_deref(),
-            Some(b"Reached you because a proposal always waits for whoever may accept it.".as_slice())
-        );
+        assert!(has(&view, b"a proposal always waits for whoever may accept it"));
         ordered(&view);
         assert_eq!(
             styled(&view, look::FLOW_Q).name.as_deref(),
@@ -1781,7 +2041,7 @@ fn proposal_short_stops_at_sentence_or_first_line_and_batch_uses_heading() {
     {
         let mut p = proposal(c::Proposer::Task(9));
         p.reason = words(reason);
-        let root = kinds(&[proposal_row(p)]);
+        let root = at_first(kinds(&[proposal_row(p)]));
         let needs::Need::Card(card) =
             root.pages().needs().shown(root.pages().inbox().unwrap(), root.forge().approvals()).unwrap()
         else {
@@ -1805,7 +2065,7 @@ fn proposal_short_stops_at_sentence_or_first_line_and_batch_uses_heading() {
         | c::ProposalAction::Release { .. } => panic!("batch fixture"),
     };
     assert_eq!(
-        styled(&f::browser_page_view(&kinds(&[proposal_row(p)])), look::FLOW_Q).name.as_deref(),
+        styled(&f::browser_page_view(&at_first(kinds(&[proposal_row(p)]))), look::FLOW_Q).name.as_deref(),
         Some(heading.as_bytes())
     );
 }
@@ -1821,7 +2081,7 @@ fn a_proposal_s_question_line_leaves_off_a_heading_s_marks() {
     ] {
         let mut p = proposal(c::Proposer::Task(9));
         p.reason = words(reason);
-        let root = kinds(&[proposal_row(p)]);
+        let root = at_first(kinds(&[proposal_row(p)]));
         let needs::Need::Card(card) =
             root.pages().needs().shown(root.pages().inbox().unwrap(), root.forge().approvals()).unwrap()
         else {
@@ -1868,7 +2128,7 @@ fn dependency_hold_question_names_the_dependency_and_its_ending() {
             chip.details.details.ending = ending;
             held.task.dependencies.push(c::TaskLink::Retained { chip, at: None }).unwrap();
         }
-        let root = kinds(&[held_row(held)]);
+        let root = at_first(kinds(&[held_row(held)]));
         assert_eq!(styled(&f::browser_page_view(&root), look::FLOW_Q).name.as_deref(), Some(expected.as_bytes()));
         assert!(has(&f::page_view(&root), expected.as_bytes()));
     }
@@ -1880,7 +2140,7 @@ fn held_parts_release_leave_held_and_missing_hold() {
         let h = held(reason);
         let object = c::ObjectKey::Escalation(h.task.chip.task);
         let revision = h.task.hold.as_ref().map(|hold| hold.revision());
-        let root = kinds(&[held_row(h)]);
+        let root = at_first(kinds(&[held_row(h)]));
         let mut view = f::browser_page_view(&root);
         ordered(&view);
         assert_eq!(
@@ -1893,7 +2153,7 @@ fn held_parts_release_leave_held_and_missing_hold() {
         );
         assert!(!has(&view, b"Both halves of the store task run."));
         assert_eq!(has(&view, b"The Ready page waits"), reason.is_some());
-        assert!(skein_lib::bytes::find(styled(&view, look::ASK_META).name.as_ref().unwrap(), b"held").is_some());
+        assert!(skein_lib::bytes::find(styled(&view, look::NEED_KIND).name.as_ref().unwrap(), b"held").is_some());
         assert_eq!(styled(&view, look::RECOMMENDED).name.as_deref(), Some(b"Release".as_slice()));
         assert!(f::find(view.tree(), Role::Disclosure, b"Leave held").is_some());
         for (name, act) in [(b"Release".as_slice(), c::ActKind::Release), (b"Leave held", c::ActKind::LeaveHeld)] {
@@ -1916,10 +2176,11 @@ fn held_job_root() -> d::Domain {
 
 #[test]
 fn needs_yous_open_held_job_card_links_its_output() {
-    let root = held_job_root();
-    for (mut view, card_style, from_style) in
-        [(f::browser_page_view(&root), look::ASK, look::ASK_META), (f::page_view(&root), look::CARD, look::META)]
-    {
+    let root = at_first(held_job_root());
+    for (mut view, card_style, from_style) in [
+        (f::browser_page_view(&root), look::NEED_BODY, look::NEED_FACT_WIDE),
+        (f::page_view(&root), look::CARD, look::META),
+    ] {
         let tree = view.tree();
         let link = last_child(tree, super::inbox::styled(tree, card_style));
         assert_eq!((link.role, link.name.as_deref()), (Role::Link, Some(ITS_OUTPUT)));
@@ -1945,7 +2206,7 @@ fn homes_held_job_card_links_its_output() {
 
 #[test]
 fn a_held_agents_card_has_no_output_link() {
-    let root = kinds(&[held_row(held(Some(c::HoldCategory::Stalled)))]);
+    let root = at_first(kinds(&[held_row(held(Some(c::HoldCategory::Stalled)))]));
     for view in [f::browser_page_view(&root), f::page_view(&root)] {
         assert_eq!(f::find(view.tree(), Role::Link, ITS_OUTPUT), None);
     }
@@ -1971,11 +2232,11 @@ fn held_and_funds_cards_keep_the_question_words_and_acts_without_raw_hold_facts(
         held.task.hold.as_mut().unwrap().words = Some(words(
             "forge could not release this task's resources; resolve this reason, then task release 6978 --hold 1; or task cancel 6978 REASON",
         ));
-        let root = kinds(&[held_row(held)]);
+        let root = at_first(kinds(&[held_row(held)]));
         for (view, browser) in [(f::browser_page_view(&root), true), (f::page_view(&root), false)] {
             let card = super::inbox::subtree(
                 view.tree(),
-                super::inbox::styled(view.tree(), if browser { look::ASK } else { look::CARD }),
+                super::inbox::styled(view.tree(), if browser { look::NEED_BOX } else { look::CARD }),
             );
             let drawn = f::nodes_text(card);
             for hidden in [b"Parameter 1".as_slice(), b"Parameter 2", b"task release", b"task cancel", b"Hold revision"]
@@ -2000,7 +2261,7 @@ fn held_and_funds_cards_keep_the_question_words_and_acts_without_raw_hold_facts(
                 && n.name.as_deref() == Some(b"Leave held")));
             if browser {
                 assert_eq!(styled(&view, look::FLOW_Q).name.as_deref(), Some(question.as_bytes()));
-                let from = card_part(&view, look::ASK_META);
+                let from = card_part(&view, look::NEED_FACT_WIDE);
                 assert!(skein_lib::bytes::find(&f::nodes_text(from), b"Release the runner").is_some());
                 let context = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::ASK_CONTEXT));
                 assert!(skein_lib::bytes::find(&f::nodes_text(context), b"Release the runner").is_none());
@@ -2024,9 +2285,16 @@ fn held_and_funds_cards_keep_the_question_words_and_acts_without_raw_hold_facts(
 #[test]
 fn a_person_question_keeps_words_past_its_title_but_keeps_the_title_for_a_task_requester() {
     for (requester, question_shown) in [(c::Requester::Person(73), false), (c::Requester::Task(42), true)] {
-        let root = word_person("Release the runner\nIt waits on CI.", false, false, requester);
+        let root = at_first(word_person("Release the runner\nIt waits on CI.", false, false, requester));
         let view = f::browser_page_view(&root);
-        assert_eq!(main(&view).iter().any(|n| n.styles.as_slice().contains(&look::FLOW_Q)), question_shown);
+        assert_eq!(
+            styled(&view, look::FLOW_Q).name.as_deref(),
+            Some(if question_shown {
+                b"Release the runner\nIt waits on CI.".as_slice()
+            } else {
+                b"Release the runner"
+            })
+        );
         assert!(has(&view, b"It waits on CI."));
         if question_shown {
             assert!(f::find(view.tree(), Role::Link, b"Task 42").is_some());
@@ -2079,23 +2347,23 @@ fn funds_use_budget_reason_plain_numbers_and_held_acts() {
     for reason in
         [c::HoldCategory::Budget, c::HoldCategory::Exceeded(c::Exceeded { bound: c::Bound::Reasoning, value: 2048 })]
     {
-        let root = kinds(&[held_row(held(Some(reason)))]);
+        let root = at_first(kinds(&[held_row(held(Some(reason)))]));
         let view = f::browser_page_view(&root);
         let funds = reason == c::HoldCategory::Budget;
-        assert_eq!(
-            styled(&view, look::WHY).name.as_deref(),
-            Some(if funds {
-                b"Reached you because money past a budget always waits for you.".as_slice()
+        assert!(has(
+            &view,
+            if funds {
+                b"money past a budget always waits for you"
             } else {
-                b"Reached you because a held task always waits for whoever may release it."
-            })
-        );
+                b"a held task always waits for whoever may release it"
+            }
+        ));
         assert_eq!(
             styled(&view, look::FLOW_Q).name.as_deref(),
             Some(if funds { b"31 of 40 used.".as_slice() } else { b"The Ready page waits for this decision." })
         );
         assert_eq!(
-            skein_lib::bytes::find(styled(&view, look::ASK_META).name.as_ref().unwrap(), b"funds").is_some(),
+            skein_lib::bytes::find(styled(&view, look::NEED_KIND).name.as_ref().unwrap(), b"funds").is_some(),
             funds
         );
         assert!(f::find(view.tree(), Role::Button, b"Release").is_some());
@@ -2109,7 +2377,7 @@ fn funds_use_budget_reason_plain_numbers_and_held_acts() {
 fn a_budget_escalation_is_an_ordinary_hold_when_budgets_are_off() {
     let mut escalation = held(Some(c::HoldCategory::Budget));
     escalation.task.spec.specification.words = words("first-run-projects\nBoth halves of the store task run.");
-    let mut root = kinds(&[held_row(escalation)]);
+    let mut root = at_first(kinds(&[held_row(escalation)]));
     for (budgets, question, funds) in
         [(c::Budgets::On, b"31 of 40 used.".as_slice(), true), (c::Budgets::Off, b"This task is held.", false)]
     {
@@ -2120,7 +2388,7 @@ fn a_budget_escalation_is_an_ordinary_hold_when_budgets_are_off() {
             assert!(has(&view, question));
             for fact in [
                 b"31 of 40 used.".as_slice(),
-                b"money past a budget always waits for you.",
+                b"money past a budget always waits for you",
                 b"Insufficient activation budget.",
             ] {
                 assert_eq!(has(&view, fact), funds, "{fact:?}");
@@ -2140,12 +2408,14 @@ fn a_budget_escalation_is_an_ordinary_hold_when_budgets_are_off() {
 fn person_spec_and_plain_acts() {
     let person = person();
     let object = c::ObjectKey::PersonTask(person.task.task);
-    let root =
-        kinds(&[(object, c::Read::PersonTask { task: person.task.task }, c::ReadValue::PersonTask(Box::new(person)))]);
+    let root = at_first(kinds(&[(
+        object,
+        c::Read::PersonTask { task: person.task.task },
+        c::ReadValue::PersonTask(Box::new(person)),
+    )]));
     let mut view = f::browser_page_view(&root);
     ordered(&view);
-    assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::FLOW_Q)));
-    assert!(f::find(view.tree(), Role::Link, b"Review the plan").is_some());
+    assert_eq!(styled(&view, look::FLOW_Q).name.as_deref(), Some(b"Review the plan".as_slice()));
     assert!(!has(&view, b"Read the proposed plan and record your review."));
     assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::RECOMMENDED)));
     for (name, act) in [(b"Take".as_slice(), c::ActKind::Take), (b"Hand back", c::ActKind::HandBack)] {
@@ -2205,6 +2475,7 @@ fn deciding_reasons_keep_their_value_and_confirmation_over_the_page() {
         (&h, b"Release", c::ActKind::Release, Some(b"Release this task?".as_slice())),
     ] {
         let mut root = kinds(core::slice::from_ref(row));
+        open_first(&mut root);
         let mut view = f::browser_page_view(&root);
         let mut out = Queue::uncapped();
         if act_kind == c::ActKind::Reject || act_kind == c::ActKind::LeaveHeld {
@@ -2240,6 +2511,7 @@ fn deciding_reasons_keep_their_value_and_confirmation_over_the_page() {
 fn sent_cards_replace_all_acts_with_progress_and_the_returned_outcome() {
     let p = proposal_row(proposal(c::Proposer::Task(9)));
     let mut root = kinds(core::slice::from_ref(&p));
+    open_first(&mut root);
     let mut view = f::browser_page_view(&root);
     let action = press(&mut view, b"Accept");
     let mut out = Queue::uncapped();
@@ -2288,16 +2560,16 @@ fn sent_cards_replace_all_acts_with_progress_and_the_returned_outcome() {
     for name in [b"Accept".as_slice(), b"Reject", b"Open", b"Later", b"Undo"] {
         assert!(f::find(view.tree(), Role::Button, name).is_none());
     }
-    assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::ANSWERED)));
+    assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::DECISION_ROW)));
     assert!(root.pages().needs().answered(f::NOW, needs::ANSWERED_ON_NEEDS, None).is_empty());
 }
 
 #[test]
 fn a_refresh_of_the_same_rows_leaves_the_tree_unchanged() {
-    for filter in [d::address::Filter::ALL, d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL }]
-    {
+    for filter in [Filter::ALL, Filter { project: Some(f::PROJECT), ..Filter::ALL }] {
         let (mut root, watch, decided) = fixture_watched(QUESTION, false, 1, false, filter, None);
         deliver_asked(&mut root, decided, None);
+        open_first(&mut root);
         let mut view = f::browser_page_view(&root);
         let before = stable_nodes(view.tree());
         let choice = f::find(view.tree(), Role::Button, b"In temper serve").unwrap();
@@ -2347,7 +2619,7 @@ fn stable_nodes(tree: &skein_ui::Tree) -> Vec<skein_ui::Node> {
 
 #[test]
 fn needs_keeps_its_count_and_cards_through_a_busy_refresh_in_both_shells() {
-    let filter = d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL };
+    let filter = Filter { project: Some(f::PROJECT), ..Filter::ALL };
     let (mut root, watch, decided) = fixture_watched(QUESTION, false, 4, false, filter, None);
     deliver_asked(&mut root, decided, None);
     let cards = root.pages().inbox().unwrap().cards.len();
@@ -2404,7 +2676,7 @@ fn empty_column(root: &d::Domain) {
 
 #[test]
 fn behind_with_unanswered_reads_needs_claims_no_empty() {
-    let mut page = f::ReadPage::new(Address::Inbox { filter: d::address::Filter::ALL });
+    let mut page = f::ReadPage::new(Address::Inbox { filter: Filter::ALL });
     page.drop_inbox();
     assert!(f::find(f::browser_page_view(&page.root).tree(), Role::Status, b"Behind").is_some());
     empty_column(&page.root);
@@ -2412,9 +2684,7 @@ fn behind_with_unanswered_reads_needs_claims_no_empty() {
 
 #[test]
 fn lost_section_reads_are_no_answer() {
-    let mut page = f::ReadPage::new(Address::Inbox {
-        filter: d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
-    });
+    let mut page = f::ReadPage::new(Address::Inbox { filter: Filter { project: Some(f::PROJECT), ..Filter::ALL } });
     page.refresh_inbox();
     page.sections(true);
     empty_column(&page.root);
@@ -2422,9 +2692,7 @@ fn lost_section_reads_are_no_answer() {
 
 #[test]
 fn a_known_empty_stays_through_a_refresh() {
-    let mut page = f::ReadPage::new(Address::Inbox {
-        filter: d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
-    });
+    let mut page = f::ReadPage::new(Address::Inbox { filter: Filter { project: Some(f::PROJECT), ..Filter::ALL } });
     page.refresh_inbox();
     page.sections(false);
     page.refresh_inbox();
@@ -2440,6 +2708,7 @@ fn approval_size_is_one_plain_chip_after_context_before_acts_or_nothing() {
         let row = d::forge::approvals::Row { size, ..approval_row() };
         let mut root = kinds(&[]);
         approvals(&mut root, core::slice::from_ref(&row), 0);
+        open(&mut root, c::ObjectKey::Task(row.task));
         let mut view = f::browser_page_view(&root);
         check_size(view.tree(), words, files);
         let nodes = view.tree().nodes();
@@ -2715,6 +2984,7 @@ fn approval_parts_say_the_rule_and_offer_the_review_where_it_counts() {
         };
         let mut root = kinds(&[]);
         approvals(&mut root, core::slice::from_ref(&row), 0);
+        open(&mut root, c::ObjectKey::Task(row.task));
         let mut view = f::browser_page_view(&root);
         let (question, review) = match (kind, sets.is_empty()) {
             (Kind::Forgejo, true) => ("Approve A change on Forgejo", "Review on Forgejo ↗"),
@@ -2762,35 +3032,37 @@ fn approval_parts_say_the_rule_and_offer_the_review_where_it_counts() {
                 nodes.iter().position(|n| n.id == primary).unwrap() < nodes.iter().position(|n| n.id == open).unwrap()
             );
         }
-        assert_eq!(styled(&view, look::NEEDS_BAR).role, Role::Slot);
+        detail(&view);
         assert!(has(&view, b"1 of 1"));
         assert!(!has(&view, b"The last one"));
     }
-    let mut root = fixture(QUESTION, false, 1, false, d::address::Filter::ALL);
+    let mut root = fixture(QUESTION, false, 1, false, Filter::ALL);
     let row = approval_row();
     approvals(&mut root, core::slice::from_ref(&row), 1);
     let mut view = f::browser_page_view(&root);
-    assert!(has(&view, b"1 of 2+"));
+    assert_list(&view);
+    assert!(has(&view, "Needs you · 2+".as_bytes()));
     assert!(!has(&view, b"Next:"));
     act(&mut root, needs::Act::Later { object: object(1) });
     f::build(&mut view, &root);
     assert!(has(&view, b"Approve A change on Forgejo"));
     act(&mut root, needs::Act::Later { object: c::ObjectKey::Task(row.task) });
     assert_eq!(root.pages().needs().needs(root.pages().inbox().unwrap(), root.forge().approvals()).len(), 2);
-    let open = root.pages().needs().needs(root.pages().inbox().unwrap(), root.forge().approvals());
-    assert_eq!(open.first().unwrap().object(), object(1));
-    assert_eq!(open.last().unwrap().object(), c::ObjectKey::Task(row.task));
+    let standing = root.pages().needs().needs(root.pages().inbox().unwrap(), root.forge().approvals());
+    assert_eq!(standing.first().unwrap().object(), object(1));
+    assert_eq!(standing.last().unwrap().object(), c::ObjectKey::Task(row.task));
     // A fresh question comes before the approval marked later, without changing its count.
     choose(&mut root, 1);
     f::build(&mut view, &root);
-    assert!(has(&view, b"an approval"));
-    assert!(has(&view, b"later"));
+    assert_eq!(styled(&view, look::NEED_KIND).name.as_deref(), Some(b"approval".as_slice()));
+    assert!(root.pages().needs().later(c::ObjectKey::Task(row.task)));
     let terminal = f::page_view(&root);
     assert!(!has(&terminal, b"an approval"));
     let mut sign_in = crate::forge_sign_in::Forges::new();
     sign_in.read("3 forgejo https://sign-in.example/root owned");
     let mut view = f::view_of(f::browser_words());
     view.forge_sign_in(sign_in);
+    open(&mut root, c::ObjectKey::Task(row.task));
     f::build(&mut view, &root);
     let id = f::find(view.tree(), Role::Link, "Review on Forgejo ↗".as_bytes()).unwrap();
     assert_eq!(
@@ -2804,19 +3076,13 @@ fn approval_parts_say_the_rule_and_offer_the_review_where_it_counts() {
 
 #[test]
 fn a_needs_question_has_a_reason_without_acts() {
-    let root = f::needs::asked_root();
+    let root = at_first(f::needs::asked_root());
     let view = f::browser_page_view(&root);
-    let line = styled(&view, look::WHY);
-    assert_eq!(line.role, Role::Paragraph);
-    assert_eq!(
-        line.name.as_deref(),
-        Some(
-            "Reached you because it is an implementation choice, which asks you unless your dial is hands-off."
-                .as_bytes()
-        )
-    );
-    assert_eq!(line.size, 2, "paragraph and its text leaf, with no child controls");
-    assert!(line.binding.is_none());
+    let facts = card_part(&view, look::TASKS_DETAIL_FACTS);
+    assert!(facts.iter().any(|n| n.name.as_deref() == Some(b"Why you")));
+    assert!(has(&view, b"it is an implementation choice, which asks you unless your dial is hands-off"));
+    assert!(!has(&view, b"Reached you because"));
+    assert!(facts.iter().all(|node| node.role != Role::Button));
     assert!(main(&view).iter().all(|node| {
         node.name.as_deref().is_none_or(|name| !name.starts_with(b"Stop asking") && name != b"Keep asking")
     }));

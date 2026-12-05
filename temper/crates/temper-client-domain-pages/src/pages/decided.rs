@@ -1,6 +1,7 @@
-//! Decided for you: the open page's projects' decisions (temper/docs/design/client/pages/README.md, Decided for you).
+//! Decided for you: the open page's projects' decisions (temper/docs/design/client/pages/home-decisions.md, 1).
 use super::Pages;
 use super::needs::Toasted;
+use crate::address::{Filter, InboxDetail};
 use crate::pages::{Root, Routing};
 use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;
@@ -13,8 +14,12 @@ pub const DECIDED_SHOWN: usize = 7;
 pub(super) const DAY: u64 = 86_400_000_000_000;
 pub(super) const WITH_LAUNCHPAD: u32 = 5; // Four foreground projects and one kept launchpad.
 
+fn expiry(at: u64) -> Wall {
+    Wall::from_nanos(at.saturating_add(DAY))
+}
+
 pub(super) fn showing_until(at: u64, wall: Wall) -> Option<Wall> {
-    if wall.as_nanos().saturating_sub(at) < DAY { Some(Wall::from_nanos(at.saturating_add(DAY))) } else { None }
+    if wall.as_nanos().saturating_sub(at) < DAY { Some(expiry(at)) } else { None }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -40,6 +45,12 @@ pub struct DecisionLine {
     pub overturned: bool,
     pub state: DecisionTask,
     pub reach: Option<temper_protocol_reaches::Reach>,
+}
+impl DecisionLine {
+    #[must_use]
+    pub fn expires_at(&self) -> Wall {
+        expiry(self.at.as_nanos())
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DecisionTask {
@@ -69,10 +80,11 @@ pub(super) struct Store {
     projects: List<Watched>,
     background: Option<u32>,
     more: bool,
+    returning: Option<(Filter, Option<u32>, u32)>,
 }
 impl Store {
     pub(super) fn new() -> Self {
-        Self { projects: List::with_capacity(WITH_LAUNCHPAD), background: None, more: false }
+        Self { projects: List::with_capacity(WITH_LAUNCHPAD), background: None, more: false, returning: None }
     }
     pub(super) fn told(
         &mut self,
@@ -225,43 +237,115 @@ impl Pages {
             }
             let Some((project, row)) = newest else { break };
             before = Some((row.at, project, row.number));
-            let (title, milestone, state) = match &row.facts {
-                Some(facts) => {
-                    let milestone = match &facts.milestone {
-                        Some(milestone) => Some(milestone.title.clone()),
-                        None => None,
-                    };
-                    let state = match &facts.ended {
-                        Some(ended) if ended.done => DecisionTask::Done(Wall::from_nanos(ended.at)),
-                        Some(ended) => DecisionTask::Ended(Wall::from_nanos(ended.at)),
-                        None => DecisionTask::Live,
-                    };
-                    (Some(facts.title.clone()), milestone, state)
-                }
-                None => (None, None, DecisionTask::Unknown),
-            };
-            rows.push(DecisionLine {
-                project,
-                number: row.number,
-                task: row.task,
-                goal: row.goal,
-                goal_title: row.goal_title.clone(),
-                title,
-                milestone,
-                state,
-                at: Wall::from_nanos(row.at),
-                question: row.question.clone(),
-                took: row.took.clone(),
-                why: row.why.clone(),
-                overturned: row.overturned || self.overturns.marked(project, row.number),
-                reach: temper_protocol_reaches::reach_from(&row.reach),
-            })
-            .expect("seven shown decisions");
+            rows.push(self.decision_line(project, row)).expect("seven shown decisions");
         }
         let mut rows = rows.into_boxed();
         rows.reverse();
         Some(Shown { showing, more, rows, expires })
     }
+    fn decision_line(&self, project: u32, row: &w::Decision) -> DecisionLine {
+        let (title, milestone, state) = match &row.facts {
+            Some(facts) => {
+                let milestone = match &facts.milestone {
+                    Some(milestone) => Some(milestone.title.clone()),
+                    None => None,
+                };
+                let state = match &facts.ended {
+                    Some(ended) if ended.done => DecisionTask::Done(Wall::from_nanos(ended.at)),
+                    Some(ended) => DecisionTask::Ended(Wall::from_nanos(ended.at)),
+                    None => DecisionTask::Live,
+                };
+                (Some(facts.title.clone()), milestone, state)
+            }
+            None => (None, None, DecisionTask::Unknown),
+        };
+        DecisionLine {
+            project,
+            number: row.number,
+            task: row.task,
+            goal: row.goal,
+            goal_title: row.goal_title.clone(),
+            title,
+            milestone,
+            state,
+            at: Wall::from_nanos(row.at),
+            question: row.question.clone(),
+            took: row.took.clone(),
+            why: row.why.clone(),
+            overturned: row.overturned || self.overturns.marked(project, row.number),
+            reach: temper_protocol_reaches::reach_from(&row.reach),
+        }
+    }
+
+    /// An addressed decision is not limited to the seven list rows.
+    #[must_use]
+    pub fn decision_at(&self, filter: Filter, project: Option<u32>, number: u32, wall: Wall) -> Option<DecisionLine> {
+        if let Selection::Found(project, row) = self.selection(filter, project, number, wall) {
+            Some(self.decision_line(project, row))
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    #[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
+    pub fn decision_waiting(&self, filter: Filter, project: Option<u32>, number: u32, wall: Wall) -> bool {
+        if let Selection::Waiting = self.selection(filter, project, number, wall) { true } else { false }
+    }
+
+    fn selection(&self, filter: Filter, project: Option<u32>, number: u32, wall: Wall) -> Selection<'_> {
+        if let (Some(filtered), Some(explicit)) = (filter.project, project)
+            && filtered != explicit
+        {
+            return Selection::Absent;
+        }
+        if let Some(project) = filter.project.or(project) {
+            return match self.decisions(project) {
+                Document::Delivered(document) => match numbered(document, number) {
+                    Some(row) if showing_until(row.at, wall).is_some() => Selection::Found(project, row),
+                    None if document.cut => Selection::Unavailable,
+                    Some(_) | None => Selection::Absent,
+                },
+                Document::Unknown | Document::Unwatched => Selection::Waiting,
+                Document::Ended | Document::TooLarge(_) => Selection::Unavailable,
+            };
+        }
+
+        // The bare number is only a key if it is unique across every authorized document.
+        let mut found = None;
+        let mut waiting = false;
+        let mut partial = self.decided.more;
+        for held in &self.decided.projects {
+            if self.decided.background == Some(held.project) {
+                continue;
+            }
+            match self.decisions(held.project) {
+                Document::Delivered(document) => {
+                    partial |= document.cut;
+                    if let Some(row) = numbered(document, number)
+                        && showing_until(row.at, wall).is_some()
+                    {
+                        if found.is_some() {
+                            return Selection::Absent;
+                        }
+                        found = Some((held.project, row));
+                    }
+                }
+                Document::Unknown | Document::Unwatched => waiting = true,
+                Document::Ended | Document::TooLarge(_) => partial = true,
+            }
+        }
+        if waiting {
+            Selection::Waiting
+        } else if partial {
+            Selection::Unavailable
+        } else if let Some((project, row)) = found {
+            Selection::Found(project, row)
+        } else {
+            Selection::Absent
+        }
+    }
+
     /// A project's document, for a need's reason (`needs-why`).
     #[must_use]
     pub fn decisions(&self, project: u32) -> Document<'_> {
@@ -284,7 +368,29 @@ impl Pages {
         Document::Unwatched
     }
 }
+enum Selection<'a> {
+    Found(u32, &'a w::Decision),
+    Waiting,
+    Unavailable,
+    Absent,
+}
+
+#[expect(clippy::manual_find, reason = "the step subset does not use closures")]
+fn numbered(document: &w::Decisions, number: u32) -> Option<&w::Decision> {
+    for row in &document.rows {
+        if row.number == number {
+            return Some(row);
+        }
+    }
+    None
+}
+
+// Findings use the ordinary page's projects; opening a decision only changes its own watches.
 pub(super) fn wanted(root: &dyn Root) -> List<u32> {
+    watch_projects(root, false)
+}
+
+fn watch_projects(root: &dyn Root, decisions: bool) -> List<u32> {
     let pages = root.pages();
     let mut wanted = List::with_capacity(WITH_LAUNCHPAD);
     if !pages.watching || pages.root_pending() || (pages.launchpad && super::launchpad::start_address(&pages.address)) {
@@ -301,8 +407,20 @@ pub(super) fn wanted(root: &dyn Root) -> List<u32> {
         Address::Talk { project, .. } | Address::Tell { project } => {
             wanted.push(project).expect("one Talk or Tell project");
         }
-        Address::AllHome | Address::Inbox { .. } => {
-            let project = if let Address::Inbox { filter } = pages.address { filter.project } else { None };
+        Address::InboxDetail { filter, detail: InboxDetail::Decided { project, .. } } if decisions => {
+            if let Some(me) = pages.me(root.client()) {
+                if let Some(project) = filter.project.or(project)
+                    && member(me, project)
+                {
+                    wanted.push(project).expect("the addressed project first");
+                }
+                if filter.project.is_none() {
+                    add_projects(&mut wanted, me);
+                }
+            }
+        }
+        Address::AllHome | Address::Inbox { .. } | Address::InboxDetail { .. } => {
+            let project = if let Some(filter) = pages.address.inbox_filter() { filter.project } else { None };
             if let Some(project) = project {
                 wanted.push(project).expect("one filtered project");
             } else {
@@ -316,14 +434,7 @@ pub(super) fn wanted(root: &dyn Root) -> List<u32> {
                     }
                 }
                 if let Some(me) = pages.me(root.client()) {
-                    for row in &me.projects {
-                        if usize::try_from(wanted.len()).expect("four projects") == DECIDED_PROJECTS {
-                            break;
-                        }
-                        if !wanted.as_slice().contains(&row.project) {
-                            wanted.push(row.project).expect("four projects");
-                        }
-                    }
+                    add_projects(&mut wanted, me);
                 }
             }
         }
@@ -357,6 +468,60 @@ pub(super) fn wanted(root: &dyn Root) -> List<u32> {
     }
     wanted
 }
+fn member(me: &c::Me, project: u32) -> bool {
+    for row in &me.projects {
+        if row.project == project {
+            return true;
+        }
+    }
+    false
+}
+
+fn add_projects(wanted: &mut List<u32>, me: &c::Me) {
+    for row in &me.projects {
+        if usize::try_from(wanted.len()).expect("four projects") == DECIDED_PROJECTS {
+            break;
+        }
+        if !wanted.as_slice().contains(&row.project) {
+            wanted.push(row.project).expect("four projects");
+        }
+    }
+}
+
+fn return_address(pages: &mut Pages, client: &Client, wall: Wall) -> Option<Address> {
+    let Address::InboxDetail { filter, detail: InboxDetail::Decided { project, number } } = pages.address else {
+        pages.decided.returning = None;
+        return None;
+    };
+    let key = (filter, project, number);
+    if pages.decided.returning == Some(key) {
+        return None;
+    }
+    pages.decided.returning = None;
+    if !pages.watching {
+        return None;
+    }
+    let me = pages.me(client)?;
+    if let Some(project) = filter.project.or(project)
+        && !member(me, project)
+    {
+        pages.decided.returning = Some(key);
+        return Some(Address::Inbox { filter });
+    }
+    if let Selection::Absent = pages.selection(filter, project, number, wall) {
+        pages.decided.returning = Some(key);
+        Some(Address::Inbox { filter })
+    } else {
+        None
+    }
+}
+
+pub(super) fn fire(pages: &mut Pages, client: &Client, wall: Wall, out: &mut Queue<super::Request>) {
+    if let Some(address) = return_address(pages, client, wall) {
+        out.push(super::Request::Replace { address });
+    }
+}
+
 /// The foreground's bound does not count the one kept launchpad.
 pub(super) fn keep_launchpad(wanted: &mut List<u32>, pages: &Pages) -> Option<u32> {
     if let Some(project) = pages.kept_project()
@@ -371,7 +536,7 @@ pub(super) fn keep_launchpad(wanted: &mut List<u32>, pages: &Pages) -> Option<u3
 
 /// Keep the watches for projects on the open page and on the kept launchpad.
 pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
-    let mut wanted = wanted(&*root);
+    let mut wanted = watch_projects(&*root, true);
     let more = match root.pages().me(root.client()) {
         Some(me) => me.projects.len() > wanted.len(),
         None => false,
@@ -414,6 +579,13 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
     pages.decided.more = more;
     if let Some(inbox) = &mut pages.inbox {
         inbox.next = pages.next;
+    }
+    let address = {
+        let parts = root.parts();
+        return_address(parts.pages, parts.client, env.wall)
+    };
+    if let Some(address) = address {
+        root.request(env, super::Request::Replace { address });
     }
     for _index in 0..requests.len() {
         let event = requests.pop().expect("bounded reconciliation queue");
@@ -471,14 +643,33 @@ pub fn act(root: &mut dyn Routing, env: &Env<Limits>, act: Act) {
 }
 
 fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32) {
+    if root.pages().overturn_busy() {
+        return;
+    }
+    if let Address::InboxDetail { filter, detail: InboxDetail::Decided { project: in_project, number: open } } =
+        root.pages().address
+    {
+        if open == number
+            && let Some(row) = root.pages().decision_at(filter, in_project, open, env.wall)
+            && row.project == project
+            && row.state == DecisionTask::Live
+            && !row.overturned
+        {
+            send_overturn(root, env, &row);
+        }
+        return;
+    }
     let shown = match root.pages().address {
         Address::Home { project: home } if home == project => super::home::facts(&*root, project, env.wall).decided,
         Address::AllHome => root.pages().decided(None, env.wall),
-        Address::Inbox { filter } if filter.project.is_none() || filter.project == Some(project) => {
+        Address::Inbox { filter } | Address::InboxDetail { filter, .. }
+            if filter.project.is_none() || filter.project == Some(project) =>
+        {
             root.pages().decided(filter.project, env.wall)
         }
         Address::Home { .. }
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Team { .. }
         | Address::NewChat
         | Address::Chats { .. }
@@ -509,30 +700,31 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
         | Address::Tell { .. }
         | Address::Adopt { .. } => None,
     };
-    if root.pages().overturn_busy() {
-        return;
-    }
     let Some(form) = shown else { return };
     for row in form.rows {
-        if row.project != project || row.number != number || row.overturned {
-            continue;
-        }
-        let task = overturn_target(root.pages(), project, number).unwrap_or(row.task);
-        if task == row.task && row.state != DecisionTask::Live {
+        if row.project == project && row.number == number && !row.overturned {
+            send_overturn(root, env, &row);
             return;
         }
-        let Some(request) = forge::decided::overturn(project, number, &env.limits.forge) else { return };
-        let words = forge::decided::overturn_words(&row.question, &row.took, row.goal);
-        if jig_client::contract::Text::new(words.clone(), env.limits.client.domain.text).is_err() {
-            return;
-        }
-        root.pages_mut().serial = root.pages().serial.checked_add(1).expect("page keys fit");
-        let key = Key { asker: Owner::Pages.asker(), number: root.pages().serial };
-        root.pages_mut().overturns.pending = Some(Overturn { key, project, number, task, words: Some(words) });
-        root.pages_mut().shown = root.pages().shown.checked_add(1).expect("pages shown fits");
-        root.request(env, crate::pages::Request::Client(jig_client::Event::Send { key, name: None, request }));
+    }
+}
+fn send_overturn(root: &mut dyn Routing, env: &Env<Limits>, row: &DecisionLine) {
+    let project = row.project;
+    let number = row.number;
+    let task = overturn_target(root.pages(), project, number).unwrap_or(row.task);
+    if task == row.task && row.state != DecisionTask::Live {
         return;
     }
+    let Some(request) = forge::decided::overturn(project, number, &env.limits.forge) else { return };
+    let words = forge::decided::overturn_words(&row.question, &row.took, row.goal);
+    if jig_client::contract::Text::new(words.clone(), env.limits.client.domain.text).is_err() {
+        return;
+    }
+    root.pages_mut().serial = root.pages().serial.checked_add(1).expect("page keys fit");
+    let key = Key { asker: Owner::Pages.asker(), number: root.pages().serial };
+    root.pages_mut().overturns.pending = Some(Overturn { key, project, number, task, words: Some(words) });
+    root.pages_mut().shown = root.pages().shown.checked_add(1).expect("pages shown fits");
+    root.request(env, crate::pages::Request::Client(jig_client::Event::Send { key, name: None, request }));
 }
 fn overturn_target(pages: &Pages, project: u32, number: u32) -> Option<u64> {
     if let Document::Delivered(document) = pages.decisions(project) {

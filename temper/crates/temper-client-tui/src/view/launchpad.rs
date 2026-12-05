@@ -256,6 +256,7 @@ fn project(root: &Domain, me: &c::Me) -> Option<u32> {
         Address::Home { project } => Some(*project),
         Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Ask { .. }

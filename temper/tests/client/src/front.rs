@@ -445,6 +445,19 @@ impl Joint {
         self.detach(client);
     }
 
+    /// The Needs list's party-wide subscription (the rail's watch asks for no parts).
+    #[must_use]
+    pub fn needs_list_watch(&self, client: ClientId, window: u32) -> Option<Token> {
+        use jig_client::contract::Subject;
+        use jig_client_kit::joint::transport::Watched;
+        self.transport.watches().into_iter().find(|token| {
+            let route = self.transport.watch(*token).expect("live watch");
+            route.client == client
+                && matches!(&route.subject, Watched::Jig(Subject::Inbox { project: None, window: found, parts })
+                    if *found == window && !parts.is_empty())
+        })
+    }
+
     /// Open protocol watches, leaving closing ones out (temper/docs/design/protocol/configuration/limits.md).
     #[must_use]
     pub fn open_watches(&self) -> usize {

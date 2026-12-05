@@ -1,4 +1,4 @@
-//! Tell temper's two placements and single filing (client/pages/needs-you.md, 1).
+//! Tell temper's two placements and single filing (temper/docs/design/client/pages/needs-you-tell.md, 1).
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
@@ -101,7 +101,11 @@ fn family(root: &mut d::Domain, watch: Token, bytes: Box<[u8]>) -> Queue<Request
     )
 }
 
-fn fill(root: &mut d::Domain, mut out: Queue<Request>) {
+fn fill(root: &mut d::Domain, out: Queue<Request>) {
+    fill_with_findings(root, out, &findings());
+}
+
+fn fill_with_findings(root: &mut d::Domain, mut out: Queue<Request>, findings: &w::Findings) {
     while let Some(request) = out.pop() {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let mut more = match down {
@@ -129,7 +133,7 @@ fn fill(root: &mut d::Domain, mut out: Queue<Request>) {
             }
             Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                 match wire::decode_watching(&record.bytes, &w::CEILINGS).map(|w| w.watch.clone()) {
-                    Some(w::Watch::Findings(_)) => family(root, watch, wire::findings(&findings())),
+                    Some(w::Watch::Findings(_)) => family(root, watch, wire::findings(findings)),
                     Some(w::Watch::Decided(_)) => {
                         let row = w::Decision {
                             goal: None,
@@ -194,14 +198,18 @@ fn fill(root: &mut d::Domain, mut out: Queue<Request>) {
 }
 
 fn fixture(address: Address) -> d::Domain {
+    fixture_with_findings(address, &findings())
+}
+
+fn fixture_with_findings(address: Address, findings: &w::Findings) -> d::Domain {
     let (mut root, watch, _, _, _) =
         f::root_at_full(Address::Work { project: 2, filter: d::WorkFilter::All }, &limits(), b"shop");
     let me = f::asking_me(root.pages().me(root.client()).unwrap().clone());
     f::deliver_me(&mut root, watch, me);
     let out = go(&mut root, Address::Talk { project: 1, task: 52 });
-    fill(&mut root, out);
+    fill_with_findings(&mut root, out, findings);
     let out = go(&mut root, address);
-    fill(&mut root, out);
+    fill_with_findings(&mut root, out, findings);
     root
 }
 
@@ -233,19 +241,33 @@ fn tell_region_follows_decided_and_files_the_kept_page() {
     let mut root = fixture(filtered());
     let mut view = f::browser_page_view(&root);
     let region = named(&view, Role::Region, "Tell temper");
-    named(&view, Role::Heading { level: 2 }, "Tell temper");
+    let heading = named(&view, Role::Heading { level: 2 }, "Tell temper");
+    let meta = named(&view, Role::Paragraph, "About shop · the page you were on, Prover · goes to tests's owner");
     let nodes = view.tree().nodes();
     let decided = nodes.iter().position(|n| n.styles.as_slice().contains(&look::DECIDED)).unwrap();
     let at = nodes.iter().position(|n| n.id == region).unwrap();
     assert!(at > decided, "Tell temper follows Decided for you");
-    for words in
-        ["feedback becomes a finding", "About shop · the page you were on, Prover", "Goes to Prover, tests's owner"]
-    {
-        has_text(&view, words);
-    }
-    let file = named(&view, Role::Button, "File it");
-    assert!(view.tree().nodes().iter().find(|n| n.id == file).unwrap().states.as_slice().contains(&State::Disabled));
-    named(&view, Role::TextArea, "Something off?");
+    let tell = &nodes[at..at + usize::try_from(nodes[at].size).unwrap()];
+    let head = &tell[1];
+    assert!(head.styles.as_slice().contains(&look::WORK_SECTION_HEAD));
+    assert_eq!(tell[2].id, heading);
+    let hint = &tell[2 + usize::try_from(tell[2].size).unwrap()];
+    assert_eq!(hint.name.as_deref(), Some(b"feedback becomes a finding".as_slice()));
+    let field_at = 1 + usize::try_from(head.size).unwrap();
+    let field = &tell[field_at];
+    assert_eq!(field.id, named(&view, Role::TextArea, "Something off?"), "the field is not inside a card");
+    let foot_at = field_at + usize::try_from(field.size).unwrap();
+    assert!(tell[foot_at].styles.as_slice().contains(&look::TELL_FOOT));
+    let foot = &tell[foot_at..foot_at + usize::try_from(tell[foot_at].size).unwrap()];
+    assert_eq!(foot[1].id, meta);
+    assert_eq!(tell.iter().filter(|n| n.role == Role::Paragraph).count(), 2, "the hint and one metadata line");
+    assert_eq!(
+        foot.iter().filter(|n| n.role == Role::Button).map(|n| n.name.as_deref().unwrap()).collect::<Vec<_>>(),
+        [b"Ask temper instead".as_slice(), b"File it".as_slice()],
+    );
+    let file = foot.last().unwrap();
+    assert!(file.states.as_slice().contains(&State::Disabled));
+    assert!(!file.styles.as_slice().contains(&look::RECOMMENDED));
     write(&mut view, &mut root, b"The flake is back");
     let file = named(&view, Role::Button, "File it");
     assert!(!view.tree().nodes().iter().find(|n| n.id == file).unwrap().states.as_slice().contains(&State::Disabled));
@@ -272,6 +294,17 @@ fn tell_region_follows_decided_and_files_the_kept_page() {
 }
 
 #[test]
+fn tell_region_names_the_project_owners_when_no_triager_stands() {
+    let mut findings = findings();
+    findings.areas = List::from_boxed(Box::new([findings.areas.as_slice()[0].clone()]));
+    findings.triager = None;
+    findings.holder = w::Holder::Role(w::HolderRole { number: 0 });
+    let root = fixture_with_findings(filtered(), &findings);
+    let view = f::browser_page_view(&root);
+    named(&view, Role::Paragraph, "About shop · the page you were on, Prover · goes to shop's owners");
+}
+
+#[test]
 fn tell_page_is_on_ask_and_the_composer_links_to_it() {
     let mut root = fixture(Address::Tell { project: 1 });
     let mut view = f::browser_page_view(&root);
@@ -284,6 +317,12 @@ fn tell_page_is_on_ask_and_the_composer_links_to_it() {
     ] {
         named(&view, role, words);
     }
+    let file = named(&view, Role::Button, "File it");
+    let nodes = view.tree().nodes();
+    let file = nodes.iter().find(|n| n.id == file).unwrap();
+    assert!(file.styles.as_slice().contains(&look::RECOMMENDED));
+    named(&view, Role::Paragraph, "About shop · the page you were on, Prover");
+    named(&view, Role::Paragraph, "Goes to Prover, tests's owner");
     has_text(
         &view,
         "Say it in your words. temper files it as a finding and sends it to the area's owner, who answers on it.",
@@ -325,35 +364,45 @@ fn tell_page_is_on_ask_and_the_composer_links_to_it() {
 
 #[test]
 fn tell_ignores_a_kept_page_of_another_project_and_keeps_overlong_words() {
-    let mut root = fixture(Address::Tell { project: 1 });
-    let out = go(&mut root, Address::Team { project: 2, role: None });
-    fill(&mut root, out);
-    let out = go(&mut root, Address::Tell { project: 1 });
-    fill(&mut root, out);
-    let mut tree = f::tree_limits();
-    tree.text_per_node = 8192;
-    let mut view = crate::View::new(&crate::Limits { tree }, &limits(), f::browser_words(), f::FORGE);
-    f::build(&mut view, &root);
-    has_text(&view, "About shop");
-    assert!(!core::str::from_utf8(&f::text(view.tree())).unwrap().contains("the page you were on"));
-    write(&mut view, &mut root, b"Wrong project");
-    let file = named(&view, Role::Button, "File it");
-    assert_eq!(
-        crate::act(&mut view, file, UiAct::Press),
-        Some(Action::Pages(Act::Tell { project: 1, words: b"Wrong project".as_slice().into(), about: None }))
-    );
-    write(&mut view, &mut root, " \u{2003} ".as_bytes());
-    let file = named(&view, Role::Button, "File it");
-    assert!(view.tree().nodes().iter().find(|n| n.id == file).unwrap().states.as_slice().contains(&State::Disabled));
-    let long = vec![b'x'; 4097];
-    write(&mut view, &mut root, &long);
-    assert_eq!(root.pages().tell_words(), long);
-    let file = named(&view, Role::Button, "File it");
-    assert!(view.tree().nodes().iter().find(|n| n.id == file).unwrap().states.as_slice().contains(&State::Disabled));
-    has_text(&view, "1 byte over the 4,096-byte limit.");
-    write(&mut view, &mut root, &long[..4096]);
-    let file = named(&view, Role::Button, "File it");
-    assert!(!view.tree().nodes().iter().find(|n| n.id == file).unwrap().states.as_slice().contains(&State::Disabled));
+    for (address, line) in
+        [(Address::Tell { project: 1 }, "About shop"), (filtered(), "About shop · goes to shop's triager")]
+    {
+        let mut root = fixture(address.clone());
+        let out = go(&mut root, Address::Team { project: 2, role: None });
+        fill(&mut root, out);
+        let out = go(&mut root, address);
+        fill(&mut root, out);
+        let mut tree = f::tree_limits();
+        tree.text_per_node = 8192;
+        let mut view = crate::View::new(&crate::Limits { tree }, &limits(), f::browser_words(), f::FORGE);
+        f::build(&mut view, &root);
+        named(&view, Role::Paragraph, line);
+        assert!(!core::str::from_utf8(&f::text(view.tree())).unwrap().contains("the page you were on"));
+        write(&mut view, &mut root, b"Wrong project");
+        let file = named(&view, Role::Button, "File it");
+        assert_eq!(
+            crate::act(&mut view, file, UiAct::Press),
+            Some(Action::Pages(Act::Tell { project: 1, words: b"Wrong project".as_slice().into(), about: None }))
+        );
+        write(&mut view, &mut root, " \u{2003} ".as_bytes());
+        let file = named(&view, Role::Button, "File it");
+        assert!(
+            view.tree().nodes().iter().find(|n| n.id == file).unwrap().states.as_slice().contains(&State::Disabled)
+        );
+        let long = vec![b'x'; 4097];
+        write(&mut view, &mut root, &long);
+        assert_eq!(root.pages().tell_words(), long);
+        let file = named(&view, Role::Button, "File it");
+        assert!(
+            view.tree().nodes().iter().find(|n| n.id == file).unwrap().states.as_slice().contains(&State::Disabled)
+        );
+        has_text(&view, "1 byte over the 4,096-byte limit.");
+        write(&mut view, &mut root, &long[..4096]);
+        let file = named(&view, Role::Button, "File it");
+        assert!(
+            !view.tree().nodes().iter().find(|n| n.id == file).unwrap().states.as_slice().contains(&State::Disabled)
+        );
+    }
 }
 
 fn sent(out: &Queue<Request>) -> (Token, w::FileFinding) {

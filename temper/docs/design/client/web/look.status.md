@@ -1,6 +1,7 @@
 # look: status
 
-2026-12-01. Where the tree's code lags or departs from [look.md](look.md).
+2026-12-05. Where the tree's code lags or departs from [look.md](look.md).
+
 
 - **Not yet:** *Day and night*, *The switch*: the `night-switch-top`
   request's rendered comparison follows landing on main, owned by temper/ui

@@ -769,3 +769,90 @@ fn tasks_view_drops_unreadable_fields_and_takes_each_pick_once() {
         Address::Tasks { project: 2, task: None, view: TasksView::all(), raw: false }
     );
 }
+
+#[test]
+fn needs_details_round_trip_with_their_list_filter() {
+    use crate::{
+        address::{InboxDetail, NeedKey, TaskNeed},
+        forge::findings::Id,
+    };
+    let all = Filter::ALL;
+    let filtered = Filter { project: Some(3), kind: Some(Kind::Question), goal: Some(9) };
+    let cases: &[(Filter, InboxDetail, &[u8])] = &[
+        (all, InboxDetail::Need(NeedKey::Task { task: 42, at: None }), b"/needs/42"),
+        (
+            filtered,
+            InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::Question(8)) }),
+            b"/needs/42?project=3&kind=question&goal=9&at=question-8",
+        ),
+        (
+            all,
+            InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::Words(u64::MAX)) }),
+            b"/needs/42?at=words-18446744073709551615",
+        ),
+        (
+            all,
+            InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::Proposal(8)) }),
+            b"/needs/42?at=proposal-8",
+        ),
+        (all, InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::Held) }), b"/needs/42?at=held"),
+        (
+            all,
+            InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::PersonTask) }),
+            b"/needs/42?at=person-task",
+        ),
+        (all, InboxDetail::Need(NeedKey::Approval(42)), b"/needs/approval/42"),
+        (all, InboxDetail::Need(NeedKey::Finding(Id { project: 3, number: 8 })), b"/needs/finding/3/8"),
+        (all, InboxDetail::Need(NeedKey::PartyProposal { party: 42, number: 8 }), b"/needs/proposal/42/8"),
+        (
+            all,
+            InboxDetail::Need(NeedKey::Follow { project: 3, follow: 8, after: [0xab; 32] }),
+            b"/needs/follow/3/8/abababababababababababababababababababababababababababababababab",
+        ),
+        (all, InboxDetail::Decided { number: 8, project: Some(3) }, b"/needs/decided/8?in=3"),
+        (all, InboxDetail::Decided { number: 8, project: None }, b"/needs/decided/8"),
+        (
+            filtered,
+            InboxDetail::Decided { number: 8, project: None },
+            b"/needs/decided/8?project=3&kind=question&goal=9",
+        ),
+    ];
+    for (filter, detail, path) in cases {
+        let address = Address::InboxDetail { filter: *filter, detail: *detail };
+        assert_eq!(&*encode(&address, None).unwrap(), *path);
+        assert_eq!(parse(path), Place::Address(address));
+    }
+
+    for (read, printed) in [
+        (
+            b"/needs/42?at=question-8&goal=9&kind=unknown&project=03&kind=question&project=3&project=4".as_slice(),
+            cases[1].2,
+        ),
+        (b"/needs/decided/8?in=3&goal=9&project=3&kind=question", cases[12].2),
+    ] {
+        let Place::Address(address) = parse(read) else { panic!("expected a detail: {read:?}") };
+        assert_eq!(&*encode(&address, None).unwrap(), printed);
+    }
+}
+
+#[test]
+fn malformed_need_keys_are_not_bare_tasks_or_other_places() {
+    let cases: &[&[u8]] = &[
+        b"/needs/042",
+        b"/needs/42?at",
+        b"/needs/42?at=unknown",
+        b"/needs/42?at=question-08",
+        b"/needs/42?at=words-18446744073709551616",
+        b"/needs/approval/42/8",
+        b"/needs/finding/4294967296/8",
+        b"/needs/proposal//8",
+        b"/needs/follow/3/8/abc",
+        b"/needs/decided/8?in=03",
+        b"/needs/decided/8?project=3&in=7",
+        b"/needs/decided/8?project=3&in=03",
+        b"/needs/follow/3/8/ABababababababababababababababababababababababababababababababab",
+    ];
+    for path in cases {
+        assert_eq!(parse(path), Place::Missing, "{path:?}");
+    }
+}

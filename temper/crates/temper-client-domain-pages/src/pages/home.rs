@@ -1204,6 +1204,7 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
         crate::Address::NewChat
         | crate::Address::AllHome
         | crate::Address::Inbox { .. }
+        | crate::Address::InboxDetail { .. }
         | crate::Address::Chats { .. }
         | crate::Address::Told
         | crate::Address::Remembered

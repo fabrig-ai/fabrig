@@ -58,44 +58,9 @@ pub fn chip(b: &mut Builder, words: &Words, severity: w::Severity, label: &[u8])
     b.close();
 }
 
-pub(crate) fn title(root: &Domain, card: &Card, words: &Words) -> Box<[u8]> {
-    let project = match super::project_name(root.pages().me(root.client()), card.id.project) {
-        Some(name) => name,
-        None => words.say(Word::Project, &[Hole::Number(u64::from(card.id.project))]),
-    };
-    words.say(
-        Word::FindingFrom,
-        &[
-            Hole::Name(project),
-            Hole::Number(u64::from(card.id.project)),
-            Hole::Number(u64::from(card.id.number)),
-            Hole::Name(card.row.title.clone()),
-        ],
-    )
-}
-pub(crate) fn from(b: &mut Builder, root: &Domain, card: &Card, words: &Words, times: &mut Times) {
-    let age = times.say(words, TimeForm::Span, skein_lib::Wall::from_nanos(card.row.at));
-    ask::text(b, Role::Text, &words.say(Word::Finding, &[]), look::CHIP);
-    ask::text(
-        b,
-        Role::Text,
-        &bytes::concat(&[&title(root, card, words), &words.say(Word::ToolSeparator, &[]), &age]),
-        look::ASK_META,
-    );
-}
-pub(crate) fn body(
-    b: &mut Builder,
-    root: &Domain,
-    card: &Card,
-    words: &Words,
-    bindings: &mut Bindings,
-    times: &mut Times,
-) {
-    from(b, root, card, words, times);
-    ask::text(b, Role::Heading { level: 1 }, &card.row.title, look::FLOW_Q);
+pub(crate) fn body(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
     facts(b, card, words);
     context(b, card, words);
-    reason(b, root, card, words);
     acts(b, root, card, words, bindings, true);
 }
 pub(super) fn acts(
@@ -354,12 +319,12 @@ pub fn row(
     times: &mut Times,
     kind: bool,
 ) {
-    finding_row(b, &card.row, Some(Act::Open { id: card.id }), words, bindings, times, kind);
+    finding_row(b, &card.row, Some(PageAct::Finding(Act::Open { id: card.id })), words, bindings, times, kind);
 }
 fn finding_row(
     b: &mut Builder,
     row: &w::FindingRow,
-    open: Option<Act>,
+    open: Option<PageAct>,
     words: &Words,
     bindings: &mut Bindings,
     times: &mut Times,
@@ -374,7 +339,13 @@ fn finding_row(
         b.style(look::FINDING_TITLE);
         b.name(&row.title);
         if let Some(open) = open {
-            b.bind(bindings.insert(PageAct::Finding(open)));
+            if let PageAct::Go { .. } = &open {
+                let to = bindings.insert(open);
+                b.bind(to);
+                b.link(to);
+            } else {
+                b.bind(bindings.insert(open));
+            }
         }
         b.text(Run::Plain, &row.title);
         b.close();
@@ -382,7 +353,7 @@ fn finding_row(
     }
     b.close();
 }
-/// The group's from line, shared by Home and the open Needs you card.
+/// The group's from line on Home.
 pub(crate) fn group_from(
     b: &mut Builder,
     root: &Domain,
@@ -526,7 +497,13 @@ pub(crate) fn preview(
     b.close();
     b.open(Role::List);
     b.style(look::FINDING_ROWS);
-    row(b, root, card, words, bindings, times, false);
+    let detail =
+        super::home_cards::detail_address(root, across, temper_client_domain::pages::findings::Need::Finding(card));
+    let open = match &detail {
+        Some(address) => Some(PageAct::Go { address: address.clone() }),
+        None => None,
+    };
+    finding_row(b, &card.row, open, words, bindings, times, false);
     b.close();
     context(b, card, words);
     if own_reason {
@@ -536,14 +513,10 @@ pub(crate) fn preview(
     b.style(look::NEED_ACTS);
     acts(b, root, card, words, bindings, true);
     b.close();
-    if words.shell == Shell::Browser {
-        ask::button(
-            b,
-            bindings,
-            &words.say(Word::HomeCardMore, &[]),
-            PageAct::Finding(Act::Open { id: card.id }),
-            look::NEED_MORE,
-        );
+    if words.shell == Shell::Browser
+        && let Some(address) = detail
+    {
+        super::needs::link(b, bindings, &words.say(Word::HomeCardMore, &[]), address, look::NEED_MORE);
     }
     b.close();
 }

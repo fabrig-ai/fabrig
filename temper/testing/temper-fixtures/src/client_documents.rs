@@ -274,8 +274,12 @@ pub fn chat_part(document: Option<&[u8]>) -> c::RowPart {
 
 /// A need part for a question passed up to a chat, or empty for a direct question.
 pub fn need_path(path: &[temper_client_protocol_wire::v1::NeedNode]) -> c::RowPart {
+    use temper_client_protocol_wire::v1 as w;
+    need_part(&w::NeedPart { requester: None, milestone: None, goal: None, path: List::from_boxed(path.into()) })
+}
+
+pub fn need_part(part: &temper_client_protocol_wire::v1::NeedPart) -> c::RowPart {
     use temper_client_protocol_wire::{self as wire, v1 as w};
-    let part = w::NeedPart { requester: None, milestone: None, goal: None, path: List::from_boxed(path.into()) };
     let mut writer =
         skein_lib::Writer::new(part.measure(&w::CEILINGS).expect("within ceilings").try_into().expect("part size"));
     part.write(&w::CEILINGS, &mut writer).expect("encoded need part");

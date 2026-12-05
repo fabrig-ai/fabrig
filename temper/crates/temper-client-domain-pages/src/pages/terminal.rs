@@ -73,6 +73,7 @@ pub fn draws(address: &crate::Address) -> bool {
         Address::Chat { .. } | Address::Talk { .. } | Address::NewChat | Address::Ask { .. } => true,
         Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::Told
         | Address::Remembered

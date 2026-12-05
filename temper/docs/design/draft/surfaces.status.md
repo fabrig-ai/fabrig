@@ -1,12 +1,12 @@
 # surfaces: status
 
-2026-12-03. Where the design lags or departs from [surfaces.md](surfaces.md).
+2026-12-05. Where the design lags or departs from [surfaces.md](surfaces.md).
 
 - **Design lags:**
   - 3: `../client/pages/home.md`, 1, *Home on All projects*, has no owners'
     Now on a project's row, and no tiers, follow's parity or "owned"
     chip; its What follows what reads the first four projects' `follows`
-    documents alone (`../client/pages/home.md`, 2); its Decided for you rows name the task, not who
+    documents alone (`../client/pages/home.md`, 2); the Decided for you detail names the task, not who
     decided, and its cards, as a project's Home's, name no asker (4). `../domain/forge/attention.md`,
     3, has the status agent write a project's brief from what the
     engine keeps, not from owners' Nows.
@@ -121,6 +121,14 @@
     width. `../client/web/journeys.md` records none of this section's four
     journeys.
 - **Design departs:**
+  - 3, 4, 9, 10 and 13: the browser's Needs you is a Work-style list
+    at both widths, with individual detail pages rather than an inline
+    card or phone pager. Decision rows keep the question, choice and
+    status; the other facts and Overturn move to the decision's page.
+    Tell temper's region is inline, with the Ask tab's standalone page
+    unchanged. Requested by Free Ekanayaka, 2026-12-05
+    (`../client/pages/needs-you.md`, 1; `../client/pages/home-decisions.md`,
+    1; `../client/pages/needs-you-tell.md`, 1).
   - 7, *The intro*: How work runs starts at its tabs except for the To begin
     ways intro. The ways have their own headlines and ledes; Ask temper
     stays in the rail and in the ways' and rules' acts, not in the intro

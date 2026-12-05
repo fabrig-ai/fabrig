@@ -314,22 +314,39 @@ fn decisions_keep_the_project_words_bound_and_seven_rows() {
         for words in [f::words(), f::browser_words()] {
             let (tree, bindings) = drawn(&facts, &words);
             assert!(named(&tree, Role::Heading { level: 2 }, &format!("Decided for you · {showing}")));
-            for word in ["rust · Porter · 01:05", "A compiler builtin?", "Ported as checked_add.", "What reaches you"]
-            {
+            for word in ["A compiler builtin?", "Ported as checked_add.", "What reaches you"] {
                 assert!(has(&tree, word), "{word}");
             }
             assert!(!has(&tree, "Keeps its shape."));
-            assert_eq!(tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::DECISION)).count(), expected);
-            assert_eq!(
-                action(&tree, &bindings, "Overturn"),
-                d::Action::Pages(d::pages::Act::Decided(d::pages::decided::Act::Overturn { project: 2, number: 1 }))
-            );
+            let style = if words.shell == Shell::Browser {
+                assert!(!has(&tree, "Porter"));
+                let link = d::Address::InboxDetail {
+                    filter: d::address::Filter::ALL,
+                    detail: d::address::InboxDetail::Decided { number: 1, project: Some(2) },
+                };
+                assert_eq!(
+                    action(&tree, &bindings, "A compiler builtin?"),
+                    d::Action::Pages(d::pages::Act::Go { address: link })
+                );
+                look::DECISION_ROW
+            } else {
+                assert!(has(&tree, "rust · Porter · 01:05"));
+                assert_eq!(
+                    action(&tree, &bindings, "Overturn"),
+                    d::Action::Pages(d::pages::Act::Decided(d::pages::decided::Act::Overturn {
+                        project: 2,
+                        number: 1
+                    }))
+                );
+                look::DECISION
+            };
+            assert_eq!(tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&style)).count(), expected);
         }
     }
 }
 
 #[test]
-fn decided_for_you_names_the_goal_that_was_started() {
+fn only_the_terminal_decision_row_names_the_goal_that_was_started() {
     const GOAL: u64 = 47;
     let mut facts = facts(vec![project(2, "rust", 0, 0)]);
     let mut row = decision(1);
@@ -338,7 +355,7 @@ fn decided_for_you_names_the_goal_that_was_started() {
     facts.showing = 1;
     for words in [f::words(), f::browser_words()] {
         let (tree, _) = drawn(&facts, &words);
-        assert!(has(&tree, "started goal 47"));
+        assert_eq!(has(&tree, "started goal 47"), words.shell == Shell::Terminal);
     }
 }
 

@@ -85,6 +85,10 @@ enum Part {
     Projects { rows: &'static [(&'static str, &'static str)] },
     StyleCount { style: skein_ui::Style, count: usize },
     HomeCards { primary: &'static [&'static str], projects: &'static [&'static str] },
+    RowLinks { style: skein_ui::Style, links: &'static [(&'static str, &'static str)] },
+    AskedPath { tasks: &'static [u64], suggestion: &'static str },
+    ExpandedDisclosure { name: &'static str },
+    Disabled { name: &'static str },
     Destination { name: &'static str, href: &'static str },
     Current { name: &'static str },
     FirstButton { disclosure: &'static str, name: &'static str },
@@ -230,6 +234,33 @@ const HOW_RULES_NOTE: Part = Part::Named {
     role: Role::Paragraph,
     name: "A sign-off is for one head. A change pushed after it needs signing again; taking main cleanly keeps it.",
 };
+const FIRST_NEED: &str = "Fix the dropped watch in jig’s store, or keep it alive in temper serve?";
+const SECOND_NEED: &str = "The “connect your deployment” help page isn’t written. Link the server help on GitHub for now, or hide the link until the page exists?";
+const LAST_NEED: &str = "The repository has no license. Name one in the README?";
+const HELD_NEED: &str = "Without release the goal stops after they land, with the Ready page undone.";
+const NEED_LIST_LINKS: Part = Part::RowLinks {
+    style: look::NEED_ROW,
+    links: &[
+        ("31 of 40 used.", "/needs/2?at=held"),
+        (FIRST_NEED, "/needs/1?at=question-1"),
+        ("Approve A change on GitHub", "/needs/approval/81"),
+    ],
+};
+const DECISIONS: &[&str] = &[
+    "A fuzz crash came from the test harness, not the library.",
+    "vsr's new bounds check uses a compiler builtin.",
+    "A task ran out of turns halfway through the queue view.",
+    "A look round's phone frame moved a button by 2 px.",
+];
+const NO_DETAIL: Part = Part::NoStyle { style: look::NEED_DETAIL };
+const NO_LIST_ROWS: Part = Part::NoStyle { style: look::NEED_ROW };
+const NO_CARD_ACTS: Part = Part::NoStyle { style: look::ASK_CHOICES };
+const NO_LATER: Part = Part::AbsentExact { role: Role::Button, name: "Later" };
+const NO_OVERTURN: Part = Part::Absent { role: Role::Button, name: "Overturn" };
+const NO_OVERLAY: Part = Part::NoRole { role: Role::Dialog };
+const ALL_NEEDS: Part = Part::Destination { name: "All projects · Needs you", href: "/needs" };
+const PROJECT_NEEDS: Part = Part::Destination { name: "fabrig · Needs you", href: "/needs?project=1" };
+
 static HOLDS: [Holds; samples::N] = [
     Holds {
         name: "tell-area",
@@ -237,10 +268,12 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named { role: Role::Region, name: "Tell temper" },
             Part::Named { role: Role::TextArea, name: "Something off?" },
-            Part::Named { role: Role::Paragraph, name: "About shop · the page you were on, Prover" },
-            Part::Named { role: Role::Paragraph, name: "Goes to Prover, tests's owner" },
-            Part::Named { role: Role::Button, name: "File it" },
+            Part::Named {
+                role: Role::Paragraph,
+                name: "About shop · the page you were on, Prover · goes to tests's owner",
+            },
             Part::Named { role: Role::Button, name: "Ask temper instead" },
+            Part::Named { role: Role::Button, name: "File it" },
         ],
     },
     Holds {
@@ -1695,6 +1728,8 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-decided",
         heading: "57 pieces of work landed since your last sitting.",
         parts: &[
+            NO_OVERTURN,
+            Part::NoStyle { style: look::DECISION_ROW },
             Part::Named { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
@@ -1703,22 +1738,50 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "needs-decided",
-        heading: "The repository has no license. Name one in the README?",
+        heading: "One thing needs you. Two were decided for you.",
         parts: &[
+            NO_DETAIL,
+            NO_CARD_ACTS,
+            NO_OVERTURN,
+            Part::RowLinks {
+                style: look::DECISION_ROW,
+                links: &[
+                    ("Fix in jig’s store or in temper serve?", "/needs/decided/1?in=1"),
+                    (
+                        "The welcome card says “Run on this machine”. Keep it, or “Set up here”?",
+                        "/needs/decided/4?in=2",
+                    ),
+                ],
+            },
+            Part::Destination { name: LAST_NEED, href: "/needs/3?at=question-1" },
             Part::Named { role: Role::Region, name: "Decided for you · 2" },
-            Part::Named { role: Role::Text, name: "for 24 hours, then in each task's history" },
+            Part::Destination { name: "Limits", href: "/deployment/limits" },
             Part::Absent { role: Role::Button, name: "Limits" },
-            Part::Named { role: Role::Text, name: "fabrig · welcome-stall · 01:05" },
-            Part::Named { role: Role::Text, name: "Widget · forge-cards · 06:15" },
+            Part::Named { role: Role::Text, name: "01:05" },
+            Part::Named { role: Role::Text, name: "06:15" },
         ],
     },
     Holds {
         name: "needs-decided-project",
-        heading: "The repository has no license. Name one in the README?",
+        heading: "One thing needs you. Two were decided for you.",
         parts: &[
+            NO_DETAIL,
+            NO_CARD_ACTS,
+            NO_OVERTURN,
+            Part::RowLinks {
+                style: look::DECISION_ROW,
+                links: &[
+                    ("Fix in jig’s store or in temper serve?", "/needs/decided/1?project=1"),
+                    (
+                        "The welcome card says “Run on this machine”. Keep it, or “Set up here”?",
+                        "/needs/decided/4?project=1",
+                    ),
+                ],
+            },
+            Part::Destination { name: LAST_NEED, href: "/needs/3?project=1&at=question-1" },
             Part::Named { role: Role::Region, name: "Decided for you · 2" },
-            Part::Named { role: Role::Button, name: "Limits" },
-            Part::Named { role: Role::Text, name: "welcome-stall · 01:05" },
+            Part::Named { role: Role::Link, name: "Limits" },
+            Part::Named { role: Role::Text, name: "01:05" },
             Part::Absent { role: Role::Text, name: "for 24 hours, then in each task's history" },
         ],
     },
@@ -1726,10 +1789,9 @@ static HOLDS: [Holds; samples::N] = [
         name: "needs-only-you",
         heading: "One thing needs you.",
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
-            },
+            NO_DETAIL,
+            Part::NoStyle { style: look::NEED_TELL },
+            Part::RowLinks { style: look::NEED_ROW, links: &[(FIRST_NEED, "/needs/1?at=question-1")] },
             Part::Named { role: Role::Region, name: "Only you · 2" },
             Part::Text { text: "Your ChatGPT sign-in is signed out. Sign in again?" },
             Part::Text { text: "Your Claude Code login claude-pat is expiring. Sign in again?" },
@@ -1740,6 +1802,9 @@ static HOLDS: [Holds; samples::N] = [
         name: "needs-only-you-done",
         heading: "Nothing needs you.",
         parts: &[
+            NO_DETAIL,
+            NO_LIST_ROWS,
+            Part::NoStyle { style: look::NEED_TELL },
             Part::Named { role: Role::Region, name: "Only you · 1" },
             Part::Named { role: Role::Link, name: "Home" },
         ],
@@ -1747,7 +1812,12 @@ static HOLDS: [Holds; samples::N] = [
     Holds {
         name: "night-needs-only-you",
         heading: "One thing needs you.",
-        parts: &[Part::Named { role: Role::Region, name: "Only you · 2" }],
+        parts: &[
+            NO_DETAIL,
+            Part::NoStyle { style: look::NEED_TELL },
+            Part::RowLinks { style: look::NEED_ROW, links: &[(FIRST_NEED, "/needs/1?at=question-1")] },
+            Part::Named { role: Role::Region, name: "Only you · 2" },
+        ],
     },
     Holds {
         name: "goal-sending",
@@ -2049,160 +2119,184 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "needs-list",
-        heading: "Three things need you.",
+        heading: "Three things need you. Three were decided for you.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 1 }, name: "31 of 40 used." },
+            NEED_LIST_LINKS,
+            NO_DETAIL,
+            NO_CARD_ACTS,
+            NO_OVERLAY,
             Part::Named { role: Role::Heading { level: 2 }, name: "Needs you · 3" },
             Part::Text { text: "oldest first" },
+            Part::Text { text: "40 min" },
+            Part::Text { text: "4 min" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Decided for you · 3" },
-            Part::StyleCount { style: temper_client_view::look::DECISION, count: 3 },
-            Part::After { first: temper_client_view::look::NEED_ROW, then: temper_client_view::look::DECIDED },
+            Part::RowLinks {
+                style: look::DECISION_ROW,
+                links: &[
+                    (DECISIONS[1], "/needs/decided/102?in=2"),
+                    (DECISIONS[2], "/needs/decided/103?in=1"),
+                    (DECISIONS[3], "/needs/decided/104?in=1"),
+                ],
+            },
+            Part::After { first: look::NEED_ROW, then: look::DECIDED },
             Part::Text { text: "Ported it as checked_add." },
             Part::Text { text: "Split it in two." },
             Part::Text { text: "Accepted it." },
-            Part::Absent { role: Role::Button, name: "Later" },
-            Part::Named { role: Role::Button, name: "Release" },
+            NO_OVERTURN,
+            NO_LATER,
+            Part::Absent { role: Role::Button, name: "Release" },
             Part::Absent { role: Role::Button, name: "Send" },
         ],
     },
     Holds {
         name: "needs-list-second",
-        heading: "Three things need you.",
+        heading: FIRST_NEED,
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
-            },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Needs you · 3" },
-            Part::Text { text: "oldest first" },
-            Part::Absent { role: Role::Button, name: "Later" },
+            ALL_NEEDS,
+            NO_LATER,
+            Part::Text { text: "2 of 3" },
             Part::Named { role: Role::Button, name: "In jig’s store" },
         ],
     },
     Holds {
         name: "needs-tell",
-        heading: "Three things need you.",
+        heading: FIRST_NEED,
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
+            ALL_NEEDS,
+            NO_LATER,
+            Part::ExpandedDisclosure { name: "Tell it something else" },
+            Part::Value {
+                role: Role::TextArea,
+                name: "Or tell it something else",
+                value: "Keep the fix in the store, with a regression test.",
             },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Needs you · 3" },
-            Part::Text { text: "oldest first" },
-            Part::Absent { role: Role::Button, name: "Later" },
             Part::Named { role: Role::Button, name: "Send" },
         ],
     },
     Holds {
         name: "needs-approval-first",
-        heading: "Three things need you.",
+        heading: "Approve A change on GitHub",
         parts: &[
-            Part::StyledText { style: temper_client_view::look::CHIPS, text: &["+142 -18", " in 4 files"] },
-            Part::Named { role: Role::Heading { level: 1 }, name: "Approve A change on GitHub" },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Needs you · 3" },
-            Part::Text { text: "oldest first" },
-            Part::Absent { role: Role::Button, name: "Later" },
-            Part::Named { role: Role::Link, name: "Review on GitHub ↗" },
+            ALL_NEEDS,
+            NO_LATER,
+            Part::StyledText { style: look::CHIPS, text: &["+142 -18", " in 4 files"] },
+            Part::Destination { name: "Review on GitHub ↗", href: "https://github.com/work/hello/pull/24/files" },
+            Part::Links { style: look::ASK_CHOICES, names: &["Review on GitHub ↗"] },
+            Part::After { first: look::CHIPS, then: look::RECOMMENDED },
+            Part::After { first: look::RECOMMENDED, then: look::ASK_QUIET },
         ],
     },
     Holds {
         name: "night-needs",
-        heading: "Three things need you.",
+        heading: "Three things need you. Three were decided for you.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 1 }, name: "31 of 40 used." },
+            NEED_LIST_LINKS,
+            NO_DETAIL,
+            NO_CARD_ACTS,
+            NO_OVERLAY,
+            NO_LATER,
             Part::Named { role: Role::Heading { level: 2 }, name: "Needs you · 3" },
             Part::Text { text: "oldest first" },
-            Part::Absent { role: Role::Button, name: "Later" },
-            Part::Named { role: Role::Button, name: "Release" },
+            Part::Absent { role: Role::Button, name: "Release" },
         ],
     },
     Holds {
         name: "needs-one",
-        heading: "Three things need you.",
+        heading: SECOND_NEED,
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "The “connect your deployment” help page isn’t written. Link the server help on GitHub for now, or hide the link until the page exists?",
-            },
-            Part::Absent { role: Role::Button, name: "Later" },
+            PROJECT_NEEDS,
+            NO_LATER,
+            Part::Text { text: "1 of 3" },
+            Part::Text { text: "3 h ago, at 06:30" },
+            Part::Disabled { name: "Previous need" },
+            Part::Named { role: Role::Button, name: "Link the GitHub page" },
         ],
     },
     Holds {
         name: "needs-saw-open",
-        heading: "Three things need you.",
+        heading: FIRST_NEED,
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
-            },
+            PROJECT_NEEDS,
+            NO_LATER,
             Part::Named { role: Role::Disclosure, name: "What the agent saw" },
-            Part::Absent { role: Role::Button, name: "Later" },
+            Part::Text {
+                text: "The box test reproduces it every time: the store’s write lands, then the watch closes before the answer comes. The test and its log are on the goal.",
+            },
         ],
     },
     Holds {
         name: "needs-reply-open",
-        heading: "Three things need you.",
+        heading: SECOND_NEED,
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "The “connect your deployment” help page isn’t written. Link the server help on GitHub for now, or hide the link until the page exists?",
-            },
-            Part::Absent { role: Role::Button, name: "Later" },
+            PROJECT_NEEDS,
+            NO_LATER,
+            Part::ExpandedDisclosure { name: "Tell it something else" },
             Part::Named { role: Role::TextArea, name: "Or tell it something else" },
         ],
     },
     Holds {
         name: "needs-second-answered",
-        heading: "Two things need you.",
+        heading: FIRST_NEED,
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
-            },
+            PROJECT_NEEDS,
+            NO_LATER,
             Part::Text { text: "2 of 3" },
-            Part::Absent { role: Role::Button, name: "Later" },
+            Part::Named { role: Role::Button, name: "In jig’s store" },
             Part::Named { role: Role::Button, name: "Undo" },
-            Part::StyledText { style: temper_client_view::look::ANSWERED_LABEL, text: &["Link the GitHub page"] },
             Part::Text { text: "Answered: Link the GitHub page" },
+            Part::Absent { role: Role::Region, name: "Answered · 1" },
         ],
     },
     Holds {
         name: "needs-later",
         heading: "Three things need you.",
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
+            NO_DETAIL,
+            NO_CARD_ACTS,
+            NO_LATER,
+            Part::RowLinks {
+                style: look::NEED_ROW,
+                links: &[
+                    (FIRST_NEED, "/needs/1?project=1&at=question-1"),
+                    (LAST_NEED, "/needs/3?project=1&at=question-1"),
+                    (SECOND_NEED, "/needs/2?project=1&at=question-1"),
+                ],
             },
-            // The closed row says " · later"; there is no action named "Later".
-            Part::AbsentExact { role: Role::Button, name: "Later" },
-            Part::Named { role: Role::TextArea, name: "Or tell it something else" },
-            Part::Text { text: " · later" },
             Part::Text { text: "Later: it stays in Needs you, after the others." },
         ],
     },
     Holds {
         name: "needs-last",
-        heading: "One thing needs you.",
+        heading: LAST_NEED,
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "The repository has no license. Name one in the README?",
-            },
-            Part::Absent { role: Role::Button, name: "Later" },
+            PROJECT_NEEDS,
+            NO_LATER,
             Part::Text { text: "3 of 3" },
+            Part::Disabled { name: "Next need" },
+            Part::Named { role: Role::Button, name: "MIT" },
         ],
     },
     Holds {
         name: "needs-done",
         heading: "Nothing needs you.",
-        parts: &[Part::Named { role: Role::Link, name: "Home" }],
+        parts: &[
+            NO_DETAIL,
+            NO_LIST_ROWS,
+            NO_OVERLAY,
+            NO_CARD_ACTS,
+            Part::Named { role: Role::Region, name: "Answered · 3" },
+            Part::Destination { name: "Home", href: "/fabrig" },
+            Part::StyleCount { style: look::DECISION_ROW, count: 3 },
+            Part::Named { role: Role::Text, name: "Link the GitHub page" },
+            Part::Named { role: Role::Text, name: "In jig’s store" },
+            Part::Named { role: Role::Text, name: "MIT" },
+        ],
     },
     Holds {
         name: "needs-approval",
-        heading: "One thing needs you.",
+        heading: "Approve A change on Forgejo",
         parts: &[
-            Part::Named { role: Role::Heading { level: 1 }, name: "Approve A change on Forgejo" },
+            ALL_NEEDS,
             Part::Text { text: "This project's landing rule 1 asks for one approval by an owner." },
             Part::Named { role: Role::Link, name: "Review on Forgejo ↗" },
             Part::Named { role: Role::Button, name: "Open" },
@@ -2211,8 +2305,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "needs-sign-off-part",
-        heading: "One thing needs you.",
+        heading: "Approve A change on Forgejo",
         parts: &[
+            ALL_NEEDS,
             Part::Text { text: "This project's landing rule 1 asks for 2 approvals by members." },
             Part::Text { text: "Signs off changes to payments." },
             Part::Text { text: "1 of 2 signed: Sam; you or Kit can give the second." },
@@ -2221,9 +2316,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "needs-approval-path",
-        heading: "One thing needs you.",
+        heading: "Approve A change on Forgejo",
         parts: &[
-            Part::Named { role: Role::Heading { level: 1 }, name: "Approve A change on Forgejo" },
+            ALL_NEEDS,
             Part::Text { text: "Signs off changes to vsr's protocol core." },
             Part::Named { role: Role::Link, name: "Sign off on Forgejo ↗" },
             Part::Named { role: Role::Button, name: "Open" },
@@ -2231,9 +2326,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "needs-approval-no-account",
-        heading: "One thing needs you.",
+        heading: "Approve A change on GitHub",
         parts: &[
-            Part::Named { role: Role::Heading { level: 1 }, name: "Approve A change on GitHub" },
+            ALL_NEEDS,
             Part::Text { text: "The deployment's landing rule 2 asks for 2 approvals by maintainers." },
             Part::Text { text: "temper knows no GitHub account of yours, so your review wouldn't count." },
             Part::Named { role: Role::Button, name: "Open" },
@@ -2267,9 +2362,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "needs-proposal",
-        heading: "Three things need you.",
+        heading: "Accept how temper will run your work.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 1 }, name: "Accept how temper will run your work." },
+            PROJECT_NEEDS,
             Part::Named { role: Role::Button, name: "Accept" },
             Part::Named { role: Role::Disclosure, name: "Reject" },
             Part::Named { role: Role::TextArea, name: "Reason" },
@@ -2282,9 +2377,10 @@ static HOLDS: [Holds; samples::N] = [
         name: "needs-why",
         heading: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
         parts: &[
-            Part::Named {
-                role: Role::Paragraph,
-                name: "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless your dial is hands-off.",
+            PROJECT_NEEDS,
+            Part::Text { text: "Why you" },
+            Part::Text {
+                text: "it is an implementation choice under “fixes that keep the wire format”, which asks you unless your dial is hands-off",
             },
             Part::Absent { role: Role::Button, name: "Keep asking" },
             Part::Absent { role: Role::Button, name: "Stop asking: let agents decide implementation choices" },
@@ -2294,24 +2390,17 @@ static HOLDS: [Holds; samples::N] = [
         name: "needs-path",
         heading: "Which checksum should it use?",
         parts: &[
-            Part::Named {
-                role: Role::Paragraph,
-                name: "build → change 2 → your chat 1: asks you (dependency); suggests crc32fast",
-            },
-            Part::Named {
-                role: Role::Paragraph,
-                name: "Reached you because it adds a dependency, which asks you unless your dial is hands-off.",
-            },
+            PROJECT_NEEDS,
+            Part::AskedPath { tasks: &[3, 2, 1], suggestion: "crc32fast" },
+            Part::Text { text: "Why you" },
+            Part::Text { text: "it adds a dependency, which asks you unless your dial is hands-off" },
         ],
     },
     Holds {
         name: "needs-held",
-        heading: "Three things need you.",
+        heading: HELD_NEED,
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "Without release the goal stops after they land, with the Ready page undone.",
-            },
+            PROJECT_NEEDS,
             Part::Named { role: Role::Button, name: "Release" },
             Part::Named { role: Role::Disclosure, name: "Leave held" },
             Part::Named { role: Role::TextArea, name: "Reason" },
@@ -2321,9 +2410,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "needs-funds",
-        heading: "Three things need you.",
+        heading: "31 of 40 used.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 1 }, name: "31 of 40 used." },
+            PROJECT_NEEDS,
             Part::Named { role: Role::Button, name: "Release" },
             Part::Named { role: Role::Disclosure, name: "Leave held" },
             Part::Named { role: Role::TextArea, name: "Reason" },
@@ -2335,15 +2424,13 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "needs-plain-words",
-        heading: "Three things need you.",
+        heading: FIRST_NEED,
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
-            },
+            PROJECT_NEEDS,
             Part::Absent { role: Role::Button, name: "Later" },
-            // Its closed row contains these words in the question, not as a choice.
             Part::AbsentExact { role: Role::Button, name: "In jig’s store" },
+            Part::Named { role: Role::TextArea, name: "Or tell it something else" },
+            Part::Absent { role: Role::Disclosure, name: "Tell it something else" },
         ],
     },
     Holds {
@@ -2408,12 +2495,20 @@ static HOLDS: [Holds; samples::N] = [
             },
             Part::Text { text: "49 of 60 used." },
             Part::Named { role: Role::Heading { level: 2 }, name: "Decided for you · 4" },
-            Part::StyleCount { style: temper_client_view::look::DECISION, count: 4 },
-            Part::Text { text: "vsr · Prover · 02:10" },
-            Part::Text { text: "vsr-rs · Porter · 03:40" },
-            Part::Text { text: "fabrig · a goal · 05:12" },
-            Part::Text { text: "fabrig · UI · 06:30" },
-            Part::Named { role: Role::Button, name: "Overturn" },
+            Part::RowLinks {
+                style: look::DECISION_ROW,
+                links: &[
+                    (DECISIONS[0], "/needs/decided/101?in=1"),
+                    (DECISIONS[1], "/needs/decided/102?in=2"),
+                    (DECISIONS[2], "/needs/decided/103?in=4"),
+                    (DECISIONS[3], "/needs/decided/104?in=4"),
+                ],
+            },
+            Part::Named { role: Role::Text, name: "02:10" },
+            Part::Named { role: Role::Text, name: "03:40" },
+            Part::Named { role: Role::Text, name: "05:12" },
+            Part::Named { role: Role::Text, name: "06:30" },
+            Part::Absent { role: Role::Button, name: "Overturn" },
             Part::Text { text: "Fixed the harness." },
             Part::Text { text: "Ported it as checked_add." },
             Part::Text { text: "Split it in two." },
@@ -2464,7 +2559,7 @@ static HOLDS: [Holds; samples::N] = [
             },
             Part::HomeCards { primary: &["Only once caught up"], projects: &["vsr"] },
             Part::Absent { role: Role::Region, name: "Projects" },
-            Part::StyleCount { style: temper_client_view::look::DECISION, count: 1 },
+            Part::StyleCount { style: temper_client_view::look::DECISION_ROW, count: 1 },
             Part::Named { role: Role::TextField, name: "Ask temper" },
         ],
     },
@@ -2477,10 +2572,10 @@ static HOLDS: [Holds; samples::N] = [
                 name: "Each project's brief, its first line · the newest, vsr's, by the status agent at 07:52",
             },
             Part::Pressed { name: "Night mode" },
-            Part::Text { text: "vsr · Prover · 02:10" },
-            Part::Named { role: Role::Button, name: "Overturn" },
+            Part::Named { role: Role::Text, name: "02:10" },
+            Part::Absent { role: Role::Button, name: "Overturn" },
             Part::HomeCards { primary: &["Only once caught up", "Release"], projects: &["vsr", "vsr-rs"] },
-            Part::StyleCount { style: temper_client_view::look::DECISION, count: 4 },
+            Part::StyleCount { style: temper_client_view::look::DECISION_ROW, count: 4 },
             Part::Projects { rows: &[("vsr", "main"), ("vsr-rs", "main"), ("cowsql", "main"), ("fabrig", "main red")] },
         ],
     },
@@ -4085,15 +4180,17 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "inbox-solo",
-        heading: "The old parser accepts a trailing comma as an empty last field. RFC 4180 does not. Keep it, or drop it in 0.5?",
+        heading: "Two things need you.",
         parts: &[
-            Part::Named { role: Role::TextArea, name: "Or tell it something else" },
-            Part::Absent { role: Role::Button, name: "Answer" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Needs you · 2" },
-            Part::After { first: temper_client_view::look::NEED_ROW, then: temper_client_view::look::FLOW_Q },
-            Part::StyleCount { style: temper_client_view::look::NEED_ROW, count: 2 },
-            Part::StyleCount { style: temper_client_view::look::ASK_PAGER, count: 1 },
-            Part::NoStyle { style: temper_client_view::look::NEED_NAV },
+            Part::StyleCount { style: look::NEED_ROW, count: 2 },
+            Part::Destination {
+                name: "The old parser accepts a trailing comma as an empty last field. RFC 4180 does not. Keep it, or drop it in 0.5?",
+                href: "/needs/3?at=question-1",
+            },
+            NO_DETAIL,
+            NO_CARD_ACTS,
+            NO_OVERLAY,
         ],
     },
     Holds {
@@ -4475,7 +4572,13 @@ static HOLDS: [Holds; samples::N] = [
     Holds {
         name: "inbox-reference",
         heading: "Nothing needs you.",
-        parts: &[Part::Named { role: Role::Link, name: "Home" }, Part::Absent { role: Role::Button, name: "Answer" }],
+        parts: &[
+            NO_DETAIL,
+            NO_LIST_ROWS,
+            NO_CARD_ACTS,
+            Part::Named { role: Role::Link, name: "Home" },
+            Part::Absent { role: Role::Button, name: "Answer" },
+        ],
     },
     Holds {
         name: "accounts-shared",
@@ -4688,7 +4791,13 @@ static HOLDS: [Holds; samples::N] = [
     Holds {
         name: "inbox-empty",
         heading: "Nothing needs you.",
-        parts: &[Part::Named { role: Role::Link, name: "Home" }, Part::Absent { role: Role::Button, name: "Answer" }],
+        parts: &[
+            NO_DETAIL,
+            NO_LIST_ROWS,
+            NO_CARD_ACTS,
+            Part::Named { role: Role::Link, name: "Home" },
+            Part::Absent { role: Role::Button, name: "Answer" },
+        ],
     },
     Holds {
         name: "chat-closing",
@@ -5108,6 +5217,20 @@ fn states(project_home: bool) {
             );
         }
         let mut main = TreeFace::new(tree);
+        if let temper_client_domain::Address::InboxDetail {
+            detail: temper_client_domain::address::InboxDetail::Need(_),
+            ..
+        } = sample.address
+        {
+            assert_eq!(root.pages().address(), &sample.address, "{}: addressed need", sample.name);
+            let main = descendants(tree, Role::Main, "", sample.name);
+            assert!(main[0].styles.as_slice().contains(&look::NEED_DETAIL), "{}: need detail is the main", sample.name);
+            assert!(
+                !main.iter().any(|n| n.styles.as_slice().contains(&look::NEED_ROW) || n.role == Role::Dialog),
+                "{}: no list or overlay around a detail",
+                sample.name
+            );
+        }
         let level = if matches!(
             root.pages().address(),
             temper_client_domain::Address::Goals { .. } | temper_client_domain::Address::Changes { .. }
@@ -5272,6 +5395,42 @@ fn states(project_home: bool) {
                     };
                     destinations.push((node, href));
                 }
+                Part::RowLinks { style, links } => {
+                    let rows: Vec<_> = tree.nodes().iter().filter(|n| n.styles.as_slice().contains(style)).collect();
+                    assert_eq!(rows.len(), links.len(), "{}: row count", sample.name);
+                    for (node, (name, href)) in rows.into_iter().zip(*links) {
+                        assert_eq!(
+                            (node.role, node.name.as_deref()),
+                            (Role::Link, Some(name.as_bytes())),
+                            "{}: row order",
+                            sample.name
+                        );
+                        destinations.push((node.id, href));
+                    }
+                }
+                Part::Disabled { name } => {
+                    let node = find(tree, Role::Button, name, sample.name);
+                    let node = tree.find(node).expect("named button");
+                    assert!(
+                        node.states.as_slice().contains(&skein_ui::State::Disabled),
+                        "{}: {name} disabled",
+                        sample.name
+                    );
+                    assert!(node.binding.is_none(), "{}: {name} inert", sample.name);
+                }
+                Part::AskedPath { tasks, suggestion } => {
+                    use temper_client_domain::pages::{findings::Need, needs};
+                    let inbox = root.pages().inbox().expect("detail inbox");
+                    let Some(Need::Existing(need)) = root.pages().needs().open_all(inbox, root.forge().approvals())
+                    else {
+                        panic!("{}: a question is open", sample.name);
+                    };
+                    let path = needs::path(&root, need).expect("the asking path");
+                    assert_eq!(path.nodes.iter().map(|node| node.task).collect::<Vec<_>>(), *tasks);
+                    assert!(
+                        matches!(path.judgement, needs::Judgement::Asked { suggestion: Some(took), .. } if took == suggestion.as_bytes())
+                    );
+                }
                 Part::FirstButton { disclosure, name } => {
                     let nodes = descendants(tree, Role::Disclosure, disclosure, sample.name);
                     let first = nodes.iter().find(|node| node.role == Role::Button).expect("switcher's first row");
@@ -5363,8 +5522,9 @@ fn states(project_home: bool) {
                         .count();
                     assert_eq!(actual, *count, "{}: drawing {style:?}", sample.name);
                 }
-                Part::Expanded { name } => {
-                    let id = find(tree, Role::Button, name, sample.name);
+                Part::Expanded { name } | Part::ExpandedDisclosure { name } => {
+                    let role = if matches!(part, Part::Expanded { .. }) { Role::Button } else { Role::Disclosure };
+                    let id = find(tree, role, name, sample.name);
                     assert!(
                         tree.find(id).expect("stop").states.as_slice().contains(&skein_ui::State::Expanded),
                         "{}: open stop",
@@ -5419,7 +5579,7 @@ fn states(project_home: bool) {
                 }
                 Part::NoStyle { style } => assert!(
                     !tree.nodes().iter().any(|node| node.styles.as_slice().contains(style)),
-                    "{}: absent style",
+                    "{}: absent style {style:?}",
                     sample.name
                 ),
                 Part::SelectedOption { select, option } => {
