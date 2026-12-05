@@ -174,7 +174,7 @@ fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
             }
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => None,
         };
-        descendants.push(Descendant { task: number, hold, decision: None }).unwrap();
+        descendants.push(Descendant { task: number, hold, decision: None, live_goal: None }).unwrap();
     }
     let task = core.tasks.task(row.chip.number).unwrap();
     TaskFacts {
@@ -188,6 +188,7 @@ fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
         question: None,
         requester_numbers: Box::new([]),
         goal: None,
+        live_goal: None,
         milestone: None,
         concluded_at: None,
         pending: Box::new([]),
