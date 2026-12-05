@@ -286,6 +286,7 @@ impl Pump {
             profile.as_os_str().as_bytes(),
             file_access,
             hide_scrollbars,
+            false,
         );
         let mut env = environment.to_vec();
         // As in the browser tier, leave Chromium's singleton socket to the host's
