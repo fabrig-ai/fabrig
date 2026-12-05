@@ -70,15 +70,36 @@ fn alarm_paint_takes_the_first_matching_palette_name() {
 }
 
 #[test]
-fn the_stylesheet_names_the_alarm_in_each_scheme() {
+fn the_stylesheet_names_the_alarm_and_code_colours_in_each_scheme() {
     let css = stylesheet();
-    for (scheme, alarm) in [("dark", "#F28B82"), ("light", "#B8664E")] {
-        let (_, block) = css.split_once(&format!(".tui-{scheme} {{\n")).expect("scheme selector");
-        let (properties, _) = block.split_once('}').expect("end of the scheme's properties");
-        assert!(properties.contains(&format!("  --alarm: {alarm};\n")), "{scheme}: {properties}");
+    for (name, dark, light) in [
+        ("alarm", "#F28B82", "#B8664E"),
+        ("code", "#80CBC4", "#24706B"),
+        ("keyword", "#D8A0DF", "#9C4A8C"),
+        ("string", "#E3C27A", "#80600F"),
+    ] {
+        for (scheme, colour) in [("dark", dark), ("light", light)] {
+            let (_, block) = css.split_once(&format!(".tui-{scheme} {{\n")).expect("scheme selector");
+            let (properties, _) = block.split_once('}').expect("end of the scheme's properties");
+            assert!(properties.contains(&format!("  --{name}: {colour};\n")), "{scheme}: {properties}");
+        }
+        assert!(css.contains(&format!(".f-{name} {{ --tui-f: var(--{name}); color: var(--tui-f); }}")));
+        assert!(css.contains(&format!(".b-{name} {{ --tui-b: var(--{name}); background: var(--tui-b); }}")));
     }
-    assert!(css.contains(".f-alarm { --tui-f: var(--alarm); color: var(--tui-f); }"));
-    assert!(css.contains(".b-alarm { --tui-b: var(--alarm); background: var(--tui-b); }"));
+}
+
+#[test]
+fn code_paints_use_palette_classes_instead_of_inline_colours() {
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        let [.., (_, code), (_, keyword), (_, string)] = palette(scheme);
+        for (colour, expected) in [
+            (code, "<span class=\"f-code\">"),
+            (keyword, "<span class=\"f-keyword\">"),
+            (string, "<span class=\"f-string\">"),
+        ] {
+            assert_eq!(paint_span(Paint { fore: Some(colour), ..Paint::NONE }, scheme), expected, "{scheme:?}");
+        }
+    }
 }
 
 #[test]

@@ -2,10 +2,11 @@
 //! (skein/docs/design/ui/screen.md, 5.1 to 5.4).
 
 use skein_lib::{List, usize_of};
+use skein_ui::highlight::{Class, Language, Lexer};
 use skein_ui::{EntryKind, Node, Role, Tree};
 
-use super::{Info, words};
-use crate::{Align, Cell, Focus, Frame, Paint, Position, RegionLook, Theme, width};
+use super::{Info, look_paint, words};
+use crate::{Align, Cell, Focus, Frame, Mark, Paint, Position, RegionLook, Theme, width};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Viewport {
@@ -49,6 +50,60 @@ struct PendingItem {
     description: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct RowMark {
+    mark: Mark,
+    paint: Paint,
+}
+
+/// One lexer and its class paints for a fenced code block (skein/docs/design/ui/highlight.md, 2 and 3).
+#[derive(Debug)]
+struct Syntax {
+    lexer: Lexer,
+    keyword: Paint,
+    string: Paint,
+    comment: Paint,
+    added: Paint,
+    removed: Paint,
+    focus: Paint,
+}
+
+impl Syntax {
+    fn of_block(node: &Node, theme: &Theme, focused: bool) -> Option<Self> {
+        if node.role != Role::Code {
+            return None;
+        }
+        let keyword = look_paint(theme.style(theme.keyword), Paint::NONE);
+        let string = look_paint(theme.style(theme.string), Paint::NONE);
+        let comment = look_paint(theme.style(theme.comment), Paint::NONE);
+        let added = look_paint(theme.style(theme.added), Paint::NONE);
+        let removed = look_paint(theme.style(theme.removed), Paint::NONE);
+        if [keyword, string, comment, added, removed] == [Paint::NONE; 5] {
+            return None;
+        }
+        for token in &node.styles {
+            if let Some(language) = Language::of_style(*token) {
+                let focus = if focused { theme.focus } else { Paint::NONE };
+                return Some(Self { lexer: Lexer::new(language), keyword, string, comment, added, removed, focus });
+            }
+        }
+        None
+    }
+
+    fn paint(&self, class: Option<Class>, under: Paint) -> Paint {
+        let paint = match class {
+            Some(Class::Keyword) => self.keyword,
+            Some(Class::String) => self.string,
+            Some(Class::Comment) => self.comment,
+            Some(Class::Added) => self.added,
+            Some(Class::Removed) => self.removed,
+            None => return under,
+        };
+        // The run already has the focus paint; a class cannot replace it.
+        self.focus.over(paint.over(under))
+    }
+}
+
 /// A gap waits for a child's first row, keeping the enclosing region's blank cells.
 #[derive(Debug)]
 struct Gap {
@@ -84,6 +139,8 @@ pub(super) struct Canvas {
     tagged: bool,
     code: bool,
     quote: bool,
+    row_mark: Option<RowMark>,
+    syntax: Option<Syntax>,
     cut: bool,
     align: Align,
     band: Option<Paint>,
@@ -129,6 +186,8 @@ impl Canvas {
             tagged: false,
             code: false,
             quote: false,
+            row_mark: None,
+            syntax: None,
             cut: false,
             align: Align::Start,
             band: None,
@@ -219,9 +278,27 @@ impl Canvas {
     pub fn clip_line(&mut self, clipped: bool) {
         self.clipped = clipped;
     }
-    pub fn block(&mut self, code: bool, quote: bool) {
-        self.code = code;
-        self.quote = quote;
+    pub fn block(&mut self, node: &Node, theme: &Theme, mark: Option<Mark>, paint: Paint) {
+        self.code = node.role == Role::Code;
+        self.quote = node.role == Role::Quote && mark.is_none();
+        self.syntax = Syntax::of_block(node, theme, self.tagged);
+        if let Some(mark) = mark {
+            self.row_mark = Some(RowMark { mark, paint });
+            self.continuation(self.indent.saturating_add(1).saturating_add(u16::from(mark.gap)));
+            self.column = self.column.max(self.line_start());
+        }
+    }
+
+    pub fn end_block(&mut self) {
+        self.code = false;
+        self.quote = false;
+        self.row_mark = None;
+        self.syntax = None;
+    }
+
+    fn line_start(&self) -> u16 {
+        let end = if self.row_mark.is_some() { self.right } else { self.right.saturating_sub(1) };
+        self.left.saturating_add(self.continuation).min(end)
     }
     pub fn looks(&mut self, align: Align, band: Option<Paint>) {
         self.align = align;
@@ -306,7 +383,7 @@ impl Canvas {
             if *byte != b'\n' {
                 continue;
             }
-            self.safe(bytes.get(begin..at).expect("content segment exists"), paint, focused, frame);
+            self.content_line(bytes.get(begin..at).expect("content segment exists"), paint, focused, frame);
             self.annotate_items(tree, info, frame);
             self.safe(b"\n", paint, focused, frame);
             if self.quote {
@@ -314,7 +391,33 @@ impl Canvas {
             }
             begin = at.saturating_add(1);
         }
-        self.safe(bytes.get(begin..).expect("content suffix exists"), paint, focused, frame);
+        let suffix = bytes.get(begin..).expect("content suffix exists");
+        if self.code && self.row_mark.is_some() && !suffix.is_empty() {
+            self.line();
+        }
+        self.content_line(suffix, paint, focused, frame);
+    }
+
+    fn content_line(&mut self, line: &[u8], paint: Paint, focused: bool, frame: &mut Frame) {
+        if self.syntax.is_none() {
+            self.safe(line, paint, focused, frame);
+            return;
+        }
+        // A fence's body is one run. Class its whole lines, even beyond the cut,
+        // so an offscreen comment delimiter still affects the next line.
+        let mut at = 0;
+        for _span in 0..line.len() {
+            if at == line.len() {
+                break;
+            }
+            let syntax = self.syntax.as_mut().expect("highlighted block has a lexer");
+            let span = syntax.lexer.span(line, at);
+            let paint = syntax.paint(span.class, paint);
+            if !self.cut {
+                self.safe(line.get(at..span.end).expect("span is in the line"), paint, focused, frame);
+            }
+            at = span.end;
+        }
     }
 
     fn glyph(&mut self, glyph: char, paint: Paint, focused: bool, frame: &mut Frame) {
@@ -336,7 +439,8 @@ impl Canvas {
         }
         if glyph == '\n' {
             self.blank_line(frame);
-            self.dirty = true;
+            // In marked code a newline ends its row; it does not draw another bar on its own.
+            self.dirty = !self.code || self.row_mark.is_none();
             return;
         }
         if self.code && self.cut {
@@ -350,7 +454,7 @@ impl Canvas {
         if count == 0 || self.room() == 0 {
             return;
         }
-        let start = self.left.saturating_add(self.continuation).min(self.right.saturating_sub(1));
+        let start = self.line_start();
         if count > self.right.saturating_sub(start) {
             self.cut = self.code;
             return;
@@ -391,7 +495,7 @@ impl Canvas {
     }
 
     fn wrap(&mut self, frame: &mut Frame) {
-        let begin = self.left.saturating_add(self.continuation).min(self.right.saturating_sub(1));
+        let begin = self.line_start();
         let mut space = None;
         for column in begin..self.column {
             if self.cells.get(u32::from(column)).expect("column exists").cell.glyph == ' ' {
@@ -515,6 +619,7 @@ impl Canvas {
     }
 
     fn lay_line(&mut self) {
+        self.lay_mark();
         if let Some(paint) = self.band {
             // An item's prefix can precede its child's indentation.
             for column in self.left..self.right {
@@ -541,6 +646,34 @@ impl Canvas {
             }
         }
     }
+    // A row's mark is laid after wrapping, outside the range searched for a space.
+    fn lay_mark(&mut self) {
+        let Some(row) = self.row_mark else { return };
+        let at = self.left.saturating_add(self.indent);
+        if at >= self.right {
+            return;
+        }
+        self.set(
+            at,
+            Ink {
+                cell: Cell { glyph: row.mark.glyph, paint: row.mark.paint.over(row.paint) },
+                focused: self.tagged,
+                caret: false,
+            },
+        );
+        let after = at.saturating_add(1);
+        let start = self.line_start();
+        if self.column > start {
+            for column in after..start {
+                self.set(column, Ink::blank(row.paint));
+            }
+        } else {
+            // A blank line is just the glyph, without the gap.
+            self.column = after;
+        }
+        self.content_start = self.content_start.min(at);
+    }
+
     pub fn finish(&mut self, frame: &mut Frame) {
         if self.dirty {
             self.commit(frame);
@@ -571,6 +704,9 @@ impl Canvas {
         self.annotate_items(tree, info, frame);
         let mut items = core::mem::replace(&mut self.items, List::with_capacity(tree.len()));
         self.finish(frame);
+        if self.row_mark.is_some() {
+            self.end_block();
+        }
         let indent = self.indent;
         for item in &items {
             let n = tree.get(item.at).expect("item exists");

@@ -134,6 +134,8 @@ pub(crate) fn draw(b: &mut Builder, pane: &Pane, words: &Words) {
     if pane.writing {
         text(b, Role::Paragraph, &words.say(Word::PaneEmpty, &[]), Some(look::HINT));
     } else {
+        b.open(Role::Group);
+        b.style(look::BULLETS);
         let start = if pane.mode == Mode::Split { pane.new.first().copied().unwrap_or(0) } else { 0 };
         for (index, section) in document::sections(&pane.body).enumerate() {
             if index < start {
@@ -156,6 +158,7 @@ pub(crate) fn draw(b: &mut Builder, pane: &Pane, words: &Words) {
                 skein_ui::markdown::read(&bytes, 2, b);
             }
         }
+        b.close();
     }
     b.close();
 }

@@ -116,7 +116,7 @@ host chose (its own design says how).
   - *a label* (`label`): whether a text field or a text area under it
     lays its name before its value, as by default, or not (5.4);
   - *a mark* (`mark`), or none: a glyph, its paint and its gap (`gap`),
-    the spaces laid after the glyph, at least one, laid in place of
+    the spaces laid after the glyph, laid in place of
     `- ` before an unnumbered item under it, the item's rows hanging
     after the gap (5.3). A gap past one is how an application hangs
     rows at a column that nesting, two columns a level, can't reach,
@@ -149,13 +149,13 @@ host chose (its own design says how).
   heading and the nodes under it over their region's paint, under their
   tokens' looks; a border's title takes none (5.3, *a heading*).
 - **Inline runs:** the theme may name a style token each for strong and
-  emphasis. Only the token's paint is used: a run is part of a node,
+  emphasis, and for Markdown's other paints (`highlight.md`, 3). Only the token's paint is used: a run is part of a node,
   not a node of its own. No token or no look adds no paint.
 - **Its glyphs,** `Glyphs`: the focus mark drawn before the focused
   node, and the mask drawn for each character of a secret's value.
 - **Checked:** `Theme::valid` refuses two looks for one region or one
   token, a glyph that is not one cell wide (section 5) or is a
-  control character, a mark whose gap is zero, and a side region whose `percent` is not 1 to 99,
+  control character, and a side region whose `percent` is not 1 to 99,
   whose arrangement is `Spread`, or whose border has sides or draws its
   title. The renderer takes only a valid theme.
 
@@ -296,7 +296,8 @@ the tree's nodes and the frame's cells.
   - *paints:* each cell takes the base, its region's paint, its tokens'
     looks, then its run's paint (section 3) on that run alone, and the
     focus's paint last while its node has the focus. Plain and link runs
-    add no paint; a code run adds none and keeps its backticks;
+    add no paint; a code run adds none and keeps its backticks, but as
+    `highlight.md`, 3 says;
   - *a log:* its entries are laid whole, oldest first, without the text
     shell's `(up, down: more lines)` command hint, and followed as 5.2
     says; reporting an edge in view is deferred to section 10;
@@ -315,8 +316,8 @@ the tree's nodes and the frame's cells.
     the others' focus columns are blank. A menu with no field before it
     is laid as any menu. A token's `active_name` replaces only the active
     name's token paint as `screen.md`, section 3 specifies;
-  - *a code block:* its lines are indented four spaces and cut rather
-    than wrapped (5.1);
+  - *a code block:* its lines are indented four spaces, or laid as
+    `highlight.md`, 3 says, and cut rather than wrapped (5.1);
   - *a table:* its rows' cells in columns the rows share, ruled, as 5.5
     lays them, in place of the text shell's cells joined by ` | `.
 - **A spread region** lays each child's first line on one row, the first

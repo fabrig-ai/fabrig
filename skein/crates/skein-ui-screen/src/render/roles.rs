@@ -3,7 +3,7 @@
 use skein_lib::List;
 use skein_ui::{Role, Tree};
 
-use super::{Info, canvas::Canvas, content, words};
+use super::{Info, block_look, canvas::Canvas, content, look_paint, words};
 use crate::{Frame, Theme};
 
 pub(super) fn named(
@@ -178,8 +178,13 @@ pub(super) fn line(
     frame: &mut Frame,
 ) -> Option<u16> {
     let n = tree.get(at).expect("line exists");
-    let paint = info.get(at).expect("line information exists").paint;
-    let extra = if n.role == Role::Code { 4 } else { 0 };
+    let block = block_look(n.role, theme);
+    let paint = look_paint(block, info.get(at).expect("line information exists").paint);
+    let mark = match block {
+        Some(look) => look.mark,
+        None => None,
+    };
+    let extra = if n.role == Role::Code && mark.is_none() { 4 } else { 0 };
     out.start(out.indent().saturating_add(extra));
     out.line();
     if n.role == Role::Progress || n.role == Role::Meter {
@@ -190,8 +195,8 @@ pub(super) fn line(
     }
     // Code keeps its first columns, without wrapping a misleading new code line
     // (skein/docs/design/ui/screen.md, 5.3).
-    out.block(n.role == Role::Code, n.role == Role::Quote);
-    if n.role == Role::Quote {
+    out.block(n, theme, mark, paint);
+    if n.role == Role::Quote && mark.is_none() {
         out.safe(b"> ", paint, focused, frame);
     }
     if n.role == Role::Image {
@@ -207,6 +212,6 @@ pub(super) fn line(
     words::sort(n, paint, out, frame);
     words::states(n, paint, out, frame);
     out.finish_annotated(tree, info, frame);
-    out.block(false, false);
+    out.end_block();
     None
 }

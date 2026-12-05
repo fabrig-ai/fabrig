@@ -1,0 +1,26 @@
+a b c go <https://a.test>
+│first
+│
+│012345678901234567890123456
+│ alpha beta gamma delta
+│ epsilon zeta eta
+After.
+
+--
+..a...bbccccccccccccccccc...
+deeeee......................
+d...........................
+deeeeeeeeeeeeeeeeeeeeeeeeeee
+fggggggggggggggggggggggg....
+fggggggggggggggggg..........
+............................
+............................
+--
+a: fore #FF00FF
+b: fore #00FFFF
+c: dim
+d: fore #00FF00 italic
+e: fore #0000FF italic
+f: fore #00FF00 bold
+g: fore #FF0000 bold
+no cursor
