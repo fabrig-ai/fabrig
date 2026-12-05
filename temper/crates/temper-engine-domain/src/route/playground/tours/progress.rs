@@ -190,7 +190,7 @@ fn home(domain: &Domain, instance: Instance) -> Option<&forge::Repository> {
 fn failed(domain: &mut Domain, instance: Instance, armed: u32) -> Option<TourFocus> {
     let repository = home(domain, instance)?.provider;
     let row = domain.tours.armed.get_mut(armed)?;
-    let (goal, task, failed_head) = domain.forge.failed_goal_landing(repository, &row.work.as_ref()?.goals)?;
+    let (goal, task, failed_head) = domain.forge.failed_goal_change(repository, &row.work.as_ref()?.goals)?;
     row.red = Some(Red { goal, task, failed_head, repaired_head: None });
     Some(TourFocus::FailedCheck { task })
 }

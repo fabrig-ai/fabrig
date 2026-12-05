@@ -114,9 +114,14 @@ pub(super) fn produce(d: &mut Driver, change: u64, title: &[u8], check: api::Che
         panic!("pushed branch")
     };
     publish_ci(d, repo.provider, head, check);
+    finish_patch(d, &run, title);
+}
+
+pub(super) fn finish_patch(d: &mut Driver, run: &engine::Assignment, title: &[u8]) {
+    let repo = &run.workspace.repositories[0];
     finish_run(
         d,
-        &run,
+        run,
         tasks::TaskResult::Change {
             title: tasks::ChangeTitle::new(title.into()),
             connector: 1,

@@ -7882,11 +7882,13 @@ fn decide_step(
             env.limits.client.answer_bytes,
         );
         take_ci_repair(&mut row, &effect_prior, &facts, heard.delegate, env.limits.client.answer_bytes);
+        // A successful CI repair can return to checking or end on an already-green head.
         if ci_repair(&effect_prior.state)
             && heard.delegate == change::Status::Passed
-            && stepped.decision == change::Decision::None
             && let Some(from) = facts.repair_head.or(effect_prior.last_head)
             && let Some(head) = row.change.last_head
+            && (stepped.decision == change::Decision::None
+                || stepped.decision == (change::Decision::RepairEnded { head }))
             && Some(head) == facts.branch
             && row.change.state != effect_prior.state
             && from != head

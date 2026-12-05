@@ -18,6 +18,9 @@ const BRANCHES: u32 = 12; // Main, two copies and offer refs, four goals, and wr
 const PINS: &[u8] = b"Pin comments on the canvas";
 const MENTIONS: &[u8] = b"Mention people by email and webhook";
 const PINS_LAND: &[u8] = b"Land the pins branch";
+const OFFLINE_PATCH: &[u8] = b"Merge conflicting offline moves";
+const DRAW_PINS: &[u8] = b"Draw comment pins";
+const REPAIR_PINS: &[u8] = b"Fix drawing comment pins";
 const RED_HEAD: api::Commit = [11; 32];
 const OTHER_HEAD: api::Commit = [12; 32];
 // Retained forge facts have no live Jig task in this cut. Keep their identities
@@ -26,6 +29,7 @@ const CLOSE: u64 = 100;
 const SIBLING_LAND: u64 = 101;
 const PINS_CLOSER: u64 = 102;
 const MENTIONS_CLOSER: u64 = 103;
+const UNRELATED_CHANGE: u64 = 104;
 
 struct Tour {
     demo: Demo,
@@ -124,6 +128,14 @@ fn accepted_milestone() -> Milestone {
     let [conflict, cache] = *goals else { panic!("the fixture offered two Offline goals") };
     assert!(phase(&tour.driver, conflict) && phase(&tour.driver, cache), "two unrelated goals running");
 
+    let (task, [pins, mentions]) = accept_comments(&mut tour);
+    assert!(phase(&tour.driver, pins) ^ phase(&tour.driver, mentions), "only one bound goal has a slot");
+    tour.reached(3, Some(work(&[task])));
+    let offline_chat = other;
+    Milestone { tour, task, pins, mentions, offline, offline_chat, conflict, cache }
+}
+
+fn accept_comments(tour: &mut Tour) -> (u64, [u64; 2]) {
     history::milestone_offer(
         &mut tour.driver,
         tour.chat,
@@ -132,10 +144,7 @@ fn accepted_milestone() -> Milestone {
     tour.reached(2, Some(client::TourFocus::Offer { chat: tour.chat, offer: OFFER }));
     let (task, goals) = tour.accept(115, tour.chat);
     let [pins, mentions] = *goals else { panic!("the fixture offered two comments goals") };
-    assert!(phase(&tour.driver, pins) ^ phase(&tour.driver, mentions), "only one bound goal has a slot");
-    tour.reached(3, Some(work(&[task])));
-    let offline_chat = other;
-    Milestone { tour, task, pins, mentions, offline, offline_chat, conflict, cache }
+    (task, [pins, mentions])
 }
 
 #[test]
@@ -146,10 +155,13 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
     tour.reached(4, Some(work(&[pins, mentions])));
 
     let question = arrival::held_question(&mut tour.driver, conflict, offline, offline_chat, OFFLINE_QUESTION);
+    let unbound = arrival::start_change(&mut tour.driver, conflict, 2, "recipe", OFFLINE_PATCH);
+    retained_ci(&mut tour.driver, unbound, RED_HEAD, change::Status::Failed);
+    tour.reached(4, Some(work(&[pins, mentions])));
     park(&mut tour.driver, conflict, 0);
     arrival::pass_question(&mut tour.driver, offline_chat, question, OFFLINE_QUESTION);
 
-    let (landing, sibling) = ci_tasks(&mut tour.driver, pins, mentions);
+    let (landing, sibling) = ci_tasks(&mut tour.driver, tour.project, pins, mentions);
     tour.reached(4, Some(work(&[pins, mentions])));
     let red = Some(client::TourFocus::FailedCheck { task: landing });
     retained_ci(&mut tour.driver, landing, RED_HEAD, change::Status::Failed);
@@ -178,17 +190,80 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
     end(&mut tour.driver, tour.person);
 }
 
-fn ci_tasks(d: &mut Driver, pins: u64, mentions: u64) -> (u64, u64) {
+#[test]
+fn a_tour_follows_ci_on_the_goals_own_change() {
+    let mut tour = Tour::arm(MILESTONE, COMMENTS);
+    history::connect_worker(&mut tour.driver, SLOTS);
+    let (_, [pins, _]) = accept_comments(&mut tour);
+    let task = arrival::start_change(&mut tour.driver, pins, 1, "recipe", DRAW_PINS);
+    arrival::produce(&mut tour.driver, task, DRAW_PINS, api::Check::Failed);
+    tour.reached(5, Some(client::TourFocus::FailedCheck { task }));
+
+    let failed_head = tour.driver.root.forge().change_ci(task).expect("failed CI").head;
+    let repaired_head = repair_pins(&mut tour.driver, task);
+    assert_ne!(repaired_head, failed_head, "the repair pushed a new head");
+    assert_eq!(
+        tour.driver.root.forge().change_ci(task),
+        Some(change::Ci { head: repaired_head, status: change::Status::Passed }),
+    );
+    tour.reached(6, Some(work(&[pins])));
+    end(&mut tour.driver, tour.person);
+}
+
+fn repair_pins(d: &mut Driver, task: u64) -> api::Commit {
+    let repair_task = *d.root.forge().change(task).expect("pins change").repair_tasks.last().expect("CI repair");
+    let run = arrival::assignment(d, |assignment| assignment.task == repair_task);
+    let repo = &run.workspace.repositories[0];
+    let branch = repo.push.as_ref().expect("repair's writable branch");
+    let repository = repo.provider.repository;
+    let (expected, head) = d.forge.as_mut().expect("fake peer").prepare_checked_push(repository, branch, true);
+    let commit = temper_engine_forge_world::translate::commit(head);
+    let (number, event) = d.protocol.admit(
+        (history::CHANNEL, run.task, run.attempt),
+        worker::Admit {
+            documents: None,
+            documents_parent: None,
+            offer: None,
+            rewind: false,
+            tag: repo.tag,
+            branch: branch.clone(),
+            expected: expected.map(temper_engine_forge_world::translate::commit),
+            commit,
+        },
+    );
+    d.send(event);
+    d.settle();
+    let admitted = temper_protocol_worker_wire::answer(&worker::Answer::Admitted);
+    assert!(d.delivered.iter().any(|out| matches!(
+        out,
+        Delivery::Link {
+            down: jig_domain_link::LinkDown::Asked { number: answered, answer: jig_domain_link::AskAnswer::Bytes(bytes), .. },
+            ..
+        } if *answered == number && *bytes == admitted
+    )), "repair's push was admitted");
+    d.forge.as_mut().expect("fake peer").push_prepared(repository, branch, expected, head, true);
+    arrival::finish_patch(d, &run, REPAIR_PINS);
+    commit
+}
+
+fn ci_tasks(d: &mut Driver, project: u32, pins: u64, mentions: u64) -> (u64, u64) {
     // Admit the Land task used by the focus read. Use the retained forge
     // projections for leaf CI and closer provenance rather than replaying
     // the whole history of each goal branch.
     let landing = arrival::start_change(d, pins, 1, "recipe", PINS_LAND);
-    let change = d.root.forge().change(landing).expect("ordinary change").clone();
+    let mut change = d.root.forge().change(landing).expect("ordinary change").clone();
     let mut child = change.clone();
     child.task = CLOSE;
     child.change.task = CLOSE;
-    child.goal = Some(pins);
+    child.close = Some(Box::new([]));
     observed_ci(d, child, RED_HEAD, change::Status::Failed);
+    change.base.clone_from(&d.root.forge().home(project).expect("playground home").landing);
+    observed_ci(d, change.clone(), RED_HEAD, change::Status::Pending);
+    let mut unrelated = change.clone();
+    unrelated.task = UNRELATED_CHANGE;
+    unrelated.change.task = UNRELATED_CHANGE;
+    unrelated.goal = None;
+    observed_ci(d, unrelated, RED_HEAD, change::Status::Failed);
     let mut other = change;
     other.task = SIBLING_LAND;
     other.change.task = SIBLING_LAND;

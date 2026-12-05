@@ -153,10 +153,10 @@ impl Domain {
         self.closing.rows.get(&task)
     }
 
-    /// A red at the current head of a goal's Land change, not at a child
-    /// change or a change that settles or catches up the goal branch.
+    /// A red at the current head of a goal's own change into its branch or
+    /// its closer's Land change, not a settlement or catch-up.
     #[must_use]
-    pub fn failed_goal_landing(&self, repository: Repository, goals: &[u64]) -> Option<(u64, u64, Commit)> {
+    pub fn failed_goal_change(&self, repository: Repository, goals: &[u64]) -> Option<(u64, u64, Commit)> {
         for (_, closer) in &self.closing.rows {
             if closer.done || !goals.contains(&closer.goal) {
                 continue;
@@ -169,6 +169,21 @@ impl Domain {
                 {
                     return Some((closer.goal, task, ci.head));
                 }
+            }
+        }
+        for (task, row) in self.changes() {
+            if row.repository == repository
+                && row.close.is_none()
+                && row.catch_up.is_none()
+                && let Some(goal) = row.goal
+                && goals.contains(&goal)
+                && let Some(ci) = self.change_ci(*task)
+                && ci.status == Status::Failed
+                && let Some(what) = crate::routing::branch_what(&row.base, self.landing.limits.name_bytes)
+                && self.goal_branch_holder(&Name { forge: repository.forge, repository: repository.repository, what })
+                    == Some(goal)
+            {
+                return Some((goal, *task, ci.head));
             }
         }
         None
