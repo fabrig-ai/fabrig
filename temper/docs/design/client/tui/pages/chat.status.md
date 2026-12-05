@@ -14,4 +14,6 @@
   conversation as Codex's does in a terminal's normal screen, whose
   scrollback takes it away too. The goal's designer's choice,
   2026-12-04.
-
+- **Not yet:** 1, *Reading back*, *Its place kept*: lines drawn once the
+  opening is read, entries keyed, the place kept by its item [in flight:
+  change 35314].
