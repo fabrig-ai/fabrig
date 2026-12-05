@@ -3588,14 +3588,29 @@ fn dashboard_work_counts_each_placed_card_and_uses_whole_milestone_facts() {
     }
 }
 
-#[test]
-fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
-    use jig_client_protocol_wire::{HoldCategory, HoldCategoryPlaced};
+fn work_with_live_goal() -> (Fixture, Token, c::TaskLine) {
     let (mut f, opening, label) = work_opening();
     deliver_progress_lists(&mut f, &opening, label, false, None);
     deliver_progress_changes(&mut f, &opening, &progress_changes(0));
     let goals = task_list_watch(&opening, wire::GOAL_PART);
-    let mut goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    let goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    (f, goals, goal)
+}
+
+#[test]
+fn dashboard_work_counts_an_unheld_closing_goal_as_moving() {
+    let (mut f, goals, mut goal) = work_with_live_goal();
+    goal.chip.phase = c::Phase::Idle;
+    goal.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
+    work_goal(&mut goal, None, w::GoalClosing::Closing, None);
+    work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
+    check_work_tile(&f, ONE, &[(WorkState::Moving, ONE)]);
+}
+
+#[test]
+fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
+    use jig_client_protocol_wire::{HoldCategory, HoldCategoryPlaced};
+    let (mut f, goals, mut goal) = work_with_live_goal();
     let waiting =
         c::ChipPhase::Waiting { dependencies: List::from_boxed(Box::new([PROGRESS_DONE])), more: false, holds: false };
     let placed = c::HoldCategory::Placed { hold: TILE_WORK };
@@ -4045,11 +4060,7 @@ fn dashboard_bins_landings_from_the_viewers_local_midnight() {
 
 #[test]
 fn a_close_repair_changes_work_without_reclassifying_the_tasks_census() {
-    let (mut f, opening, label) = work_opening();
-    deliver_progress_lists(&mut f, &opening, label, false, None);
-    deliver_progress_changes(&mut f, &opening, &progress_changes(0));
-    let goals = task_list_watch(&opening, wire::GOAL_PART);
-    let mut goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    let (mut f, goals, mut goal) = work_with_live_goal();
     let summary = running_summary(&[], 0, 0);
     deliver_summary(&mut f, c::ProjectSummary { stuck: 1, ..summary.clone() });
     let close_attention = temper_fixtures::client_documents::close_attention;
