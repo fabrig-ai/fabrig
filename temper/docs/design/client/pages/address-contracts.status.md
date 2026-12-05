@@ -340,4 +340,3 @@ later work; the phone keeps its hidden byline.
   the unfinished-forge name remains `../forge/records.status.md` (Not yet). the restarted GitHub setup continuation remains `../forge/records.status.md` (Not yet).
    the App-not-installed reason remains `../forge/family.status.md`, 6.
 
-- **Not yet:** `Settings { project }`: "Describe a way" and "Change" open Ask temper, not `NewChat` (`settings-workflow.status.md`). [in flight: change 35570]
