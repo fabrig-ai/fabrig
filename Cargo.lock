@@ -2372,6 +2372,7 @@ dependencies = [
  "skein-lib",
  "skein-llm",
  "smith-domain-session",
+ "smith-protocol-replay",
  "smith-protocol-translate",
  "smith-shapes",
  "smith-transcript",

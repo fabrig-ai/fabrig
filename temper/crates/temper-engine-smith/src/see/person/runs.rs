@@ -12,8 +12,9 @@ fn name(attempt: u64, turn: u32) -> Box<[u8]> {
 }
 
 // Use the client's whole-turn contract and its lossless receiving shape. The
-// wire's carried-turn ceiling bounds input; the decoded text can include both
-// a call's outcome and its result block (jig/docs/design/client/domain/client/conversations.md).
+// wire's carried-turn ceiling bounds the ordinary copy; the decoded text can
+// include both a call's outcome and its result block
+// (jig/docs/design/client/domain/client/conversations.md, 2).
 fn decode(
     record: &jig_domain_core::TurnRecord,
     inspect: bool,
@@ -31,13 +32,24 @@ fn decode(
     );
     limits.turn.messages = limits.smith.turn_messages.checked_add(1).expect("system message and transcript");
     limits.turn.blocks = limits.smith.message_blocks;
-    let projected;
-    let transcript = if withheld {
-        projected = c::withhold(&limits, &record.transcript, &crate::private())?;
-        projected.as_ref()
+    let physical = jig_protocol_engine_clients::translate::activity::ARCHIVE_SOURCE_BYTES;
+    let size = skein_lib::length::len_u64(record.transcript.len());
+    if size > u64::from(physical) {
+        return Err(c::Undecodable::TooLarge);
+    }
+    let projected = if withheld {
+        Some(c::withhold_within(
+            &c::Limits { bytes: physical, ..limits },
+            &record.transcript,
+            &crate::private(),
+            bound,
+        )?)
+    } else if size > u64::from(bound) {
+        c::ordinary_archive(&record.transcript)
     } else {
-        record.transcript.as_ref()
+        None
     };
+    let transcript = projected.as_deref().unwrap_or(&record.transcript);
     if inspect {
         jig_protocol_transcript::decode(&limits, transcript)
     } else {

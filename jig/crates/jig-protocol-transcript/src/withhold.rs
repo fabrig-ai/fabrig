@@ -31,7 +31,18 @@ pub const WITHHELD: &str = "Withheld: shown to its person alone.";
 
 /// A read copy with private parts and replay summaries withheld, encoded as the current version.
 pub fn withhold(limits: &Limits, bytes: &[u8], private: &Private) -> Result<Box<[u8]>, Undecodable> {
+    withhold_within(limits, bytes, private, limits.bytes)
+}
+
+/// Scrub a physically admitted source before fitting its copy to a smaller carrier.
+pub fn withhold_within(
+    limits: &Limits,
+    bytes: &[u8],
+    private: &Private,
+    carried: u32,
+) -> Result<Box<[u8]>, Undecodable> {
     let source = decode_source(limits, bytes)?;
+    let limits = &Limits { bytes: carried.min(limits.bytes), ..*limits };
     let ids = private_ids(&source, private);
     let mut parts = source;
     if let Some(system) = &mut parts.system

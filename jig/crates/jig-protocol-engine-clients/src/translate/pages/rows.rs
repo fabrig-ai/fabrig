@@ -15,23 +15,26 @@ fn charge(size: u32, measure: u32, bound: u32, path: w::Path) -> Result<u32, w::
     }
     Ok(size)
 }
-pub(super) fn activity_pieces(
+pub(super) fn activity_size(
     rows: &List<w::DecodedActivityLine>,
     bound: u32,
-    path: w::Path,
     limits: &w::Limits,
-) -> Result<Box<[u8]>, w::Problem> {
+) -> Result<u32, w::Problem> {
     let mut size = 0;
     for row in rows {
-        size = charge(size, row.measure(limits)?, bound, path)?;
+        size = charge(size, row.measure(limits)?, bound, w::paths::ACTIVITY_PAGE_ROWS)?;
     }
-    let mut encoded = List::with_capacity(rows.len());
+    Ok(size)
+}
+
+pub(super) fn activity_pieces(rows: &List<w::DecodedActivityLine>, size: u32, limits: &w::Limits) -> Box<[u8]> {
+    let mut out = Writer::new(skein_lib::length::usize_of(size));
     for row in rows {
-        let mut out = Writer::new(skein_lib::length::usize_of(row.measure(limits)?));
-        row.write(limits, &mut out).or(Err(w::Problem { path, reason: skein_codec::Reason::Bound }))?;
-        encoded.push(out.finish()).expect("selected rows fit");
+        let measure = row.measure(limits).expect("ordinary row measured, optional bytes fit");
+        out.put(&measure.to_be_bytes()).expect("priced piece prefix");
+        row.write(limits, &mut out).expect("measured row");
     }
-    pieces(&encoded, bound, path)
+    out.finish()
 }
 pub(super) fn history_pieces(
     rows: &List<w::HistoryRow>,

@@ -304,21 +304,48 @@ const RESULT: &[u8] = b"Ordinary result kept with the tool call.";
 
 #[derive(Clone, Copy)]
 pub(super) enum ReplayFixture {
-    Reasoning,
+    Reasoning { pad: usize, quotes: usize },
+    Cleared { pad: usize },
     Malformed,
     Unrelated,
 }
 
+const REASONING: ReplayFixture = ReplayFixture::Reasoning { pad: 0, quotes: 0 };
+
+fn clear(replay: &[ReplayFixture]) -> Vec<ReplayFixture> {
+    replay
+        .iter()
+        .map(|fixture| match *fixture {
+            ReplayFixture::Reasoning { pad, .. } => ReplayFixture::Cleared { pad },
+            other => other,
+        })
+        .collect()
+}
+
 fn replay_block(fixture: ReplayFixture, withheld: bool) -> smith_transcript::v8::Block {
-    use ReplayFixture::{Malformed, Reasoning, Unrelated};
+    use ReplayFixture::{Cleared, Malformed, Reasoning, Unrelated};
     use smith_transcript::v8 as s;
-    const POPULATED: &[u8] = br#"{"type":"reasoning","id":"rs_one","encrypted_content":"cipher one","summary":[{"type":"summary_text","text":"earlier private result marker"}]}"#;
-    const CLEARED: &[u8] = br#"{"type":"reasoning","id":"rs_one","encrypted_content":"cipher one","summary":[]}"#;
-    const THINKING: &[u8] = br#"{"type":"thinking","signature":"unrelated"}"#;
     let (tag, json) = match (fixture, withheld) {
-        (Reasoning, false) => (3, POPULATED),
-        (Reasoning, true) => (3, CLEARED),
-        (Unrelated, _) => (2, THINKING),
+        (Reasoning { pad, quotes }, false) => {
+            let cipher = "x".repeat(pad);
+            let quotes = r#"\""#.repeat(quotes);
+            (
+                3,
+                format!(
+                    r#"{{"type":"reasoning","id":"rs_one","encrypted_content":"cipher one{cipher}","summary":[{{"type":"summary_text","text":"earlier private result marker{quotes}"}}]}}"#
+                ),
+            )
+        }
+        (Reasoning { pad, .. }, true) | (Cleared { pad }, _) => {
+            let cipher = "x".repeat(pad);
+            (
+                3,
+                format!(
+                    r#"{{"type":"reasoning","id":"rs_one","encrypted_content":"cipher one{cipher}","summary":[]}}"#
+                ),
+            )
+        }
+        (Unrelated, _) => (2, String::from(r#"{"type":"thinking","signature":"unrelated"}"#)),
         (Malformed, _) => {
             let bytes: Box<[u8]> = if withheld { Box::new([]) } else { Box::from(PRIVATE_MARKER) };
             return s::Block::Opaque(s::Opaque { dialect: 3, bytes });
@@ -327,7 +354,7 @@ fn replay_block(fixture: ReplayFixture, withheld: bool) -> smith_transcript::v8:
     let mut bytes = Writer::new(7 + json.len());
     bytes.put(&[0, 1, tag]).expect("envelope header");
     bytes.put(&u32::try_from(json.len()).expect("small payload").to_be_bytes()).expect("payload length");
-    bytes.put(json).expect("payload");
+    bytes.put(json.as_bytes()).expect("payload");
     s::Block::Opaque(s::Opaque { dialect: u32::from(tag), bytes: bytes.finish() })
 }
 
@@ -416,47 +443,63 @@ fn named_archive(
     archive
 }
 
-pub(super) fn check_replay_archives(replay: &[ReplayFixture], private_call: bool, spare_bytes: u32) {
+pub(super) fn check_replay_archives(
+    replay: &[ReplayFixture],
+    private_call: bool,
+    tight: bool,
+    spare: u32,
+    opt_in: bool,
+) {
     let record = replay_turn(replay, private_call, false);
+    let ordinary = replay_turn(&clear(replay), private_call, false);
     let redacted = replay_turn(replay, private_call, true);
-    let limits = wire::Limits {
-        turn_carried_bytes: u32::try_from(record.transcript.len()).expect("small turn") + spare_bytes,
-        ..wire::CEILINGS
-    };
+    let base = if tight { ordinary.transcript.len() } else { record.transcript.len() };
+    let cap = u32::try_from(base.max(redacted.transcript.len())).expect("small turn") + spare;
+    let limits = wire::Limits { turn_carried_bytes: cap, ..wire::CEILINGS };
+    let fits = len_u64(record.transcript.len()) <= u64::from(cap);
+    let carried = if fits { &record.transcript } else { &ordinary.transcript };
     let private = jig_protocol_transcript::Private {
         title: Box::new([]),
         tools: List::from_boxed(Box::new([Box::from(fixtures::TURN_TOOL)])),
     };
-    for (withheld, expected) in [(false, &record.transcript), (true, &redacted.transcript)] {
+    for (withheld, expected, base) in
+        [(false, carried, &ordinary.transcript), (true, &redacted.transcript, &redacted.transcript)]
+    {
         for archive in [
             activity_archive(&record, withheld, &private, &limits),
             named_archive(&record, withheld, &private, &limits),
         ] {
             let wire::TurnBytes::Carried(carried) = archive.turn else { panic!("turn stays readable") };
-            assert_eq!(carried.bytes.windows(PRIVATE_MARKER.len()).any(|window| window == PRIVATE_MARKER), !withheld);
-            // Whole carried bytes also pin the ordinary blocks, order, and existing tool projection.
+            // Pin all carried bytes, including malformed opaque envelopes for authorized readers.
             assert_eq!(&carried.bytes, expected);
+            if withheld {
+                assert!(skein_lib::bytes::find(&carried.bytes, PRIVATE_MARKER).is_none());
+            }
             let projection = jig_protocol_transcript::Limits::new(
                 limits.turn_carried_bytes,
                 c::TurnLimits { messages: 8, blocks: 16, text: 4096, outcome: 128 },
             );
-            let mut shown = jig_protocol_transcript::conversation_with_thinking(&projection, &carried.bytes)
-                .expect("a display cannot break the ordinary projection");
+            let mut shown = if opt_in {
+                jig_protocol_transcript::conversation_with_thinking(&projection, &carried.bytes)
+            } else {
+                jig_protocol_transcript::conversation(&projection, &carried.bytes)
+            }
+            .expect("a display cannot break the ordinary projection");
             let thinking = take_thinking(&mut shown);
-            let entries =
-                if withheld { 0 } else { replay.iter().filter(|r| matches!(r, ReplayFixture::Reasoning)).count() };
+            let entries = if withheld || !fits || !opt_in {
+                0
+            } else {
+                replay.iter().filter(|r| matches!(r, ReplayFixture::Reasoning { .. })).count()
+            };
             if entries == 0 {
                 assert_eq!(thinking.as_slice(), &[]);
             } else {
                 assert_eq!(thinking.len(), 1);
-                assert!(
-                    thinking[0].bytes().split(|byte| *byte == b'\n').eq(std::iter::repeat_n(PRIVATE_MARKER, entries))
-                );
+                let mut lines = thinking[0].bytes().split(|byte| *byte == b'\n');
+                assert_eq!(lines.clone().count(), entries);
+                assert!(lines.all(|line| line.starts_with(PRIVATE_MARKER)));
             }
-            assert_eq!(
-                jig_protocol_transcript::conversation(&projection, &carried.bytes).expect("ordinary decode"),
-                shown
-            );
+            assert_eq!(jig_protocol_transcript::conversation(&projection, base).expect("ordinary decode"), shown);
         }
     }
 }
@@ -464,7 +507,7 @@ pub(super) fn check_replay_archives(replay: &[ReplayFixture], private_call: bool
 #[test]
 fn activity_and_named_turns_strip_summary_bytes_for_withheld_readers() {
     for private_call in [true, false] {
-        check_replay_archives(&[ReplayFixture::Reasoning], private_call, 0);
+        check_replay_archives(&[REASONING], private_call, false, 0, true);
     }
 }
 
@@ -612,7 +655,7 @@ fn same_wire_read(ordinary: &c::Read, display: &c::Read) {
 
 #[test]
 fn a_local_activity_selection_survives_the_tail_cursor_and_beside_reads() {
-    let record = replay_turn(&[ReplayFixture::Reasoning], false, false);
+    let record = replay_turn(&[REASONING], false, false);
     let mut client = fixtures::domain_limits();
     client.rows = 8;
     client.turn_text = 4096;
@@ -658,6 +701,33 @@ fn a_local_activity_selection_survives_the_tail_cursor_and_beside_reads() {
     assert_eq!(shown, base);
 }
 
+#[test]
+fn a_tight_turn_carrier_preserves_chat_and_the_whole_archive() {
+    // The ordinary reasoning envelope (including its opaque cipher) fits one
+    // document. The optional JSON quotes alone take the rich turn past it.
+    let replay = [ReplayFixture::Reasoning { pad: 7400, quotes: 512 }];
+    let ordinary = replay_turn(&clear(&replay), false, false);
+    let rich = replay_turn(&replay, false, false);
+    let carry = u32::try_from(ordinary.transcript.len()).unwrap();
+    let document = fixtures::TURN_PAGE_BYTES;
+    assert!(carry < document);
+    assert!(len_u64(rich.transcript.len()) > u64::from(document));
+    assert!(len_u64(rich.transcript.len()) < u64::from(fixtures::MESSAGE_BYTES));
+    let client =
+        jig_client_domain::Limits { document_bytes: u64::from(document), rows: 8, ..fixtures::domain_limits() };
+    let read = |record: TurnRecord, thinking| {
+        let story = Story::reading_chat_with(fixtures::SEED, record.transcript, client, fixtures::owner_limits());
+        let (mut story, task) = committed_story(story);
+        story.bound_archive_replies(carry, document);
+        let page = activity_page(&mut story, ACTIVITY, c::Read::Activity { task, before: None, thinking });
+        let turn = page.rows.iter().find_map(|row| row.decoded.as_ref()).expect("turn in activity");
+        assert!(matches!(turn.turn, c::TurnRead::Decoded(_)));
+        let archive = read_archive(&mut story, turn);
+        (page, archive)
+    };
+    assert_eq!(read(rich, true), read(ordinary, false));
+}
+
 pub(super) fn check_display_window(
     replay: &[ReplayFixture],
     calls: u32,
@@ -672,13 +742,14 @@ pub(super) fn check_display_window(
         u32::try_from(record.transcript.len()).expect("short transcript"),
         c::TurnLimits { messages: 2, blocks, text, outcome: 28 },
     );
-    let ordinary = jig_protocol_transcript::conversation(&limits, &record.transcript).expect("ordinary turn");
+    let ordinary_record = replay_turn_with_calls(&clear(replay), false, false, calls);
+    let ordinary = jig_protocol_transcript::conversation(&limits, &ordinary_record.transcript).expect("ordinary turn");
     let display =
         jig_protocol_transcript::conversation_with_thinking(&limits, &record.transcript).expect("display turn");
     let mut without = display.clone();
     let thinking = take_thinking(&mut without);
     assert_eq!(without, ordinary);
-    let summaries = replay.iter().filter(|r| matches!(r, ReplayFixture::Reasoning)).count();
+    let summaries = replay.iter().filter(|r| matches!(r, ReplayFixture::Reasoning { .. })).count();
     if usize::try_from(blocks).expect("small block count")
         > replay.len() + usize::try_from(calls).expect("small call count") + 1
         && text >= 1024

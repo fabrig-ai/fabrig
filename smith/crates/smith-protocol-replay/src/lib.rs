@@ -34,7 +34,7 @@ pub fn without_reasoning_summaries(bytes: &[u8], limits: &Limits) -> Option<Box<
         for block in message.blocks.iter_mut() {
             match block {
                 Block::Opaque(opaque) => {
-                    if let Some(copy) = narrower_replay(&opaque.bytes) {
+                    if let Some(copy) = without_reasoning_summary(&opaque.bytes) {
                         opaque.bytes = copy;
                         changed = true;
                     }
@@ -50,7 +50,10 @@ pub fn without_reasoning_summaries(bytes: &[u8], limits: &Limits) -> Option<Box<
     if copy.len() < bytes.len() { Some(copy) } else { None }
 }
 
-fn narrower_replay(bytes: &[u8]) -> Option<Box<[u8]>> {
+/// Return a shorter replay envelope with its reasoning summary cleared.
+/// The original envelope must already be admitted by its carrier.
+#[must_use]
+pub fn without_reasoning_summary(bytes: &[u8]) -> Option<Box<[u8]>> {
     let size = u32::try_from(bytes.len()).ok()?.checked_sub(REPLAY_HEADER_BYTES)?;
     // One envelope at a time: its admitted length also bounds its decoded
     // strings and token count. The same caps hold across clearing and writing.

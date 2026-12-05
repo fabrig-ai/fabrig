@@ -48,6 +48,52 @@ fn one_thinking_block_joins_responses_replay_before_assistant_content() {
 }
 
 #[test]
+fn an_admitted_rich_turn_has_the_same_ordinary_weight_and_text() {
+    let body = |opaque| {
+        encode(&source(&[
+            message(smith::Role::Assistant, &[opaque, call(b"call"), SBlock::Text(text(b"Words"))]),
+            message(
+                smith::Role::User,
+                &[result(
+                    b"call",
+                    smith::Returned::Said(smith::Said {
+                        text: Box::from(b"Outcome\nKept result".as_slice()),
+                        error: true,
+                    }),
+                )],
+            ),
+        ]))
+    };
+    let rich = body(first());
+    let cleared = replay(3, br#"{"type":"reasoning","id":"rs_one","encrypted_content":"cipher","summary":[]}"#);
+    let SBlock::Opaque(opaque) = &cleared else { panic!("ordinary replay") };
+    let exact = u32::try_from(opaque.bytes.len()).unwrap();
+    let ordinary = body(cleared);
+    let mut limits = limits();
+    limits.bytes = u32::try_from(rich.len()).unwrap();
+    assert_eq!(decode(&limits, &rich), decode(&limits, &ordinary));
+    assert_eq!(brief_text(&limits, &rich), brief_text(&limits, &ordinary));
+    limits.turn.text = 16;
+    limits.turn.blocks = 3;
+    let expected = conversation(&limits, &ordinary).unwrap();
+    assert!(expected.cut);
+    let paired = call_at(&expected, 0, 1);
+    assert_eq!(paired.number, 2);
+    assert!(paired.failed);
+    assert_eq!(conversation(&limits, &rich).unwrap(), expected);
+    assert_eq!(conversation_with_thinking(&limits, &rich).unwrap(), expected);
+
+    limits.smith.opaque_bytes = exact;
+    assert_eq!(conversation_with_thinking(&limits, &rich).unwrap(), expected);
+    limits.smith.opaque_bytes = exact - 1;
+    assert_eq!(conversation(&limits, &rich), Err(Undecodable::TooLarge));
+    limits.smith.opaque_bytes = exact;
+    limits.bytes -= 1;
+    assert_eq!(conversation(&limits, &rich), Err(Undecodable::TooLarge), "physical cap stands");
+    assert_eq!(conversation(&limits, &ordinary).unwrap(), expected);
+}
+
+#[test]
 fn unrecognized_replay_and_full_ordinary_budgets_leave_the_projection_unchanged() {
     let foreign = replay(2, br#"{"type":"thinking","thinking":"not a Responses summary"}"#);
     let malformed = SBlock::Opaque(smith::Opaque { dialect: DIALECT, bytes: Box::from(b"not replay".as_slice()) });

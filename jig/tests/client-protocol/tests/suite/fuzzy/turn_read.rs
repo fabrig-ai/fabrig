@@ -5,7 +5,7 @@ use std::convert::Infallible;
 
 const FIRST_SEED: u64 = 8700;
 const SEEDS: u64 = 24;
-// The whole turn just fits or has at most seven excess bytes.
+// Vary spare carry room around the raw and cleared bounds.
 const SPARE_BYTES: u64 = 7;
 
 #[test]
@@ -16,14 +16,18 @@ fn mixed_replay_keeps_one_withholding_pattern_on_both_reads() {
         FIRST_SEED..FIRST_SEED + SEEDS,
         |seed| {
             let mut rng = Rng::new(seed);
-            let extra = if rng.chance(500) { Malformed } else { Reasoning };
-            let mut replay = [Malformed, Reasoning, Unrelated, extra];
+            let reasoning = Reasoning {
+                pad: usize::try_from(rng.between(0, 64)).expect("small draw"),
+                quotes: usize::try_from(rng.between(0, 96)).expect("small draw"),
+            };
+            let extra = if rng.chance(500) { Malformed } else { reasoning };
+            let mut replay = [Malformed, reasoning, Unrelated, extra];
             for last in (1..replay.len()).rev() {
                 let pick = rng.between(0, u64::try_from(last).expect("index fits"));
                 replay.swap(usize::try_from(pick).expect("small draw"), last);
             }
             let spare = u32::try_from(rng.between(0, SPARE_BYTES)).expect("small draw");
-            check_replay_archives(&replay, rng.chance(500), spare);
+            check_replay_archives(&replay, rng.chance(500), rng.chance(500), spare, rng.chance(500));
             Ok::<(), Infallible>(())
         },
     )
@@ -42,7 +46,10 @@ fn display_room_never_changes_the_ordinary_projection_or_window_order() {
             *block = match rng.between(0, 3) {
                 0 => Malformed,
                 1 => Unrelated,
-                _ => Reasoning,
+                _ => Reasoning {
+                    pad: usize::try_from(rng.between(0, 64)).expect("small draw"),
+                    quotes: usize::try_from(rng.between(0, 32)).expect("small draw"),
+                },
             };
         }
         let calls = u32::try_from(rng.between(0, 4)).expect("small draw");

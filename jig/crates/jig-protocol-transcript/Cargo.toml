@@ -11,6 +11,7 @@ publish.workspace = true
 jig-client-domain.workspace = true
 skein-lib.workspace = true
 skein-llm.workspace = true
+smith-protocol-replay.workspace = true
 smith-transcript.workspace = true
 
 [lints]
