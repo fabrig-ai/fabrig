@@ -55,6 +55,10 @@ shrink (section 9). The reasons are the user's, of 2026-11-08
   comment and imports, not for logic.
 - **Every binary follows this,** a product, a tool or a fixture. A
   tool's or a fixture's commands and variables are internal or test.
+  A fuzz target alone doesn't: it is a one-line `[[bin]]` under its
+  world's `fuzz/targets/`, linked with libFuzzer's `main`, with no
+  table, no arguments and no variables of its own
+  (`testing-strategy.md`, 6). Section 9 names each.
 - **A binary's package's dependencies decide what it links,** and
   nothing else does (section 3).
 
@@ -405,11 +409,19 @@ round or milestone that removes it:
 - the other trees' binaries and names, until their own rounds;
 - temper's own, until the milestone of
   `temper/docs/design/draft/cli.execution.md` that brings each into line
-  lands and removes its exception.
+  lands and removes its exception;
+- the fuzz targets, permanently (the user, 2026-12-05). A fuzz target
+  is no package of its own, and its `main` is libFuzzer's, so it fails
+  check 1 and the fail-stop check
+  (`tests/boundary/tests/repository/fail_stop.rs`;
+  `programming-model.md`, 2). Both name it as `<package> <binary>`, its
+  `until` being `never: a fuzz target`. The change that adds a target
+  adds its two exceptions, and the change that removes one removes
+  them. Check 2 needs none: the target's source is one line.
 
-A check's exceptions only shrink: one that no longer matches anything
-fails its check, so the change that brings a thing into line removes
-its exception.
+A check's exceptions only shrink, but for a fuzz target's, added with
+its target: one that no longer matches anything fails its check, so the
+change that brings a thing into line removes its exception.
 
 ## 10. Later
 
