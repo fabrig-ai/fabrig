@@ -473,8 +473,11 @@ fn a_chats_goal_shows_its_report_from_its_goals_row() {
             Step::Go { address: Address::Home { project: 1 } },
             Step::See { find: Find::exactly_named(Role::Link, b"Work"), within: fixtures::WITHIN },
             Step::Press { find: Find::exactly_named(Role::Link, b"Work") },
-            Step::See { find: Find::named(Role::Link, "Goals · ".as_bytes()), within: fixtures::WITHIN },
-            Step::Press { find: Find::named(Role::Link, "Goals · ".as_bytes()) },
+            Step::See {
+                find: Find::exactly_named(Role::Heading { level: 1 }, b"Nothing in flight yet."),
+                within: fixtures::WITHIN,
+            },
+            Step::Go { address: Address::Goals { project: 1, filter: GoalsFilter::All } },
         ],
     );
     assert_eq!(world.root(person).person().pages().address(), &Address::Goals { project: 1, filter: GoalsFilter::All });
@@ -482,6 +485,7 @@ fn a_chats_goal_shows_its_report_from_its_goals_row() {
         &mut world,
         person,
         vec![
+            Step::See { find: Find::exactly_named(Role::Link, "Goals · 1".as_bytes()), within: fixtures::WITHIN },
             Step::See {
                 find: Find::exactly_named(Role::Heading { level: 1 }, b"Nothing in flight yet."),
                 within: fixtures::WITHIN,
