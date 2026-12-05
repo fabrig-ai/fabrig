@@ -18,10 +18,10 @@ main at 7c1e2a0.                        │ from main at 7c1e2a0 · 3 files
                                         │
                                         │
                                         │
-───────────────────────────────────── vsr / What landed… T2 on 127.0.0.1:8367 ──
+─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · vsr · the default model                    pane: half · Ctrl-o widens
+ ● Live · vsr · the default model        pane: half · Ctrl-o widens · Esc folds
 --
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...b.ccccccccccccccc...............dddeeee.
 aaaaaaaaaaaaaaaa........................b.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa........
@@ -43,10 +43,10 @@ fgggggggggggggggggggggggggggggggggggggggb.......................................
 ........................................b.......................................
 ........................................b.......................................
 ........................................b.......................................
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccbbbccccccccccccaaaaaaaaaaaaaaaaaaaaabbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbccccccccccccaaaaaaaaaaaaaaaaaaaaabbb
 eebbbbbbbbbbbbbbbbbbbbb.........................................................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-.ddddddbbbaaabbbaaaaaaaaaaaaaaaaa....................aaaaaaaaaaaaaaaaaaaaaaaaaa.
+.ddddddbbbaaabbbaaaaaaaaaaaaaaaaa........aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
 --
 a: fore #7A736A
 b: fore #B5AEA3

@@ -15,7 +15,7 @@
 
 
 
-─────────────────────────────────── Hello / What landed… T2 on 127.0.0.1:8367 ──
+─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 Answer csv-export's question with "Comma"?
@@ -40,7 +40,7 @@ abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 ................................................................................
 ................................................................................
 ................................................................................
-ffffffffffffffffffffffffffffffffffffgggggfffggggggggggggcccccccccccccccccccccfff
+ffffffffffffffffffffffffffffffffffffffffffffggggggggggggcccccccccccccccccccccfff
 ee..............................................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 gggggggggggggggggggggggggggggggggggggggggg......................................

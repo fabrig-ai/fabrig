@@ -186,7 +186,6 @@ pub enum Word {
     PaneAll,
     PaneOpens,
     PaneWidens,
-    PaneFolds,
     CopyHead,
     CopyHeadUnknown,
     CopyFrom,
@@ -326,8 +325,12 @@ pub enum Word {
     PasteOver,
     SendOverOne,
     SendOver,
+    EscFoldsPane,
+    PaneEscFolds,
+    PaneEitherFolds,
+    KeyEscPane,
 }
-pub(crate) const ALL: [Word; 316] = [
+pub(crate) const ALL: [Word; 319] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -506,7 +509,6 @@ pub(crate) const ALL: [Word; 316] = [
     Word::PaneAll,
     Word::PaneOpens,
     Word::PaneWidens,
-    Word::PaneFolds,
     Word::CopyHead,
     Word::CopyHeadUnknown,
     Word::CopyFrom,
@@ -644,6 +646,10 @@ pub(crate) const ALL: [Word; 316] = [
     Word::PasteOver,
     Word::SendOverOne,
     Word::SendOver,
+    Word::EscFoldsPane,
+    Word::PaneEscFolds,
+    Word::PaneEitherFolds,
+    Word::KeyEscPane,
 ];
 
 // HTTPS, a 253-byte name and port, then /terminal?code=CODE.
@@ -891,7 +897,6 @@ impl Word {
             Self::PaneAll => 136,
             Self::PaneOpens => 137,
             Self::PaneWidens => 138,
-            Self::PaneFolds => 139,
             Self::CopyHead => 377,
             Self::CopyHeadUnknown => 378,
             Self::CopyFrom => 379,
@@ -1043,6 +1048,10 @@ impl Word {
             Self::PasteOver => 329,
             Self::SendOverOne => 330,
             Self::SendOver => 331,
+            Self::EscFoldsPane => 332,
+            Self::PaneEscFolds => 333,
+            Self::PaneEitherFolds => 334,
+            Self::KeyEscPane => 335,
         }
     }
     const fn id(self) -> PhraseId {
@@ -1098,7 +1107,8 @@ impl Word {
             Self::PaneAll => (&[b"pane: all"], &[]),
             Self::PaneOpens => (&[b"Ctrl-o opens"], &[]),
             Self::PaneWidens => (&[b"Ctrl-o widens"], &[]),
-            Self::PaneFolds => (&[b"Ctrl-o folds"], &[]),
+            Self::PaneEscFolds => (&[b"Esc folds"], &[]),
+            Self::PaneEitherFolds => (&[b"Ctrl-o or Esc folds"], &[]),
             Self::ChatsTab => (&[b"Chats"], &[]),
             Self::TeamTab => (&[b"Team"], &[]),
             Self::BriefTab => (&[b"Brief"], &[]),
@@ -1213,6 +1223,7 @@ impl Word {
             Self::DownloadWaiting => (&[b"waiting for ", b"\xe2\x80\xa6"], &[Slot::Span]),
             Self::WorkedFor => (&[b"Worked for ", b""], &[Slot::Span]),
             Self::EscStops => (&[b"Esc stops it"], &[]),
+            Self::EscFoldsPane => (&[b"Esc folds the pane"], &[]),
             Self::OfferOne => (&[b"An offer \xc2\xb7 Enter accepts it"], &[]),
             Self::OfferMany => (&[b"", b" offers \xc2\xb7 Enter accepts the one picked"], &[Slot::Label]),
             Self::OfferTen => (&[b"Ten"], &[]),
@@ -1290,6 +1301,7 @@ impl Word {
             Self::KeyBack => (&[b"\xe2\x86\x90 at the start goes back"], &[]),
             Self::KeyList => (&[b"? shows the keys"], &[]),
             Self::KeyStop => (&[b"Esc stops the agent or closes a list"], &[]),
+            Self::KeyEscPane => (&[b"Esc closes a list, folds the pane or stops the agent"], &[]),
             Self::KeyPane => (&[b"Ctrl-o cycles the draft pane"], &[]),
             Self::KeyCalls => (&[b"Ctrl-t shows or hides every call"], &[]),
             Self::CallsShown => (&[b"every call shown"], &[]),

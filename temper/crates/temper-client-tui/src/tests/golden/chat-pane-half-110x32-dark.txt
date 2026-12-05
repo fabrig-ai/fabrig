@@ -26,10 +26,10 @@
                                                        │
                                                        │
                                                        │
-──────────────────────────────────────────────────────────────────────────── cowsql / Raft to vsr T2 on box ──
+───────────────────────────────────────────────────────────────────────────────────── Raft to vsr T2 on box ──
 ❯ 1
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ● Live · cowsql · Opus 5.5 · xhigh                                                pane: half · Ctrl-o widens
+ ● Live · cowsql · Opus 5.5 · xhigh                                    pane: half · Ctrl-o widens · Esc folds
 --
 abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc.dddddddddddddd.......................................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc......................................................
@@ -59,10 +59,10 @@ f......................................................c........................
 .......................................................c......................................................
 .......................................................c......................................................
 .......................................................c......................................................
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccddddddcccdddddddddddggggggggggccc
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccdddddddddddggggggggggccc
 ff............................................................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-.iiiiiicccggggggcccgggggggggggggggg................................................gggggggggggggggggggggggggg.
+.iiiiiicccggggggcccgggggggggggggggg....................................gggggggggggggggggggggggggggggggggggggg.
 --
 a: fore #B1B9F9 back #2D2C2A bold
 b: back #2D2C2A

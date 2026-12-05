@@ -186,7 +186,7 @@ fn offers_can_be_set_aside_and_brought_back() {
     }
 }
 
-fn split_copy_host() -> (Host, u64, f::CopyAnswer, Duties) {
+pub(super) fn split_copy_host() -> (Host, u64, f::CopyAnswer, Duties) {
     let (mut host, watch) = copy_host();
     let mut copy = copy(&[]);
     copy.offer = None;

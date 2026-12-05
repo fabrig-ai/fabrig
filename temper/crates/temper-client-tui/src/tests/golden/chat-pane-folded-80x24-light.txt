@@ -18,7 +18,7 @@
 
 
 
-────────────────────────────────────────────── cowsql / Raft to vsr T2 on box ──
+─────────────────────────────────────────────────────── Raft to vsr T2 on box ──
 ❯ 1
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · cowsql · Opus 5.5 · xhigh                 pane: folded · Ctrl-o opens
@@ -43,7 +43,7 @@ c...............................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-fffffffffffffffffffffffffffffffffffffffffffffffggggggfffgggggggggggddddddddddfff
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffgggggggggggddddddddddfff
 cc..............................................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 .hhhhhhfffddddddfffdddddddddddddddd.................ddddddddddddddddddddddddddd.

@@ -18,7 +18,7 @@
 
 
 
-─────────────────────────────────── Hello / What landed… T2 on 127.0.0.1:8367 ──
+─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · Claude Opus 5.5 · high                            1 needs you
@@ -43,7 +43,7 @@ e...............................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-gggggggggggggggggggggggggggggggggggghhhhhggghhhhhhhhhhhhcccccccccccccccccccccggg
+gggggggggggggggggggggggggggggggggggggggggggghhhhhhhhhhhhcccccccccccccccccccccggg
 eeggggggggggggggggggggg.........................................................
 gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 .iiiiiigggcccccgggcccccccccccccccccccccc............................eeeeeeeeeee.

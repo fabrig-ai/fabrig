@@ -76,7 +76,7 @@ pub(in crate::view) fn quiet(root: &Domain, chat: &Chat, mode: Mode, words: &Wor
             let since = branch.as_deref().unwrap_or(&base);
             Some(Quiet {
                 line: words.say(Word::CopySince, &[Hole::Name(plain(since))]),
-                key: Word::PaneFolds,
+                key: Word::PaneEitherFolds,
                 scroll: true,
             })
         }

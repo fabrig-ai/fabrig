@@ -18,10 +18,10 @@ Read RUSTFLAGS as in the cache doc <https://example.org/cache>.
 
 
 
-─────────────────────────────────── Hello / What landed… T2 on 127.0.0.1:8367 ──
+─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · Hello · the default model                    pane: all · Ctrl-o folds
+ ● Live · Hello · the default model             pane: all · Ctrl-o or Esc folds
 --
 aaaaaaaaaaaa....................................................................
 ................................................................................
@@ -43,10 +43,10 @@ deee.........ffffffffffffffff...................................................
 ................................................................................
 ................................................................................
 ................................................................................
-ddddddddddddddddddddddddddddddddddddaaaaadddaaaaaaaaaaaagggggggggggggggggggggddd
+ddddddddddddddddddddddddddddddddddddddddddddaaaaaaaaaaaagggggggggggggggggggggddd
 hhddddddddddddddddddddd.........................................................
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-.iiiiiidddgggggdddggggggggggggggggg....................gggggggggggggggggggggggg.
+.iiiiiidddgggggdddggggggggggggggggg.............ggggggggggggggggggggggggggggggg.
 --
 a: bold
 b: fore #80CBC4

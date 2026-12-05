@@ -16,7 +16,7 @@
 
 
 
-─────────────────────────────── Hello / Move the cluster T2 on 127.0.0.1:8367 ──
+─────────────────────────────────────── Move the cluster T2 on 127.0.0.1:8367 ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 ❯ 1. Move it at once          no mixed state
@@ -41,7 +41,7 @@ c...............................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-ddddddddddddddddddddddddddddddddeeeeedddeeeeeeeeeeeeeeeefffffffffffffffffffffddd
+ddddddddddddddddddddddddddddddddddddddddeeeeeeeeeeeeeeeefffffffffffffffffffffddd
 cc..............................................................................
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaagggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh

@@ -6,7 +6,7 @@
   whether the file separates its
   values with a comma or a
 
-───────────── Hello / What landed… T2 ──
+─── What landed… T2 on 127.0.0.1:8367 ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────
  ● Live · Hello             1 needs you
@@ -19,7 +19,7 @@
 ........................................
 ..........................a.............
 ........................................
-bbbbbbbbbbbbbbcccccbbbccccccccccccdddbbb
+bbbbccccccccccccdddddddddddddddddddddbbb
 eebbbbbbbbbbbbbbbbbbbbb.................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 .ffffffbbbddddd.............eeeeeeeeeee.

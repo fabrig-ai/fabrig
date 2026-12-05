@@ -108,14 +108,13 @@ fn help(root: &Domain, tui: &Tui, words: &Words, lines: &mut List<Box<[u8]>>) {
     let (esc, pane) = if let Address::Chat { .. } = address
         && tui.place().is_none()
     {
-        let pane = if let Some(chat) = root.pages().chat()
+        if let Some(chat) = root.pages().chat()
             && pane::shown(chat, tui.columns()).is_some()
         {
-            Some(Word::KeyPane)
+            (Word::KeyEscPane, Some(Word::KeyPane))
         } else {
-            None
-        };
-        (Word::KeyStop, pane)
+            (Word::KeyStop, None)
+        }
     } else {
         (Word::KeyEsc, None)
     };
